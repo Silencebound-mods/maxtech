@@ -256,7 +256,8 @@ public final class CrafterManagerGameTests {
             helper.assertValueEqual(list.providers().size(), 2, "both providers, the empty one too");
             helper.assertValueEqual(list.selected(), -1, "none picked");
             helper.assertTrue(list.providers().get(0).is(pos(helper, 3), Direction.NORTH), "first by position");
-            helper.assertValueEqual(list.providers().get(0).outputs(), List.of(STICK), "its pattern's output");
+            helper.assertValueEqual(list.providers().get(0).outputs(), List.of(StorageKeys.of(STICK)),
+                    "its pattern's output");
             helper.assertTrue(list.providers().get(1).outputs().isEmpty(), "the empty one");
             helper.assertTrue(list.providers().get(0).editable(), "owner may edit");
             helper.assertTrue(menu.getSlot(0).getItem().isEmpty(), "no slots before a pick");
@@ -391,7 +392,8 @@ public final class CrafterManagerGameTests {
             menu.sendListNow();
             CrafterManager.Providers list = last(sent);
             helper.assertTrue(list.providers().get(0).outputs().isEmpty(), "the first lists none");
-            helper.assertValueEqual(list.providers().get(1).outputs(), List.of(STICK), "the second lists it");
+            helper.assertValueEqual(list.providers().get(1).outputs(), List.of(StorageKeys.of(STICK)),
+                    "the second lists it");
             helper.assertValueEqual(list.selected(), 1, "the second is picked");
             helper.assertValueEqual(network(first).patterns().patternsFor(STICK).size(), 1, "the network has it once");
         }).thenSucceed();

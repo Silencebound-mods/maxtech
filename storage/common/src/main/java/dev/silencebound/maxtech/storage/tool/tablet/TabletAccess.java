@@ -129,7 +129,7 @@ public final class TabletAccess {
         ItemKey key = ItemKey.of(like);
         long moved;
         try (Transaction transaction = Transaction.openRoot()) {
-            moved = network.extract(key, amount, transaction, player);
+            moved = network.extract(network.kindKey(key), amount, transaction, player);
             if (moved <= 0 || !bridgePaid(network, transaction)) {
                 return ItemStack.EMPTY;
             }
@@ -150,7 +150,7 @@ public final class TabletAccess {
         }
         long moved;
         try (Transaction transaction = Transaction.openRoot()) {
-            moved = network.insert(ItemKey.of(stack), stack.getCount(), transaction, player);
+            moved = network.insert(network.kindKey(ItemKey.of(stack)), stack.getCount(), transaction, player);
             if (moved <= 0 || !bridgePaid(network, transaction)) {
                 return stack;
             }

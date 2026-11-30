@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.storage.logic.controller;
 
 import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
+import dev.silencebound.maxtech.lib.api.resource.FluidKey;
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.logic.LogicGraph;
@@ -60,8 +62,18 @@ public sealed interface LogicKey {
         return new Stack(key);
     }
 
-    /** An item or fluid key as a logic key; an adapter until KindKey part e. Allocates. */
+    /** An item key as a logic key. Allocates. */
+    static LogicKey of(ItemKey key) {
+        return new Stack(StorageKeys.of(key));
+    }
+
+    /** An item or fluid key as a logic key; for the GameTests until KindKey part e2. Allocates. */
     static LogicKey of(StackKey key) {
+        return new Stack(StorageKeys.of(key));
+    }
+
+    /** A fluid key as a logic key. Allocates. */
+    static LogicKey of(FluidKey key) {
         return new Stack(StorageKeys.of(key));
     }
 

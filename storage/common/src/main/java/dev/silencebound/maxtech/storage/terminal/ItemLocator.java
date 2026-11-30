@@ -1,7 +1,6 @@
 package dev.silencebound.maxtech.storage.terminal;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.highlight.Highlights;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
@@ -69,11 +68,10 @@ public final class ItemLocator {
      */
     public static List<Place> places(NetworkState network, KindKey<?> key) {
         List<Place> places = new ArrayList<>();
-        StackKey stack = StorageKeys.stack(key);
-        if (stack == null) {
+        if (!StorageKeys.movable(key)) {
             return places;
         }
-        network.forEachHolder(stack, (owner, device, provider, amount) -> places
+        network.forEachHolder(key, (owner, device, provider, amount) -> places
                 .add(new Place(BlockPos.of(device.blockPos()), slot(device, provider), amount, name(device))));
         places.sort(Comparator.comparingLong(Place::amount).reversed());
         return places;

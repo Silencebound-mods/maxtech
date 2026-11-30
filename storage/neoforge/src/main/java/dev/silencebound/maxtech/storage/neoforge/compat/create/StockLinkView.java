@@ -200,7 +200,7 @@ public final class StockLinkView implements ResourceHandler<ItemResource> {
             return 0;
         }
         StorageTransfer transfer = link.transfer();
-        return transfer == null ? 0 : (int) transfer.insert(keyOf(resource), amount, transaction);
+        return transfer == null ? 0 : (int) transfer.insert(transfer.kindKey(keyOf(resource)), amount, transaction);
     }
 
     @Override
@@ -231,7 +231,7 @@ public final class StockLinkView implements ResourceHandler<ItemResource> {
             return 0;
         }
         StorageTransfer transfer = link.transfer();
-        return transfer == null ? 0 : (int) transfer.extract(key, amount, transaction);
+        return transfer == null ? 0 : (int) transfer.extract(transfer.kindKey(key), amount, transaction);
     }
 
 }

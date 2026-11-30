@@ -108,7 +108,7 @@ public final class CellKindKeyGameTests {
     }
 
     private static CellData data(CellType type, long id) {
-        ResourceLocation typeId = type.kind() == StackKey.Kind.FLUID
+        ResourceLocation typeId = type.kind() == ResourceKinds.FLUID
                 ? CellContent.FLUID_TYPE.id()
                 : CellContent.ITEM_TYPE.id();
         return CellData.of(typeId, Collections.nCopies(4, CellContent.MEMORY_MODULE_1.get())).withId(id);
@@ -617,7 +617,7 @@ public final class CellKindKeyGameTests {
         long count = 1;
         // What the key costs once its mod is back: a kind with components.
         long cost = CellBytes.bytes(count, StorageServerConfig.CELL_COMPONENT_KIND_BYTES.getAsLong(),
-                type.unitsPerByte(StackKey.Kind.ITEM));
+                type.unitsPerByte(ResourceKinds.ITEM));
         CompoundTag missing = unknownKindKey();
         missing.remove("components");
         CellStorage storage = new CellStorage();

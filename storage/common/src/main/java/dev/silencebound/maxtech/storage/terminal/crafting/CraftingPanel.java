@@ -320,7 +320,7 @@ public final class CraftingPanel {
     private static @Nullable ItemKey craftable(NetworkState network, List<ItemStack> candidates) {
         for (ItemStack candidate : candidates) {
             ItemKey key = ItemKey.of(candidate);
-            if (network.patterns().isCraftable(key)) {
+            if (network.patterns().isCraftable(StorageKeys.of(key))) {
                 return key;
             }
         }

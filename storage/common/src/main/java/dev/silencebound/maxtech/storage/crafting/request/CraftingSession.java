@@ -1,7 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.request;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.sync.ServerSyncedList;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorDispatch;
@@ -378,7 +377,7 @@ public final class CraftingSession {
         }
         boolean full = extended.getAsBoolean();
         // Extended mode starts a plan with missing leaves as a partial job (M7 C9); classic only a complete one.
-        if (!plan.tree().complete() && (!full || plan.tree().failure().isPresent())) {
+        if (!plan.plan().complete() && (!full || plan.plan().failure().isPresent())) {
             notice(RequestContent.INCOMPLETE_KEY);
             return false;
         }
@@ -508,10 +507,7 @@ public final class CraftingSession {
 
     /** The measured ticks per 1,000 units of {@code net}'s generators per key, for the plan view's estimate. */
     private static ToLongFunction<KindKey<?>> generatorTicks(NetworkState net) {
-        return key -> {
-            StackKey stack = StorageKeys.stack(key);
-            return stack == null ? 0 : GeneratorDispatch.ticksPerThousand(net, stack);
-        };
+        return key -> StorageKeys.movable(key) ? GeneratorDispatch.ticksPerThousand(net, key) : 0;
     }
 
     /**

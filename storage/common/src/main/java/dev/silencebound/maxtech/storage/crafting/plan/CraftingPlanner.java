@@ -61,17 +61,9 @@ public final class CraftingPlanner {
 
     /** One request of a plan: {@code amount} of {@code key}. */
     public record Root(KindKey<?> key, long amount) {
-        /** A request for an item or fluid key; allocates its kind key. An adapter until KindKey part e. */
+        /** A request for an item or fluid key; for the GameTests until KindKey part e2. */
         public Root(StackKey key, long amount) {
             this(StorageKeys.of(key), amount);
-        }
-
-        /**
-         * The item or fluid key of the request, for screens and payloads until KindKey part d; throws for any other
-         * kind. Requests made from order lists and screens are always items or fluids.
-         */
-        public StackKey stack() {
-            return StorageKeys.requireStack(key);
         }
     }
 
@@ -89,10 +81,7 @@ public final class CraftingPlanner {
         private final List<CraftingPattern> patterns;
         private final boolean stale;
         private final List<Root> more;
-        /**
-         * {@link #tree()}, made on the first call. The plan never changes, so it stays valid; two threads racing make
-         * equal trees, and a {@link PlanTree} has only final fields, so either is safely published.
-         */
+        /** {@link #tree()}, made on the first call; for the GameTests until KindKey part e2. */
         private @Nullable PlanTree<StackKey> stackTree;
 
         public Result(KindKey<?> key, long amount, PlanTree<KindKey<?>> plan, List<CraftingPattern> patterns,
@@ -135,25 +124,19 @@ public final class CraftingPlanner {
             return more;
         }
 
-        /** This result marked as planned against stock that has moved since; it shares the stack key tree. */
-        public Result asStale() {
-            Result result = new Result(key, amount, plan, patterns, true, more);
-            result.stackTree = stackTree;
-            return result;
-        }
-
         /**
-         * {@link #plan()} on stack keys, made on the first call and kept; an adapter for the request screens and the
-         * GameTests until KindKey parts d and e. Every key of a plan is an item or a fluid.
+         * {@link #plan()} on stack keys, made on the first call and kept; for the GameTests until KindKey part e2. The
+         * plan never changes, and a {@link PlanTree} has only final fields, so a racing second tree is equal and safely
+         * published.
          */
         public PlanTree<StackKey> tree() {
             PlanTree<StackKey> made = stackTree;
             if (made == null) {
                 List<PlanTree.Step<StackKey>> steps = new ArrayList<>(plan.steps().size());
                 for (PlanTree.Step<KindKey<?>> step : plan.steps()) {
-                    steps.add(new PlanTree.Step<>(step.parent(), step.size(), StorageKeys.requireStack(step.key()),
-                            step.needed(), step.stored(), step.toCraft(), step.missing(), step.crafts(),
-                            step.pattern()));
+                    steps.add(
+                            new PlanTree.Step<>(step.parent(), step.size(), (StackKey) step.key().key(), step.needed(),
+                                    step.stored(), step.toCraft(), step.missing(), step.crafts(), step.pattern()));
                 }
                 made = new PlanTree<>(List.copyOf(steps), stacks(plan.used()), stacks(plan.missing()), plan.failure(),
                         plan.nodes());
@@ -165,9 +148,16 @@ public final class CraftingPlanner {
         private static Object2LongMap<StackKey> stacks(Object2LongMap<KindKey<?>> keys) {
             Object2LongLinkedOpenHashMap<StackKey> stacks = new Object2LongLinkedOpenHashMap<>(keys.size());
             for (Object2LongMap.Entry<KindKey<?>> entry : Object2LongMaps.fastIterable(keys)) {
-                stacks.put(StorageKeys.requireStack(entry.getKey()), entry.getLongValue());
+                stacks.put((StackKey) entry.getKey().key(), entry.getLongValue());
             }
             return Object2LongMaps.unmodifiable(stacks);
+        }
+
+        /** This result marked as planned against stock that has moved since. */
+        public Result asStale() {
+            Result result = new Result(key, amount, plan, patterns, true, more);
+            result.stackTree = stackTree;
+            return result;
         }
 
         /** Every request of the plan, the first one first; the tree has one root per request, in this order. */
@@ -211,11 +201,6 @@ public final class CraftingPlanner {
         return WorkerPool.server().submit(new Job(network, key, amount, List.of(), List.of(), false, done, 0));
     }
 
-    /** {@link #submit(NetworkState, KindKey, long, Consumer)} for a stack key; an adapter until KindKey part e. */
-    public static boolean submit(NetworkState network, StackKey key, long amount, Consumer<Result> done) {
-        return submit(network, network.kindKey(key), amount, done);
-    }
-
     /**
      * As {@link #submit}, but the plan crafts the whole {@code amount} instead of first taking what the network already
      * holds of {@code key}. Every request path uses this: a player's request for N crafts N, like AE2 (owner decision
@@ -223,13 +208,6 @@ public final class CraftingPlanner {
      */
     public static boolean submitCrafted(NetworkState network, KindKey<?> key, long amount, Consumer<Result> done) {
         return WorkerPool.server().submit(new Job(network, key, amount, List.of(), List.of(), true, done, 0));
-    }
-
-    /**
-     * {@link #submitCrafted(NetworkState, KindKey, long, Consumer)} for a stack key; an adapter until KindKey part e.
-     */
-    public static boolean submitCrafted(NetworkState network, StackKey key, long amount, Consumer<Result> done) {
-        return submitCrafted(network, network.kindKey(key), amount, done);
     }
 
     /**
@@ -268,7 +246,25 @@ public final class CraftingPlanner {
         }, 0).compute();
     }
 
-    /** {@link #planNow(NetworkState, KindKey, long)} for a stack key; an adapter until KindKey part e. */
+    /**
+     * {@link #submit(NetworkState, KindKey, long, Consumer)} for a stack key; for the GameTests until KindKey part e2.
+     */
+    public static boolean submit(NetworkState network, StackKey key, long amount, Consumer<Result> done) {
+        return submit(network, network.kindKey(key), amount, done);
+    }
+
+    /**
+     * {@link #submitCrafted(NetworkState, KindKey, long, Consumer)} for a stack key; for the GameTests until KindKey
+     * part e2.
+     */
+    public static boolean submitCrafted(NetworkState network, StackKey key, long amount, Consumer<Result> done) {
+        return submitCrafted(network, network.kindKey(key), amount, done);
+    }
+
+    /**
+     * {@link #planNow(NetworkState, KindKey, long)} for a stack key; for the dev showcase and the GameTests until
+     * KindKey part e2.
+     */
     public static Result planNow(NetworkState network, StackKey key, long amount) {
         return planNow(network, network.kindKey(key), amount);
     }

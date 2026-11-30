@@ -2,11 +2,9 @@ package dev.silencebound.maxtech.storage.port;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.Owned;
 import dev.silencebound.maxtech.lib.platform.CachedBlockLookup;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
@@ -843,7 +841,7 @@ public final class PortWorker {
         for (int e = 0; e < entries.length; e++) {
             PortFilter.Entry entry = entries[e];
             if (entry.mode == MatchMode.EXACT && room[e] > 0 && network.amount(entry.key) <= 0) {
-                requestCraft(transfer, entry.stack);
+                requestCraft(transfer, entry.key);
             }
         }
         int tries = StorageServerConfig.PORT_EXPORT_KEYS_PER_OPERATION.getAsInt();
@@ -925,7 +923,7 @@ public final class PortWorker {
      * request still counts for the interval, so a key without a pattern costs one check per interval. A request held
      * back by the interval or refused makes the run come back once the interval is over ({@link #cardRetryAt}).
      */
-    private void requestCraft(StorageTransfer transfer, StackKey key) {
+    private void requestCraft(StorageTransfer transfer, KindKey<?> key) {
         ServerLevel current = level;
         if (cardRequestOut || current == null || !cards.craftingCard()) {
             return;
@@ -967,8 +965,7 @@ public final class PortWorker {
      */
     public long logicMove(KindKey<?> moved, long amount, boolean intoDevice, long gameTime) {
         StorageTransfer transfer = link.transfer();
-        StackKey key = StorageKeys.stack(moved);
-        if (key == null || transfer == null || amount <= 0 || link.stopped() || !researchReady()) {
+        if (!StorageKeys.movable(moved) || transfer == null || amount <= 0 || link.stopped() || !researchReady()) {
             return 0;
         }
         ServerLevel current = level;
@@ -977,15 +974,15 @@ public final class PortWorker {
             // A land claim keeps the port from the inventory: logic can't reach past it either.
             return 0;
         }
-        boolean item = key.kind() == StackKey.Kind.ITEM;
+        boolean item = moved.kind() == ResourceKinds.ITEM;
         PortRate rate = item ? itemRate : fluidRate;
         long perSecond = item ? itemsPerSecond() : fluidMbPerSecond();
         long budget = Math.min(amount, rate.available(gameTime, perSecond));
         if (budget <= 0) {
             return 0;
         }
-        long batch = transfer.batchLimit(key.kind());
-        KindKey<?> moving = transfer.network().kindKey(key);
+        long batch = transfer.batchLimit(moved.kind());
+        KindKey<?> moving = transfer.network().interned(moved);
         running = true;
         try {
             if (item) {
@@ -993,15 +990,15 @@ public final class PortWorker {
                 ResourceHandler<ItemResource> handler = lookup == null ? null : lookup.find();
                 return handler == null
                         ? 0
-                        : logicSteps(handler, moving, (ItemResource) StackKeys.toResource(key), budget, batch,
-                                intoDevice, rate, transfer);
+                        : logicSteps(handler, moving, (ItemResource) resource(moved), budget, batch, intoDevice, rate,
+                                transfer);
             }
             CachedBlockLookup<ResourceHandler<FluidResource>> lookup = fluids;
             ResourceHandler<FluidResource> handler = lookup == null ? null : lookup.find();
             return handler == null
                     ? 0
-                    : logicSteps(handler, moving, (FluidResource) StackKeys.toResource(key), budget, batch, intoDevice,
-                            rate, transfer);
+                    : logicSteps(handler, moving, (FluidResource) resource(moved), budget, batch, intoDevice, rate,
+                            transfer);
         } finally {
             running = false;
         }
@@ -1021,18 +1018,27 @@ public final class PortWorker {
     public long facedAmount(KindKey<?> held) {
         ServerLevel current = level;
         BlockPos at = pos;
-        StackKey key = StorageKeys.stack(held);
-        if (key == null || current == null || at == null || !access.allowed(current, at, facing, owner.ownerRecord())) {
+        if (!StorageKeys.movable(held) || current == null || at == null
+                || !access.allowed(current, at, facing, owner.ownerRecord())) {
             return 0;
         }
-        if (key.kind() == StackKey.Kind.ITEM) {
+        if (held.kind() == ResourceKinds.ITEM) {
             CachedBlockLookup<ResourceHandler<ItemResource>> lookup = items;
             ResourceHandler<ItemResource> handler = lookup == null ? null : lookup.find();
-            return handler == null ? 0 : held(handler, (ItemResource) StackKeys.toResource(key));
+            return handler == null ? 0 : held(handler, (ItemResource) resource(held));
         }
         CachedBlockLookup<ResourceHandler<FluidResource>> lookup = fluids;
         ResourceHandler<FluidResource> handler = lookup == null ? null : lookup.find();
-        return handler == null ? 0 : held(handler, (FluidResource) StackKeys.toResource(key));
+        return handler == null ? 0 : held(handler, (FluidResource) resource(held));
+    }
+
+    /** The resource of an item or fluid key. */
+    private static Resource resource(KindKey<?> key) {
+        Resource resource = StorageKeys.resource(key);
+        if (resource == null) {
+            throw new IllegalArgumentException("Not an item or fluid key: " + key.kindId());
+        }
+        return resource;
     }
 
     private static <T extends Resource> long held(ResourceHandler<T> handler, T resource) {

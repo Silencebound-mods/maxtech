@@ -199,7 +199,7 @@ public final class CellGameTests {
         helper.startSequence().thenWaitUntil(() -> mounted(helper, drive, 0)).thenExecute(() -> {
             CellInventory cell = mounted(helper, drive, 0);
             List<String> heard = new ArrayList<>();
-            cell.setListener((key, delta) -> heard.add(StorageKeys.stack(key) + " " + delta));
+            cell.setListener((key, delta) -> heard.add(key.key() + " " + delta));
             try (Transaction root = Transaction.openRoot()) {
                 helper.assertValueEqual(cell.insert(COBBLE, 50, root), 50L, "simulated insert");
                 cell.insert(named("b"), 1, root);

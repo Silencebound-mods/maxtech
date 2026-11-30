@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.terminal;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
@@ -114,19 +114,19 @@ public final class PatternEncoder {
      * sets a bucket of its fluid instead.
      */
     public void set(int slot, ItemStack carried, boolean fluid) {
-        StackKey key = carried.isEmpty() ? null : keyOf(carried, fluid);
-        put(slot, key, key instanceof FluidKey ? BUCKET_MB : carried.getCount());
+        KindKey<?> key = carried.isEmpty() ? null : keyOf(carried, fluid);
+        put(slot, key, key != null && StorageKeys.fluid(key) ? BUCKET_MB : carried.getCount());
     }
 
     /**
      * Sets slot {@code slot} to one of {@code key} (a bucket of a fluid), as a click with one carried item would: the
      * ghost entry a terminal's item grid or a recipe viewer's drag sets. No item is involved.
      */
-    public void setKey(int slot, StackKey key) {
-        put(slot, key, key instanceof FluidKey ? BUCKET_MB : 1);
+    public void setKey(int slot, KindKey<?> key) {
+        put(slot, key, StorageKeys.fluid(key) ? BUCKET_MB : 1);
     }
 
-    private void put(int slot, @Nullable StackKey key, long amount) {
+    private void put(int slot, @Nullable KindKey<?> key, long amount) {
         if (slot < PatternDraft.INPUTS) {
             setDraft(draft.withInput(slot, key == null ? null : PatternDraft.Input.of(key, amount)));
         } else {
@@ -158,8 +158,8 @@ public final class PatternEncoder {
         }
     }
 
-    private static long step(StackKey key, long amount, boolean up) {
-        long step = key instanceof FluidKey && (up || amount > BUCKET_MB) ? BUCKET_MB : 1;
+    private static long step(KindKey<?> key, long amount, boolean up) {
+        long step = StorageKeys.fluid(key) && (up || amount > BUCKET_MB) ? BUCKET_MB : 1;
         return up ? step : -step;
     }
 
@@ -273,7 +273,7 @@ public final class PatternEncoder {
             inputs.add(Optional.empty());
         }
         for (PatternInput input : pattern.inputs()) {
-            StackKey shown = shownKey(input.ingredient());
+            KindKey<?> shown = shownKey(input.ingredient());
             if (shown != null && inputs.size() < PatternDraft.INPUTS) {
                 Optional<PatternIngredient> tag = input.ingredient() instanceof PatternIngredient.Exact
                         ? Optional.empty()
@@ -284,9 +284,8 @@ public final class PatternEncoder {
         }
         List<Optional<PatternDraft.Output>> outputs = new ArrayList<>();
         for (PatternOutput output : pattern.outputs()) {
-            StackKey key = StorageKeys.stack(output.key());
-            if (key != null && outputs.size() < PatternDraft.OUTPUTS) {
-                outputs.add(Optional.of(new PatternDraft.Output(key, output.amount(), output.chance())));
+            if (StorageKeys.movable(output.key()) && outputs.size() < PatternDraft.OUTPUTS) {
+                outputs.add(Optional.of(new PatternDraft.Output(output.key(), output.amount(), output.chance())));
             }
         }
         setDraft(new PatternDraft(mode, inputs, outputs, pattern.recipeType(), pattern.recipe()));
@@ -344,7 +343,9 @@ public final class PatternEncoder {
     static @Nullable PatternDraft withCraftingOutput(ServerLevel level, PatternDraft draft) {
         List<ItemStack> grid = new ArrayList<>(PatternDraft.INPUTS);
         for (Optional<PatternDraft.Input> slot : draft.inputs()) {
-            grid.add(slot.isPresent() && slot.get().key() instanceof ItemKey item ? item.toStack(1) : ItemStack.EMPTY);
+            grid.add(slot.isPresent() && slot.get().key().key() instanceof ItemKey item
+                    ? item.toStack(1)
+                    : ItemStack.EMPTY);
         }
         CraftingInput input = CraftingInput.of(3, 3, grid);
         Optional<RecipeHolder<CraftingRecipe>> recipe = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING,
@@ -366,7 +367,7 @@ public final class PatternEncoder {
      */
     static @Nullable PatternDraft withStonecuttingOutput(ServerLevel level, PatternDraft draft, int step) {
         Optional<PatternDraft.Input> slot = draft.inputs().getFirst();
-        if (slot.isEmpty() || !(slot.get().key() instanceof ItemKey item)) {
+        if (slot.isEmpty() || !(slot.get().key().key() instanceof ItemKey item)) {
             return null;
         }
         ItemStack stack = item.toStack(1);
@@ -378,7 +379,7 @@ public final class PatternEncoder {
         Optional<PatternDraft.Output> output = draft.outputs().getFirst();
         int current = -1;
         for (int i = 0; i < options.size() && current < 0; i++) {
-            if (output.isPresent() && output.get().key()
+            if (output.isPresent() && output.get().key().key()
                     .equals(ItemKey.of(options.get(i).value().assemble(input, level.registryAccess())))) {
                 current = i;
             }
@@ -402,10 +403,12 @@ public final class PatternEncoder {
         ItemStack[] slots = new ItemStack[3];
         for (int i = 0; i < slots.length; i++) {
             Optional<PatternDraft.Input> slot = draft.inputs().get(i);
-            if (slot.isPresent() && !(slot.get().key() instanceof ItemKey)) {
+            if (slot.isPresent() && !(slot.get().key().key() instanceof ItemKey)) {
                 return null;
             }
-            slots[i] = slot.isPresent() && slot.get().key() instanceof ItemKey item ? item.toStack(1) : ItemStack.EMPTY;
+            slots[i] = slot.isPresent() && slot.get().key().key() instanceof ItemKey item
+                    ? item.toStack(1)
+                    : ItemStack.EMPTY;
         }
         SmithingRecipeInput input = new SmithingRecipeInput(slots[0], slots[1], slots[2]);
         Optional<RecipeHolder<SmithingRecipe>> recipe = Optional.empty();
@@ -429,7 +432,8 @@ public final class PatternEncoder {
     /** {@code draft} with {@code result} as its only output and the recipe it came from. */
     private static PatternDraft withResult(PatternDraft draft, ItemStack result, PatternTable table,
             ResourceLocation id) {
-        return clearOutputs(draft).withOutput(0, new PatternDraft.Output(ItemKey.of(result), result.getCount(), 1f))
+        return clearOutputs(draft)
+                .withOutput(0, new PatternDraft.Output(StorageKeys.of(ItemKey.of(result)), result.getCount(), 1f))
                 .withRecipe(Optional.of(table.recipeType()), Optional.of(id));
     }
 
@@ -452,8 +456,8 @@ public final class PatternEncoder {
             if (!candidates.isEmpty() && !candidates.getFirst().isEmpty()) {
                 ItemStack shown = candidates.getFirst();
                 Optional<PatternIngredient> tag = tagOf(candidates).map(PatternIngredient.ItemTag::new);
-                next = next.withInput(i, new PatternDraft.Input(ItemKey.of(shown.copyWithCount(1)), 1, tag, false,
-                        Optional.empty(), false));
+                next = next.withInput(i, new PatternDraft.Input(StorageKeys.of(ItemKey.of(shown.copyWithCount(1))), 1,
+                        tag, false, Optional.empty(), false));
             }
         }
         PatternDraft crafted = withCraftingOutput(level, next);
@@ -513,7 +517,7 @@ public final class PatternEncoder {
                 Optional<PatternDraft.Input> placed = Optional.empty();
                 for (int e = 0; e < entries.size() && placed.isEmpty(); e++) {
                     PatternTransfer.Entry entry = entries.get(e);
-                    if (!used[e] && ingredient != null && entry.key() instanceof ItemKey item
+                    if (!used[e] && ingredient != null && entry.key().key() instanceof ItemKey item
                             && ingredient.test(item.toStack(1))) {
                         used[e] = true;
                         placed = Optional.of(tableInput(entry));
@@ -523,7 +527,7 @@ public final class PatternEncoder {
             }
         } else {
             for (PatternTransfer.Entry entry : entries) {
-                if (inputs.size() < mode.inputs() && entry.key() instanceof ItemKey) {
+                if (inputs.size() < mode.inputs() && entry.key().key() instanceof ItemKey) {
                     inputs.add(Optional.of(tableInput(entry)));
                 }
             }
@@ -566,7 +570,7 @@ public final class PatternEncoder {
             return Optional.empty();
         }
         ResourceLocation id = entry.tag().get();
-        return Optional.of(entry.key() instanceof FluidKey
+        return Optional.of(entry.key().key() instanceof FluidKey
                 ? new PatternIngredient.FluidTag(TagKey.create(Registries.FLUID, id))
                 : new PatternIngredient.ItemTag(TagKey.create(Registries.ITEM, id)));
     }
@@ -607,25 +611,29 @@ public final class PatternEncoder {
         return a.length() != b.length() ? a.length() < b.length() : tag.location().compareTo(than.location()) < 0;
     }
 
-    private static @Nullable StackKey keyOf(ItemStack stack, boolean fluid) {
+    private static @Nullable KindKey<?> keyOf(ItemStack stack, boolean fluid) {
         if (fluid && stack.getItem() instanceof BucketItem bucket && !bucket.content.isSame(Fluids.EMPTY)) {
             Fluid content = bucket.content;
-            return FluidKey.of(content);
+            return StorageKeys.of(FluidKey.of(content));
         }
-        return fluid ? null : ItemKey.of(stack.copyWithCount(1));
+        return fluid ? null : StorageKeys.of(ItemKey.of(stack.copyWithCount(1)));
     }
 
     /** A key to show for {@code ingredient}: the exact key, or the first item or fluid of the tag. */
-    private static @Nullable StackKey shownKey(PatternIngredient ingredient) {
+    private static @Nullable KindKey<?> shownKey(PatternIngredient ingredient) {
         return switch (ingredient) {
-            case PatternIngredient.Exact exact -> StorageKeys.stack(exact.key());
+            case PatternIngredient.Exact exact -> StorageKeys.movable(exact.key()) ? exact.key() : null;
             case PatternIngredient.ItemTag tag -> {
                 Optional<HolderSet.Named<Item>> set = BuiltInRegistries.ITEM.getTag(tag.tag());
-                yield set.isPresent() && set.get().size() > 0 ? ItemKey.of(set.get().get(0).value()) : null;
+                yield set.isPresent() && set.get().size() > 0
+                        ? StorageKeys.of(ItemKey.of(set.get().get(0).value()))
+                        : null;
             }
             case PatternIngredient.FluidTag tag -> {
                 Optional<HolderSet.Named<Fluid>> set = BuiltInRegistries.FLUID.getTag(tag.tag());
-                yield set.isPresent() && set.get().size() > 0 ? FluidKey.of(set.get().get(0).value()) : null;
+                yield set.isPresent() && set.get().size() > 0
+                        ? StorageKeys.of(FluidKey.of(set.get().get(0).value()))
+                        : null;
             }
         };
     }

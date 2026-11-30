@@ -86,7 +86,7 @@ final class PlacerWorker extends TriggeredWorker {
             return NOTHING_HERE;
         }
         try (Transaction transaction = Transaction.openRoot()) {
-            if (transfer.extract(key, 1, transaction) != 1) {
+            if (transfer.extract(transfer.kindKey(key), 1, transaction) != 1) {
                 return transfer.canOperate() ? NOTHING_TO_USE : Math.max(2, transfer.retryTicks());
             }
             ItemStack stack = key.toStack(1);
@@ -131,7 +131,7 @@ final class PlacerWorker extends TriggeredWorker {
         ItemStack stack = key.toStack(1);
         int wanted = kind().actionId(action()).equals(PlacerAction.DROP_ITEM) ? 1 : stack.getMaxStackSize();
         try (Transaction transaction = Transaction.openRoot()) {
-            long taken = transfer.extract(key, wanted, transaction);
+            long taken = transfer.extract(transfer.kindKey(key), wanted, transaction);
             if (taken <= 0) {
                 return transfer.canOperate() ? NOTHING_TO_USE : Math.max(2, transfer.retryTicks());
             }
@@ -153,7 +153,7 @@ final class PlacerWorker extends TriggeredWorker {
     /** Stores a leftover stack as one operation in {@code transaction}; what does not fit drops at the target. */
     private static void giveBack(ServerLevel level, BlockPos target, ItemStack stack, StorageTransfer transfer,
             Transaction transaction) {
-        long back = transfer.insert(ItemKey.of(stack), stack.getCount(), transaction);
+        long back = transfer.insert(transfer.kindKey(ItemKey.of(stack)), stack.getCount(), transaction);
         stack.shrink((int) back);
         if (!stack.isEmpty()) {
             drop(level, target, stack);

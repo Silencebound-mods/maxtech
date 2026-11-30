@@ -9,9 +9,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The pins of the terminal prefs file as JSON, in {@link StorageKeys#CODEC}: pins saved before kind keys (stack keys)
- * load as their kind keys, and one of a kind no loaded mod has loads as an unknown resource and is written back
- * unchanged. Uses no client-only types, so the GameTests can load an old file. Pure; any thread.
+ * The pins of the terminal prefs file as JSON, read with {@link StorageKeys#CODEC}: pins saved before kind keys (stack
+ * keys) load as their kind keys, and one of a kind no loaded mod has loads as an unknown resource and is written back
+ * unchanged. Item and fluid pins are written in the stack key format ({@link StorageKeys#STACK_FORMAT}), so a build
+ * from before kind keys keeps them. Uses no client-only types, so the GameTests can load an old file. Pure; any thread.
  */
 public final class TerminalPins {
     private TerminalPins() {
@@ -21,7 +22,8 @@ public final class TerminalPins {
     public static JsonArray write(Iterable<KindKey<?>> pins, DynamicOps<JsonElement> ops) {
         JsonArray array = new JsonArray();
         for (KindKey<?> key : pins) {
-            StorageKeys.CODEC.encodeStart(ops, key).ifSuccess(array::add);
+            (StorageKeys.movable(key) ? StorageKeys.STACK_FORMAT : StorageKeys.CODEC).encodeStart(ops, key)
+                    .ifSuccess(array::add);
         }
         return array;
     }

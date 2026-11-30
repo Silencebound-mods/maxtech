@@ -3,7 +3,6 @@ package dev.silencebound.maxtech.storage.logic.controller;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
@@ -248,9 +247,9 @@ public final class ControllerLog {
             LogicKey item = action.item().get();
             switch (item) {
                 case LogicKey.Stack(KindKey<?> single) -> {
-                    StackKey key = StorageKeys.stack(single);
-                    itemKey = key instanceof ItemKey stack ? stack.item().getDescriptionId() : "";
-                    itemText = key != null ? key.toString() : single.toString();
+                    ItemKey stack = StorageKeys.item(single);
+                    itemKey = stack != null ? stack.item().getDescriptionId() : "";
+                    itemText = StorageKeys.movable(single) ? single.key().toString() : single.toString();
                 }
                 case LogicKey.Tag(var tag) -> itemText = "#" + tag.location();
                 case LogicKey.FluidTag(var tag) -> itemText = "#" + tag.location();

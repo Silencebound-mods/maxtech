@@ -22,6 +22,7 @@ import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.NetworkNames;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.snapshot.NetworkSnapshot;
 import dev.silencebound.maxtech.storage.network.snapshot.SnapshotDevices;
 import dev.silencebound.maxtech.storage.p2p.P2PBlock;
@@ -273,8 +274,8 @@ public final class NetworkSnapshotKindsGameTests {
             }
         };
 
-        private static final GeneratorSettings SETTINGS = GeneratorSettings.DEFAULT.withOutput(Optional.of(COBBLE))
-                .withStrength(7);
+        private static final GeneratorSettings SETTINGS = GeneratorSettings.DEFAULT
+                .withOutput(Optional.of(StorageKeys.of(COBBLE))).withStrength(7);
 
         final String id;
 

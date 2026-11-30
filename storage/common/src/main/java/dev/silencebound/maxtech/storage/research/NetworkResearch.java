@@ -3,13 +3,11 @@ package dev.silencebound.maxtech.storage.research;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.storage.api.StorageDevice;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.network.NetworkObserver;
 import dev.silencebound.maxtech.storage.network.NetworkState;
-import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -111,9 +109,8 @@ final class NetworkResearch implements NetworkObserver {
         if (current == null) {
             return;
         }
-        StackKey stack = StorageKeys.stack(key);
-        if (total == delta && stack != null) {
-            Research.entered(server, current, stack);
+        if (total == delta) {
+            Research.entered(server, current, key);
         }
         if (storeItems >= 0 && items > reportedItems) {
             reportedItems = items;

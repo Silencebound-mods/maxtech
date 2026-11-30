@@ -271,7 +271,7 @@ public final class BoardScreen extends DeviceScreen<BoardMenu> {
     private void post(int i) {
         ItemKey item = picked;
         if (item != null) {
-            Platform.get().network().sendToServer(new BoardMenu.Post(menu.containerId, item, i));
+            Platform.get().network().sendToServer(new BoardMenu.Post(menu.containerId, StorageKeys.of(item), i));
         } else {
             click(BoardMenu.POST + i);
         }

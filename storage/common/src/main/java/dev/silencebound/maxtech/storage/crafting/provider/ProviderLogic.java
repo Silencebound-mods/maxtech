@@ -5,6 +5,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.platform.CachedBlockLookup;
 import dev.silencebound.maxtech.lib.platform.Platform;
@@ -964,7 +965,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         return core == null || core.isEmpty();
     }
 
-    /** {@link #returnOwed(KindKey)} for a stack key; for tests until KindKey part e. */
+    /** {@link #returnOwed(KindKey)} for a stack key; for the GameTests until KindKey part e2. */
     public long returnOwed(StackKey key) {
         return returnOwed(StorageKeys.of(key));
     }
@@ -1119,7 +1120,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
                 continue;
             }
             // The network's interned key: no kind key per slot for what the network holds.
-            KindKey<?> key = transfer.kindKey(StackKeys.of(resource));
+            KindKey<?> key = transfer.kindKey(resource);
             long want = everything ? amount : Math.min(amount, expected.getLong(key) + chanceExpected.getLong(key));
             want = Math.min(Math.min(want, transfer.batchLimit(key.kind())), Integer.MAX_VALUE);
             if (want <= 0) {
@@ -1153,7 +1154,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         boolean missed = false;
         for (int run = 0; run < handler.size(); run++) {
             outputMoves.clear();
-            long budget = transfer.beginOperation(StackKey.Kind.ITEM);
+            long budget = transfer.beginOperation(ResourceKinds.ITEM);
             if (budget <= 0) {
                 break;
             }
@@ -1167,7 +1168,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
                         if (resource.isEmpty() || amount <= 0) {
                             continue;
                         }
-                        KindKey<?> key = transfer.kindKey(StackKeys.of(resource));
+                        KindKey<?> key = transfer.kindKey(resource);
                         // What this operation took of the key already counts against what is expected of it.
                         long want = everything
                                 ? amount
@@ -1186,7 +1187,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
                         }
                     }
                 } finally {
-                    paid = transfer.finishOperation(StackKey.Kind.ITEM, moved, root);
+                    paid = transfer.finishOperation(ResourceKinds.ITEM, moved, root);
                 }
                 if (paid) {
                     root.commit();

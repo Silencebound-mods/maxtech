@@ -6,10 +6,11 @@ import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.board.client.BoardScreen;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternPanel;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.port.PortFilter;
 import dev.silencebound.maxtech.storage.port.client.PortScreen;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalScreen;
@@ -38,7 +39,7 @@ final class EmiGhostTargets {
             @Override
             List<Drop> drops(TerminalScreen screen, EmiIngredient dragged) {
                 List<Drop> drops = new ArrayList<>();
-                StackKey key = key(dragged);
+                KindKey<?> key = key(dragged);
                 for (int slot = 0; key != null && slot < PatternPanel.SLOTS; slot++) {
                     Rect2i area = screen.patternSlotArea(slot);
                     if (area != null) {
@@ -52,7 +53,7 @@ final class EmiGhostTargets {
         registry.addDragDropHandler(BoardScreen.class, new Targets<BoardScreen>() {
             @Override
             List<Drop> drops(BoardScreen screen, EmiIngredient dragged) {
-                if (key(dragged) instanceof ItemKey item) {
+                if (StorageKeys.inner(key(dragged)) instanceof ItemKey item) {
                     return List.of(new Drop(screen.requestSlotArea(), () -> screen.pick(item)));
                 }
                 return List.of();
@@ -62,7 +63,7 @@ final class EmiGhostTargets {
             @Override
             List<Drop> drops(ViewFilterScreen screen, EmiIngredient dragged) {
                 List<Drop> drops = new ArrayList<>();
-                StackKey key = key(dragged);
+                KindKey<?> key = key(dragged);
                 for (int index = 0; key != null && index < CellFilter.SIZE; index++) {
                     int target = index;
                     drops.add(new Drop(screen.entryArea(index), () -> screen.dropOnEntry(target, key)));
@@ -85,9 +86,9 @@ final class EmiGhostTargets {
     }
 
     /** The key an ingredient stands for: the first item or fluid it shows; null for anything else. */
-    static @Nullable StackKey key(EmiIngredient ingredient) {
+    static @Nullable KindKey<?> key(EmiIngredient ingredient) {
         for (EmiStack stack : ingredient.getEmiStacks()) {
-            StackKey key = EmiRecipeInputs.key(stack);
+            KindKey<?> key = EmiRecipeInputs.key(stack);
             if (key != null) {
                 return key;
             }
@@ -97,7 +98,7 @@ final class EmiGhostTargets {
 
     /** What a port filter slot holds for an ingredient: the item, or a fluid's filled bucket; empty for the rest. */
     static ItemStack ghost(EmiIngredient ingredient) {
-        StackKey key = key(ingredient);
+        Object key = StorageKeys.inner(key(ingredient));
         if (key instanceof ItemKey item) {
             return item.toStack(1);
         }

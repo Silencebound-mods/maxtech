@@ -61,7 +61,7 @@ public final class CraftingDeliveries {
         }
     }
 
-    /** {@link #delivered(NetworkState, KindKey, long)} for a stack key; an adapter until KindKey part e. */
+    /** {@link #delivered(NetworkState, KindKey, long)} for a stack key; for the GameTests until KindKey part e2. */
     public static void delivered(NetworkState network, StackKey key, long amount) {
         delivered(network, network.kindKey(key), amount);
     }

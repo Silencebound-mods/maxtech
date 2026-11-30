@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -158,7 +159,7 @@ public final class KeptEntriesGameTests {
                 throw new GameTestAssertException("a cell with a kept key did not mount");
             }
             long keptBytes = CellBytes.bytes(KEPT_COUNT, StorageServerConfig.CELL_KIND_BYTES.getAsLong(),
-                    type.unitsPerByte(StackKey.Kind.ITEM));
+                    type.unitsPerByte(ResourceKinds.ITEM));
             helper.assertValueEqual(cell.usedBytes(), original.usedBytes() + keptBytes, "bytes, kept included");
             helper.assertValueEqual(loaded.requiredBytes(id, type), cell.usedBytes(), "required bytes");
             helper.assertValueEqual(cell.kinds(), 3, "mounted kinds, kept included");
@@ -209,7 +210,7 @@ public final class KeptEntriesGameTests {
         long overhead = key.hasComponents()
                 ? StorageServerConfig.CELL_COMPONENT_KIND_BYTES.getAsLong()
                 : StorageServerConfig.CELL_KIND_BYTES.getAsLong();
-        return CellBytes.bytes(count, overhead, CellContent.ITEM_TYPE.get().unitsPerByte(StackKey.Kind.ITEM));
+        return CellBytes.bytes(count, overhead, CellContent.ITEM_TYPE.get().unitsPerByte(ResourceKinds.ITEM));
     }
 
     /**

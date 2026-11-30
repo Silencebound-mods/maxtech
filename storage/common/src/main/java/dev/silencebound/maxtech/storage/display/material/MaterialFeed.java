@@ -2,7 +2,6 @@ package dev.silencebound.maxtech.storage.display.material;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.QueueBackgroundCrafting;
 import dev.silencebound.maxtech.storage.crafting.order.OrderList;
@@ -60,7 +59,7 @@ public final class MaterialFeed implements RowFeed, KeyListener {
     }
 
     /** One listed key and the amount the list needs of it. */
-    public record Entry(StackKey key, long need) {
+    public record Entry(KindKey<?> key, long need) {
     }
 
     private final RowFeed.Screen screen;
@@ -89,7 +88,7 @@ public final class MaterialFeed implements RowFeed, KeyListener {
         List<CraftingPlanner.Root> roots = OrderList.resolve(screen.host().settings().list()).roots();
         cut = roots.size() > MAX_ENTRIES;
         for (int i = 0; i < roots.size() && i < MAX_ENTRIES; i++) {
-            entries.add(new Entry(roots.get(i).stack(), roots.get(i).amount()));
+            entries.add(new Entry(roots.get(i).key(), roots.get(i).amount()));
         }
         if (network != null) {
             for (int i = 0; i < entries.size(); i++) {
@@ -130,7 +129,7 @@ public final class MaterialFeed implements RowFeed, KeyListener {
         boolean anyMissing = false;
         for (int i = 0; i < entries.size(); i++) {
             Entry entry = entries.get(i);
-            long have = network.contents().amount(entry.key());
+            long have = network.amount(entry.key());
             if (have >= entry.need()) {
                 complete++;
             } else {
@@ -157,7 +156,7 @@ public final class MaterialFeed implements RowFeed, KeyListener {
                 .of(done ? ScreenRows.GOOD : ScreenRows.WARN, PatternItem.name(entry.key()), Component.translatable(
                         MaterialTexts.HAVE_NEED, AmountFormat.compact(have), AmountFormat.compact(entry.need())))
                 .withFill(ScreenRows.perMille(have, entry.need()));
-        return entry.key() instanceof ItemKey item ? row.withIcon(item.item()) : row;
+        return entry.key().key() instanceof ItemKey item ? row.withIcon(item.item()) : row;
     }
 
     /** The entries' missing amounts that have a pattern on {@code network}, in order. */
@@ -165,7 +164,7 @@ public final class MaterialFeed implements RowFeed, KeyListener {
         List<CraftingPlanner.Root> out = new ArrayList<>();
         for (int i = 0; i < entries.size(); i++) {
             Entry entry = entries.get(i);
-            long missing = entry.need() - network.contents().amount(entry.key());
+            long missing = entry.need() - network.amount(entry.key());
             if (missing > 0 && network.patterns().isCraftable(entry.key())) {
                 out.add(new CraftingPlanner.Root(entry.key(), missing));
             }
@@ -175,7 +174,7 @@ public final class MaterialFeed implements RowFeed, KeyListener {
 
     private static boolean anyMissing(NetworkState network, List<Entry> entries) {
         for (int i = 0; i < entries.size(); i++) {
-            if (network.contents().amount(entries.get(i).key()) < entries.get(i).need()) {
+            if (network.amount(entries.get(i).key()) < entries.get(i).need()) {
                 return true;
             }
         }
@@ -223,7 +222,7 @@ public final class MaterialFeed implements RowFeed, KeyListener {
         int shortEntries = 0;
         for (int i = 0; i < entries.size(); i++) {
             Entry entry = entries.get(i);
-            if (!(entry.key() instanceof ItemKey item)) {
+            if (!(entry.key().key() instanceof ItemKey item)) {
                 continue;
             }
             long moved = DisplayTerminal.takeInto(player, network, item, entry.need());

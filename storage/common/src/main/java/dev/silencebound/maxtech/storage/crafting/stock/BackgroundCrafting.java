@@ -2,9 +2,9 @@ package dev.silencebound.maxtech.storage.crafting.stock;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
-import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -31,14 +31,14 @@ public interface BackgroundCrafting {
      *            whose device asks, for research and security
      */
     record Request(KindKey<?> key, long amount, int priority, int cpuTier, OwnerRecord owner) {
-        /** A request for an item or fluid key; allocates its kind key. An adapter until KindKey part e. */
+        /** A request for an item or fluid key; for the GameTests until KindKey part e2. */
         public Request(StackKey key, long amount, int priority, int cpuTier, OwnerRecord owner) {
             this(StorageKeys.of(key), amount, priority, cpuTier, owner);
         }
 
-        /** The item or fluid key asked for; throws for another kind. An adapter until KindKey part e. */
+        /** The item or fluid key asked for; for the GameTests until KindKey part e2. */
         public StackKey stack() {
-            return StorageKeys.requireStack(key);
+            return (StackKey) key.key();
         }
     }
 

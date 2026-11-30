@@ -90,10 +90,10 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
     /** What the network was told the inventory holds: the last look, changed since by committed moves. */
     private Object2LongOpenHashMap<KindKey<?>> seen = new Object2LongOpenHashMap<>();
     /**
-     * The kind key of each stack key a look found, so a look builds only a stack key for a resource it saw before; keys
-     * the last look no longer found leave it.
+     * The kind key of each item or fluid key a look found, so a look builds only an item or fluid key for a resource it
+     * saw before; keys the last look no longer found leave it.
      */
-    private final Object2ObjectOpenHashMap<StackKey, KindKey<?>> kinds = new Object2ObjectOpenHashMap<>();
+    private final Object2ObjectOpenHashMap<Object, KindKey<?>> kinds = new Object2ObjectOpenHashMap<>();
     /** The next look, swapped with {@link #seen}. */
     private Object2LongOpenHashMap<KindKey<?>> fresh = new Object2LongOpenHashMap<>();
     /** The moves of the open transactions, oldest first; a snapshot is the log's size. */
@@ -337,10 +337,7 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
         }
         for (Object2LongMap.Entry<KindKey<?>> entry : Object2LongMaps.fastIterable(seen)) {
             if (!fresh.containsKey(entry.getKey())) {
-                StackKey stack = StorageKeys.stack(entry.getKey());
-                if (stack != null) {
-                    kinds.remove(stack);
-                }
+                kinds.remove(entry.getKey().key());
                 changed = true;
                 if (current != null) {
                     current.changed(entry.getKey(), -entry.getLongValue());
@@ -362,10 +359,10 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
             }
             long amount = handler.getAmountAsLong(index);
             if (amount > 0 && filter.accepts(resource)) {
-                StackKey stack = StackKeys.of(resource);
+                Object stack = StackKeys.of(resource);
                 KindKey<?> key = kinds.get(stack);
                 if (key == null) {
-                    key = StorageKeys.of(stack);
+                    key = StorageKeys.wrap(stack);
                     kinds.put(stack, key);
                 }
                 fresh.addTo(key, amount);
@@ -426,13 +423,14 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
         return z ^ (z >>> 31);
     }
 
+    /** {@link #shown(KindKey)} for a stack key; for the GameTests until KindKey part e2. */
+    public long shown(StackKey key) {
+        return shown(StorageKeys.of(key));
+    }
+
     /** The amount of {@code key} the network was told about; tests read it. */
     public long shown(KindKey<?> key) {
         return seen.getLong(key);
     }
 
-    /** {@link #shown(KindKey)} for a stack key; for tests, until KindKey part e. */
-    public long shown(StackKey key) {
-        return shown(StorageKeys.of(key));
-    }
 }

@@ -7,8 +7,8 @@ import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext
 
 /**
  * A {@link StorageProvider} still written against {@link StackKey}s: it implements the stack key methods, and the kind
- * key ones hand it the item or fluid inside a key and move nothing of any other kind. An adapter for the providers not
- * moved to kind keys yet (ports, subnets; KindKey part b2), removed in part e. Server thread only.
+ * key ones hand it the item or fluid inside a key and move nothing of any other kind. For the GameTests' providers
+ * until KindKey part e2; no provider in Storage uses it. Server thread only.
  */
 public interface StackStorageProvider extends StorageProvider {
     @Override
@@ -22,19 +22,19 @@ public interface StackStorageProvider extends StorageProvider {
 
     @Override
     default long insert(KindKey<?> key, long amount, TransactionContext transaction) {
-        StackKey stack = StorageKeys.stack(key);
+        StackKey stack = key.key() instanceof StackKey found ? found : null;
         return stack == null ? 0 : insert(stack, amount, transaction);
     }
 
     @Override
     default long extract(KindKey<?> key, long amount, TransactionContext transaction) {
-        StackKey stack = StorageKeys.stack(key);
+        StackKey stack = key.key() instanceof StackKey found ? found : null;
         return stack == null ? 0 : extract(stack, amount, transaction);
     }
 
     @Override
     default long amount(KindKey<?> key) {
-        StackKey stack = StorageKeys.stack(key);
+        StackKey stack = key.key() instanceof StackKey found ? found : null;
         return stack == null ? 0 : amount(stack);
     }
 }

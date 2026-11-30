@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.machine;
 import dev.silencebound.maxtech.lib.api.recipe.ItemInput;
 import dev.silencebound.maxtech.lib.api.recipe.ItemOutput;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.security.OwnerSecurity;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
@@ -107,8 +108,8 @@ public final class MachineExport {
         List<Optional<PatternDraft.Output>> outputs = new ArrayList<>();
         for (ItemOutput output : recipe.outputs()) {
             ItemStack stack = output.item().create();
-            outputs.add(Optional.of(new PatternDraft.Output(ItemKey.of(stack.copyWithCount(1)), stack.getCount(),
-                    output.guaranteed() ? 1f : (float) output.chance() / ItemOutput.ALWAYS)));
+            outputs.add(Optional.of(new PatternDraft.Output(StorageKeys.of(ItemKey.of(stack.copyWithCount(1))),
+                    stack.getCount(), output.guaranteed() ? 1f : (float) output.chance() / ItemOutput.ALWAYS)));
         }
         if (inputs.size() > PatternDraft.INPUTS || outputs.size() > PatternDraft.OUTPUTS) {
             return null;
@@ -132,7 +133,7 @@ public final class MachineExport {
                 && input.ingredient().getValues()[0] instanceof Ingredient.TagValue(TagKey<Item> key)) {
             tag = Optional.of(new PatternIngredient.ItemTag(key));
         }
-        return new PatternDraft.Input(ItemKey.of(first), input.count(), tag, false, Optional.empty(),
+        return new PatternDraft.Input(StorageKeys.of(ItemKey.of(first)), input.count(), tag, false, Optional.empty(),
                 !input.consumed());
     }
 

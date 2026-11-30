@@ -30,6 +30,7 @@ import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalContent
 import dev.silencebound.maxtech.storage.mail.MailData;
 import dev.silencebound.maxtech.storage.mail.ServiceBlockEntity;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.registry.ModMenus;
@@ -167,15 +168,15 @@ public final class GridPanelGameTests {
             helper.assertTrue(terminal.contents().containsKey(network.contents().keyId(IRON)),
                     "the grid lists the ingots");
             click(menu, player, Action.MODE_PROCESSING, 0);
-            helper.assertTrue(panel.ghost(player, 0, IRON), "input set");
-            helper.assertTrue(panel.ghost(player, PatternDraft.INPUTS, IRON), "output set");
-            helper.assertTrue(panel.ghost(player, 1, FluidKey.of(Fluids.WATER)), "fluid input set");
-            helper.assertFalse(panel.ghost(player, PatternPanel.SLOTS, IRON), "a slot out of range");
+            helper.assertTrue(panel.ghost(player, 0, StorageKeys.of(IRON)), "input set");
+            helper.assertTrue(panel.ghost(player, PatternDraft.INPUTS, StorageKeys.of(IRON)), "output set");
+            helper.assertTrue(panel.ghost(player, 1, StorageKeys.of(FluidKey.of(Fluids.WATER))), "fluid input set");
+            helper.assertFalse(panel.ghost(player, PatternPanel.SLOTS, StorageKeys.of(IRON)), "a slot out of range");
             PatternDraft draft = panel.draft();
-            helper.assertValueEqual(draft.inputs().get(0).orElseThrow().key(), IRON, "the input's key");
+            helper.assertValueEqual(draft.inputs().get(0).orElseThrow().key().key(), IRON, "the input's key");
             helper.assertValueEqual(draft.inputs().get(0).orElseThrow().amount(), 1L, "one ingot");
             helper.assertValueEqual(draft.inputs().get(1).orElseThrow().amount(), 1000L, "a bucket of water");
-            helper.assertValueEqual(draft.outputs().get(0).orElseThrow().key(), IRON, "the output's key");
+            helper.assertValueEqual(draft.outputs().get(0).orElseThrow().key().key(), IRON, "the output's key");
             helper.assertValueEqual(network.contents().amount(IRON), 10L, "the network keeps every ingot");
             helper.assertValueEqual(count(player), 0, "nothing in the inventory");
             helper.assertTrue(menu.getCarried().isEmpty(), "nothing on the cursor");
@@ -221,10 +222,10 @@ public final class GridPanelGameTests {
         PatternPanel panel = panel(ghosts);
 
         click(ghosts, player, Action.MODE_PROCESSING, 0);
-        panel.ghost(player, 0, ORE);
+        panel.ghost(player, 0, StorageKeys.of(ORE));
         click(ghosts, player, Action.MORE, 0);
-        panel.ghost(player, 1, FluidKey.of(Fluids.WATER));
-        panel.ghost(player, PatternDraft.INPUTS, IRON);
+        panel.ghost(player, 1, StorageKeys.of(FluidKey.of(Fluids.WATER)));
+        panel.ghost(player, PatternDraft.INPUTS, StorageKeys.of(IRON));
         click(stacks, player, Action.MODE_PROCESSING, 0);
         carried(stacks, player, Action.SET, 0, Items.IRON_ORE, 2);
         carried(stacks, player, Action.SET_FLUID, 1, Items.WATER_BUCKET, 1);
@@ -236,7 +237,7 @@ public final class GridPanelGameTests {
         click(ghosts, player, Action.MODE_CRAFTING, 0);
         click(stacks, player, Action.MODE_CRAFTING, 0);
         for (int cell : new int[]{0, 1, 3, 4}) {
-            panel.ghost(player, cell, PLANKS);
+            panel.ghost(player, cell, StorageKeys.of(PLANKS));
             carried(stacks, player, Action.SET, cell, Items.OAK_PLANKS, 1);
         }
         compare(helper, encode(helper, ghosts, player), encode(helper, stacks, player), "crafting");
@@ -265,7 +266,7 @@ public final class GridPanelGameTests {
                     "the block entity id");
             helper.assertTrue(Objects.equals(MaxtechStorage.id("pattern_terminal"),
                     BuiltInRegistries.MENU.getKey(ModMenus.PATTERN_TERMINAL.get())), "the menu id");
-            terminal.encoder().setKey(0, IRON);
+            terminal.encoder().setKey(0, StorageKeys.of(IRON));
             TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING,
                     helper.getLevel().registryAccess());
             terminal.encoder().save(output);
@@ -287,7 +288,7 @@ public final class GridPanelGameTests {
                 helper.assertTrue(Objects.equals(menu.getType(), ModMenus.PATTERN_TERMINAL.get()),
                         "the pattern menu type");
                 helper.assertTrue(menu.stillValid(player), "the menu stays open");
-                helper.assertValueEqual(panel(menu).draft().inputs().get(0).orElseThrow().key(), IRON,
+                helper.assertValueEqual(panel(menu).draft().inputs().get(0).orElseThrow().key().key(), IRON,
                         "the saved draft");
             }
         }).thenSucceed();

@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.order;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
@@ -68,12 +68,12 @@ public final class OrderList {
     }
 
     /**
-     * One request of a list: {@code amount} of {@code key}. Sent as a stack key until KindKey part d; a list holds only
-     * items and fluids ({@link #key(ListCode.Entry)}).
+     * One request of a list: {@code amount} of {@code key}, sent in the stack key format; a list holds only items and
+     * fluids ({@link #key(ListCode.Entry)}).
      */
     static final StreamCodec<RegistryFriendlyByteBuf, CraftingPlanner.Root> ROOT_CODEC = StreamCodec.composite(
-            StackKey.STREAM_CODEC, root -> StorageKeys.requireStack(root.key()), ByteBufCodecs.VAR_LONG,
-            CraftingPlanner.Root::amount, (key, amount) -> new CraftingPlanner.Root(key, amount));
+            StorageKeys.STACK_STREAM_FORMAT, CraftingPlanner.Root::key, ByteBufCodecs.VAR_LONG,
+            CraftingPlanner.Root::amount, CraftingPlanner.Root::new);
 
     /** Client to server: plan {@code roots} as one order for terminal menu {@code containerId}. */
     public record Plan(int containerId, int request, List<CraftingPlanner.Root> roots) implements CustomPacketPayload {
@@ -110,7 +110,7 @@ public final class OrderList {
         List<CraftingPlanner.Root> roots = new ArrayList<>(parsed.entries().size());
         List<String> errors = new ArrayList<>(parsed.errors());
         for (ListCode.Entry entry : parsed.entries()) {
-            Optional<StackKey> key = key(entry);
+            Optional<KindKey<?>> key = key(entry);
             if (key.isPresent()) {
                 roots.add(new CraftingPlanner.Root(key.get(), entry.amount()));
             } else {
@@ -121,7 +121,7 @@ public final class OrderList {
     }
 
     /** The key an entry names, empty for an id no registry has (air and empty fluid included). */
-    public static Optional<StackKey> key(ListCode.Entry entry) {
+    public static Optional<KindKey<?>> key(ListCode.Entry entry) {
         ResourceLocation id = ResourceLocation.tryParse(entry.id());
         if (id == null) {
             return Optional.empty();
@@ -129,12 +129,12 @@ public final class OrderList {
         if (entry.fluid()) {
             Optional<Fluid> fluid = BuiltInRegistries.FLUID.getOptional(id);
             return fluid.isPresent() && !fluid.get().equals(Fluids.EMPTY)
-                    ? Optional.of(FluidKey.of(fluid.get()))
+                    ? Optional.of(StorageKeys.of(FluidKey.of(fluid.get())))
                     : Optional.empty();
         }
         Optional<Item> item = BuiltInRegistries.ITEM.getOptional(id);
         return item.isPresent() && !item.get().equals(Items.AIR)
-                ? Optional.of(ItemKey.of(item.get()))
+                ? Optional.of(StorageKeys.of(ItemKey.of(item.get())))
                 : Optional.empty();
     }
 

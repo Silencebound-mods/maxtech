@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.iface;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import net.minecraft.core.registries.Registries;
@@ -27,7 +27,7 @@ public final class InterfaceCrafting {
          * runs and finds the slot waiting, so a handler that requests a job must remember it and not request again
          * while it runs. Must not block.
          */
-        void missing(InterfaceDevice device, NetworkState network, ItemStack card, int slot, StackKey key,
+        void missing(InterfaceDevice device, NetworkState network, ItemStack card, int slot, KindKey<?> key,
                 long missing);
     }
 

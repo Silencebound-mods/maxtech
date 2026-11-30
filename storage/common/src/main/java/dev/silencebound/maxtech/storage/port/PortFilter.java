@@ -4,7 +4,6 @@ import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.storage.cell.KeyMatch;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
@@ -373,8 +372,6 @@ public final class PortFilter extends SimpleContainer {
         final MatchMode mode;
         final boolean fluid;
         final KindKey<?> key;
-        /** {@link #key}'s item or fluid key, for crafting requests; an adapter until KindKey part c. */
-        final StackKey stack;
         final Resource resource;
         final Object base;
         final @Nullable TagKey<Item> itemTag;
@@ -382,13 +379,12 @@ public final class PortFilter extends SimpleContainer {
         final String mod;
         final int keep;
 
-        private Entry(int slot, MatchMode mode, boolean fluid, StackKey stack, Resource resource, Object base,
+        private Entry(int slot, MatchMode mode, boolean fluid, KindKey<?> key, Resource resource, Object base,
                 @Nullable TagKey<Item> itemTag, @Nullable TagKey<Fluid> fluidTag, String mod, int keep) {
             this.slot = slot;
             this.mode = mode;
             this.fluid = fluid;
-            this.key = StorageKeys.of(stack);
-            this.stack = stack;
+            this.key = key;
             this.resource = resource;
             this.base = base;
             this.itemTag = itemTag;
@@ -408,15 +404,15 @@ public final class PortFilter extends SimpleContainer {
                 TagKey<Fluid> fluidTag = effective == MatchMode.TAG && tag != null
                         ? TagKey.create(Registries.FLUID, tag)
                         : null;
-                return new Entry(slot, effective, true, key, StackKeys.toResource(key), key.base(), null, fluidTag,
-                        KeyMatch.mod(fluid), keep);
+                return new Entry(slot, effective, true, StorageKeys.of(key), StackKeys.toResource(key), fluid, null,
+                        fluidTag, KeyMatch.mod(fluid), keep);
             }
             ItemKey key = ItemKey.of(stack);
             TagKey<Item> itemTag = effective == MatchMode.TAG && tag != null
                     ? TagKey.create(Registries.ITEM, tag)
                     : null;
-            return new Entry(slot, effective, false, key, StackKeys.toResource(key), key.base(), itemTag, null,
-                    KeyMatch.mod(stack.getItem()), keep);
+            return new Entry(slot, effective, false, StorageKeys.of(key), StackKeys.toResource(key), key.item(),
+                    itemTag, null, KeyMatch.mod(stack.getItem()), keep);
         }
 
         /** Whether the entry matches {@code resource}; allocates nothing. */
@@ -449,22 +445,23 @@ public final class PortFilter extends SimpleContainer {
         // As above.
         @SuppressWarnings("ReferenceEquality")
         boolean matches(KindKey<?> key) {
-            if (key.kind() != this.key.kind() || !(key.key() instanceof StackKey other)) {
+            if (key.kind() != this.key.kind() || !StorageKeys.movable(key)) {
                 return false;
             }
             if (mode == MatchMode.EXACT) {
-                return stack.equals(other);
+                return this.key.equals(key);
             }
             if (mode == MatchMode.FUZZY) {
-                return other.base() == base;
+                return StorageKeys.base(key) == base;
             }
-            return switch (other) {
+            return switch (key.key()) {
                 case ItemKey item -> !fluid && (mode == MatchMode.TAG
                         ? itemTag != null && KeyMatch.inTag(item.item(), itemTag)
                         : KeyMatch.fromMod(item.item(), mod));
                 case FluidKey liquid -> fluid && (mode == MatchMode.TAG
                         ? fluidTag != null && KeyMatch.inFluidTag(liquid.fluid(), fluidTag)
                         : KeyMatch.fluidFromMod(liquid.fluid(), mod));
+                default -> false;
             };
         }
     }

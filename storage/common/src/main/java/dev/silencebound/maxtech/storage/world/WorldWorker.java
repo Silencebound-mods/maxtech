@@ -10,6 +10,7 @@ import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.config.StorageModules;
 import dev.silencebound.maxtech.storage.network.DeviceLink;
 import dev.silencebound.maxtech.storage.network.KeyListener;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
@@ -184,11 +185,11 @@ public abstract class WorldWorker implements WorldDevice {
 
     private void relisten() {
         for (ItemKey key : listened) {
-            host.link().unlisten(key, listener);
+            host.link().unlisten(StorageKeys.of(key), listener);
         }
         listened = filter.exactKeys();
         for (ItemKey key : listened) {
-            host.link().listen(key, listener);
+            host.link().listen(StorageKeys.of(key), listener);
         }
     }
 

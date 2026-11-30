@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.cell;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import java.util.List;
 import net.minecraft.nbt.CompoundTag;
@@ -67,7 +68,8 @@ final class KeptKeys {
     long bytes(CellType type, long kindBytes, long componentKindBytes) {
         long total = 0;
         for (int i = 0; i < keys.size(); i++) {
-            StackKey.@Nullable Kind kind = kind(keys.get(i));
+            @Nullable
+            ResourceKind<?> kind = kind(keys.get(i));
             if (kind != null && kind != type.kind()) {
                 return Long.MAX_VALUE;
             }
@@ -85,11 +87,11 @@ final class KeptKeys {
      * The kind a saved key tag names: an item for a tag without a readable kind (the codec's default type),
      * {@code null} for a kind that is neither items nor fluids.
      */
-    static StackKey.@Nullable Kind kind(Tag key) {
+    static @Nullable ResourceKind<?> kind(Tag key) {
         String kind = key instanceof CompoundTag tag ? Nbt.getStringOr(tag, "kind", "") : "";
         return switch (kind) {
-            case "", "item", "maxtech_lib:item" -> StackKey.Kind.ITEM;
-            case "fluid", "maxtech_lib:fluid" -> StackKey.Kind.FLUID;
+            case "", "item", "maxtech_lib:item" -> ResourceKinds.ITEM;
+            case "fluid", "maxtech_lib:fluid" -> ResourceKinds.FLUID;
             default -> null;
         };
     }

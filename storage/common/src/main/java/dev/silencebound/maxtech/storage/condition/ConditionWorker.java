@@ -3,7 +3,6 @@ package dev.silencebound.maxtech.storage.condition;
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
@@ -497,13 +496,13 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
 
     private void listenKey(ConditionSettings watched) {
         if ((watched.type() == ConditionType.ITEM_COUNT || watched.type().crafting()) && watched.item().isPresent()) {
-            device.deviceLink().listen(watched.item().get(), this);
+            device.deviceLink().listen(StorageKeys.of(watched.item().get()), this);
         }
     }
 
     private void unlistenKey(ConditionSettings watched) {
         if (watched.item().isPresent()) {
-            device.deviceLink().unlisten(watched.item().get(), this);
+            device.deviceLink().unlisten(StorageKeys.of(watched.item().get()), this);
         }
     }
 
@@ -738,7 +737,7 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
     }
 
     /** Whether one of {@code job}'s steps crafts or generates {@code key}. */
-    private static boolean makes(CraftingJob job, StackKey key) {
+    private static boolean makes(CraftingJob job, ItemKey key) {
         List<CraftingJob.Step> steps = job.steps();
         for (int i = 0; i < steps.size(); i++) {
             if (PlanTree.crafts(steps.get(i).pattern()) && key.equals(steps.get(i).key().key())) {
@@ -831,9 +830,11 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
      */
     private final class CraftSource implements PatternProvider, GeneratorSource {
         @Override
-        public Optional<StackKey> output() {
+        public Optional<KindKey<?>> output() {
             Optional<ItemKey> item = settings.item();
-            return craftOutput(settings) && item.isPresent() ? Optional.of(item.get()) : Optional.empty();
+            return craftOutput(settings) && item.isPresent()
+                    ? Optional.of(StorageKeys.of(item.get()))
+                    : Optional.empty();
         }
 
         /** No priority of its own: on a tie the planner takes generators before patterns, as AE2 takes emitters. */

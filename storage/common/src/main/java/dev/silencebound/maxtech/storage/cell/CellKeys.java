@@ -3,7 +3,6 @@ package dev.silencebound.maxtech.storage.cell;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.DynamicOps;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.resource.KeyRegistry;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import org.jspecify.annotations.Nullable;
@@ -11,7 +10,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * The cells' shared key registry (ADR-0017): every key is a {@link KindKey}, interned once, and saved with
  * {@link KindKey#CODEC}. Cells hold items and fluids only for now. The network hands cells the interned kind keys of
- * its own index; the {@link StackKey} lookups here are adapters for code not moved yet and make a kind key per call.
+ * its own index.
  *
  * <p>
  * Server thread only; the kind key lookups allocate nothing.
@@ -21,11 +20,11 @@ final class CellKeys {
 
     /** Whether cells can hold {@code key} now: an item or a fluid. Keys of other kinds are kept as saved. */
     static boolean storable(KindKey<?> key) {
-        return key.key() instanceof StackKey;
+        return StorageKeys.movable(key);
     }
 
     /**
-     * Reads one saved key. A key saved before cells used kind keys (a {@link StackKey#CODEC} tag, whose {@code kind} is
+     * Reads one saved key. A key saved before cells used kind keys (a {@code StackKey.CODEC} tag, whose {@code kind} is
      * {@code item} or {@code fluid}) is read as its kind key; a key of a kind no loaded mod registers reads as an
      * unknown resource.
      */
@@ -35,11 +34,6 @@ final class CellKeys {
 
     KeyRegistry<KindKey<?>> registry() {
         return registry;
-    }
-
-    /** The id of {@code key}, or -1 if it is not interned. Allocates; an adapter until KindKey part e. */
-    int id(StackKey key) {
-        return registry.id(StorageKeys.of(key));
     }
 
     /** The id of {@code key}, or -1 if it is not interned. */
@@ -61,11 +55,11 @@ final class CellKeys {
         return registry.key(id);
     }
 
-    /** The stack key with {@code id}, or {@code null} for an id not in use. */
+    /** The item or fluid key with {@code id}, or {@code null} for an id not in use and for other kinds. */
     @Nullable
-    StackKey stackKey(int id) {
+    KindKey<?> storedKey(int id) {
         KindKey<?> key = registry.key(id);
-        return key == null ? null : StorageKeys.stack(key);
+        return key != null && storable(key) ? key : null;
     }
 
     /** Releases every key whose total is 0 now; see {@link KeyRegistry#releaseUnused()}. */
@@ -74,6 +68,6 @@ final class CellKeys {
     }
 
     private static Object base(KindKey<?> key) {
-        return key.key() instanceof StackKey stack ? stack.base() : key.key();
+        return StorageKeys.base(key);
     }
 }

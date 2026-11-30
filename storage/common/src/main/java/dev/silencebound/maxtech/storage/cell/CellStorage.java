@@ -20,6 +20,7 @@ import dev.silencebound.maxtech.lib.shim.saving.CodecSavedData;
 import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import it.unimi.dsi.fastutil.ints.Int2LongMap;
@@ -684,15 +685,13 @@ public final class CellStorage extends CodecSavedData {
         return keys;
     }
 
-    /** How much of {@code key} the cell {@code id} holds; 0 for an unknown cell and for kept keys. */
-    public long amount(long id, KindKey<?> key) {
-        StoredCell cell = cells(id).get(id);
-        int keyId = keys.id(key);
-        return cell == null || keyId < 0 ? 0 : cell.counts.count(keyId);
+    /** {@link #amount(long, KindKey)} for a stack key; for the GameTests until KindKey part e2. */
+    public long amount(long id, StackKey key) {
+        return amount(id, StorageKeys.of(key));
     }
 
-    /** How much of {@code key} the cell {@code id} holds; 0 for an unknown cell. */
-    public long amount(long id, StackKey key) {
+    /** How much of {@code key} the cell {@code id} holds; 0 for an unknown cell and for kept keys. */
+    public long amount(long id, KindKey<?> key) {
         StoredCell cell = cells(id).get(id);
         int keyId = keys.id(key);
         return cell == null || keyId < 0 ? 0 : cell.counts.count(keyId);
@@ -748,15 +747,15 @@ public final class CellStorage extends CodecSavedData {
         ObjectIterator<Int2LongMap.Entry> it = Int2LongMaps.fastIterator(cell.counts.view());
         while (it.hasNext()) {
             Int2LongMap.Entry entry = it.next();
-            StackKey key = keys.stackKey(entry.getIntKey());
+            KindKey<?> key = keys.storedKey(entry.getIntKey());
             if (key == null || entry.getLongValue() <= 0) {
                 continue;
             }
             if (!type.accepts(key)) {
                 return Long.MAX_VALUE;
             }
-            long bytes = CellBytes.bytes(entry.getLongValue(), key.hasComponents() ? componentKindBytes : kindBytes,
-                    type.unitsPerByte(key.kind()));
+            long bytes = CellBytes.bytes(entry.getLongValue(),
+                    StorageKeys.hasComponents(key) ? componentKindBytes : kindBytes, type.unitsPerByte(key.kind()));
             long sum = total + bytes;
             total = sum < total ? Long.MAX_VALUE : sum;
         }

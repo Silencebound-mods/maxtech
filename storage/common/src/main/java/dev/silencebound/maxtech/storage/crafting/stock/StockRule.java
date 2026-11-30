@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.stock;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
@@ -74,8 +75,13 @@ public record StockRule(Optional<KindKey<?>> key, long keep, long restart, long 
         return new StockRule(key, keep, restart, batch, priority, cpuTier, redstone, switchedOff);
     }
 
-    /** The rule for an item or fluid key; allocates its kind key. An adapter until KindKey part e. */
+    /** The rule for an item or fluid key; for the GameTests until KindKey part e2. */
     public StockRule withKey(StackKey key) {
+        return withKey(Optional.of(StorageKeys.of(key)));
+    }
+
+    /** The rule for an item key; allocates its kind key. */
+    public StockRule withKey(ItemKey key) {
         return withKey(Optional.of(StorageKeys.of(key)));
     }
 

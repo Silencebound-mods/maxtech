@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.lib.api.client.gui.IconButton;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
@@ -21,6 +21,7 @@ import dev.silencebound.maxtech.storage.crafting.terminal.PatternPanel;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternPanel.Action;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalContent;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.terminal.AmountFormat;
 import dev.silencebound.maxtech.storage.terminal.TerminalLayout;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
@@ -336,10 +337,10 @@ public final class PatternPanelView {
     }
 
     /**
-     * Sets the selected slot to {@code key} ({@link #ghost(int, StackKey)}) and moves the selection to the next slot of
+     * Sets the selected slot to {@code key} ({@link #ghost(int, KindKey)}) and moves the selection to the next slot of
      * the same kind the mode uses, so a few clicks on the grid fill a row of inputs.
      */
-    public void ghostSelected(StackKey key) {
+    public void ghostSelected(KindKey<?> key) {
         int slot = selected;
         if (slot < 0) {
             return;
@@ -352,7 +353,7 @@ public final class PatternPanelView {
     }
 
     /** Sets draft slot {@code slot} to one of {@code key} on the server; no item moves. */
-    public void ghost(int slot, StackKey key) {
+    public void ghost(int slot, KindKey<?> key) {
         Platform.get().network().sendToServer(new PatternPanel.Ghost(menu.containerId, slot, key));
     }
 
@@ -418,14 +419,16 @@ public final class PatternPanelView {
     }
 
     /** An item with its count, or a fluid as its bucket with its amount. */
-    private void drawKey(GuiGraphicsExtractor graphics, StackKey key, long amount, int x, int y) {
-        ItemStack icon = switch (key) {
+    private void drawKey(GuiGraphicsExtractor graphics, KindKey<?> key, long amount, int x, int y) {
+        ItemStack icon = switch (key.key()) {
             case ItemKey item -> item.toStack(1);
             case FluidKey fluid -> new ItemStack(fluid.fluid().getBucket());
+            default -> ItemStack.EMPTY;
         };
         graphics.item(icon, x, y);
-        if (amount > 1 || key instanceof FluidKey) {
-            String label = key instanceof FluidKey ? AmountFormat.fluid(amount) : AmountFormat.compact(amount);
+        boolean fluid = StorageKeys.fluid(key);
+        if (amount > 1 || fluid) {
+            String label = fluid ? AmountFormat.fluid(amount) : AmountFormat.compact(amount);
             TextScale.text(graphics, font, label, x + 17 - font.width(label), y + 9, 0xFFFFFFFF, true);
         }
     }

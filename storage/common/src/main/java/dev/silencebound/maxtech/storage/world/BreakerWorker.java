@@ -77,8 +77,8 @@ final class BreakerWorker extends TriggeredWorker {
         List<ItemStack> drops = Block.getDrops(state, level, target, blockEntity, actor, used);
         try (Transaction transaction = Transaction.openRoot()) {
             for (ItemStack drop : drops) {
-                if (!drop.isEmpty()
-                        && transfer.insert(ItemKey.of(drop), drop.getCount(), transaction) < drop.getCount()) {
+                if (!drop.isEmpty() && transfer.insert(transfer.kindKey(ItemKey.of(drop)), drop.getCount(),
+                        transaction) < drop.getCount()) {
                     return transfer.canOperate() ? NOTHING_TO_USE : Math.max(2, transfer.retryTicks());
                 }
             }

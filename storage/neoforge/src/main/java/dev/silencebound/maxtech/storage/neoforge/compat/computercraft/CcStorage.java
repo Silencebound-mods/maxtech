@@ -5,7 +5,6 @@ import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.api.StorageContents;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
@@ -426,8 +425,7 @@ public final class CcStorage {
                 key.kind() == ResourceKinds.ITEM
                         ? "item"
                         : key.kind() == ResourceKinds.FLUID ? "fluid" : key.kindId().toString());
-        StackKey stack = StorageKeys.stack(key);
-        row.put("data", stack != null && stack.hasComponents());
+        row.put("data", StorageKeys.hasComponents(key));
         return row;
     }
 

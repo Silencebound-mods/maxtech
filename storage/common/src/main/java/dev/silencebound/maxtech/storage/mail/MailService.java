@@ -190,7 +190,8 @@ public final class MailService {
         return MailData.get(player.serverLevel().getServer()).collect(player.getUUID(), stack -> {
             if (target != null) {
                 try (Transaction transaction = Transaction.openRoot()) {
-                    long stored = target.insert(ItemKey.of(stack), stack.getCount(), transaction, player);
+                    long stored = target.insert(target.kindKey(ItemKey.of(stack)), stack.getCount(), transaction,
+                            player);
                     transaction.commit();
                     stack.shrink((int) stored);
                 }

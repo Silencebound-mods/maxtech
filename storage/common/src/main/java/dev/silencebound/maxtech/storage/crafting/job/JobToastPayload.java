@@ -1,10 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.job;
 
-import dev.silencebound.maxtech.lib.api.resource.FluidKey;
-import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
-import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
@@ -125,11 +121,4 @@ public record JobToastPayload(UUID job, JobNotice notice, boolean toast, KindKey
         return PatternItem.name(key);
     }
 
-    /** The display name of {@code key}, for toasts and info lines. */
-    public static Component name(StackKey key) {
-        return switch (key) {
-            case ItemKey item -> item.toStack(1).getHoverName();
-            case FluidKey fluid -> StackKeys.toResource(fluid).getHoverName();
-        };
-    }
 }

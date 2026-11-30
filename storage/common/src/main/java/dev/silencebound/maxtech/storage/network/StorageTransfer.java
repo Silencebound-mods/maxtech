@@ -1,9 +1,14 @@
 package dev.silencebound.maxtech.storage.network;
 
+import dev.silencebound.maxtech.lib.api.resource.FluidKey;
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 // PLATFORM-LEAK: every network transfer runs in NeoForge's transfer transaction (PRD 7.2, cache is a view).
+import dev.silencebound.maxtech.lib.shim.transfer.resource.Resource;
+// PLATFORM-LEAK: see above.
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 
 /**
@@ -34,11 +39,6 @@ public interface StorageTransfer {
      */
     long batchLimit(ResourceKind<?> kind);
 
-    /** {@link #batchLimit(ResourceKind)} for a stack kind; an adapter until KindKey part e. */
-    default long batchLimit(StackKey.Kind kind) {
-        return batchLimit(StorageKeys.kind(kind));
-    }
-
     /**
      * Whether an operation could run now: the network is working and has energy for one. Changes nothing. Use it to
      * skip reading a neighbour when the answer would be thrown away.
@@ -55,15 +55,25 @@ public interface StorageTransfer {
     long insert(KindKey<?> key, long amount, TransactionContext transaction);
 
     /**
-     * The kind key to move {@code key} as: the network's interned one, so the move that follows finds it without a
-     * second lookup ({@link NetworkState#kindKey(StackKey)}). For a device that reads stack keys off a foreign
-     * inventory; allocates nothing for a key the network holds or tried recently.
+     * The kind key to move the item or fluid {@code resource} as: the network's interned one, so the move that follows
+     * finds it without a second lookup ({@link NetworkState#kindKey(Resource)}). For a device that reads resources off
+     * a foreign inventory; allocates no kind key for a key the network holds or tried recently.
      */
-    default KindKey<?> kindKey(StackKey key) {
+    default KindKey<?> kindKey(Resource resource) {
+        return network().kindKey(resource);
+    }
+
+    /** {@link #kindKey(Resource)} for an item key. */
+    default KindKey<?> kindKey(ItemKey key) {
         return network().kindKey(key);
     }
 
-    /** {@link #insert(KindKey, long, TransactionContext)} for a stack key; an adapter until KindKey part e. */
+    /** {@link #kindKey(Resource)} for a fluid key. */
+    default KindKey<?> kindKey(FluidKey key) {
+        return network().kindKey(key);
+    }
+
+    /** {@link #insert(KindKey, long, TransactionContext)} for a stack key; for the GameTests until KindKey part e2. */
     default long insert(StackKey key, long amount, TransactionContext transaction) {
         return insert(StorageKeys.of(key), amount, transaction);
     }
@@ -76,7 +86,7 @@ public interface StorageTransfer {
      */
     long extract(KindKey<?> key, long amount, TransactionContext transaction);
 
-    /** {@link #extract(KindKey, long, TransactionContext)} for a stack key; an adapter until KindKey part e. */
+    /** {@link #extract(KindKey, long, TransactionContext)} for a stack key; for the GameTests until KindKey part e2. */
     default long extract(StackKey key, long amount, TransactionContext transaction) {
         return extract(StorageKeys.of(key), amount, transaction);
     }
@@ -92,9 +102,9 @@ public interface StorageTransfer {
      */
     long beginOperation(ResourceKind<?> kind);
 
-    /** {@link #beginOperation(ResourceKind)} for a stack kind; an adapter until KindKey part e. */
+    /** {@link #beginOperation(ResourceKind)} for a stack kind; for the GameTests until KindKey part e2. */
     default long beginOperation(StackKey.Kind kind) {
-        return beginOperation(StorageKeys.kind(kind));
+        return beginOperation(kind == StackKey.Kind.FLUID ? ResourceKinds.FLUID : ResourceKinds.ITEM);
     }
 
     /**
@@ -106,9 +116,12 @@ public interface StorageTransfer {
      */
     boolean finishOperation(ResourceKind<?> kind, long moved, TransactionContext transaction);
 
-    /** {@link #finishOperation(ResourceKind, long, TransactionContext)} for a stack kind; an adapter until part e. */
+    /**
+     * {@link #finishOperation(ResourceKind, long, TransactionContext)} for a stack kind; for the GameTests until e2.
+     */
     default boolean finishOperation(StackKey.Kind kind, long moved, TransactionContext transaction) {
-        return finishOperation(StorageKeys.kind(kind), moved, transaction);
+        return finishOperation(kind == StackKey.Kind.FLUID ? ResourceKinds.FLUID : ResourceKinds.ITEM, moved,
+                transaction);
     }
 
     /**

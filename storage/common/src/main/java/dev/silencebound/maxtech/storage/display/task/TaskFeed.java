@@ -2,7 +2,6 @@ package dev.silencebound.maxtech.storage.display.task;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.crafting.job.JobEvents;
 import dev.silencebound.maxtech.storage.display.RowFeed;
 import dev.silencebound.maxtech.storage.display.ScreenRows;
@@ -186,9 +185,8 @@ public final class TaskFeed implements RowFeed, KeyListener, JobEvents.DoneWatch
         NetworkState network = bound;
         String current = key;
         // Task goals name items and fluids only.
-        StackKey item = StorageKeys.stack(made);
-        if (network != null && current != null && amount > 0 && item != null) {
-            TaskBoardData.get(network.level().getServer()).credit(current, job, item, amount);
+        if (network != null && current != null && amount > 0 && StorageKeys.movable(made)) {
+            TaskBoardData.get(network.level().getServer()).credit(current, job, made, amount);
         }
     }
 

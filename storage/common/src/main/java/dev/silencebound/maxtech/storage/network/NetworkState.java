@@ -5,7 +5,11 @@ import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.storage.crafting.job.CraftLimits;
 import dev.silencebound.maxtech.storage.history.HistoryClaims;
 
+import dev.silencebound.maxtech.lib.api.resource.FluidKey;
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.resource.StackKeys;
+import dev.silencebound.maxtech.lib.shim.transfer.resource.Resource;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.api.security.OwnerSecurity;
@@ -2986,12 +2990,12 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
      * as a mount shows only them. Walks the members, so it is for a player's click (the terminal's locate), not for
      * anything per tick. Server thread.
      */
-    public void forEachHolder(StackKey key, HolderVisitor visitor) {
+    public void forEachHolder(KindKey<?> key, HolderVisitor visitor) {
         forEachHolder(key, visitor, true);
     }
 
     @SuppressWarnings("ReferenceEquality") // a network is one object; a mount of itself is skipped
-    private void forEachHolder(StackKey key, HolderVisitor visitor, boolean throughViews) {
+    private void forEachHolder(KindKey<?> key, HolderVisitor visitor, boolean throughViews) {
         int id = index.rawId(key);
         if (id < 0 || index.holders(id) == null) {
             return;
@@ -3066,11 +3070,6 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
             }
         }
         list.add(listener);
-    }
-
-    /** {@link #listenItemMoves(KindKey, ItemMoveListener)} for a stack key; an adapter until KindKey part e. */
-    public void listenItemMoves(StackKey key, ItemMoveListener listener) {
-        listenItemMoves(StorageKeys.of(key), listener);
     }
 
     /** Stops telling {@code listener} about any key; nothing happens if it was not listening. */
@@ -3159,19 +3158,9 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         index.listen(key, listener);
     }
 
-    /** {@link #listenKey(KindKey, KeyListener)} for a stack key; an adapter until KindKey part e. */
-    public void listenKey(StackKey key, KeyListener listener) {
-        index.listen(StorageKeys.of(key), listener);
-    }
-
     /** Removes a device's key listener from this network's index. */
     public void unlistenKey(KindKey<?> key, KeyListener listener) {
         index.unlisten(key, listener);
-    }
-
-    /** {@link #unlistenKey(KindKey, KeyListener)} for a stack key; an adapter until KindKey part e. */
-    public void unlistenKey(StackKey key, KeyListener listener) {
-        index.unlisten(StorageKeys.of(key), listener);
     }
 
     /** Keys some device of this network listens to; for diagnostics and tests. */
@@ -3198,28 +3187,20 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         return operate(false, key, index.rawId(key), amount, transaction, null);
     }
 
-    /** {@link #insert(KindKey, long, TransactionContext)} for a stack key; an adapter until KindKey part e. */
+    /** {@link #insert(KindKey, long, TransactionContext)} for a stack key; for the dev showcase and the GameTests. */
     public long insert(StackKey key, long amount, TransactionContext transaction) {
-        return operateStack(true, key, amount, transaction, null);
+        int id = index.payloadId(key);
+        return operate(true, index.kindKey(id, key), id, amount, transaction, null);
     }
 
-    /** {@link #extract(KindKey, long, TransactionContext)} for a stack key; an adapter until KindKey part e. */
+    /** {@link #extract(KindKey, long, TransactionContext)} for a stack key; for the dev showcase and the GameTests. */
     public long extract(StackKey key, long amount, TransactionContext transaction) {
-        return operateStack(false, key, amount, transaction, null);
+        int id = index.payloadId(key);
+        return operate(false, index.kindKey(id, key), id, amount, transaction, null);
     }
 
     /**
-     * {@link #operate} for a stack key: one lookup finds the id and the interned kind key; a key the network holds none
-     * of gets a kind key the index caches, so repeated tries allocate nothing.
-     */
-    long operateStack(boolean insert, StackKey key, long amount, TransactionContext transaction,
-            @Nullable LinkTransfer transfer) {
-        int id = index.rawId(key);
-        return operate(insert, index.kindKey(id, key), id, amount, transaction, transfer);
-    }
-
-    /**
-     * {@link #operate} for a device's kind key: one lookup finds its id, none right after {@link #kindKey(StackKey)}.
+     * {@link #operate} for a device's kind key: one lookup finds its id, none right after {@link #kindKey(Resource)}.
      */
     long operateKind(boolean insert, KindKey<?> key, long amount, TransactionContext transaction,
             LinkTransfer transfer) {
@@ -3227,7 +3208,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
     }
 
     /**
-     * The id of {@code key}: the one {@link #kindKey(StackKey)} found last when {@code key} is the instance it handed
+     * The id of {@code key}: the one {@link #kindKey(Resource)} found last when {@code key} is the instance it handed
      * out and still interned under it (a port's import looks the key up, then moves it), else one lookup.
      */
     // The interned instance is compared by identity: only that instance can be checked without hashing.
@@ -3245,11 +3226,32 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
     }
 
     /**
-     * The kind key of {@code key}: the one the index interned, or for a key the network holds none of one from a small
-     * cache, so repeated calls allocate nothing. For code that still holds stack keys; an adapter until KindKey part e.
+     * The kind key of the item or fluid {@code resource}: the one the index interned, or for a key the network holds
+     * none of one from a small cache, so repeated calls allocate nothing beyond the item or fluid key. For a device
+     * that reads resources off a foreign inventory and moves them next. Throws for an empty resource or one of another
+     * kind.
      */
+    public KindKey<?> kindKey(Resource resource) {
+        return lookUp(StackKeys.of(resource));
+    }
+
+    /** The kind key of {@code key}; see {@link #kindKey(Resource)}. */
+    public KindKey<?> kindKey(ItemKey key) {
+        return lookUp(key);
+    }
+
+    /** The kind key of {@code key}; see {@link #kindKey(Resource)}. */
+    public KindKey<?> kindKey(FluidKey key) {
+        return lookUp(key);
+    }
+
+    /** {@link #kindKey(ItemKey)} for a stack key; for the GameTests until KindKey part e2. */
     public KindKey<?> kindKey(StackKey key) {
-        int id = index.rawId(key);
+        return lookUp(key);
+    }
+
+    private KindKey<?> lookUp(Object key) {
+        int id = index.payloadId(key);
         KindKey<?> found = index.kindKey(id, key);
         lastLookedUp = found;
         lastLookedUpId = id;
@@ -3261,11 +3263,15 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
      * lookup, no allocation. Moves with the interned key find its id without a second lookup.
      */
     public KindKey<?> interned(KindKey<?> key) {
-        KindKey<?> found = index.kindKey(index.rawId(key));
-        return found != null ? found : key;
+        int id = index.rawId(key);
+        KindKey<?> found = index.kindKey(id);
+        KindKey<?> result = found != null ? found : key;
+        lastLookedUp = result;
+        lastLookedUpId = id;
+        return result;
     }
 
-    /** The key {@link #kindKey(StackKey)} handed out last and its id (-1 when it was not interned). */
+    /** The key {@link #kindKey(Resource)} handed out last and its id (-1 when it was not interned). */
     private @Nullable KindKey<?> lastLookedUp;
     private int lastLookedUpId = -1;
 
@@ -3279,21 +3285,27 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         }
     }
 
-    /** {@link #insert(KindKey, long, TransactionContext, Player)} for a stack key; an adapter until KindKey part e. */
+    /**
+     * {@link #insert(KindKey, long, TransactionContext, Player)} for a stack key; for the GameTests until KindKey part
+     * e2.
+     */
     public long insert(StackKey key, long amount, TransactionContext transaction, Player player) {
-        UUID previous = NetworkActor.begin(player);
-        try {
-            return operateStack(true, key, amount, transaction, null);
-        } finally {
-            NetworkActor.end(previous);
-        }
+        return insert(kindKey(key), amount, transaction, player);
+    }
+
+    /**
+     * {@link #extract(KindKey, long, TransactionContext, Player)} for a stack key; for the GameTests until KindKey part
+     * e2.
+     */
+    public long extract(StackKey key, long amount, TransactionContext transaction, Player player) {
+        return extract(kindKey(key), amount, transaction, player);
     }
 
     /** {@link #extract} for {@code player}, who a ledger module records it for; see {@link NetworkActor}. */
-    public long extract(StackKey key, long amount, TransactionContext transaction, Player player) {
+    public long extract(KindKey<?> key, long amount, TransactionContext transaction, Player player) {
         UUID previous = NetworkActor.begin(player);
         try {
-            return operateStack(false, key, amount, transaction, null);
+            return extract(key, amount, transaction);
         } finally {
             NetworkActor.end(previous);
         }
@@ -3312,8 +3324,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
             throw new IllegalArgumentException("Negative amount " + amount);
         }
         // The network moves items and fluids so far (ADR-0017); never an unknown resource.
-        StackKey stack = StorageKeys.stack(key);
-        if (amount == 0 || stack == null || status() != Status.ONLINE || (insert && bytesCapped())) {
+        if (amount == 0 || !StorageKeys.movable(key) || status() != Status.ONLINE || (insert && bytesCapped())) {
             return 0;
         }
         FeBuffer buffer = energyBuffer();
@@ -3321,7 +3332,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
             return 0;
         }
         if (transfer != null && transfer.open != null) {
-            return operatePart(insert, key, id, stack, amount, transaction, transfer);
+            return operatePart(insert, key, id, amount, transaction, transfer);
         }
         long limit = amount;
         if (transfer != null && device != null) {
@@ -3331,9 +3342,9 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
                 throttle(transfer.link());
                 return 0;
             }
-            limit = Math.min(amount, batchLimit(stack.kind()));
+            limit = Math.min(amount, batchLimit(key.kind()));
         }
-        boolean fluid = stack.kind() == StackKey.Kind.FLUID;
+        boolean fluid = StorageKeys.fluid(key);
         int energyPercent = energyPercent();
         // A low buffer shrinks the operation to what it can pay rather than refusing it whole.
         long affordable = OperationCost.affordable(fluid, buffer.stored(),
@@ -3382,10 +3393,12 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
      * own, {@link #finishOperation} pays for the whole operation. The caller keeps the total within what
      * {@link #beginOperation} allowed.
      */
-    private long operatePart(boolean insert, KindKey<?> key, int id, StackKey stack, long amount,
-            TransactionContext transaction, LinkTransfer transfer) {
-        if (stack.kind() != transfer.open) {
-            throw new IllegalStateException("A " + stack.kind() + " move inside a " + transfer.open + " operation");
+    private long operatePart(boolean insert, KindKey<?> key, int id, long amount, TransactionContext transaction,
+            LinkTransfer transfer) {
+        if (key.kind() != transfer.open) {
+            ResourceKind<?> open = transfer.open;
+            throw new IllegalStateException(
+                    "A " + key.kindId() + " move inside a " + (open == null ? "closed" : open.id()) + " operation");
         }
         try (Transaction nested = Transaction.open(transaction)) {
             long moved = insert
@@ -3407,7 +3420,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
      * move: one batch, capped at what the energy buffer pays for; 0, opening nothing, when an operation would be
      * refused now (the same checks as {@link #operate}). See {@link StorageTransfer#beginOperation}.
      */
-    long beginOperation(StackKey.Kind kind, LinkTransfer transfer) {
+    long beginOperation(ResourceKind<?> kind, LinkTransfer transfer) {
         transfer.open = null;
         if (status() != Status.ONLINE) {
             return 0;
@@ -3421,7 +3434,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
             throttle(transfer.link());
             return 0;
         }
-        long affordable = OperationCost.affordable(kind == StackKey.Kind.FLUID, buffer.stored(),
+        long affordable = OperationCost.affordable(kind == ResourceKinds.FLUID, buffer.stored(),
                 StorageServerConfig.ENERGY_PER_OPERATION.getAsLong(), StorageServerConfig.ENERGY_PER_UNIT.getAsLong(),
                 StorageServerConfig.ENERGY_FLUID_MB_PER_UNIT.getAsInt(), energyPercent());
         if (affordable <= 0) {
@@ -3436,7 +3449,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
      * Closes {@code transfer}'s open operation and pays for {@code moved} as one operation inside {@code transaction}.
      * See {@link StorageTransfer#finishOperation}.
      */
-    boolean finishOperation(StackKey.Kind kind, long moved, TransactionContext transaction, LinkTransfer transfer) {
+    boolean finishOperation(ResourceKind<?> kind, long moved, TransactionContext transaction, LinkTransfer transfer) {
         if (transfer.open != kind) {
             return false;
         }
@@ -3445,7 +3458,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         if (moved <= 0 || buffer == null) {
             return false;
         }
-        long raw = OperationCost.energyCost(kind == StackKey.Kind.FLUID, moved,
+        long raw = OperationCost.energyCost(kind == ResourceKinds.FLUID, moved,
                 StorageServerConfig.ENERGY_PER_OPERATION.getAsLong(), StorageServerConfig.ENERGY_PER_UNIT.getAsLong(),
                 StorageServerConfig.ENERGY_FLUID_MB_PER_UNIT.getAsInt());
         try (Transaction nested = Transaction.open(transaction)) {
@@ -3537,26 +3550,9 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         return index.amount(key);
     }
 
-    /** {@link #nativeInsert(KindKey, long, TransactionContext)} for a stack key; an adapter until KindKey part e. */
-    public long nativeInsert(StackKey key, long amount, TransactionContext transaction) {
-        int id = index.rawId(key);
-        return amount <= 0 || closed || status() != Status.ONLINE || bytesCapped()
-                ? 0
-                : insertInto(index.kindKey(id, key), id, amount, transaction, false);
-    }
-
-    /** {@link #nativeExtract(KindKey, long, TransactionContext)} for a stack key; an adapter until KindKey part e. */
-    public long nativeExtract(StackKey key, long amount, TransactionContext transaction) {
-        int id = index.rawId(key);
-        // Nothing to take of a key the index does not know.
-        return amount <= 0 || id < 0 || closed || status() != Status.ONLINE
-                ? 0
-                : extractFrom(index.kindKey(id, key), id, amount, transaction, false);
-    }
-
-    /** {@link #nativeAmount(KindKey)} for a stack key; an adapter until KindKey part e. */
+    /** {@link #nativeAmount(KindKey)} for a stack key; for the GameTests until KindKey part e2. */
     public long nativeAmount(StackKey key) {
-        return index.nativeAmount(index.rawId(key));
+        return index.nativeAmount(index.payloadId(key));
     }
 
     /** Visits what this network's own providers hold, each key once; views left out. */
@@ -3582,8 +3578,8 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
      * by {@link #batchPercent()}. Ports and interfaces size their requests by {@link StorageTransfer#batchLimit}, which
      * returns this.
      */
-    long batchLimit(StackKey.Kind kind) {
-        long base = kind == StackKey.Kind.FLUID
+    long batchLimit(ResourceKind<?> kind) {
+        long base = kind == ResourceKinds.FLUID
                 ? StorageServerConfig.BATCH_FLUID_MB.getAsInt()
                 : StorageServerConfig.BATCH_ITEMS.getAsInt();
         return base * batchPercent() / 100;
@@ -3680,7 +3676,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         long affordable = OperationCost.affordable(fluid, buffer.stored(),
                 StorageServerConfig.ENERGY_PER_OPERATION.getAsLong(), StorageServerConfig.ENERGY_PER_UNIT.getAsLong(),
                 StorageServerConfig.ENERGY_FLUID_MB_PER_UNIT.getAsInt(), energyPercent);
-        long limit = Math.min(Math.min(amount, batchLimit(StorageKeys.stackKind(kind))), affordable);
+        long limit = Math.min(Math.min(amount, batchLimit(kind)), affordable);
         if (limit <= 0) {
             return 0;
         }

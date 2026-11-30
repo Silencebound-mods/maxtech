@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.workbench;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.cell.CellAddon;
 import dev.silencebound.maxtech.storage.cell.CellAddonItem;
@@ -15,6 +15,7 @@ import dev.silencebound.maxtech.storage.cell.CellStorage;
 import dev.silencebound.maxtech.storage.cell.ControllerChipItem;
 import dev.silencebound.maxtech.storage.cell.MemoryModuleItem;
 import dev.silencebound.maxtech.storage.cell.StorageCellItem;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModMenus;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -353,10 +354,10 @@ public final class CellWorkbenchMenu extends AbstractContainerMenu {
     }
 
     /** What a carried stack names in a filter: a filled bucket its fluid, anything else itself. */
-    public static StackKey keyOf(ItemStack stack) {
+    public static KindKey<?> keyOf(ItemStack stack) {
         return stack.getItem() instanceof BucketItem bucket && !bucket.content.isSame(Fluids.EMPTY)
-                ? FluidKey.of(bucket.content)
-                : ItemKey.of(stack.copyWithCount(1));
+                ? StorageKeys.of(FluidKey.of(bucket.content))
+                : StorageKeys.of(ItemKey.of(stack.copyWithCount(1)));
     }
 
     /** {@code entry} with the next tag of its item or fluid in id order, or without a tag after the last. */

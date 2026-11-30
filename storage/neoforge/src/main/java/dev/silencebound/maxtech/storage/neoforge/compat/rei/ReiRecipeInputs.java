@@ -108,11 +108,12 @@ final class ReiRecipeInputs {
             }
             Object value = ingredient.get(0).getValue();
             if (value instanceof ItemStack stack && !stack.isEmpty()) {
-                entries.add(new PatternTransfer.Entry(ItemKey.of(stack.copyWithCount(1)), stack.getCount(),
-                        sharedTag(ingredient), 1f));
+                entries.add(new PatternTransfer.Entry(StorageKeys.of(ItemKey.of(stack.copyWithCount(1))),
+                        stack.getCount(), sharedTag(ingredient), 1f));
             } else if (value instanceof FluidStack fluid && !fluid.isEmpty()) {
-                entries.add(new PatternTransfer.Entry(FluidKey.of(fluid.getFluid(), fluid.getComponentsPatch()),
-                        fluid.getAmount(), Optional.empty(), 1f));
+                entries.add(new PatternTransfer.Entry(
+                        StorageKeys.of(FluidKey.of(fluid.getFluid(), fluid.getComponentsPatch())), fluid.getAmount(),
+                        Optional.empty(), 1f));
             }
         }
         return entries;

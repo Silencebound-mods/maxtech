@@ -2,10 +2,11 @@ package dev.silencebound.maxtech.storage.neoforge.compat.rei;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.board.client.BoardScreen;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternPanel;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.port.PortFilter;
 import dev.silencebound.maxtech.storage.port.client.PortScreen;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalScreen;
@@ -51,7 +52,7 @@ final class ReiGhostTargets {
                 if (area != null) {
                     int target = slot;
                     targets.add(new Target(area, v -> key(v) != null, v -> {
-                        StackKey key = key(v);
+                        KindKey<?> key = key(v);
                         if (key != null) {
                             screen.dropOnPattern(target, key);
                         }
@@ -61,8 +62,8 @@ final class ReiGhostTargets {
             return targets;
         }));
         registry.registerDraggableStackVisitor(new Visitor<>(BoardScreen.class,
-                screen -> List.of(new Target(screen.requestSlotArea(), v -> key(v) instanceof ItemKey, v -> {
-                    if (key(v) instanceof ItemKey item) {
+                screen -> List.of(new Target(screen.requestSlotArea(), v -> StorageKeys.item(key(v)) != null, v -> {
+                    if (StorageKeys.inner(key(v)) instanceof ItemKey item) {
                         screen.pick(item);
                     }
                 }))));
@@ -71,7 +72,7 @@ final class ReiGhostTargets {
             for (int index = 0; index < CellFilter.SIZE; index++) {
                 int target = index;
                 targets.add(new Target(screen.entryArea(index), v -> key(v) != null, v -> {
-                    StackKey key = key(v);
+                    KindKey<?> key = key(v);
                     if (key != null) {
                         screen.dropOnEntry(target, key);
                     }
@@ -91,12 +92,12 @@ final class ReiGhostTargets {
     }
 
     /** The key an entry stands for: an item or a fluid, one of it; null for anything else. */
-    private static @Nullable StackKey key(Object value) {
+    private static @Nullable KindKey<?> key(Object value) {
         if (value instanceof ItemStack stack && !stack.isEmpty()) {
-            return ItemKey.of(stack.copyWithCount(1));
+            return StorageKeys.of(ItemKey.of(stack.copyWithCount(1)));
         }
         if (value instanceof FluidStack fluid && !fluid.isEmpty()) {
-            return FluidKey.of(fluid.getFluid(), fluid.getComponentsPatch());
+            return StorageKeys.of(FluidKey.of(fluid.getFluid(), fluid.getComponentsPatch()));
         }
         return null;
     }

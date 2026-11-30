@@ -5,7 +5,6 @@ import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.energy.FeBuffer;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
@@ -14,7 +13,6 @@ import dev.silencebound.maxtech.storage.condition.ConditionDevice;
 import dev.silencebound.maxtech.storage.condition.ConditionType;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.controller.alarm.AlarmCenter;
-import dev.silencebound.maxtech.storage.controller.recorder.RecordTexts;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.JobEvents;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
@@ -106,7 +104,6 @@ import java.util.WeakHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -491,7 +488,7 @@ public final class LogicWorker
     /** The level the sky watcher is bound in; null while unbound. */
     private @Nullable ServerLevel skyLevel;
     /** A crafting job a graph of this controller requested; kept while the job runs and the controller is loaded. */
-    private record OwnJob(int graph, StackKey key, UUID id) {
+    private record OwnJob(int graph, KindKey<?> key, UUID id) {
     }
 
     /** What logic last wrote to one display, and a text that waits for the display's next write. */
@@ -546,7 +543,7 @@ public final class LogicWorker
     /** The game time the first waiting text is due, while {@link #pendingDisplays} is above 0. */
     private long displayDue = Long.MAX_VALUE;
     /** Items with a craft request of this controller out (submitted, not ended): never a second one. */
-    private final ObjectOpenHashSet<StackKey> crafting = new ObjectOpenHashSet<>();
+    private final ObjectOpenHashSet<KindKey<?>> crafting = new ObjectOpenHashSet<>();
     /** Kind keys listened to, to each watch counting it. */
     private final Object2ObjectOpenHashMap<KindKey<?>, IntArrayList> keyRefs = new Object2ObjectOpenHashMap<>();
     private final ObjectArrayList<TagTally> tags = new ObjectArrayList<>();
@@ -611,7 +608,7 @@ public final class LogicWorker
     private final Object2LongOpenHashMap<String> remoteSaved = new Object2LongOpenHashMap<>();
 
     /** A craft request out on another network. */
-    private record RemoteCraft(String network, StackKey key) {
+    private record RemoteCraft(String network, KindKey<?> key) {
     }
 
     private boolean started;
@@ -2513,9 +2510,7 @@ public final class LogicWorker
     @Override
     public String itemName(LogicKey item) {
         return switch (item) {
-            case LogicKey.Stack stack -> stack.key().key() instanceof StackKey key
-                    ? JobToastPayload.name(key).getString()
-                    : Component.translatable(RecordTexts.UNKNOWN_KEY, stack.key().kindId().toString()).getString();
+            case LogicKey.Stack stack -> JobToastPayload.name(stack.key()).getString();
             case LogicKey.Tag(var tag) -> "#" + tag.location();
             case LogicKey.FluidTag(var tag) -> "#" + tag.location();
         };
@@ -2560,11 +2555,6 @@ public final class LogicWorker
     /** Whether {@code key} is {@code item}, or in it for a tag. */
     static boolean matches(KindKey<?> key, LogicKey item) {
         return item instanceof LogicKey.Stack(KindKey<?> single) ? single.equals(key) : inTag(key.key(), item);
-    }
-
-    /** {@link #matches(KindKey, LogicKey)} for an item or fluid key (stock rules); allocates nothing. */
-    static boolean matches(StackKey key, LogicKey item) {
-        return item instanceof LogicKey.Stack(KindKey<?> single) ? key.equals(single.key()) : inTag(key, item);
     }
 
     /** A player opened a terminal of the network: terminal nodes for its label (or for any terminal) fire. */
@@ -3445,9 +3435,10 @@ public final class LogicWorker
             int r = remoteIndex(network);
             on = r < 0 ? null : remotes.get(r).usable();
         }
-        if (on == null || !(item instanceof LogicKey.Stack stack && stack.key().key() instanceof StackKey key)) {
+        if (on == null || !(item instanceof LogicKey.Stack stack && StorageKeys.movable(stack.key()))) {
             return false;
         }
+        KindKey<?> key = stack.key();
         if (network.isEmpty()
                 ? crafting.contains(key)
                 : remoteCrafting.contains(new RemoteCraft(NetworkRef.key(network), key))) {
@@ -3935,10 +3926,11 @@ public final class LogicWorker
         if (network == null) {
             return;
         }
-        if (!(item instanceof LogicKey.Stack stack && stack.key().key() instanceof StackKey key)) {
+        if (!(item instanceof LogicKey.Stack stack && StorageKeys.movable(stack.key()))) {
             why(LogicLang.WHY_TAG, 0, 0);
             return;
         }
+        KindKey<?> key = stack.key();
         String networkName = NetworkRef.network(label);
         RemoteCraft remote = networkName.isEmpty() ? null : new RemoteCraft(NetworkRef.key(networkName), key);
         if (remote == null ? crafting.contains(key) : remoteCrafting.contains(remote)) {
@@ -3986,7 +3978,7 @@ public final class LogicWorker
         }
     }
 
-    private void craftEnded(NetworkState network, StackKey key, BackgroundCrafting.Outcome outcome, boolean own) {
+    private void craftEnded(NetworkState network, KindKey<?> key, BackgroundCrafting.Outcome outcome, boolean own) {
         if (own) {
             crafting.remove(key);
         }
@@ -3996,10 +3988,10 @@ public final class LogicWorker
     }
 
     /** Posts a line about {@code key} to the network's log. */
-    private void post(NetworkState network, String reasonKey, StackKey key) {
-        String argKey = key instanceof ItemKey stack ? stack.item().getDescriptionId() : "";
-        network.notices()
-                .post(new NetworkNotices.Notice(network.level().getGameTime(), reasonKey, key.toString(), argKey));
+    private void post(NetworkState network, String reasonKey, KindKey<?> key) {
+        String argKey = key.key() instanceof ItemKey stack ? stack.item().getDescriptionId() : "";
+        network.notices().post(
+                new NetworkNotices.Notice(network.level().getGameTime(), reasonKey, key.key().toString(), argKey));
     }
 
     /**
@@ -4829,9 +4821,10 @@ public final class LogicWorker
      * reads a bucket as its fluid); empty for a tag or a fluid without a bucket.
      */
     private static ItemStack filterStack(LogicKey item) {
-        if (!(item instanceof LogicKey.Stack stack && stack.key().key() instanceof StackKey key)) {
+        if (!(item instanceof LogicKey.Stack stack)) {
             return ItemStack.EMPTY;
         }
+        Object key = stack.key().key();
         if (key instanceof ItemKey single) {
             return single.toStack(1);
         }

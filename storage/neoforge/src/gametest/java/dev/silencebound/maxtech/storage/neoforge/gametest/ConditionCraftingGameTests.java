@@ -172,7 +172,7 @@ public final class ConditionCraftingGameTests {
                 .setValue(GeneratorProviderBlock.FACING, Direction.EAST));
         GeneratorProviderBlockEntity generator = GameTestHelpers.getBlockEntity(helper, FIRST,
                 GeneratorProviderBlockEntity.class);
-        generator.logic().setSettings(GeneratorSettings.DEFAULT.withOutput(Optional.of(ANDESITE)));
+        generator.logic().setSettings(GeneratorSettings.DEFAULT.withOutput(Optional.of(StorageKeys.of(ANDESITE))));
         ConditionSwitchBlockEntity entity = placeSwitch(helper, SECOND, ConditionType.WHILE_CRAFTING, ANDESITE);
         UUID[] id = new UUID[1];
         int[] evaluations = new int[1];

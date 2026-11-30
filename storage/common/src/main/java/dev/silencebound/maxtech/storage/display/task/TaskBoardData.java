@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.display.task;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.save.LegacySavedData;
 import dev.silencebound.maxtech.lib.shim.saving.CodecSavedData;
 import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
@@ -68,7 +68,7 @@ public final class TaskBoardData extends CodecSavedData {
         /** The crafting job whose outputs were last counted, and the items counted for it (not saved). */
         @Nullable
         UUID creditJob;
-        final ObjectOpenHashSet<StackKey> credited = new ObjectOpenHashSet<>();
+        final ObjectOpenHashSet<KindKey<?>> credited = new ObjectOpenHashSet<>();
 
         Board(String name) {
             this.name = name;
@@ -244,9 +244,9 @@ public final class TaskBoardData extends CodecSavedData {
      * A crafting job {@code job} made {@code amount} of {@code item}: every open crafted goal of board {@code key} for
      * that item counts it, once per job and item even when the job's network and its CPU's both report it.
      */
-    public void credit(String key, UUID job, StackKey item, long amount) {
+    public void credit(String key, UUID job, KindKey<?> item, long amount) {
         Board board = boards.get(key);
-        if (board == null || amount <= 0 || !(item instanceof ItemKey stack)) {
+        if (board == null || amount <= 0 || !(item.key() instanceof ItemKey stack)) {
             return;
         }
         if (!job.equals(board.creditJob)) {

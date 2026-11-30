@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.research;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
@@ -359,10 +359,11 @@ public final class Research {
     }
 
     /** A key entered one of the team's networks for the first time in that network; new kinds give points. */
-    static void entered(MinecraftServer server, ResearchTeam team, StackKey key) {
-        boolean added = switch (key) {
+    static void entered(MinecraftServer server, ResearchTeam team, KindKey<?> key) {
+        boolean added = switch (key.key()) {
             case ItemKey item -> team.discoveredItems.add(BuiltInRegistries.ITEM.getKey(item.item()));
             case FluidKey fluid -> team.discoveredFluids.add(BuiltInRegistries.FLUID.getKey(fluid.fluid()));
+            default -> false;
         };
         if (added) {
             team.dirty();

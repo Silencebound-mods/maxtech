@@ -18,7 +18,10 @@ public interface LogicMover {
      */
     long logicMove(KindKey<?> key, long amount, boolean intoDevice, long gameTime);
 
-    /** {@link #logicMove(KindKey, long, boolean, long)} for an item or fluid key; an adapter until KindKey part e. */
+    /**
+     * {@link #logicMove(KindKey, long, boolean, long)} for an item or fluid key; for the GameTests until KindKey part
+     * e2.
+     */
     default long logicMove(StackKey key, long amount, boolean intoDevice, long gameTime) {
         return logicMove(StorageKeys.of(key), amount, intoDevice, gameTime);
     }

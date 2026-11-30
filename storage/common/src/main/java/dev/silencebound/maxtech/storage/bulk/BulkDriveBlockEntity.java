@@ -20,6 +20,7 @@ import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.network.NetworkInfo;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageNetworkLogic;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
@@ -168,7 +169,7 @@ public final class BulkDriveBlockEntity extends StorageDeviceBlockEntity impleme
         }
         long moved;
         try (Transaction transaction = Transaction.openRoot()) {
-            moved = store.insert(ItemKey.of(stack), stack.getCount(), transaction);
+            moved = store.insert(StorageKeys.of(ItemKey.of(stack)), stack.getCount(), transaction);
             transaction.commit();
         }
         stack.shrink((int) moved);
@@ -184,7 +185,7 @@ public final class BulkDriveBlockEntity extends StorageDeviceBlockEntity impleme
         int max = key.toStack(1).getMaxStackSize();
         long moved;
         try (Transaction transaction = Transaction.openRoot()) {
-            moved = store.extract(key, max, transaction);
+            moved = store.extract(StorageKeys.of(key), max, transaction);
             transaction.commit();
         }
         return moved <= 0 ? ItemStack.EMPTY : key.toStack((int) moved);
