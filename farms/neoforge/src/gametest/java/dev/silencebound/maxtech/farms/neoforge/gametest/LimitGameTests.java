@@ -202,7 +202,8 @@ public final class LimitGameTests {
             helper.assertTrue(xp >= 32 && xp <= 96, "experience of 32 cow kills, got " + xp);
             helper.assertValueEqual((long) xp, RollGameTests.rolls(helper).xpAwarded(), "all of it stored");
             helper.assertTrue(orbs(helper).isEmpty(), "no experience orb");
-            helper.assertTrue(!hub.isPristine(), "the hub drops with its experience");
+            helper.assertValueEqual(hub.saveCustomOnly(helper.getLevel().registryAccess()).getInt("xp"), xp,
+                    "the saved experience");
             ServerPlayer player = RollGameTests.player(helper);
             player.setShiftKeyDown(true);
             RollGameTests.use(helper, player, ItemStack.EMPTY, RollGameTests.HUB);
