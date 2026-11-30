@@ -1,11 +1,14 @@
 package dev.silencebound.maxtech.storage.neoforge.datagen;
 
 import dev.silencebound.maxtech.lib.neoforge.datagen.ContentBlockTagsProvider;
+import dev.silencebound.maxtech.storage.port.PortContent;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import dev.silencebound.maxtech.storage.world.WorldContent;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.PackOutput;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Blocks;
 
@@ -26,5 +29,12 @@ final class StorageBlockTagsProvider extends ContentBlockTagsProvider {
                 Blocks.TRIAL_SPAWNER, Blocks.VAULT, Blocks.REINFORCED_DEEPSLATE);
         // Empty: written so packs can add to it.
         tag(WorldContent.PLACER_BLACKLIST);
+        // Backpacks have an item handler but are a player's gear, not network storage (optional: Sophisticated
+        // Backpacks, by block id).
+        var busBlacklist = tag(PortContent.BUS_BLACKLIST);
+        for (String backpack : List.of("backpack", "copper_backpack", "iron_backpack", "gold_backpack",
+                "diamond_backpack", "netherite_backpack")) {
+            busBlacklist.addOptional(ResourceLocation.fromNamespaceAndPath("sophisticatedbackpacks", backpack));
+        }
     }
 }

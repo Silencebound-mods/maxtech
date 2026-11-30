@@ -40,6 +40,30 @@ dependencies {
     if (withCurios) {
         runtimeOnly(libs.curios)
     }
+    // Construction Wands Revived (MIT) is optional (compat.constructionwand: wands take from a carried pocket uplink's
+    // network); compiled against only, never bundled. From Modrinth's maven by version id (4.2.2 for 1.21.1). It joins
+    // the dev client, server and GameTest runs with withConstructionWand=true (the builder_wand_* GameTests); never
+    // datagen or the jar.
+    val constructionWand = "maven.modrinth:construction-wands-revived:wYnj2tM3"
+    compileOnly(constructionWand)
+    val withConstructionWand =
+        providers.gradleProperty("withConstructionWand").map { it.trim().toBoolean() }.getOrElse(false) &&
+            gradle.startParameter.taskNames.none { it.contains("runData") }
+    if (withConstructionWand) {
+        runtimeOnly(constructionWand)
+    }
+    // Building Gadgets 2 (MIT) is optional (compat.buildinggadgets); published on CurseForge only, so from CurseMaven
+    // (project 298187, file 9310471 = 21.1.1 for 1.21.1). Main code uses none of its classes; the GameTests compile
+    // against it to drive its own item sourcing. It joins the dev runs with withBuildingGadgets=true (the
+    // builder_gadget_* GameTests); never datagen or the jar.
+    val buildingGadgets = "curse.maven:building-gadgets-298187:9310471"
+    "gametestCompileOnly"(buildingGadgets)
+    val withBuildingGadgets =
+        providers.gradleProperty("withBuildingGadgets").map { it.trim().toBoolean() }.getOrElse(false) &&
+            gradle.startParameter.taskNames.none { it.contains("runData") }
+    if (withBuildingGadgets) {
+        runtimeOnly(buildingGadgets)
+    }
     // JEI and Jade join the dev runs; never the jar.
     // With withRei=true, REI (plus the Architectury and Cloth Config it requires) replaces JEI in the dev runs, since two
     // viewers would draw their overlays over each other. Never GameTest or datagen, never the jar.
@@ -90,6 +114,40 @@ dependencies {
         gradle.startParameter.taskNames.none { it.contains("runData") }
     if (withCc) {
         runtimeOnly(libs.cc.tweaked)
+    }
+    // EMI (MIT) is optional (compat.emi: recipe transfer, ghost-item drag); compiled against only, never bundled. From
+    // Modrinth's maven, by version id (5sIPA1To = emi 1.1.24+1.21.1+neoforge). It replaces JEI in the dev runs with
+    // withEmi=true; never GameTest, datagen or the jar.
+    val emi = "maven.modrinth:emi:5sIPA1To"
+    compileOnly(emi)
+    // The conversion of EMI recipes to Storage's transfers is a unit test (compat.emi); EMI loads there as plain classes.
+    testImplementation(emi)
+    val withEmi = providers.gradleProperty("withEmi").map { it.trim().toBoolean() }.getOrElse(false) &&
+        gradle.startParameter.taskNames.none { it.contains("GameTest", ignoreCase = true) || it.contains("runData") }
+    if (withEmi) {
+        runtimeOnly(emi)
+    }
+    // Functional Storage (MIT; Titanium, its library, too) and Sophisticated Storage (all rights reserved) are tested
+    // against by the storage-bus GameTests (functional_*, sophisticated_*). Functional Storage's classes are compiled
+    // against for the tests only; Sophisticated's never are (its tests reach it through registries, capabilities and
+    // reflection). With withFunctionalStorage=true or withSophisticated=true (each brings its library) the mods join the
+    // dev client, server and GameTest runs; -Pgametest picks a namespace only, so such a run is Storage's whole suite
+    // with the mod loaded. Never datagen or the jar.
+    "gametestCompileOnly"("maven.modrinth:functional-storage:FWnouoF2")
+    "gametestCompileOnly"("maven.modrinth:titanium:fsFYHbBa")
+    val withFunctionalStorage = providers.gradleProperty("withFunctionalStorage").map { it.trim().toBoolean() }
+        .getOrElse(false) && gradle.startParameter.taskNames.none { it.contains("runData") }
+    if (withFunctionalStorage) {
+        runtimeOnly("maven.modrinth:functional-storage:FWnouoF2")
+        runtimeOnly("maven.modrinth:titanium:fsFYHbBa")
+    }
+    val withSophisticated = providers.gradleProperty("withSophisticated").map { it.trim().toBoolean() }
+        .getOrElse(false) && gradle.startParameter.taskNames.none { it.contains("runData") }
+    if (withSophisticated) {
+        runtimeOnly("maven.modrinth:sophisticated-storage:Nvhhh8x5")
+        runtimeOnly("maven.modrinth:sophisticated-core:rgBL8ySN")
+        // The backpack block is the third thing the bus tests need: it must stay out of the network.
+        runtimeOnly("maven.modrinth:sophisticated-backpacks:8YikAvYD")
     }
     // Unit tests run inside FML with both mods loaded; they compile against both.
     testImplementation(project(":storage:common"))

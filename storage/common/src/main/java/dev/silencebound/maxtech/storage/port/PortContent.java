@@ -25,6 +25,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.material.MapColor;
@@ -36,6 +37,12 @@ import net.minecraft.world.phys.AABB;
  * in {@code registry.ModMenus}.
  */
 public final class PortContent {
+    /**
+     * Blocks a storage bus never mounts, though they have an item handler: portable storage such as backpacks, whose
+     * contents belong to a player's carried gear. Packs add to it.
+     */
+    public static final TagKey<Block> BUS_BLACKLIST = TagKey.create(Registries.BLOCK,
+            MaxtechStorage.id("bus_blacklist"));
     /** Recipes name the forms by these tags, never the items. */
     public static final TagKey<Item> PORT_TAG = MaterialTags.component("storage_port_tier_1");
     public static final TagKey<Item> PORT_PART_TAG = MaterialTags.component("storage_port_tier_1_part");

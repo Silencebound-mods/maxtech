@@ -23,6 +23,11 @@ dependencies {
     jarJar(project(common.path, "transferElements"))
     // JEI is optional (compat.jei, the categories of machine recipe types); only its API is compiled against.
     compileOnly(libs.jei.common.api)
+    // EMI (MIT) is optional too (compat.emi, the same categories); compiled against only, never bundled. Same Modrinth
+    // version as Storage's (5sIPA1To = emi 1.1.24+1.21.1+neoforge). Unit tests load it as plain classes.
+    val emi = "maven.modrinth:emi:5sIPA1To"
+    compileOnly(emi)
+    testImplementation(emi)
     // KubeJS is optional (compat.kubejs, shared schema helpers); compile against it only, never bundled.
     compileOnly(libs.kubejs)
     compileOnly(libs.rhino)

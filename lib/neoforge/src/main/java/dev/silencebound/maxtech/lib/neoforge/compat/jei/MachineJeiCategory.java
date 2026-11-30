@@ -6,12 +6,12 @@ import dev.silencebound.maxtech.lib.api.recipe.KindInput;
 import dev.silencebound.maxtech.lib.api.recipe.KindOutput;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeShape;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.lib.viewer.MachineRecipeView;
 import dev.silencebound.maxtech.lib.viewer.RecipePageLayout;
 import dev.silencebound.maxtech.lib.viewer.RecipeViewText;
+import dev.silencebound.maxtech.lib.viewer.ViewerFluids;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
@@ -23,13 +23,11 @@ import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.recipe.RecipeType;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.material.Fluid;
-import net.minecraft.world.level.material.Fluids;
 
 /**
  * One machine's recipes on a JEI page: item and fluid inputs (a catalyst marked as not consumed), the progress arrow,
@@ -133,7 +131,7 @@ public final class MachineJeiCategory<R extends Recipe<?>> implements IRecipeCat
             slot++;
         }
         for (KindInput input : recipe.tankInputs()) {
-            List<Fluid> fluids = fluidsOf(input);
+            List<Fluid> fluids = ViewerFluids.candidates(input);
             if (input.kind() != ResourceKinds.FLUID || fluids.isEmpty()) {
                 continue;
             }
@@ -160,27 +158,6 @@ public final class MachineJeiCategory<R extends Recipe<?>> implements IRecipeCat
                 slot++;
             }
         }
-    }
-
-    /** The source fluids a tank input accepts: its one resource, or every fluid in its tag. */
-    private static List<Fluid> fluidsOf(KindInput input) {
-        List<Fluid> fluids = new ArrayList<>();
-        if (input.kind() != ResourceKinds.FLUID) {
-            return fluids;
-        }
-        if (input.resource().isPresent()) {
-            if (input.resource().get().key() instanceof FluidKey key) {
-                fluids.add(key.fluid());
-            }
-            return fluids;
-        }
-        for (Fluid fluid : BuiltInRegistries.FLUID) {
-            if (!fluid.equals(Fluids.EMPTY) && fluid.defaultFluidState().isSource()
-                    && input.test(new KindKey<>(ResourceKinds.FLUID, FluidKey.of(fluid)))) {
-                fluids.add(fluid);
-            }
-        }
-        return fluids;
     }
 
     @Override
