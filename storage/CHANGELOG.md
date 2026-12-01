@@ -7,6 +7,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- Network canister in three tiers (16, 64 and 256 buckets per slot, `tools.canister.tier<N>Buckets`): a handheld tank for fluids and every other stored kind but items. It fills from and empties into its bound network wirelessly, into and out of tanks and machines it is used on, and picks up and places fluids like a bucket. A canister slot upgrade doubles its slots up to four; sneak and scroll picks the active slot.
 - Network builder's wand: bound to a network, it builds lines, walls, floors and boxes between two clicked corners, extends a clicked surface by one layer and replaces the blocks in an area (the old blocks go into the network), all with blocks from the network and through the normal placement and break checks, with an outline preview. Use in the air undoes the last action. At most `tools.wand.maxBlocks` blocks per use.
 - Alt-right-click on a stored terminal entry opens a small menu: pin or unpin it, or locate it (the L key and shift-right-click still work). Other features add their own rows to it.
 - Locating an entry in a terminal now opens a result panel over the grid (one row per drive cell, chest or other storage device in a loaded chunk, with its amount; click a row to outline only that block) instead of chat lines, and draws a line from you to each outlined block while the outline shows.

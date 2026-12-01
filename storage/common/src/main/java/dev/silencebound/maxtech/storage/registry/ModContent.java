@@ -59,6 +59,7 @@ import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalConten
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterContent;
 import dev.silencebound.maxtech.storage.togglebus.ToggleBusContent;
 import dev.silencebound.maxtech.storage.tool.belt.BeltContent;
+import dev.silencebound.maxtech.storage.tool.canister.CanisterContent;
 import dev.silencebound.maxtech.storage.tool.blueprint.BlueprintContent;
 import dev.silencebound.maxtech.storage.tool.carried.CarriedContent;
 import dev.silencebound.maxtech.storage.tool.cartridge.CartridgeContent;
@@ -136,6 +137,7 @@ public final class ModContent {
         WheelContent.init();
         CarriedContent.init();
         BeltContent.init();
+        CanisterContent.init();
         ProbeContent.init();
         CartridgeContent.init();
         UsageContent.init();
