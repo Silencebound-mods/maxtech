@@ -9,8 +9,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
- * Loader glue for {@link RetiredIds}: adds each retired id as a registry alias of its replacement, for blocks and
- * items, on every start (aliases are not saved).
+ * Loader glue for {@link RetiredIds}: adds each retired id as a registry alias of its replacement, for blocks, items
+ * and data components, on every start (aliases are not saved).
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 final class RetiredIdSetup {
@@ -23,6 +23,9 @@ final class RetiredIdSetup {
             RetiredIds.BLOCKS_AND_ITEMS.forEach(BuiltInRegistries.BLOCK::addAlias);
         } else if (event.getRegistryKey().equals(Registries.ITEM)) {
             RetiredIds.BLOCKS_AND_ITEMS.forEach(BuiltInRegistries.ITEM::addAlias);
+            RetiredIds.ITEMS.forEach(BuiltInRegistries.ITEM::addAlias);
+        } else if (event.getRegistryKey().equals(Registries.DATA_COMPONENT_TYPE)) {
+            RetiredIds.COMPONENTS.forEach(BuiltInRegistries.DATA_COMPONENT_TYPE::addAlias);
         }
     }
 }

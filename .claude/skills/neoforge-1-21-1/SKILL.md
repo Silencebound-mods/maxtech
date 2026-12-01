@@ -1125,3 +1125,20 @@ Facts found while working on the guide that are not about GuideME:
   `pipe_showcase_builds_and_clears`); both left `.github/flaky-tests.txt` with this.
 - `NeoForge.EVENT_BUS.post(new PlayerEvent.PlayerLoggedOutEvent(player))` in a GameTest runs the mods' logout
   subscribers (used by `crafting_terminal_viewer_transfer` for `CraftingGridMenus.forget`).
+
+## Cable layer: break events, component aliases, test structures (verified 2026-12-01, 1.21.1, Lib 0.32.0)
+
+- `CommonHooks.fireBlockBreak(Level, GameType, ServerPlayer, BlockPos, BlockState)` (21.1.268 sources) returns the
+  `BlockEvent.BreakEvent`; it is pre-cancelled when the main-hand item's `canAttackBlock` is false (swords),
+  `player.blockActionRestricted(level, pos, gameType)` holds or the block is a `GameMasterBlock` the player may not
+  use, and on a cancel it sends `ClientboundBlockUpdatePacket` through `player.connection`, so the player needs a
+  connection (a bare `new ServerPlayer(...)` throws there). The layer asks it with the player's own game mode
+  (`player.gameMode.getGameModeForPlayer()`); `conduit_layer_deep` cancels it from a subscriber and sees nothing dug.
+- `BuiltInRegistries.DATA_COMPONENT_TYPE.addAlias(old, new)` inside the `RegisterEvent` for
+  `Registries.DATA_COMPONENT_TYPE` makes `ItemStack.parse` read an old component id as the new one, the same as item
+  aliases (`cable_layer_old_id_loads`).
+- A Lib toolkit `MenuDefinition.register` needs `Menus.setBackend` first: Lib's own menus register from its NeoForge
+  entrypoint after that, not from `MaxtechLib.init()` (`Menus.backend()` is the no-op backend before).
+- GameTest structures have solid blocks above their top (seen with `empty_42x4x27`: cells at y 4 touch something
+  solid at y 5), so tests that read "touches a solid face" keep a block of room below the top. `helper.relativePos`
+  gave negated x/z for positions from `helper.absolutePos` in the same test; compare absolute positions instead.

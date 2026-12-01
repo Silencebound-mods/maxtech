@@ -111,6 +111,7 @@ Api changes are marked **Api**.
   a controller that still lists one as a module drops it.
 
 ### Changed
+- The cable layer is now Lib's Cable Layer (`maxtech_lib:conduit_layer`, with new path and route modes, a preview, undo and pick-up); old cable layers load as it with their cable, colour and charge. Bound to a controller it takes cables from that network and stores dug blocks there; unbound it uses the inventory. It costs `tools.layer.energyPerCable` MU per cable and the new `tools.layer.energyPerDug` per dug or covered block, and refuses a run its charge does not cover instead of laying part of it. Its recipe is Lib's (iron, a piston, string and redstone). `tools.layer.maxLength` is now Lib's `conduitLayer.maxLength`.
 - Crafting jobs put finished outputs into network storage as each batch arrives instead of holding them in the CPU until the job ends; the CPU keeps only what later steps of the job need. A craft delivered to you arrives batch by batch while you are in range; what does not fit stays in storage.
 - A filled tank of another kind (a Mekanism chemical tank) clicked onto a filter slot now names what it holds (the chemical) instead of the tank item; an empty tank still names the item.
 - **Api** (0.11.0): `StorageContents` takes Lib `KindKey`s: `amount(KindKey)`, `keyId(KindKey)` and `kindKey(int)` (empty for an id not in use). `amount(StackKey)`, `keyId(StackKey)` and `key(int)` stay as deprecated methods.

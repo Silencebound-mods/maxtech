@@ -29,6 +29,9 @@ from pathlib import Path
 N = 16
 ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_OUT = ROOT / "common/src/main/resources/assets/maxtech_storage/textures/item"
+# Icons of items Lib registers, drawn here in the same style and written into Lib's textures under Lib's name.
+LIB_OUT = ROOT.parent / "lib/common/src/main/resources/assets/maxtech_lib/textures/item"
+LIB_ITEMS = {"cable_layer": "conduit_layer"}
 
 
 def hx(h):
@@ -1009,7 +1012,11 @@ def outputs():
 def write(out, o):
     out.mkdir(parents=True, exist_ok=True)
     for name, sprite in o.items():
-        sprite.image().save(out / (name + ".png"))
+        if name in LIB_ITEMS:
+            LIB_OUT.mkdir(parents=True, exist_ok=True)
+            sprite.image().save(LIB_OUT / (LIB_ITEMS[name] + ".png"))
+        else:
+            sprite.image().save(out / (name + ".png"))
 
 
 def sheet(o, path, sc=6, cols=10):

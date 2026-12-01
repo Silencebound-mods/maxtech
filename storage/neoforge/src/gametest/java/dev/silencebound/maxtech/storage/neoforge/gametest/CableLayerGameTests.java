@@ -25,8 +25,15 @@ import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.research.Research;
 import dev.silencebound.maxtech.storage.research.ResearchTeam;
-import dev.silencebound.maxtech.storage.tool.layer.CableLayerItem;
+import dev.silencebound.maxtech.lib.tool.layer.ConduitLayerContent;
+import dev.silencebound.maxtech.lib.tool.layer.ConduitLayerItem;
+import dev.silencebound.maxtech.lib.tool.layer.LayerRuns;
+import dev.silencebound.maxtech.lib.tool.layer.LayerSettings;
+import dev.silencebound.maxtech.storage.tool.layer.EnergyLayerCost;
 import dev.silencebound.maxtech.storage.tool.layer.LayerContent;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.Items;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -51,10 +58,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import org.jspecify.annotations.Nullable;
 
 /**
- * M6f cable layer: lays a run along its path from the bound network's cables, in the picked kind and colour, paying FE
- * per cable; passes over cables already there, stops at a block in the way, at an empty charge and at the network's
- * last cable, taking out only what it laid; refuses runs that are too long, strangers and unbound layers; charges
- * through the item energy capability.
+ * Lib's cable layer with Storage's hooks: it draws cables from the bound network and puts dug blocks into it, pays MU
+ * per cable and per dug block from a battery charged through the item energy capability, refuses strangers, players out
+ * of range and runs the charge does not cover without taking anything, and an old Storage cable layer loads as Lib's.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class CableLayerGameTests {
@@ -68,8 +74,9 @@ public final class CableLayerGameTests {
         TestStorage.init();
         StorageTestEnvironment.init();
         register("cable_layer_lays_run", CableLayerGameTests::laysRun);
-        register("cable_layer_stops", CableLayerGameTests::stops);
+        register("cable_layer_digs_into_network", CableLayerGameTests::digsIntoNetwork);
         register("cable_layer_refusals", CableLayerGameTests::refusals);
+        register("cable_layer_old_id_loads", CableLayerGameTests::oldIdLoads);
     }
 
     private CableLayerGameTests() {
@@ -90,9 +97,10 @@ public final class CableLayerGameTests {
     }
 
     /**
-     * Charged through the item energy capability, picked to red tier-2 glass by sneak-using a cable, the layer lays the
-     * seven positions from (10,1,8) to (14,1,10): X first, then Z, every one a red tier-2 glass cable joined to the
-     * next. Seven cables leave the network and seven times the per-cable cost leaves the charge.
+     * Lib's layer, bound to the network and charged through the item energy capability, picked to red tier-2 glass by
+     * sneak-using a cable, lays the straight run from (10,1,8) to (14,1,10): X first, then Z, every one a red tier-2
+     * glass cable joined to the next. Seven cables leave the network and seven times the per-cable MU leaves the
+     * charge.
      */
     private static void laysRun(GameTestHelper helper) {
         TestStorage.TestDevice drive = network(helper);
@@ -102,7 +110,7 @@ public final class CableLayerGameTests {
         helper.startSequence().thenWaitUntil(() -> ready(helper, drive)).thenExecute(() -> {
             NetworkState network = NetworkGameTests.state(helper, CORE);
             store(network, glassItem, 10);
-            player.getInventory().setItem(0, bound(helper, new ItemStack(LayerContent.CABLE_LAYER.get())));
+            player.getInventory().setItem(0, bound(helper, new ItemStack(ConduitLayerContent.CONDUIT_LAYER.get())));
             player.getInventory().selected = 0;
             EnergyHandler battery = ItemAccess.forPlayerSlot(player, 0).getCapability(Capabilities.Energy.ITEM);
             if (battery == null) {
@@ -110,19 +118,20 @@ public final class CableLayerGameTests {
             }
             int charged;
             try (Transaction transaction = Transaction.openRoot()) {
-                charged = battery.insert(CableLayerItem.maxInput(), transaction);
+                charged = battery.insert(EnergyLayerCost.maxInput(), transaction);
                 transaction.commit();
             }
             ItemStack layer = player.getInventory().getItem(0);
-            helper.assertValueEqual(CableLayerItem.energy(layer), charged, "charged");
-            helper.assertTrue(charged >= 7 * CableLayerItem.energyPerCable(), "charge pays for the run");
+            helper.assertValueEqual(EnergyLayerCost.energy(layer), charged, "charged");
+            helper.assertTrue(charged >= 7 * EnergyLayerCost.energyPerCable(), "charge pays for the run");
 
-            CableLayerItem.pick(layer, glass, DyeColor.RED);
-            helper.assertValueEqual(CableLayerItem.cable(layer).asItem(), glassItem, "picked kind");
-            CableLayerItem.Result result = CableLayerItem.lay(player, layer, InteractionHand.MAIN_HAND,
+            ConduitLayerItem.pick(layer, glass, DyeColor.RED);
+            layer.set(ConduitLayerContent.SETTINGS.get(),
+                    LayerSettings.DEFAULT.withPath(LayerSettings.PathMode.STRAIGHT));
+            LayerRuns.Result result = ConduitLayerItem.confirm(player, layer, InteractionHand.MAIN_HAND,
                     helper.absolutePos(FROM), helper.absolutePos(new BlockPos(14, 1, 10)));
-            helper.assertValueEqual(result.outcome(), CableLayerItem.Outcome.DONE, "outcome");
-            helper.assertValueEqual(result.laid(), 7, "laid");
+            helper.assertValueEqual(result.outcome(), LayerRuns.Outcome.DONE, "outcome");
+            helper.assertValueEqual(result.count(), 7, "laid");
             for (int x = 10; x <= 14; x++) {
                 assertCable(helper, new BlockPos(x, 1, 8), glass, DyeColor.RED);
             }
@@ -134,102 +143,121 @@ public final class CableLayerGameTests {
             helper.assertTrue(Integer.bitCount(corner.conduit().connections()) == 2, "corner joins both legs");
             helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(glassItem))), 3L,
                     "cables left");
-            helper.assertValueEqual(CableLayerItem.energy(layer), charged - 7 * CableLayerItem.energyPerCable(),
+            helper.assertValueEqual(EnergyLayerCost.energy(layer), charged - 7 * EnergyLayerCost.energyPerCable(),
                     "charge spent");
         }).thenSucceed();
     }
 
     /**
-     * Along (10..17,1,8): a cable already at x=11 is passed over and a stone block at x=15 stops the run, so x=10 and
-     * x=12 to 14 get cables and four leave the network. With charge for two cables the next run lays two and stops on
-     * power; with one cable in the network the last run lays one and stops on cable. Nothing more leaves the network
-     * than was laid.
+     * A deep run one block under a stone floor: the four dug stone go into the network, the MU paid is per cable plus
+     * per dug block, and undo takes the stone back out of the network and the cables back in.
      */
-    private static void stops(GameTestHelper helper) {
+    private static void digsIntoNetwork(GameTestHelper helper) {
         TestStorage.TestDevice drive = network(helper);
-        ServerPlayer player = researched(helper, "layer_stops");
+        ServerPlayer player = researched(helper, "layer_digger");
         StorageCableConduitType plain = CableContent.STORAGE_CABLE_TIER_1.type().get();
         Item plainItem = plain.item().asItem();
-        ItemKey key = ItemKey.of(plainItem);
+        for (int x = 9; x <= 15; x++) {
+            helper.setBlock(new BlockPos(x, 0, 8), Blocks.STONE);
+        }
         helper.startSequence().thenWaitUntil(() -> ready(helper, drive)).thenExecute(() -> {
             NetworkState network = NetworkGameTests.state(helper, CORE);
             store(network, plainItem, 10);
-            ConduitBlock.placeConduit(helper.getLevel(), helper.absolutePos(new BlockPos(11, 1, 8)), plain, null);
-            helper.setBlock(new BlockPos(15, 1, 8), Blocks.STONE);
-            int cost = CableLayerItem.energyPerCable();
-            helper.assertTrue(cost > 0, "laying costs FE");
-            ItemStack layer = charged(helper, 100 * cost);
-
-            CableLayerItem.Result blocked = CableLayerItem.lay(player, layer, InteractionHand.MAIN_HAND,
-                    helper.absolutePos(FROM), helper.absolutePos(new BlockPos(17, 1, 8)));
-            helper.assertValueEqual(blocked.outcome(), CableLayerItem.Outcome.BLOCKED, "blocked outcome");
-            helper.assertValueEqual(blocked.laid(), 4, "laid before the stone");
-            helper.assertTrue(Objects.equals(blocked.stop(), helper.absolutePos(new BlockPos(15, 1, 8))), "stopped at");
-            for (int x : new int[]{10, 12, 13, 14}) {
-                assertCable(helper, new BlockPos(x, 1, 8), plain, null);
+            int cost = 1000;
+            ItemStack layer = charged(helper, cost * 100);
+            ConduitLayerItem.pick(layer, plain, null);
+            layer.set(ConduitLayerContent.SETTINGS.get(),
+                    LayerSettings.DEFAULT.withRoute(LayerSettings.Route.DEEP).withDepth(LayerSettings.Depth.ONE));
+            LayerRuns.Result result = ConduitLayerItem.confirm(player, layer, InteractionHand.MAIN_HAND,
+                    helper.absolutePos(new BlockPos(10, 1, 8)), helper.absolutePos(new BlockPos(13, 1, 8)));
+            helper.assertValueEqual(result.outcome(), LayerRuns.Outcome.DONE, "outcome");
+            helper.assertValueEqual(result.count(), 6, "cells");
+            for (int x = 10; x <= 13; x++) {
+                assertCable(helper, new BlockPos(x, 0, 8), plain, null);
             }
-            helper.assertBlockPresent(Blocks.STONE, new BlockPos(15, 1, 8));
-            helper.assertBlockPresent(Blocks.AIR, new BlockPos(16, 1, 8));
-            helper.assertValueEqual(network.contents().amount(StorageKeys.of(key)), 6L, "taken for the blocked run");
-            helper.assertValueEqual(CableLayerItem.energy(layer), 96 * cost, "paid for four");
+            ItemKey stone = ItemKey.of(Items.STONE);
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(stone)), 4L, "dug stone stored");
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(plainItem))), 4L,
+                    "cables taken");
+            long paid = 6L * EnergyLayerCost.energyPerCable() + 4L * EnergyLayerCost.energyPerDug();
+            helper.assertTrue(EnergyLayerCost.energyPerDug() > 0, "digging costs MU");
+            helper.assertValueEqual((long) EnergyLayerCost.energy(layer), cost * 100L - paid, "MU paid");
 
-            layer.set(LayerContent.ENERGY.get(), 2 * cost + cost / 2);
-            CableLayerItem.Result power = CableLayerItem.lay(player, layer, InteractionHand.MAIN_HAND,
-                    helper.absolutePos(new BlockPos(10, 1, 12)), helper.absolutePos(new BlockPos(14, 1, 12)));
-            helper.assertValueEqual(power.outcome(), CableLayerItem.Outcome.NO_POWER, "power outcome");
-            helper.assertValueEqual(power.laid(), 2, "laid on the charge");
-            helper.assertTrue(Objects.equals(power.stop(), helper.absolutePos(new BlockPos(12, 1, 12))),
-                    "stopped on power at");
-            helper.assertBlockPresent(Blocks.AIR, new BlockPos(12, 1, 12));
-            helper.assertValueEqual(network.contents().amount(StorageKeys.of(key)), 4L, "taken on the charge");
-            helper.assertValueEqual(CableLayerItem.energy(layer), cost / 2, "charge left");
-
-            try (Transaction transaction = Transaction.openRoot()) {
-                network.extract(StorageKeys.of(key), 3, transaction);
-                transaction.commit();
+            LayerRuns.Result undone = LayerRuns.undo(player, layer);
+            helper.assertValueEqual(undone.count(), 6, "cells taken back");
+            for (int x = 10; x <= 13; x++) {
+                helper.assertBlockPresent(Blocks.STONE, new BlockPos(x, 0, 8));
             }
-            layer.set(LayerContent.ENERGY.get(), 100 * cost);
-            CableLayerItem.Result empty = CableLayerItem.lay(player, layer, InteractionHand.MAIN_HAND,
-                    helper.absolutePos(new BlockPos(10, 1, 14)), helper.absolutePos(new BlockPos(14, 1, 14)));
-            helper.assertValueEqual(empty.outcome(), CableLayerItem.Outcome.NO_CABLE, "cable outcome");
-            helper.assertValueEqual(empty.laid(), 1, "laid the last cable");
-            helper.assertValueEqual(network.contents().amount(StorageKeys.of(key)), 0L, "network emptied");
-            helper.assertValueEqual(CableLayerItem.energy(layer), 99 * cost, "paid for one");
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(stone)), 0L, "stone taken back out");
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(plainItem))), 10L,
+                    "cables back in");
         }).thenSucceed();
     }
 
     /**
-     * A run one longer than {@code tools.layer.maxLength}, an unbound layer, a stranger without access on an owned
-     * network and the owner out of wireless range lay nothing and take nothing.
+     * A stranger without access on an owned network, the owner out of wireless range and a charge short of the run's
+     * price lay nothing and take nothing; an unbound layer draws from the inventory instead, which has no cable.
      */
     private static void refusals(GameTestHelper helper) {
         TestStorage.TestDevice drive = network(helper);
         ServerPlayer owner = researched(helper, "layer_refusal_owner");
         ServerPlayer stranger = researched(helper, "layer_stranger");
         NetworkGameTests.controllerEntity(helper, CORE).setOwner(OwnerRecord.of(owner));
-        Item plainItem = CableContent.STORAGE_CABLE_TIER_1.item().get();
+        StorageCableConduitType plain = CableContent.STORAGE_CABLE_TIER_1.type().get();
+        Item plainItem = plain.item().asItem();
         helper.startSequence().thenWaitUntil(() -> ready(helper, drive)).thenExecute(() -> {
             NetworkState network = NetworkGameTests.state(helper, CORE);
             store(network, plainItem, 10);
             ItemStack layer = charged(helper, 1_000_000);
+            ConduitLayerItem.pick(layer, plain, null);
             BlockPos from = helper.absolutePos(FROM);
             BlockPos to = helper.absolutePos(FROM.east(4));
-            int max = CableLayerItem.maxLength();
+            ItemStack unbound = new ItemStack(ConduitLayerContent.CONDUIT_LAYER.get());
+            unbound.set(LayerContent.ENERGY.get(), 1_000_000);
+            ConduitLayerItem.pick(unbound, plain, null);
             helper.assertValueEqual(
-                    CableLayerItem.lay(owner, layer, InteractionHand.MAIN_HAND, from, from.east(max)).outcome(),
-                    CableLayerItem.Outcome.TOO_LONG, "too long");
-            helper.assertValueEqual(CableLayerItem
-                    .lay(owner, new ItemStack(LayerContent.CABLE_LAYER.get()), InteractionHand.MAIN_HAND, from, to)
-                    .outcome(), CableLayerItem.Outcome.NO_NETWORK, "unbound");
-            helper.assertValueEqual(CableLayerItem.lay(stranger, layer, InteractionHand.MAIN_HAND, from, to).outcome(),
-                    CableLayerItem.Outcome.NO_NETWORK, "stranger");
+                    ConduitLayerItem.confirm(owner, unbound, InteractionHand.MAIN_HAND, from, to).outcome(),
+                    LayerRuns.Outcome.SHORT, "unbound, empty inventory");
+            helper.assertValueEqual(
+                    ConduitLayerItem.confirm(stranger, layer, InteractionHand.MAIN_HAND, from, to).outcome(),
+                    LayerRuns.Outcome.NO_SOURCE, "stranger");
+            ItemStack weak = charged(helper, 4 * EnergyLayerCost.energyPerCable());
+            ConduitLayerItem.pick(weak, plain, null);
+            helper.assertValueEqual(
+                    ConduitLayerItem.confirm(owner, weak, InteractionHand.MAIN_HAND, from, to).outcome(),
+                    LayerRuns.Outcome.COST, "charge short of five cables");
             owner.setPos(Vec3.atCenterOf(helper.absolutePos(CORE)).add(80, 0, 0));
-            helper.assertValueEqual(CableLayerItem.lay(owner, layer, InteractionHand.MAIN_HAND, from, to).outcome(),
-                    CableLayerItem.Outcome.NO_NETWORK, "out of range");
+            helper.assertValueEqual(
+                    ConduitLayerItem.confirm(owner, layer, InteractionHand.MAIN_HAND, from, to).outcome(),
+                    LayerRuns.Outcome.NO_SOURCE, "out of range");
             helper.assertBlockPresent(Blocks.AIR, FROM);
             helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(plainItem))), 10L,
                     "nothing taken");
         }).thenSucceed();
+    }
+
+    /**
+     * A cable layer saved before it moved to Lib ({@code maxtech_storage:cable_layer} with Storage's components) loads
+     * as Lib's layer with its picked cable, colour, start and charge.
+     */
+    private static void oldIdLoads(GameTestHelper helper) {
+        String cable = BuiltInRegistries.ITEM.getKey(CableContent.STORAGE_CABLE_TIER_1.item().get()).toString();
+        CompoundTag tag = new CompoundTag();
+        tag.putString("id", "maxtech_storage:cable_layer");
+        tag.putInt("count", 1);
+        CompoundTag components = new CompoundTag();
+        components.putString("maxtech_storage:layer_cable", cable);
+        components.putString("maxtech_storage:layer_colour", "red");
+        components.putInt("maxtech_storage:layer_energy", 1234);
+        tag.put("components", components);
+        ItemStack loaded = ItemStack.parse(helper.getLevel().registryAccess(), tag)
+                .orElseThrow(() -> new GameTestAssertException("old layer did not load"));
+        helper.assertTrue(loaded.is(ConduitLayerContent.CONDUIT_LAYER.get()), "loads as Lib's layer: " + loaded);
+        helper.assertValueEqual(loaded.get(ConduitLayerContent.CONDUIT.get()),
+                CableContent.STORAGE_CABLE_TIER_1.item().get(), "picked cable");
+        helper.assertValueEqual(loaded.get(ConduitLayerContent.COLOUR.get()), DyeColor.RED, "colour");
+        helper.assertValueEqual(EnergyLayerCost.energy(loaded), 1234, "charge");
+        helper.succeed();
     }
 
     private static void assertCable(GameTestHelper helper, BlockPos pos, StorageCableConduitType type,
@@ -247,7 +275,7 @@ public final class CableLayerGameTests {
     }
 
     private static ItemStack charged(GameTestHelper helper, int fe) {
-        ItemStack layer = bound(helper, new ItemStack(LayerContent.CABLE_LAYER.get()));
+        ItemStack layer = bound(helper, new ItemStack(ConduitLayerContent.CONDUIT_LAYER.get()));
         layer.set(LayerContent.ENERGY.get(), fe);
         return layer;
     }
