@@ -350,6 +350,32 @@ def generator_provider_face(line):
     return c
 
 
+# ---------------------------------------------------------------- recipe library
+def library_core(line, mask=15):
+    """An open book on a dark window: two pages with text lines, the spine lit in the accent."""
+    c = face(line, conn=conn_of(mask))
+    window(c, 2, 3, 13, 12)
+    c.rect(3, 4, 7, 11, HI)
+    c.rect(8, 4, 12, 11, HI)
+    for y in (5, 7, 9):
+        c.rect(4, y, 6, y, LO)
+        c.rect(9, y, 11, y, LO)
+    c.rect(7, 4, 8, 11, A)
+    return c
+
+
+def library_shelf(line, mask=15):
+    """Two rows of memory sticks standing on a shelf board, each with a lit cap."""
+    c = face(line, conn=conn_of(mask))
+    window(c, 2, 2, 13, 13)
+    for top, board in ((3, 7), (9, 13)):
+        for x in (3, 6, 9, 12):
+            c.rect(x, top, x + 1, board - 1, MID)
+            c.put(x, top, A)
+        c.rect(2, board, 13, board, LO)
+    return c
+
+
 # ---------------------------------------------------------------- outputs
 def outputs():
     """(path relative to textures/, canvas) for every texture this script writes. ``FRONT`` and ``NO_LINE`` say per
@@ -402,6 +428,12 @@ def outputs():
             o.append((f"block/cpu/core_tier_{tier}_{mask}", cpu_core(tier, NO_LINE, mask)))
         for tier in CO_ACCENTS:
             o.append((f"block/cpu/co_processor_{tier}_{mask}", cpu_co_processor(tier, NO_LINE, mask)))
+    # The Recipe Library (recipe book PR 3): Lib's connected-texture model, the lone block plus 15 edge masks.
+    o.append(("block/library/core", library_core(NO_LINE)))
+    o.append(("block/library/shelf", library_shelf(NO_LINE)))
+    for mask in range(15):
+        o.append((f"block/library/core_{mask}", library_core(NO_LINE, mask)))
+        o.append((f"block/library/shelf_{mask}", library_shelf(NO_LINE, mask)))
     return o
 
 

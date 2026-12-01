@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "tag": "c:bookshelves"
+    },
+    "L": {
+      "tag": "maxtech_storage:basic_logic_processor"
+    },
+    "M": {
+      "tag": "maxtech_storage:basic_memory_processor"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    }
+  },
+  "pattern": [
+    "PLP",
+    "MBM",
+    "PLP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:recipe_library_core"
+  }
+}

@@ -1868,3 +1868,12 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 - Error Prone's `OperatorPrecedence` fails the build on `a && b || c && d` without parentheses.
 - Unit tests in `storage/common/src/test` cannot bootstrap the registries on 21.1 (Lib's `GameBootstrap` note), so
   codec tests that hold item or fluid keys are GameTests.
+
+## Recipe Library (2026-12-01; verified in `neoforge-21.1.268-sources.jar` from `build/moddev/artifacts`, Lib's `lib.api.multiblock` sources and the `recipe_library_*` GameTests)
+
+- `GameTestHelper.destroyBlock(pos)` calls `level.destroyBlock(abs, false, null)`: no drops. A test that checks a block's drop calls `helper.getLevel().destroyBlock(helper.absolutePos(pos), true)`.
+- Lib's `MultiblockLogic` callbacks get no level; a type whose state needs block entities (the library's shelves) marks its state dirty there and counts again from the core's block entity, which has the level, on the next read.
+- NeoForge's `ModelBuilder.texture(key, ResourceLocation)` checks the texture exists through the `ExistingFileHelper`; `customLoader(...)`'s `toJson` runs last on the finished root, so the `textures` are already in it. A `CustomLoaderBuilder` subclass with only the 4-argument constructor writes `"loader": <id>` (Storage's `LibraryModels`).
+- `ItemContainerContents.fromItems(List)` / `copyInto(NonNullList)` / `copyOne()` exist on 1.21.1; `DataComponents.CONTAINER` carries a shelf's memory in its item.
+- `AbstractContainerMenu.doClick` checks `slot.mayPickup(player)` before a quick move, a pick-up and a swap, so a slot that refuses there keeps its item on every click path.
+- `NetworkService` is iterated by exhaustive switches (`ServiceDeviceBlockEntity.serviceInfo`, Error Prone `MissingCasesInEnumSwitch`) and by `ServiceDeviceGameTests.devicesTakeChannels`; a new service needs both.

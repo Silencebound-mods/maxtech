@@ -32,5 +32,6 @@ final class StorageModelProvider extends PortModelProvider {
         DisplayModels.generate(blockModels);
         SmartLabelModels.generate(blockModels);
         GeodeModels.generate(blockModels);
+        LibraryModels.generate(blockModels);
     }
 }

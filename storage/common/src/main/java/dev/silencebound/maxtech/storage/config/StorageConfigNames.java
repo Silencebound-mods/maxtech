@@ -431,6 +431,11 @@ public final class StorageConfigNames {
         names.put("crafting.cpu.coProcessor.advancedLanes", "Lanes per advanced");
         names.put("crafting.cpu.coProcessor.eliteLanes", "Lanes per elite");
         names.put("crafting.cpu.coProcessor.maxLanes", "Most co-processor lanes");
+        names.put("crafting.recipeLibrary", "Recipe Library");
+        names.put("crafting.recipeLibrary.tier1Recipes", "Recipe memory I (recipes)");
+        names.put("crafting.recipeLibrary.tier2Recipes", "Recipe memory II (recipes)");
+        names.put("crafting.recipeLibrary.tier3Recipes", "Recipe memory III (recipes)");
+        names.put("crafting.recipeLibrary.tier4Recipes", "Recipe memory IV (recipes)");
 
         names.put("bridges", "AE2 and RS bridges");
         names.put("bridges.refreshTicks", "Refresh gap (ticks)");

@@ -268,7 +268,8 @@ public final class ServiceDeviceGameTests {
             }
         }).thenWaitUntil(() -> {
             NetworkState network = NetworkGameTests.state(helper, CORE);
-            for (NetworkService service : NetworkService.values()) {
+            for (int i = 0; i < ExpansionContent.DEVICES.size(); i++) {
+                NetworkService service = device(helper, new BlockPos(10, 1, 14 + i)).service();
                 helper.assertValueEqual(network.serviceCount(service), 1, service.name());
             }
             helper.assertValueEqual(network.channelsHeld(), held[0] + 3, "one channel each but security and anchor");
