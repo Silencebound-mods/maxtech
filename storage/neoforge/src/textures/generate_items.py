@@ -503,6 +503,24 @@ def memory_module(n):
     return s
 
 
+def recipe_memory(n):
+    """Recipe memory for the Recipe Library: an indigo board with gold contacts along the bottom and one to four lit
+    lumen chips, so it reads apart from the green cell memory modules."""
+    s = Sprite()
+    s.rect(1, 4, 14, 11, "indigo", lambda x, y: 4 if y == 4 else 2 if y == 11 else 3)
+    s.outline("indigo")
+    for x in (2, 4, 6, 9, 11, 13):
+        s.set(x, 10, "gold", 4)
+        s.set(x, 11, "gold", 3)
+    s.set(7, 10, "indigo", 1)
+    s.set(8, 10, "indigo", 1)
+    slots = {1: [7], 2: [4, 10], 3: [3, 7, 11], 4: [2, 5, 9, 12]}[n]
+    for x0 in slots:
+        s.rect(x0, 5, x0 + 1, 8, "lumen", lambda x, y, x0=x0: 4 if y == 5 else 1 if y == 8 else 2 if x == x0 + 1
+               else 3)
+    return s
+
+
 # ---------------------------------------------------------------------------------------------------- cards, modules
 
 
@@ -978,6 +996,8 @@ def outputs():
         o[f"{size}_storage_cell"] = cell(size, True)
     for n in range(1, 7):
         o[f"memory_module_{n}"] = memory_module(n)
+    for n in range(1, 5):
+        o[f"recipe_memory_{n}"] = recipe_memory(n)
     o["item_controller_chip"] = controller_chip("item")
     o["fluid_controller_chip"] = controller_chip("fluid")
     o["chemical_controller_chip"] = controller_chip("chemical")
@@ -1073,6 +1093,7 @@ SYMMETRIC = (
     + [f"{f}_mask" for f in FAMILIES]
     + [f"{size}_{kind}" for size in CELL_COLOURS for kind in ("cell_casing", "storage_cell")]
     + [f"memory_module_{n}" for n in range(1, 7)]
+    + [f"recipe_memory_{n}" for n in range(1, 5)]
     + ["precision_module", "speed_module", "efficiency_module", "void_module", "item_controller_chip",
        "fluid_controller_chip", "chemical_controller_chip", "partition_addon", "read_only_addon", "void_overflow_addon", "crafting_card",
        "batch_amplifier_card", "surge_regulator_card", "copper_wire", "insulated_copper_wire", "superconductor_wire",

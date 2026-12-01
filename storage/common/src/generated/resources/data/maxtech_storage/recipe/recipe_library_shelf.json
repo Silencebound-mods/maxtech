@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "tag": "c:bookshelves"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "W": {
+      "tag": "maxtech_storage:insulated_copper_wire"
+    }
+  },
+  "pattern": [
+    "PWP",
+    "WBW",
+    "PWP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:recipe_library_shelf"
+  }
+}

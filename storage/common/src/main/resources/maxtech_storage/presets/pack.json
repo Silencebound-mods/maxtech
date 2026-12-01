@@ -279,5 +279,9 @@
   "tools.canister.tier1Buckets": 16,
   "tools.canister.tier2Buckets": 64,
   "tools.canister.tier3Buckets": 256,
-  "tools.wand.maxBlocks": 128
+  "tools.wand.maxBlocks": 128,
+  "crafting.recipeLibrary.tier1Recipes": 32,
+  "crafting.recipeLibrary.tier2Recipes": 128,
+  "crafting.recipeLibrary.tier3Recipes": 512,
+  "crafting.recipeLibrary.tier4Recipes": 2048
 }

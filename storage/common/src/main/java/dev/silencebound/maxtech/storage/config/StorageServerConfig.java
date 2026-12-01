@@ -2264,4 +2264,31 @@ public final class StorageServerConfig {
         builder.pop();
         builder.pop();
     }
+
+    /**
+     * Recipes each tier of recipe memory adds to the Recipe Book of the library whose shelves hold it
+     * ({@code crafting.recipeLibrary.tier<N>Recipes}, recipe book PR 3).
+     */
+    public static final IntSupplier RECIPE_MEMORY_TIER_1;
+    public static final IntSupplier RECIPE_MEMORY_TIER_2;
+    public static final IntSupplier RECIPE_MEMORY_TIER_3;
+    public static final IntSupplier RECIPE_MEMORY_TIER_4;
+
+    static {
+        ConfigBuilder builder = BUILDER;
+        builder.push("crafting");
+        builder.push("recipeLibrary");
+        RECIPE_MEMORY_TIER_1 = builder
+                .comment("Recipes a recipe memory I adds to its library's Recipe Book. Lowering it keeps every",
+                        "recipe; a book over its capacity takes no new recipes until it fits again.")
+                .defineInRange("tier1Recipes", CONFIG.intDefault("crafting.recipeLibrary.tier1Recipes"), 1, 1_000_000);
+        RECIPE_MEMORY_TIER_2 = builder.comment("Recipes a recipe memory II adds to its library's Recipe Book.")
+                .defineInRange("tier2Recipes", CONFIG.intDefault("crafting.recipeLibrary.tier2Recipes"), 1, 1_000_000);
+        RECIPE_MEMORY_TIER_3 = builder.comment("Recipes a recipe memory III adds to its library's Recipe Book.")
+                .defineInRange("tier3Recipes", CONFIG.intDefault("crafting.recipeLibrary.tier3Recipes"), 1, 1_000_000);
+        RECIPE_MEMORY_TIER_4 = builder.comment("Recipes a recipe memory IV adds to its library's Recipe Book.")
+                .defineInRange("tier4Recipes", CONFIG.intDefault("crafting.recipeLibrary.tier4Recipes"), 1, 1_000_000);
+        builder.pop();
+        builder.pop();
+    }
 }

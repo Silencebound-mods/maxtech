@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": {
+      "tag": "maxtech_storage:tantalum_capacitor"
+    },
+    "M": {
+      "tag": "maxtech_storage:recipe_memory_2"
+    },
+    "P": {
+      "tag": "maxtech_storage:advanced_logic_processor"
+    }
+  },
+  "pattern": [
+    "MPM",
+    "MCM"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:recipe_memory_3"
+  }
+}

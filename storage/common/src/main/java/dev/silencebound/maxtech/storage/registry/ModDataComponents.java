@@ -41,7 +41,9 @@ import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import dev.silencebound.maxtech.storage.tool.cartridge.CartridgeData;
 import dev.silencebound.maxtech.storage.world.WorldSettings;
 import java.util.List;
+import java.util.UUID;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -346,6 +348,13 @@ public final class ModDataComponents {
     public static final RegistryEntry<DataComponentType<?>, DataComponentType<CellContents>> CELL_CONTENTS = COMPONENTS
             .register("cell_contents", () -> DataComponentType.<CellContents>builder().persistent(CellContents.CODEC)
                     .networkSynchronized(CellContents.STREAM_CODEC).build());
+
+    /**
+     * The id of a Recipe Library core's book (recipe book PR 3), in the core's item, so breaking and placing the core
+     * again keeps the book. Not synced: clients never read it.
+     */
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<UUID>> RECIPE_LIBRARY = COMPONENTS
+            .register("recipe_library", () -> DataComponentType.<UUID>builder().persistent(UUIDUtil.CODEC).build());
 
     private ModDataComponents() {
     }
