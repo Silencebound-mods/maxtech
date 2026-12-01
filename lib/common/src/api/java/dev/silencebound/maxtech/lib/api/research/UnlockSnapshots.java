@@ -12,7 +12,7 @@ import org.slf4j.Logger;
 /**
  * The client's last {@link UnlockSnapshot} of each tree, for tooltips, recipe viewers and simple screens that show what
  * the player's team has unlocked. Display only: the server stays authoritative, and
- * {@link Gate#test( net.minecraft.world.entity.player.Player)} still answers true on the client. Before the first
+ * {@link Gate#test(net.minecraft.world.entity.player.Player)} still answers true on the client. Before the first
  * snapshot of a tree arrives (and after logging out) every query answers as if research were off, so nothing is shown
  * locked by mistake.
  * <p>

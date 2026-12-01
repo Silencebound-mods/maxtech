@@ -89,6 +89,68 @@ class ResearchSyncTest {
         assertEquals(view, ResearchView.STREAM_CODEC.decode(buffer));
     }
 
+    private static RegistryFriendlyByteBuf buffer() {
+        return new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
+    }
+
+    @Test
+    void aSnapshotWithTooManyBytesIsRefused() {
+        RegistryFriendlyByteBuf buffer = buffer();
+        ResourceLocation.STREAM_CODEC.encode(buffer, tree.spec.id());
+        buffer.writeBoolean(true);
+        buffer.writeVarInt(3);
+        buffer.writeVarInt(UnlockSnapshot.MAX_BYTES + 1);
+        buffer.writeBytes(new byte[UnlockSnapshot.MAX_BYTES + 1]);
+        assertThrows(RuntimeException.class, () -> UnlockSnapshot.STREAM_CODEC.decode(buffer));
+
+        RegistryFriendlyByteBuf fits = buffer();
+        ResourceLocation.STREAM_CODEC.encode(fits, tree.spec.id());
+        fits.writeBoolean(true);
+        fits.writeVarInt(3);
+        fits.writeVarInt(UnlockSnapshot.MAX_BYTES);
+        fits.writeBytes(new byte[UnlockSnapshot.MAX_BYTES]);
+        assertEquals(3, UnlockSnapshot.STREAM_CODEC.decode(fits).entries(), "the limit itself is fine");
+    }
+
+    private RegistryFriendlyByteBuf viewHeader() {
+        RegistryFriendlyByteBuf buffer = buffer();
+        buffer.writeVarInt(1);
+        ResourceLocation.STREAM_CODEC.encode(buffer, tree.spec.id());
+        buffer.writeVarLong(0);
+        buffer.writeVarInt(0);
+        buffer.writeVarLong(0);
+        buffer.writeVarLong(0);
+        buffer.writeBoolean(false);
+        return buffer;
+    }
+
+    @Test
+    void aViewWithTooManyEntriesIsRefused() {
+        RegistryFriendlyByteBuf buffer = viewHeader();
+        buffer.writeVarInt(ResearchView.MAX_ENTRIES + 1);
+        for (int i = 0; i <= ResearchView.MAX_ENTRIES; i++) {
+            ResourceLocation.STREAM_CODEC.encode(buffer, A);
+            buffer.writeVarInt(0);
+            buffer.writeVarInt(0);
+        }
+        assertThrows(RuntimeException.class, () -> ResearchView.STREAM_CODEC.decode(buffer));
+    }
+
+    @Test
+    void anEntryWithTooManyOptionsIsRefused() {
+        RegistryFriendlyByteBuf buffer = viewHeader();
+        buffer.writeVarInt(1);
+        ResourceLocation.STREAM_CODEC.encode(buffer, A);
+        buffer.writeVarInt(0);
+        buffer.writeVarInt(ResearchEntry.MAX_LIST + 1);
+        for (int i = 0; i <= ResearchEntry.MAX_LIST; i++) {
+            buffer.writeBoolean(true);
+            buffer.writeVarLong(0);
+            buffer.writeVarLong(1);
+        }
+        assertThrows(RuntimeException.class, () -> ResearchView.STREAM_CODEC.decode(buffer));
+    }
+
     @Test
     void aSnapshotCarriesTheCompletedBits() {
         ResearchState alice = tree.data.stateOf(ALICE);

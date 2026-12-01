@@ -23,7 +23,12 @@ import dev.silencebound.maxtech.lib.api.research.TreeSpec;
 import dev.silencebound.maxtech.lib.api.research.Waiters;
 import dev.silencebound.maxtech.lib.api.security.Owned;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.api.research.UnlockSnapshot;
+import dev.silencebound.maxtech.lib.api.team.Teams;
+import dev.silencebound.maxtech.lib.neoforge.MaxtechLibNeoForge;
 import dev.silencebound.maxtech.lib.neoforge.api.research.ResearchLootModifier;
+import dev.silencebound.maxtech.lib.research.ResearchCommand;
+import dev.silencebound.maxtech.lib.research.ResearchPayloads;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
@@ -38,7 +43,10 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -50,6 +58,8 @@ import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.loot.BuiltInLootTables;
@@ -115,7 +125,8 @@ public final class ResearchGameTests {
 
     private static final String[] NAMES = {"research_gate_owner_and_player", "research_register_after_close_throws",
             "research_menu_sync_sends_on_change", "research_commands_grant_revoke_reset",
-            "research_advancement_points_once", "research_items_notes_and_token", "research_loot_modifier_chests"};
+            "research_advancement_points_once", "research_items_notes_and_token", "research_loot_modifier_chests",
+            "research_snapshots_sent_on_events", "research_view_reaches_open_menu", "research_menu_refresh_limited"};
     private static final String MODE = "research_off_wakes_waiters";
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
             .registrar(MaxtechLib.MOD_ID, GameTestRegistries.TEST_FUNCTION);
@@ -129,6 +140,9 @@ public final class ResearchGameTests {
         FUNCTIONS.register(NAMES[4], () -> ResearchGameTests::advancementPoints);
         FUNCTIONS.register(NAMES[5], () -> ResearchGameTests::items);
         FUNCTIONS.register(NAMES[6], () -> ResearchGameTests::loot);
+        FUNCTIONS.register(NAMES[7], () -> ResearchGameTests::snapshotsSent);
+        FUNCTIONS.register(NAMES[8], () -> ResearchGameTests::viewReachesMenu);
+        FUNCTIONS.register(NAMES[9], () -> ResearchGameTests::refreshLimited);
         FUNCTIONS.register(MODE, () -> ResearchGameTests::offWakesWaiters);
     }
 
@@ -247,6 +261,19 @@ public final class ResearchGameTests {
             helper.assertValueEqual(run(server, "maxtech research revoke " + target + " " + tree + " " + BETA_ENTRY), 1,
                     "taken back");
             helper.assertFalse(BETA_GATE.test(team), "beta closed again");
+            List<Component> messages = new ArrayList<>();
+            helper.assertValueEqual(
+                    run(server, "maxtech research revoke " + target + " " + tree + " maxtech_lib:nope", messages), 0,
+                    "revoking an unknown entry fails");
+            helper.assertTrue(
+                    messages.size() == 1 && messages.get(0).getSiblings().size() == 1
+                            && messages.get(0).getSiblings().get(0)
+                                    .getContents() instanceof TranslatableContents translatable
+                            && translatable.getKey().equals(ResearchCommand.UNKNOWN_ENTRY_KEY),
+                    "with the unknown entry message");
+            String grant = "maxtech research grant " + target + " " + tree + " " + BETA_ENTRY;
+            helper.assertTrue(refused(server, grant), "a player without permission level 2 is refused");
+            helper.assertFalse(BETA_GATE.test(team), "and nothing was granted");
             Research.addPoints(team, 3);
             helper.assertValueEqual(run(server, "maxtech research reset " + target + " " + tree), 1, "reset");
             helper.assertValueEqual(team.points(), 0L, "points cleared");
@@ -258,13 +285,139 @@ public final class ResearchGameTests {
         helper.succeed();
     }
 
+    /** Whether {@code command} fails to parse for a source with no permission, as a command it may not use does. */
+    private static boolean refused(MinecraftServer server, String command) {
+        CommandSourceStack source = server.createCommandSourceStack().withSuppressedOutput().withPermission(0);
+        try {
+            server.getCommands().getDispatcher().execute(command, source);
+            return false;
+        } catch (CommandSyntaxException e) {
+            return true;
+        }
+    }
+
     private static int run(MinecraftServer server, String command) {
-        CommandSourceStack source = server.createCommandSourceStack().withSuppressedOutput();
+        return run(server, command, new ArrayList<>());
+    }
+
+    /** Runs {@code command} as the server and puts what it tells the source into {@code messages}. */
+    private static int run(MinecraftServer server, String command, List<Component> messages) {
+        CommandSource listener = new CommandSource() {
+            @Override
+            public void sendSystemMessage(Component message) {
+                messages.add(message);
+            }
+
+            @Override
+            public boolean acceptsSuccess() {
+                return true;
+            }
+
+            @Override
+            public boolean acceptsFailure() {
+                return true;
+            }
+
+            @Override
+            public boolean shouldInformAdmins() {
+                return false;
+            }
+        };
+        CommandSourceStack source = server.createCommandSourceStack().withSource(listener);
         try {
             return server.getCommands().getDispatcher().execute(command, source);
         } catch (CommandSyntaxException e) {
             throw new GameTestAssertException(command + ": " + e.getMessage());
         }
+    }
+
+    /** The snapshots of {@link #TREE} sent while {@code action} runs, to {@code player} only. */
+    private static List<UnlockSnapshot> snapshotsDuring(ServerPlayer player, Runnable action) {
+        List<UnlockSnapshot> sent = new ArrayList<>();
+        ResearchTrees.setSender((to, payload) -> {
+            if (to.getUUID().equals(player.getUUID()) && payload instanceof UnlockSnapshot snapshot
+                    && snapshot.tree().equals(TREE.id())) {
+                sent.add(snapshot);
+            }
+        });
+        try {
+            action.run();
+        } finally {
+            ResearchTrees.setSender(MaxtechLibNeoForge::sendResearch);
+        }
+        return sent;
+    }
+
+    private static void snapshotsSent(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = GameTestHelpers.makeMockServerPlayerInLevel(helper, "rs_snapshots");
+        try {
+            ResearchState team = team(level, player);
+            int beta = Research.data(level.getServer(), TREE).index().entry(BETA_ENTRY).orElseThrow().index();
+            List<UnlockSnapshot> sent = snapshotsDuring(player, () -> Research.grant(team, BETA_ENTRY));
+            helper.assertValueEqual(sent.size(), 1, "a completion sends one snapshot");
+            helper.assertTrue(sent.get(0).completed(beta), "with the entry completed");
+            sent = snapshotsDuring(player, () -> ResearchTrees.playerLoggedIn(player));
+            helper.assertValueEqual(sent.size(), 1, "the login sends one snapshot per tree");
+            helper.assertTrue(sent.get(0).completed(beta), "of the team's progress");
+            sent = snapshotsDuring(player, () -> Teams.changed(player.getUUID()));
+            helper.assertValueEqual(sent.size(), 1, "a team change sends one snapshot");
+        } finally {
+            level.getServer().getPlayerList().remove(player);
+        }
+        helper.succeed();
+    }
+
+    /** A client menu that keeps the views it is given. */
+    private static final class ViewMenu extends AbstractContainerMenu implements ResearchView.Receiver {
+        final List<ResearchView> got = new ArrayList<>();
+
+        ViewMenu(int containerId) {
+            super(null, containerId);
+        }
+
+        @Override
+        public void accept(ResearchView view) {
+            got.add(view);
+        }
+
+        @Override
+        public ItemStack quickMoveStack(Player player, int index) {
+            return ItemStack.EMPTY;
+        }
+
+        @Override
+        public boolean stillValid(Player player) {
+            return true;
+        }
+    }
+
+    private static void viewReachesMenu(GameTestHelper helper) {
+        ServerPlayer player = player(helper.getLevel(), "research_view");
+        ResearchView view = ResearchView.of(team(helper.getLevel(), player), 6);
+        ViewMenu menu = new ViewMenu(6);
+        ResearchPayloads.view(view, menu);
+        helper.assertValueEqual(menu.got.size(), 1, "the menu it was sent for gets it");
+        ResearchPayloads.view(ResearchView.of(team(helper.getLevel(), player), 7), menu);
+        helper.assertValueEqual(menu.got.size(), 1, "a view for another menu is dropped");
+        helper.succeed();
+    }
+
+    private static void refreshLimited(GameTestHelper helper) {
+        ServerPlayer player = player(helper.getLevel(), "research_refresh");
+        List<ResearchView> sent = new ArrayList<>();
+        ResearchMenuSync sync = new ResearchMenuSync(TREE, player, 3, sent::add);
+        int refresh = new ResearchAction(ResearchAction.Kind.REFRESH, 0, 0).encode();
+        sync.click(refresh);
+        sync.broadcast();
+        helper.assertValueEqual(sent.size(), 1, "the first request is answered");
+        sync.click(refresh);
+        sync.broadcast();
+        helper.assertValueEqual(sent.size(), 1, "asking again at once is not");
+        helper.startSequence().thenExecuteAfter(ResearchMenuSync.CHECK_TICKS + 1, () -> {
+            sync.broadcast();
+            helper.assertValueEqual(sent.size(), 2, "the repeated request is answered after the interval");
+        }).thenSucceed();
     }
 
     private static void advancementPoints(GameTestHelper helper) {
@@ -369,6 +522,10 @@ public final class ResearchGameTests {
                 helper.assertTrue(BETA_GATE.test(level, owner), "every gate is open while off");
                 helper.assertTrue(BETA_GATE.test(level, OwnerRecord.UNOWNED), "an unowned machine passes while off");
                 helper.assertFalse(Waiters.isWaiting(BETA_GATE, machine), "a woken waiter leaves");
+                player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(TOKEN.get()));
+                TOKEN.get().use(level, player, InteractionHand.MAIN_HAND);
+                helper.assertFalse(player.getMainHandItem().isEmpty(), "a skip token is kept while research is off");
+                helper.assertValueEqual(team(level, player).tokens(), 0, "and gives nothing");
             } finally {
                 mode = ResearchMode.STANDARD;
                 Waiters.removeAll(machine);

@@ -13,7 +13,7 @@ import org.jetbrains.annotations.ApiStatus;
 /**
  * A research skip token, an item a mod registers under its own id for its tree: using it adds one skip token to the
  * user's team, which can then complete any entry whose requirements are done ({@link Research#useToken}). Lib registers
- * no such item itself.
+ * no such item itself. While research is off in the tree the token is kept and the player is told.
  * <p>
  * Threading: the game's item threads, as any item.
  */
@@ -38,6 +38,10 @@ public class SkipTokenItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         if (player instanceof ServerPlayer serverPlayer) {
+            if (!tree.active()) {
+                ResearchNotesItem.tell(serverPlayer, Component.translatable(ResearchNotesItem.OFF_KEY));
+                return InteractionResultHolder.fail(player.getItemInHand(hand));
+            }
             ResearchState team = Research.team(serverPlayer.serverLevel().getServer(), tree, serverPlayer.getUUID());
             Research.addToken(team);
             player.getItemInHand(hand).consume(1, player);

@@ -136,6 +136,10 @@ public final class ResearchCommand {
         if (tree == null) {
             return 0;
         }
+        if (Research.data(source.getServer(), tree).index().entry(entry).isEmpty()) {
+            source.sendFailure(Component.translatable(UNKNOWN_ENTRY_KEY, tree.id().toString(), entry.toString()));
+            return 0;
+        }
         int changed = 0;
         for (ResearchState team : teams(source, players, tree)) {
             if (Research.revoke(team, entry)) {

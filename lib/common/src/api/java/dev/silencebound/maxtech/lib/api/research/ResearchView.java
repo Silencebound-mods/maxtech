@@ -1,15 +1,19 @@
 package dev.silencebound.maxtech.lib.api.research;
 
+import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import io.netty.buffer.ByteBuf;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.ApiStatus;
+import org.slf4j.Logger;
 
 /**
  * What a research screen shows of one team in one tree, sent by a {@link ResearchMenuSync} to the player whose research
@@ -38,7 +42,10 @@ import org.jetbrains.annotations.ApiStatus;
 @ApiStatus.Experimental
 public record ResearchView(int containerId, ResourceLocation tree, long points, int tokens, long tokenProgress,
         long pointsPerToken, boolean off, List<Entry> entries) implements CustomPacketPayload {
-    /** Most entries a view carries; a tree beyond that is cut off rather than sent whole. */
+    /**
+     * Most entries a view carries; a tree beyond that is cut off (its first entries are shown) and Lib logs a warning
+     * once per tree, rather than paging the view.
+     */
     public static final int MAX_ENTRIES = 1024;
     /** The payload's type, {@code maxtech_lib:research_view}. */
     public static final Type<ResearchView> TYPE = new Type<>(
@@ -50,6 +57,10 @@ public record ResearchView(int containerId, ResourceLocation tree, long points, 
             ByteBufCodecs.VAR_LONG, ResearchView::tokenProgress, ByteBufCodecs.VAR_LONG, ResearchView::pointsPerToken,
             ByteBufCodecs.BOOL, ResearchView::off, Entry.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_ENTRIES)),
             ResearchView::entries, ResearchView::new);
+
+    private static final Logger LOGGER = LogUtils.getLogger();
+    /** Trees already warned about; server thread only. */
+    private static final Set<ResourceLocation> WARNED = new HashSet<>();
 
     /** Copies the list, so the view stays immutable. */
     public ResearchView {
@@ -128,6 +139,10 @@ public record ResearchView(int containerId, ResourceLocation tree, long points, 
         TreeSpec tree = team.tree();
         double scale = tree.scale();
         List<ResearchTree.Entry> all = team.data().index().entries();
+        if (all.size() > MAX_ENTRIES && WARNED.add(tree.id())) {
+            LOGGER.warn("Research tree {} has {} entries; its views show only the first {}", tree.id(), all.size(),
+                    MAX_ENTRIES);
+        }
         List<Entry> entries = new ArrayList<>(Math.min(all.size(), MAX_ENTRIES));
         for (int i = 0; i < all.size() && i < MAX_ENTRIES; i++) {
             ResearchTree.Entry entry = all.get(i);

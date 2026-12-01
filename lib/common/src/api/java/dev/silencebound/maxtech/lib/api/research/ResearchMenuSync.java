@@ -12,7 +12,8 @@ import org.jspecify.annotations.Nullable;
  * {@link #click} and calls {@link #broadcast} from {@code broadcastChanges}. Once the screen asked for it
  * ({@link ResearchAction.Kind#REFRESH}), it sends a {@link ResearchView} and then a new one whenever the team's
  * progress, the player's team or the tree's mode changed, looked at every {@link #CHECK_TICKS} ticks while the menu is
- * open and never after it closed. The client's menu implements {@link ResearchView.Receiver}.
+ * open and never after it closed. Repeated refresh requests send at most one view per {@link #CHECK_TICKS} ticks. The
+ * client's menu implements {@link ResearchView.Receiver}.
  * <p>
  * Threading: server thread only.
  */
@@ -78,9 +79,9 @@ public final class ResearchMenuSync {
         }
         ResearchAction action = ResearchAction.decode(buttonId);
         if (action.kind() == ResearchAction.Kind.REFRESH) {
+            // nextCheck stays: a client asking over and over gets one full view per CHECK_TICKS at most.
             requested = true;
             sentTeam = null;
-            nextCheck = 0;
             return true;
         }
         MinecraftServer server = player.serverLevel().getServer();

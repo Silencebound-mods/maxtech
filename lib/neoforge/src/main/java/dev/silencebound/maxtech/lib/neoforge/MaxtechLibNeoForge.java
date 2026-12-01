@@ -4,7 +4,6 @@ import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.research.ResearchTrees;
 import dev.silencebound.maxtech.lib.tool.layer.ConduitLayerContent;
 import dev.silencebound.maxtech.lib.tool.layer.LayerWorld;
-import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.common.CommonHooks;
 import dev.silencebound.maxtech.lib.api.menu.MenuTesting;
 import dev.silencebound.maxtech.lib.api.menu.Menus;
@@ -17,10 +16,13 @@ import dev.silencebound.maxtech.lib.neoforge.compat.mekanism.MekanismChemicals;
 import dev.silencebound.maxtech.lib.neoforge.transfer.ResourceHandlerBridge;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.save.SavedDataFiles;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.IOUtilities;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 @Mod(MaxtechLib.MOD_ID)
 public final class MaxtechLibNeoForge {
@@ -28,6 +30,13 @@ public final class MaxtechLibNeoForge {
     private static final String FTB_TEAMS = "ftbteams";
     /** Mekanism's mod id; its compat classes must not load without it. */
     public static final String MEKANISM = "mekanism";
+
+    /** Research's sender: sends {@code payload} when the player's client has its channel (tests put it back). */
+    public static void sendResearch(ServerPlayer player, CustomPacketPayload payload) {
+        if (player.connection.hasChannel(payload)) {
+            PacketDistributor.sendToPlayer(player, payload);
+        }
+    }
 
     public MaxtechLibNeoForge() {
         MaxtechLib.init();
@@ -43,11 +52,7 @@ public final class MaxtechLibNeoForge {
                 .fireBlockBreak(level, player.gameMode.getGameModeForPlayer(), player, pos, state).isCanceled());
         ResourceHandlerBridge.register();
         ContentEnabledCondition.init();
-        ResearchTrees.setSender((player, payload) -> {
-            if (player.connection.hasChannel(payload)) {
-                PacketDistributor.sendToPlayer(player, payload);
-            }
-        });
+        ResearchTrees.setSender(MaxtechLibNeoForge::sendResearch);
         Platform.get().network().registerToClient(MaxtechLib.MOD_ID, MenuValuesPayload.TYPE, MenuValuesPayload.CODEC,
                 MenuValuesPayload::receive);
         Platform.get().network().registerToServer(MaxtechLib.MOD_ID, FilterDropPayload.TYPE, FilterDropPayload.CODEC,
