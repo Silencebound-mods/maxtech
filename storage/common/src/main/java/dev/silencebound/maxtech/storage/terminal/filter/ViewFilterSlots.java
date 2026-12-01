@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.terminal.TerminalLayout;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.SimpleContainer;
@@ -81,8 +82,22 @@ public final class ViewFilterSlots extends SimpleContainer {
      * terminal's slots ({@link CarriedViewFilters}) refuse clicks once the item left the slot it was opened from.
      */
     public static final class FilterSlot extends Slot {
-        public FilterSlot(Container container, int slot, int x, int y) {
+        private final BooleanSupplier shown;
+
+        /**
+         * @param shown
+         *            whether the screen shows the slot (its popup is open); a slot that is not shown is neither drawn,
+         *            hovered nor clicked, while the server, which never asks, still moves items into it on a
+         *            shift-click
+         */
+        public FilterSlot(Container container, int slot, int x, int y, BooleanSupplier shown) {
             super(container, slot, x, y);
+            this.shown = shown;
+        }
+
+        @Override
+        public boolean isActive() {
+            return shown.getAsBoolean();
         }
 
         @Override

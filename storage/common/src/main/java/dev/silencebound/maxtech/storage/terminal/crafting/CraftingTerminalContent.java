@@ -48,6 +48,7 @@ public final class CraftingTerminalContent {
     private static final TagKey<Item> CRAFTING_TABLES = TagKey.create(Registries.ITEM,
             ResourceLocation.fromNamespaceAndPath("c", "player_workstations/crafting_tables"));
 
+    public static final String TITLE_KEY = key("title");
     public static final String CLEAR_KEY = key("clear");
     public static final String RESULT_HINT_KEY = key("result.hint");
     public static final String VIEWER_MISSING_KEY = key("viewer_missing");
@@ -88,6 +89,7 @@ public final class CraftingTerminalContent {
             .register("crafting_terminal", () -> Platform.get().menus().menuType(TerminalMenu::fromNetworkCrafting));
 
     static {
+        ModContent.CONTENT.translation(TITLE_KEY, "Crafting");
         ModContent.CONTENT.translation(CLEAR_KEY, "Clear the grid: its items go back to the network");
         ModContent.CONTENT.translation(RESULT_HINT_KEY, "Shift-click: craft up to %s times, refilled from the network");
         ModContent.CONTENT.translation(VIEWER_MISSING_KEY, "Missing items leave their cells empty");

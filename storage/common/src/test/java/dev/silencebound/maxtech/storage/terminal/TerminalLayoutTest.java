@@ -21,7 +21,7 @@ class TerminalLayoutTest {
             assertEquals(plain.itemRows() - TerminalLayout.PANEL_ROWS, crafting.itemRows());
         }
         assertEquals(240, new TerminalLayout(0, true).height(), "the base layout fits a 240 high window");
-        assertTrue(new TerminalLayout(0, true).itemRows() >= 3, "the item grid keeps at least three rows");
+        assertTrue(new TerminalLayout(0, true).itemRows() >= 2, "the item grid keeps at least two rows");
     }
 
     @Test
@@ -56,17 +56,43 @@ class TerminalLayoutTest {
                     TerminalLayout layout = TerminalLayout.of(size, window, panel);
                     assertTrue(layout.height() <= window, size + " in a window " + window + " high");
                 }
-                TerminalLayout fill = TerminalLayout.of(TerminalSize.FILL, window, panel);
-                assertTrue(fill.height() + TerminalLayout.CELL > window, "fill leaves no room for a row: " + window);
+                TerminalLayout fill = TerminalLayout.of(TerminalSize.FIT, window, panel);
+                assertTrue(fill.height() + TerminalLayout.CELL > window, "fit leaves no room for a row: " + window);
                 assertEquals(TerminalLayout.BASE_HEIGHT, TerminalLayout.of(TerminalSize.SMALL, window, panel).height());
             }
         }
-        assertEquals(0, TerminalLayout.extraRows(TerminalSize.TALL, 240, false), "no room for tall rows");
-        assertEquals(2, TerminalLayout.extraRows(TerminalSize.TALL, 280, false), "room for two of the three");
-        assertEquals(3, TerminalLayout.extraRows(TerminalSize.TALL, 294, false));
-        assertEquals(3, TerminalLayout.extraRows(TerminalSize.TALL, 1000, true), "tall stays three rows");
-        assertEquals(8, TerminalLayout.extraRows(TerminalSize.FILL, 400, false));
-        assertEquals(42, TerminalLayout.extraRows(TerminalSize.FILL, 1000, true));
+        assertEquals(0, TerminalLayout.extraRows(TerminalSize.MEDIUM, 240, false), "no room for medium rows");
+        assertEquals(2, TerminalLayout.extraRows(TerminalSize.MEDIUM, 280, false), "room for two of the three");
+        assertEquals(3, TerminalLayout.extraRows(TerminalSize.MEDIUM, 294, false));
+        assertEquals(3, TerminalLayout.extraRows(TerminalSize.MEDIUM, 1000, true), "medium stays three rows");
+        assertEquals(6, TerminalLayout.extraRows(TerminalSize.TALL, 1000, true), "tall stays six rows");
+        assertEquals(8, TerminalLayout.extraRows(TerminalSize.FIT, 400, false));
+        assertEquals(42, TerminalLayout.extraRows(TerminalSize.FIT, 1000, true));
+    }
+
+    /** Item rows per preset in a tall window: the same step each time; the crafting and pattern panels take four. */
+    @Test
+    void presetsStepByTheSameRows() {
+        int[] plain = {6, 9, 12};
+        int[] withPanel = {2, 5, 8};
+        TerminalSize[] presets = {TerminalSize.SMALL, TerminalSize.MEDIUM, TerminalSize.TALL};
+        for (int i = 0; i < presets.length; i++) {
+            assertEquals(plain[i], TerminalLayout.of(presets[i], 1000, false).itemRows(), "plain " + presets[i]);
+            assertEquals(withPanel[i], TerminalLayout.of(presets[i], 1000, true).itemRows(), "panel " + presets[i]);
+        }
+    }
+
+    /** Fit gains one row for every 18 pixels of window height and never overflows. */
+    @Test
+    void fitGrowsOneRowAtATime() {
+        int previous = TerminalLayout.of(TerminalSize.FIT, 240, false).itemRows();
+        for (int window = 241; window <= 900; window++) {
+            int rows = TerminalLayout.of(TerminalSize.FIT, window, false).itemRows();
+            assertTrue(rows == previous || rows == previous + 1, "one row at a time at " + window);
+            previous = rows;
+        }
+        assertEquals(6, TerminalLayout.of(TerminalSize.FIT, 240, false).itemRows());
+        assertEquals(7, TerminalLayout.of(TerminalSize.FIT, 258, false).itemRows());
     }
 
     /** In a window lower than the base layout every size gives up rows, down to one row of items. */
@@ -75,8 +101,8 @@ class TerminalLayoutTest {
         TerminalLayout small = TerminalLayout.of(TerminalSize.SMALL, 200, false);
         assertTrue(small.height() <= 200);
         assertEquals(3, small.itemRows());
-        TerminalLayout crafting = TerminalLayout.of(TerminalSize.FILL, 210, true);
-        assertTrue(crafting.height() <= 210);
+        TerminalLayout crafting = TerminalLayout.of(TerminalSize.FIT, 225, true);
+        assertTrue(crafting.height() <= 225);
         assertEquals(1, crafting.itemRows(), "the crafting panel keeps its rows; the item grid gives them up");
         for (boolean panel : new boolean[]{false, true}) {
             assertEquals(TerminalLayout.MIN_ITEM_ROWS, TerminalLayout.of(TerminalSize.TALL, 40, panel).itemRows(),
@@ -85,18 +111,20 @@ class TerminalLayoutTest {
     }
 
     /**
-     * The view filter strip sits level with the panel's bottom, below the saved search tabs (the label tab sits at the
-     * right edge), in every size.
+     * The view filter popup sits inside the panel under the search row, its slots in one row inside the frame, in every
+     * size.
      */
     @Test
-    void filterStripSitsBesideThePanelsBottom() {
+    void filterPopupSitsInsideThePanel() {
         for (int extra : new int[]{0, 3, 20}) {
             TerminalLayout layout = new TerminalLayout(extra, false);
-            assertEquals(layout.height(), layout.filterStripY() + TerminalLayout.FILTER_STRIP_HEIGHT);
-            assertTrue(layout.filterStripY() >= 8 + 16 * 9, "below the saved search tabs");
+            assertTrue(layout.filterStripY() >= 24, "under the search row");
+            assertTrue(layout.filterStripY() + TerminalLayout.FILTER_STRIP_HEIGHT < layout.height());
             for (int slot = 0; slot < TerminalLayout.FILTER_SLOTS; slot++) {
-                assertTrue(layout.filterX(slot) + SLOT < 0, "outside the panel, on the left");
-                assertTrue(layout.filterY(slot) + SLOT < layout.height());
+                assertTrue(layout.filterX(slot) >= TerminalLayout.FILTER_STRIP_X);
+                assertTrue(layout.filterX(slot) + SLOT <= TerminalLayout.FILTER_STRIP_X
+                        + TerminalLayout.FILTER_STRIP_WIDTH, "inside the frame");
+                assertTrue(layout.filterY(slot) + SLOT <= layout.filterStripY() + TerminalLayout.FILTER_STRIP_HEIGHT);
             }
         }
     }
@@ -105,6 +133,31 @@ class TerminalLayoutTest {
     void requestButtonHasRoomForItsLabel() {
         TerminalLayout layout = new TerminalLayout(0, true);
         assertTrue(layout.requestWidth() >= 80, "room for \"Request missing\"");
+    }
+
+    /** The crafting section is a framed block with room above and below, and everything of it lies inside the frame. */
+    @Test
+    void craftingSectionHasItsOwnFrameWithSpacing() {
+        for (int extra : new int[]{0, 3}) {
+            TerminalLayout layout = new TerminalLayout(extra, true);
+            int frameTop = layout.sectionY();
+            int frameBottom = frameTop + TerminalLayout.SECTION_HEIGHT;
+            assertTrue(frameTop - layout.panelY() >= 2, "room above the frame");
+            assertTrue(layout.statusY() - frameBottom >= 4, "room below the frame, before the status line");
+            // The title's text lies above every slot and button of the section.
+            int titleBottom = layout.sectionTitleY() + TerminalLayout.SECTION_TITLE_HEIGHT;
+            for (int[] box : boxes(layout)) {
+                assertTrue(titleBottom <= box[1],
+                        "the Crafting title clears the slots: " + titleBottom + " vs " + box[1]);
+            }
+            for (int[] box : boxes(layout)) {
+                assertTrue(box[1] >= layout.sectionContentY() - 1, "under the section title");
+                assertTrue(box[1] + box[3] <= frameBottom - 1, "inside the frame's bottom");
+                assertTrue(box[0] >= TerminalLayout.SECTION_X + 1, "inside the frame's left");
+                assertTrue(box[0] + box[2] <= TerminalLayout.SECTION_X + TerminalLayout.SECTION_WIDTH - 1,
+                        "inside the frame's right");
+            }
+        }
     }
 
     /** The pattern panel's slots and buttons stay inside the panel's three rows and never overlap (B09 item 30). */

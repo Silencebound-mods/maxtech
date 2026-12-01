@@ -533,6 +533,9 @@ public final class MuEnergyGameTests {
             helper.assertTrue(drive.network() != null, "no network");
             helper.assertTrue(generator.linkedNetwork() == drive.network(), "the generator feeds the network");
             helper.assertTrue(NetworkGameTests.net(helper, drive).storedEnergy() > 0, "the network charges");
+            // The readout is a snapshot of the last pass; a pass that ran before the generator burned shows 0.
+            helper.assertTrue(energyNetwork(NetworkGameTests.net(helper, drive)).readout().supply() > 0,
+                    "a pass sees the generator's supply");
         }).thenExecute(() -> {
             NetworkState network = NetworkGameTests.net(helper, drive);
             EnergyNetwork energy = energyNetwork(network);

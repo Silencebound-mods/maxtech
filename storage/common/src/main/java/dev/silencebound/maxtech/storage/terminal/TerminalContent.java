@@ -56,10 +56,40 @@ public final class TerminalContent {
     public static final String KINDS_TITLE_KEY = key("kinds.title");
     public static final String KINDS_ALL_KEY = key("kinds.all");
     public static final String KINDS_NONE_KEY = key("kinds.none");
+    /** The left rail: its group headings, rows and collapse button with their hints. */
+    public static final String RAIL_VIEW_KEY = key("rail.view");
+    public static final String RAIL_SCREENS_KEY = key("rail.screens");
+    public static final String RAIL_ITEMS_KEY = key("rail.items");
+    public static final String RAIL_ITEMS_HINT_KEY = key("rail.items.hint");
+    public static final String RAIL_CRAFTABLE_KEY = key("rail.craftable");
+    public static final String RAIL_COLLAPSE_KEY = key("rail.collapse");
+    public static final String RAIL_COLLAPSE_HINT_KEY = key("rail.collapse.hint");
+    public static final String RAIL_EXPAND_HINT_KEY = key("rail.expand.hint");
+    public static final String RAIL_FILTERS_KEY = key("rail.filters");
+    public static final String RAIL_FILTER_HINT_KEY = key("rail.filter.hint");
+    public static final String RAIL_GROUP_CRAFTING_KEY = dev.silencebound.maxtech.storage.terminal.client.TerminalTabs.CRAFTING_KEY;
+    public static final String RAIL_GROUP_NETWORK_KEY = dev.silencebound.maxtech.storage.terminal.client.TerminalTabs.NETWORK_KEY;
+    public static final String RAIL_GROUP_AUTOMATION_KEY = dev.silencebound.maxtech.storage.terminal.client.TerminalTabs.AUTOMATION_KEY;
+    public static final String RAIL_SEARCHES_KEY = key("rail.searches");
+    public static final String RAIL_SAVE_KEY = key("rail.save");
+    /**
+     * Short names of the registered screens for the rail's rows, by tab id path; their tooltips keep the long names.
+     */
+    private static final String RAIL_LABEL_JOBS = key("rail.label.jobs");
+    private static final String RAIL_LABEL_PATTERNS = key("rail.label.patterns");
+    private static final String RAIL_LABEL_ORDERS = key("rail.label.orders");
+    private static final String RAIL_LABEL_STOCK = key("rail.label.stock");
+    private static final String RAIL_LABEL_LOG = key("rail.label.log");
+    private static final String RAIL_LABEL_HISTORY = key("rail.label.history");
+    private static final String RAIL_LABEL_EXPORT = key("rail.label.export");
+    public static final java.util.Map<String, String> RAIL_LABELS = java.util.Map.of("crafting_jobs", RAIL_LABEL_JOBS,
+            "pattern_overview", RAIL_LABEL_PATTERNS, "order_list", RAIL_LABEL_ORDERS, "stock_keepers", RAIL_LABEL_STOCK,
+            "network_log", RAIL_LABEL_LOG, "network_history", RAIL_LABEL_HISTORY, "export", RAIL_LABEL_EXPORT);
     public static final String SIZE_KEY = key("size");
     public static final String SIZE_SMALL_KEY = key("size.small");
+    public static final String SIZE_MEDIUM_KEY = key("size.medium");
     public static final String SIZE_TALL_KEY = key("size.tall");
-    public static final String SIZE_FILL_KEY = key("size.fill");
+    public static final String SIZE_FIT_KEY = key("size.fit");
     public static final String SORT_KEY = key("sort");
     public static final String SORT_COUNT_KEY = key("sort.count");
     public static final String SORT_NAME_KEY = key("sort.name");
@@ -147,12 +177,35 @@ public final class TerminalContent {
         ModContent.CONTENT.translation(VIEW_NONE_KEY, "Nothing");
         ModContent.CONTENT.translation(VIEW_HINT_KEY, "Click to pick the kinds the grid lists");
         ModContent.CONTENT.translation(KINDS_TITLE_KEY, "Kinds");
+        ModContent.CONTENT.translation(RAIL_VIEW_KEY, "View");
+        ModContent.CONTENT.translation(RAIL_SCREENS_KEY, "Screens");
+        ModContent.CONTENT.translation(RAIL_ITEMS_KEY, "Items");
+        ModContent.CONTENT.translation(RAIL_ITEMS_HINT_KEY, "The terminal's item list");
+        ModContent.CONTENT.translation(RAIL_CRAFTABLE_KEY, "Craftable");
+        ModContent.CONTENT.translation(RAIL_COLLAPSE_KEY, "Collapse");
+        ModContent.CONTENT.translation(RAIL_COLLAPSE_HINT_KEY, "Collapse the rail to icons");
+        ModContent.CONTENT.translation(RAIL_EXPAND_HINT_KEY, "Show the labels again");
+        ModContent.CONTENT.translation(RAIL_FILTERS_KEY, "Filter");
+        ModContent.CONTENT.translation(RAIL_FILTER_HINT_KEY, "Kinds, craftable and the view filter slots");
+        ModContent.CONTENT.translation(RAIL_GROUP_CRAFTING_KEY, "Crafting");
+        ModContent.CONTENT.translation(RAIL_GROUP_NETWORK_KEY, "Network");
+        ModContent.CONTENT.translation(RAIL_GROUP_AUTOMATION_KEY, "Automation");
+        ModContent.CONTENT.translation(RAIL_SEARCHES_KEY, "Searches");
+        ModContent.CONTENT.translation(RAIL_SAVE_KEY, "+ Save search");
+        ModContent.CONTENT.translation(RAIL_LABEL_JOBS, "Jobs");
+        ModContent.CONTENT.translation(RAIL_LABEL_PATTERNS, "Patterns");
+        ModContent.CONTENT.translation(RAIL_LABEL_ORDERS, "Orders");
+        ModContent.CONTENT.translation(RAIL_LABEL_STOCK, "Stock");
+        ModContent.CONTENT.translation(RAIL_LABEL_LOG, "Log");
+        ModContent.CONTENT.translation(RAIL_LABEL_HISTORY, "History");
+        ModContent.CONTENT.translation(RAIL_LABEL_EXPORT, "Export");
         ModContent.CONTENT.translation(KINDS_ALL_KEY, "All");
         ModContent.CONTENT.translation(KINDS_NONE_KEY, "None");
         ModContent.CONTENT.translation(SIZE_KEY, "Size: %s. Click for the next size, right-click for the one before.");
         ModContent.CONTENT.translation(SIZE_SMALL_KEY, "Small");
+        ModContent.CONTENT.translation(SIZE_MEDIUM_KEY, "Medium");
         ModContent.CONTENT.translation(SIZE_TALL_KEY, "Tall");
-        ModContent.CONTENT.translation(SIZE_FILL_KEY, "Fill the window");
+        ModContent.CONTENT.translation(SIZE_FIT_KEY, "Fit the window");
         ModContent.CONTENT.translation(SORT_KEY, "Sort: %s");
         ModContent.CONTENT.translation(SORT_COUNT_KEY, "Count");
         ModContent.CONTENT.translation(SORT_NAME_KEY, "Name");

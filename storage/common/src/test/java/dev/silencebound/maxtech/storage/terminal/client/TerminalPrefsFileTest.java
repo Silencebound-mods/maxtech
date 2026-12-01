@@ -34,7 +34,7 @@ class TerminalPrefsFileTest {
         KindChoice noFluids = KindChoice.hiding(Set.of(FLUID));
         saved.setChoice(TerminalKind.TERMINAL, chemicalsOnly);
         saved.setChoice(TerminalKind.PATTERN, noFluids);
-        saved.setSize(TerminalKind.PATTERN, TerminalSize.FILL);
+        saved.setSize(TerminalKind.PATTERN, TerminalSize.FIT);
         saved.setSize(TerminalKind.TERMINAL, TerminalSize.TALL);
         JsonObject json = TerminalPrefsFile.write(saved, JsonOps.INSTANCE);
         assertFalse(json.has("view"), "the old shared view is no longer written");
@@ -45,9 +45,45 @@ class TerminalPrefsFileTest {
         assertEquals(noFluids, loaded.choice(TerminalKind.PATTERN));
         assertEquals(KindChoice.ALL, loaded.choice(TerminalKind.CRAFTING));
         assertEquals(List.of("@minecraft"), loaded.tabs());
-        assertEquals(TerminalSize.FILL, loaded.size(TerminalKind.PATTERN));
+        assertEquals(TerminalSize.FIT, loaded.size(TerminalKind.PATTERN));
         assertEquals(TerminalSize.TALL, loaded.size(TerminalKind.TERMINAL));
         assertEquals(TerminalSize.SMALL, loaded.size(TerminalKind.CRAFTING));
+    }
+
+    /** The rail starts expanded; a collapse is saved, and a file without the key stays expanded. */
+    @Test
+    void theRailStateSurvivesTheFile() {
+        TerminalPrefs<KindKey<?>> saved = new TerminalPrefs<>();
+        assertTrue(saved.railExpanded());
+        assertTrue(TerminalPrefsFile.write(saved, JsonOps.INSTANCE).get("railExpanded").getAsBoolean());
+        saved.setRailExpanded(false);
+        assertTrue(saved.isDirty());
+        JsonObject json = TerminalPrefsFile.write(saved, JsonOps.INSTANCE);
+
+        TerminalPrefs<KindKey<?>> loaded = new TerminalPrefs<>();
+        TerminalPrefsFile.read(JsonParser.parseString(json.toString()).getAsJsonObject(), JsonOps.INSTANCE, loaded);
+        assertFalse(loaded.railExpanded());
+        assertFalse(loaded.isDirty());
+
+        TerminalPrefsFile.read(JsonParser.parseString("{}").getAsJsonObject(), JsonOps.INSTANCE, loaded);
+        assertTrue(loaded.railExpanded());
+    }
+
+    /** The last tab of each rail group survives the file; a file without it has none. */
+    @Test
+    void theLastTabOfAGroupSurvivesTheFile() {
+        TerminalPrefs<KindKey<?>> saved = new TerminalPrefs<>();
+        assertEquals(null, saved.groupTab("maxtech_storage:group_crafting"));
+        saved.setGroupTab("maxtech_storage:group_crafting", "maxtech_storage:order_list");
+        assertTrue(saved.isDirty());
+        JsonObject json = TerminalPrefsFile.write(saved, JsonOps.INSTANCE);
+
+        TerminalPrefs<KindKey<?>> loaded = new TerminalPrefs<>();
+        TerminalPrefsFile.read(JsonParser.parseString(json.toString()).getAsJsonObject(), JsonOps.INSTANCE, loaded);
+        assertEquals("maxtech_storage:order_list", loaded.groupTab("maxtech_storage:group_crafting"));
+        assertFalse(loaded.isDirty());
+        TerminalPrefsFile.read(JsonParser.parseString("{}").getAsJsonObject(), JsonOps.INSTANCE, loaded);
+        assertEquals(null, loaded.groupTab("maxtech_storage:group_crafting"));
     }
 
     /** An old file's shared view becomes the same ticks on every terminal type that has no choice of its own. */
@@ -72,13 +108,26 @@ class TerminalPrefsFileTest {
                 "a saved choice wins over the old view");
     }
 
+    /** An old file's sizes map to the nearest preset: tall (three rows) is medium now, fill is fit. */
+    @Test
+    void oldSizesMapToTheNearestPreset() {
+        TerminalPrefs<KindKey<?>> loaded = new TerminalPrefs<>();
+        TerminalPrefsFile.read(JsonParser
+                .parseString("{\"sizes\":{\"terminal\":\"tall\",\"crafting\":\"small\",\"pattern\":\"fill\"}}")
+                .getAsJsonObject(), JsonOps.INSTANCE, loaded);
+        assertEquals(TerminalSize.MEDIUM, loaded.size(TerminalKind.TERMINAL));
+        assertEquals(TerminalSize.SMALL, loaded.size(TerminalKind.CRAFTING));
+        assertEquals(TerminalSize.FIT, loaded.size(TerminalKind.PATTERN));
+        assertEquals(TerminalSize.MEDIUM, TerminalSize.fromLegacy("tall"));
+    }
+
     @Test
     void unknownSizesAreSkipped() {
         TerminalPrefs<KindKey<?>> loaded = new TerminalPrefs<>();
         TerminalPrefsFile.read(JsonParser
                 .parseString("{\"sizes\":{\"crafting\":\"fill\",\"robot\":\"tall\",\"pattern\":3}}").getAsJsonObject(),
                 JsonOps.INSTANCE, loaded);
-        assertEquals(TerminalSize.FILL, loaded.size(TerminalKind.CRAFTING));
+        assertEquals(TerminalSize.FIT, loaded.size(TerminalKind.CRAFTING));
         assertEquals(TerminalSize.SMALL, loaded.size(TerminalKind.PATTERN), "a size that is not a string");
         assertEquals(1, loaded.sizes().size(), "an unknown kind is skipped");
     }

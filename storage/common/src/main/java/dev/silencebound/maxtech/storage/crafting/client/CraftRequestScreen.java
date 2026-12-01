@@ -148,8 +148,7 @@ public final class CraftRequestScreen extends TerminalSubScreen {
         box.setTextColor(AccentFrame.TEXT);
         amount = addRenderableWidget(box);
         setInitialFocus(box);
-        addRenderableWidget(new AccentButton(left + MARGIN, top + panelHeight - MARGIN - 16, 50, 16,
-                Component.translatable(RequestContent.BACK_KEY), () -> true, this::back));
+        addBackButton(left + MARGIN, top + panelHeight - MARGIN - 16);
         addRenderableWidget(new AccentButton(left + WIDTH - MARGIN - 60, top + panelHeight - MARGIN - 16, 60, 16,
                 Component.translatable(RequestContent.NEXT_KEY), () -> amountValue() > 0 && !data().planning(),
                 this::next));

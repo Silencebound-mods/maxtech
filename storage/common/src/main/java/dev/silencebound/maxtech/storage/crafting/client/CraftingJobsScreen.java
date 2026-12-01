@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.client;
 
+import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
@@ -23,6 +24,7 @@ import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -34,6 +36,7 @@ import org.jspecify.annotations.Nullable;
  * as deltas. Client only.
  */
 public final class CraftingJobsScreen extends TerminalSubScreen {
+    private static final ResourceLocation TAB = MaxtechStorage.id("crafting_jobs");
     public static final int WIDTH = 256;
     public static final int HEIGHT = 246;
     private static final int MARGIN = 8;
@@ -78,6 +81,12 @@ public final class CraftingJobsScreen extends TerminalSubScreen {
         return this;
     }
 
+    /** With no terminal behind it the screen keeps its Back button, which closes the menu. */
+    @Override
+    protected boolean showsRail() {
+        return !standalone;
+    }
+
     @Override
     protected void back() {
         if (standalone) {
@@ -91,6 +100,11 @@ public final class CraftingJobsScreen extends TerminalSubScreen {
 
     private CraftingClientData data() {
         return menu.craftingData();
+    }
+
+    @Override
+    protected ResourceLocation railTab() {
+        return TAB;
     }
 
     @Override
@@ -116,8 +130,7 @@ public final class CraftingJobsScreen extends TerminalSubScreen {
                     showView();
                 }));
         int buttonY = top + panelHeight - MARGIN - 16;
-        addRenderableWidget(new AccentButton(left + MARGIN, buttonY, 50, 16,
-                Component.translatable(RequestContent.BACK_KEY), () -> true, this::back));
+        addBackButton(left + MARGIN, buttonY);
         addRenderableWidget(new AccentButton(left + WIDTH - MARGIN - 60, buttonY, 60, 16,
                 Component.translatable(RequestContent.CANCEL_KEY), this::cancellable,
                 () -> act(RequestPayloads.Action.CANCEL_JOB)));

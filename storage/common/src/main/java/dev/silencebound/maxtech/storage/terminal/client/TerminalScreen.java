@@ -1,6 +1,5 @@
 package dev.silencebound.maxtech.storage.terminal.client;
 
-import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentToast;
 import dev.silencebound.maxtech.lib.api.client.gui.IconButton;
@@ -12,13 +11,11 @@ import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.api.text.TextFit;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.client.gui.VirtualGrid;
-import dev.silencebound.maxtech.lib.client.gui.accent.SideTabs;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractButton;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractWidget;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
-import dev.silencebound.maxtech.lib.shim.client.gui.RenderPipelines;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.InputWithModifiers;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
@@ -97,8 +94,8 @@ import org.jspecify.annotations.Nullable;
  * taken lately. Saved searches sit as tabs left of the panel, and the deposit and restock keys ({@link TerminalKeys})
  * act while the screen is open. Craftable entries (M7c) carry a small cyan "C" at the top right; middle-, control- or
  * alt-click one, or click a craftable entry the network does not hold (greyed, listed after the stored ones, or alone
- * with the craftable filter), to request crafting. The buttons right of the panel are the craftable filter and the
- * registered {@link TerminalTab}s. A crafting terminal's menu shows its crafting panel in place of the grid's last
+ * with the craftable filter), to request crafting. The rail left of the panel holds the kinds and craftable filters and
+ * the registered {@link TerminalTab}s. A crafting terminal's menu shows its crafting panel in place of the grid's last
  * three rows ({@link TerminalLayout}): the 3 x 3 grid with a clear button left of it, the result, and the request
  * button under the result. A pattern terminal's menu shows its {@link PatternPanelView} there instead; with a draft
  * slot selected, a left click on an entry sets that slot to it, and an entry dragged from the grid onto a draft slot
@@ -134,39 +131,52 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     private static Component lastTitle = Component.empty();
     /** Grid ids at or below this stand for craftable keys that are not stored: {@code CRAFT_ONLY - craftableId}. */
     private static final int CRAFT_ONLY = -2;
-    private static final int SIDE_BUTTON = 18;
-    private static final ResourceLocation GRID_ICON = TerminalTab.sprite("tab_grid");
+    /** What the panel's own strips take left of it (the saved searches and the view filter slots) and right of it. */
+    private static final int LEFT_EXTRA = 0;
+    private static final int RIGHT_EXTRA = LabelTab.SIZE - 1;
     private static final ResourceLocation VIEW_ALL_ICON = TerminalTab.sprite("view_all");
     private static final ResourceLocation VIEW_ITEMS_ICON = TerminalTab.sprite("view_items");
     private static final ResourceLocation VIEW_FLUIDS_ICON = TerminalTab.sprite("view_fluids");
-    /** The kinds tab's icons are 10 x 10, centred in the side button. */
-    private static final int VIEW_ICON = 10;
     /** The kinds panel right of the side strip: width, title and row heights. */
     static final int KINDS_WIDTH = 104;
     private static final int KINDS_ROW = 12;
     private static final int KINDS_TOP = 30;
-    /** Whether the kinds panel is open; kept between openings like the craftable filter. */
-    private static boolean kindsOpen;
+    private int railX;
+    private int railWidth;
+    private @Nullable TerminalRail rail;
+    private @Nullable FilterPanel filterPanel;
+    private @Nullable SearchPopup searchPopup;
+    private int lastMouseX;
+    private int lastMouseY;
+    /** Whether the view filter slots' popup or the saved searches' popup is open; closed on every new screen. */
+    private boolean filtersOpen;
+    private boolean searchesOpen;
+    /** How many saved searches the rail was built with, to build it again when the list changes. */
+    private int railSearches;
 
     /** The crafting panel's clear button: a cross. */
     private static final dev.silencebound.maxtech.lib.api.client.gui.Icon CLEAR_ICON = dev.silencebound.maxtech.lib.api.client.gui.Icon
             .glyph("#....#", ".#..#.", "..##..", "..##..", ".#..#.", "#....#");
 
-    /** The size button's icons, in {@link TerminalSize} order: a low box, a tall box, a box between two arrows. */
+    /**
+     * The size button's icons, in {@link TerminalSize} order: a low box, a taller one, a tall one, a box between two
+     * arrows.
+     */
     private static final List<dev.silencebound.maxtech.lib.api.client.gui.Icon> SIZE_ICONS = List.of(
             dev.silencebound.maxtech.lib.api.client.gui.Icon.glyph("########", "#......#", "#......#", "#......#",
                     "########"),
             dev.silencebound.maxtech.lib.api.client.gui.Icon.glyph("########", "#......#", "#......#", "#......#",
-                    "#......#", "#......#", "#......#", "#......#", "#......#", "########"),
+                    "#......#", "#......#", "#......#", "########"),
+            dev.silencebound.maxtech.lib.api.client.gui.Icon.glyph("########", "#......#", "#......#", "#......#",
+                    "#......#", "#......#", "#......#", "#......#", "#......#", "#......#", "########"),
             dev.silencebound.maxtech.lib.api.client.gui.Icon.glyph("...##...", "..####..", "........", "########",
                     "#......#", "#......#", "########", "........", "..####..", "...##..."));
 
     /** The sizes in the order of {@link #SIZE_ICONS}. */
-    private static final List<TerminalSize> SIZES = List.of(TerminalSize.SMALL, TerminalSize.TALL, TerminalSize.FILL);
+    private static final List<TerminalSize> SIZES = List.of(TerminalSize.SMALL, TerminalSize.MEDIUM, TerminalSize.TALL,
+            TerminalSize.FIT);
 
-    private static final int TAB_WIDTH = 24;
-    private static final int TAB_HEIGHT = 14;
-    private static final int TAB_STEP = 16;
+    private static final int SEARCH_ROW = 12;
 
     private final SyncedListIndex<KindKey<?>> index;
     private final SyncedListIndex<KindKey<?>> craftIndex;
@@ -265,7 +275,14 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
      * when a screen is made, and the slots move with it. The menu, its list and the player's cursor stay.
      */
     private void relayoutIfNeeded() {
-        if (minecraft != null && !layoutFor(menu, prefs, height).equals(menu.layout())) {
+        if (!layoutFor(menu, prefs, height).equals(menu.layout())) {
+            remake();
+        }
+    }
+
+    /** Makes the screen again, keeping the grid's scroll, the pattern panel's slot and the search focus. */
+    private void remake() {
+        if (minecraft != null) {
             VirtualGrid current = grid;
             EditBox box = search;
             PatternPanelView pattern = patternView;
@@ -279,6 +296,11 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     @Override
     protected void init() {
         super.init();
+        RailLayout.Placement placed = RailLayout.place(width, imageWidth, LEFT_EXTRA, RIGHT_EXTRA,
+                prefs.railExpanded());
+        leftPos = placed.contentLeft();
+        railX = placed.railX();
+        railWidth = placed.railWidth();
         // A resize, or a return from a sub-screen after one, may ask for another layout.
         relayoutWanted = !layoutFor(menu, prefs, height).equals(menu.layout());
         addRenderableWidget(LabelTab.of(this, menu, leftPos, topPos, imageWidth, imageHeight));
@@ -317,9 +339,21 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
                 }).size(SMALL_BUTTON));
         grid = addRenderableWidget(new VirtualGrid(leftPos + GRID_X, topPos + GRID_Y, COLUMNS, rows, CELL,
                 Component.translatable(TerminalContent.SEARCH_KEY), this::renderCell, this::cellClicked));
-        addRenderableWidget(new TabStrip(leftPos - TAB_WIDTH - 2, topPos + 8));
-        addRenderableWidget(new SideStrip(leftPos + imageWidth + 2, topPos + 8));
-        addRenderableWidget(new KindPanel(kindsX(), topPos + 8));
+        menu.showViewFilters(false);
+        railSearches = prefs.tabs().size();
+        rail = null;
+        if (placed.visible()) {
+            rail = addRenderableWidget(new TerminalRail(railX, topPos, placed.expanded(), height - topPos, menu, prefs,
+                    null, new RailView(), new TerminalRail.Actions(() -> {
+                    }, tab -> {
+                        if (minecraft != null) {
+                            prefs.setGroupTab(groupOf(tab), tab.id().toString());
+                            minecraft.setScreen(tab.opener().open(this, menu));
+                        }
+                    }, this::remake)));
+        }
+        filterPanel = new FilterPanel(leftPos + TerminalLayout.FILTER_STRIP_X, topPos + TerminalLayout.FILTER_STRIP_Y);
+        searchPopup = new SearchPopup(kindsX(), rail == null ? topPos : rail.searchesRowY());
         if (menu.craftingPanel() != null) {
             TerminalLayout layout = menu.layout();
             // The grid goes back to the network.
@@ -365,6 +399,10 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
             relayoutWanted = false;
             relayoutIfNeeded();
         }
+        if (rail != null && rail.listsSearches() && prefs.tabs().size() != railSearches) {
+            // The rail lists the saved searches, so its height changes with them.
+            remake();
+        }
         if (patternView != null) {
             patternView.tick();
         }
@@ -408,20 +446,52 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         return gridFilter;
     }
 
+    /** The teal rule of the panel's title tab, between the item grid, the crafting section and the inventory. */
+    private void accentLine(GuiGraphicsExtractor graphics, int y) {
+        graphics.fill(leftPos + 3, y, leftPos + imageWidth - 3, y + 1, AccentFrame.ACCENT);
+    }
+
+    /** The crafting arrow from the grid to the result: teal while there is a result, dim otherwise. */
+    private static void drawArrow(GuiGraphicsExtractor graphics, int x, int y, boolean lit) {
+        int colour = lit ? AccentFrame.BAR_TOP : AccentFrame.ACCENT_DIM;
+        graphics.fill(x, y + 2, x + 17, y + 4, colour);
+        int[] heights = {6, 6, 4, 4, 2, 2};
+        for (int c = 0; c < heights.length; c++) {
+            int top = y + (6 - heights[c]) / 2;
+            graphics.fill(x + 17 + c, top, x + 18 + c, top + heights[c], colour);
+        }
+    }
+
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         super.extractBackground(graphics, mouseX, mouseY, a);
+        lastMouseX = mouseX;
+        lastMouseY = mouseY;
         AccentFrame.panel(graphics, font, leftPos, topPos, imageWidth, imageHeight, title, mouseX, mouseY);
-        if (menu.hasViewFilters()) {
-            AccentFrame.box(graphics, leftPos + TerminalLayout.FILTER_STRIP_X, topPos + menu.layout().filterStripY(),
-                    TerminalLayout.FILTER_STRIP_WIDTH, TerminalLayout.FILTER_STRIP_HEIGHT);
+        VirtualGrid under = grid;
+        if (under != null) {
+            // The filter popup lies over the grid and must get the mouse.
+            under.active = !overFilterPanel(mouseX, mouseY);
         }
         graphics.fill(leftPos + GRID_X, topPos + 7, leftPos + GRID_X + SEARCH_WIDTH, topPos + 21,
                 AccentFrame.SLOT_EDGE);
         graphics.fill(leftPos + GRID_X + 1, topPos + 8, leftPos + GRID_X + SEARCH_WIDTH - 1, topPos + 20,
                 AccentFrame.SLOT);
+        accentLine(graphics, topPos + menu.inventoryY() - 13);
+        if (menu.craftingPanel() != null) {
+            // The crafting section: an inset frame with its own title, spaced from the grid and the status line.
+            TerminalLayout layout = menu.layout();
+            AccentFrame.box(graphics, leftPos + TerminalLayout.SECTION_X, topPos + layout.sectionY(),
+                    TerminalLayout.SECTION_WIDTH, TerminalLayout.SECTION_HEIGHT);
+            graphics.text(font, Component.translatable(CraftingTerminalContent.TITLE_KEY),
+                    leftPos + TerminalLayout.SECTION_X + TerminalLayout.SECTION_PAD, topPos + layout.sectionTitleY(),
+                    AccentFrame.LABEL, false);
+            accentLine(graphics, topPos + layout.panelY());
+        }
         for (int i = 0; i < menu.slots.size(); i++) {
-            AccentFrame.slot(graphics, leftPos + menu.slots.get(i).x, topPos + menu.slots.get(i).y);
+            if (menu.slots.get(i).isActive()) {
+                AccentFrame.slot(graphics, leftPos + menu.slots.get(i).x, topPos + menu.slots.get(i).y);
+            }
         }
         // Every cell gets its slot here; the grid only calls renderCell for cells that hold an entry.
         for (int row = 0; row < rows; row++) {
@@ -432,8 +502,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         CraftingPanel panel = menu.craftingPanel();
         if (panel != null) {
             TerminalLayout layout = menu.layout();
-            AccentFrame.horizontalBar(graphics, leftPos + layout.arrowX(), topPos + layout.arrowY(),
-                    TerminalLayout.ARROW_WIDTH, TerminalLayout.ARROW_HEIGHT, panel.result().isEmpty() ? 0.0F : 1.0F);
+            drawArrow(graphics, leftPos + layout.arrowX(), topPos + layout.arrowY(), !panel.result().isEmpty());
         }
         if (patternView != null) {
             patternView.background(graphics);
@@ -446,7 +515,9 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
                 pendingScroll = -1;
             }
         }
-        hoveredEntry = current != null && overCells(mouseX, mouseY) ? current.entryAt(mouseX, mouseY) : -1;
+        hoveredEntry = current != null && overCells(mouseX, mouseY) && !overFilterPanel(mouseX, mouseY)
+                ? current.entryAt(mouseX, mouseY)
+                : -1;
     }
 
     /** The search's matches with pinned and recent entries first; rearranged only when something changed. */
@@ -556,45 +627,49 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     /** The areas the terminal draws outside its panel (the tab strips), for recipe viewers to keep clear. */
     public List<Rect2i> extraAreas() {
         List<Rect2i> areas = new ArrayList<>(3);
-        areas.add(new Rect2i(leftPos - TAB_WIDTH - 2, topPos + 8, TAB_WIDTH, TAB_STEP * (TerminalPrefs.MAX_TABS + 1)));
-        areas.add(new Rect2i(leftPos + imageWidth + 2, topPos + 8, SIDE_BUTTON, SIDE_BUTTON * (2 + tabs().size())));
-        if (kindsOpen) {
-            areas.add(new Rect2i(kindsX(), topPos + 8, KINDS_WIDTH, kindsHeight()));
+        TerminalRail current = rail;
+        if (current != null) {
+            areas.add(new Rect2i(current.getX(), current.getY(), current.getWidth(), current.railHeight()));
         }
-        if (menu.hasViewFilters()) {
-            areas.add(filterStrip());
+        FilterPanel panel = filterPanel;
+        if (filtersOpen && panel != null) {
+            areas.add(new Rect2i(panel.getX(), panel.getY(), KINDS_WIDTH, panel.getHeight()));
+        }
+        SearchPopup searches = searchPopup;
+        if (searchesOpen && searches != null) {
+            searches.sync();
+            areas.add(new Rect2i(searches.getX(), searches.getY(), KINDS_WIDTH, searches.getHeight()));
         }
         return areas;
     }
 
-    /** The view filter strip left of the panel, in screen coordinates. */
-    private Rect2i filterStrip() {
-        return new Rect2i(leftPos + TerminalLayout.FILTER_STRIP_X, topPos + menu.layout().filterStripY(),
-                TerminalLayout.FILTER_STRIP_WIDTH, TerminalLayout.FILTER_STRIP_HEIGHT);
+    /** Whether {@code mouseX}, {@code mouseY} is over the open filter popup. */
+    private boolean overFilterPanel(double mouseX, double mouseY) {
+        FilterPanel panel = filterPanel;
+        return filtersOpen && panel != null && panel.contains(mouseX, mouseY);
     }
 
-    /** A click on the filter strip's frame is no click outside the screen, so it never throws the carried stack. */
+    /** Whether {@code mouseX}, {@code mouseY} is over one of the filter slots in the open popup. */
+    private boolean overFilterSlot(double mouseX, double mouseY) {
+        if (!filtersOpen || !menu.hasViewFilters()) {
+            return false;
+        }
+        for (int i = 0; i < TerminalLayout.FILTER_SLOTS; i++) {
+            Slot slot = menu.viewFilterSlot(i);
+            if (ScreenComponents.isHovering(leftPos + slot.x, topPos + slot.y, 16, 16, (int) mouseX, (int) mouseY)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A click on the filter popup's frame is no click outside the screen, so it never throws the carried stack. */
     @Override
     protected boolean hasClickedOutside(double mouseX, double mouseY, int left, int top, int portButton) {
         if (!super.hasClickedOutside(mouseX, mouseY, left, top, portButton)) {
             return false;
         }
-        if (!menu.hasViewFilters()) {
-            return true;
-        }
-        Rect2i strip = filterStrip();
-        return !ScreenComponents.isHovering(strip.getX(), strip.getY(), strip.getWidth(), strip.getHeight(),
-                (int) mouseX, (int) mouseY);
-    }
-
-    private List<TerminalTab> tabs() {
-        List<TerminalTab> visible = new ArrayList<>();
-        for (TerminalTab tab : TerminalTabs.all()) {
-            if (tab.visible().test(menu)) {
-                visible.add(tab);
-            }
-        }
-        return visible;
+        return !overFilterPanel(mouseX, mouseY);
     }
 
     private boolean pinned(int id) {
@@ -788,6 +863,28 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         dragFromSlot = false;
         pressedEntry = -1;
+        FilterPanel panel = filterPanel;
+        SearchPopup searches = searchPopup;
+        if (searches != null && searchesOpen && searches.isMouseOver(event.x(), event.y())) {
+            return searches.mouseClicked(event, doubleClick);
+        }
+        if (panel != null && overFilterPanel(event.x(), event.y())) {
+            if (!overFilterSlot(event.x(), event.y())) {
+                return panel.mouseClicked(event, doubleClick);
+            }
+            // The popup's slots, over the grid.
+            VirtualGrid under = grid;
+            if (under != null) {
+                under.active = false;
+            }
+            return super.mouseClicked(event, doubleClick);
+        }
+        TerminalRail onRail = rail;
+        boolean overRail = onRail != null && onRail.isMouseOver(event.x(), event.y());
+        if ((filtersOpen || searchesOpen) && !overRail) {
+            // A click anywhere else closes the popups and goes on.
+            closePopups();
+        }
         if (event.button() == 0
                 && jobToast.clicked(this, menu, font, leftPos, topPos, imageWidth, imageHeight, event.x(), event.y())) {
             return true;
@@ -857,6 +954,14 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (overFilterPanel(lastMouseX, lastMouseY) && !overFilterSlot(lastMouseX, lastMouseY)) {
+            // The popup covers the slot under the mouse: no hotbar swaps or drops on it.
+            hoveredSlot = null;
+        }
+        if (event.isEscape() && (filtersOpen || searchesOpen)) {
+            closePopups();
+            return true;
+        }
         EditBox box = search;
         if (box != null && box.isFocused() && !event.isEscape()) {
             // Printable keys arrive through charTyped; this keeps "e" and the hotbar keys from acting on the screen.
@@ -881,6 +986,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     @Override
     public void removed() {
         super.removed();
+        menu.showViewFilters(false);
         if (minecraft != null && minecraft.player != null) {
             TerminalPrefsFile.save(minecraft.player.registryAccess());
         }
@@ -932,6 +1038,22 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     @Override
     protected void renderTooltip(GuiGraphics portGraphics, int mouseX, int mouseY) {
         GuiGraphicsExtractor graphics = GuiGraphicsExtractor.of(portGraphics);
+        FilterPanel panel = filterPanel;
+        if (panel != null && filtersOpen) {
+            // Over the slots, which draw above the widgets; the popup draws its own filter slots again.
+            portGraphics.pose().pushPose();
+            portGraphics.pose().translate(0.0F, 0.0F, 300.0F);
+            panel.render(portGraphics, mouseX, mouseY, 0.0F);
+            portGraphics.pose().popPose();
+        }
+        SearchPopup searches = searchPopup;
+        if (searches != null && searchesOpen) {
+            searches.sync();
+            portGraphics.pose().pushPose();
+            portGraphics.pose().translate(0.0F, 0.0F, 300.0F);
+            searches.render(portGraphics, mouseX, mouseY, 0.0F);
+            portGraphics.pose().popPose();
+        }
         jobToast.draw(graphics, font, leftPos, topPos, imageWidth, imageHeight);
         super.renderTooltip(portGraphics, mouseX, mouseY);
         PatternPanelView pattern = patternView;
@@ -1066,13 +1188,14 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     private static String sizeKey(TerminalSize size) {
         return switch (size) {
             case SMALL -> TerminalContent.SIZE_SMALL_KEY;
+            case MEDIUM -> TerminalContent.SIZE_MEDIUM_KEY;
             case TALL -> TerminalContent.SIZE_TALL_KEY;
-            case FILL -> TerminalContent.SIZE_FILL_KEY;
+            case FIT -> TerminalContent.SIZE_FIT_KEY;
         };
     }
 
     /** The kinds tab's state name: everything, items only, everything but items, nothing or some kinds. */
-    private static Component choiceName(KindChoice choice) {
+    static Component choiceName(KindChoice choice) {
         String key;
         if (choice.equals(KindChoice.ALL)) {
             key = TerminalContent.VIEW_ALL_KEY;
@@ -1092,7 +1215,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
      * The kinds tab's icon: items only, everything but items, else the all icon (a mix or nothing get a mark drawn on
      * top, {@link SideStrip}).
      */
-    private static ResourceLocation choiceIcon(KindChoice choice) {
+    static ResourceLocation choiceIcon(KindChoice choice) {
         if (choice.equals(KindChoice.of(TerminalView.ITEMS))) {
             return VIEW_ITEMS_ICON;
         }
@@ -1102,92 +1225,330 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         return VIEW_ALL_ICON;
     }
 
+    /** The Items row's icon on the rail. */
+    static ResourceLocation itemsIcon() {
+        return VIEW_ITEMS_ICON;
+    }
+
     /** A kind's name: Lib's {@code kind.<namespace>.<path>}, else the id's path. */
     private static Component kindName(ResourceKind<?> kind) {
         return Component.translatableWithFallback(FaceTexts.kindKey(kind), kind.id().getPath());
     }
 
     private int kindsX() {
-        return kindsX(leftPos, imageWidth, width);
+        return kindsX(railX + railWidth, width);
     }
 
     /**
-     * Where the kinds panel goes: right of the side strip when the window has room, else left of the terminal, else
-     * over the terminal's right edge, so it never leaves the screen.
+     * Where a popup beside the rail goes: right of the rail, over the panel's left side, shifted left as far as the
+     * window's right edge needs, so it never leaves the screen.
      */
-    static int kindsX(int left, int terminalWidth, int screenWidth) {
-        int right = left + terminalWidth + 2 + SIDE_BUTTON + 2;
-        if (right + KINDS_WIDTH <= screenWidth) {
-            return right;
+    static int kindsX(int railRight, int screenWidth) {
+        return Math.max(0, Math.min(railRight + 2, screenWidth - KINDS_WIDTH));
+    }
+
+    /** Opens one popup and closes the others. */
+    private void closePopups() {
+        filtersOpen = false;
+        searchesOpen = false;
+        menu.showViewFilters(false);
+    }
+
+    private void toggleFilterPopup() {
+        boolean open = !filtersOpen;
+        closePopups();
+        filtersOpen = open;
+        menu.showViewFilters(open);
+    }
+
+    /** The id of the rail group {@code tab} belongs to, or its own id. */
+    private static String groupOf(TerminalTab tab) {
+        ResourceLocation group = tab.group();
+        return (group != null ? group : tab.id()).toString();
+    }
+
+    /** The y a popup {@code popupHeight} tall opens at beside a rail row at {@code rowY}, kept on the screen. */
+    private int popupY(int rowY, int popupHeight) {
+        return Math.max(0, Math.min(rowY, height - popupHeight));
+    }
+
+    /** The rail's View and Searches rows: the popups' state, the craftable filter and the saved searches. */
+    private final class RailView implements TerminalRail.View {
+        @Override
+        public boolean filterOpen() {
+            return filtersOpen;
         }
-        int beside = left - 2 - KINDS_WIDTH;
-        return beside >= 0 ? beside : left + terminalWidth - KINDS_WIDTH;
-    }
 
-    private static int kindsHeight() {
-        return KINDS_TOP + KindChoice.listedKinds().size() * KINDS_ROW + 4;
+        @Override
+        public void toggleFilter() {
+            toggleFilterPopup();
+        }
+
+        @Override
+        public boolean filterActive() {
+            return !prefs.choice(kind).equals(KindChoice.ALL) || craftFilter || filtersSet();
+        }
+
+        @Override
+        public KindChoice choice() {
+            return prefs.choice(kind);
+        }
+
+        @Override
+        public boolean craftableOnly() {
+            return craftFilter;
+        }
+
+        private boolean filtersSet() {
+            for (int i = 0; menu.hasViewFilters() && i < TerminalLayout.FILTER_SLOTS; i++) {
+                if (ViewFilterItem.is(menu.viewFilterSlot(i).getItem())) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        @Override
+        public boolean searchesOpen() {
+            return searchesOpen;
+        }
+
+        @Override
+        public void toggleSearches() {
+            boolean open = !searchesOpen;
+            closePopups();
+            searchesOpen = open;
+        }
+
+        @Override
+        public List<String> searches() {
+            return prefs.tabs();
+        }
+
+        @Override
+        public String activeSearch() {
+            return lastSearch.strip();
+        }
+
+        @Override
+        public boolean canSaveSearch() {
+            return prefs.tabs().size() < TerminalPrefs.MAX_TABS;
+        }
+
+        @Override
+        public void selectSearch(int index) {
+            EditBox box = search;
+            if (box != null && index >= 0 && index < prefs.tabs().size()) {
+                box.setValue(prefs.tabs().get(index));
+            }
+        }
+
+        @Override
+        public void removeSearch(int index) {
+            prefs.removeTab(index);
+        }
+
+        @Override
+        public void saveSearch() {
+            prefs.addTab(lastSearch);
+        }
     }
 
     /**
-     * The kinds panel (owner 2026-11-30): a checkbox for each kind the network can store, any mix, and All and None;
-     * the choice is kept per terminal type in the prefs. Opened and closed by the kinds tab on the side strip.
+     * The saved searches as a popup beside the rail, for a collapsed rail or a window with no room for them in the
+     * rail: click searches for one, right-click removes it, and the last line saves the search in the box.
      */
-    private final class KindPanel extends ExtractWidget {
-        KindPanel(int x, int y) {
-            super(x, y, KINDS_WIDTH, kindsHeight(), Component.translatable(TerminalContent.KINDS_TITLE_KEY));
+    private final class SearchPopup extends ExtractWidget {
+        private final int baseY;
+
+        SearchPopup(int x, int y) {
+            super(x, y, KINDS_WIDTH, 0, Component.translatable(TerminalContent.RAIL_SEARCHES_KEY));
+            this.baseY = y;
+            sync();
+        }
+
+        private int lines() {
+            return prefs.tabs().size() + (prefs.tabs().size() < TerminalPrefs.MAX_TABS ? 1 : 0);
+        }
+
+        /** Sizes the popup for the list as it is now and keeps it on the screen. */
+        void sync() {
+            height = KINDS_TOP - 16 + lines() * SEARCH_ROW + 4;
+            setY(popupY(baseY, height));
         }
 
         @Override
         public boolean isMouseOver(double mouseX, double mouseY) {
-            return kindsOpen && super.isMouseOver(mouseX, mouseY);
+            sync();
+            return searchesOpen && super.isMouseOver(mouseX, mouseY);
+        }
+
+        @Override
+        protected boolean isValidClickButton(MouseButtonInfo buttonInfo) {
+            return buttonInfo.button() == 0 || buttonInfo.button() == 1;
         }
 
         @Override
         public void onClick(MouseButtonEvent event, boolean doubleClick) {
-            int dy = (int) event.y() - getY();
+            int row = ((int) event.y() - getY() - (KINDS_TOP - 16)) / SEARCH_ROW;
+            List<String> tabs = prefs.tabs();
+            if (row < 0 || event.y() - getY() < KINDS_TOP - 16) {
+                return;
+            }
+            EditBox box = search;
+            if (row < tabs.size()) {
+                if (event.button() == 1) {
+                    prefs.removeTab(row);
+                } else if (box != null) {
+                    box.setValue(tabs.get(row));
+                }
+            } else if (row == tabs.size() && event.button() == 0) {
+                prefs.addTab(lastSearch);
+            }
+        }
+
+        @Override
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+            if (!searchesOpen) {
+                return;
+            }
+            sync();
+            AccentFrame.box(graphics, getX(), getY(), width, height);
+            graphics.text(font, getMessage(), getX() + 4, getY() + 4, AccentFrame.LABEL, false);
+            List<String> tabs = prefs.tabs();
+            for (int i = 0; i < lines(); i++) {
+                int y = getY() + KINDS_TOP - 16 + i * SEARCH_ROW;
+                boolean save = i >= tabs.size();
+                String text = save ? Component.translatable(TerminalContent.RAIL_SAVE_KEY).getString() : tabs.get(i);
+                boolean hovered = isHovered() && mouseY >= y && mouseY < y + SEARCH_ROW;
+                boolean active = !save && text.equals(lastSearch.strip());
+                if (active || hovered) {
+                    graphics.fill(getX() + 3, y, getX() + width - 3, y + SEARCH_ROW, AccentFrame.SLOT);
+                }
+                graphics.text(font, TextFit.fit(text, width - 12, font::width), getX() + 6, y + 2,
+                        active || hovered ? AccentFrame.BAR_TOP : save ? AccentFrame.LABEL : AccentFrame.TEXT, false);
+            }
+        }
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput output) {
+            output.add(NarratedElementType.TITLE, getMessage());
+        }
+    }
+
+    /**
+     * The filter popup (owner 2026-12-01), opened by the rail's Filter entry: the view filter slots (real menu slots,
+     * drawn again here because slots draw under widgets), a checkbox for each kind the network can store (any mix, with
+     * All and None; kept per terminal type in the prefs) and the craftable filter. It sits at the panel's top left,
+     * over the grid, and takes the mouse where it covers other slots.
+     */
+    private final class FilterPanel extends ExtractWidget {
+        FilterPanel(int x, int y) {
+            super(x, y, KINDS_WIDTH, 0, Component.translatable(TerminalContent.RAIL_FILTERS_KEY));
+            height = totalHeight();
+        }
+
+        /** The height of the slot band: title and the slots' row; none without view filter slots. */
+        private int band() {
+            return menu.hasViewFilters() ? TerminalLayout.FILTER_STRIP_HEIGHT : 0;
+        }
+
+        private boolean listsCraftable() {
+            return RailModel.listsScreens(menu.status());
+        }
+
+        private int totalHeight() {
+            return band() + KINDS_TOP + KindChoice.listedKinds().size() * KINDS_ROW + 4 + (listsCraftable() ? 14 : 0);
+        }
+
+        boolean contains(double mouseX, double mouseY) {
+            return mouseX >= getX() && mouseX < getX() + width && mouseY >= getY() && mouseY < getY() + height;
+        }
+
+        @Override
+        public boolean isMouseOver(double mouseX, double mouseY) {
+            return filtersOpen && contains(mouseX, mouseY);
+        }
+
+        @Override
+        public void onClick(MouseButtonEvent event, boolean doubleClick) {
+            int dy = (int) event.y() - getY() - band();
             int dx = (int) event.x() - getX();
             KindChoice choice = prefs.choice(kind);
             if (dy >= 14 && dy < 26) {
                 prefs.setChoice(kind, dx < KINDS_WIDTH / 2 ? KindChoice.ALL : KindChoice.NONE);
                 return;
             }
-            int row = (dy - KINDS_TOP) / KINDS_ROW;
             List<ResourceKind<?>> kinds = KindChoice.listedKinds();
+            int row = (dy - KINDS_TOP) / KINDS_ROW;
             if (dy >= KINDS_TOP && row >= 0 && row < kinds.size()) {
                 ResourceLocation id = kinds.get(row).id();
                 prefs.setChoice(kind, choice.with(id, !choice.shows(id)));
+            } else if (listsCraftable() && RailModel.screensEnabled(menu.status())
+                    && dy >= KINDS_TOP + kinds.size() * KINDS_ROW + 2
+                    && dy < KINDS_TOP + kinds.size() * KINDS_ROW + 14) {
+                craftFilter = !craftFilter;
             }
         }
 
         @Override
         protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-            if (!kindsOpen) {
+            if (!filtersOpen) {
                 return;
             }
+            height = totalHeight();
             AccentFrame.box(graphics, getX(), getY(), width, height);
-            graphics.text(font, getMessage(), getX() + 4, getY() + 4, AccentFrame.LABEL, false);
+            int top = getY() + band();
+            if (menu.hasViewFilters()) {
+                graphics.text(font, Component.translatable(TerminalContent.RAIL_FILTERS_KEY), getX() + 4, getY() + 4,
+                        AccentFrame.LABEL, false);
+                for (int i = 0; i < TerminalLayout.FILTER_SLOTS; i++) {
+                    Slot slot = menu.viewFilterSlot(i);
+                    AccentFrame.slot(graphics, leftPos + slot.x, topPos + slot.y);
+                    graphics.item(slot.getItem(), leftPos + slot.x, topPos + slot.y);
+                    if (slot.equals(hoveredSlot)) {
+                        graphics.fill(leftPos + slot.x, topPos + slot.y, leftPos + slot.x + 16, topPos + slot.y + 16,
+                                0x80FFFFFF);
+                    }
+                }
+                graphics.fill(getX() + 3, top - 2, getX() + width - 3, top - 1, AccentFrame.SLOT_EDGE);
+            }
+            graphics.text(font, Component.translatable(TerminalContent.KINDS_TITLE_KEY), getX() + 4, top + 4,
+                    AccentFrame.LABEL, false);
             int half = (KINDS_WIDTH - 12) / 2;
-            AccentFrame.button(graphics, font, getX() + 4, getY() + 14, half, 12,
+            boolean overButtons = contains(mouseX, mouseY) && mouseY >= top + 14 && mouseY < top + 26;
+            AccentFrame.button(graphics, font, getX() + 4, top + 14, half, 12,
                     Component.translatable(TerminalContent.KINDS_ALL_KEY),
-                    isHovered() && mouseY >= getY() + 14 && mouseY < getY() + 26 && mouseX < getX() + KINDS_WIDTH / 2);
-            AccentFrame.button(graphics, font, getX() + 8 + half, getY() + 14, half, 12,
+                    overButtons && mouseX < getX() + KINDS_WIDTH / 2);
+            AccentFrame.button(graphics, font, getX() + 8 + half, top + 14, half, 12,
                     Component.translatable(TerminalContent.KINDS_NONE_KEY),
-                    isHovered() && mouseY >= getY() + 14 && mouseY < getY() + 26 && mouseX >= getX() + KINDS_WIDTH / 2);
+                    overButtons && mouseX >= getX() + KINDS_WIDTH / 2);
             KindChoice choice = prefs.choice(kind);
             List<ResourceKind<?>> kinds = KindChoice.listedKinds();
             for (int i = 0; i < kinds.size(); i++) {
                 ResourceKind<?> listed = kinds.get(i);
-                int y = getY() + KINDS_TOP + i * KINDS_ROW;
-                int x = getX() + 4;
-                graphics.fill(x, y + 1, x + 9, y + 10, AccentFrame.SLOT_EDGE);
-                graphics.fill(x + 1, y + 2, x + 8, y + 9, AccentFrame.SLOT);
-                if (choice.shows(listed.id())) {
-                    graphics.fill(x + 2, y + 3, x + 7, y + 8, AccentFrame.BAR_TOP);
-                }
-                boolean hovered = isHovered() && mouseY >= y && mouseY < y + KINDS_ROW;
-                graphics.text(font, kindName(listed), x + 13, y + 2, hovered ? AccentFrame.BAR_TOP : AccentFrame.TEXT,
-                        false);
+                int y = top + KINDS_TOP + i * KINDS_ROW;
+                boolean hovered = contains(mouseX, mouseY) && mouseY >= y && mouseY < y + KINDS_ROW;
+                checkbox(graphics, getX() + 4, y, kindName(listed), choice.shows(listed.id()), hovered, true);
             }
+            if (listsCraftable()) {
+                int y = top + KINDS_TOP + kinds.size() * KINDS_ROW + 2;
+                boolean enabled = RailModel.screensEnabled(menu.status());
+                boolean hovered = enabled && contains(mouseX, mouseY) && mouseY >= y && mouseY < y + KINDS_ROW;
+                checkbox(graphics, getX() + 4, y, Component.translatable(TerminalContent.RAIL_CRAFTABLE_KEY),
+                        craftFilter, hovered, enabled);
+            }
+        }
+
+        private void checkbox(GuiGraphicsExtractor graphics, int x, int y, Component label, boolean on, boolean hovered,
+                boolean enabled) {
+            graphics.fill(x, y + 1, x + 9, y + 10, AccentFrame.SLOT_EDGE);
+            graphics.fill(x + 1, y + 2, x + 8, y + 9, AccentFrame.SLOT);
+            if (on && enabled) {
+                graphics.fill(x + 2, y + 3, x + 7, y + 8, AccentFrame.BAR_TOP);
+            }
+            graphics.text(font, label, x + 13, y + 2,
+                    !enabled ? AccentFrame.LABEL : hovered ? AccentFrame.BAR_TOP : AccentFrame.TEXT, false);
         }
 
         @Override
@@ -1225,174 +1586,6 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         @Override
         protected void updateWidgetNarration(NarrationElementOutput output) {
             defaultButtonNarrationText(output);
-        }
-    }
-
-    /**
-     * The saved searches as tabs down the left of the panel, with a "+" under them that saves the current search. A
-     * click on a tab searches for it, a right-click removes it; the tab whose search is showing is lit.
-     */
-    private final class TabStrip extends ExtractWidget {
-        TabStrip(int x, int y) {
-            super(x, y, TAB_WIDTH, TAB_STEP * (TerminalPrefs.MAX_TABS + 1),
-                    Component.translatable(TerminalContent.TAB_ADD_KEY));
-        }
-
-        /** Only the drawn tabs take clicks; the rest of the strip lets them through (to drop a carried stack). */
-        @Override
-        public boolean isMouseOver(double mouseX, double mouseY) {
-            return super.isMouseOver(mouseX, mouseY) && slotAt(mouseY) >= 0;
-        }
-
-        /** The tab under {@code mouseY}: its index, {@code tabs.size()} for the "+", or -1. */
-        private int slotAt(double mouseY) {
-            int slot = (int) Math.floor((mouseY - getY()) / TAB_STEP);
-            boolean onButton = mouseY - getY() - slot * TAB_STEP < TAB_HEIGHT;
-            int tabs = prefs.tabs().size();
-            int last = tabs < TerminalPrefs.MAX_TABS ? tabs : tabs - 1;
-            return onButton && slot >= 0 && slot <= last ? slot : -1;
-        }
-
-        @Override
-        protected boolean isValidClickButton(MouseButtonInfo buttonInfo) {
-            return buttonInfo.button() == 0 || buttonInfo.button() == 1;
-        }
-
-        @Override
-        public void onClick(MouseButtonEvent event, boolean doubleClick) {
-            int slot = slotAt(event.y());
-            List<String> tabs = prefs.tabs();
-            if (slot < 0) {
-                return;
-            }
-            if (slot == tabs.size()) {
-                if (event.button() == 0) {
-                    prefs.addTab(lastSearch);
-                }
-            } else if (event.button() == 1) {
-                prefs.removeTab(slot);
-            } else if (search != null) {
-                search.setValue(tabs.get(slot));
-            }
-        }
-
-        @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-            List<String> tabs = prefs.tabs();
-            int hovered = isHovered() ? slotAt(mouseY) : -1;
-            for (int i = 0; i < tabs.size(); i++) {
-                String tab = tabs.get(i);
-                String label = TextFit.fit(tab, AccentFrame.labelRoom(TAB_WIDTH), font::width);
-                AccentFrame.button(graphics, font, getX(), getY() + i * TAB_STEP, TAB_WIDTH, TAB_HEIGHT,
-                        Component.literal(label), i == hovered || tab.equals(lastSearch.strip()));
-            }
-            if (tabs.size() < TerminalPrefs.MAX_TABS) {
-                AccentFrame.button(graphics, font, getX(), getY() + tabs.size() * TAB_STEP, TAB_WIDTH, TAB_HEIGHT,
-                        Component.literal("+"), hovered == tabs.size());
-            }
-            if (hovered >= 0) {
-                Component tip = hovered < tabs.size()
-                        ? Component.translatable(TerminalContent.TAB_KEY, tabs.get(hovered))
-                        : Component.translatable(TerminalContent.TAB_ADD_KEY);
-                ScreenComponents.tooltip(graphics, font, List.of(tip), mouseX, mouseY);
-            }
-        }
-
-        @Override
-        protected void updateWidgetNarration(NarrationElementOutput output) {
-            output.add(NarratedElementType.TITLE, getMessage());
-        }
-    }
-
-    /**
-     * The buttons right of the panel: the kinds tab (every terminal; opens the {@link KindPanel}), then for network
-     * terminals the craftable filter and the registered {@link TerminalTab}s.
-     */
-    private final class SideStrip extends ExtractWidget {
-        SideStrip(int x, int y) {
-            super(x, y, SIDE_BUTTON, SIDE_BUTTON * 9, Component.translatable(TerminalContent.VIEW_HINT_KEY));
-        }
-
-        /** Only the drawn buttons take clicks; the rest of the strip lets them through (to drop a carried stack). */
-        @Override
-        public boolean isMouseOver(double mouseX, double mouseY) {
-            return super.isMouseOver(mouseX, mouseY) && slotAt(mouseY) >= 0;
-        }
-
-        /** The last slot drawn: the kinds tab only, or with the craftable filter and the tabs. */
-        private int last() {
-            return menu.networked() ? 1 + tabs().size() : 0;
-        }
-
-        private int slotAt(double mouseY) {
-            int slot = (int) Math.floor((mouseY - getY()) / SIDE_BUTTON);
-            return slot >= 0 && slot <= last() ? slot : -1;
-        }
-
-        @Override
-        public void onClick(MouseButtonEvent event, boolean doubleClick) {
-            int slot = slotAt(event.y());
-            if (slot == 0) {
-                kindsOpen = !kindsOpen;
-            } else if (slot == 1) {
-                craftFilter = !craftFilter;
-            } else if (slot > 1 && minecraft != null) {
-                minecraft.setScreen(tabs().get(slot - 2).opener().open(TerminalScreen.this, menu));
-            }
-        }
-
-        @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-            List<TerminalTab> tabs = tabs();
-            int hovered = isHovered() ? slotAt(mouseY) : -1;
-            KindChoice choice = prefs.choice(kind);
-            for (int slot = 0; slot <= last(); slot++) {
-                int y = getY() + slot * SIDE_BUTTON;
-                boolean lit = (slot == 0 && kindsOpen) || (slot == 1 && craftFilter);
-                AccentFrame.button(graphics, font, getX(), y, SIDE_BUTTON, SIDE_BUTTON, Component.empty(),
-                        lit || slot == hovered);
-                if (slot == 0) {
-                    int inset = (SIDE_BUTTON - VIEW_ICON) / 2;
-                    graphics.blitSprite(RenderPipelines.GUI_TEXTURED, choiceIcon(choice), getX() + inset, y + inset,
-                            VIEW_ICON, VIEW_ICON);
-                    if (choiceIcon(choice).equals(VIEW_ALL_ICON) && !choice.equals(KindChoice.ALL)) {
-                        // A mix or nothing: a cyan corner says the all icon is not the whole story.
-                        graphics.fill(getX() + SIDE_BUTTON - 5, y + 2, getX() + SIDE_BUTTON - 2, y + 5,
-                                AccentFrame.BAR_TOP);
-                    }
-                    continue;
-                }
-                ResourceLocation icon = slot == 1 ? GRID_ICON : tabs.get(slot - 2).icon();
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, icon, getX() + 1, y + 1, 16, 16);
-                SideTabs.Badge badge = slot == 1 ? null : tabs.get(slot - 2).badge().get();
-                if (badge != null) {
-                    // B09 item 21d: red or amber, as on the device side tabs.
-                    Accent.dot(graphics, getX() + SIDE_BUTTON - 1 - SideTabs.BADGE, y + 1, SideTabs.BADGE,
-                            badge.level().colour());
-                }
-            }
-            if (hovered >= 0) {
-                List<Component> lines;
-                if (hovered == 0) {
-                    lines = List.of(Component.translatable(TerminalContent.VIEW_KEY, choiceName(choice)),
-                            Component.translatable(TerminalContent.VIEW_HINT_KEY));
-                } else if (hovered == 1) {
-                    lines = List.of(Component.translatable(
-                            craftFilter ? RequestContent.FILTER_CRAFTABLE_KEY : RequestContent.FILTER_ALL_KEY));
-                } else {
-                    TerminalTab tab = tabs.get(hovered - 2);
-                    SideTabs.Badge badge = tab.badge().get();
-                    lines = badge == null
-                            ? List.of(tab.title())
-                            : List.of(tab.title(), badge.reason().copy().withColor(badge.level().colour()));
-                }
-                ScreenComponents.tooltip(graphics, font, lines, mouseX, mouseY);
-            }
-        }
-
-        @Override
-        protected void updateWidgetNarration(NarrationElementOutput output) {
-            output.add(NarratedElementType.TITLE, getMessage());
         }
     }
 }

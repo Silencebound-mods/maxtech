@@ -279,6 +279,10 @@ public final class ViewFilterGameTests {
         TerminalMenu menu = TerminalMenu.server(1, player.getInventory(), terminal, update -> {
         });
         helper.assertTrue(menu.hasViewFilters(), "the menu shows the filter slots");
+        helper.assertTrue(!menu.viewFilterSlot(0).isActive(), "hidden until the screen's popup opens: no clicks");
+        menu.showViewFilters(true);
+        helper.assertTrue(menu.viewFilterSlot(0).isActive(), "active while the popup is open");
+        menu.showViewFilters(false);
         helper.assertTrue(!menu.viewFilterSlot(0).mayPlace(new ItemStack(Items.DIRT)), "no dirt in a filter slot");
         helper.assertTrue(menu.viewFilterSlot(0).mayPlace(viewFilter(CellFilter.EMPTY)), "a view filter goes in");
 

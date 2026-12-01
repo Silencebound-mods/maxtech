@@ -27,8 +27,22 @@ public record TerminalLayout(int extraRows, boolean panel) {
     public static final int COLUMNS = 9;
     public static final int BASE_ROWS = 6;
     public static final int CELL = 18;
-    /** Item grid rows the crafting panel takes. */
-    public static final int PANEL_ROWS = 3;
+    /**
+     * Item grid rows the crafting or pattern panel takes. The crafting panel is an inset section with a title, so it
+     * takes four rows; the pattern panel keeps its three rows of content centred in the same space.
+     */
+    public static final int PANEL_ROWS = 4;
+    /** The crafting section's frame: gap above it, the title's height and the frame's height. */
+    public static final int SECTION_TOP = 3;
+    /** The title row: the label sits {@link #SECTION_TITLE_TEXT} down, {@link #SECTION_TITLE_HEIGHT} high. */
+    public static final int SECTION_TITLE = 13;
+    public static final int SECTION_TITLE_TEXT = 3;
+    public static final int SECTION_TITLE_HEIGHT = 8;
+    public static final int SECTION_HEIGHT = SECTION_TITLE + 3 * 18 + 2;
+    /** The section's frame, 6 px in from the panel's edges, and the padding inside it. */
+    public static final int SECTION_X = 6;
+    public static final int SECTION_WIDTH = WIDTH - 2 * SECTION_X;
+    public static final int SECTION_PAD = 4;
     public static final int INVENTORY_X = 12;
     public static final int BASE_INVENTORY_Y = 158;
     /** Size of the panel's buttons (Accent's button height). */
@@ -48,16 +62,23 @@ public record TerminalLayout(int extraRows, boolean panel) {
     /** The advanced panel's column, right of the outputs. */
     public static final int EDIT_X = PATTERN_OUTPUT_X + CELL + 3;
 
-    /** Rows {@link TerminalSize#TALL} adds to the base layout, when the window has room for them. */
-    public static final int TALL_EXTRA_ROWS = 3;
+    /** Rows {@link TerminalSize#MEDIUM} adds to the base layout, when the window has room for them. */
+    public static final int MEDIUM_EXTRA_ROWS = 3;
+    /** Rows {@link TerminalSize#TALL} adds: the same step again. */
+    public static final int TALL_EXTRA_ROWS = 2 * MEDIUM_EXTRA_ROWS;
     /** Fewest item grid rows any size keeps, even in a window lower than the base layout. */
     public static final int MIN_ITEM_ROWS = 1;
     /** View filter slots a terminal block or part has (B09 item 24). */
     public static final int FILTER_SLOTS = 4;
-    /** The view filter strip's left edge, 2 left of the panel, and its size: one column of slots in a 4 px frame. */
-    public static final int FILTER_STRIP_X = -(CELL + 8) - 2;
-    public static final int FILTER_STRIP_WIDTH = CELL + 8;
-    public static final int FILTER_STRIP_HEIGHT = FILTER_SLOTS * CELL + 8;
+    /**
+     * The view filter popup, opened from the rail's Filters row: a title and one row of slots in a frame, at the
+     * panel's left edge (right of the rail) under the search row. Panel-relative.
+     */
+    public static final int FILTER_STRIP_X = 0;
+    public static final int FILTER_STRIP_Y = 24;
+    public static final int FILTER_TITLE = 11;
+    public static final int FILTER_STRIP_WIDTH = FILTER_SLOTS * CELL + 8;
+    public static final int FILTER_STRIP_HEIGHT = FILTER_TITLE + CELL + 8;
 
     /** The layout for {@code size} in a window {@code windowHeight} GUI pixels high. */
     public static TerminalLayout of(TerminalSize size, int windowHeight, boolean panel) {
@@ -66,34 +87,35 @@ public record TerminalLayout(int extraRows, boolean panel) {
 
     /**
      * The rows {@code size} adds to the base layout in a window {@code windowHeight} high, so the panel is never taller
-     * than the window: small none, tall {@link #TALL_EXTRA_ROWS}, fill every row that fits; fewer when the window has
-     * no room for them, and fewer than none when even the base layout is too tall, down to {@link #MIN_ITEM_ROWS} rows
-     * of items (only then can the panel be taller than the window).
+     * than the window: small none, medium {@link #MEDIUM_EXTRA_ROWS}, tall {@link #TALL_EXTRA_ROWS}, fit every row that
+     * fits; fewer when the window has no room for them, and fewer than none when even the base layout is too tall, down
+     * to {@link #MIN_ITEM_ROWS} rows of items (only then can the panel be taller than the window).
      */
     public static int extraRows(TerminalSize size, int windowHeight, boolean panel) {
         int fit = Math.floorDiv(windowHeight - BASE_HEIGHT, CELL);
         int wanted = switch (size) {
             case SMALL -> 0;
+            case MEDIUM -> MEDIUM_EXTRA_ROWS;
             case TALL -> TALL_EXTRA_ROWS;
-            case FILL -> fit;
+            case FIT -> fit;
         };
         int least = MIN_ITEM_ROWS - BASE_ROWS + (panel ? PANEL_ROWS : 0);
         return Math.max(least, Math.min(wanted, fit));
     }
 
-    /** The x of view filter slot {@code slot}, in the strip left of the panel. */
+    /** The x of view filter slot {@code slot}, in the popup's row. */
     public int filterX(int slot) {
-        return FILTER_STRIP_X + 5;
+        return FILTER_STRIP_X + 5 + slot * CELL;
     }
 
-    /** The y of view filter slot {@code slot}: one column, the strip level with the panel's bottom. */
+    /** The y of the view filter slots, under the popup's title. */
     public int filterY(int slot) {
-        return filterStripY() + 5 + slot * CELL;
+        return filterStripY() + FILTER_TITLE + 4;
     }
 
-    /** The top of the view filter strip. */
+    /** The top of the view filter popup. */
     public int filterStripY() {
-        return height() - FILTER_STRIP_HEIGHT;
+        return FILTER_STRIP_Y;
     }
 
     /** Rows of the item grid. */
@@ -121,22 +143,37 @@ public record TerminalLayout(int extraRows, boolean panel) {
         return GRID_Y + itemRows() * CELL;
     }
 
+    /** The top of the crafting section's content, under its title. */
+    public int sectionContentY() {
+        return panelY() + SECTION_TOP + SECTION_TITLE;
+    }
+
+    /** The y of the crafting section's title text. */
+    public int sectionTitleY() {
+        return sectionY() + SECTION_TITLE_TEXT;
+    }
+
+    /** The y of the crafting section's frame. */
+    public int sectionY() {
+        return panelY() + SECTION_TOP;
+    }
+
     /** The x of the clear button, left of the crafting grid. */
     public int clearX() {
-        return GRID_X;
+        return SECTION_X + SECTION_PAD;
     }
 
     public int clearY() {
-        return panelY() + 1;
+        return sectionContentY() + 1;
     }
 
     /** The x of crafting grid cell {@code cell} (0 to 8, row by row). */
     public int cellX(int cell) {
-        return GRID_X + CELL + 1 + cell % 3 * CELL;
+        return clearX() + CELL + 1 + cell % 3 * CELL;
     }
 
     public int cellY(int cell) {
-        return panelY() + 1 + cell / 3 * CELL;
+        return sectionContentY() + 1 + cell / 3 * CELL;
     }
 
     /** The x of the arrow between the grid and the result. */
@@ -162,12 +199,17 @@ public record TerminalLayout(int extraRows, boolean panel) {
     }
 
     public int requestY() {
-        return panelY() + 3 * CELL - BUTTON;
+        return sectionContentY() + 3 * CELL - BUTTON;
     }
 
     /** The room the request button has up to the panel's right edge. */
     public int requestWidth() {
-        return WIDTH - 8 - requestX();
+        return SECTION_X + SECTION_WIDTH - SECTION_PAD - requestX();
+    }
+
+    /** The top of the pattern panel's three rows, centred in the panel's space. */
+    private int patternTop() {
+        return panelY() + 1 + (PANEL_ROWS - 3) * CELL / 2;
     }
 
     /** The x of pattern mode tab {@code tab} (crafting, processing, stonecutting, smithing), two by two. */
@@ -176,7 +218,7 @@ public record TerminalLayout(int extraRows, boolean panel) {
     }
 
     public int modeY(int tab) {
-        return panelY() + 1 + tab / 2 * CELL;
+        return patternTop() + tab / 2 * CELL;
     }
 
     /** The x of the pattern panel's toggle {@code toggle} under the mode tabs: 0 Substitutions, 1 Advanced. */
@@ -185,7 +227,7 @@ public record TerminalLayout(int extraRows, boolean panel) {
     }
 
     public int toggleY() {
-        return panelY() + 1 + 2 * CELL;
+        return patternTop() + 2 * CELL;
     }
 
     /** The x of pattern slot {@code slot}: inputs 0 to 8 row by row, outputs 9 to 11 down a column. */
@@ -194,7 +236,7 @@ public record TerminalLayout(int extraRows, boolean panel) {
     }
 
     public int patternY(int slot) {
-        return panelY() + 1 + (slot < PATTERN_INPUTS ? slot / 3 : slot - PATTERN_INPUTS) * CELL;
+        return patternTop() + (slot < PATTERN_INPUTS ? slot / 3 : slot - PATTERN_INPUTS) * CELL;
     }
 
     /** The x of the pattern panel's clear button, centred over the encode arrow. */
@@ -203,12 +245,12 @@ public record TerminalLayout(int extraRows, boolean panel) {
     }
 
     public int patternClearY() {
-        return panelY() + 1;
+        return patternTop();
     }
 
     /** The y of the encode arrow, level with the middle row of inputs. */
     public int encodeY() {
-        return panelY() + 1 + CELL;
+        return patternTop() + CELL;
     }
 
     /** The x of the x2 ({@code multiply}) or /2 button under the encode arrow. */
@@ -217,11 +259,11 @@ public record TerminalLayout(int extraRows, boolean panel) {
     }
 
     public int scaleY() {
-        return panelY() + 3 + 2 * CELL;
+        return patternTop() + 2 + 2 * CELL;
     }
 
     /** The y of the advanced panel's button {@code row}: 0 face, 1 returned, 2 tag. */
     public int editY(int row) {
-        return panelY() + 1 + row * CELL;
+        return patternTop() + row * CELL;
     }
 }

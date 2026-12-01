@@ -26,6 +26,7 @@ import java.util.Locale;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
@@ -38,6 +39,7 @@ import org.jspecify.annotations.Nullable;
  * change. Client only.
  */
 public final class PatternOverviewScreen extends TerminalSubScreen {
+    private static final ResourceLocation TAB = MaxtechStorage.id("pattern_overview");
     public static final int WIDTH = 300;
     public static final int HEIGHT = 222;
     private static final int MARGIN = 8;
@@ -66,7 +68,13 @@ public final class PatternOverviewScreen extends TerminalSubScreen {
     public static void registerTab() {
         TerminalTabs.register(new TerminalTab(MaxtechStorage.id("pattern_overview"), TerminalTab.sprite("tab_patterns"),
                 Component.translatable(PatternOverview.TITLE_KEY), TerminalMenu::networked,
-                (parent, menu) -> new PatternOverviewScreen(menu, parent, parent.getTitle())));
+                (parent, menu) -> new PatternOverviewScreen(menu, parent, parent.getTitle()))
+                .inGroup(TerminalTabs.CRAFTING, 2));
+    }
+
+    @Override
+    protected ResourceLocation railTab() {
+        return TAB;
     }
 
     @Override
@@ -95,11 +103,10 @@ public final class PatternOverviewScreen extends TerminalSubScreen {
         }
         addRenderableWidget(new AccentButton(x, top + 130, RIGHT_WIDTH, 16,
                 Component.translatable(PatternOverview.OPEN_KEY), this::editable, this::openProvider));
-        addRenderableWidget(new AccentButton(left + MARGIN, top + HEIGHT - MARGIN - 16, 50, 16,
-                Component.translatable(RequestContent.BACK_KEY), () -> true, this::back));
+        addBackButton(left + MARGIN, top + HEIGHT - MARGIN - 16);
         // The crafter manager (B09 item 23): every provider's slots; the server checks access again.
-        addRenderableWidget(new AccentButton(left + MARGIN + 54, top + HEIGHT - MARGIN - 16, LIST_WIDTH - 54, 16,
-                Component.translatable(CrafterManager.OPEN_KEY), () -> data() != null,
+        addRenderableWidget(new AccentButton(left + MARGIN + backSpace(), top + HEIGHT - MARGIN - 16,
+                LIST_WIDTH - backSpace(), 16, Component.translatable(CrafterManager.OPEN_KEY), () -> data() != null,
                 () -> Platform.get().network().sendToServer(new CrafterManager.Open(menu.containerId)))
                 .tooltip(Component.translatable(CrafterManager.OPEN_HINT_KEY)));
         Platform.get().network().sendToServer(new PatternOverview.Watch(menu.containerId));

@@ -1769,6 +1769,17 @@ The 26.1 sections below hold for 1.21.1 except for these points.
   barrel takes them on top and bottom only and lets a little decay. A tank item takes at most 1,000 mB per insert, so
   fill it in a loop. Fissile fuel and uranium hexafluoride are not radioactive (chemical cells store them). Storage's
   bulk cells hold a single kind; a cell meant for several chemicals is large or smaller.
+
+## Terminal rail (2026-12-01; compiled on 1.21.1 and checked by `RailLayoutTest`, `KindPanelFitTest` and `TerminalPrefsFileTest`; the drawing not yet seen in a running client)
+
+- The rail (`TerminalRail`, geometry in `RailLayout`) sits left of the panel and the saved-search and filter strips; the
+  panel moves right (`leftPos` set after `super.init()`) when the window is not wide enough for centring, and an
+  expanded rail collapses by itself below 326 px (a 300 wide sub-screen needs 326 px for the collapsed rail and 394 for the expanded one; below that the rail
+  is left out and the sub-screens bring their Back buttons back, `TerminalSubScreen.addBackButton`).
+- The kinds panel is not a registered widget: it is drawn in `renderTooltip` after a 300 z translate (slots draw above
+  widgets) and gets clicks first in `mouseClicked`, because it overlaps the grid. Not yet seen in a client.
+- The expanded or collapsed choice is `TerminalPrefs.railExpanded`, written as `railExpanded` in the prefs file.
+
 - DFU on 1.21.1 (compiled and GameTested, `cpu_view_start_time_saved`): a `RecordCodecBuilder` holds at most 16 fields,
   so `JobRun` saves its extra fields as a second `MapCodec` record joined with `Codec.mapPair(first, second).codec()`;
   both halves read the same flat map, so adding a field to the second record with `optionalFieldOf(name, default)` loads
