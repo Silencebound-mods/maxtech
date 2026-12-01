@@ -1821,3 +1821,10 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 - The entries of a fastutil `Reference2ObjectLinkedOpenHashMap.entrySet()` are views on the map's slots: copied into a list and read after a `remove`, `getValue()` returns null (or another key's value). Copy the keys (`keySet().toArray`) and take each value with `remove(key)` instead (`Waiters`).
 - `DataPackRegistryEvent.NewRegistry` is posted from `DataPackRegistriesHooks` during registry setup, after every mod's constructor, so Lib registers each research tree's registry there and refuses `ResearchTrees.register` afterwards.
 - Lib's api source set cannot import Lib's main classes (`LegacySavedData`, `Platform`): api types get main's services through an `@ApiStatus.Internal` setter Lib calls in `MaxtechLib.init` (`ResearchTrees.setDataSource`, like `TaskSchedulers.setLevelSource`).
+
+## Request wheel (2026-12-01; JEI facts verified with javap on the JEI 19.76.1.484 common-api jar; the screen not yet seen in a running client)
+
+- JEI shows its list and takes ghost drops only on a screen it knows the bounds of. A plain `Screen` (no container) needs `IGuiHandlerRegistration.addGuiScreenHandler(Class<T>, IScreenHandler<T>)`, whose `apply` returns an `IGuiProperties` (`screenClass`, `guiLeft`, `guiTop`, `guiXSize`, `guiYSize`, `screenWidth`, `screenHeight`); then `addGhostIngredientHandler` works on it like on container screens (`WheelGuiProperties`).
+- `Inventory.getSelectionSize()` is 9 (hotbar size) and `Inventory.INVENTORY_SIZE` 36 on 1.21.1; `Inventory.add(ItemStack)` fills the main 36 slots only, leaves the rest in the stack, and splits counts over a stack's size.
+- `Codec#lenientOptionalFieldOf` reads a field that fails to decode (an item that left the game) as empty; `WheelPins` uses it so one lost pin costs only itself.
+- The wheel's pull goes through `UplinkSupply.take` (one root transaction, full access via `UplinkReach.network`, the dimension bridge's surcharge); `RequestWheelGameTests` pin the counts.
