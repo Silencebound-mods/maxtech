@@ -6,6 +6,7 @@ import org.objectweb.asm.ClassWriter
 import org.objectweb.asm.Handle
 import org.objectweb.asm.MethodVisitor
 import org.objectweb.asm.Opcodes.ACC_ABSTRACT
+import org.objectweb.asm.Opcodes.ACC_ANNOTATION
 import org.objectweb.asm.Opcodes.ACC_INTERFACE
 import org.objectweb.asm.Opcodes.ACC_PUBLIC
 import org.objectweb.asm.Opcodes.ACC_STATIC
@@ -118,5 +119,124 @@ class InternalApiScannerTest {
             }
         })
         assertEquals(listOf(InternalApiScanner.Use("mod.Ref", "api.Hub#install")), scanner.uses())
+    }
+
+    private fun ClassWriter.method(name: String, descriptor: String, signature: String? = null,
+                                   exceptions: Array<String>? = null, annotation: String? = null,
+                                   parameterAnnotation: String? = null) {
+        val method = visitMethod(ACC_PUBLIC, name, descriptor, signature, exceptions)
+        if (annotation != null) method.visitAnnotation(annotation, false).visitEnd()
+        if (parameterAnnotation != null) method.visitParameterAnnotation(0, parameterAnnotation, false).visitEnd()
+        method.visitCode()
+        method.visitInsn(RETURN)
+        method.visitMaxs(0, 0)
+        method.visitEnd()
+    }
+
+    private val factory = "api/Hub\$Factory"
+    private val factoryType = "Lapi/Hub\$Factory;"
+
+    private fun assertFactoryUse(user: String, bytes: ByteArray) {
+        val scanner = scanner()
+        scanner.addUser(bytes)
+        assertEquals(listOf(InternalApiScanner.Use(user, "api.Hub\$Factory")), scanner.uses())
+    }
+
+    @Test
+    fun fieldTypesAreFound() {
+        assertFactoryUse("mod.F", type("mod/F") {
+            visitField(ACC_PUBLIC, "f", factoryType, null, null).visitEnd()
+        })
+    }
+
+    @Test
+    fun parameterTypesAreFound() {
+        assertFactoryUse("mod.P", type("mod/P") { method("m", "($factoryType)V") })
+    }
+
+    @Test
+    fun returnTypesAreFound() {
+        assertFactoryUse("mod.R", type("mod/R") { method("m", "()$factoryType") })
+    }
+
+    @Test
+    fun arrayTypesAreFound() {
+        assertFactoryUse("mod.A", type("mod/A") { method("m", "([$factoryType)V") })
+    }
+
+    @Test
+    fun thrownTypesAreFound() {
+        assertFactoryUse("mod.T", type("mod/T") { method("m", "()V", exceptions = arrayOf(factory)) })
+    }
+
+    @Test
+    fun genericFieldArgumentsAreFound() {
+        assertFactoryUse("mod.G", type("mod/G") {
+            visitField(ACC_PUBLIC, "f", "Ljava/util/List;", "Ljava/util/List<$factoryType>;", null).visitEnd()
+        })
+    }
+
+    @Test
+    fun genericMethodBoundsAreFound() {
+        assertFactoryUse("mod.B", type("mod/B") {
+            method("m", "()V", signature = "<T::$factoryType>()V")
+        })
+    }
+
+    @Test
+    fun genericSuperclassArgumentsAreFound() {
+        val writer = ClassWriter(ClassWriter.COMPUTE_MAXS)
+        writer.visit(V21, ACC_PUBLIC, "mod/S", "Ljava/lang/Object;Ljava/lang/Comparable<$factoryType>;",
+            "java/lang/Object", arrayOf("java/lang/Comparable"))
+        writer.visitEnd()
+        assertFactoryUse("mod.S", writer.toByteArray())
+    }
+
+    @Test
+    fun classAnnotationsAreFound() {
+        val scanner = scanner()
+        scanner.addApi(type("api/Marker", access = ACC_PUBLIC or ACC_INTERFACE or ACC_ABSTRACT or ACC_ANNOTATION,
+            internalType = true))
+        scanner.addUser(type("mod/C") { visitAnnotation("Lapi/Marker;", false).visitEnd() })
+        assertEquals(listOf(InternalApiScanner.Use("mod.C", "api.Marker")), scanner.uses())
+    }
+
+    @Test
+    fun memberAnnotationsAreFound() {
+        val scanner = scanner()
+        scanner.addApi(type("api/Marker", access = ACC_PUBLIC or ACC_INTERFACE or ACC_ABSTRACT or ACC_ANNOTATION,
+            internalType = true))
+        scanner.addUser(type("mod/M") {
+            method("a", "()V", annotation = "Lapi/Marker;")
+            method("b", "(I)V", parameterAnnotation = "Lapi/Marker;")
+            visitField(ACC_PUBLIC, "f", "I", null, null).apply { visitAnnotation("Lapi/Marker;", false).visitEnd() }
+        })
+        assertEquals(listOf(InternalApiScanner.Use("mod.M", "api.Marker")), scanner.uses())
+    }
+
+    @Test
+    fun annotationClassValuesAreFound() {
+        val scanner = scanner()
+        scanner.addUser(type("mod/V") {
+            visitAnnotation("Ljava/lang/Deprecated;", false).apply {
+                visit("x", Type.getType(factoryType))
+                visitEnd()
+            }
+        })
+        assertEquals(listOf(InternalApiScanner.Use("mod.V", "api.Hub\$Factory")), scanner.uses())
+    }
+
+    @Test
+    fun overridesOfInternalMethodsAreFound() {
+        val scanner = scanner()
+        scanner.addUser(type("mod/Over", superName = "api/Child") { method("reset", "()V") })
+        assertEquals(listOf(InternalApiScanner.Use("mod.Over", "api.Base#reset")), scanner.uses())
+    }
+
+    @Test
+    fun overridesOfPublicMethodsPass() {
+        val scanner = scanner()
+        scanner.addUser(type("mod/Fine", superName = "api/Child") { method("other", "()V") })
+        assertEquals(emptyList<InternalApiScanner.Use>(), scanner.uses())
     }
 }
