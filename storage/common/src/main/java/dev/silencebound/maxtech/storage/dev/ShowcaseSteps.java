@@ -377,8 +377,11 @@ public final class ShowcaseSteps {
     }
 
     private static List<Step> cpus() {
-        return List.of(online(), manual("Open each " + icon(CpuContent.CORE_1.get()) + " CPU core",
-                "tier, parts and the running job; the second has a cache"));
+        return List.of(online(),
+                manual("Open each " + icon(CpuContent.CORE_1.get()) + " CPU core",
+                        "tier, parts and the running job; the second has a cache"),
+                manual("Look at the co-processors on top",
+                        "basic, advanced and elite add 1, 4 and 16 lanes past the tier's cap"));
     }
 
     private static List<Step> crafting() {

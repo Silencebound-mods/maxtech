@@ -30,6 +30,7 @@ import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
+import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
 import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -41,6 +42,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Containers;
 import net.minecraft.world.level.block.state.BlockState;
@@ -63,7 +65,7 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
     private static final String RETURNING = "returning";
 
     private final CpuTier tier;
-    private CpuCluster.Scan cluster = new CpuCluster.Scan(0, 0, 0, false);
+    private CpuCluster.Scan cluster = CpuCluster.Scan.EMPTY;
     private boolean conflict;
     private @Nullable UUID job;
     private final JobDriver driver = new JobDriver();
@@ -128,7 +130,39 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
             return CpuStats.NONE;
         }
         return CpuStats.of(CpuStats.Caps.of(tier), CpuStats.Parts.fromConfig(), count(CpuPart.STORAGE),
-                count(CpuPart.LANE), count(CpuPart.CACHE));
+                count(CpuPart.LANE), count(CpuPart.CACHE), coLanes(CpuStats.CoProcessors.fromConfig()));
+    }
+
+    /**
+     * Whether parts of {@code part} count here: always, but for a co-processor tier whose research the core's owner
+     * team lacks (an unowned core counts all, as for other research checks). Server thread.
+     */
+    public boolean counts(CpuPart part) {
+        ResourceLocation unlock = part.unlock();
+        return unlock == null || !(level instanceof ServerLevel server)
+                || ResearchUnlocks.isUnlocked(server, ownerRecord(), unlock);
+    }
+
+    /** Parts of {@code part} in {@code scan} that count ({@link #counts}). Server thread. */
+    public int counted(CpuCluster.Scan scan, CpuPart part) {
+        int count = scan.count(part);
+        return count > 0 && counts(part) ? count : 0;
+    }
+
+    /** The lanes the counted co-processors of {@code scan} add, up to the co-processor cap. Server thread. */
+    public int coLanes(CpuCluster.Scan scan, CpuStats.CoProcessors config) {
+        return config.lanes(counted(scan, CpuPart.CO_PROCESSOR_BASIC), counted(scan, CpuPart.CO_PROCESSOR_ADVANCED),
+                counted(scan, CpuPart.CO_PROCESSOR_ELITE));
+    }
+
+    /** The lanes the counted co-processors add as of the last fill. Server thread. */
+    public int coLanes(CpuStats.CoProcessors config) {
+        return coLanes(cluster, config);
+    }
+
+    /** The cluster as of the last fill. */
+    public CpuCluster.Scan cluster() {
+        return cluster;
     }
 
     @Override
@@ -444,8 +478,7 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
     public void addDetails(BlockInfoRequest request, BlockInfoSink sink) {
         if (!conflict) {
             CpuStats stats = stats();
-            sink.line(Component.translatable(CpuContent.INFO_STATS, InfoFormat.number(stats.steps()),
-                    InfoFormat.number(stats.lanes()), InfoFormat.number(stats.batch())));
+            sink.line(CpuContent.statsLine(stats));
             // What the cluster lacks or wastes (M7C item 22); the heading and the conflict are shown already.
             List<ClusterNeeds.Need> needs = new ArrayList<>();
             ClusterPreview.cpuNeeds(this, needs);

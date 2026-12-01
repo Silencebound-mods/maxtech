@@ -1058,7 +1058,10 @@ public final class Showcase {
         return controller;
     }
 
-    /** CPU clusters of tiers 1 to 3, each core with its storage behind it and a lane beside it. */
+    /**
+     * CPU clusters of tiers 1 to 3, each core with its storage behind it, a lane beside it and a co-processor of the
+     * same rank (basic, advanced, elite) on the storage.
+     */
     private static BlockPos cpus(Pad pad) {
         BlockPos controller = pad.hub(10);
         for (int i = 0; i < 3; i++) {
@@ -1068,7 +1071,13 @@ public final class Showcase {
                     null);
             pad.place(x, 0, DEVICES - 1, CpuContent.STORAGE.get(), null);
             pad.place(x + 1, 0, DEVICES, CpuContent.LANE.get(), null);
-            pad.label(x, 2, "CPU tier " + (i + 1), i == 1 ? "storage, lane and cache" : "storage and a lane");
+            pad.place(x, 1, DEVICES - 1,
+                    i == 0
+                            ? CpuContent.CO_PROCESSOR_BASIC.get()
+                            : i == 1 ? CpuContent.CO_PROCESSOR_ADVANCED.get() : CpuContent.CO_PROCESSOR_ELITE.get(),
+                    null);
+            pad.label(x, 2, "CPU tier " + (i + 1),
+                    i == 1 ? "storage, lane, cache, co-processor" : "storage, lane, co-processor");
         }
         pad.place(6, 0, DEVICES - 2, CpuContent.CACHE.get(), null);
         return controller;
