@@ -24,8 +24,8 @@ public final class DisplayControls {
                                 DisplaySourceKind.ATTACHED_STATUS), LISTS("lists", DisplaySourceKind.TEXT,
                                         DisplaySourceKind.TASK_BOARD, DisplaySourceKind.ALARMS,
                                         DisplaySourceKind.CRAFTING_STATUS, DisplaySourceKind.CRAFTING_BLOCKERS,
-                                        DisplaySourceKind.CRAFTING_STEPS, DisplaySourceKind.MATERIAL_LIST,
-                                        DisplaySourceKind.LOGIC_NOTICES);
+                                        DisplaySourceKind.CRAFTING_STEPS, DisplaySourceKind.CRAFTING_CPUS,
+                                        DisplaySourceKind.MATERIAL_LIST, DisplaySourceKind.LOGIC_NOTICES);
 
         private final String name;
         private final ImmutableList<DisplaySourceKind> sources;
@@ -60,7 +60,9 @@ public final class DisplayControls {
             List<DisplayMode> modes = new ArrayList<>();
             for (DisplayMode mode : DisplayMode.values()) {
                 // The plain value is every source's default style, except the top items, which always draw a list.
-                if (mode == DisplayMode.VALUE ? !source.listsTop() : mode.drawnFor(source)) {
+                if (mode == DisplayMode.VALUE
+                        ? !source.listsTop() && source != DisplaySourceKind.CRAFTING_CPUS
+                        : mode.drawnFor(source)) {
                     modes.add(mode);
                 }
             }

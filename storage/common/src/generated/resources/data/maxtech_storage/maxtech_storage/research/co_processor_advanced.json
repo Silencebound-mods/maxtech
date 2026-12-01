@@ -1,0 +1,29 @@
+{
+  "any_of": [
+    {
+      "type": "task",
+      "count": 2048,
+      "task": "machine_runs"
+    },
+    {
+      "type": "puzzle",
+      "difficulty": 2,
+      "puzzle": "maxtech_storage:byte_packing"
+    },
+    {
+      "type": "points",
+      "cost": 1000
+    }
+  ],
+  "branch": "crafting",
+  "icon": "maxtech_storage:crafting_cpu_co_processor_advanced",
+  "order": 6,
+  "requires": [
+    "maxtech_storage:autocrafting",
+    "maxtech_storage:elite_processors"
+  ],
+  "tier": 4,
+  "unlocks": [
+    "maxtech_storage:co_processor_advanced"
+  ]
+}

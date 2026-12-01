@@ -112,6 +112,8 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class DisplayGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    /** One panel per source in a row, two blocks apart: more sources than the usual structure is wide. */
+    private static final ResourceLocation WIDE_STRUCTURE = MaxtechStorage.id("empty_100x2x101");
     private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     /** Marks the history test's screens. */
     private static final int HISTORY_ACCENT = 4;
@@ -171,7 +173,8 @@ public final class DisplayGameTests {
             event.registerTest(MaxtechStorage.id(name),
                     new FunctionGameTestInstance(
                             ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
-                            new TestData<>(environment, STRUCTURE, 400, 0, true)));
+                            new TestData<>(environment,
+                                    name.equals("display_sources_values") ? WIDE_STRUCTURE : STRUCTURE, 400, 0, true)));
         }
     }
 

@@ -49,7 +49,7 @@ public record CpuStatus(int containerId, int tier, CpuStats stats, boolean confl
 
     private static final StreamCodec<ByteBuf, CpuStats> STATS_CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT,
             CpuStats::steps, ByteBufCodecs.VAR_INT, CpuStats::lanes, ByteBufCodecs.VAR_INT, CpuStats::batch,
-            ByteBufCodecs.VAR_LONG, CpuStats::muPerLane, CpuStats::new);
+            ByteBufCodecs.VAR_LONG, CpuStats::muPerLane, ByteBufCodecs.VAR_INT, CpuStats::coLanes, CpuStats::new);
     private static final StreamCodec<ByteBuf, List<Flight>> FLIGHTS_CODEC = Flight.CODEC
             .apply(ByteBufCodecs.list(MAX_FLIGHTS));
 

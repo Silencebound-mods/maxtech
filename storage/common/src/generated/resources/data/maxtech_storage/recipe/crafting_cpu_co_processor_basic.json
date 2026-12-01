@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "L": {
+      "tag": "maxtech_storage:advanced_logic_processor"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "S": {
+      "tag": "maxtech_storage:advanced_signal_processor"
+    },
+    "T": {
+      "tag": "c:ingots/tantalum"
+    }
+  },
+  "pattern": [
+    "PLP",
+    "STS",
+    "PLP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:crafting_cpu_co_processor_basic"
+  }
+}
