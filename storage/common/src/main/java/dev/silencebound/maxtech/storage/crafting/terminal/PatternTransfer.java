@@ -17,12 +17,15 @@ import net.minecraft.resources.ResourceLocation;
  * processing pattern. Lists are capped at decode and amounts and chances clamped by the draft, since a client sends it.
  *
  * @param inputs
- *            the recipe's inputs, in order, at most {@link #MAX_ENTRIES}
+ *            the recipe's inputs, in order, at most {@link #MAX_INPUTS}
  * @param outputs
  *            its outputs, the main one first, at most {@link #MAX_ENTRIES}
  */
 public record PatternTransfer(int containerId, Optional<ResourceLocation> recipeType, Optional<ResourceLocation> recipe,
         List<Entry> inputs, List<Entry> outputs) implements CustomPacketPayload {
+    /** Most inputs: as many as any pattern holds; the server keeps up to its configured cap. */
+    public static final int MAX_INPUTS = PatternCodecs.MAX_INPUTS;
+    /** Most outputs a recipe viewer sends; the draft keeps the first three. */
     public static final int MAX_ENTRIES = 16;
     public static final Type<PatternTransfer> TYPE = new Type<>(MaxtechStorage.id("pattern_transfer"));
 
@@ -42,7 +45,7 @@ public record PatternTransfer(int containerId, Optional<ResourceLocation> recipe
     public static final StreamCodec<RegistryFriendlyByteBuf, PatternTransfer> CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, PatternTransfer::containerId, ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC),
             PatternTransfer::recipeType, ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC), PatternTransfer::recipe,
-            Entry.CODEC.apply(ByteBufCodecs.list(MAX_ENTRIES)), PatternTransfer::inputs,
+            Entry.CODEC.apply(ByteBufCodecs.list(MAX_INPUTS)), PatternTransfer::inputs,
             Entry.CODEC.apply(ByteBufCodecs.list(MAX_ENTRIES)), PatternTransfer::outputs, PatternTransfer::new);
 
     public PatternTransfer {

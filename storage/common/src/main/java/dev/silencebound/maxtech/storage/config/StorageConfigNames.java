@@ -400,6 +400,7 @@ public final class StorageConfigNames {
         names.put("crafting.assemblerEnergyPerCraft", "Assembler MU per craft");
         names.put("crafting.crafterEnergyPerCraft", "Crafter MU per craft");
         names.put("crafting.generatorTimeoutTicks", "Generator timeout (ticks)");
+        names.put("crafting.patternMaxInputs", "Most pattern inputs");
         names.put("crafting.tablet", "Crafting tablet");
         names.put("crafting.tablet.energyCapacity", "Battery (MU)");
         names.put("crafting.tablet.maxInput", "Charge per transfer (MU)");

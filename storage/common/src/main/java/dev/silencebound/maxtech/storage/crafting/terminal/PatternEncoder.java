@@ -59,7 +59,9 @@ public final class PatternEncoder {
 
     /** Why encoding did nothing; the screen shows it. */
     public enum Result {
-        ENCODED, EMPTY, NO_RECIPE, NO_BLANK;
+        ENCODED, EMPTY, NO_RECIPE, NO_BLANK,
+        /** More processing inputs than {@code crafting.patternMaxInputs}; also set when a recipe viewer's was cut. */
+        TOO_MANY_INPUTS;
 
         /** A small number for sending. */
         public int id() {
@@ -68,6 +70,7 @@ public final class PatternEncoder {
                 case EMPTY -> 1;
                 case NO_RECIPE -> 2;
                 case NO_BLANK -> 3;
+                case TOO_MANY_INPUTS -> 4;
             };
         }
 
@@ -108,9 +111,9 @@ public final class PatternEncoder {
     }
 
     /**
-     * A left click on slot {@code slot} (inputs 0 to 8, outputs 9 to 11) with {@code carried}: sets the slot to the
-     * carried item with its count, or clears it when the hand is empty. With {@code fluid}, a carried filled bucket or
-     * other container (a chemical tank) sets a bucket of what it holds instead.
+     * A left click on slot {@code slot} (inputs from 0, outputs from {@link PatternDraft#INPUTS}) with {@code carried}:
+     * sets the slot to the carried item with its count, or clears it when the hand is empty. With {@code fluid}, a
+     * carried filled bucket or other container (a chemical tank) sets a bucket of what it holds instead.
      */
     public void set(int slot, ItemStack carried, boolean fluid) {
         KindKey<?> key = carried.isEmpty() ? null : keyOf(carried, fluid);
@@ -152,7 +155,7 @@ public final class PatternEncoder {
             return;
         }
         if (slot < PatternDraft.INPUTS) {
-            draft.inputs().get(slot).ifPresent(input -> {
+            draft.input(slot).ifPresent(input -> {
                 long amount = input.amount() + step(input.key(), input.amount(), up);
                 setDraft(draft.withInput(slot, amount < 1 ? null : input.withAmount(amount)));
             });
@@ -173,7 +176,7 @@ public final class PatternEncoder {
 
     /** Cycles input {@code slot}'s face: the provider's face, then down, up, north, south, west, east. */
     public void cycleFace(int slot) {
-        draft.inputs().get(slot).ifPresent(input -> {
+        draft.input(slot).ifPresent(input -> {
             Optional<Direction> face = input.face();
             int next = face.isEmpty() ? 0 : face.get().get3DDataValue() + 1;
             setDraft(draft.withInput(slot,
@@ -184,13 +187,12 @@ public final class PatternEncoder {
     }
 
     public void toggleReturned(int slot) {
-        draft.inputs().get(slot)
-                .ifPresent(input -> setDraft(draft.withInput(slot, input.withReturned(!input.returned()))));
+        draft.input(slot).ifPresent(input -> setDraft(draft.withInput(slot, input.withReturned(!input.returned()))));
     }
 
     /** Locks a tag input to its shown key, or unlocks it; inputs without a tag are always exact. */
     public void toggleExact(int slot) {
-        draft.inputs().get(slot).ifPresent(input -> {
+        draft.input(slot).ifPresent(input -> {
             if (input.tag().isPresent()) {
                 setDraft(draft.withInput(slot, input.withExact(!input.exact())));
             }
@@ -251,8 +253,8 @@ public final class PatternEncoder {
     public void toggleSubstitutions() {
         boolean lock = draft.substitutions();
         PatternDraft next = draft;
-        for (int slot = 0; slot < PatternDraft.INPUTS; slot++) {
-            Optional<PatternDraft.Input> input = next.inputs().get(slot);
+        for (int slot = 0; slot < draft.inputs().size(); slot++) {
+            Optional<PatternDraft.Input> input = next.input(slot);
             if (input.isPresent() && input.get().tag().isPresent()) {
                 next = next.withInput(slot, input.get().withExact(lock));
             }
@@ -312,9 +314,9 @@ public final class PatternEncoder {
     /**
      * Encodes the draft onto one blank pattern from {@code player}'s inventory and gives the encoded pattern to the
      * player (dropped if the inventory is full). A crafting, stonecutting or smithing draft gets its output from the
-     * recipe its inputs match.
+     * recipe its inputs match. A processing draft with more than {@code cap} inputs is refused.
      */
-    public Result encode(ServerPlayer player) {
+    public Result encode(ServerPlayer player, int cap) {
         PatternDraft current = switch (draft.mode()) {
             case CRAFTING -> withCraftingOutput(player.serverLevel(), draft);
             case STONECUTTING -> withStonecuttingOutput(player.serverLevel(), draft, 0);
@@ -327,6 +329,9 @@ public final class PatternEncoder {
         Optional<CraftingPattern> pattern = current.toPattern();
         if (pattern.isEmpty()) {
             return Result.EMPTY;
+        }
+        if (current.mode() == PatternDraft.Mode.PROCESSING && pattern.get().inputs().size() > cap) {
+            return Result.TOO_MANY_INPUTS;
         }
         Inventory inventory = player.getInventory();
         int blank = -1;
@@ -349,8 +354,9 @@ public final class PatternEncoder {
 
     /** The crafting draft with output 1 set from the recipe its grid matches, or null when none does. */
     static @Nullable PatternDraft withCraftingOutput(ServerLevel level, PatternDraft draft) {
-        List<ItemStack> grid = new ArrayList<>(PatternDraft.INPUTS);
-        for (Optional<PatternDraft.Input> slot : draft.inputs()) {
+        List<ItemStack> grid = new ArrayList<>(PatternDraft.GRID);
+        for (int i = 0; i < PatternDraft.GRID; i++) {
+            Optional<PatternDraft.Input> slot = draft.input(i);
             grid.add(slot.isPresent() && slot.get().key().key() instanceof ItemKey item
                     ? item.toStack(1)
                     : ItemStack.EMPTY);
@@ -410,7 +416,7 @@ public final class PatternEncoder {
     static @Nullable PatternDraft withSmithingOutput(ServerLevel level, PatternDraft draft) {
         ItemStack[] slots = new ItemStack[3];
         for (int i = 0; i < slots.length; i++) {
-            Optional<PatternDraft.Input> slot = draft.inputs().get(i);
+            Optional<PatternDraft.Input> slot = draft.input(i);
             if (slot.isPresent() && !(slot.get().key().key() instanceof ItemKey)) {
                 return null;
             }
@@ -459,7 +465,7 @@ public final class PatternEncoder {
      */
     public void receiveCrafting(ServerLevel level, List<List<ItemStack>> cells) {
         PatternDraft next = PatternDraft.EMPTY;
-        for (int i = 0; i < PatternDraft.INPUTS && i < cells.size(); i++) {
+        for (int i = 0; i < PatternDraft.GRID && i < cells.size(); i++) {
             List<ItemStack> candidates = cells.get(i);
             if (!candidates.isEmpty() && !candidates.getFirst().isEmpty()) {
                 ItemStack shown = candidates.getFirst();
@@ -473,25 +479,25 @@ public final class PatternEncoder {
     }
 
     /**
-     * A recipe viewer's recipe of any other type, as a processing draft: inputs and outputs in order, as many as fit,
-     * and the recipe type and id it came from. A stonecutter or smithing-table recipe becomes a stonecutting or
-     * smithing draft instead ({@link #receiveTable}).
+     * A recipe viewer's recipe of any other type, as a processing draft: inputs and outputs in order, at most
+     * {@code cap} inputs, and the recipe type and id it came from. A stonecutter or smithing-table recipe becomes a
+     * stonecutting or smithing draft instead ({@link #receiveTable}). False when inputs beyond the cap were left out.
      */
-    public void receiveProcessing(ServerLevel level, PatternTransfer transfer) {
+    public boolean receiveProcessing(ServerLevel level, PatternTransfer transfer, int cap) {
         if (transfer.recipeType().isPresent()) {
             ResourceLocation type = transfer.recipeType().get();
             if (type.equals(PatternTable.STONECUTTING.recipeType())) {
                 receiveTable(level, transfer, PatternDraft.Mode.STONECUTTING);
-                return;
+                return true;
             }
             if (type.equals(PatternTable.SMITHING.recipeType())) {
                 receiveTable(level, transfer, PatternDraft.Mode.SMITHING);
-                return;
+                return true;
             }
         }
         List<Optional<PatternDraft.Input>> inputs = new ArrayList<>();
         for (PatternTransfer.Entry entry : transfer.inputs()) {
-            if (inputs.size() < PatternDraft.INPUTS) {
+            if (inputs.size() < Math.min(cap, PatternDraft.INPUTS)) {
                 inputs.add(Optional.of(new PatternDraft.Input(entry.key(), entry.amount(), tagIngredient(entry), false,
                         Optional.empty(), false)));
             }
@@ -504,6 +510,7 @@ public final class PatternEncoder {
         }
         setDraft(new PatternDraft(PatternDraft.Mode.PROCESSING, inputs, outputs, transfer.recipeType(),
                 transfer.recipe()));
+        return inputs.size() == transfer.inputs().size();
     }
 
     /**

@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.crafting.terminal;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.terminal.TerminalAction;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
@@ -20,16 +21,19 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The pattern terminal's panel in a {@link TerminalMenu} (B09 item 30): the draft's nine inputs and three outputs,
- * drawn by the screen from the synced draft, below the terminal's item grid. The draft has no slots; every edit is a
- * terminal button of kind {@link TerminalAction.Kind#PATTERN} whose key id packs an {@link Action} and a slot
- * ({@code action * 16 + slot}; inputs 0 to 8, outputs 9 to 11), read with the server's own copy of the carried stack. A
- * click on the item grid or a recipe viewer's drag sets a slot to a key without any item ({@link Ghost}); recipe
- * viewers fill the whole draft through Lib's crafting transfer or {@link PatternTransfer}. Every edit checks the craft
- * access level; taking and storing through the item grid follow the terminal's own rules.
+ * The pattern terminal's panel in a {@link TerminalMenu} (B09 item 30): the draft's inputs (up to
+ * {@code crafting.patternMaxInputs} for processing) and three outputs, drawn by the screen from the synced draft, below
+ * the terminal's item grid. The draft has no slots; every edit is a terminal button of kind
+ * {@link TerminalAction.Kind#PATTERN} whose key id packs an {@link Action} and a slot ({@code action * SLOT_CODES +
+ * slot}; inputs from 0, outputs from {@link PatternDraft#INPUTS}), read with the server's own copy of the carried
+ * stack. A click on the item grid or a recipe viewer's drag sets a slot to a key without any item ({@link Ghost});
+ * recipe viewers fill the whole draft through Lib's crafting transfer or {@link PatternTransfer}. Every edit checks the
+ * craft access level; taking and storing through the item grid follow the terminal's own rules.
  */
 public final class PatternPanel {
     public static final int SLOTS = PatternDraft.INPUTS + PatternDraft.OUTPUTS;
+    /** Slot numbers per action in a button's key id: above {@link #SLOTS}. */
+    static final int SLOT_CODES = 512;
 
     /** What a pattern button does. */
     public enum Action {
@@ -78,7 +82,7 @@ public final class PatternPanel {
 
         /** This action on {@code slot}, as the key id of a {@link TerminalAction.Kind#PATTERN} button. */
         public int code(int slot) {
-            return id * 16 + slot;
+            return id * SLOT_CODES + slot;
         }
 
         /** The terminal button id of this action on {@code slot}. */
@@ -101,6 +105,9 @@ public final class PatternPanel {
     private PatternDraft draft = PatternDraft.EMPTY;
     private PatternEncoder.@Nullable Result result;
     private int sentVersion = -1;
+    private int sentCap = -1;
+    /** The input cap the server sent; the client's view of {@code crafting.patternMaxInputs}. */
+    private int inputCap = PatternDraft.GRID;
     private long lastTransfer = Long.MIN_VALUE;
     private PatternEncoder.@Nullable Result sentResult;
 
@@ -129,6 +136,26 @@ public final class PatternPanel {
         return result;
     }
 
+    /** The most inputs a processing pattern may get here: the config's cap, on the client as the server sent it. */
+    public int inputCap() {
+        return terminal != null ? cap() : inputCap;
+    }
+
+    private static int cap() {
+        return StorageServerConfig.CRAFTING_PATTERN_MAX_INPUTS.getAsInt();
+    }
+
+    /**
+     * Whether draft slot {@code slot} may be edited: an output, or an input below the cap; inputs above a lowered cap
+     * that a loaded pattern filled stay editable, so they can be cleared.
+     */
+    private boolean editable(int slot) {
+        if (slot < 0 || slot >= SLOTS) {
+            return false;
+        }
+        return slot >= PatternDraft.INPUTS || slot < Math.max(cap(), draft().inputs().size());
+    }
+
     /** Whether {@code player} may keep the panel open: the craft access level; always on the client. */
     public boolean usable(Player player) {
         PatternTerminal current = terminal;
@@ -141,9 +168,9 @@ public final class PatternPanel {
      */
     public boolean click(ServerPlayer player, int code, ItemStack carried) {
         PatternTerminal current = terminal;
-        Action kind = Action.byId(code / 16);
-        int slot = code % 16;
-        if (current == null || !current.canUse(player) || code < 0 || kind == null || slot >= SLOTS) {
+        Action kind = Action.byId(code / SLOT_CODES);
+        int slot = code % SLOT_CODES;
+        if (current == null || !current.canUse(player) || code < 0 || kind == null || !editable(slot)) {
             return false;
         }
         PatternEncoder encoder = current.encoder();
@@ -170,7 +197,7 @@ public final class PatternPanel {
                 }
             }
             case MODE -> encoder.toggleMode();
-            case ENCODE -> result = encoder.encode(player);
+            case ENCODE -> result = encoder.encode(player, cap());
             case CLEAR -> encoder.clear();
             case LOAD -> encoder.load(level, carried);
             case SUBSTITUTE -> encoder.toggleSubstitutions();
@@ -192,7 +219,7 @@ public final class PatternPanel {
      */
     public boolean ghost(ServerPlayer player, int slot, KindKey<?> key) {
         PatternTerminal current = terminal;
-        if (current == null || !current.canUse(player) || slot < 0 || slot >= SLOTS || !StorageKeys.storable(key)) {
+        if (current == null || !current.canUse(player) || !editable(slot) || !StorageKeys.storable(key)) {
             return false;
         }
         current.encoder().setKey(slot, key);
@@ -220,7 +247,9 @@ public final class PatternPanel {
         // At most one transfer per tick, as Lib's crafting transfer.
         if (current != null && current.canUse(player) && now != lastTransfer) {
             lastTransfer = now;
-            current.encoder().receiveProcessing(player.serverLevel(), transfer);
+            if (!current.encoder().receiveProcessing(player.serverLevel(), transfer, cap())) {
+                result = PatternEncoder.Result.TOO_MANY_INPUTS;
+            }
         }
     }
 
@@ -231,20 +260,26 @@ public final class PatternPanel {
             return;
         }
         int version = current.encoder().version();
-        if (version != sentVersion || result != sentResult) {
+        int cap = cap();
+        if (version != sentVersion || result != sentResult || cap != sentCap) {
             sentVersion = version;
             sentResult = result;
+            sentCap = cap;
             Platform.get().network().sendToPlayer(player,
-                    new DraftSync(containerId, current.encoder().draft(), result == null ? -1 : result.id()));
+                    new DraftSync(containerId, current.encoder().draft(), result == null ? -1 : result.id(), cap));
         }
     }
 
-    /** Server to client: the draft of open menu {@code containerId} and the last encode result (-1 for none). */
-    public record DraftSync(int containerId, PatternDraft draft, int result) implements CustomPacketPayload {
+    /**
+     * Server to client: the draft of open menu {@code containerId}, the last encode result (-1 for none) and the input
+     * cap ({@code crafting.patternMaxInputs}), which sets how many input slots the screen offers.
+     */
+    public record DraftSync(int containerId, PatternDraft draft, int result,
+            int inputCap) implements CustomPacketPayload {
         public static final Type<DraftSync> TYPE = new Type<>(MaxtechStorage.id("pattern_draft"));
         public static final StreamCodec<RegistryFriendlyByteBuf, DraftSync> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, DraftSync::containerId, PatternDraft.STREAM_CODEC, DraftSync::draft,
-                ByteBufCodecs.VAR_INT, DraftSync::result, DraftSync::new);
+                ByteBufCodecs.VAR_INT, DraftSync::result, ByteBufCodecs.VAR_INT, DraftSync::inputCap, DraftSync::new);
 
         @Override
         public Type<DraftSync> type() {
@@ -272,6 +307,7 @@ public final class PatternPanel {
     void apply(DraftSync sync) {
         draft = sync.draft();
         result = PatternEncoder.Result.byId(sync.result());
+        inputCap = Math.clamp(sync.inputCap(), 1, PatternDraft.INPUTS);
     }
 
     /** The open pattern terminal menu {@code containerId} of {@code player}, still valid; null for any other. */

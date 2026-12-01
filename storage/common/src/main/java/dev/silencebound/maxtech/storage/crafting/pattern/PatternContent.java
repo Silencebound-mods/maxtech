@@ -39,6 +39,7 @@ public final class PatternContent {
     public static final String SMITHING_KEY = key("smithing");
     public static final String MAKES_KEY = key("makes");
     public static final String TAKES_KEY = key("takes");
+    public static final String MORE_INPUTS_KEY = key("more_inputs");
     public static final String CHANCE_KEY = key("chance");
     public static final String BYPRODUCT_KEY = key("byproduct");
     public static final String FACE_KEY = key("face");
@@ -55,6 +56,7 @@ public final class PatternContent {
         ModContent.CONTENT.translation(SMITHING_KEY, "Smithing pattern");
         ModContent.CONTENT.translation(MAKES_KEY, "Makes:");
         ModContent.CONTENT.translation(TAKES_KEY, "Takes:");
+        ModContent.CONTENT.translation(MORE_INPUTS_KEY, "  ... and %s more");
         ModContent.CONTENT.translation(CHANCE_KEY, " (%s%% chance)");
         ModContent.CONTENT.translation(BYPRODUCT_KEY, " (byproduct)");
         ModContent.CONTENT.translation(FACE_KEY, " into %s");

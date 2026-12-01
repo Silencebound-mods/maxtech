@@ -19,6 +19,7 @@ import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.controller.module.SecuritySettings;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternContent;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
+import dev.silencebound.maxtech.storage.crafting.terminal.PatternDraft;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternEncoder;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternTransfer;
 import dev.silencebound.maxtech.storage.iface.InterfaceContent;
@@ -160,7 +161,8 @@ public final class MachineExportGameTests {
         });
         encoder.receiveProcessing(level,
                 new PatternTransfer(0, Optional.ofNullable(BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType())),
-                        Optional.of(holder.id()), inputs, outputs));
+                        Optional.of(holder.id()), inputs, outputs),
+                PatternDraft.INPUTS);
         return encoder.draft().toPattern().orElseThrow();
     }
 

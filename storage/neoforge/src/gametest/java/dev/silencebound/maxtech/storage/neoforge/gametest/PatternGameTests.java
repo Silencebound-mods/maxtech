@@ -266,7 +266,7 @@ public final class PatternGameTests {
         click(menu, player, Action.ENCODE, 0);
         helper.assertTrue(panel(menu).result() == PatternEncoder.Result.EMPTY, "an empty grid");
         helper.assertTrue(
-                !menu.clickMenuButton(player, new TerminalAction(TerminalAction.Kind.PATTERN, 31 * 16).buttonId()),
+                !menu.clickMenuButton(player, new TerminalAction(TerminalAction.Kind.PATTERN, 31 * 512).buttonId()),
                 "an unknown action");
         helper.assertTrue(
                 !menu.clickMenuButton(player,

@@ -90,6 +90,7 @@ public final class PatternTerminalContent {
     public static final String SELECT_HINT_KEY = key("select_hint");
     public static final String SELECTED_KEY = key("selected");
     public static final String INPUT_HINT_KEY = key("input_hint");
+    public static final String INPUT_SLOT_KEY = key("input_slot");
     public static final String FACE_KEY = key("face");
     public static final String FACE_PROVIDER_KEY = key("face.provider");
     public static final String RETURNED_KEY = key("returned");
@@ -134,6 +135,7 @@ public final class PatternTerminalContent {
         ModContent.CONTENT.translation(SELECT_HINT_KEY,
                 "Empty-handed click: select, then click a stored item or drag one here to set it. Again: clear");
         ModContent.CONTENT.translation(SELECTED_KEY, "Selected: a click on a stored item sets this slot");
+        ModContent.CONTENT.translation(INPUT_SLOT_KEY, "Input %s of %s");
         ModContent.CONTENT.translation(INPUT_HINT_KEY,
                 "Shift-click: what a bucket or tank holds. Middle-click: tag lock");
         ModContent.CONTENT.translation(FACE_KEY, "Goes into: %s");
@@ -164,6 +166,7 @@ public final class PatternTerminalContent {
                 case EMPTY -> "Needs at least one input and one output";
                 case NO_RECIPE -> "No recipe matches the grid";
                 case NO_BLANK -> "No blank pattern in your inventory";
+                case TOO_MANY_INPUTS -> "Too many inputs: a pattern takes at most %s";
             });
         }
     }

@@ -9,9 +9,10 @@ package dev.silencebound.maxtech.storage.terminal;
  * Slot positions are an item's top left, one pixel inside its 18 x 18 cell.
  *
  * <p>
- * The pattern panel, left to right: the four mode tabs two by two with Substitutions and Advanced under them, the nine
- * inputs, the clear button over the encode arrow with x2 and /2 under it, the three outputs, and the advanced panel's
- * face, returned and tag buttons.
+ * The pattern panel, left to right: the four mode tabs two by two with Substitutions and Advanced under them, a four by
+ * four grid of inputs (the tables use its top left three by three) with its scroll bar, the clear button over the
+ * encode arrow with x2 and /2 under it and the advanced panel's face, returned and tag buttons in the fourth row, and
+ * the three outputs.
  *
  * @param extraRows
  *            rows a taller size adds (0 in the base layout; below 0 only in a window lower than the base layout)
@@ -29,7 +30,7 @@ public record TerminalLayout(int extraRows, boolean panel) {
     public static final int CELL = 18;
     /**
      * Item grid rows the crafting or pattern panel takes. The crafting panel is an inset section with a title, so it
-     * takes four rows; the pattern panel keeps its three rows of content centred in the same space.
+     * takes four rows; the pattern panel fills the same four rows.
      */
     public static final int PANEL_ROWS = 4;
     /** The crafting section's frame: gap above it, the title's height and the frame's height. */
@@ -49,18 +50,21 @@ public record TerminalLayout(int extraRows, boolean panel) {
     public static final int BUTTON = 16;
     public static final int ARROW_WIDTH = 24;
     public static final int ARROW_HEIGHT = 6;
-    /** Pattern slots below this are inputs ({@code PatternDraft.INPUTS}). */
-    public static final int PATTERN_INPUTS = 9;
+    /** Columns and rows of the pattern panel's input grid: 16 inputs show at a time, the rest scroll. */
+    public static final int PATTERN_INPUT_COLUMNS = 4;
+    public static final int PATTERN_INPUT_ROWS = 4;
+    public static final int PATTERN_INPUTS_SHOWN = PATTERN_INPUT_COLUMNS * PATTERN_INPUT_ROWS;
     /** The x of the pattern panel's first input, right of the mode tabs. */
     public static final int PATTERN_INPUT_X = GRID_X + 2 * CELL + 1;
+    /** The input grid's scroll bar, right against its slot frames. */
+    public static final int PATTERN_SCROLL_X = PATTERN_INPUT_X - 1 + PATTERN_INPUT_COLUMNS * CELL + 1;
+    public static final int PATTERN_SCROLL_WIDTH = 5;
     /** The pattern panel's encode arrow and the x2 and /2 buttons under it. */
-    public static final int ENCODE_X = PATTERN_INPUT_X + 3 * CELL + 1;
+    public static final int ENCODE_X = PATTERN_SCROLL_X + PATTERN_SCROLL_WIDTH + 2;
     public static final int ENCODE_WIDTH = 34;
     public static final int SCALE_WIDTH = 16;
     public static final int SCALE_HEIGHT = 12;
     public static final int PATTERN_OUTPUT_X = ENCODE_X + ENCODE_WIDTH + 3;
-    /** The advanced panel's column, right of the outputs. */
-    public static final int EDIT_X = PATTERN_OUTPUT_X + CELL + 3;
 
     /** Rows {@link TerminalSize#MEDIUM} adds to the base layout, when the window has room for them. */
     public static final int MEDIUM_EXTRA_ROWS = 3;
@@ -207,9 +211,9 @@ public record TerminalLayout(int extraRows, boolean panel) {
         return SECTION_X + SECTION_WIDTH - SECTION_PAD - requestX();
     }
 
-    /** The top of the pattern panel's three rows, centred in the panel's space. */
+    /** The top of the pattern panel's four rows: an item's top in the first. */
     private int patternTop() {
-        return panelY() + 1 + (PANEL_ROWS - 3) * CELL / 2;
+        return panelY() + 1;
     }
 
     /** The x of pattern mode tab {@code tab} (crafting, processing, stonecutting, smithing), two by two. */
@@ -230,13 +234,36 @@ public record TerminalLayout(int extraRows, boolean panel) {
         return patternTop() + 2 * CELL;
     }
 
-    /** The x of pattern slot {@code slot}: inputs 0 to 8 row by row, outputs 9 to 11 down a column. */
-    public int patternX(int slot) {
-        return slot < PATTERN_INPUTS ? PATTERN_INPUT_X + slot % 3 * CELL : PATTERN_OUTPUT_X;
+    /**
+     * The x of input grid cell {@code cell} (0 to {@link #PATTERN_INPUTS_SHOWN} - 1, row by row) with {@code columns}
+     * columns: four for processing, three for the tables.
+     */
+    public int inputX(int cell, int columns) {
+        return PATTERN_INPUT_X + cell % columns * CELL;
     }
 
-    public int patternY(int slot) {
-        return patternTop() + (slot < PATTERN_INPUTS ? slot / 3 : slot - PATTERN_INPUTS) * CELL;
+    public int inputY(int cell, int columns) {
+        return patternTop() + cell / columns * CELL;
+    }
+
+    /** The x of the pattern panel's outputs, down a column. */
+    public int outputX() {
+        return PATTERN_OUTPUT_X;
+    }
+
+    /** The y of output {@code index}. */
+    public int outputY(int index) {
+        return patternTop() + index * CELL;
+    }
+
+    /** The top of the input grid's scroll bar, level with the slot frames. */
+    public int patternScrollY() {
+        return patternTop() - 1;
+    }
+
+    /** The input grid's scroll bar's height: the four rows' frames. */
+    public int patternScrollHeight() {
+        return PATTERN_INPUT_ROWS * CELL;
     }
 
     /** The x of the pattern panel's clear button, centred over the encode arrow. */
@@ -262,8 +289,13 @@ public record TerminalLayout(int extraRows, boolean panel) {
         return patternTop() + 2 + 2 * CELL;
     }
 
-    /** The y of the advanced panel's button {@code row}: 0 face, 1 returned, 2 tag. */
-    public int editY(int row) {
-        return patternTop() + row * CELL;
+    /** The x of the advanced panel's button {@code index} (0 face, 1 returned, 2 tag), in the fourth row. */
+    public int editX(int index) {
+        return ENCODE_X + index * CELL;
+    }
+
+    /** The y of the advanced panel's buttons, in the fourth row under x2 and /2. */
+    public int editY() {
+        return patternTop() + 3 * CELL;
     }
 }

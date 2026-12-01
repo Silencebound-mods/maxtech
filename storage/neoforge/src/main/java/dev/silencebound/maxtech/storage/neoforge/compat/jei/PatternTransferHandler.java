@@ -57,18 +57,17 @@ final class PatternTransferHandler implements IUniversalRecipeTransferHandler<Te
             } else if (recipe instanceof IJeiBrewingRecipe) {
                 type = Optional.of(PatternFaces.BREWING);
             }
-            Platform.get().network()
-                    .sendToServer(new PatternTransfer(container.containerId, type, id,
-                            entries(recipeSlots.getSlotViews(RecipeIngredientRole.INPUT)),
-                            entries(recipeSlots.getSlotViews(RecipeIngredientRole.OUTPUT))));
+            Platform.get().network().sendToServer(new PatternTransfer(container.containerId, type, id,
+                    entries(recipeSlots.getSlotViews(RecipeIngredientRole.INPUT), PatternTransfer.MAX_INPUTS),
+                    entries(recipeSlots.getSlotViews(RecipeIngredientRole.OUTPUT), PatternTransfer.MAX_ENTRIES)));
         }
         return null;
     }
 
-    private static List<PatternTransfer.Entry> entries(List<IRecipeSlotView> views) {
+    private static List<PatternTransfer.Entry> entries(List<IRecipeSlotView> views, int limit) {
         List<PatternTransfer.Entry> entries = new ArrayList<>();
         for (IRecipeSlotView view : views) {
-            if (entries.size() >= PatternTransfer.MAX_ENTRIES) {
+            if (entries.size() >= limit) {
                 break;
             }
             Optional<ITypedIngredient<?>> shown = view.getDisplayedIngredient();

@@ -97,10 +97,10 @@ final class ReiRecipeInputs {
     }
 
     /** Pattern entries of the first stack of each ingredient, with the item tag the whole ingredient shares if any. */
-    static List<PatternTransfer.Entry> patternEntries(List<EntryIngredient> ingredients) {
+    static List<PatternTransfer.Entry> patternEntries(List<EntryIngredient> ingredients, int limit) {
         List<PatternTransfer.Entry> entries = new ArrayList<>();
         for (EntryIngredient ingredient : ingredients) {
-            if (entries.size() >= PatternTransfer.MAX_ENTRIES) {
+            if (entries.size() >= limit) {
                 break;
             }
             if (ingredient.isEmpty()) {
