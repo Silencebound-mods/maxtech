@@ -29,7 +29,9 @@ import dev.silencebound.maxtech.lib.machine.LibMachineProcess;
 import dev.silencebound.maxtech.lib.machine.MachineTasks;
 import dev.silencebound.maxtech.lib.level.LevelState;
 import dev.silencebound.maxtech.lib.network.NetworkBootstrap;
+import dev.silencebound.maxtech.lib.api.research.ResearchTrees;
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.lib.save.LegacySavedData;
 import dev.silencebound.maxtech.lib.platform.PlatformPayloads;
 import dev.silencebound.maxtech.lib.profile.LibProfiler;
 import dev.silencebound.maxtech.lib.registry.ModContent;
@@ -87,6 +89,8 @@ public final class MaxtechLib {
         MachineTasks.bootstrap();
         LevelEnergy.bootstrap();
         WorkerPool.bootstrap();
+        ResearchTrees.setDataSource(LegacySavedData::computeIfAbsent);
+        Platform.get().lifecycle().onServerStopped(server -> ResearchTrees.serverStopped());
         GuideConfigValues.register(MOD_ID, ServerConfig.guideSource());
         // Other mods register conduit types too, so check them all once registration is over.
         Platform.get().lifecycle().onCommonSetup(MOD_ID, ConduitFaceModes::validateRegistered);
