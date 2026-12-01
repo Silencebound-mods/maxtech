@@ -65,6 +65,39 @@ class ResearchDataTest {
         assertEquals(1, back.tokens(), "b came back as a token");
     }
 
+    @Test
+    void aCompletedIdTheTreeLacksSurvivesASaveRoundTrip() {
+        ResearchTestTree tree = new ResearchTestTree();
+        ResourceLocation removed = id("removed_by_a_pack");
+        ResearchState team = tree.data.stateOf(ALICE);
+        team.completed.add(removed);
+        Research.count(team, "stored", 10);
+        assertTrue(tree.index.entry(removed).isEmpty(), "the loaded tree has no such entry");
+        ResearchData loaded = load(tree.spec, save(tree.spec, tree.data));
+        loaded.index(tree.index);
+        ResearchState back = loaded.existing(team.team()).orElseThrow();
+        assertEquals(Set.of(removed, A), back.completed(), "kept, so it counts again when the entry comes back");
+        ResearchData again = load(tree.spec, save(tree.spec, loaded));
+        assertTrue(again.existing(team.team()).orElseThrow().completed(removed), "and kept on the next save");
+    }
+
+    @Test
+    void dataFromANewerVersionLoadsAndKeepsItsVersion() {
+        ResearchTestTree tree = new ResearchTestTree();
+        Research.count(tree.data.stateOf(ALICE), "stored", 12);
+        CompoundTag saved = (CompoundTag) save(tree.spec, tree.data);
+        int newer = TreeSpec.SAVE_FORMAT.currentVersion() + 3;
+        saved.putInt(SaveFormat.VERSION_KEY, newer);
+        saved.putString("field_of_a_later_release", "kept or not, never a failure");
+
+        ResearchData loaded = load(tree.spec, saved);
+        ResearchState back = loaded.existing(tree.data.stateOf(ALICE).team()).orElseThrow();
+        assertEquals(Set.of(A), back.completed(), "progress loads unchanged");
+        assertEquals(12, back.counter("stored"));
+        CompoundTag resaved = (CompoundTag) save(tree.spec, loaded);
+        assertEquals(newer, resaved.getInt(SaveFormat.VERSION_KEY), "the newer stamp is not lowered");
+    }
+
     private static Tag save(TreeSpec spec, ResearchData data) {
         return spec.savedDataType().codec().encodeStart(NbtOps.INSTANCE, data).getOrThrow();
     }

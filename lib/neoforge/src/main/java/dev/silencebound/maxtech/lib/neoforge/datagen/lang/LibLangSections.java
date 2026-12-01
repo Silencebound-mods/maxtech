@@ -30,6 +30,7 @@ public final class LibLangSections {
         all.add(TooltipLang::addTo);
         all.add(FilterLang::addTo);
         all.add(ConduitLayerLang::addTo);
+        all.add(ResearchLang::addTo);
         return all;
     }
 }

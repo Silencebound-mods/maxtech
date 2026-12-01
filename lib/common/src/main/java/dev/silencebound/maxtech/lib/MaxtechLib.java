@@ -1,6 +1,5 @@
 package dev.silencebound.maxtech.lib;
 
-import dev.silencebound.maxtech.lib.save.SavedDataFiles;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitFaceModes;
 import dev.silencebound.maxtech.lib.api.conduit.Conduits;
 import dev.silencebound.maxtech.lib.api.conduit.model.ConduitParts;
@@ -12,6 +11,7 @@ import dev.silencebound.maxtech.lib.api.multiblock.Multiblocks;
 import dev.silencebound.maxtech.lib.api.net.Payloads;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.research.ResearchTrees;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.api.security.OwnerSecurity;
 import dev.silencebound.maxtech.lib.api.transfer.TransferPortFactory;
@@ -26,18 +26,19 @@ import dev.silencebound.maxtech.lib.energy.LevelEnergy;
 import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridMenus;
 import dev.silencebound.maxtech.lib.highlight.Highlights;
 import dev.silencebound.maxtech.lib.inventory.LibInventoryFactory;
+import dev.silencebound.maxtech.lib.level.LevelState;
 import dev.silencebound.maxtech.lib.machine.LibMachineProcess;
 import dev.silencebound.maxtech.lib.machine.MachineTasks;
 import dev.silencebound.maxtech.lib.multiblock.LibMultiblocks;
-import dev.silencebound.maxtech.lib.level.LevelState;
 import dev.silencebound.maxtech.lib.network.NetworkBootstrap;
-import dev.silencebound.maxtech.lib.api.research.ResearchTrees;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.save.LegacySavedData;
 import dev.silencebound.maxtech.lib.platform.PlatformPayloads;
 import dev.silencebound.maxtech.lib.profile.LibProfiler;
 import dev.silencebound.maxtech.lib.registry.ModContent;
+import dev.silencebound.maxtech.lib.research.ResearchPayloads;
 import dev.silencebound.maxtech.lib.resource.LibKindTags;
+import dev.silencebound.maxtech.lib.save.LegacySavedData;
+import dev.silencebound.maxtech.lib.save.SavedDataFiles;
 import dev.silencebound.maxtech.lib.schedule.LevelTasks;
 import dev.silencebound.maxtech.lib.transfer.LibTransferPorts;
 import dev.silencebound.maxtech.lib.transfer.PortRegistry;
@@ -72,6 +73,7 @@ public final class MaxtechLib {
             }
         });
         Payloads.setBackend(new PlatformPayloads(Platform.get().network()));
+        ResearchPayloads.register();
         Conduits.setFactory(new LibConduits());
         ConduitParts.setFactory(new LibConduitParts());
         InventoryFactory.install(new LibInventoryFactory());

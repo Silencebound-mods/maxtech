@@ -1,8 +1,10 @@
 package dev.silencebound.maxtech.lib.neoforge;
 
 import dev.silencebound.maxtech.lib.MaxtechLib;
+import dev.silencebound.maxtech.lib.api.research.ResearchTrees;
 import dev.silencebound.maxtech.lib.tool.layer.ConduitLayerContent;
 import dev.silencebound.maxtech.lib.tool.layer.LayerWorld;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.common.CommonHooks;
 import dev.silencebound.maxtech.lib.api.menu.MenuTesting;
 import dev.silencebound.maxtech.lib.api.menu.Menus;
@@ -41,6 +43,11 @@ public final class MaxtechLibNeoForge {
                 .fireBlockBreak(level, player.gameMode.getGameModeForPlayer(), player, pos, state).isCanceled());
         ResourceHandlerBridge.register();
         ContentEnabledCondition.init();
+        ResearchTrees.setSender((player, payload) -> {
+            if (player.connection.hasChannel(payload)) {
+                PacketDistributor.sendToPlayer(player, payload);
+            }
+        });
         Platform.get().network().registerToClient(MaxtechLib.MOD_ID, MenuValuesPayload.TYPE, MenuValuesPayload.CODEC,
                 MenuValuesPayload::receive);
         Platform.get().network().registerToServer(MaxtechLib.MOD_ID, FilterDropPayload.TYPE, FilterDropPayload.CODEC,
