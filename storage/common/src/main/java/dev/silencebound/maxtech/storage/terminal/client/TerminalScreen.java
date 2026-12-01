@@ -440,6 +440,22 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         return gridFilter;
     }
 
+    /** The teal rule of the panel's title tab, between the item grid, the crafting section and the inventory. */
+    private void accentLine(GuiGraphicsExtractor graphics, int y) {
+        graphics.fill(leftPos + 3, y, leftPos + imageWidth - 3, y + 1, AccentFrame.ACCENT);
+    }
+
+    /** The crafting arrow from the grid to the result: teal while there is a result, dim otherwise. */
+    private static void drawArrow(GuiGraphicsExtractor graphics, int x, int y, boolean lit) {
+        int colour = lit ? AccentFrame.BAR_TOP : AccentFrame.ACCENT_DIM;
+        graphics.fill(x, y + 2, x + 17, y + 4, colour);
+        int[] heights = {6, 6, 4, 4, 2, 2};
+        for (int c = 0; c < heights.length; c++) {
+            int top = y + (6 - heights[c]) / 2;
+            graphics.fill(x + 17 + c, top, x + 18 + c, top + heights[c], colour);
+        }
+    }
+
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         super.extractBackground(graphics, mouseX, mouseY, a);
@@ -455,14 +471,16 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
                 AccentFrame.SLOT_EDGE);
         graphics.fill(leftPos + GRID_X + 1, topPos + 8, leftPos + GRID_X + SEARCH_WIDTH - 1, topPos + 20,
                 AccentFrame.SLOT);
+        accentLine(graphics, topPos + menu.inventoryY() - 13);
         if (menu.craftingPanel() != null) {
             // The crafting section: an inset frame with its own title, spaced from the grid and the status line.
             TerminalLayout layout = menu.layout();
             AccentFrame.box(graphics, leftPos + TerminalLayout.SECTION_X, topPos + layout.sectionY(),
                     TerminalLayout.SECTION_WIDTH, TerminalLayout.SECTION_HEIGHT);
             graphics.text(font, Component.translatable(CraftingTerminalContent.TITLE_KEY),
-                    leftPos + TerminalLayout.SECTION_X + TerminalLayout.SECTION_PAD, topPos + layout.sectionY() + 3,
+                    leftPos + TerminalLayout.SECTION_X + TerminalLayout.SECTION_PAD, topPos + layout.sectionTitleY(),
                     AccentFrame.LABEL, false);
+            accentLine(graphics, topPos + layout.panelY());
         }
         for (int i = 0; i < menu.slots.size(); i++) {
             if (menu.slots.get(i).isActive()) {
@@ -478,8 +496,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         CraftingPanel panel = menu.craftingPanel();
         if (panel != null) {
             TerminalLayout layout = menu.layout();
-            AccentFrame.horizontalBar(graphics, leftPos + layout.arrowX(), topPos + layout.arrowY(),
-                    TerminalLayout.ARROW_WIDTH, TerminalLayout.ARROW_HEIGHT, panel.result().isEmpty() ? 0.0F : 1.0F);
+            drawArrow(graphics, leftPos + layout.arrowX(), topPos + layout.arrowY(), !panel.result().isEmpty());
         }
         if (patternView != null) {
             patternView.background(graphics);

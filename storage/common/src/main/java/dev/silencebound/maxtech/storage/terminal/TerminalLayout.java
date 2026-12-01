@@ -33,9 +33,12 @@ public record TerminalLayout(int extraRows, boolean panel) {
      */
     public static final int PANEL_ROWS = 4;
     /** The crafting section's frame: gap above it, the title's height and the frame's height. */
-    public static final int SECTION_TOP = 2;
-    public static final int SECTION_TITLE = 10;
-    public static final int SECTION_HEIGHT = SECTION_TITLE + 3 * 18 + 3;
+    public static final int SECTION_TOP = 3;
+    /** The title row: the label sits {@link #SECTION_TITLE_TEXT} down, {@link #SECTION_TITLE_HEIGHT} high. */
+    public static final int SECTION_TITLE = 13;
+    public static final int SECTION_TITLE_TEXT = 3;
+    public static final int SECTION_TITLE_HEIGHT = 8;
+    public static final int SECTION_HEIGHT = SECTION_TITLE + 3 * 18 + 2;
     /** The section's frame, 6 px in from the panel's edges, and the padding inside it. */
     public static final int SECTION_X = 6;
     public static final int SECTION_WIDTH = WIDTH - 2 * SECTION_X;
@@ -140,6 +143,11 @@ public record TerminalLayout(int extraRows, boolean panel) {
     /** The top of the crafting section's content, under its title. */
     public int sectionContentY() {
         return panelY() + SECTION_TOP + SECTION_TITLE;
+    }
+
+    /** The y of the crafting section's title text. */
+    public int sectionTitleY() {
+        return sectionY() + SECTION_TITLE_TEXT;
     }
 
     /** The y of the crafting section's frame. */

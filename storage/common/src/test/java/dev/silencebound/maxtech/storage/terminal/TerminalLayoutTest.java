@@ -117,8 +117,13 @@ class TerminalLayoutTest {
             int frameTop = layout.sectionY();
             int frameBottom = frameTop + TerminalLayout.SECTION_HEIGHT;
             assertTrue(frameTop - layout.panelY() >= 2, "room above the frame");
-            assertTrue(layout.panelY() + TerminalLayout.PANEL_ROWS * TerminalLayout.CELL - frameBottom >= 2,
-                    "room below the frame");
+            assertTrue(layout.statusY() - frameBottom >= 4, "room below the frame, before the status line");
+            // The title's text lies above every slot and button of the section.
+            int titleBottom = layout.sectionTitleY() + TerminalLayout.SECTION_TITLE_HEIGHT;
+            for (int[] box : boxes(layout)) {
+                assertTrue(titleBottom <= box[1],
+                        "the Crafting title clears the slots: " + titleBottom + " vs " + box[1]);
+            }
             for (int[] box : boxes(layout)) {
                 assertTrue(box[1] >= layout.sectionContentY() - 1, "under the section title");
                 assertTrue(box[1] + box[3] <= frameBottom - 1, "inside the frame's bottom");
