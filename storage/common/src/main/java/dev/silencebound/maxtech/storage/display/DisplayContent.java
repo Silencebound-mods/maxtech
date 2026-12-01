@@ -220,6 +220,8 @@ public final class DisplayContent {
                 case ETA -> "Time left";
                 case HIST -> "Hourly bars";
                 case TICKER -> "Ticker";
+                case CPU_LINE -> "One line per CPU";
+                case CPU_LIST -> "Running steps";
             });
         }
         for (DisplaySourceKind source : DisplaySourceKind.values()) {
@@ -242,6 +244,7 @@ public final class DisplayContent {
                 case CRAFTING_STATUS -> "Crafting status";
                 case CRAFTING_BLOCKERS -> "Crafting blockers";
                 case CRAFTING_STEPS -> "Crafting steps";
+                case CRAFTING_CPUS -> "Crafting CPUs";
                 case TOP_ITEMS -> "Top items";
                 case STORAGE_KINDS -> "Storage by kind";
                 case ATTACHED -> "Block behind";
@@ -254,6 +257,7 @@ public final class DisplayContent {
         ModContent.CONTENT.translation(DisplaySourceKind.ALARMS.unitKey(), "%s");
         ModContent.CONTENT.translation(DisplaySourceKind.PRODUCTION.unitKey(), "%s");
         ModContent.CONTENT.translation(DisplaySourceKind.CRAFTING_STATUS.unitKey(), "%s");
+        ModContent.CONTENT.translation(DisplaySourceKind.CRAFTING_CPUS.unitKey(), "%s");
         ModContent.CONTENT.translation(CHART_VALUE_HINT_KEY, "energy, count:iron_ingot, sensor:label:value ...");
         ModContent.CONTENT.translation(CHART_VALUE_TIP_KEY,
                 "What to record: energy, bytes, items, fluid, count:<item>, fluid:<fluid>,"

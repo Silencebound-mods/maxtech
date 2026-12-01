@@ -258,6 +258,22 @@ def cpu_lane(line, mask=15):
     return c
 
 
+# Co-processor accents by tier: the storage cyan, the advanced processors' gold, the void crystal's violet.
+CO_ACCENTS = {"basic": A, "advanced": hex_("#e0a830"), "elite": hex_("#8c5ec0")}
+
+
+def cpu_co_processor(tier, line, mask=15):
+    """Four small dies side by side, working in parallel, each with a lit core in the tier's accent."""
+    accent = CO_ACCENTS[tier]
+    c = face(line, conn=conn_of(mask))
+    window(c, 3, 3, 12, 12)
+    for x, y in ((4, 4), (9, 4), (4, 9), (9, 9)):
+        c.rect(x, y, x + 2, y + 2, LO)
+        c.put(x + 1, y + 1, accent)
+        c.put(x + 2, y, shade(accent, 0.6))
+    return c
+
+
 def crafting_assembler(line):
     """A 3 x 3 crafting grid with the result lit in the middle."""
     c = face(line)
@@ -374,6 +390,8 @@ def outputs():
         o.append((f"block/storage_block/front_tier_{tier}", storage_block_front(tier, FRONT)))
         o.append((f"block/energy_cell/end_tier_{tier}", energy_end(tier)))
         o.append((f"block/cpu/core_tier_{tier}", cpu_core(tier, NO_LINE)))
+    for tier in CO_ACCENTS:
+        o.append((f"block/cpu/co_processor_{tier}", cpu_co_processor(tier, NO_LINE)))
     # Connected textures (B09 item 28): the lone block above is mask 15; the other masks drop the frame on the edges
     # that continue into the same cluster. The symbol stays; no accent line (no front).
     for mask in range(15):
@@ -382,6 +400,8 @@ def outputs():
         o.append((f"block/cpu/storage_{mask}", cpu_storage(NO_LINE, mask)))
         for tier in (1, 2, 3):
             o.append((f"block/cpu/core_tier_{tier}_{mask}", cpu_core(tier, NO_LINE, mask)))
+        for tier in CO_ACCENTS:
+            o.append((f"block/cpu/co_processor_{tier}_{mask}", cpu_co_processor(tier, NO_LINE, mask)))
     return o
 
 

@@ -154,10 +154,7 @@ public final class CpuScreen extends ExtractContainerScreen<CpuMenu> {
             body(graphics, Component.translatable(CpuContent.INFO_CONFLICT), StatusPalette.warn(), 0);
         } else if (status.job().isEmpty()) {
             body(graphics, Component.translatable(CpuContent.VIEW_IDLE), AccentFrame.TEXT, 0);
-            body(graphics,
-                    Component.translatable(CpuContent.INFO_STATS, InfoFormat.number(status.stats().steps()),
-                            InfoFormat.number(status.stats().lanes()), InfoFormat.number(status.stats().batch())),
-                    AccentFrame.LABEL, 1);
+            body(graphics, CpuContent.statsLine(status.stats()), AccentFrame.LABEL, 1);
             List<FormattedCharSequence> hint = font.split(
                     Component.translatable(CpuContent.VIEW_IDLE_HINT, InfoFormat.number(status.stats().steps())),
                     WIDTH - 2 * MARGIN);

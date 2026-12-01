@@ -84,4 +84,35 @@ class ClusterNeedsTest {
         assertFalse(ClusterNeeds.helps(7, 7, 64, CAPS, PARTS, CpuPart.STORAGE));
         assertFalse(ClusterNeeds.helps(2, 64, 64, CAPS, PARTS, CpuPart.STORAGE));
     }
+
+    private static List<ClusterNeeds.Need> co(int storage, ClusterNeeds.CoProcessors co, int maxParts) {
+        List<ClusterNeeds.Need> out = new ArrayList<>();
+        ClusterNeeds.cpu(0, 1, storage, 0, 0, false, maxParts, CAPS, PARTS, co, out);
+        return out;
+    }
+
+    private static boolean has(List<ClusterNeeds.Need> needs, ClusterNeeds.Kind kind, int a, int b) {
+        for (ClusterNeeds.Need need : needs) {
+            if (need.kind() == kind && need.a() == a && need.b() == b) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Test
+    void coProcessorLinesShowLanesLockedAndPastTheCap() {
+        // Five co-processors: one waits for research, the others would add 80 lanes, 64 of them count.
+        List<ClusterNeeds.Need> needs = co(0, new ClusterNeeds.CoProcessors(5, 1, 64, 80, 64), 64);
+        assertTrue(has(needs, ClusterNeeds.Kind.CPU_CO_LANES, 64, 64));
+        assertTrue(has(needs, ClusterNeeds.Kind.CPU_CO_LOCKED, 1, 0));
+        assertTrue(has(needs, ClusterNeeds.Kind.CPU_CO_EXTRA, 16, 64));
+    }
+
+    @Test
+    void coProcessorsCountTowardsThePartLimit() {
+        assertTrue(
+                has(co(2, new ClusterNeeds.CoProcessors(2, 0, 2, 2, 64), 4), ClusterNeeds.Kind.CPU_PART_LIMIT, 4, 0));
+        assertFalse(has(co(0, ClusterNeeds.CoProcessors.NONE, 4), ClusterNeeds.Kind.CPU_CO_LANES, 0, 0));
+    }
 }
