@@ -15,7 +15,7 @@ The <ItemLink id="maxtech_storage:universal_terminal" /> is the wireless termina
 <RecipeFor id="maxtech_storage:universal_terminal" />
 
 The recipe keeps what the three held: the network link, both charges (up to
-<Config key="signal.wireless.energyCapacity" unit="MU" />), the uplink's switches and list, and the terminal's view
+<Config key="signal.wireless.energyCapacity" unit="MU" />; charge above that is lost), the uplink's switches and list, and the terminal's view
 filters. Parts bound to different networks do not craft; rebind one first. It cannot be taken apart again.
 
 - Use it to open the terminal. The rail's **Crafting grid** and **Uplink** rows open the other screens; their screens

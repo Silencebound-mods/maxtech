@@ -1412,8 +1412,10 @@ Parts, by topic. A new section goes at the end of the part it fits:
 - Datagen on 1.21.1: `JsonCodecProvider` takes a `PackType` and an `ExistingFileHelper`; the item tags use
   `IntrinsicHolderTagsProvider<Item>`.
 - With `-PwithCurios=true` on 1.21.1 the whole Storage suite runs with Curios loaded (`-Pgametest` takes a namespace
-  only): 11 tests that use mock players fail with `Payload curios:sync_data may not be sent to the client!`;
-  `curios_gadgets_in_slots` passes. CI never has Curios.
+  only). Since 2026-12-01 Lib's `GameTestHelpers.allowModPayloads` adds Curios' clientbound payloads (9.6.1, the 11
+  `curios:*` ids under `common.network.server`, read with `javap`) to the mock connection's ad-hoc channels, and the
+  whole suite passes with Curios; before, 13 tests with mock players failed with `Payload curios:sync_data may not be
+  sent to the client!`. CI never has Curios.
 
 ## Curios and carried gadgets (26.1; 2026-10-09; verified in the Curios 15.0.0+26.1.2 sources jar, by `runData`, the `carried_*` GameTests and `curios_gadgets_in_slots` with `-PwithCurios=true`)
 
@@ -1443,7 +1445,8 @@ Parts, by topic. A new section goes at the end of the part it fits:
 - With Curios loaded, a GameTest mock player from `helper.makeMockServerPlayerInLevel()` fails its test (`Payload
   curios:sync_data may not be sent to the client!`, from Curios' datapack sync on join), as with KubeJS. A plain
   `new ServerPlayer(...)` that never joins works after `handler.reset()`. So Curios runs only in the `curios_*`
-  GameTests with `-PwithCurios=true`, never the whole suite or CI.
+  GameTests with `-PwithCurios=true`, never the whole suite or CI. (26.1 note; on 1.21.1 the mock connection allows
+  Curios' payloads, see above.)
 - NeoForge's `FakePlayer.openMenu` returns empty and opens nothing, and its `FakePlayerNetHandler` swallows packets, so
   key-open paths can run with a `FakePlayer` (nothing opens; a portable cell mounts and is let go again).
 - `org.jetbrains.annotations.ApiStatus` (`@ApiStatus.Experimental`) is on Lib's api compile classpath through the
@@ -1787,7 +1790,12 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 - GameTests (1.21.1, seen in `cpu_view_*`): a `NetworkGameTests.player` has no connection, so
   `displayClientMessage` on it throws (use `connectedPlayer`); `connectedPlayer`'s mock connection allows mod payloads
   only, so `ServerPlayer.openMenu` (NeoForge's `neoforge:advanced_open_screen`) throws on it. Test a menu by building
-  its server side directly with a collecting sender.
+  its server side directly with a collecting sender, or add `neoforge:advanced_open_screen` to the connection's
+  `ChannelAttributes.getOrCreateAdHocChannels` (`NetworkRegistry.checkPacket` accepts ad-hoc channels when nothing was
+  negotiated, 21.1.268 sources): then the real `openMenu` path runs for a player on the player list, and
+  `ServerPlayer.tick()` closes a menu whose `stillValid` turned false (`universal_real_open_path`). Serverbound
+  payloads cannot go through `NetworkRegistry.handleModdedPayload` there: it disconnects a connection without a
+  `NetworkPayloadSetup`, so call the handler's target directly.
 - DFU 9.0.19 on 1.21.1 (seen in `pattern_inputs_codec`): `Codec.listOf(min, max)` checks the size on encode too, so
   `encodeStart` of a too long list fails ("List is too long: 257, expected range [1-256]"); to test a decode refusal, encode
   a list at the limit and add an element to the JSON. Raising `max` keeps the encoded form of shorter lists unchanged.

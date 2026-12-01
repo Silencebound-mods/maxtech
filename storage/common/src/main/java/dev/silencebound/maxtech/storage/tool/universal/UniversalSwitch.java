@@ -71,8 +71,8 @@ public final class UniversalSwitch {
     }
 
     /**
-     * As {@link #handle(ServerPlayer, int, int)}, opening through {@code opener}: tests build the server menus
-     * themselves, since a GameTest player cannot receive the open-screen packet.
+     * As {@link #handle(ServerPlayer, int, int)}, opening through {@code opener}, so a test can build the server menus
+     * itself.
      */
     @SuppressWarnings("ReferenceEquality") // menus are compared by identity
     public static Outcome handle(ServerPlayer player, int containerId, int modeIndex, Opener opener) {
