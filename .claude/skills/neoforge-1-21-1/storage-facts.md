@@ -1803,3 +1803,9 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 - A shapeless recipe with its own serializer can be written from `common` without NeoForge's `ICondition`: build the
   recipe object and call `output.accept(id, recipe, null)` (no advancement); a gated output from
   `StorageModules.gate` still adds its condition (seen in the generated `universal_terminal.json`).
+
+## Lib research core (2026-12-01; verified by compiling Lib and the `lib.api.research` unit tests)
+
+- The entries of a fastutil `Reference2ObjectLinkedOpenHashMap.entrySet()` are views on the map's slots: copied into a list and read after a `remove`, `getValue()` returns null (or another key's value). Copy the keys (`keySet().toArray`) and take each value with `remove(key)` instead (`Waiters`).
+- `DataPackRegistryEvent.NewRegistry` is posted from `DataPackRegistriesHooks` during registry setup, after every mod's constructor, so Lib registers each research tree's registry there and refuses `ResearchTrees.register` afterwards.
+- Lib's api source set cannot import Lib's main classes (`LegacySavedData`, `Platform`): api types get main's services through an `@ApiStatus.Internal` setter Lib calls in `MaxtechLib.init` (`ResearchTrees.setDataSource`, like `TaskSchedulers.setLevelSource`).
