@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.job;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
-import dev.silencebound.maxtech.storage.api.crafting.PatternProvider;
+import dev.silencebound.maxtech.storage.crafting.pattern.PatternProvider;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 
 /**

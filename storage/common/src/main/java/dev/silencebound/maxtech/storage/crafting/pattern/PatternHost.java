@@ -1,6 +1,5 @@
 package dev.silencebound.maxtech.storage.crafting.pattern;
 
-import dev.silencebound.maxtech.storage.api.crafting.PatternProvider;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 
 /**
