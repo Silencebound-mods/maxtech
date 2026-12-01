@@ -1,4 +1,4 @@
-/** The finished-job toast. Client only. */
+/** The finished-job toast and the CPU's progress view. Client only. */
 @NullMarked
 package dev.silencebound.maxtech.storage.crafting.cpu.client;
 

@@ -278,9 +278,13 @@ public final class RequestContent {
     }
 
     private static @Nullable CraftingClientData data(Player player, int containerId) {
-        return player.containerMenu instanceof TerminalMenu menu && menu.containerId == containerId
-                ? menu.craftingData()
-                : null;
+        if (player.containerMenu.containerId != containerId) {
+            return null;
+        }
+        if (player.containerMenu instanceof TerminalMenu menu) {
+            return menu.craftingData();
+        }
+        return player.containerMenu instanceof JobViewMenu menu ? menu.craftingData() : null;
     }
 
     private static String notice(String name) {

@@ -5,18 +5,23 @@ import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.phys.BlockHitResult;
 
 /**
  * A crafting CPU core of one tier (M7 C3, C4): a storage device whose block entity runs jobs. Placing or breaking it
  * makes the other cores it touches count again and gives the blocks around it their cluster connections again
  * ({@link CpuConnections}, B09 item 28); its own connections follow on a one-off scheduled tick, so the state does not
- * change under the block entity being created. No ticker.
+ * change under the block entity being created. A right click opens the progress view of its job ({@link CpuMenu}). No
+ * ticker.
  */
 public final class CpuCoreBlock extends StorageDeviceBlock {
     private final CpuTier tier;
@@ -44,6 +49,20 @@ public final class CpuCoreBlock extends StorageDeviceBlock {
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new CpuCoreBlockEntity(pos, state);
+    }
+
+    /**
+     * Opens the progress view of the core's job ({@link CpuMenu}), or says why not; both sides report success so the
+     * client swings the arm.
+     */
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
+            BlockHitResult hit) {
+        if (player instanceof ServerPlayer serverPlayer
+                && level.getBlockEntity(pos) instanceof CpuCoreBlockEntity core) {
+            CpuMenu.use(serverPlayer, core, getName());
+        }
+        return InteractionResult.SUCCESS;
     }
 
     @Override
