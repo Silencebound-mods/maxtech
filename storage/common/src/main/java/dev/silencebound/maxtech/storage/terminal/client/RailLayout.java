@@ -86,6 +86,14 @@ final class RailLayout {
     }
 
     /**
+     * Whether the rail's collapse button may change the player's saved choice: not while the rail shows collapsed only
+     * because the window has no room for it expanded.
+     */
+    static boolean buttonSaves(boolean placedExpanded, boolean savedExpanded) {
+        return placedExpanded || !savedExpanded;
+    }
+
+    /**
      * The rows for {@code viewRows} in the View group, {@code screenRows} in the Screens group and the Searches group
      * as {@code searchRows} says: {@link #NO_SEARCHES}, {@link #SEARCHES_POPUP} or the number of inline lines.
      */

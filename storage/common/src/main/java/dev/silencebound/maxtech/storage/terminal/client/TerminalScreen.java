@@ -454,6 +454,15 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
                 AccentFrame.SLOT_EDGE);
         graphics.fill(leftPos + GRID_X + 1, topPos + 8, leftPos + GRID_X + SEARCH_WIDTH - 1, topPos + 20,
                 AccentFrame.SLOT);
+        if (menu.craftingPanel() != null) {
+            // The crafting section: an inset frame with its own title, spaced from the grid and the status line.
+            TerminalLayout layout = menu.layout();
+            AccentFrame.box(graphics, leftPos + TerminalLayout.SECTION_X, topPos + layout.sectionY(),
+                    TerminalLayout.SECTION_WIDTH, TerminalLayout.SECTION_HEIGHT);
+            graphics.text(font, Component.translatable(CraftingTerminalContent.TITLE_KEY),
+                    leftPos + TerminalLayout.SECTION_X + TerminalLayout.SECTION_PAD, topPos + layout.sectionY() + 3,
+                    AccentFrame.LABEL, false);
+        }
         for (int i = 0; i < menu.slots.size(); i++) {
             if (menu.slots.get(i).isActive()) {
                 AccentFrame.slot(graphics, leftPos + menu.slots.get(i).x, topPos + menu.slots.get(i).y);

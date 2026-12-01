@@ -21,7 +21,7 @@ class TerminalLayoutTest {
             assertEquals(plain.itemRows() - TerminalLayout.PANEL_ROWS, crafting.itemRows());
         }
         assertEquals(240, new TerminalLayout(0, true).height(), "the base layout fits a 240 high window");
-        assertTrue(new TerminalLayout(0, true).itemRows() >= 3, "the item grid keeps at least three rows");
+        assertTrue(new TerminalLayout(0, true).itemRows() >= 2, "the item grid keeps at least two rows");
     }
 
     @Test
@@ -75,8 +75,8 @@ class TerminalLayoutTest {
         TerminalLayout small = TerminalLayout.of(TerminalSize.SMALL, 200, false);
         assertTrue(small.height() <= 200);
         assertEquals(3, small.itemRows());
-        TerminalLayout crafting = TerminalLayout.of(TerminalSize.FILL, 210, true);
-        assertTrue(crafting.height() <= 210);
+        TerminalLayout crafting = TerminalLayout.of(TerminalSize.FILL, 225, true);
+        assertTrue(crafting.height() <= 225);
         assertEquals(1, crafting.itemRows(), "the crafting panel keeps its rows; the item grid gives them up");
         for (boolean panel : new boolean[]{false, true}) {
             assertEquals(TerminalLayout.MIN_ITEM_ROWS, TerminalLayout.of(TerminalSize.TALL, 40, panel).itemRows(),
@@ -107,6 +107,26 @@ class TerminalLayoutTest {
     void requestButtonHasRoomForItsLabel() {
         TerminalLayout layout = new TerminalLayout(0, true);
         assertTrue(layout.requestWidth() >= 80, "room for \"Request missing\"");
+    }
+
+    /** The crafting section is a framed block with room above and below, and everything of it lies inside the frame. */
+    @Test
+    void craftingSectionHasItsOwnFrameWithSpacing() {
+        for (int extra : new int[]{0, 3}) {
+            TerminalLayout layout = new TerminalLayout(extra, true);
+            int frameTop = layout.sectionY();
+            int frameBottom = frameTop + TerminalLayout.SECTION_HEIGHT;
+            assertTrue(frameTop - layout.panelY() >= 2, "room above the frame");
+            assertTrue(layout.panelY() + TerminalLayout.PANEL_ROWS * TerminalLayout.CELL - frameBottom >= 2,
+                    "room below the frame");
+            for (int[] box : boxes(layout)) {
+                assertTrue(box[1] >= layout.sectionContentY() - 1, "under the section title");
+                assertTrue(box[1] + box[3] <= frameBottom - 1, "inside the frame's bottom");
+                assertTrue(box[0] >= TerminalLayout.SECTION_X + 1, "inside the frame's left");
+                assertTrue(box[0] + box[2] <= TerminalLayout.SECTION_X + TerminalLayout.SECTION_WIDTH - 1,
+                        "inside the frame's right");
+            }
+        }
     }
 
     /** The pattern panel's slots and buttons stay inside the panel's three rows and never overlap (B09 item 30). */

@@ -531,6 +531,7 @@
   "gui.maxtech_storage.crafting_tablet.request_tooltip": "Orders a crafting job for the ingredients of the last recipe the grid still lacks",
   "gui.maxtech_storage.crafting_terminal.clear": "Clear the grid: its items go back to the network",
   "gui.maxtech_storage.crafting_terminal.result.hint": "Shift-click: craft up to %s times, refilled from the network",
+  "gui.maxtech_storage.crafting_terminal.title": "Crafting",
   "gui.maxtech_storage.crafting_terminal.viewer_missing": "Missing items leave their cells empty",
   "gui.maxtech_storage.device_tab.access": "Access",
   "gui.maxtech_storage.device_tab.access_caption": "Storage access",

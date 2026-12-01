@@ -55,6 +55,37 @@ class RailLayoutTest {
         }
     }
 
+    /** The rail opens as the player left it at every window width; only a window with no room forces it collapsed. */
+    @Test
+    void theRailOpensInTheRememberedState() {
+        TerminalPrefs<?> prefs = new TerminalPrefs<>();
+        for (boolean remembered : new boolean[]{true, false}) {
+            prefs.setRailExpanded(remembered);
+            for (int screenWidth : WIDTHS) {
+                RailLayout.Placement placed = RailLayout.place(screenWidth, TerminalScreen.WIDTH, 0, RIGHT_EXTRA,
+                        prefs.railExpanded());
+                assertEquals(remembered, placed.expanded(), "window " + screenWidth + " wide");
+                assertTrue(placed.contentLeft() + TerminalScreen.WIDTH + RIGHT_EXTRA <= screenWidth);
+            }
+        }
+        // The panel moves right to make room instead of the rail collapsing.
+        RailLayout.Placement narrow = RailLayout.place(320, TerminalScreen.WIDTH, 0, RIGHT_EXTRA, true);
+        assertTrue(narrow.expanded());
+        assertTrue(narrow.contentLeft() > (320 - TerminalScreen.WIDTH) / 2);
+    }
+
+    @Test
+    void aWindowWithNoRoomForcesCollapsedWithoutChangingTheChoice() {
+        RailLayout.Placement tiny = RailLayout.place(250, TerminalScreen.WIDTH, 0, RIGHT_EXTRA, true);
+        assertFalse(tiny.expanded());
+        assertTrue(tiny.visible());
+        TerminalPrefs<?> prefs = new TerminalPrefs<>();
+        assertFalse(RailLayout.buttonSaves(tiny.expanded(), prefs.railExpanded()), "the button leaves the pref alone");
+        assertTrue(RailLayout.buttonSaves(true, true), "collapsing a rail that shows expanded is the player's choice");
+        assertTrue(RailLayout.buttonSaves(false, false), "so is expanding one the player collapsed");
+        assertTrue(prefs.railExpanded());
+    }
+
     @Test
     void nothingFloatsBetweenTheRailAndThePanel() {
         for (int screenWidth : WIDTHS) {

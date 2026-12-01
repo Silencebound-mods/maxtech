@@ -97,6 +97,7 @@ final class TerminalRail extends ExtractWidget {
         KINDS, CRAFTABLE, FILTERS
     }
 
+    private final TerminalMenu menu;
     private final TerminalPrefs<KindKey<?>> prefs;
     private final @Nullable ResourceLocation current;
     private final @Nullable View view;
@@ -117,28 +118,28 @@ final class TerminalRail extends ExtractWidget {
             TerminalPrefs<KindKey<?>> prefs, @Nullable ResourceLocation current, @Nullable View view, Actions actions) {
         super(x, y, expanded ? RailLayout.EXPANDED_WIDTH : RailLayout.COLLAPSED_WIDTH, 0,
                 Component.translatable(TerminalContent.RAIL_SCREENS_KEY));
+        this.menu = menu;
         this.prefs = prefs;
         this.current = current;
         this.view = view;
         this.actions = actions;
         this.expanded = expanded;
-        if (menu.networked()) {
-            for (TerminalTab tab : TerminalTabs.all()) {
-                if (tab.visible().test(menu)) {
-                    tabs.add(tab);
-                }
+        boolean listsScreens = RailModel.listsScreens(menu.status());
+        for (TerminalTab tab : TerminalTabs.all()) {
+            if (listsScreens || tab.visible().test(menu)) {
+                tabs.add(tab);
             }
         }
         if (view != null) {
             viewRows.add(ViewRow.KINDS);
-            if (menu.networked()) {
+            if (listsScreens) {
                 viewRows.add(ViewRow.CRAFTABLE);
             }
             if (view.hasFilters()) {
                 viewRows.add(ViewRow.FILTERS);
             }
         }
-        int screenRows = menu.networked() ? 1 + tabs.size() : 0;
+        int screenRows = listsScreens ? 1 + tabs.size() : 0;
         int searchRows = RailLayout.NO_SEARCHES;
         boolean inline = false;
         if (view != null) {
@@ -226,6 +227,10 @@ final class TerminalRail extends ExtractWidget {
             return;
         }
         if (overCollapse(event.y())) {
+            if (!RailLayout.buttonSaves(expanded, prefs.railExpanded())) {
+                // Collapsed only because the window has no room: the player's choice stays as it is.
+                return;
+            }
             prefs.setRailExpanded(!expanded);
             Minecraft minecraft = Minecraft.getInstance();
             if (minecraft.player != null) {
@@ -234,7 +239,7 @@ final class TerminalRail extends ExtractWidget {
             actions.rebuild().run();
             return;
         }
-        if (row == null) {
+        if (row == null || !enabled(row)) {
             return;
         }
         if (row.group() == Group.VIEW && view != null) {
@@ -312,7 +317,9 @@ final class TerminalRail extends ExtractWidget {
     }
 
     private void drawRow(GuiGraphicsExtractor graphics, Font font, Row row, boolean hovered) {
-        boolean lit = lit(row);
+        boolean enabled = enabled(row);
+        boolean lit = lit(row) && enabled;
+        hovered &= enabled;
         int rx = getX() + RailLayout.PAD;
         int rw = width - 2 * RailLayout.PAD;
         int ry = getY() + row.y();
@@ -334,15 +341,17 @@ final class TerminalRail extends ExtractWidget {
         }
         int iconX = expanded ? rx + 3 : rx + (RailLayout.ICON_ROW - ICON) / 2;
         int iconY = expanded ? ry : ry + (RailLayout.ICON_ROW - ICON) / 2;
-        drawIcon(graphics, row, iconX, iconY, lit);
+        drawIcon(graphics, row, iconX, iconY, lit, enabled);
         SideTabs.Badge badge = badge(row);
         if (expanded) {
             int labelX = iconX + ICON + 3;
             int room = rx + rw - labelX - BADGE_ROOM - 2;
             String label = TextFit.fit(label(row).getString(), room, font::width);
             graphics.text(font, label, labelX, ry + (row.height() - 8) / 2,
-                    lit ? AccentFrame.BAR_TOP : AccentFrame.TEXT, false);
-            marker(graphics, row, rx + rw - BADGE_ROOM, ry + row.height() / 2, badge, lit);
+                    lit ? AccentFrame.BAR_TOP : enabled ? AccentFrame.TEXT : AccentFrame.LABEL, false);
+            if (enabled) {
+                marker(graphics, row, rx + rw - BADGE_ROOM, ry + row.height() / 2, badge, lit);
+            }
         } else if (badge != null) {
             Accent.dot(graphics, rx + RailLayout.ICON_ROW - 1 - SideTabs.BADGE, ry + 1, SideTabs.BADGE,
                     badge.level().colour());
@@ -370,14 +379,24 @@ final class TerminalRail extends ExtractWidget {
                 lit ? AccentFrame.BAR_TOP : save ? AccentFrame.LABEL : AccentFrame.TEXT, false);
     }
 
-    private void drawIcon(GuiGraphicsExtractor graphics, Row row, int x, int y, boolean lit) {
-        int colour = lit ? AccentFrame.BAR_TOP : AccentFrame.TEXT;
+    /** Whether the row works now: the craftable filter and the screens need an online network. */
+    private boolean enabled(Row row) {
+        if (row.group() == Group.SCREENS && row.index() > 0) {
+            return RailModel.screensEnabled(menu.status()) && tabs.get(row.index() - 1).visible().test(menu);
+        }
+        return row.group() != Group.VIEW || view == null || viewRows.get(row.index()) != ViewRow.CRAFTABLE
+                || RailModel.screensEnabled(menu.status());
+    }
+
+    private void drawIcon(GuiGraphicsExtractor graphics, Row row, int x, int y, boolean lit, boolean enabled) {
+        int colour = lit ? AccentFrame.BAR_TOP : enabled ? AccentFrame.TEXT : AccentFrame.LABEL;
+        int tint = enabled ? 0xFFFFFFFF : 0x70FFFFFF;
         if (row.group() == Group.SEARCHES) {
             glyph(graphics, SEARCH_GLYPH, x + 3, y + 3, colour);
         } else if (row.group() == Group.SCREENS && row.index() == 0) {
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, TerminalScreen.itemsIcon(), x + 3, y + 3, 10, 10);
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, TerminalScreen.itemsIcon(), x + 3, y + 3, 10, 10, tint);
         } else if (row.group() == Group.SCREENS) {
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, tabs.get(row.index() - 1).icon(), x, y, ICON, ICON);
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, tabs.get(row.index() - 1).icon(), x, y, ICON, ICON, tint);
         } else if (view != null && viewRows.get(row.index()) == ViewRow.KINDS) {
             KindChoice choice = view.choice();
             int inset = (ICON - 10) / 2;
@@ -393,7 +412,7 @@ final class TerminalRail extends ExtractWidget {
                 graphics.fill(x + ICON - 4, y + 1, x + ICON - 1, y + 4, AccentFrame.BAR_TOP);
             }
         } else {
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, GRID_ICON, x, y, ICON, ICON);
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, GRID_ICON, x, y, ICON, ICON, tint);
         }
     }
 
@@ -492,6 +511,9 @@ final class TerminalRail extends ExtractWidget {
             }
             return List.of(Component.translatable(TerminalContent.RAIL_SEARCHES_KEY));
         }
+        if (row.group() == Group.VIEW && view != null && !enabled(row)) {
+            return List.of(Component.translatable(RequestContent.FILTER_ALL_KEY), unavailable());
+        }
         if (row.group() == Group.VIEW && view != null) {
             return switch (viewRows.get(row.index())) {
                 case KINDS ->
@@ -507,10 +529,18 @@ final class TerminalRail extends ExtractWidget {
             return List.of(Component.translatable(TerminalContent.RAIL_ITEMS_HINT_KEY));
         }
         TerminalTab tab = tabs.get(row.index() - 1);
+        if (!enabled(row)) {
+            return List.of(tab.title(), unavailable());
+        }
         SideTabs.Badge badge = tab.badge().get();
         return badge == null
                 ? List.of(tab.title())
                 : List.of(tab.title(), badge.reason().copy().withColor(badge.level().colour()));
+    }
+
+    /** Why a greyed row is greyed: the terminal's status line ("No power" and so on). */
+    private Component unavailable() {
+        return Component.translatable(menu.status().translationKey()).withColor(AccentFrame.LABEL);
     }
 
     @Override
