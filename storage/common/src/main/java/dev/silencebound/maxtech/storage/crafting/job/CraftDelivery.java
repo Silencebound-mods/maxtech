@@ -5,6 +5,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
+import dev.silencebound.maxtech.storage.display.DisplayTerminal;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.LogicMover;
@@ -26,19 +27,20 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Where a player's finished craft goes besides storage (M7C item 5), chosen when the job starts and kept by job id in
- * {@link CraftDeliveries}: the requester's inventory, or the inventory a port with a given label faces. Each job gets
- * one try, when it completes; partial and cancelled jobs deliver nothing. What does not arrive stays in the network's
- * storage, as without a delivery, so nothing is lost and only what moved counts.
+ * {@link CraftDeliveries}: the requester's inventory, or the inventory a port with a given label faces. Finished
+ * outputs go to the network's storage as they arrive; partial and cancelled jobs move nothing more. What does not
+ * arrive stays in the network's storage, as without a delivery, so nothing is lost and only what moved counts.
  *
  * <ul>
- * <li>{@link Kind#PLAYER}: from the CPU's buffer, before the rest goes to storage, at most the requested amount of the
- * job's item, into the requester's main inventory in one transaction. Only while the requester is online, alive, in the
- * job's dimension within {@code crafting.deliveryRange} blocks of the job's network node, and has full access to the
- * network.</li>
- * <li>{@link Kind#LABEL}: once everything is back in storage, the requested amount is moved through the network's ports
- * with that label into what they face, by the port's own logic move ({@link LogicMover}): its rate, handler and claim
- * checks apply, and what they do not take stays in storage. The requester must be online with full access to the
- * network then, as at the start; otherwise everything stays in storage.</li>
+ * <li>{@link Kind#PLAYER}: each batch of the job's item that arrives gets one try from storage into the requester's
+ * main inventory ({@link #handOver}), and once the job completes what the CPU still holds of it (taken from stock at
+ * the start) gets one ({@link #toPlayer}); at most the requested amount in all, items only. Only while the requester is
+ * online, alive, in the job's dimension within {@code crafting.deliveryRange} blocks of the job's network node, and has
+ * full access to the network.</li>
+ * <li>{@link Kind#LABEL}: once the job completed and everything is in storage, the requested amount is moved through
+ * the network's ports with that label into what they face, by the port's own logic move ({@link LogicMover}): its rate,
+ * handler and claim checks apply, and what they do not take stays in storage. The requester must be online with full
+ * access to the network then, as at the start; otherwise everything stays in storage.</li>
  * </ul>
  * Server thread.
  *
@@ -100,9 +102,37 @@ public record CraftDelivery(Kind kind, String label) {
     }
 
     /**
-     * Moves job {@code job}'s item from the CPU buffer into the requester's inventory when it asked for that; called
-     * once the job completed, before the buffer goes to storage. Drops the delivery either way, so it runs once.
-     * Returns the items moved.
+     * Offers the batch of job {@code job}'s item that arrived in storage since the last try
+     * ({@link JobRun#handPending}) to the requester's inventory when it asked for that; what it does not take stays in
+     * storage. Called when outputs were counted and on each CPU run, outside any transaction. Returns the items moved.
+     */
+    static long handOver(ServerLevel level, CraftingJob job, JobRun run, NetworkState network) {
+        long batch = run.handPending;
+        if (batch <= 0) {
+            return 0;
+        }
+        run.handPending = 0;
+        CraftDelivery delivery = CraftDeliveries.get(level).get(job.id());
+        if (delivery == null || delivery.kind() != Kind.PLAYER || !(job.key().key() instanceof ItemKey item)) {
+            return 0;
+        }
+        ServerPlayer player = receiver(level, job, run, network);
+        long want = Math.min(batch, job.amount() - run.delivered);
+        if (player == null || want <= 0) {
+            return 0;
+        }
+        long moved = DisplayTerminal.takeInto(player, network, item, want);
+        if (moved > 0) {
+            run.delivered += moved;
+            run.changed();
+        }
+        return moved;
+    }
+
+    /**
+     * Moves what is left of job {@code job}'s item in the CPU buffer into the requester's inventory when it asked for
+     * that, up to the requested amount less what {@link #handOver} already moved; called once the job completed, before
+     * the buffer goes to storage. Drops the delivery either way, so it runs once. Returns the items moved.
      */
     static long toPlayer(ServerLevel level, CraftingJob job, JobRun run, NetworkState network) {
         CraftDeliveries deliveries = CraftDeliveries.get(level);
@@ -111,12 +141,11 @@ public record CraftDelivery(Kind kind, String label) {
             return 0;
         }
         deliveries.remove(job.id());
-        ServerPlayer player = requester(level, job);
-        if (!(job.key().key() instanceof ItemKey item) || player == null || !inRange(player, run.origin)
-                || !network.accessLevel(player).atLeast(AccessLevel.FULL)) {
+        ServerPlayer player = receiver(level, job, run, network);
+        if (!(job.key().key() instanceof ItemKey item) || player == null) {
             return 0;
         }
-        long want = Math.min(job.amount(), run.buffer.getLong(job.key()));
+        long want = Math.min(job.amount() - run.delivered, run.buffer.getLong(job.key()));
         if (want <= 0) {
             return 0;
         }
@@ -128,9 +157,19 @@ public record CraftDelivery(Kind kind, String label) {
         }
         if (moved > 0) {
             JobRun.subtract(run.buffer, job.key(), moved);
+            run.delivered += moved;
             run.changed();
         }
         return moved;
+    }
+
+    /** The requester when online, in range of the job's node and with full access to {@code network}; else null. */
+    private static @Nullable ServerPlayer receiver(ServerLevel level, CraftingJob job, JobRun run,
+            NetworkState network) {
+        ServerPlayer player = requester(level, job);
+        return player != null && inRange(player, run.origin) && network.accessLevel(player).atLeast(AccessLevel.FULL)
+                ? player
+                : null;
     }
 
     /**

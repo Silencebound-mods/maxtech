@@ -333,27 +333,40 @@ public final class CraftingCpuGameTests {
     }
 
     /**
-     * Counted outputs go to the job at once, so an export bus on the same item that runs before the CPU finds none of
-     * them in storage and the job still finishes (found by the showcase's stock keeper and export port).
+     * Counted intermediates go to the job at once, so an export bus on the same item that runs before the CPU finds
+     * none of them in storage and the job still finishes (found by the showcase's stock keeper and export port).
+     * Finished outputs stay in storage as they arrive: an exporter may take them, and the job finishes all the same.
      */
     private static void outputsReserved(GameTestHelper helper) {
-        Setup setup = setUp(helper, 1_000_000, List.of(STICKS));
+        Setup setup = setUp(helper, 1_000_000, List.of(STICKS, TORCHES));
         UUID[] id = new UUID[1];
         helper.startSequence().thenWaitUntil(() -> network(setup)).thenExecute(() -> {
             NetworkState network = network(setup);
-            NetworkGameTests.insert(network, PLANKS, 4);
-            id[0] = submit(network, STICK, 8, JobQueue.Request.player(UUID.randomUUID())).id();
-        }).thenWaitUntil(() -> helper.assertValueEqual(setup.host().pushed, 2, "both crafts sent")).thenExecute(() -> {
-            NetworkState network = network(setup);
-            helper.assertValueEqual(offer(network, STICK, 8, true), 8L, "sticks counted");
-            try (Transaction transaction = Transaction.openRoot()) {
-                helper.assertValueEqual(network.extract(STICK, 8, transaction), 0L,
-                        "an exporter took the job's sticks");
-            }
-        }).thenWaitUntil(() -> helper.assertValueEqual(state(helper, id[0]), JobState.DONE, "done"))
-                .thenExecute(
-                        () -> helper.assertValueEqual(network(setup).contents().amount(STICK), 8L, "sticks delivered"))
-                .thenSucceed();
+            NetworkGameTests.insert(network, PLANKS, 2);
+            NetworkGameTests.insert(network, COAL, 4);
+            id[0] = submit(network, TORCH, 16, JobQueue.Request.player(UUID.randomUUID())).id();
+        }).thenWaitUntil(() -> helper.assertValueEqual(setup.host().pushed, 1, "the stick craft sent"))
+                .thenExecute(() -> {
+                    NetworkState network = network(setup);
+                    helper.assertValueEqual(offer(network, STICK, 4, true), 4L, "sticks counted");
+                    try (Transaction transaction = Transaction.openRoot()) {
+                        helper.assertValueEqual(network.extract(STICK, 4, transaction), 0L,
+                                "an exporter took the job's sticks");
+                    }
+                }).thenWaitUntil(() -> helper.assertValueEqual(setup.host().pushed, 5, "the torch crafts sent"))
+                .thenExecute(() -> {
+                    NetworkState network = network(setup);
+                    helper.assertValueEqual(offer(network, TORCH, 16, true), 16L, "torches counted");
+                    try (Transaction transaction = Transaction.openRoot()) {
+                        helper.assertValueEqual(network.extract(TORCH, 16, transaction), 16L,
+                                "the finished torches in storage");
+                        transaction.commit();
+                    }
+                }).thenWaitUntil(() -> helper.assertValueEqual(state(helper, id[0]), JobState.DONE, "done"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(network(setup).contents().amount(TORCH), 0L, "no torch made twice");
+                    helper.assertValueEqual(network(setup).contents().amount(STICK), 0L, "every stick used");
+                }).thenSucceed();
     }
 
     /** Cancelling a running job returns what the CPU holds; outputs that come later are not counted (C19). */

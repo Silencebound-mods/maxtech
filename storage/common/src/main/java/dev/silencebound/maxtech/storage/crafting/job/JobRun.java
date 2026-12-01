@@ -3,6 +3,8 @@ package dev.silencebound.maxtech.storage.crafting.job;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
+import dev.silencebound.maxtech.storage.crafting.pattern.PatternReturns;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
@@ -20,7 +22,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * The executor's progress on one job (M7c area A), kept beside the {@link CraftingJob} by its id in
  * {@link CraftingRuns}: what each step has sent and received, what the CPU holds (its buffer of inputs and
- * intermediates), what it still needs from storage and what is missing. Created when a job is queued; dropped when it
+ * intermediates), what it still needs from storage and what is missing. Finished outputs stay in network storage as
+ * they arrive; the CPU keeps only what its own unsent crafts still take. Created when a job is queued; dropped when it
  * finishes. Mutable, server thread only; {@link #version()} changes with every visible change, so screens send deltas
  * only when it moved. Its keys are the job's {@link KindKey}s; saves read through {@link StorageKeys#CODEC}, so runs
  * saved with stack keys load unchanged, and a key of a kind no loaded mod registers stays and saves back unchanged.
@@ -73,9 +76,20 @@ public final class JobRun {
     /** What the job start still takes from storage (the plan's peak use). */
     final Object2LongLinkedOpenHashMap<KindKey<?>> need = new Object2LongLinkedOpenHashMap<>();
     final Object2LongLinkedOpenHashMap<KindKey<?>> missing = new Object2LongLinkedOpenHashMap<>();
-    /** Outputs counted for the job that went into storage; the CPU's next run takes them into its buffer. */
+    /**
+     * Outputs counted for the job that its unsent crafts still need, and returned inputs and remainders; they went into
+     * storage and the CPU's next run takes them into its buffer. A run saved before outputs stayed in storage may owe
+     * finished outputs here too; they reach the buffer and go back to storage when the job ends.
+     */
     final Object2LongLinkedOpenHashMap<KindKey<?>> pull = new Object2LongLinkedOpenHashMap<>();
+    /** The job's items handed to the requester's inventory so far (a delivery to the player). */
     long delivered;
+    /**
+     * Finished outputs of the job's key that arrived in storage and still wait for one try to go to the requester's
+     * inventory; the next handover ({@link CraftDelivery#handOver}) clears it. Not saved: after a restart they simply
+     * stay in storage.
+     */
+    long handPending;
     /**
      * Cancelled while storage could not take everything the CPU holds: the CPU finishes the cancel when it runs, drops
      * the items storage refuses and keeps the rest (fluids) until storage has room. Counts no more outputs meanwhile.
@@ -251,11 +265,15 @@ public final class JobRun {
     }
 
     /**
-     * Counts up to {@code amount} of {@code key} that came back from a machine into storage against what the job
-     * expects: first the main output of steps waiting on it, then returned inputs and remainders. Returns what was
-     * counted; the CPU takes that much from storage into its buffer on its next run.
+     * Counts up to {@code amount} of {@code key} that came back from a machine into storage against what job
+     * {@code job} expects: first the main output of steps waiting on it, then returned inputs and remainders. Returns
+     * what was counted. Returned inputs and remainders, and as much of the main output as the job's unsent crafts still
+     * need beyond what the CPU holds or is owed ({@link #demand}), go on {@link #pull}: the CPU takes them from storage
+     * into its buffer on its next run. The rest is a finished output and stays in storage; of the job's own key it is
+     * offered to the requester when the job delivers to the player ({@link #handPending}).
      */
-    long count(KindKey<?> key, long amount, List<CraftingJob.Step> steps) {
+    long count(KindKey<?> key, long amount, CraftingJob job) {
+        List<CraftingJob.Step> steps = job.steps();
         long left = amount;
         for (int i = 0; i < steps.size() && left > 0; i++) {
             if (inflight[i] > 0 && steps.get(i).key().equals(key)) {
@@ -265,15 +283,26 @@ public final class JobRun {
                 left -= take;
             }
         }
+        long main = amount - left;
         long extra = extras.getLong(key);
         if (left > 0 && extra > 0) {
             long take = Math.min(left, extra);
             subtract(extras, key, take);
+            pull.addTo(key, take);
             left -= take;
         }
         long counted = amount - left;
         if (counted > 0) {
-            pull.addTo(key, counted);
+            if (main > 0) {
+                long held = buffer.getLong(key) + pull.getLong(key);
+                long keep = Math.min(main, Math.max(0, demand(key, job) - held));
+                if (keep > 0) {
+                    pull.addTo(key, keep);
+                }
+                if (main > keep && key.equals(job.key())) {
+                    handPending += main - keep;
+                }
+            }
             changed();
             Runnable current = wake;
             if (current != null) {
@@ -281,6 +310,34 @@ public final class JobRun {
             }
         }
         return counted;
+    }
+
+    /**
+     * What the job's unsent crafts still take of {@code key} from the CPU's buffer: per crafting step that may still
+     * send, its input amount times the crafts left, or the amount once for a returned input. An upper bound for chance
+     * steps, so the CPU never lets go of an intermediate a later step needs.
+     */
+    long demand(KindKey<?> key, CraftingJob job) {
+        List<CraftingJob.Step> steps = job.steps();
+        long total = 0;
+        for (int p = 0; p < steps.size(); p++) {
+            CraftingJob.Step step = steps.get(p);
+            long crafts = step.crafts() - sent[p];
+            if (step.pattern() < 0 || crafts <= 0 || received[p] >= step.toCraft()) {
+                continue;
+            }
+            CraftingPattern pattern = job.patterns().get(step.pattern());
+            int child = p + 1;
+            for (int n = 0; n < pattern.inputs().size() && child < p + step.size(); n++) {
+                if (steps.get(child).key().equals(key)) {
+                    long each = pattern.inputs().get(n).amount();
+                    long take = PatternReturns.returned(pattern, n) ? each : JobDriver.saturated(each, crafts);
+                    total = total > Long.MAX_VALUE - take ? Long.MAX_VALUE : total + take;
+                }
+                child += steps.get(child).size();
+            }
+        }
+        return total;
     }
 
     /** Whether the job waits for {@code key}: a step's main output or a returned input or remainder. */

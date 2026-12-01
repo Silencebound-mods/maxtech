@@ -21,6 +21,7 @@ import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.JobState;
+import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.provider.CraftingDeliveries;
 import dev.silencebound.maxtech.storage.crafting.request.CraftDestinations;
 import dev.silencebound.maxtech.storage.crafting.request.CraftingSession;
@@ -70,7 +71,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class CraftDeliveryGameTests {
     private static final String[] NAMES = {"craft_deliver_to_player", "craft_deliver_out_of_range",
             "craft_deliver_to_label", "craft_deliver_refused", "craft_deliver_full_inventory",
-            "craft_deliver_cancelled", "craft_deliver_label_access_lost"};
+            "craft_deliver_cancelled", "craft_deliver_label_access_lost", "craft_deliver_batches"};
 
     /** The "to me" cases. */
     private enum Case {
@@ -98,6 +99,7 @@ public final class CraftDeliveryGameTests {
         register(NAMES[4], helper -> toPlayer(helper, Case.FULL));
         register(NAMES[5], helper -> toPlayer(helper, Case.CANCELLED));
         register(NAMES[6], helper -> toLabel(helper, true));
+        register(NAMES[7], CraftDeliveryGameTests::batches);
     }
 
     private CraftDeliveryGameTests() {
@@ -319,6 +321,57 @@ public final class CraftDeliveryGameTests {
                             "sticks stored");
                     ONLINE.remove(player.getUUID());
                 }).thenSucceed();
+    }
+
+    /**
+     * Sixteen sticks "to me" for a player with room for five: each batch goes to the player as it comes back while the
+     * job runs, four of the first and one of the second; what does not fit stays in storage, eleven in the end.
+     */
+    private static void batches(GameTestHelper helper) {
+        setUp(helper, true);
+        ServerPlayer player = online(helper, "deliver_batches");
+        player.setPos(helper.absoluteVec(TERMINAL.above().getCenter()));
+        Inventory inventory = player.getInventory();
+        for (int slot = 1; slot < Inventory.INVENTORY_SIZE; slot++) {
+            inventory.setItem(slot, new ItemStack(Items.DIRT, 64));
+        }
+        inventory.setItem(0, new ItemStack(Items.STICK, 59));
+        UUID[] id = new UUID[1];
+        boolean[] machine = new boolean[1];
+        helper.onEachTick(() -> {
+            if (machine[0]) {
+                NetworkState network = network(helper);
+                CraftStreamGameTests.arrive(network, STICK, CraftStreamGameTests.owed(network, id[0], STICK));
+            }
+        });
+        helper.startSequence().thenWaitUntil(() -> network(helper)).thenExecute(() -> {
+            NetworkState network = network(helper);
+            NetworkGameTests.insert(network, PLANKS, 8);
+            JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(),
+                    CraftingPlanner.planNow(network, STICK, 16), JobQueue.Request.player(player.getUUID()));
+            id[0] = submission.job().orElseThrow().id();
+            CraftDeliveries.get(helper.getLevel()).put(id[0], CraftDelivery.player());
+        }).thenWaitUntil(() -> helper.assertTrue(owed(helper, id[0]) >= 4, "a craft out")).thenExecute(() -> {
+            CraftStreamGameTests.arrive(network(helper), STICK, 4);
+            helper.assertValueEqual(count(inventory, STICK), 63, "the first batch in the inventory");
+            helper.assertValueEqual(network(helper).contents().amount(STICK), 0L, "none left in storage");
+        }).thenWaitUntil(() -> helper.assertTrue(owed(helper, id[0]) >= 4, "another craft out")).thenExecute(() -> {
+            CraftStreamGameTests.arrive(network(helper), STICK, 4);
+            helper.assertValueEqual(count(inventory, STICK), 64, "one of the second batch fits");
+            helper.assertValueEqual(network(helper).contents().amount(STICK), 3L, "the rest stays in storage");
+            helper.assertValueEqual(state(helper, id[0]), JobState.RUNNING, "the job still runs");
+            machine[0] = true;
+        }).thenWaitUntil(() -> helper.assertValueEqual(state(helper, id[0]), JobState.DONE, "ended"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(count(inventory, STICK), 64, "sticks in the inventory");
+                    helper.assertValueEqual(network(helper).contents().amount(STICK), 11L, "sticks left in storage");
+                    helper.assertTrue(CraftDeliveries.get(helper.getLevel()).get(id[0]) == null, "delivery dropped");
+                    ONLINE.remove(player.getUUID());
+                }).thenSucceed();
+    }
+
+    private static long owed(GameTestHelper helper, UUID id) {
+        return CraftStreamGameTests.owed(network(helper), id, STICK);
     }
 
     /**

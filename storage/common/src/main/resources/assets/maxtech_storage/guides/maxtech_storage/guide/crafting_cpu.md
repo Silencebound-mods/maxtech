@@ -42,8 +42,8 @@ Cache
 
 Tiers 2 and 3 need [research](research.md). Hold a part near a CPU to see where it fits.
 
-A job takes the smallest free CPU that fits. It sends steps to [pattern providers](pattern_providers.md), collects the
-outputs and delivers to storage. Active lanes cost MU; an idle CPU costs nothing, and without power it waits. If
+A job takes the smallest free CPU that fits. It sends steps to [pattern providers](pattern_providers.md) and keeps
+what later steps need; finished outputs go to storage as each batch arrives. Active lanes cost MU; an idle CPU costs nothing, and without power it waits. If
 something is missing the job turns partial and resumes when the items arrive.
 
 A cancelled job's leftovers go back to storage. Items storage has no room for drop; fluids stay in the CPU, which stays

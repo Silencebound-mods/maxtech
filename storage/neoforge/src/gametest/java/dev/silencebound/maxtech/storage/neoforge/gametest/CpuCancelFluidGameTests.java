@@ -297,7 +297,8 @@ public final class CpuCancelFluidGameTests {
 
     /**
      * Torches without coal end partial while storage takes nothing: the job stays running and keeps both the water and
-     * the returned sticks (none drop); once storage takes things again it returns both and ends partial.
+     * the stick the torches need (none drop; the three spare sticks went to storage as they arrived); once storage
+     * takes things again it returns both and ends partial.
      */
     private static void partialHoldsFluid(GameTestHelper helper) {
         Setup setup = setUp(helper, List.of(STICKS, WET_TORCHES));
@@ -315,12 +316,14 @@ public final class CpuCancelFluidGameTests {
                     CraftingDeliveries.delivered(network, STICK, 4);
                     setup.device.provider.refuseInserts = true;
                 }).thenWaitUntil(() -> helper.assertTrue(cpu(helper, setup).returning(), "holding")).thenExecute(() -> {
+                    NetworkState network = setup.network();
                     JobRun run = JobQueue.progress(helper.getLevel(), setup.job);
                     if (run == null) {
                         throw new GameTestAssertException("the job ended");
                     }
                     helper.assertValueEqual(run.buffer().getLong(WATER), 100L, "the water stays in the CPU");
-                    helper.assertValueEqual(run.buffer().getLong(STICK), 4L, "the sticks stay in the CPU");
+                    helper.assertValueEqual(run.buffer().getLong(STICK), 1L, "the torch's stick stays in the CPU");
+                    helper.assertValueEqual(network.contents().amount(STICK), 3L, "the spare sticks in storage");
                     helper.assertValueEqual(droppedSticks(helper, setup), 0L, "no sticks dropped");
                     CraftingJob job = CraftingJobs.get(helper.getLevel()).get(setup.job);
                     helper.assertTrue(job != null && job.state() == JobState.RUNNING, "still running");
