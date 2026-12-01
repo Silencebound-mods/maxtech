@@ -117,7 +117,7 @@ final class EmiRecipeInputs {
     static List<PatternTransfer.Entry> entries(List<? extends EmiIngredient> ingredients) {
         List<PatternTransfer.Entry> entries = new ArrayList<>();
         for (EmiIngredient ingredient : ingredients) {
-            if (entries.size() >= PatternTransfer.MAX_ENTRIES) {
+            if (entries.size() >= PatternTransfer.MAX_INPUTS) {
                 break;
             }
             for (EmiStack stack : ingredient.getEmiStacks()) {

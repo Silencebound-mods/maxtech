@@ -21,8 +21,9 @@ An encoded pattern says what goes in and what comes out of one craft. Write them
 <RecipeFor id="maxtech_storage:blank_pattern" />
 
 - **Crafting** tab: fill the 3x3 grid, the recipe is found for you.
-- **Processing** tab: up to nine inputs and three outputs; the first output is the main one. **x2** and **÷2**
-  scale every amount (shift: 8); ÷ works only while every amount stays whole.
+- **Processing** tab: up to 81 inputs (the server's `crafting.patternMaxInputs`), 16 at a time with a scroll bar,
+  and three outputs; the first output is the main one. **x2** and **÷2** scale every amount (shift: 8); ÷ works only
+  while every amount stays whole.
 - **Stonecutter** and **smithing table** tabs: an assembler runs them like crafting. Right-click the stonecutter
   output for the input's other recipes; smithing takes template, base and addition in the top row.
 - The network's items sit above the pattern panel. With an empty hand, click a slot to select it, then click an item

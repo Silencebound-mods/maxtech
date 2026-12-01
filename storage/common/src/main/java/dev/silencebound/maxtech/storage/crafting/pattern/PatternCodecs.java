@@ -30,8 +30,12 @@ import net.minecraft.tags.TagKey;
  * exceptions. The stream codec goes through the codec, which is fine for a component synced once per stack.
  */
 public final class PatternCodecs {
-    /** Most inputs a processing pattern takes; nine for crafting (the api's own check). */
-    public static final int MAX_INPUTS = 16;
+    /**
+     * Most inputs any processing pattern can hold, whatever {@code crafting.patternMaxInputs} says (nine for crafting,
+     * the api's own check). The terminal encodes up to the config's cap; a pattern above a lowered cap still loads and
+     * works. Raising this keeps the format: the inputs are a plain list.
+     */
+    public static final int MAX_INPUTS = 256;
     /** Most outputs a pattern has: the main output and byproducts. */
     public static final int MAX_OUTPUTS = 6;
     /** Largest amount per entry: a million items, or a thousand buckets of fluid. */

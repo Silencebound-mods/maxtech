@@ -170,7 +170,7 @@ final class ReiTransferHandler implements TransferHandler {
         }
         Platform.get().network()
                 .sendToServer(new PatternTransfer(menu.containerId, type, id,
-                        ReiRecipeInputs.patternEntries(display.getInputEntries()),
-                        ReiRecipeInputs.patternEntries(display.getOutputEntries())));
+                        ReiRecipeInputs.patternEntries(display.getInputEntries(), PatternTransfer.MAX_INPUTS),
+                        ReiRecipeInputs.patternEntries(display.getOutputEntries(), PatternTransfer.MAX_ENTRIES)));
     }
 }

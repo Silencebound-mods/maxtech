@@ -265,6 +265,7 @@
   "loadShedding.highPercent": 0,
   "loadShedding.resumeMargin": 10,
   "crafting.generatorTimeoutTicks": 200,
+  "crafting.patternMaxInputs": 81,
   "bridges.refreshTicks": 10,
   "bridges.pollIntervalTicks": 100,
   "network.channels.hubTier1": 16,

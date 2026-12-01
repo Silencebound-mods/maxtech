@@ -928,6 +928,15 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     }
 
     @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        PatternPanelView pattern = patternView;
+        if (pattern != null && pattern.mouseScrolled(mouseX, mouseY, scrollY)) {
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         int pressed = pressedEntry;
         PatternPanelView pattern = patternView;

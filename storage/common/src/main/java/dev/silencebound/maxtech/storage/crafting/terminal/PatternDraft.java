@@ -24,15 +24,17 @@ import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 /**
- * What a pattern terminal's grid shows before it is encoded: the mode, nine input slots and three output slots, each
+ * What a pattern terminal's grid shows before it is encoded: the mode, the input slots and three output slots, each
  * possibly empty, and the recipe a recipe viewer filled it from. Immutable; every edit returns a new draft, which the
- * terminal saves and sends to open screens as a whole (it is small). A mode uses only its first {@link Mode#inputs()}
- * inputs and {@link Mode#outputs()} outputs; the others are kept but not encoded.
+ * terminal saves and sends to open screens as a whole. A mode uses only its first {@link Mode#inputs()} inputs and
+ * {@link Mode#outputs()} outputs; the others are kept but not encoded. Processing drafts have up to {@link #INPUTS}
+ * inputs; the list keeps at least the {@link #GRID} slots of the tables and drops empty slots after its last filled
+ * one.
  *
  * @param mode
  *            crafting, processing, stonecutting or smithing
  * @param inputs
- *            exactly {@link #INPUTS} entries
+ *            {@link #GRID} to {@link #INPUTS} entries; read them with {@link #input(int)}
  * @param outputs
  *            exactly {@link #OUTPUTS} entries; the first filled one is the main output
  * @param recipeType
@@ -42,10 +44,16 @@ import org.jspecify.annotations.Nullable;
  */
 public record PatternDraft(Mode mode, List<Optional<Input>> inputs, List<Optional<Output>> outputs,
         Optional<ResourceLocation> recipeType, Optional<ResourceLocation> recipe) {
-    public static final int INPUTS = 9;
+    /** The crafting grid's slots, the fewest inputs a draft keeps. */
+    public static final int GRID = 9;
+    /**
+     * Input slots a draft can address ({@link PatternCodecs#MAX_INPUTS}); slot numbers from here on are the outputs
+     * ({@code INPUTS + i}).
+     */
+    public static final int INPUTS = PatternCodecs.MAX_INPUTS;
     public static final int OUTPUTS = 3;
     public static final PatternDraft EMPTY = new PatternDraft(Mode.CRAFTING,
-            Collections.nCopies(INPUTS, Optional.empty()), Collections.nCopies(OUTPUTS, Optional.empty()),
+            Collections.nCopies(GRID, Optional.empty()), Collections.nCopies(OUTPUTS, Optional.empty()),
             Optional.empty(), Optional.empty());
 
     /**
@@ -54,7 +62,7 @@ public record PatternDraft(Mode mode, List<Optional<Input>> inputs, List<Optiona
      * ({@link PatternTable}); such a pattern takes one of each input and finds its output by recipe.
      */
     public enum Mode {
-        CRAFTING("crafting", PatternDraft.INPUTS, 1), PROCESSING("processing", PatternDraft.INPUTS,
+        CRAFTING("crafting", PatternDraft.GRID, 1), PROCESSING("processing", PatternDraft.INPUTS,
                 PatternDraft.OUTPUTS), STONECUTTING("stonecutting", 1, 1), SMITHING("smithing", 3, 1);
 
         public static final Codec<Mode> CODEC = Codec.STRING.comapFlatMap(Mode::byId, Mode::id);
@@ -218,13 +226,38 @@ public record PatternDraft(Mode mode, List<Optional<Input>> inputs, List<Optiona
             .fromCodecWithRegistries(CODEC);
 
     public PatternDraft {
-        inputs = sized(inputs, INPUTS);
+        inputs = trimmed(inputs);
         outputs = sized(outputs, OUTPUTS);
+    }
+
+    /** Input slot {@code slot}, empty for a slot past the list's end. */
+    public Optional<Input> input(int slot) {
+        return slot >= 0 && slot < inputs.size() ? inputs.get(slot) : Optional.empty();
+    }
+
+    /** How many input slots hold an input. */
+    public int filledInputs() {
+        int filled = 0;
+        for (Optional<Input> slot : inputs) {
+            if (slot.isPresent()) {
+                filled++;
+            }
+        }
+        return filled;
     }
 
     /** Whether the draft is in crafting mode (a 3 x 3 grid, the output found by recipe). */
     public boolean crafting() {
         return mode == Mode.CRAFTING;
+    }
+
+    /** {@code list} cut to {@link #INPUTS}, without the empty slots after its last filled one, padded to the grid. */
+    private static List<Optional<Input>> trimmed(List<Optional<Input>> list) {
+        int size = Math.min(list.size(), INPUTS);
+        while (size > GRID && list.get(size - 1).isEmpty()) {
+            size--;
+        }
+        return sized(list, Math.max(size, GRID));
     }
 
     private static <T> List<Optional<T>> sized(List<Optional<T>> list, int size) {
@@ -262,6 +295,9 @@ public record PatternDraft(Mode mode, List<Optional<Input>> inputs, List<Optiona
     /** The draft with input {@code slot} set (null clears it); a hand edit forgets the recipe it came from. */
     public PatternDraft withInput(int slot, @Nullable Input input) {
         List<Optional<Input>> list = new ArrayList<>(inputs);
+        while (list.size() <= slot) {
+            list.add(Optional.empty());
+        }
         list.set(slot, Optional.ofNullable(input));
         return new PatternDraft(mode, list, outputs, recipeType, recipe);
     }
@@ -286,7 +322,7 @@ public record PatternDraft(Mode mode, List<Optional<Input>> inputs, List<Optiona
     public Optional<CraftingPattern> toPattern() {
         boolean table = mode.table();
         List<PatternInput> patternInputs = new ArrayList<>();
-        for (int i = 0; i < mode.inputs(); i++) {
+        for (int i = 0; i < mode.inputs() && i < inputs.size(); i++) {
             Optional<Input> slot = inputs.get(i);
             if (slot.isPresent()) {
                 Input input = slot.get();
@@ -336,7 +372,7 @@ public record PatternDraft(Mode mode, List<Optional<Input>> inputs, List<Optiona
             return ScaleBlock.NOT_PROCESSING;
         }
         boolean any = false;
-        for (int i = 0; i < INPUTS + OUTPUTS; i++) {
+        for (int i = 0; i < inputs.size() + OUTPUTS; i++) {
             long amount = amount(i);
             if (amount > 0) {
                 any = true;
@@ -359,7 +395,7 @@ public record PatternDraft(Mode mode, List<Optional<Input>> inputs, List<Optiona
         if (factor < 2 || scaleBlock(factor, multiply) != null) {
             return this;
         }
-        List<Optional<Input>> scaledInputs = new ArrayList<>(INPUTS);
+        List<Optional<Input>> scaledInputs = new ArrayList<>(inputs.size());
         for (Optional<Input> slot : inputs) {
             scaledInputs.add(slot.map(input -> input.withAmount(scale(input.amount(), factor, multiply))));
         }
@@ -374,13 +410,13 @@ public record PatternDraft(Mode mode, List<Optional<Input>> inputs, List<Optiona
         return multiply ? amount * factor : amount / factor;
     }
 
-    /** The amount in grid slot {@code slot} (inputs 0 to 8, outputs 9 to 11), 0 for an empty slot. */
+    /** The amount in slot {@code slot} of the inputs then the outputs, 0 for an empty slot. */
     private long amount(int slot) {
-        if (slot < INPUTS) {
+        if (slot < inputs.size()) {
             Optional<Input> input = inputs.get(slot);
             return input.isPresent() ? input.get().amount() : 0;
         }
-        Optional<Output> output = outputs.get(slot - INPUTS);
+        Optional<Output> output = outputs.get(slot - inputs.size());
         return output.isPresent() ? output.get().amount() : 0;
     }
 }

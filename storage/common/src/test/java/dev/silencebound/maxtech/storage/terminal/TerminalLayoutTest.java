@@ -160,7 +160,10 @@ class TerminalLayoutTest {
         }
     }
 
-    /** The pattern panel's slots and buttons stay inside the panel's three rows and never overlap (B09 item 30). */
+    /**
+     * The pattern panel's slots and buttons stay inside the panel's four rows and never overlap (B09 item 30), with the
+     * processing grid's sixteen inputs and its scroll bar.
+     */
     @Test
     void patternPanelFitsBetweenItemGridAndStatusLine() {
         for (int extra : new int[]{0, 3}) {
@@ -181,14 +184,21 @@ class TerminalLayoutTest {
     }
 
     /**
-     * The pattern panel's twelve slot frames, four mode tabs, two toggles, clear, encode, x2, /2 and the three advanced
-     * buttons as {x, y, width, height}.
+     * The pattern panel's sixteen input and three output slot frames, the input scroll bar, four mode tabs, two
+     * toggles, clear, encode, x2, /2 and the three advanced buttons as {x, y, width, height}.
      */
     private static int[][] patternBoxes(TerminalLayout layout) {
         List<int[]> boxes = new ArrayList<>();
-        for (int slot = 0; slot < 12; slot++) {
-            boxes.add(new int[]{layout.patternX(slot) - 1, layout.patternY(slot) - 1, SLOT + 2, SLOT + 2});
+        int columns = TerminalLayout.PATTERN_INPUT_COLUMNS;
+        for (int cell = 0; cell < TerminalLayout.PATTERN_INPUTS_SHOWN; cell++) {
+            boxes.add(
+                    new int[]{layout.inputX(cell, columns) - 1, layout.inputY(cell, columns) - 1, SLOT + 2, SLOT + 2});
         }
+        for (int output = 0; output < 3; output++) {
+            boxes.add(new int[]{layout.outputX() - 1, layout.outputY(output) - 1, SLOT + 2, SLOT + 2});
+        }
+        boxes.add(new int[]{TerminalLayout.PATTERN_SCROLL_X, layout.patternScrollY(),
+                TerminalLayout.PATTERN_SCROLL_WIDTH, layout.patternScrollHeight()});
         for (int tab = 0; tab < 4; tab++) {
             boxes.add(new int[]{layout.modeX(tab), layout.modeY(tab), TerminalLayout.BUTTON, TerminalLayout.BUTTON});
         }
@@ -204,9 +214,8 @@ class TerminalLayoutTest {
                 TerminalLayout.SCALE_HEIGHT});
         boxes.add(new int[]{layout.scaleX(false), layout.scaleY(), TerminalLayout.SCALE_WIDTH,
                 TerminalLayout.SCALE_HEIGHT});
-        for (int row = 0; row < 3; row++) {
-            boxes.add(
-                    new int[]{TerminalLayout.EDIT_X, layout.editY(row), TerminalLayout.BUTTON, TerminalLayout.BUTTON});
+        for (int index = 0; index < 3; index++) {
+            boxes.add(new int[]{layout.editX(index), layout.editY(), TerminalLayout.BUTTON, TerminalLayout.BUTTON});
         }
         return boxes.toArray(new int[0][]);
     }

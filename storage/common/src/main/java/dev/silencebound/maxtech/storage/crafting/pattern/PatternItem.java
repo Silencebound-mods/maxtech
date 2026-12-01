@@ -38,6 +38,8 @@ public final class PatternItem extends Item {
     public static final int MIN_PRIORITY = -999;
     /** The highest pattern priority. */
     public static final int MAX_PRIORITY = 999;
+    /** Most input lines a tooltip shows; a longer list ends in a line that counts the rest. */
+    public static final int TOOLTIP_INPUTS = 10;
 
     public PatternItem(Properties properties) {
         super(properties);
@@ -142,7 +144,8 @@ public final class PatternItem extends Item {
             builder.accept(line.withStyle(ChatFormatting.WHITE));
         }
         builder.accept(Component.translatable(PatternContent.TAKES_KEY).withStyle(ChatFormatting.GRAY));
-        for (int i = 0; i < pattern.inputs().size(); i++) {
+        int shown = shownInputs(pattern.inputs().size());
+        for (int i = 0; i < shown; i++) {
             PatternInput input = pattern.inputs().get(i);
             MutableComponent line = Component.literal("  ").append(amount(input.ingredient(), input.amount()))
                     .append(" ").append(name(input.ingredient()));
@@ -153,6 +156,18 @@ public final class PatternItem extends Item {
             }
             builder.accept(line.withStyle(ChatFormatting.WHITE));
         }
+        if (shown < pattern.inputs().size()) {
+            builder.accept(Component.translatable(PatternContent.MORE_INPUTS_KEY, pattern.inputs().size() - shown)
+                    .withStyle(ChatFormatting.GRAY));
+        }
+    }
+
+    /**
+     * Input lines a tooltip lists for {@code inputs} inputs: all up to {@link #TOOLTIP_INPUTS}, else that many less
+     * one, with a line counting the rest.
+     */
+    public static int shownInputs(int inputs) {
+        return inputs <= TOOLTIP_INPUTS ? inputs : TOOLTIP_INPUTS - 1;
     }
 
     private static String amount(PatternIngredient ingredient, long amount) {

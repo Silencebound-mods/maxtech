@@ -9,6 +9,7 @@ import dev.silencebound.maxtech.lib.api.guide.GuideConfigValues;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.job.CraftLimits;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingMode;
+import dev.silencebound.maxtech.storage.crafting.pattern.PatternCodecs;
 import dev.silencebound.maxtech.storage.crafting.provider.DispatchStrategy;
 import dev.silencebound.maxtech.storage.logic.ForEach;
 import dev.silencebound.maxtech.storage.logic.controller.GraphSlot;
@@ -2011,6 +2012,11 @@ public final class StorageServerConfig {
      * the order up ({@code crafting.generatorTimeoutTicks}).
      */
     public static final IntSupplier CRAFTING_GENERATOR_TIMEOUT_TICKS;
+    /**
+     * Most inputs the pattern terminal encodes into one processing pattern ({@code crafting.patternMaxInputs});
+     * patterns above a lowered cap keep working.
+     */
+    public static final IntSupplier CRAFTING_PATTERN_MAX_INPUTS;
 
     static {
         ConfigBuilder builder = BUILDER;
@@ -2060,6 +2066,11 @@ public final class StorageServerConfig {
                         "reports the craft as stuck and gives the order up; the running job orders again.")
                 .defineInRange("generatorTimeoutTicks", CONFIG.intDefault("crafting.generatorTimeoutTicks"), 20,
                         72_000);
+        CRAFTING_PATTERN_MAX_INPUTS = builder
+                .comment("Most inputs the pattern terminal encodes into one processing pattern. Patterns encoded",
+                        "before a lower cap keep working; the terminal only refuses to encode new ones above it.")
+                .defineInRange("patternMaxInputs", CONFIG.intDefault("crafting.patternMaxInputs"), 1,
+                        PatternCodecs.MAX_INPUTS);
         builder.pop();
     }
 

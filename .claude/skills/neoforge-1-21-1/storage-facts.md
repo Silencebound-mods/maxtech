@@ -1788,3 +1788,6 @@ The 26.1 sections below hold for 1.21.1 except for these points.
   `displayClientMessage` on it throws (use `connectedPlayer`); `connectedPlayer`'s mock connection allows mod payloads
   only, so `ServerPlayer.openMenu` (NeoForge's `neoforge:advanced_open_screen`) throws on it. Test a menu by building
   its server side directly with a collecting sender.
+- DFU 9.0.19 on 1.21.1 (seen in `pattern_inputs_codec`): `Codec.listOf(min, max)` checks the size on encode too, so
+  `encodeStart` of a too long list fails ("List is too long: 257, expected range [1-256]"); to test a decode refusal, encode
+  a list at the limit and add an element to the JSON. Raising `max` keeps the encoded form of shorter lists unchanged.

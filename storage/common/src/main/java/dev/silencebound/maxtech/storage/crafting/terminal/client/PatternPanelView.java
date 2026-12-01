@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.crafting.terminal.client;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.Icon;
 import dev.silencebound.maxtech.lib.api.client.gui.IconButton;
+import dev.silencebound.maxtech.lib.api.client.gui.ScrollBar;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
@@ -48,9 +49,10 @@ import net.minecraft.world.item.Items;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The pattern terminal's panel inside the terminal screen (B09 item 30), in the place of the item grid's last three
- * rows ({@link TerminalLayout}): the mode tabs (crafting, processing, stonecutting, smithing) two by two with
- * Substitutions and Advanced under them, the nine inputs, Clear over the encode arrow with x2 and /2 under it for
+ * The pattern terminal's panel inside the terminal screen (B09 item 30), in the place of the item grid's last four rows
+ * ({@link TerminalLayout}): the mode tabs (crafting, processing, stonecutting, smithing) two by two with Substitutions
+ * and Advanced under them, the inputs (a three by three grid for the tables; for processing 16 at a time of up to the
+ * server's input cap, scrolled by the bar or the wheel), Clear over the encode arrow with x2 and /2 under it for
  * processing, the outputs, and while Advanced edits a processing pattern the face, returned and tag buttons of the
  * selected input. An empty-handed click selects a slot; a click on the item grid then sets it without moving any item
  * ({@link PatternPanel.Ghost}), and dragging an entry from the grid onto a slot does the same. The last encode result
@@ -79,6 +81,9 @@ public final class PatternPanelView {
     private Font font = Minecraft.getInstance().font;
     /** The slot a grid click sets and the advanced panel edits, -1 for none. */
     private int selected = -1;
+    /** Rows of processing inputs scrolled past. */
+    private int scroll;
+    private @Nullable ScrollBar scrollBar;
     private int left;
     private int top;
     private final List<AbstractWidget> advancedButtons = new ArrayList<>(3);
@@ -132,6 +137,30 @@ public final class PatternPanelView {
         add.accept(encode);
         scaleButton(add, true);
         scaleButton(add, false);
+        ScrollBar bar = new ScrollBar(left + TerminalLayout.PATTERN_SCROLL_X, top + layout.patternScrollY(),
+                TerminalLayout.PATTERN_SCROLL_WIDTH, layout.patternScrollHeight(), new ScrollBar.Model() {
+                    @Override
+                    public int total() {
+                        return inputRows();
+                    }
+
+                    @Override
+                    public int visible() {
+                        return TerminalLayout.PATTERN_INPUT_ROWS;
+                    }
+
+                    @Override
+                    public int offset() {
+                        return scroll;
+                    }
+
+                    @Override
+                    public void scrollTo(int offset) {
+                        scrollRows(offset);
+                    }
+                });
+        scrollBar = bar;
+        add.accept(bar);
         advancedButtons.add(
                 editButton(add, 0, this::faceLabel, this::editable, Action.FACE, this::faceKey, this::faceTooltip));
         advancedButtons.add(editButton(add, 1, () -> Component.literal("R"), this::editable, Action.RETURNED,
@@ -184,12 +213,12 @@ public final class PatternPanelView {
         add.accept(button);
     }
 
-    /** One of the advanced panel's buttons, in row {@code row} right of the outputs, acting on the selected input. */
+    /** One of the advanced panel's buttons, number {@code row} in the fourth row, acting on the selected input. */
     private AccentButton editButton(Consumer<AbstractWidget> add, int row, Supplier<Component> label,
             BooleanSupplier enabled, Action action, IntSupplier tooltipKey, IntFunction<Component> tooltip) {
         AccentButton button = AccentButton
-                .dynamic(left + TerminalLayout.EDIT_X, top + layout.editY(row), TerminalLayout.BUTTON,
-                        TerminalLayout.BUTTON, label, enabled, input -> send(action, selected))
+                .dynamic(left + layout.editX(row), top + layout.editY(), TerminalLayout.BUTTON, TerminalLayout.BUTTON,
+                        label, enabled, input -> send(action, selected))
                 .lit(() -> (row == 1 && editable() && selectedInput().returned())
                         || (row == 2 && editable() && selectedInput().tag().isPresent() && !selectedInput().exact()));
         button.tooltip(tooltipKey, tooltip);
@@ -233,22 +262,130 @@ public final class PatternPanelView {
         }
     }
 
-    /** Shows the advanced buttons only while they edit a processing pattern, and x2 and /2 likewise. */
+    /** Shows the advanced buttons only while they edit a processing pattern, and x2, /2 and the scroll bar likewise. */
     private void updateVisibility() {
         for (AbstractWidget button : advancedButtons) {
             button.visible = advancedShown();
         }
+        boolean processing = panel.draft().mode() == PatternDraft.Mode.PROCESSING;
         for (AbstractWidget button : scaleButtons) {
-            button.visible = panel.draft().mode() == PatternDraft.Mode.PROCESSING;
+            button.visible = processing;
+        }
+        ScrollBar bar = scrollBar;
+        if (bar != null) {
+            bar.visible = processing;
         }
     }
 
-    /** Drops a selection the current mode does not use; called every client tick. */
+    /** Drops a selection the current mode does not use and keeps the scroll in range; called every client tick. */
     public void tick() {
-        if (selected >= 0 && !used(panel.draft().mode(), selected)) {
+        if (selected >= 0 && !used(selected)) {
             selected = -1;
         }
+        scrollRows(scroll);
         updateVisibility();
+    }
+
+    /**
+     * Input slots the mode offers: the table's own, or for processing the server's cap, more while a loaded pattern
+     * fills slots above a lowered one.
+     */
+    private int inputSlots() {
+        PatternDraft draft = panel.draft();
+        if (draft.mode().table()) {
+            return draft.mode().inputs();
+        }
+        int slots = panel.inputCap();
+        for (int i = draft.inputs().size() - 1; i >= slots; i--) {
+            if (draft.inputs().get(i).isPresent()) {
+                return i + 1;
+            }
+        }
+        return slots;
+    }
+
+    /** Rows of the processing input grid, at least the rows that show. */
+    private int inputRows() {
+        int columns = TerminalLayout.PATTERN_INPUT_COLUMNS;
+        return Math.max(TerminalLayout.PATTERN_INPUT_ROWS, (inputSlots() + columns - 1) / columns);
+    }
+
+    private void scrollRows(int rows) {
+        scroll = Math.clamp(rows, 0, ScrollBar.maxOffset(inputRows(), TerminalLayout.PATTERN_INPUT_ROWS));
+    }
+
+    /** Columns of the input grid: three for the tables, four for processing. */
+    private int columns() {
+        return panel.draft().mode().table() ? 3 : TerminalLayout.PATTERN_INPUT_COLUMNS;
+    }
+
+    /** The grid cell input slot {@code slot} shows in, or -1 while it is scrolled out of view or unused. */
+    private int cellOf(int slot) {
+        if (slot < 0 || slot >= inputSlots()) {
+            return -1;
+        }
+        if (panel.draft().mode().table()) {
+            return slot;
+        }
+        int cell = slot - scroll * TerminalLayout.PATTERN_INPUT_COLUMNS;
+        return cell >= 0 && cell < TerminalLayout.PATTERN_INPUTS_SHOWN ? cell : -1;
+    }
+
+    /** Scrolls so input slot {@code slot} shows. */
+    private void reveal(int slot) {
+        if (slot < 0 || slot >= PatternDraft.INPUTS || panel.draft().mode().table()) {
+            return;
+        }
+        int row = slot / TerminalLayout.PATTERN_INPUT_COLUMNS;
+        if (row < scroll) {
+            scrollRows(row);
+        } else if (row >= scroll + TerminalLayout.PATTERN_INPUT_ROWS) {
+            scrollRows(row - TerminalLayout.PATTERN_INPUT_ROWS + 1);
+        }
+    }
+
+    /** The wheel over the processing inputs scrolls them a row a notch. */
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
+        if (scrollY == 0 || panel.draft().mode() != PatternDraft.Mode.PROCESSING) {
+            return false;
+        }
+        int x = left + layout.inputX(0, TerminalLayout.PATTERN_INPUT_COLUMNS) - 1;
+        int y = top + layout.patternScrollY();
+        if (mouseX < x || mouseX >= left + TerminalLayout.PATTERN_SCROLL_X + TerminalLayout.PATTERN_SCROLL_WIDTH
+                || mouseY < y || mouseY >= y + layout.patternScrollHeight()) {
+            return false;
+        }
+        scrollRows(scroll - (int) Math.signum(scrollY));
+        return true;
+    }
+
+    /** Where draft slot {@code slot} is now, relative to the panel's top left, or null while it does not show. */
+    private @Nullable Rect2i position(int slot) {
+        if (slot >= PatternDraft.INPUTS) {
+            int index = slot - PatternDraft.INPUTS;
+            return index < panel.draft().mode().outputs()
+                    ? new Rect2i(layout.outputX(), layout.outputY(index), 16, 16)
+                    : null;
+        }
+        int cell = cellOf(slot);
+        int columns = columns();
+        return cell < 0 ? null : new Rect2i(layout.inputX(cell, columns), layout.inputY(cell, columns), 16, 16);
+    }
+
+    /** The draft slots that show now: the inputs in view, then the outputs. */
+    private int[] shownSlots() {
+        int first = panel.draft().mode().table() ? 0 : scroll * TerminalLayout.PATTERN_INPUT_COLUMNS;
+        int inputs = Math.max(0, Math.min(inputSlots() - first,
+                panel.draft().mode().table() ? inputSlots() : TerminalLayout.PATTERN_INPUTS_SHOWN));
+        int outputs = panel.draft().mode().outputs();
+        int[] slots = new int[inputs + outputs];
+        for (int i = 0; i < inputs; i++) {
+            slots[i] = first + i;
+        }
+        for (int i = 0; i < outputs; i++) {
+            slots[inputs + i] = PatternDraft.INPUTS + i;
+        }
+        return slots;
     }
 
     /** Whether the advanced panel edits a processing pattern now. */
@@ -258,11 +395,11 @@ public final class PatternPanelView {
 
     private boolean editable() {
         return advancedShown() && selected >= 0 && selected < PatternDraft.INPUTS
-                && panel.draft().inputs().get(selected).isPresent();
+                && panel.draft().input(selected).isPresent();
     }
 
     private PatternDraft.Input selectedInput() {
-        return panel.draft().inputs().get(selected).orElseThrow();
+        return panel.draft().input(selected).orElseThrow();
     }
 
     private Component faceLabel() {
@@ -299,29 +436,35 @@ public final class PatternPanelView {
         return selectedInput().exact() ? 1 : 2;
     }
 
-    /** Whether {@code mode} uses draft slot {@code slot}: its first inputs and outputs only. */
-    private static boolean used(PatternDraft.Mode mode, int slot) {
-        return slot < PatternDraft.INPUTS ? slot < mode.inputs() : slot - PatternDraft.INPUTS < mode.outputs();
+    /** Whether the mode uses draft slot {@code slot}: its inputs ({@link #inputSlots}) and first outputs only. */
+    private boolean used(int slot) {
+        return slot < PatternDraft.INPUTS
+                ? slot < inputSlots()
+                : slot - PatternDraft.INPUTS < panel.draft().mode().outputs();
     }
 
     /** The draft slot under the mouse, or -1. */
     public int slotAt(double mouseX, double mouseY) {
-        PatternDraft.Mode mode = panel.draft().mode();
-        for (int slot = 0; slot < PatternPanel.SLOTS; slot++) {
-            if (used(mode, slot) && ScreenComponents.isHovering(left + layout.patternX(slot),
-                    top + layout.patternY(slot), 16, 16, (int) mouseX, (int) mouseY)) {
+        for (int slot : shownSlots()) {
+            Rect2i at = position(slot);
+            if (at != null && ScreenComponents.isHovering(left + at.getX(), top + at.getY(), 16, 16, (int) mouseX,
+                    (int) mouseY)) {
                 return slot;
             }
         }
         return -1;
     }
 
-    /** Where draft slot {@code slot} is on the screen, or null while the mode does not use it (recipe viewer drops). */
+    /**
+     * Where draft slot {@code slot} is on the screen, or null while the mode does not use it or it is scrolled out of
+     * view (recipe viewer drops).
+     */
     public @Nullable Rect2i slotArea(int slot) {
-        if (slot < 0 || slot >= PatternPanel.SLOTS || !used(panel.draft().mode(), slot)) {
+        if (slot < 0 || slot >= PatternPanel.SLOTS) {
             return null;
         }
-        return new Rect2i(left + layout.patternX(slot), top + layout.patternY(slot), 16, 16);
+        Rect2i at = position(slot);
+        return at == null ? null : new Rect2i(left + at.getX(), top + at.getY(), 16, 16);
     }
 
     /** The selected slot, -1 for none. */
@@ -335,6 +478,7 @@ public final class PatternPanelView {
      */
     public void select(int slot) {
         selected = slot >= -1 && slot < PatternPanel.SLOTS ? slot : -1;
+        reveal(selected);
     }
 
     /**
@@ -348,8 +492,9 @@ public final class PatternPanelView {
         }
         ghost(slot, key);
         int next = slot + 1;
-        if (next != PatternDraft.INPUTS && used(panel.draft().mode(), next)) {
+        if (next != PatternDraft.INPUTS && used(next)) {
             selected = next;
+            reveal(next);
         }
     }
 
@@ -358,31 +503,33 @@ public final class PatternPanelView {
         Platform.get().network().sendToServer(new PatternPanel.Ghost(menu.containerId, slot, key));
     }
 
-    /** Draws the used slots' frames and the selection, in screen coordinates. */
+    /** Draws the shown slots' frames and the selection, in screen coordinates. */
     public void background(GuiGraphicsExtractor graphics) {
-        PatternDraft.Mode mode = panel.draft().mode();
-        for (int slot = 0; slot < PatternPanel.SLOTS; slot++) {
-            if (used(mode, slot)) {
-                AccentFrame.slot(graphics, left + layout.patternX(slot), top + layout.patternY(slot));
+        for (int slot : shownSlots()) {
+            Rect2i at = position(slot);
+            if (at != null) {
+                AccentFrame.slot(graphics, left + at.getX(), top + at.getY());
             }
         }
-        if (selected >= 0) {
-            int x = left + layout.patternX(selected);
-            int y = top + layout.patternY(selected);
+        Rect2i chosen = selected >= 0 ? position(selected) : null;
+        if (chosen != null) {
+            int x = left + chosen.getX();
+            int y = top + chosen.getY();
             graphics.fill(x, y, x + 16, y + 16, SELECTED);
         }
     }
 
-    /** Draws the draft's keys and, in the advanced panel, their marks, in panel coordinates. */
+    /** Draws the draft's keys in view and, in the advanced panel, their marks, in panel coordinates. */
     public void labels(GuiGraphicsExtractor graphics) {
         PatternDraft draft = panel.draft();
         boolean marks = advancedShown();
-        for (int i = 0; i < draft.mode().inputs(); i++) {
-            Optional<PatternDraft.Input> input = draft.inputs().get(i);
-            if (input.isPresent()) {
+        for (int i : shownSlots()) {
+            Optional<PatternDraft.Input> input = i < PatternDraft.INPUTS ? draft.input(i) : Optional.empty();
+            Rect2i at = position(i);
+            if (input.isPresent() && at != null) {
                 PatternDraft.Input value = input.get();
-                int x = layout.patternX(i);
-                int y = layout.patternY(i);
+                int x = at.getX();
+                int y = at.getY();
                 drawKey(graphics, value.key(), draft.mode().table() ? 1 : value.amount(), x, y);
                 if (marks) {
                     String face = value.face().isPresent()
@@ -401,9 +548,7 @@ public final class PatternPanelView {
         for (int i = 0; i < draft.mode().outputs(); i++) {
             Optional<PatternDraft.Output> output = draft.outputs().get(i);
             if (output.isPresent()) {
-                int slot = PatternDraft.INPUTS + i;
-                drawKey(graphics, output.get().key(), output.get().amount(), layout.patternX(slot),
-                        layout.patternY(slot));
+                drawKey(graphics, output.get().key(), output.get().amount(), layout.outputX(), layout.outputY(i));
             }
         }
     }
@@ -411,7 +556,9 @@ public final class PatternPanelView {
     /** The last encode result for the status line, or null before the first encode. */
     public @Nullable Component result() {
         PatternEncoder.Result result = panel.result();
-        return result == null ? null : Component.translatable(PatternTerminalContent.resultKey(result));
+        return result == null
+                ? null
+                : Component.translatable(PatternTerminalContent.resultKey(result), panel.inputCap());
     }
 
     /** Whether the last encode worked (the status line's colour). */
@@ -467,7 +614,7 @@ public final class PatternPanelView {
     private boolean filled(int slot) {
         PatternDraft draft = panel.draft();
         return slot < PatternDraft.INPUTS
-                ? draft.inputs().get(slot).isPresent()
+                ? draft.input(slot).isPresent()
                 : draft.outputs().get(slot - PatternDraft.INPUTS).isPresent();
     }
 
@@ -502,7 +649,11 @@ public final class PatternPanelView {
         List<Component> lines = new ArrayList<>();
         PatternDraft draft = panel.draft();
         if (slot < PatternDraft.INPUTS) {
-            draft.inputs().get(slot).ifPresent(input -> {
+            if (!draft.mode().table()) {
+                lines.add(Component.translatable(PatternTerminalContent.INPUT_SLOT_KEY, slot + 1, inputSlots())
+                        .withColor(AccentFrame.BAR_TOP));
+            }
+            draft.input(slot).ifPresent(input -> {
                 lines.add(PatternItem.name(input.key()));
                 if (input.tag().isPresent()) {
                     lines.add(input.exact()
