@@ -100,7 +100,7 @@ public final class RecipeLibraryGameTests {
     private static Recipe recipe() {
         return new Recipe(UUID.randomUUID(), Recipe.Mode.PROCESSING,
                 List.of(new PatternInput(new PatternIngredient.Exact(COBBLE), 1, Optional.empty(), false)),
-                List.of(new PatternOutput(STONE, 1, 1f)), Optional.empty(), Optional.empty(),
+                List.of(COBBLE), List.of(new PatternOutput(STONE, 1, 1f)), Optional.empty(), Optional.empty(),
                 new WorkerType.Machine(new WorkerType.Target.Group("furnaces")), 0, true, Recipe.Source.MANUAL,
                 Recipe.Substitutes.NONE, Map.of());
     }

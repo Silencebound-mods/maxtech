@@ -15,6 +15,7 @@ import dev.silencebound.maxtech.storage.network.NetworkState;
 import it.unimi.dsi.fastutil.longs.LongList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
@@ -52,6 +53,19 @@ public final class RecipeLibraries {
             }
         }
         return best;
+    }
+
+    /**
+     * The book of the library serving {@code network} ({@link #inCharge}), if it has one: null without a library core,
+     * while two cores reach the same shelves (neither works) and before the book's first recipe. Server thread; no
+     * search, the book is looked up by the core's id.
+     */
+    public static @Nullable RecipeBook servedBook(NetworkState network) {
+        LibraryCoreBlockEntity core = inCharge(network);
+        if (core == null || core.conflict() || !(core.getLevel() instanceof ServerLevel server)) {
+            return null;
+        }
+        return RecipeBooks.existing(server.getServer(), core.libraryId()).orElse(null);
     }
 
     private static boolean before(LibraryCoreBlockEntity a, LibraryCoreBlockEntity b) {

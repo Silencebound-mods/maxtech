@@ -11,10 +11,12 @@ import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
+import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.crafting.pattern.NetworkPatterns;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternReturns;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternTable;
+import dev.silencebound.maxtech.storage.crafting.recipe.RecipeIndex;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.shim.Remainders;
@@ -46,6 +48,10 @@ import org.jspecify.annotations.Nullable;
  * runs once per request, not per tick.
  *
  * <p>
+ * Routes come from the network's Recipe Book ({@code NetworkRecipes}, recipe book PR 4) and its pattern providers, by
+ * priority, book recipes first at equal priority; see {@link BookRoutes}. Providers go in a later step.
+ *
+ * <p>
  * The planner works on the network index's interned {@link KindKey}s (ADR-0017). Every stored kind is planned: a
  * pattern with energy or an unknown resource never is (neither is ever in a pattern), and a request for one gets a
  * failed result ({@link PlanTree.Failure#ERROR}), so no job is ever made for it.
@@ -74,21 +80,47 @@ public final class CraftingPlanner {
         private final List<CraftingPattern> patterns;
         private final boolean stale;
         private final List<Root> more;
+        private final List<Recipe> recipes;
+        private final int firstRecipe;
 
+        /**
+         * @param recipes
+         *            the Recipe Book recipes behind the last patterns: pattern id {@code firstRecipe + i} runs
+         *            {@code recipes.get(i)}
+         */
         public Result(KindKey<?> key, long amount, PlanTree<KindKey<?>> plan, List<CraftingPattern> patterns,
-                boolean stale, List<Root> more) {
+                boolean stale, List<Root> more, List<Recipe> recipes, int firstRecipe) {
             this.key = key;
             this.amount = amount;
             this.plan = plan;
             this.patterns = patterns;
             this.stale = stale;
             this.more = List.copyOf(more);
+            this.recipes = List.copyOf(recipes);
+            this.firstRecipe = firstRecipe;
+        }
+
+        /** A result without book recipes. */
+        public Result(KindKey<?> key, long amount, PlanTree<KindKey<?>> plan, List<CraftingPattern> patterns,
+                boolean stale, List<Root> more) {
+            this(key, amount, plan, patterns, stale, more, List.of(), patterns.size());
         }
 
         /** A single request's result. */
         public Result(KindKey<?> key, long amount, PlanTree<KindKey<?>> plan, List<CraftingPattern> patterns,
                 boolean stale) {
             this(key, amount, plan, patterns, stale, List.of());
+        }
+
+        /**
+         * The Recipe Book recipe pattern id {@code pattern} runs, the route the plan took; empty for a provider's
+         * pattern, a generator and a step that crafts nothing.
+         */
+        public Optional<Recipe> recipe(int pattern) {
+            int index = pattern - firstRecipe;
+            return pattern >= 0 && index >= 0 && index < recipes.size()
+                    ? Optional.of(recipes.get(index))
+                    : Optional.empty();
         }
 
         public KindKey<?> key() {
@@ -117,7 +149,7 @@ public final class CraftingPlanner {
 
         /** This result marked as planned against stock that has moved since. */
         public Result asStale() {
-            return new Result(key, amount, plan, patterns, true, more);
+            return new Result(key, amount, plan, patterns, true, more, recipes, firstRecipe);
         }
 
         /** Every request of the plan, the first one first; the tree has one root per request, in this order. */
@@ -151,6 +183,23 @@ public final class CraftingPlanner {
     }
 
     private CraftingPlanner() {
+    }
+
+    /**
+     * What one craft of a crafting-table input of {@code amount} times {@code key} leaves behind (a bucket from a water
+     * bucket), or null for none.
+     */
+    static Planner.@Nullable Remainder<KindKey<?>> remainder(KindKey<?> key, long amount) {
+        if (!(key.key() instanceof ItemKey item)) {
+            return null;
+        }
+        ItemStackTemplate remainder = Remainders.of(item.toStack(1));
+        if (remainder == null) {
+            return null;
+        }
+        return new Planner.Remainder<>(
+                new KindKey<>(ResourceKinds.ITEM, ItemKey.of(remainder.item().value(), remainder.components())),
+                remainder.count() * amount);
     }
 
     /**
@@ -226,6 +275,8 @@ public final class CraftingPlanner {
         private final IntList priorities;
         /** Keys generator providers make (M7C item 11), with their highest priority; read-only. */
         private final Object2IntMap<KindKey<?>> generators;
+        /** The Recipe Book's recipes the network can run, as of the request. */
+        private final RecipeIndex recipes;
         private final int nodeCap;
         private final long timeLimitNanos;
         private final int chanceCap;
@@ -266,6 +317,7 @@ public final class CraftingPlanner {
             this.patterns = snapshot.patterns();
             this.priorities = snapshot.priorities();
             this.generators = network.patterns().generatorPriorities();
+            this.recipes = network.recipes().snapshot();
             this.nodeCap = StorageServerConfig.CRAFTING_PLANNER_NODE_CAP.getAsInt();
             this.timeLimitNanos = StorageServerConfig.CRAFTING_PLANNER_TIME_LIMIT_MS.getAsInt() * 1_000_000L;
             this.chanceCap = StorageServerConfig.CRAFTING_CHANCE_REPEAT_CAP.getAsInt();
@@ -312,18 +364,31 @@ public final class CraftingPlanner {
                     entry.setValue(PatternOrder.order(entry.getValue(), this::priority, this::samePattern));
                 }
             }
-            Planner<KindKey<?>> planner = new Planner<>(stock, k -> byOutput.getOrDefault(k, List.of()),
+            // The Recipe Book's recipes join each key's routes when the planner first asks for the key.
+            BookRoutes book = recipes.isEmpty()
+                    ? null
+                    : new BookRoutes(recipes, stock, byOutput, this::priority, patterns.size());
+            Planner<KindKey<?>> planner = new Planner<>(stock,
+                    book != null ? book : k -> byOutput.getOrDefault(k, List.of()),
                     new Planner.Limits(nodeCap, start + timeLimitNanos, chanceCap, System::nanoTime));
+            PlanTree<KindKey<?>> tree;
             if (more.isEmpty()) {
-                return new Result(key, amount, planner.plan(rootKeys[0], amount, craftRoot), patterns, false);
+                tree = planner.plan(rootKeys[0], amount, craftRoot);
+            } else {
+                long[] amounts = new long[1 + more.size()];
+                amounts[0] = amount;
+                for (int i = 0; i < more.size(); i++) {
+                    amounts[i + 1] = more.get(i).amount();
+                }
+                tree = planner.plan(List.of(rootKeys), amounts, craftRoot);
             }
-            List<KindKey<?>> keys = List.of(rootKeys);
-            long[] amounts = new long[1 + more.size()];
-            amounts[0] = amount;
-            for (int i = 0; i < more.size(); i++) {
-                amounts[i + 1] = more.get(i).amount();
+            if (book == null || book.recipes().isEmpty()) {
+                return new Result(key, amount, tree, patterns, false, more);
             }
-            return new Result(key, amount, planner.plan(keys, amounts, craftRoot), patterns, false, more);
+            List<CraftingPattern> all = new ArrayList<>(patterns.size() + book.patterns().size());
+            all.addAll(patterns);
+            all.addAll(book.patterns());
+            return new Result(key, amount, tree, all, false, more, book.recipes(), patterns.size());
         }
 
         /** The priority of a planner entry: a real pattern's own, or for the generator entry its generators'. */
@@ -367,17 +432,13 @@ public final class CraftingPlanner {
                 // Marked returned, or a catalyst the recipe lists as an output too (M7C item 3).
                 boolean returned = PatternReturns.returned(pattern, i);
                 inputs.add(new Planner.Input<>(candidates, input.amount(), returned));
-                if (!returned && PatternTable.hasRemainders(pattern)
-                        && candidates.getFirst().key() instanceof ItemKey item) {
-                    ItemStackTemplate remainder = Remainders.of(item.toStack(1));
+                if (!returned && PatternTable.hasRemainders(pattern)) {
+                    Planner.Remainder<KindKey<?>> remainder = remainder(candidates.getFirst(), input.amount());
                     if (remainder != null) {
                         if (remainders == null) {
                             remainders = new ArrayList<>(1);
                         }
-                        remainders.add(new Planner.Remainder<>(
-                                new KindKey<>(ResourceKinds.ITEM,
-                                        ItemKey.of(remainder.item().value(), remainder.components())),
-                                remainder.count() * input.amount()));
+                        remainders.add(remainder);
                     }
                 }
             }

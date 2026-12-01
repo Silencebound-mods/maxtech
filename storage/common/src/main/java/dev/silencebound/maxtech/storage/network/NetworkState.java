@@ -28,7 +28,9 @@ import dev.silencebound.maxtech.storage.cable.CableLook;
 import dev.silencebound.maxtech.storage.cable.SmartCables;
 import dev.silencebound.maxtech.storage.cable.StorageCableConduitType;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
+import dev.silencebound.maxtech.storage.crafting.library.RecipeLibraries;
 import dev.silencebound.maxtech.storage.crafting.pattern.NetworkPatterns;
+import dev.silencebound.maxtech.storage.crafting.recipe.NetworkRecipes;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternHost;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
@@ -182,6 +184,8 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
     private boolean adHocArmed;
     /** Patterns of the members that run them (M7a); empty and untouched on networks without any. */
     private final NetworkPatterns patterns = new NetworkPatterns();
+    /** The Recipe Book's recipes and the workers that run them (recipe book PR 4). */
+    private final NetworkRecipes recipes = new NetworkRecipes(() -> RecipeLibraries.servedBook(this));
     /** The members' providers that show another network; usually empty (M7 C30, patterns and CPUs follow them). */
     private final ObjectArrayList<NetworkView> views = new ObjectArrayList<>(0);
     private final EnergyTally energy = new EnergyTally();
@@ -373,6 +377,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
             }
         };
         patterns.link(this::linkedPatterns);
+        recipes.link(this::linkedRecipes);
     }
 
     /**
@@ -2242,6 +2247,19 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         return false;
     }
 
+    /** The recipe registries of {@link #linkedNetworks()}, which this network's own registry includes. */
+    private List<NetworkRecipes> linkedRecipes() {
+        if (views.isEmpty()) {
+            return List.of();
+        }
+        List<NetworkState> linked = linkedNetworks();
+        ObjectArrayList<NetworkRecipes> out = new ObjectArrayList<>(linked.size());
+        for (int i = 0; i < linked.size(); i++) {
+            out.add(linked.get(i).recipes);
+        }
+        return out;
+    }
+
     /** The pattern registries of {@link #linkedNetworks()}, which this network's own registry includes. */
     private List<NetworkPatterns> linkedPatterns() {
         if (views.isEmpty()) {
@@ -2260,6 +2278,11 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         if (device instanceof PatternHost host && members.containsKey(device)) {
             patterns.register(host.patternProvider());
         }
+    }
+
+    /** The network's Recipe Book recipes and workers, which the planner reads (recipe book PR 4). */
+    public NetworkRecipes recipes() {
+        return recipes;
     }
 
     /** The patterns of this network's pattern hosts and the craftable-key index (M7a). */
