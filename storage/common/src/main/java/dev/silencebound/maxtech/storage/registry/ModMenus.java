@@ -9,6 +9,7 @@ import dev.silencebound.maxtech.storage.board.BoardMenu;
 import dev.silencebound.maxtech.storage.condition.ConditionMenu;
 import dev.silencebound.maxtech.storage.controller.ControllerMenu;
 import dev.silencebound.maxtech.storage.controller.module.SecurityMenu;
+import dev.silencebound.maxtech.storage.crafting.cpu.CpuMenu;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorMenu;
 import dev.silencebound.maxtech.storage.crafting.overview.CrafterManagerMenu;
 import dev.silencebound.maxtech.storage.crafting.provider.ProviderMenu;
@@ -113,6 +114,10 @@ public final class ModMenus {
     /** The Logic Controller's graph list (M7L area B). */
     public static final RegistryEntry<MenuType<?>, MenuType<LogicControllerMenu>> LOGIC_CONTROLLER = MENUS
             .register("logic_controller", () -> Platform.get().menus().menuType(LogicControllerMenu::fromNetwork));
+
+    /** A crafting CPU's progress view (owner decision 2026-12-01). */
+    public static final RegistryEntry<MenuType<?>, MenuType<CpuMenu>> CRAFTING_CPU = MENUS.register("crafting_cpu",
+            () -> Platform.get().menus().menuType(CpuMenu::fromNetwork));
 
     /** Loads the class during mod construction so the entries above are queued before registration runs. */
     public static void init() {

@@ -28,7 +28,7 @@ import org.jspecify.annotations.Nullable;
  * tooltip has every number, the provider and the estimate. Client only.
  */
 public final class PlanTreeWidget extends ExtractWidget {
-    static final int ROW = 18;
+    public static final int ROW = 18;
     private static final int INDENT = 10;
     private static final int GUIDE = 0xFF3B4247;
 
@@ -38,11 +38,29 @@ public final class PlanTreeWidget extends ExtractWidget {
         long remaining(int node);
     }
 
+    /** A node's live state in a CPU's progress view, or null to show it as the jobs screen does. */
+    @FunctionalInterface
+    public interface Status {
+        /** Node {@code node}'s state; {@code folded} when its children are hidden, so it stands for them too. */
+        @Nullable
+        NodeStatus status(int node, boolean folded);
+    }
+
+    /**
+     * What a node shows in a CPU's progress view: {@code right} (done/total) and a small bar filled to
+     * {@code fraction}, both in {@code colour}, and {@code lines} below the name in the tooltip.
+     */
+    public record NodeStatus(String right, int colour, float fraction, List<Component> lines) {
+    }
+
+    private static final int BAR_WIDTH = 28;
+
     private final Font font;
     private @Nullable PlanView view;
     private @Nullable PlanLayout layout;
     private final IntOpenHashSet collapsed = new IntOpenHashSet();
     private Progress progress = node -> -1;
+    private @Nullable Status status;
     private int scroll;
 
     public PlanTreeWidget(Font font, int x, int y, int width, int height) {
@@ -78,6 +96,11 @@ public final class PlanTreeWidget extends ExtractWidget {
 
     public void setProgress(Progress next) {
         progress = next;
+    }
+
+    /** Shows each node's live state from {@code next} (a CPU's progress view); null shows the counts as before. */
+    public void setStatus(@Nullable Status next) {
+        status = next;
     }
 
     private int visibleRows() {
@@ -141,10 +164,29 @@ public final class PlanTreeWidget extends ExtractWidget {
                 right = KeyDisplay.amount(key, data.stored()) + " | +" + KeyDisplay.amount(key, data.toCraft());
                 colour = AccentFrame.TEXT;
             }
+            Status live = status;
+            NodeStatus shownStatus = live == null
+                    ? null
+                    : live.status(node, current.hasChildren(node) && collapsed.contains(node));
+            if (shownStatus != null) {
+                right = shownStatus.right();
+                colour = shownStatus.colour();
+            }
             int rightX = textRight - font.width(right);
             TextScale.text(graphics, font, right, rightX, y + 5, colour, false);
+            int nameRight = rightX;
+            if (shownStatus != null) {
+                int barX = rightX - 4 - BAR_WIDTH;
+                graphics.fill(barX, y + 8, barX + BAR_WIDTH, y + 11, AccentFrame.SLOT_EDGE);
+                int filled = Math.round(BAR_WIDTH * Math.clamp(shownStatus.fraction(), 0f, 1f));
+                if (filled > 0) {
+                    graphics.fill(barX, y + 8, barX + filled, y + 11, shownStatus.colour());
+                }
+                nameRight = barX;
+            }
             int nameX = iconX + 18;
-            String name = TextFit.fit(KeyDisplay.name(key).getString(), Math.max(0, rightX - 4 - nameX), font::width);
+            String name = TextFit.fit(KeyDisplay.name(key).getString(), Math.max(0, nameRight - 4 - nameX),
+                    font::width);
             TextScale.text(graphics, font, name, nameX, y + 5,
                     data.missing() > 0 ? StatusPalette.bad() : AccentFrame.TEXT, false);
         }
@@ -204,6 +246,19 @@ public final class PlanTreeWidget extends ExtractWidget {
         KindKey<?> key = shown.nodeKey(node);
         List<Component> lines = new ArrayList<>();
         lines.add(KeyDisplay.name(key));
+        Status live = status;
+        PlanLayout current = layout;
+        NodeStatus shownStatus = live == null || current == null
+                ? null
+                : live.status(node, current.hasChildren(node) && collapsed.contains(node));
+        if (shownStatus != null) {
+            lines.addAll(shownStatus.lines());
+            if (data.provider() >= 0 && data.provider() < shown.providers().size()) {
+                lines.add(Component.translatable(RequestContent.NODE_PROVIDER_KEY,
+                        shown.providers().get(data.provider())));
+            }
+            return lines;
+        }
         lines.add(Component.translatable(RequestContent.NODE_NEEDED_KEY, KeyDisplay.amount(key, data.needed())));
         lines.add(Component.translatable(RequestContent.NODE_STORED_KEY, KeyDisplay.amount(key, data.stored())));
         if (data.crafts() > 0) {

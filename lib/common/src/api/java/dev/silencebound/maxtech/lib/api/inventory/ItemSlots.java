@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.lib.api.inventory;
 
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
+import dev.silencebound.maxtech.lib.api.save.SaveInput;
+import dev.silencebound.maxtech.lib.api.save.SaveOutput;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -118,14 +118,14 @@ public interface ItemSlots {
     int extract(int slot, int amount, boolean simulate);
 
     /** Saves the slots into {@code output}, a child the owner names (e.g. {@code output.child("slots")}). */
-    void save(ValueOutput output);
+    void save(SaveOutput output);
 
     /**
      * Loads saved slots from {@code input}, replacing all contents, slot by slot: a stack that no longer loads stays
      * {@link #unknown} in its own slot without moving any other, and stacks for slots this inventory no longer has go
      * to {@link #overflow()}; nothing saved is lost. Does not call the change listener.
      */
-    void load(ValueInput input);
+    void load(SaveInput input);
 
     /**
      * The shape of a set of slots: roles, filters and limits, reusable for any number of {@link #build} calls (a block

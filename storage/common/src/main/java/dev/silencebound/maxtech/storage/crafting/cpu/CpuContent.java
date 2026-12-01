@@ -83,7 +83,52 @@ public final class CpuContent {
     /** The second line of a team member's toast: the requester's name and the item line. */
     public static final String TOAST_TEAM = "toast." + MaxtechStorage.MOD_ID + ".crafting.team";
 
+    private static final String VIEW = "gui." + MaxtechStorage.MOD_ID + ".crafting_cpu.";
+    /** The progress view's tag beside the title: tier, steps and lanes. */
+    public static final String VIEW_SIZE = VIEW + "size";
+    public static final String VIEW_IDLE = VIEW + "idle";
+    public static final String VIEW_IDLE_HINT = VIEW + "idle_hint";
+    public static final String VIEW_LOADING = VIEW + "loading";
+    public static final String VIEW_ELAPSED = VIEW + "elapsed";
+    public static final String VIEW_ELAPSED_UNKNOWN = VIEW + "elapsed_unknown";
+    public static final String VIEW_LEFT = VIEW + "left";
+    public static final String VIEW_LEFT_HINT = VIEW + "left_hint";
+    public static final String VIEW_LIST = VIEW + "view_list";
+    public static final String VIEW_STALLED = VIEW + "stalled";
+    public static final String VIEW_COUNT = VIEW + "count";
+    public static final String VIEW_IN_FLIGHT = VIEW + "in_flight";
+    public static final String VIEW_FROM_STORAGE = VIEW + "from_storage";
+    public static final String VIEW_WAITING_FOR = VIEW + "waiting_for";
+    public static final String VIEW_MISSING_INPUT = VIEW + "missing_input";
+    public static final String VIEW_NO_POWER = VIEW + "no_power";
+    public static final String VIEW_PROVIDER_AT = VIEW + "provider_at";
+    public static final String VIEW_FOLDED = VIEW + "folded";
+
     static {
+        ModContent.CONTENT.translation(CpuMenu.NO_NETWORK_KEY, "This CPU is on no network");
+        ModContent.CONTENT.translation(CpuMenu.DENIED_KEY, "You have no access to this CPU's network");
+        ModContent.CONTENT.translation(VIEW_SIZE, "Tier %s · %s steps · %s lanes");
+        ModContent.CONTENT.translation(VIEW_IDLE, "Idle: no job");
+        ModContent.CONTENT.translation(VIEW_IDLE_HINT,
+                "Jobs from a crafting terminal run on the smallest free CPU they fit; this one takes jobs of up to %s steps.");
+        ModContent.CONTENT.translation(VIEW_LOADING, "Loading the job...");
+        ModContent.CONTENT.translation(VIEW_ELAPSED, "%s elapsed");
+        ModContent.CONTENT.translation(VIEW_ELAPSED_UNKNOWN, "elapsed unknown");
+        ModContent.CONTENT.translation(VIEW_LEFT, "~%s left");
+        ModContent.CONTENT.translation(VIEW_LEFT_HINT, "Approximate: the crafts left at the pace of those done so far");
+        ModContent.CONTENT.translation(VIEW_LIST, "List");
+        ModContent.CONTENT.translation(VIEW_STALLED, "Waiting for power");
+        ModContent.CONTENT.translation(VIEW_COUNT, "%s/%s");
+        ModContent.CONTENT.translation(VIEW_IN_FLIGHT, "%s in flight");
+        ModContent.CONTENT.translation(VIEW_FROM_STORAGE, "From storage");
+        ModContent.CONTENT.translation(VIEW_WAITING_FOR, "Waiting: %s");
+        ModContent.CONTENT.translation(VIEW_MISSING_INPUT, "missing input");
+        ModContent.CONTENT.translation(VIEW_NO_POWER, "no power");
+        ModContent.CONTENT.translation(VIEW_PROVIDER_AT, "Provider at %s %s %s");
+        ModContent.CONTENT.translation(VIEW_FOLDED, "Folded: shows the worst state below it");
+        for (CpuNodeState state : CpuNodeState.values()) {
+            ModContent.CONTENT.translation(state.translationKey(), state.english());
+        }
         ModContent.CONTENT.translation(INFO_STATS, "CPU: %s steps, %s lanes, %s crafts per dispatch");
         ModContent.CONTENT.translation(INFO_CONFLICT, "Another CPU core touches this cluster: neither runs");
         ModContent.CONTENT.translation(INFO_IDLE, "Idle");
@@ -144,5 +189,11 @@ public final class CpuContent {
         CraftingDeliveries.listen(CraftingOutputs.INSTANCE);
         Platform.get().network().registerToClient(MaxtechStorage.MOD_ID, JobToastPayload.TYPE,
                 JobToastPayload.STREAM_CODEC, (payload, player) -> JobToasts.show(payload));
+        Platform.get().network().registerToClient(MaxtechStorage.MOD_ID, CpuStatus.TYPE, CpuStatus.CODEC,
+                (payload, player) -> {
+                    if (player.containerMenu instanceof CpuMenu menu && menu.containerId == payload.containerId()) {
+                        menu.accept(payload);
+                    }
+                });
     }
 }

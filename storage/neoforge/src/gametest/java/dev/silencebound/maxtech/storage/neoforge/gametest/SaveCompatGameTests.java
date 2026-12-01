@@ -4,7 +4,7 @@ import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
-import dev.silencebound.maxtech.lib.save.SaveFormat;
+import dev.silencebound.maxtech.lib.api.save.SaveFormat;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;

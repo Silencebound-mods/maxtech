@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import static dev.silencebound.maxtech.lib.api.transfer.PortFaceMode.OFF;
 import static dev.silencebound.maxtech.lib.api.transfer.PortFaceMode.PULL;
 import static dev.silencebound.maxtech.lib.api.transfer.PortFaceMode.PUSH;
@@ -322,12 +323,13 @@ public final class TransferPortEnergyGameTests {
     private static long remainderAfterLoad(GameTestHelper helper, PortEntity port) {
         ServerLevel level = helper.getLevel();
         TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
-        port.port.save(out);
+        port.port.save(SaveViews.output(out));
         CompoundTag saved = out.buildResult();
         PortEntity copy = port(helper, new BlockPos(5, 1, 2));
-        copy.port.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), saved));
+        copy.port
+                .load(SaveViews.input(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), saved)));
         TagValueOutput again = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
-        copy.port.save(again);
+        copy.port.save(SaveViews.output(again));
         return Nbt.getLongOr(Nbt.getCompoundOrEmpty(again.buildResult(), "energy_remainder"), "held", 0L);
     }
 

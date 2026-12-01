@@ -78,6 +78,8 @@ public final class CraftingSession {
     private final Consumer<CustomPacketPayload> sink;
     private BooleanSupplier extended = () -> CraftingMode.current().extended();
     private boolean closed;
+    /** False for a screen that shows one job only (a CPU's): the network's craftable list is never sent. */
+    private boolean listsCraftables = true;
     private long lastAction = Long.MIN_VALUE;
 
     private final ServerSyncedList<KindKey<?>> craftables;
@@ -200,7 +202,9 @@ public final class CraftingSession {
             return;
         }
         NetworkState net = network.get();
-        syncCraftables(net, gameTime);
+        if (listsCraftables) {
+            syncCraftables(net, gameTime);
+        }
         if (watchingJobs && net != null && gameTime >= nextJobsCheck) {
             nextJobsCheck = gameTime + JOBS_INTERVAL;
             List<RequestPayloads.JobSummary> jobs = summaries(net);
@@ -212,6 +216,38 @@ public final class CraftingSession {
         if (watched != null && net != null) {
             tickWatched(net, gameTime);
         }
+    }
+
+    /**
+     * Makes this the session of a screen that shows one job (a crafting CPU's progress view): it never sends the
+     * network's craftable list, and its menu picks the job with {@link #watch} instead of the client.
+     */
+    public CraftingSession jobOnly() {
+        listsCraftables = false;
+        return this;
+    }
+
+    /**
+     * Watches job {@code id} as {@code VIEW_JOB} does, for a menu that checked the viewer's access itself and names the
+     * job on the server (a CPU's own job): no action limit, no access check, no notice. False when the job is not on
+     * the session's network. Server thread.
+     */
+    public boolean watch(UUID id) {
+        NetworkState net = network.get();
+        if (closed || net == null) {
+            return false;
+        }
+        CraftingJob job = find(net, id);
+        if (job == null) {
+            return false;
+        }
+        view(net, job, net.level().getGameTime());
+        return true;
+    }
+
+    /** Stops sending the watched job's progress. */
+    public void unwatch() {
+        watched = null;
     }
 
     /** The menu closed: pending plans are dropped when they come back. */
@@ -588,7 +624,7 @@ public final class CraftingSession {
      * Crafts step {@code step} still has to run: its crafts less those whose main output came back. A craft's output is
      * the step's amount to craft over its crafts, rounded up; a done job has none left.
      */
-    static long left(CraftingJob job, @Nullable JobRun run, int step) {
+    public static long left(CraftingJob job, @Nullable JobRun run, int step) {
         CraftingJob.Step s = job.steps().get(step);
         if (s.crafts() <= 0 || job.state() == JobState.DONE) {
             return 0;

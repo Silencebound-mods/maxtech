@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.farms.mixer;
 
+import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.FarmsTasks;
 import dev.silencebound.maxtech.farms.hub.HubHandlers;
@@ -215,19 +216,19 @@ public final class MixerBlockEntity extends BlockEntity {
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider portRegistries) {
         ValueOutput out = TagValueOutput.wrap(PortSaving.reporter(this), portRegistries, tag);
         super.saveAdditional(tag, portRegistries);
-        slots.save(out.child("items"));
-        water.save(out.child("water"));
-        medium.save(out.child("medium"));
-        process.save(out.child("process"));
+        slots.save(SaveViews.output(out.child("items")));
+        water.save(SaveViews.output(out.child("water")));
+        medium.save(SaveViews.output(out.child("medium")));
+        process.save(SaveViews.output(out.child("process")));
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider portRegistries) {
         ValueInput in = TagValueInput.create(PortSaving.reporter(this), portRegistries, tag);
         super.loadAdditional(tag, portRegistries);
-        in.child("items").ifPresent(slots::load);
-        in.child("water").ifPresent(water::load);
-        in.child("medium").ifPresent(medium::load);
-        in.child("process").ifPresent(process::load);
+        in.child("items").map(SaveViews::input).ifPresent(slots::load);
+        in.child("water").map(SaveViews::input).ifPresent(water::load);
+        in.child("medium").map(SaveViews::input).ifPresent(medium::load);
+        in.child("process").map(SaveViews::input).ifPresent(process::load);
     }
 }

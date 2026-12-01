@@ -6,8 +6,8 @@ import dev.silencebound.maxtech.lib.api.transfer.PortFaces;
 import dev.silencebound.maxtech.lib.api.transfer.PortSettings;
 import dev.silencebound.maxtech.lib.api.transfer.PortStatus;
 import dev.silencebound.maxtech.lib.platform.CachedBlockLookup;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
+import dev.silencebound.maxtech.lib.api.save.SaveInput;
+import dev.silencebound.maxtech.lib.api.save.SaveOutput;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import net.minecraft.core.BlockPos;
@@ -62,11 +62,11 @@ abstract class PortChannel {
     abstract int operate(LibTransferPort port, int faces, long amount);
 
     /** Saves what the channel holds beyond its buffers (the energy remainder) beside the port's settings. */
-    void save(ValueOutput output) {
+    void save(SaveOutput output) {
     }
 
     /** Loads what {@link #save} wrote; data without it resets that state. */
-    void load(ValueInput input) {
+    void load(SaveInput input) {
     }
 
     /** The configured most one operation moves, before the owner's and the player's caps. */

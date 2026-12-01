@@ -9,3 +9,5 @@ Part of the [Lib api inventory](../lib-1.0.md); labels as defined there.
 | `AccentButton`, `IconButton`, `Icon` | Text buttons (normal and compact, toggles lit while on); icon buttons (plain, toggle, cycle) and what they show (sprite, glyph, swatch, item). | experimental |
 | `AccentPanel`, `AccentInset`, `AccentRow`, `AccentTabRow` | A panel as a layout with content edges; a dark well; list rows; page tabs with badges. | experimental |
 | `AccentReadout`, `AccentTag`, `AccentStatus`, `AccentToast`, `ScrollBar` | A label and value; a small tag; state colours and dots; an in-screen toast and a notice outside screens; the scroll bar. | experimental |
+| **`lib.api.client.gui.input`** | Input values the GUI api passes to mod code, so no api signature names a 1.21.1 input stand-in (ADR-0020, Lib 0.29.0). Widget overrides of their base classes' input methods keep the game's events. | experimental |
+| `ButtonPress` | What pressed a button: mouse button or key and the modifier keys (`hasShiftDown`, ...); `AccentButton.dynamic` passes one to its action. | experimental |

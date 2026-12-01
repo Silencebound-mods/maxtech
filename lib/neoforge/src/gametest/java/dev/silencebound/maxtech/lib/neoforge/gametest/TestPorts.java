@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
@@ -210,18 +211,18 @@ public final class TestPorts {
         protected void saveAdditional(CompoundTag portTag, HolderLookup.Provider portRegistries) {
             ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), portRegistries, portTag);
             super.saveAdditional(portTag, portRegistries);
-            input.save(output.child("input"));
-            this.output.save(output.child("output"));
-            port.save(output);
+            input.save(SaveViews.output(output.child("input")));
+            this.output.save(SaveViews.output(output.child("output")));
+            port.save(SaveViews.output(output));
         }
 
         @Override
         protected void loadAdditional(CompoundTag portTag, HolderLookup.Provider portRegistries) {
             ValueInput input = TagValueInput.create(PortSaving.reporter(this), portRegistries, portTag);
             super.loadAdditional(portTag, portRegistries);
-            this.input.load(input.childOrEmpty("input"));
-            output.load(input.childOrEmpty("output"));
-            port.load(input);
+            this.input.load(SaveViews.input(input.childOrEmpty("input")));
+            output.load(SaveViews.input(input.childOrEmpty("output")));
+            port.load(SaveViews.input(input));
         }
     }
 

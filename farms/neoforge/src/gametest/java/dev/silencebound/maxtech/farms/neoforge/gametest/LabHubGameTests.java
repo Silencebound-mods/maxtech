@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.farms.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.HubStorage;
@@ -560,7 +561,7 @@ public final class LabHubGameTests {
         });
         larger.set(HubStorage.SIZE, new ItemStack(Items.BONE, 9));
         TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
-        larger.save(out.child("items"));
+        larger.save(SaveViews.output(out.child("items")));
         hub.loadWithComponents(out.buildResult(), registries);
         helper.assertValueEqual(hub.storage().slots().overflow().size(), 1, "overflow after loading");
         helper.assertTrue(!hub.isPristine(), "a hub with overflow counts as pristine");

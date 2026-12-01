@@ -8,8 +8,8 @@ import dev.silencebound.maxtech.lib.api.recipe.MachineRecipe;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeShape;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeType;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
+import dev.silencebound.maxtech.lib.api.save.SaveInput;
+import dev.silencebound.maxtech.lib.api.save.SaveOutput;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -122,10 +122,10 @@ public interface MachineProcess {
      * Writes the progress, the run's recipe id, the mode and the MU paid but not yet used by a run, leaving out
      * defaults. Saves written before {@code paid} existed load with 0.
      */
-    void save(ValueOutput output);
+    void save(SaveOutput output);
 
     /** Reads what {@link #save} wrote, without saving or waking; an unknown mode loads as the first. */
-    void load(ValueInput input);
+    void load(SaveInput input);
 
     /**
      * Collects a process's parts; {@link #build()} checks them against the recipe type's shape. Not thread-safe; use on

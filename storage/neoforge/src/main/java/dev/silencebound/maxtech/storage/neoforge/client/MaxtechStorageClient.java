@@ -12,6 +12,7 @@ import dev.silencebound.maxtech.storage.controller.client.ControllerScreen;
 import dev.silencebound.maxtech.storage.controller.module.client.SecurityScreen;
 import dev.silencebound.maxtech.storage.controller.recorder.client.RecordsScreen;
 import dev.silencebound.maxtech.storage.crafting.client.CraftingScreens;
+import dev.silencebound.maxtech.storage.crafting.cpu.client.CpuScreen;
 import dev.silencebound.maxtech.storage.crafting.generator.client.GeneratorScreen;
 import dev.silencebound.maxtech.storage.crafting.overview.client.CrafterManagerScreen;
 import dev.silencebound.maxtech.storage.crafting.provider.client.ProviderScreen;
@@ -89,6 +90,7 @@ public final class MaxtechStorageClient {
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, SensorContent.MENU, SensorScreen::new);
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ModMenus.STOCK_KEEPER, StockKeeperScreen::new);
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ModMenus.RESEARCH, ResearchScreen::new);
+        Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ModMenus.CRAFTING_CPU, CpuScreen::new);
         PuzzleScreens.install();
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ModMenus.WORKBENCH, CellWorkbenchScreen::new);
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ModMenus.DISPLAY, DisplayScreen::new);

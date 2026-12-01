@@ -1769,3 +1769,11 @@ The 26.1 sections below hold for 1.21.1 except for these points.
   barrel takes them on top and bottom only and lets a little decay. A tank item takes at most 1,000 mB per insert, so
   fill it in a loop. Fissile fuel and uranium hexafluoride are not radioactive (chemical cells store them). Storage's
   bulk cells hold a single kind; a cell meant for several chemicals is large or smaller.
+- DFU on 1.21.1 (compiled and GameTested, `cpu_view_start_time_saved`): a `RecordCodecBuilder` holds at most 16 fields,
+  so `JobRun` saves its extra fields as a second `MapCodec` record joined with `Codec.mapPair(first, second).codec()`;
+  both halves read the same flat map, so adding a field to the second record with `optionalFieldOf(name, default)` loads
+  older saves (the field missing) with the default. Remove the key from the encoded `CompoundTag` to test an old save.
+- GameTests (1.21.1, seen in `cpu_view_*`): a `NetworkGameTests.player` has no connection, so
+  `displayClientMessage` on it throws (use `connectedPlayer`); `connectedPlayer`'s mock connection allows mod payloads
+  only, so `ServerPlayer.openMenu` (NeoForge's `neoforge:advanced_open_screen`) throws on it. Test a menu by building
+  its server side directly with a collecting sender.

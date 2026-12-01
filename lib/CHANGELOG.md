@@ -7,6 +7,9 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- **Api** `lib.api.net.Payloads` (experimental, Lib 0.29.0): register a mod's play payloads in either direction and send them to a player, the server or the players tracking a chunk, without the loader's networking.
+- **Api** `lib.api.save` (Lib 0.29.0): `SaveInput` and `SaveOutput` (stable), the saving views every api `save`/`load` method now takes, and `SaveViews` (experimental) to make them from the game's views and back.
+- **Api** `lib.api.client.gui.input.ButtonPress` (experimental, Lib 0.29.0): what pressed a button, with its modifier keys.
 - **Api** `KindBridge.item` (experimental, Lib 0.28.0): a kind's handler inside a container item; `SimulatingKindBridge.withItems` gives a bridge one from an item capability, and the Mekanism chemical bridge reaches Mekanism's chemical tanks and other chemical items.
 - Mekanism's chemicals as a resource kind, `maxtech_lib:mekanism_chemical` (with Mekanism 10.7.19 or later), with Mekanism's chemical tags and its icons and colours.
 - Lib's transfer ports move Mekanism's chemicals to and from Mekanism's blocks, Mekanism's side last, counting only what it really moved; a chemical a Mekanism block gives by mistake goes back to it.
@@ -19,6 +22,10 @@ Api changes are marked **Api**.
 - **Api** `StackKey` (Lib 0.27.0): use `KindKey` with `ResourceKinds.ITEM` or `ResourceKinds.FLUID`; `ItemKey` and `FluidKey` stay as their keys. Removed at the next Lib major.
 
 ### Changed
+- **Api** Breaking (Lib 0.29.0): `ConduitState`, `ItemSlots`, `ResourceTank`, `TransferPort`, `MachineProcess` and `RedstoneControl` save to a `SaveOutput` and load from a `SaveInput` instead of the internal 1.21.1 stand-ins `ValueOutput`/`ValueInput`; wrap the game's views with `SaveViews.output`/`SaveViews.input`. `AccentButton.dynamic` passes a `ButtonPress` to its action instead of an `InputWithModifiers`. No stable api type names a `lib.shim` type any more (ADR-0020).
+- **Api** Save versions moved from the internal `lib.save` into `lib.api.save` (experimental, Lib 0.29.0): `SaveFormat` and `MigrationStep`; `SaveFormat`'s view methods take `SaveInput`/`SaveOutput`.
+- **Api** `ItemOutput` is experimental (Lib 0.29.0): its item is the 1.21.1 stand-in `ItemStackTemplate`.
+- The build fails when Storage or Farms calls an `@ApiStatus.Internal` member of Lib's api (`checkInternalApiUse`), except for calls on the allowlist with their reason.
 - **Api** `InfoFormat` moved from the internal `lib.info` into the stable `lib.api.info` (Lib 0.24.0), unchanged. Storage now registers through `lib.api.registry` instead of `lib.platform`'s registry types.
 
 ### Fixed
