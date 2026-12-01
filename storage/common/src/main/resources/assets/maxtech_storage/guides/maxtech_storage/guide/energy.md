@@ -18,7 +18,7 @@ they touch and use no channel. Generators fill the controller's buffer first; ce
 <Config key="energy.cells.tier3.capacity" unit="MU" /> (tier 3). Operations pay from the stored MU. With the store
 empty and too little generated, everything slows down to match; nothing breaks.
 
-<GameScene zoom="3" interactive>
+<GameScene zoom="3" interactive={true}>
 <ImportStructure src="energy.nbt" />
 <DiamondAnnotation pos="1.5 0.5 0" color="#ff00e5ff">
 Fuel generator

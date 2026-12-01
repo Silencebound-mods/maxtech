@@ -20,7 +20,7 @@ faces. Its back links to a cable or device; ghost filter slots name what to move
 fluid, or a filled tank of another kind (such as a Mekanism chemical tank) for what it holds. **Import** takes into the
 network, **Export** puts out (a blank filter exports nothing).
 
-<GameScene zoom="3" interactive>
+<GameScene zoom="3" interactive={true}>
 <ImportStructure src="ports.nbt" />
 <DiamondAnnotation pos="1.5 1 1.5" color="#ff00e5ff">
 Import: chest into the network

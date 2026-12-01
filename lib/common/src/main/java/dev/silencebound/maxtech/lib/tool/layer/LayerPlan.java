@@ -41,7 +41,7 @@ public record LayerPlan(List<Cell> cells, Problem problem, @Nullable BlockPos at
     public enum Step {
         /** The cell is free (air, plants, water): a conduit goes in. */
         PLACE,
-        /** A block is dug out and kept; a conduit goes in. */
+        /** A block is dug out and drops as mined; a conduit goes in. */
         DIG,
         /** A block is replaced by a conduit wearing it as its facade. */
         COVER,

@@ -60,15 +60,6 @@ final class LayerStores {
         }
     }
 
-    /** Takes {@code item} first from {@code store}, then from the player's inventory; returns how many were taken. */
-    static int takeAnywhere(LayerStore store, Player player, ItemKey item, int amount) {
-        int taken = store.take(item, amount);
-        if (taken < amount && !(store instanceof InventoryStore)) {
-            taken += new InventoryStore(player).take(item, amount - taken);
-        }
-        return taken;
-    }
-
     /** The player's main inventory, offhand and armour, matched by item and components. */
     static final class InventoryStore implements LayerStore {
         private final Player player;

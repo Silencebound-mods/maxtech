@@ -11,7 +11,7 @@ item_ids:
 
 A storage network is the cables and devices that touch each other. It needs power (MU) and something to store in.
 
-<GameScene zoom="3" interactive>
+<GameScene zoom="3" interactive={true}>
 <Block id="fuel_generator" x="0" y="0" z="0" p:facing="north" />
 <Block id="storage_drive" x="1" y="0" z="0" p:facing="north" />
 <Block id="storage_terminal" x="2" y="0" z="0" p:facing="north" />
@@ -24,7 +24,7 @@ A storage network is the cables and devices that touch each other. It needs powe
 
 <RecipeFor id="maxtech_storage:fuel_generator" />
 
-<GameScene zoom="3" interactive>
+<GameScene zoom="3" interactive={true}>
 <ImportStructure src="first_network.nbt" />
 <DiamondAnnotation pos="0.5 1 1.5" color="#ff00e5ff">
 Controller

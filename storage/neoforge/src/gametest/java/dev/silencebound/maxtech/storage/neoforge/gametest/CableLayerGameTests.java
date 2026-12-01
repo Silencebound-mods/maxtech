@@ -149,8 +149,8 @@ public final class CableLayerGameTests {
     }
 
     /**
-     * A deep run one block under a stone floor: the four dug stone go into the network, the MU paid is per cable plus
-     * per dug block, and undo takes the stone back out of the network and the cables back in.
+     * A deep run one block under a stone floor: the four dug stone drop as mined, so four cobblestone go into the
+     * network, the MU paid is per cable plus per dug block, and undo takes the cables back in and puts no stone back.
      */
     private static void digsIntoNetwork(GameTestHelper helper) {
         TestStorage.TestDevice drive = network(helper);
@@ -175,8 +175,8 @@ public final class CableLayerGameTests {
             for (int x = 10; x <= 13; x++) {
                 assertCable(helper, new BlockPos(x, 0, 8), plain, null);
             }
-            ItemKey stone = ItemKey.of(Items.STONE);
-            helper.assertValueEqual(network.contents().amount(StorageKeys.of(stone)), 4L, "dug stone stored");
+            ItemKey cobble = ItemKey.of(Items.COBBLESTONE);
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(cobble)), 4L, "dug stone stored");
             helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(plainItem))), 4L,
                     "cables taken");
             long paid = 6L * EnergyLayerCost.energyPerCable() + 4L * EnergyLayerCost.energyPerDug();
@@ -186,9 +186,9 @@ public final class CableLayerGameTests {
             LayerRuns.Result undone = LayerRuns.undo(player, layer);
             helper.assertValueEqual(undone.count(), 6, "cells taken back");
             for (int x = 10; x <= 13; x++) {
-                helper.assertBlockPresent(Blocks.STONE, new BlockPos(x, 0, 8));
+                helper.assertBlockPresent(Blocks.AIR, new BlockPos(x, 0, 8));
             }
-            helper.assertValueEqual(network.contents().amount(StorageKeys.of(stone)), 0L, "stone taken back out");
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(cobble)), 4L, "cobblestone kept");
             helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(plainItem))), 10L,
                     "cables back in");
         }).thenSucceed();

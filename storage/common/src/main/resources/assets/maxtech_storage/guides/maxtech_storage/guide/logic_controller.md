@@ -15,7 +15,7 @@ The <ItemLink id="maxtech_storage:logic_controller" /> lets a network react to e
 finished craft, a [sensor](sensor.md) reading), checks what is true and acts: switches devices, gives redstone, asks for
 crafts, moves items or posts a notice. Devices are picked by [label](labels.md).
 
-<GameScene zoom="3" interactive>
+<GameScene zoom="3" interactive={true}>
 <ImportStructure src="logic.nbt" />
 <DiamondAnnotation pos="1.5 0.5 1" color="#ff00e5ff">
 Logic controller

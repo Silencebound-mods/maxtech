@@ -34,7 +34,7 @@ Cables join devices into a network and set how many devices a stretch carries. T
 | <ItemLink id="storage_cable_tier_3" /> | <Config key="network.channels.tier3" /> |
 | <ItemLink id="storage_cable_tier_4" /> | <Config key="network.channels.tier4" /> |
 
-<GameScene zoom="3" interactive>
+<GameScene zoom="3" interactive={true}>
 <ImportStructure src="cables.nbt" />
 <DiamondAnnotation pos="1.5 0.5 1.5" color="#ff00e5ff">
 Tier 4

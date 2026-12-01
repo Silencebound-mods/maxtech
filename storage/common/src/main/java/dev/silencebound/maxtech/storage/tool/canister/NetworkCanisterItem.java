@@ -82,10 +82,21 @@ public final class NetworkCanisterItem extends Item {
         return InteractionResult.sidedSuccess(context.getLevel().isClientSide());
     }
 
-    /** A handler, pickup, placing or the network; see the class comment. */
+    /**
+     * A handler, pickup, placing or the network; see the class comment. With a slot upgrade in the other hand the use
+     * applies it instead: a canister in the main hand would otherwise take every use and the upgrade never run.
+     */
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
+        ItemStack other = player.getItemInHand(
+                hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
+        if (other.getItem() instanceof CanisterSlotUpgradeItem) {
+            if (player instanceof ServerPlayer server) {
+                CanisterSlotUpgradeItem.apply(server, other, stack);
+            }
+            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+        }
         if (player instanceof ServerPlayer server && level instanceof ServerLevel serverLevel) {
             act(server, serverLevel, stack);
         }

@@ -219,7 +219,7 @@
   "maxtech_lib.gui.conduit_layer.route.covered": "Covered",
   "maxtech_lib.gui.conduit_layer.route.covered.hint": "In the top block of the ground, which stays on the cable as a facade",
   "maxtech_lib.gui.conduit_layer.route.deep": "Deep",
-  "maxtech_lib.gui.conduit_layer.route.deep.hint": "Down at the start, along at the set depth, up at the end; dug blocks are kept",
+  "maxtech_lib.gui.conduit_layer.route.deep.hint": "Down at the start, along at the set depth, up at the end; dug blocks drop as mined",
   "maxtech_lib.gui.conduit_layer.route.label": "Route",
   "maxtech_lib.gui.conduit_layer.route.label.tooltip": "Route: %s",
   "maxtech_lib.gui.conduit_layer.route.surface": "Surface",
