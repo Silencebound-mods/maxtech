@@ -10,6 +10,7 @@ Api changes are marked **Api**.
 - A shell with frame bars draws its glass in the plane of the bars' outer faces, between the bars, instead of one bar deep; the contents sit `inset` px behind it and the label marks lie on it.
 
 ### Added
+- **Api** `lib.api.multiblock` (experimental, Lib 0.30.0): multiblock types (`MultiblockType`, built with `FreeForm.builder`: member rule, designated or elected core, join rule, size limit and ceiling, `MultiblockLogic` events), the `Multiblock` view and `ConnectedFaces`, the connected-texture maths of Storage's controller and CPU blocks. The engine joins, merges into the oldest, splits and darkens members over the limit; hooking it into levels follows.
 - **Api** `lib.api.net.Payloads` (experimental, Lib 0.29.0): register a mod's play payloads in either direction and send them to a player, the server or the players tracking a chunk, without the loader's networking.
 - **Api** `lib.api.save` (Lib 0.29.0): `SaveInput` and `SaveOutput` (stable), the saving views every api `save`/`load` method now takes, and `SaveViews` (experimental) to make them from the game's views and back.
 - **Api** `lib.api.client.gui.input.ButtonPress` (experimental, Lib 0.29.0): what pressed a button, with its modifier keys.
