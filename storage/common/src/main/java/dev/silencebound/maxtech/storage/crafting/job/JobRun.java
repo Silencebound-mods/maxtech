@@ -33,6 +33,8 @@ import org.jspecify.annotations.Nullable;
 public final class JobRun {
     /** No CPU runs the job. */
     public static final long NO_CPU = Long.MIN_VALUE;
+    /** {@link #startedAt()} of a job no CPU took yet, or of one saved before start times were kept. */
+    public static final long NO_TIME = Long.MIN_VALUE;
 
     private record Amount(KindKey<?> key, long amount) {
         static final Codec<Amount> CODEC = RecordCodecBuilder
@@ -63,10 +65,20 @@ public final class JobRun {
                 .apply(i, Saved::new));
     }
 
-    /** The saved run beside the hand-over count, which the 16 fields of {@link Saved} have no room for. */
-    public static final Codec<JobRun> CODEC = Codec.mapPair(Saved.CODEC, Codec.LONG.optionalFieldOf("handed", 0L))
-            .codec()
-            .xmap(saved -> new JobRun(saved.getFirst(), saved.getSecond()), run -> Pair.of(run.save(), run.handed));
+    /**
+     * The fields the 16 of {@link Saved} have no room for: the hand-over count and the start time; a run saved without
+     * the start time loads with {@link #NO_TIME}.
+     */
+    private record More(long handed, long startedAt) {
+        static final MapCodec<More> CODEC = RecordCodecBuilder.mapCodec(i -> i
+                .group(Codec.LONG.optionalFieldOf("handed", 0L).forGetter(More::handed),
+                        Codec.LONG.optionalFieldOf("started_at", NO_TIME).forGetter(More::startedAt))
+                .apply(i, More::new));
+    }
+
+    public static final Codec<JobRun> CODEC = Codec.mapPair(Saved.CODEC, More.CODEC).codec().xmap(
+            saved -> new JobRun(saved.getFirst(), saved.getSecond()),
+            run -> Pair.of(run.save(), new More(run.handed, run.startedAt)));
 
     private final UUID job;
     final long origin;
@@ -94,6 +106,8 @@ public final class JobRun {
      * {@link #delivered} counts once the job ends, never added to it.
      */
     long handed;
+    /** Game time a CPU first took the job; {@link #NO_TIME} before that, and for a run saved without it. */
+    long startedAt = NO_TIME;
     /**
      * Finished outputs of the job's key that arrived in storage and still wait for one try to go to the requester's
      * inventory; the next handover ({@link CraftDelivery#handOver}) clears it. Not saved: after a restart they simply
@@ -140,7 +154,7 @@ public final class JobRun {
         this.cpuTier = cpuTier;
     }
 
-    private JobRun(Saved saved, long handed) {
+    private JobRun(Saved saved, More more) {
         this(saved.job(), saved.origin(), saved.sent().size(), saved.priority(), saved.cpuTier());
         cancelling = saved.cancelling();
         cpu = saved.cpu();
@@ -156,7 +170,8 @@ public final class JobRun {
         load(missing, saved.missing());
         load(pull, saved.pull());
         delivered = saved.delivered();
-        this.handed = handed;
+        handed = more.handed();
+        startedAt = more.startedAt();
     }
 
     private static void load(Object2LongMap<KindKey<?>> map, List<Amount> amounts) {
@@ -205,6 +220,14 @@ public final class JobRun {
     /** The CPU core running the job, or {@link #NO_CPU}. */
     public long cpu() {
         return cpu;
+    }
+
+    /**
+     * Game time a CPU first took the job, for the CPU view's elapsed time and estimate; {@link #NO_TIME} while it waits
+     * for its first CPU, and for a run saved before start times were kept.
+     */
+    public long startedAt() {
+        return startedAt;
     }
 
     /** Crafts sent so far for step {@code index}. */
