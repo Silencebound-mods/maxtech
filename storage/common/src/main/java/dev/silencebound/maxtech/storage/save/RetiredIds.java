@@ -22,7 +22,25 @@ public final class RetiredIds {
     public static final Map<ResourceLocation, ResourceLocation> BLOCKS_AND_ITEMS = Map.of(CAPACITOR_BANK,
             id("energy_cell_tier_1"));
 
+    /** Storage's cable layer became Lib's ({@code maxtech_lib:conduit_layer}, Lib 0.31.0); items only. */
+    public static final ResourceLocation CABLE_LAYER = id("cable_layer");
+
+    /** Retired item ids that name an item only (no block), to their replacements. */
+    public static final Map<ResourceLocation, ResourceLocation> ITEMS = Map.of(CABLE_LAYER, lib("conduit_layer"));
+
+    /**
+     * Retired data component ids to the components that replaced them, so an old cable layer keeps its picked cable,
+     * colour and start. Its charge stays in Storage's {@code layer_energy}.
+     */
+    public static final Map<ResourceLocation, ResourceLocation> COMPONENTS = Map.of(id("layer_cable"),
+            lib("conduit_layer_conduit"), id("layer_colour"), lib("conduit_layer_colour"), id("layer_start"),
+            lib("conduit_layer_start"));
+
     private RetiredIds() {
+    }
+
+    private static ResourceLocation lib(String path) {
+        return ResourceLocation.fromNamespaceAndPath("maxtech_lib", path);
     }
 
     private static ResourceLocation id(String path) {

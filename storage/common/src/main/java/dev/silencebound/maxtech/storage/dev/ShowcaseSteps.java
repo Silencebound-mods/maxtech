@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.dev;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.tool.layer.ConduitLayerContent;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.bulk.BulkContent;
 import dev.silencebound.maxtech.storage.bulk.BulkDriveBlockEntity;
@@ -31,7 +32,6 @@ import dev.silencebound.maxtech.storage.port.PortContent;
 import dev.silencebound.maxtech.storage.signal.SignalContent;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import dev.silencebound.maxtech.storage.tool.goggles.GogglesContent;
-import dev.silencebound.maxtech.storage.tool.layer.LayerContent;
 import dev.silencebound.maxtech.storage.tool.probe.ProbeContent;
 import dev.silencebound.maxtech.storage.tool.tracepen.TracePenContent;
 import dev.silencebound.maxtech.storage.tool.uplink.UplinkContent;
@@ -410,7 +410,7 @@ public final class ShowcaseSteps {
                                 && chest.countItem(WrenchContent.WRENCH.get()) == 0 ? Check.DONE : Check.OPEN),
                 manual("Wear the " + icon(GogglesContent.NETWORK_GOGGLES.get()) + " goggles",
                         "cables and devices show the network"),
-                manual("Use the " + icon(LayerContent.CABLE_LAYER.get()) + " cable layer", "it lays cable"),
+                manual("Use the " + icon(ConduitLayerContent.CONDUIT_LAYER.get()) + " cable layer", "it lays cable"),
                 manual("Open the " + icon(UplinkContent.POCKET_UPLINK.get()) + " uplink, tablet and terminal",
                         "each opens this network"),
                 manual("Try the " + icon(TracePenContent.TRACE_PEN.get()) + " trace pen and zone painter",

@@ -53,6 +53,8 @@ public final class ServerConfig {
     public static final LongSupplier TRANSFER_ENERGY_PER_OP;
     public static final IntSupplier TRANSFER_MIN_INTERVAL_TICKS;
     public static final IntSupplier TRANSFER_FILTER_SIZE;
+    /** Most cells one conduit layer run covers ({@code conduitLayer.maxLength}). */
+    public static final IntSupplier LAYER_MAX_LENGTH;
 
     private static volatile @Nullable ConfigFile file;
     private static volatile FeRate feRate = FeRate.ONE_TO_ONE;
@@ -143,6 +145,13 @@ public final class ServerConfig {
         TRANSFER_FILTER_SIZE = BUILDER
                 .comment("Most entries (resources and tags) a player can put in one transfer port filter.")
                 .defineInRange("filterSize", CONFIG.intDefault("transfer.filterSize"), 1, 54);
+        BUILDER.pop();
+
+        BUILDER.push("conduitLayer");
+        LAYER_MAX_LENGTH = BUILDER
+                .comment("Most blocks one cable layer run covers, both ends included; also the longest run it picks",
+                        "up.")
+                .defineInRange("maxLength", CONFIG.intDefault("conduitLayer.maxLength"), 1, 256);
         BUILDER.pop();
 
     }

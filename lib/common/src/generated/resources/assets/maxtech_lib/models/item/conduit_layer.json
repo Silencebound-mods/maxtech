@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "maxtech_storage:item/cable_layer"
+    "layer0": "maxtech_lib:item/conduit_layer"
   }
 }

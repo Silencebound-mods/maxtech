@@ -29,6 +29,7 @@ public final class LibLangSections {
         all.add(RecipeViewerLang::addTo);
         all.add(TooltipLang::addTo);
         all.add(FilterLang::addTo);
+        all.add(ConduitLayerLang::addTo);
         return all;
     }
 }

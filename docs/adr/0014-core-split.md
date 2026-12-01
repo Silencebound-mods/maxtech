@@ -82,3 +82,14 @@ third-party library Lib bundles, and it is allowed because its licences permit r
   the `<Config>` tag. Lib's internals hold the tag, the website export's rewrite and the GuideME calls.
 - The build's hot reload and website tasks live in `maxtech.neoforge` and apply to any mod with guide pages.
 - A Lib-only install loads GuideME too; a newer GuideME from another mod (AE2) still replaces the bundled one.
+
+## Amendment: shared conduit tools in Lib (owner decision 2026-12-01, Lib 0.31.0)
+
+Storage's cable layer became a tool for every conduit type, so Farms' lab tubes and later mods get it without
+Storage. The exception for the facade widens to shared conduit tools: items every mod with conduits needs may live in
+Lib. The cable layer moved there as `maxtech_lib:conduit_layer` with a recipe from vanilla items (`c:` tags where one
+exists); mods hook into it through `lib.api.conduit.layer` (a source of pieces such as Storage's network, a cost such
+as Storage's MU). Anything else player-facing still goes in a mod above Lib, and so do guide books.
+
+- Storage's old `maxtech_storage:cable_layer` id and its data components are registry aliases of Lib's, so old layers
+  in inventories and containers load with their cable, colour, start and charge.

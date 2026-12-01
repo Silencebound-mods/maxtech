@@ -43,7 +43,10 @@ import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 
-/** MaxTech Lib: the shared code every MaxTech mod builds on, with no player-facing content of its own (ADR-0014). */
+/**
+ * MaxTech Lib: the shared code every MaxTech mod builds on, with no player-facing content of its own apart from shared
+ * conduit tools (ADR-0014).
+ */
 public final class MaxtechLib {
     public static final String MOD_ID = "maxtech_lib";
 

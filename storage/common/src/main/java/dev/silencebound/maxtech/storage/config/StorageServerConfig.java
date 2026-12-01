@@ -1675,8 +1675,8 @@ public final class StorageServerConfig {
     public static final IntSupplier LAYER_MAX_INPUT;
     /** FE the cable layer spends per cable laid ({@code tools.layer.energyPerCable}). */
     public static final IntSupplier LAYER_ENERGY_PER_CABLE;
-    /** Most positions in one cable layer run ({@code tools.layer.maxLength}). */
-    public static final IntSupplier LAYER_MAX_LENGTH;
+    /** FE the cable layer spends per block it digs or covers ({@code tools.layer.energyPerDug}). */
+    public static final IntSupplier LAYER_ENERGY_PER_DUG;
 
     static {
         ConfigBuilder builder = BUILDER;
@@ -1688,8 +1688,10 @@ public final class StorageServerConfig {
                 .defineInRange("maxInput", CONFIG.intDefault("tools.layer.maxInput"), 1, Integer.MAX_VALUE);
         LAYER_ENERGY_PER_CABLE = builder.comment("MU the cable layer spends for each cable it lays. 0 makes it free.")
                 .defineInRange("energyPerCable", CONFIG.intDefault("tools.layer.energyPerCable"), 0, Integer.MAX_VALUE);
-        LAYER_MAX_LENGTH = builder.comment("Most blocks one cable layer run covers, both ends included.")
-                .defineInRange("maxLength", CONFIG.intDefault("tools.layer.maxLength"), 1, 256);
+        LAYER_ENERGY_PER_DUG = builder
+                .comment("MU the cable layer spends for each block it digs out or covers on an underground run.",
+                        "0 makes digging free. Run length is Lib's conduitLayer.maxLength.")
+                .defineInRange("energyPerDug", CONFIG.intDefault("tools.layer.energyPerDug"), 0, Integer.MAX_VALUE);
         builder.pop();
         builder.pop();
     }

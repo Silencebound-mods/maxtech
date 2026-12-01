@@ -1,17 +1,11 @@
 {
-  "neoforge:conditions": [
-    {
-      "type": "maxtech_lib:content_enabled",
-      "toggle": "maxtech_storage:wireless"
-    }
-  ],
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_storage_cable": {
+    "has_piston": {
       "conditions": {
         "items": [
           {
-            "items": "#maxtech_storage:storage_cable_tier_1"
+            "items": "minecraft:piston"
           }
         ]
       },
@@ -19,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "maxtech_storage:cable_layer"
+        "recipe": "maxtech_lib:conduit_layer"
       },
       "trigger": "minecraft:recipe_unlocked"
     }
@@ -27,12 +21,12 @@
   "requirements": [
     [
       "has_the_recipe",
-      "has_storage_cable"
+      "has_piston"
     ]
   ],
   "rewards": {
     "recipes": [
-      "maxtech_storage:cable_layer"
+      "maxtech_lib:conduit_layer"
     ]
   }
 }

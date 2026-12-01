@@ -17,5 +17,6 @@
   "transfer.fluidPerOp": 1000,
   "transfer.energyPerOp": 1000,
   "transfer.minIntervalTicks": 8,
-  "transfer.filterSize": 9
+  "transfer.filterSize": 9,
+  "conduitLayer.maxLength": 64
 }
