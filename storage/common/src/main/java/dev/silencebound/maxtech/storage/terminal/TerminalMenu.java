@@ -557,8 +557,8 @@ public final class TerminalMenu extends AbstractContainerMenu
     }
 
     /**
-     * Tells the player which blocks hold the entry {@code keyId} and outlines them ({@link ItemLocator}); only for a
-     * source with a network, at most once every {@link #REFRESH_TICKS}.
+     * Sends the player the result panel for the entry {@code keyId} and outlines the blocks ({@link ItemLocator}); only
+     * for a source with a network, at most once every {@link #REFRESH_TICKS}.
      */
     private boolean locate(TerminalSource from, Player clicker, int keyId) {
         NetworkState network = from.network();
@@ -573,7 +573,7 @@ public final class TerminalMenu extends AbstractContainerMenu
             return false;
         }
         lastLocate = now;
-        ItemLocator.locate(serverPlayer, network, key, name(key));
+        ItemLocator.locate(serverPlayer, network, key, name(key), containerId);
         return true;
     }
 

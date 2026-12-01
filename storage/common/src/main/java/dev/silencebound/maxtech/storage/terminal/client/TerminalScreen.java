@@ -37,6 +37,7 @@ import dev.silencebound.maxtech.storage.terminal.AmountFormat;
 import dev.silencebound.maxtech.storage.terminal.TerminalAction;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import dev.silencebound.maxtech.storage.terminal.TerminalKind;
+import dev.silencebound.maxtech.storage.terminal.LocatePayloads;
 import dev.silencebound.maxtech.storage.terminal.TerminalLayout;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import dev.silencebound.maxtech.storage.terminal.TerminalOrder;
@@ -148,6 +149,8 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     private @Nullable SearchPopup searchPopup;
     /** The open per-entry menu (alt-right-click on a stored entry), null when closed. */
     private @Nullable EntryMenuPopup entryMenu;
+    /** The locate's result panel over the grid, null when closed. */
+    private @Nullable LocatePanel locatePanel;
     private int lastMouseX;
     private int lastMouseY;
     /** Whether the view filter slots' popup or the saved searches' popup is open; closed on every new screen. */
@@ -394,6 +397,11 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     @Override
     protected void containerTick() {
         super.containerTick();
+        LocatePayloads.Result answer = LocatePayloads.take(menu.containerId);
+        if (answer != null) {
+            locatePanel = new LocatePanel(answer, leftPos + GRID_X, topPos + GRID_Y, COLUMNS * CELL);
+            LocateHighlights.show(answer.outlines());
+        }
         if (tooltipGeneration != TerminalTooltips.generation()) {
             // Resources or the language were reloaded while the screen was open.
             tooltipGeneration = TerminalTooltips.generation();
@@ -911,6 +919,16 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         dragFromSlot = false;
         pressedEntry = -1;
+        LocatePanel located = locatePanel;
+        if (located != null && entryMenu == null) {
+            if (located.contains(event.x(), event.y())) {
+                if (event.button() == 0) {
+                    located.click(event.x(), event.y());
+                }
+                return true;
+            }
+            locatePanel = null;
+        }
         EntryMenuPopup entries = entryMenu;
         if (entries != null) {
             entryMenu = null;
@@ -1029,6 +1047,10 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
             entryMenu = null;
             return true;
         }
+        if (event.isEscape() && locatePanel != null) {
+            locatePanel = null;
+            return true;
+        }
         if (event.isEscape() && (filtersOpen || searchesOpen)) {
             closePopups();
             return true;
@@ -1127,6 +1149,13 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         }
         jobToast.draw(graphics, font, leftPos, topPos, imageWidth, imageHeight);
         super.renderTooltip(portGraphics, mouseX, mouseY);
+        LocatePanel located = locatePanel;
+        if (located != null) {
+            portGraphics.pose().pushPose();
+            portGraphics.pose().translate(0.0F, 0.0F, 350.0F);
+            located.render(graphics, font, mouseX, mouseY);
+            portGraphics.pose().popPose();
+        }
         EntryMenuPopup entries = entryMenu;
         if (entries != null) {
             portGraphics.pose().pushPose();

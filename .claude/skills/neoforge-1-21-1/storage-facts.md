@@ -1820,3 +1820,8 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 - The entries of a fastutil `Reference2ObjectLinkedOpenHashMap.entrySet()` are views on the map's slots: copied into a list and read after a `remove`, `getValue()` returns null (or another key's value). Copy the keys (`keySet().toArray`) and take each value with `remove(key)` instead (`Waiters`).
 - `DataPackRegistryEvent.NewRegistry` is posted from `DataPackRegistriesHooks` during registry setup, after every mod's constructor, so Lib registers each research tree's registry there and refuses `ResearchTrees.register` afterwards.
 - Lib's api source set cannot import Lib's main classes (`LegacySavedData`, `Platform`): api types get main's services through an `@ApiStatus.Internal` setter Lib calls in `MaxtechLib.init` (`ResearchTrees.setDataSource`, like `TaskSchedulers.setLevelSource`).
+
+## Locate panel (item locator)
+
+- Verified on 21.1.268 (compiled and GameTested): `ComponentSerialization.STREAM_CODEC` works inside `StreamCodec.composite` on a `RegistryFriendlyByteBuf`; `ConduitBlockEntity.isChunkPresent(level, x, z)` asks `getChunkNow` and never loads a chunk; a block entity taken out with `chunk.removeBlockEntity` is dropped from the network's holders at once, so the locator's own `loaded` check matters for chunks that merely are not present.
+- Client-side highlights need no Lib change: `HighlightStore.client().show(request)` on a channel of your own, re-shown each client tick with a short duration, makes a line that follows the player.
