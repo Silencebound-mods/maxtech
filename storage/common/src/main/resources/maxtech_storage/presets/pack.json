@@ -271,5 +271,6 @@
   "cells.storageBlockBytes.tier1": 4096,
   "cells.storageBlockBytes.tier2": 65536,
   "cells.storageBlockBytes.tier3": 262144,
-  "crafting.crafterEnergyPerCraft": 40
+  "crafting.crafterEnergyPerCraft": 40,
+  "tools.wand.maxBlocks": 128
 }
