@@ -430,6 +430,10 @@ public final class JobQueue {
                 CraftingJob running = job.withState(JobState.RUNNING);
                 CraftingJobs.get(level).put(running);
                 if (best.start(running)) {
+                    if (run.startedAt == JobRun.NO_TIME) {
+                        // The CPU view's clock; a resumed partial job keeps its first start.
+                        run.startedAt = level.getGameTime();
+                    }
                     ObjectArrayList<JobRun> list = RUNNING.computeIfAbsent(level, l -> new ObjectArrayList<>());
                     if (!list.contains(run)) {
                         list.add(run);

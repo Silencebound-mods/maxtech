@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.machine.RedstoneControl;
@@ -176,11 +177,11 @@ public final class RedstoneControlGameTests {
         helper.assertValueEqual(machine.redstone.pendingPulses(), 2, "pulses before saving");
         var registries = helper.getLevel().registryAccess();
         TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
-        machine.redstone.save(out);
+        machine.redstone.save(SaveViews.output(out));
         RedstoneControl loaded = new RedstoneControl(() -> {
         }, () -> {
         });
-        loaded.load(TagValueInput.create(ProblemReporter.DISCARDING, registries, out.buildResult()));
+        loaded.load(SaveViews.input(TagValueInput.create(ProblemReporter.DISCARDING, registries, out.buildResult())));
         helper.assertValueEqual(loaded.mode(), RedstoneMode.PULSE, "mode after loading");
         helper.assertValueEqual(loaded.pendingPulses(), 2, "pulses after loading");
         helper.assertTrue(loaded.powered(), "reading after loading");
@@ -198,7 +199,7 @@ public final class RedstoneControlGameTests {
         TagValueOutput defaults = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
         new RedstoneControl(() -> {
         }, () -> {
-        }).save(defaults);
+        }).save(SaveViews.output(defaults));
         helper.assertTrue(defaults.buildResult().isEmpty(), "defaults saved: " + defaults.buildResult());
         helper.succeed();
     }
@@ -342,14 +343,14 @@ public final class RedstoneControlGameTests {
         protected void saveAdditional(CompoundTag portTag, HolderLookup.Provider portRegistries) {
             ValueOutput out = TagValueOutput.wrap(PortSaving.reporter(this), portRegistries, portTag);
             super.saveAdditional(portTag, portRegistries);
-            redstone.save(out.child("redstone"));
+            redstone.save(SaveViews.output(out.child("redstone")));
         }
 
         @Override
         protected void loadAdditional(CompoundTag portTag, HolderLookup.Provider portRegistries) {
             ValueInput in = TagValueInput.create(PortSaving.reporter(this), portRegistries, portTag);
             super.loadAdditional(portTag, portRegistries);
-            in.child("redstone").ifPresent(redstone::load);
+            in.child("redstone").map(SaveViews::input).ifPresent(redstone::load);
         }
     }
 }

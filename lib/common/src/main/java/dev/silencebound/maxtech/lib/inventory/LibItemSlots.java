@@ -17,6 +17,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import dev.silencebound.maxtech.lib.api.save.SaveInput;
+import dev.silencebound.maxtech.lib.api.save.SaveOutput;
+import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 // Lib's slots are NeoForge item handlers, so transactions, pipes and hoppers use them directly (ADR-0002).
@@ -215,13 +218,13 @@ public final class LibItemSlots extends ItemStacksResourceHandler implements Ite
     }
 
     @Override
-    public void save(ValueOutput output) {
-        serialize(output);
+    public void save(SaveOutput output) {
+        serialize(SaveViews.unwrap(output));
     }
 
     @Override
-    public void load(ValueInput input) {
-        deserialize(input);
+    public void load(SaveInput input) {
+        deserialize(SaveViews.unwrap(input));
     }
 
     @Override

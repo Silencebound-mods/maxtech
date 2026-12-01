@@ -14,8 +14,8 @@ import dev.silencebound.maxtech.lib.api.energy.EnergyScheduler;
 import dev.silencebound.maxtech.lib.api.inventory.ResourceTank;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.TestKinds;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
+import dev.silencebound.maxtech.lib.api.save.SaveInput;
+import dev.silencebound.maxtech.lib.api.save.SaveOutput;
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
@@ -124,11 +124,11 @@ class TransferPortsTest {
         }
 
         @Override
-        public void save(ValueOutput output) {
+        public void save(SaveOutput output) {
         }
 
         @Override
-        public void load(ValueInput input) {
+        public void load(SaveInput input) {
         }
     }
 }

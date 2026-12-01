@@ -5,7 +5,7 @@ import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.InputWithModifiers;
+import dev.silencebound.maxtech.lib.api.client.gui.input.ButtonPress;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
 import dev.silencebound.maxtech.storage.crafting.order.OrderList;
 import dev.silencebound.maxtech.storage.crafting.order.client.OrderScreen;
@@ -256,7 +256,7 @@ public final class CraftRequestScreen extends TerminalSubScreen {
                 plan != null && partial(plan) ? RequestContent.START_PARTIAL_KEY : RequestContent.START_KEY);
     }
 
-    private void add(int by, InputWithModifiers input) {
+    private void add(int by, ButtonPress input) {
         long step = input.hasShiftDown() ? by * 10L : by;
         long next = Math.clamp(Math.max(0, amountValue()) + step, 1, CraftingSession.MAX_AMOUNT);
         amountText = Long.toString(next);

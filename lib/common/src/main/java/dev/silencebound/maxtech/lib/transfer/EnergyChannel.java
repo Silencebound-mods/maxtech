@@ -17,8 +17,8 @@ import java.util.Optional;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
+import dev.silencebound.maxtech.lib.api.save.SaveInput;
+import dev.silencebound.maxtech.lib.api.save.SaveOutput;
 // PLATFORM-LEAK: FE is NeoForge's energy transfer type; port moves are transfer transactions (ADR-0002, ADR-0018).
 import dev.silencebound.maxtech.lib.shim.transfer.TransferPreconditions;
 // PLATFORM-LEAK: see above.
@@ -111,10 +111,10 @@ final class EnergyChannel extends PortChannel {
 
     /** Saves the remainder with the rate it was counted at, in its own compound; nothing while there is none. */
     @Override
-    void save(ValueOutput output) {
+    void save(SaveOutput output) {
         long held = remainder.held();
         if (held > 0) {
-            ValueOutput child = output.child(REMAINDER);
+            SaveOutput child = output.child(REMAINDER);
             child.putLong(HELD, held);
             child.putInt(HELD_FE, remainder.rate().fe());
             child.putInt(HELD_MU, remainder.rate().mu());
@@ -123,11 +123,11 @@ final class EnergyChannel extends PortChannel {
 
     /** Loads what {@link #save} wrote; missing or corrupt data (a rate below 1, units out of range) is no remainder. */
     @Override
-    void load(ValueInput input) {
-        Optional<ValueInput> child = input.child(REMAINDER);
-        long held = child.map(c -> Nbt.getLongOr(c, HELD, 0L)).orElse(0L);
-        int fe = child.map(c -> Nbt.getIntOr(c, HELD_FE, 0)).orElse(0);
-        int mu = child.map(c -> Nbt.getIntOr(c, HELD_MU, 0)).orElse(0);
+    void load(SaveInput input) {
+        Optional<SaveInput> child = input.child(REMAINDER);
+        long held = child.map(c -> c.getLongOr(HELD, 0L)).orElse(0L);
+        int fe = child.map(c -> c.getIntOr(HELD_FE, 0)).orElse(0);
+        int mu = child.map(c -> c.getIntOr(HELD_MU, 0)).orElse(0);
         if (held > 0 && fe >= 1 && mu >= 1) {
             remainder.use(new FeRate(fe, mu));
             remainder.restore(held);

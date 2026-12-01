@@ -47,6 +47,9 @@ Shims are internal `shim` packages in each mod (`lib.shim`, `storage.shim`, `far
 - Never put new logic in a shim. A shim only adapts a 1.21.1 API to a 26.1 name; behaviour and features go in the normal packages.
 - Error Prone, NullAway, `-Werror`, doclint and the api Javadoc check skip the shim packages. Don't copy their style.
 - If a shim lacks a 26.1 name you need, add the smallest adapter and record here what it maps.
+- No stable api type names a shim type (ADR-0020): api `save`/`load` methods take `lib.api.save.SaveInput`/`SaveOutput`
+  (wrap the shim views with `SaveViews.input`/`output`, unwrap with `SaveViews.unwrap`), and input values handed to mod
+  code are `lib.api.client.gui.input` records.
 - The vendored `lib.shim.transfer.transaction.Transaction` skips 26.1's `StackWalker.getCallerClass()` per `open`/`openRoot` unless the JVM runs with `-Dmaxtech_lib.transactionCallers=true`; it only names the opener in misuse messages. Measured 2026-11-29 on an M3 Pro: about 350 ns per call on JDK 21 (285 ns on JDK 25) at stack depth 30, while `System.nanoTime()` costs about 10 ns on both; dropping it took `perf_logic_item_moves_none` from about 1.8 to 0.8 µs per operation.
 
 # 26.1 (for the later move back)
@@ -200,6 +203,14 @@ Since ADR-0002 only the NeoForge version is in the catalog; bumping it is a one-
 - `ServiceLoader.load(Platform.class)` finds the implementation through `META-INF/services/<interface FQN>` in Lib's
   neoforge resources while the interface lives in Lib's common source set: in dev both are one mod (one module), and in
   a jar one file.
+- `org.jetbrains.annotations.ApiStatus.Internal` and `.Experimental` have class retention: javac writes them as
+  `RuntimeInvisibleAnnotations` (checked with `javap -v` on Lib's compiled `Payloads`), so ASM sees them in class
+  files and `checkInternalApiUse` (build-logic, ASM 9.9.1) works on bytecode, not source.
+- An included build's tests cannot be a `dependsOn` of its `jar`: kotlin-dsl compiles the tests against the jar, a
+  cycle. `tasks.jar { finalizedBy(tasks.test) }` runs them whenever the main build builds the plugin, and a failure
+  fails that build (verified by breaking `InternalApiScanner` and running `:storage:common:checkInternalApiUse`).
+- Inside `tasks.register(...) { }` in a Kotlin plugin function, `path` is the task's path, not the project's; capture
+  the project's first.
 - A `common` project's `api` source set does not see the `api(...)` dependencies of `main`. An addon whose api names
   Lib's api types adds `"apiCompileOnly"(project(":lib:common", "modApi"))`.
 - A block entity type shared by blocks other mods register can collect them by class when its supplier runs: block

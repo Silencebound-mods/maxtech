@@ -6,6 +6,9 @@ import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
 import dev.silencebound.maxtech.lib.conduit.SyncedConduitState;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.api.save.SaveInput;
+import dev.silencebound.maxtech.lib.api.save.SaveOutput;
+import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.network.DeviceHost;
@@ -349,10 +352,11 @@ public final class CableParts implements SyncedConduitState, DeviceHost {
     }
 
     @Override
-    public void save(ValueOutput output) {
+    public void save(SaveOutput out) {
         if (list.isEmpty()) {
             return;
         }
+        ValueOutput output = SaveViews.unwrap(out);
         ValueOutput.ValueOutputList saved = output.childrenList(PARTS);
         for (int i = 0; i < list.size(); i++) {
             CablePart part = list.get(i);
@@ -360,13 +364,14 @@ public final class CableParts implements SyncedConduitState, DeviceHost {
             child.putByte(SIDE, (byte) part.face().get3DDataValue());
             child.store(TYPE, ResourceLocation.CODEC, part.type().id());
             ValueOutput data = child.child(DATA);
-            StorageSaveFormats.CABLE_PARTS.write(data, part);
+            StorageSaveFormats.CABLE_PARTS.write(SaveViews.output(data), part);
             part.save(data);
         }
     }
 
     @Override
-    public void load(ValueInput input) {
+    public void load(SaveInput in) {
+        ValueInput input = SaveViews.unwrap(in);
         for (ValueInput child : input.childrenListOrEmpty(PARTS)) {
             PartType type = readType(child);
             int side = Nbt.getByteOr(child, SIDE, (byte) -1);
@@ -374,9 +379,9 @@ public final class CableParts implements SyncedConduitState, DeviceHost {
                 continue;
             }
             CablePart part = type.create(this, SIDES[side]);
-            ValueInput data = child.childOrEmpty(DATA);
+            SaveInput data = SaveViews.input(child.childOrEmpty(DATA));
             StorageSaveFormats.CABLE_PARTS.noteLoaded(part, data);
-            part.load(StorageSaveFormats.CABLE_PARTS.migrate(type.id(), data));
+            part.load(SaveViews.unwrap(StorageSaveFormats.CABLE_PARTS.migrate(type.id(), data)));
             put(SIDES[side], part);
         }
         rebuild();

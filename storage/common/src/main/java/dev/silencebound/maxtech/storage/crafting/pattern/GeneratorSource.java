@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.crafting.pattern;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.storage.network.NetworkState;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -49,6 +50,14 @@ public interface GeneratorSource {
      */
     default boolean gone() {
         return false;
+    }
+
+    /**
+     * {@code amount} of its output arrived in {@code network}'s storage, was counted by a job and stays there as a
+     * finished output: a source that counts arrivals by the network's total takes them as accounted for, so it does not
+     * report them again. Nothing by default.
+     */
+    default void stayed(NetworkState network, long amount) {
     }
 
     /** Measured ticks per 1,000 units (items or mB) while its machine runs, or 0 while it has measured nothing. */

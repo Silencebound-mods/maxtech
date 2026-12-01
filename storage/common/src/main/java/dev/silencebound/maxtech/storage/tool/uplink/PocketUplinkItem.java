@@ -24,9 +24,10 @@ import net.minecraft.world.level.Level;
 
 /**
  * The pocket uplink (M6e): carried anywhere in the inventory, it stores picked-up items in its bound network when the
- * inventory is full ({@link PickupOverflow}). Sneak-use on a storage controller binds it, as the wireless terminal. Use
- * with an item in the other hand puts that item on the filter or takes it off; use with an empty other hand turns
- * overflow on or off; sneak-use in the air clears the filter. No GUI: the tooltip shows the settings.
+ * inventory is full, and with the magnet on before the inventory ({@link PickupOverflow}). Sneak-use on a storage
+ * controller binds it, as the wireless terminal. Use in the air opens its screen ({@link UplinkMenu}): the overflow and
+ * magnet switches and the allow or deny list; a key toggles the magnet ({@link UplinkMagnet}). The tooltip shows the
+ * settings.
  */
 public final class PocketUplinkItem extends Item {
     public PocketUplinkItem(Properties properties) {
@@ -43,44 +44,13 @@ public final class PocketUplinkItem extends Item {
         return (int) StorageServerConfig.loadedOr(() -> StorageServerConfig.UPLINK_FILTER_SIZE.getAsInt(), 0);
     }
 
+    /** Use in the air opens the settings screen; sneak-use on a controller binds instead ({@link #useOn}). */
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-        return new InteractionResultHolder<>(portUse(player, hand), player.getItemInHand(hand));
-    }
-
-    private InteractionResult portUse(Player player, InteractionHand hand) {
         if (player instanceof ServerPlayer serverPlayer) {
-            ItemStack uplink = player.getItemInHand(hand);
-            ItemStack other = player.getItemInHand(
-                    hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
-            tell(serverPlayer, configure(uplink, other, player.isSecondaryUseActive()));
+            UplinkMenu.open(serverPlayer, hand, Component.translatable(getDescriptionId()));
         }
-        return InteractionResult.SUCCESS;
-    }
-
-    /**
-     * Applies one use in the air to {@code uplink}'s settings and returns the message for the player: clear the filter
-     * when sneaking, else toggle {@code other}'s item on the filter, else toggle overflow.
-     */
-    public static Component configure(ItemStack uplink, ItemStack other, boolean sneaking) {
-        UplinkSettings settings = settings(uplink);
-        if (sneaking) {
-            uplink.set(UplinkContent.SETTINGS.get(), settings.cleared());
-            return Component.translatable(UplinkContent.FILTER_CLEARED_KEY);
-        }
-        if (!other.isEmpty()) {
-            UplinkSettings changed = settings.toggled(other.getItem(), filterSize());
-            if (changed.equals(settings)) {
-                return Component.translatable(UplinkContent.FILTER_FULL_KEY, filterSize());
-            }
-            uplink.set(UplinkContent.SETTINGS.get(), changed);
-            return Component.translatable(changed.filter().contains(other.getItem())
-                    ? UplinkContent.FILTER_ADDED_KEY
-                    : UplinkContent.FILTER_REMOVED_KEY, other.getHoverName());
-        }
-        UplinkSettings changed = settings.withActive(!settings.active());
-        uplink.set(UplinkContent.SETTINGS.get(), changed);
-        return Component.translatable(changed.active() ? UplinkContent.ON_KEY : UplinkContent.OFF_KEY);
+        return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide());
     }
 
     /** Sneak-use on a storage controller core binds the uplink to it. */
@@ -133,10 +103,15 @@ public final class PocketUplinkItem extends Item {
         UplinkSettings settings = settings(stack);
         lines.accept(Component.translatable(settings.active() ? UplinkContent.ON_KEY : UplinkContent.OFF_KEY)
                 .withStyle(ChatFormatting.GRAY));
+        lines.accept(Component
+                .translatable(
+                        settings.magnet() ? UplinkContent.MAGNET_TOOLTIP_ON_KEY : UplinkContent.MAGNET_TOOLTIP_OFF_KEY)
+                .withStyle(ChatFormatting.GRAY));
         if (settings.filter().isEmpty()) {
             lines.accept(Component.translatable(UplinkContent.FILTER_ANY_KEY).withStyle(ChatFormatting.GRAY));
         } else {
-            lines.accept(Component.translatable(UplinkContent.FILTER_KEY).withStyle(ChatFormatting.GRAY));
+            lines.accept(Component.translatable(settings.deny() ? UplinkContent.DENY_KEY : UplinkContent.FILTER_KEY)
+                    .withStyle(ChatFormatting.GRAY));
             for (Item item : settings.filter()) {
                 lines.accept(Component.literal("  ").append(item.getDefaultInstance().getHoverName())
                         .withStyle(ChatFormatting.DARK_GRAY));

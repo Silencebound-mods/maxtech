@@ -10,8 +10,8 @@ import dev.silencebound.maxtech.lib.api.transfer.PortSettings;
 import dev.silencebound.maxtech.lib.api.transfer.PortStatus;
 import dev.silencebound.maxtech.lib.api.transfer.TransferPort;
 import dev.silencebound.maxtech.lib.config.ServerConfig;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
+import dev.silencebound.maxtech.lib.api.save.SaveInput;
+import dev.silencebound.maxtech.lib.api.save.SaveOutput;
 import it.unimi.dsi.fastutil.HashCommon;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.List;
@@ -299,7 +299,7 @@ public final class LibTransferPort implements TransferPort {
      * energy remainder.
      */
     @Override
-    public void save(ValueOutput output) {
+    public void save(SaveOutput output) {
         output.store(SETTINGS, PortSettings.CODEC, settings);
         for (PortChannel channel : channels) {
             channel.save(output);
@@ -307,7 +307,7 @@ public final class LibTransferPort implements TransferPort {
     }
 
     @Override
-    public void load(ValueInput input) {
+    public void load(SaveInput input) {
         Optional<PortSettings> loaded = input.read(SETTINGS, PortSettings.CODEC);
         apply(loaded.orElse(defaults));
         for (PortChannel channel : channels) {

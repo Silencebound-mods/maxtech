@@ -1,6 +1,6 @@
 # MaxTech Lib api for 1.0
 
-Inventory of Lib's public api before the 1.0 freeze (PRD §5.8, §5.10), as of Lib 0.22.0. The api is everything under
+Inventory of Lib's public api before the 1.0 freeze (PRD §5.8, §5.10), as of Lib 0.29.0. The api is everything under
 `dev.silencebound.maxtech.lib.api`, built from `lib/common/src/api` and published as `maxtech_lib-api`; addons compile
 against it with `compileOnly(project(":lib:common", "modApi"))` or the published jar. Everything else in
 `dev.silencebound.maxtech.lib` is internal, even where it is public Java.
@@ -18,6 +18,12 @@ Labels: **stable** = frozen at 1.0, a breaking change needs a Lib major bump. **
   comments and broken `{@link}`s fail the build too. The `missing` group stays off because it demands `@param` and
   `@return` on every method, which the plain prose style here does not use.
 - Content (purpose, threading, null or empty) is a review item; `docs/PR_REVIEW.md` lists it.
+- Storage and Farms never use an `@ApiStatus.Internal` api type or member (the install points such as
+  `Registrars.setFactory` or `Payloads.setBackend`, engine internals): `checkInternalApiUse` (build-logic
+  `CheckInternalApiUse`, part of `check` in every mod project but Lib's) reads their compiled classes, main and tests,
+  and fails on such a use. A use that must stay goes on `config/internal-api-allowlist.txt` with its reason; an entry
+  nothing uses any more fails too. Since Lib 0.29.0, two entries, both in Storage's GameTest environment
+  (`NetworkGraph.acquireProfiling`/`releaseProfiling` for the perf budgets).
 
 ## Packages and types
 
@@ -27,7 +33,7 @@ packages don't edit the same file. A new package gets its own page and one line 
 
 - [`lib.api.carried`](lib/carried.md)
 - [`lib.neoforge.api.client.conduit`](lib/client.conduit.md)
-- [`lib.api.client.gui`](lib/client.gui.md)
+- [`lib.api.client.gui`, `lib.api.client.gui.input`](lib/client.gui.md)
 - [`lib.api.client.resource`](lib/client.resource.md)
 - [`lib.api.conduit`](lib/conduit.md)
 - [`lib.api.conduit.model`](lib/conduit.model.md)
@@ -39,11 +45,13 @@ packages don't edit the same file. A new package gets its own page and one line 
 - [`lib.api.inventory`, `lib.neoforge.api.inventory`](lib/inventory.md)
 - [`lib.api.machine`](lib/machine.md)
 - [`lib.api.menu`](lib/menu.md)
+- [`lib.api.net`](lib/net.md)
 - [`lib.api.network`](lib/network.md)
 - [`lib.neoforge.api.perf`](lib/perf.md)
 - [`lib.api.recipe`](lib/recipe.md)
 - [`lib.api.registry`](lib/registry.md)
 - [`lib.api.resource`](lib/resource.md)
+- [`lib.api.save`](lib/save.md)
 - [`lib.api.schedule`](lib/schedule.md)
 - [`lib.api.security`](lib/security.md)
 - [`lib.api.style`](lib/style.md)
@@ -55,7 +63,8 @@ packages don't edit the same file. A new package gets its own page and one line 
 ### Counts
 
 Generated from the api source sets by `python3 scripts/api-counts.py --update` (public top-level types per package;
-the `lib.shim.*` packages are internal and left out). Run it when a PR adds or removes api types or changes a label.
+the `lib.shim.*` packages are internal and left out). Since Lib 0.29.0 the script ignores annotations named only in
+comments, which had counted the stable `conduit`, `network` and `save` types as experimental. Run it when a PR adds or removes api types or changes a label.
 
 <!-- api-counts:begin -->
 
@@ -63,8 +72,9 @@ the `lib.shim.*` packages are internal and left out). Run it when a PR adds or r
 |---|---|---|---|---|
 | `lib.api.carried` | 4 | 0 | 4 | 0 |
 | `lib.api.client.gui` | 20 | 0 | 20 | 0 |
+| `lib.api.client.gui.input` | 1 | 0 | 1 | 0 |
 | `lib.api.client.resource` | 2 | 0 | 2 | 0 |
-| `lib.api.conduit` | 17 | 0 | 17 | 0 |
+| `lib.api.conduit` | 17 | 4 | 13 | 0 |
 | `lib.api.conduit.model` | 6 | 0 | 6 | 0 |
 | `lib.api.config` | 5 | 0 | 5 | 0 |
 | `lib.api.energy` | 11 | 0 | 11 | 0 |
@@ -74,10 +84,12 @@ the `lib.shim.*` packages are internal and left out). Run it when a PR adds or r
 | `lib.api.inventory` | 5 | 0 | 4 | 1 |
 | `lib.api.machine` | 5 | 0 | 4 | 1 |
 | `lib.api.menu` | 21 | 0 | 21 | 0 |
-| `lib.api.network` | 8 | 0 | 8 | 0 |
-| `lib.api.recipe` | 12 | 2 | 10 | 0 |
+| `lib.api.net` | 1 | 0 | 1 | 0 |
+| `lib.api.network` | 8 | 1 | 7 | 0 |
+| `lib.api.recipe` | 12 | 1 | 11 | 0 |
 | `lib.api.registry` | 3 | 0 | 3 | 0 |
 | `lib.api.resource` | 10 | 3 | 7 | 0 |
+| `lib.api.save` | 5 | 2 | 3 | 0 |
 | `lib.api.schedule` | 5 | 0 | 5 | 0 |
 | `lib.api.security` | 4 | 4 | 0 | 0 |
 | `lib.api.style` | 1 | 0 | 1 | 0 |
@@ -89,20 +101,20 @@ the `lib.shim.*` packages are internal and left out). Run it when a PR adds or r
 | `lib.neoforge.api.guide` | 1 | 0 | 1 | 0 |
 | `lib.neoforge.api.inventory` | 1 | 0 | 1 | 0 |
 | `lib.neoforge.api.perf` | 1 | 0 | 1 | 0 |
-| `lib.neoforge.api.transfer` | 3 | 0 | 3 | 0 |
-| **29 packages** | **181** | **14** | **163** | **4** |
+| `lib.neoforge.api.transfer` | 5 | 0 | 5 | 0 |
+| **32 packages** | **190** | **20** | **166** | **4** |
 
 | Internal package | Imports in `storage/` and `farms/` |
 |---|---|
-| `lib.shim` | 2097 |
-| `lib.content` | 175 |
-| `lib.platform` | 172 |
+| `lib.shim` | 2170 |
+| `lib.platform` | 203 |
+| `lib.content` | 176 |
 | `lib.conduit` | 95 |
-| `lib.client` | 51 |
+| `lib.client` | 52 |
 | `lib.energy` | 48 |
-| `lib.save` | 42 |
-| `lib.resource` | 37 |
-| `lib.sync` | 34 |
+| `lib.sync` | 39 |
+| `lib.resource` | 34 |
+| `lib.save` | 26 |
 | `lib.gui` | 25 |
 | `lib.config` | 20 |
 | `lib.highlight` | 16 |
@@ -147,7 +159,7 @@ through the api jar.
 | `lib.sync` | Synced lists for open screens. | internal |
 | `lib.highlight` | World highlights. | internal |
 | `lib.config` | Lib's own configs and the preset machinery behind `lib.api.config`. | internal |
-| `lib.save` | Save versions and migrations. | internal |
+| `lib.save` | Versioned block entities and saved data files (save versions are `lib.api.save` since Lib 0.29.0). | internal |
 | `lib.facade`, `lib.tool`, `lib.registry`, `lib.viewer`, `lib.concurrent` | Smaller helpers. | internal |
 | `lib.neoforge.datagen`, `.platform`, `.compat` | Datagen providers, loader glue (the perf budgets became `lib.neoforge.api.perf` in Lib 0.19.0). | internal |
 
@@ -201,8 +213,20 @@ of the same simple name and shape from `dev.silencebound.maxtech.lib.shim.*`: Ne
 (`ResourceHandler`, `ItemResource`, `Transaction`, ...; vendored under LGPL-2.1-only, `lib/common/NOTICE-transfer.md`),
 26.1's saving api (`ValueInput`, `ValueOutput`), GUI input events and GameTest registration. These packages are
 **internal**: they are in the api jar because api signatures name them, but they are no api of their own and may
-change in any minor version; a later move to 26.1 replaces them with the real types. `checkApiJavadoc` and doclint skip
+change in any minor version; a later move to 26.1 replaces them with the real types. Since Lib 0.29.0 no stable type
+names one (ADR-0020): saving goes through `lib.api.save`'s `SaveInput`/`SaveOutput`, input values through
+`lib.api.client.gui.input`, and the types that still name a stand-in (GUI drawing, transfer, `ItemOutput`,
+`SaveViews`) are experimental. A move to 26.1 is a Lib major version. `checkApiJavadoc` and doclint skip
 them (they keep upstream's Javadoc), and so do Error Prone and NullAway.
+
+## Breaking changes in Lib 0.29.0
+
+- `ConduitState`, `ItemSlots`, `ResourceTank`, `TransferPort`, `MachineProcess` and `RedstoneControl` save to a
+  `SaveOutput` and load from a `SaveInput` instead of `ValueOutput`/`ValueInput`; `SaveViews` wraps the game's views.
+- `AccentButton.dynamic` passes a `ButtonPress` to its action instead of an `InputWithModifiers`.
+- `SaveFormat` and `MigrationStep` moved from the internal `lib.save` to `lib.api.save`, their view methods on the
+  new types.
+- `ItemOutput` is experimental.
 
 ## Breaking changes in Lib 0.9.0
 

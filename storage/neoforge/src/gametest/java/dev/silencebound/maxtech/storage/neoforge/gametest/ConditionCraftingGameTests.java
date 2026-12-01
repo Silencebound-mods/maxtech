@@ -61,7 +61,8 @@ public final class ConditionCraftingGameTests {
     private static final String[] NAMES = {"condition_craft_while_crafting", "condition_craft_request_provides",
             "condition_craft_request_cancel", "condition_craft_request_two_switches",
             "condition_craft_request_saved_and_copied", "condition_craft_request_reload_keeps_arrivals",
-            "condition_craft_request_split", "condition_craft_request_removed", "condition_craft_request_two_networks"};
+            "condition_craft_request_split", "condition_craft_request_removed", "condition_craft_request_two_networks",
+            "condition_craft_request_direct_arrivals"};
     private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     private static final KindKey<ItemKey> ANDESITE = StorageKeys.of(ItemKey.of(Items.ANDESITE));
     private static final BlockPos FIRST = NetworkGameTests.at(3);
@@ -79,6 +80,7 @@ public final class ConditionCraftingGameTests {
         register(NAMES[6], ConditionCraftingGameTests::split);
         register(NAMES[7], ConditionCraftingGameTests::removed);
         register(NAMES[8], ConditionCraftingGameTests::twoNetworks);
+        register(NAMES[9], ConditionCraftingGameTests::directArrivals);
     }
 
     private ConditionCraftingGameTests() {
@@ -398,8 +400,8 @@ public final class ConditionCraftingGameTests {
     }
 
     /**
-     * Two networks with a job for cobblestone each. A job on the second counts five units its storage does not hold
-     * (they stay to be taken); ten arriving on the first are still all the first job's, so it finishes.
+     * Two networks with a job for cobblestone each. A job on the second counts five units reported there, finished
+     * outputs it leaves in storage; ten arriving on the first are still all the first job's, so it finishes.
      */
     private static void twoNetworks(GameTestHelper helper) {
         network(helper);
@@ -423,12 +425,50 @@ public final class ConditionCraftingGameTests {
                 .thenExecute(() -> {
                     NetworkState other = network(theirs);
                     CraftingDeliveries.delivered(other, COBBLE, 5);
-                    helper.assertValueEqual(CraftingDemand.counted(other, COBBLE), 5L, "five counted, not taken");
+                    helper.assertValueEqual(CraftingDemand.generatorWaiting(helper.getLevel(), ids[1], COBBLE), 5L,
+                            "five counted on the second network");
+                    helper.assertValueEqual(CraftingDemand.counted(other, COBBLE), 0L, "finished outputs not taken");
                     helper.assertValueEqual(CraftingDemand.counted(network(mine), COBBLE), 0L,
                             "none counted on the first network");
                     NetworkGameTests.insert(network(mine), COBBLE, 10);
                 }).thenWaitUntil(() -> helper.assertTrue(ended(helper, ids[0]), "the first job finished"))
                 .thenExecute(() -> JobQueue.cancel(helper.getLevel(), ids[1])).thenSucceed();
+    }
+
+    /**
+     * Four of a job's ten cobblestone reach it directly, as an interface reports what a machine pushes into it; they
+     * stay in storage as finished outputs. The switch holding the order does not report them a second time: the job
+     * still waits for six, and finishes once the machine made them.
+     */
+    private static void directArrivals(GameTestHelper helper) {
+        network(helper);
+        ConditionSwitchBlockEntity entity = placeSwitch(helper, FIRST, ConditionType.CRAFT_REQUEST);
+        boolean[] running = new boolean[1];
+        long[] made = new long[1];
+        helper.onEachTick(() -> {
+            NetworkState network = entity.network();
+            if (running[0] && network != null && powered(helper, FIRST)
+                    && NetworkGameTests.insert(network, COBBLE, 1) == 1) {
+                made[0]++;
+            }
+        });
+        UUID[] id = new UUID[1];
+        helper.startSequence().thenWaitUntil(() -> network(entity))
+                .thenExecute(() -> id[0] = submit(network(entity), COBBLE, 10))
+                .thenWaitUntil(() -> helper.assertTrue(powered(helper, FIRST), "on for the job")).thenExecute(() -> {
+                    NetworkState network = network(entity);
+                    NetworkGameTests.insert(network, COBBLE, 4);
+                    CraftingDeliveries.delivered(network, COBBLE, 4);
+                }).thenIdle(20).thenExecute(() -> {
+                    helper.assertValueEqual(CraftingDemand.generatorWaiting(helper.getLevel(), id[0], COBBLE), 6L,
+                            "the job still waits for six");
+                    helper.assertValueEqual(entity.worker().requested(), 6L, "six still requested");
+                    running[0] = true;
+                }).thenWaitUntil(() -> helper.assertTrue(ended(helper, id[0]), "the job finished")).thenExecute(() -> {
+                    helper.assertTrue(made[0] >= 6, "the machine made the rest: " + made[0]);
+                    helper.assertValueEqual(network(entity).contents().amount(COBBLE), 4L + made[0],
+                            "every unit is in storage once");
+                }).thenSucceed();
     }
 
     private static GeneratorSource source(ConditionSwitchBlockEntity entity) {

@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
@@ -428,11 +429,11 @@ public final class MenuSlotsGameTests {
         });
         saved.set(3, new ItemStack(Items.STICK, 4));
         TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
-        saved.save(out);
+        saved.save(SaveViews.output(out));
         CompoundTag tag = out.buildResult();
         Nbt.getCompoundOrEmpty(Nbt.getCompoundOrEmpty(Nbt.getListOrEmpty(tag, "items"), 0), "item").putString("id",
                 "gone_mod:widget");
-        host.slots.load(TagValueInput.create(ProblemReporter.DISCARDING, registries, tag));
+        host.slots.load(SaveViews.input(TagValueInput.create(ProblemReporter.DISCARDING, registries, tag)));
         helper.assertTrue(host.slots.unknown(3), "slot 3 not unknown");
         TestMenu menu = new TestMenu(player, host);
         helper.assertFalse(menu.getSlot(3).mayPlace(new ItemStack(Items.DIRT)), "unknown slot may take dirt");
@@ -448,7 +449,7 @@ public final class MenuSlotsGameTests {
         helper.assertValueEqual(count(player, Items.DIRT), 5, "dirt left the player");
         helper.assertTrue(host.slots.unknown(3), "slot 3 no longer unknown");
         TagValueOutput again = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
-        host.slots.save(again);
+        host.slots.save(SaveViews.output(again));
         helper.assertValueEqual(again.buildResult(), tag, "unknown item not saved back unchanged");
         helper.succeed();
     }

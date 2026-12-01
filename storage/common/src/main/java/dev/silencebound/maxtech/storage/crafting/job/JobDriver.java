@@ -27,7 +27,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * Works one running job a step further (M7c area A): the job start takes what the plan needs from storage, then each
  * run pays the CPU's FE for its active lanes, sends what the CPU's buffer allows, from the leaves up, to a provider
- * that has the step's pattern, and finishes the job once every step's output came back. Outputs are counted by
+ * that has the step's pattern, and finishes the job once every step's output came back. Finished outputs stay in
+ * storage as they arrive; only what later steps take comes into the buffer. Outputs are counted by
  * {@link CraftingOutputs}. Called by a CPU's task on its network's scheduler, never per tick; server thread.
  *
  * <p>
@@ -128,11 +129,13 @@ public final class JobDriver {
             run.changed();
         }
         pullCounted(network, run);
+        CraftDelivery.handOver(level, job, run, network);
         settleChance(job, run);
         int sent = dispatch(job, run, limits, network);
         if (complete(job, run)) {
-            // A delivery (M7C item 5) gets one try: to the player before the buffer goes to storage, through
-            // labelled ports once it is all in storage.
+            // A delivery (M7C item 5): finished outputs went to storage as they arrived, and to the player batch by
+            // batch; what the CPU still holds of the job's key goes to the player before the buffer goes to storage,
+            // and labelled ports move the job's amount once it is all in storage.
             CraftDelivery.toPlayer(level, job, run, network);
             if (!flush(network, run)) {
                 return STALL_TICKS;
@@ -243,7 +246,7 @@ public final class JobDriver {
         return paid;
     }
 
-    private static long saturated(long a, long b) {
+    static long saturated(long a, long b) {
         long high = Math.multiplyHigh(a, b);
         long low = a * b;
         return high == 0 && low >= 0 ? low : Long.MAX_VALUE;
@@ -259,7 +262,10 @@ public final class JobDriver {
         return lanes;
     }
 
-    /** Takes the outputs counted for the job out of storage into the CPU's buffer; what is not there stays owed. */
+    /**
+     * Takes what the job's crafts still need of the counted outputs, and returned inputs and remainders, out of storage
+     * into the CPU's buffer; what is not there stays owed.
+     */
     static void pullCounted(NetworkState network, JobRun run) {
         if (run.pull.isEmpty()) {
             return;

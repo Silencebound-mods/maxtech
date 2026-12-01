@@ -1,4 +1,5 @@
 import dev.silencebound.maxtech.gradle.CheckApiJavadoc
+import dev.silencebound.maxtech.gradle.registerInternalApiCheck
 import dev.silencebound.maxtech.gradle.GAMETEST_SHIM
 import dev.silencebound.maxtech.gradle.MaxtechNeoForgeExtension
 import dev.silencebound.maxtech.gradle.hasNeoForgeApi
@@ -262,3 +263,6 @@ tasks.processResources {
         expand(properties)
     }
 }
+
+// Storage and Farms must not call Lib's @ApiStatus.Internal api members (docs/api/lib-1.0.md, Checks).
+registerInternalApiCheck()

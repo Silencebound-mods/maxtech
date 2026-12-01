@@ -15,17 +15,23 @@ import net.minecraft.world.item.ItemStack;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
- * Pickup overflow (M6e): when a player touches an item on the ground that their inventory has no room for at all, the
- * first active pocket uplink they carry whose filter takes it stores the stack in its bound network instead. An
- * inventory with room for part of the stack takes that part the vanilla way; the rest overflows on the next touch, once
- * the inventory is full. Needs deposit access on the network; across dimensions each store pays the bridge's surcharge.
- * Called from the loader's item pickup event, before vanilla's own pickup. Server thread.
+ * Pickup overflow and magnet (M6e): when a player touches an item on the ground that their inventory has no room for at
+ * all, the first active pocket uplink they carry whose filter takes it stores the stack in its bound network instead.
+ * An inventory with room for part of the stack takes that part the vanilla way; the rest overflows on the next touch,
+ * once the inventory is full. Needs deposit access on the network; across dimensions each store pays the bridge's
+ * surcharge. With the magnet on, the first uplink whose list takes an item stores it whatever room the inventory has,
+ * and what the network cannot take goes to the inventory as usual. Called from the loader's item pickup event, before
+ * vanilla's own pickup. Server thread.
  */
 public final class PickupOverflow {
     /** An uplink whose filter takes the context stack. */
     private static final CarriedItemMatcher<ItemStack> ACCEPTS = (player, candidate,
             stack) -> candidate.getItem() instanceof PocketUplinkItem
-                    && PocketUplinkItem.settings(candidate).accepts(stack);
+                    && PocketUplinkItem.settings(candidate).overflows(stack);
+    /** An uplink with the magnet on whose list takes the context stack. */
+    private static final CarriedItemMatcher<ItemStack> MAGNETS = (player, candidate,
+            stack) -> candidate.getItem() instanceof PocketUplinkItem
+                    && PocketUplinkItem.settings(candidate).magnets(stack);
 
     private PickupOverflow() {
     }
@@ -39,7 +45,25 @@ public final class PickupOverflow {
         if (stack.isEmpty() || player.isSpectator() || hasRoom(player.getInventory(), stack)) {
             return 0;
         }
-        ItemStack uplink = uplinkFor(player, stack);
+        return store(player, item, uplinkFor(player, stack));
+    }
+
+    /**
+     * The pickup magnet: stores as much of {@code item}'s stack as the network takes, whatever room the inventory has,
+     * when {@code player} carries an uplink with the magnet on whose list takes it; returns the count stored, 0 when
+     * the uplink cannot reach the network or the network cannot take any (the item then goes the normal way). A stack
+     * stored whole discards the entity.
+     */
+    public static int magnet(ServerPlayer player, ItemEntity item) {
+        ItemStack stack = item.getItem();
+        if (stack.isEmpty() || player.isSpectator()) {
+            return 0;
+        }
+        return store(player, item, CarriedItems.find(player, MAGNETS, stack));
+    }
+
+    private static int store(ServerPlayer player, ItemEntity item, ItemStack uplink) {
+        ItemStack stack = item.getItem();
         if (uplink.isEmpty()) {
             return 0;
         }

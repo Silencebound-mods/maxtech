@@ -1779,3 +1779,12 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 - The kinds panel is not a registered widget: it is drawn in `renderTooltip` after a 300 z translate (slots draw above
   widgets) and gets clicks first in `mouseClicked`, because it overlaps the grid. Not yet seen in a client.
 - The expanded or collapsed choice is `TerminalPrefs.railExpanded`, written as `railExpanded` in the prefs file.
+
+- DFU on 1.21.1 (compiled and GameTested, `cpu_view_start_time_saved`): a `RecordCodecBuilder` holds at most 16 fields,
+  so `JobRun` saves its extra fields as a second `MapCodec` record joined with `Codec.mapPair(first, second).codec()`;
+  both halves read the same flat map, so adding a field to the second record with `optionalFieldOf(name, default)` loads
+  older saves (the field missing) with the default. Remove the key from the encoded `CompoundTag` to test an old save.
+- GameTests (1.21.1, seen in `cpu_view_*`): a `NetworkGameTests.player` has no connection, so
+  `displayClientMessage` on it throws (use `connectedPlayer`); `connectedPlayer`'s mock connection allows mod payloads
+  only, so `ServerPlayer.openMenu` (NeoForge's `neoforge:advanced_open_screen`) throws on it. Test a menu by building
+  its server side directly with a collecting sender.
