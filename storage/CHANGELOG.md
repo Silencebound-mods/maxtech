@@ -7,6 +7,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- Alt-right-click on a stored terminal entry opens a small menu: pin or unpin it, or locate it (the L key and shift-right-click still work). Other features add their own rows to it.
 - Crafting CPU co-processors in three tiers (basic, advanced, elite) that join a CPU cluster and add 1, 4 or 16 lanes past the tier's lane cap, up to 64 per CPU (`crafting.cpu.coProcessor.*`). Advanced and elite ones count once researched; each active lane costs the tier's MU per lane.
 - Crafting CPUs display source: one line per CPU with the item it makes, a bar, crafts done of total and the time left (idle CPUs read idle), or the steps running now across the CPUs; the style button switches between the two.
 - Universal wireless terminal: crafted from a wireless terminal, a crafting tablet and a pocket uplink, it keeps their link, charge and settings in one item (parts bound to different networks do not craft). Use opens the terminal; the rail switches to the crafting grid and the uplink, and carried in the inventory or a Curios charm slot it does the uplink's overflow and magnet work. The separate items stay.

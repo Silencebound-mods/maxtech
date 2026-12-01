@@ -146,6 +146,8 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     private @Nullable TerminalRail rail;
     private @Nullable FilterPanel filterPanel;
     private @Nullable SearchPopup searchPopup;
+    /** The open per-entry menu (alt-right-click on a stored entry), null when closed. */
+    private @Nullable EntryMenuPopup entryMenu;
     private int lastMouseX;
     private int lastMouseY;
     /** Whether the view filter slots' popup or the saved searches' popup is open; closed on every new screen. */
@@ -789,6 +791,10 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
             return;
         }
         int button = event.button();
+        if (button == 1 && event.hasAltDown()) {
+            openEntryMenu(id, event);
+            return;
+        }
         if (button == 1 && event.hasShiftDown()) {
             KindKey<?> key = menu.clientList().entry(id);
             if (key != null) {
@@ -845,6 +851,45 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         }
     }
 
+    /** Opens the per-entry menu on the stored entry {@code id} at the click. */
+    private void openEntryMenu(int id, MouseButtonEvent event) {
+        KindKey<?> key = menu.clientList().entry(id);
+        if (key == null) {
+            return;
+        }
+        entryMenu = EntryMenuPopup.open(new EntryMenu.Target() {
+            @Override
+            public KindKey<?> key() {
+                return key;
+            }
+
+            @Override
+            public int entryId() {
+                return id;
+            }
+
+            @Override
+            public boolean networked() {
+                return menu.networked();
+            }
+
+            @Override
+            public boolean pinned() {
+                return prefs.isPinned(key);
+            }
+
+            @Override
+            public void togglePin() {
+                prefs.togglePin(key);
+            }
+
+            @Override
+            public void send(TerminalAction.Kind kind) {
+                TerminalScreen.this.send(kind, id);
+            }
+        }, font, (int) event.x(), (int) event.y(), width, height);
+    }
+
     private void send(TerminalAction.Kind kind, int id) {
         if (minecraft != null && minecraft.gameMode != null) {
             minecraft.gameMode.handleInventoryButtonClick(menu.containerId, new TerminalAction(kind, id).buttonId());
@@ -866,6 +911,16 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         dragFromSlot = false;
         pressedEntry = -1;
+        EntryMenuPopup entries = entryMenu;
+        if (entries != null) {
+            entryMenu = null;
+            if (entries.click(event.x(), event.y())) {
+                return true;
+            }
+            if (entries.contains(event.x(), event.y())) {
+                return true;
+            }
+        }
         FilterPanel panel = filterPanel;
         SearchPopup searches = searchPopup;
         if (searches != null && searchesOpen && searches.isMouseOver(event.x(), event.y())) {
@@ -970,6 +1025,10 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
             // The popup covers the slot under the mouse: no hotbar swaps or drops on it.
             hoveredSlot = null;
         }
+        if (event.isEscape() && entryMenu != null) {
+            entryMenu = null;
+            return true;
+        }
         if (event.isEscape() && (filtersOpen || searchesOpen)) {
             closePopups();
             return true;
@@ -1068,6 +1127,13 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         }
         jobToast.draw(graphics, font, leftPos, topPos, imageWidth, imageHeight);
         super.renderTooltip(portGraphics, mouseX, mouseY);
+        EntryMenuPopup entries = entryMenu;
+        if (entries != null) {
+            portGraphics.pose().pushPose();
+            portGraphics.pose().translate(0.0F, 0.0F, 400.0F);
+            entries.render(graphics, font, mouseX, mouseY);
+            portGraphics.pose().popPose();
+        }
         PatternPanelView pattern = patternView;
         if (pressedEntry >= 0) {
             // The entry being dragged towards a draft slot follows the mouse.
