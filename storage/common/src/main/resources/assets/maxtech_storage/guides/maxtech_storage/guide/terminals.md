@@ -17,15 +17,17 @@ item_ids:
 All of them open a searchable grid of everything stored.
 
 The <ItemLink id="maxtech_storage:storage_terminal" /> shows what its network holds. Left-click takes a stack, right-click
-half; click with a stack to store it. `@mod`, `#tag` and `$tooltip` refine the search. The top button right of the
-panel picks the kinds the grid lists (items, fluids, Mekanism's chemicals and so on, any mix), separately for each
-terminal type. Click with a chemical tank on a chemical to fill it, right-click to empty it. Entries marked "C" can be
+half; click with a stack to store it. `@mod`, `#tag` and `$tooltip` refine the search. The rail left of the panel
+holds the view: **Kinds** picks what the grid lists (items, fluids, Mekanism's chemicals and so on, any mix), separately
+for each terminal type, and **Craftable** shows only what can be crafted. Click with a chemical tank on a chemical to fill it, right-click to empty it. Entries marked "C" can be
 crafted ([crafting requests](crafting_requests.md)).
 
 The button right of the sort buttons sets the size: small, tall (three more rows) or fill (as many rows as the window
 holds). Each kind of terminal keeps its own size.
 
-A red or amber dot on a tab says something needs you, such as a stopped or waiting crafting job; hover it for why.
+Under **Screens** the rail lists the terminal's other screens, such as the crafting jobs, and stays on each of them, so
+one click switches screens. A red or amber dot on one says something needs you, such as a stopped or waiting crafting
+job; hover it for why. The button at the bottom folds the rail to icons and back.
 
 <GameScene zoom="3" interactive>
 <ImportStructure src="terminals.nbt" />

@@ -10,9 +10,9 @@ import java.util.Set;
 
 /**
  * A player's terminal preferences: pinned entries, saved search tabs, the grid's {@link KindChoice} and the screen's
- * {@link TerminalSize} per {@link TerminalKind}, and the recently used entries. Pins, tabs, the kind choices and the
- * sizes are kept by the client between sessions; the recent list lives for the session. Generic over the entry kind so
- * the bookkeeping can be tested without registries. Client thread.
+ * {@link TerminalSize} per {@link TerminalKind}, whether the rail is expanded, and the recently used entries. Pins,
+ * tabs, the kind choices, the sizes and the rail are kept by the client between sessions; the recent list lives for the
+ * session. Generic over the entry kind so the bookkeeping can be tested without registries. Client thread.
  *
  * @param <K>
  *            the entry kind (a stack key in the game)
@@ -32,6 +32,7 @@ public final class TerminalPrefs<K> {
     private final List<K> recent = new ArrayList<>(RECENT + 1);
     private final EnumMap<TerminalKind, KindChoice> choices = new EnumMap<>(TerminalKind.class);
     private final EnumMap<TerminalKind, TerminalSize> sizes = new EnumMap<>(TerminalKind.class);
+    private boolean railExpanded = true;
     private int version;
     private boolean dirty;
 
@@ -98,6 +99,19 @@ public final class TerminalPrefs<K> {
         }
     }
 
+    /** Whether the terminal's left rail shows its labels; true until the player collapses it. */
+    public boolean railExpanded() {
+        return railExpanded;
+    }
+
+    /** Expands the rail with labels or collapses it to icons; saved with the pins and tabs. */
+    public void setRailExpanded(boolean expanded) {
+        if (railExpanded != expanded) {
+            railExpanded = expanded;
+            changed(true);
+        }
+    }
+
     /** The kind choices the player made, by terminal kind; read-only. */
     public Map<TerminalKind, KindChoice> choices() {
         return Collections.unmodifiableMap(choices);
@@ -159,6 +173,13 @@ public final class TerminalPrefs<K> {
      */
     public void load(List<K> loadedPins, List<String> loadedTabs, Map<TerminalKind, KindChoice> loadedChoices,
             Map<TerminalKind, TerminalSize> loadedSizes) {
+        load(loadedPins, loadedTabs, loadedChoices, loadedSizes, true);
+    }
+
+    /** As the four-argument {@link #load}, with the rail's state too. */
+    public void load(List<K> loadedPins, List<String> loadedTabs, Map<TerminalKind, KindChoice> loadedChoices,
+            Map<TerminalKind, TerminalSize> loadedSizes, boolean loadedRailExpanded) {
+        railExpanded = loadedRailExpanded;
         choices.clear();
         choices.putAll(loadedChoices);
         sizes.clear();

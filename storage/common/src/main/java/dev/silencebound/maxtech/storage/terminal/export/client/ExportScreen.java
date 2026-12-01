@@ -35,6 +35,7 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -45,6 +46,7 @@ import org.slf4j.Logger;
  * the book and display ask the server ({@link ExportOutputs}). Mouse only. Client only.
  */
 public final class ExportScreen extends TerminalSubScreen {
+    private static final ResourceLocation TAB = MaxtechStorage.id("export");
     public static final int WIDTH = 210;
     public static final int HEIGHT = 168;
     private static final int MARGIN = 8;
@@ -70,6 +72,11 @@ public final class ExportScreen extends TerminalSubScreen {
         TerminalTabs.register(new TerminalTab(MaxtechStorage.id("export"), TerminalTab.sprite("tab_export"),
                 Component.translatable(ExportOutputs.TITLE_KEY), TerminalMenu::networked,
                 (parent, menu) -> new ExportScreen(menu, parent, parent.getTitle())));
+    }
+
+    @Override
+    protected ResourceLocation railTab() {
+        return TAB;
     }
 
     @Override
@@ -104,8 +111,7 @@ public final class ExportScreen extends TerminalSubScreen {
         send.setTooltip(Tooltip
                 .create(Component.translatable(ExportOutputs.DISPLAY_HINT_KEY, ExportOutputs.MAX_DISPLAY_ENTRIES)));
         addRenderableWidget(send);
-        addRenderableWidget(new AccentButton(x, top + HEIGHT - MARGIN - 16, 50, 16,
-                Component.translatable(RequestContent.BACK_KEY), () -> true, this::back));
+        addBackButton(x, top + HEIGHT - MARGIN - 16);
         Platform.get().network().sendToServer(new ExportOutputs.ListDisplays(menu.containerId));
     }
 

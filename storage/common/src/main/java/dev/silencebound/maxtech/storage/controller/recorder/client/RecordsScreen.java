@@ -12,6 +12,7 @@ import dev.silencebound.maxtech.storage.terminal.client.TerminalSubScreen;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalTab;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalTabs;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -20,6 +21,7 @@ import org.jspecify.annotations.Nullable;
  * terminal's network, each behind its research. Client only.
  */
 public final class RecordsScreen extends TerminalSubScreen {
+    private static final ResourceLocation TAB = MaxtechStorage.id("network_history");
     public static final int WIDTH = 256;
     public static final int HEIGHT = 222;
     private static final int MARGIN = 8;
@@ -40,11 +42,15 @@ public final class RecordsScreen extends TerminalSubScreen {
     }
 
     @Override
+    protected ResourceLocation railTab() {
+        return TAB;
+    }
+
+    @Override
     protected void init() {
         super.init();
         panel.layout(left + MARGIN, top + PANEL_TOP, WIDTH - 2 * MARGIN);
-        addRenderableWidget(new AccentButton(left + MARGIN, top + HEIGHT - MARGIN - 16, 50, 16,
-                Component.translatable(RequestContent.BACK_KEY), () -> true, this::back));
+        addBackButton(left + MARGIN, top + HEIGHT - MARGIN - 16);
         panel.ask();
     }
 

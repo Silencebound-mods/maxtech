@@ -111,6 +111,7 @@ public final class TerminalPrefsFile {
             sizes.addProperty(entry.getKey().serialName(), entry.getValue().serialName());
         }
         root.add("sizes", sizes);
+        root.addProperty("railExpanded", prefs.railExpanded());
         return root;
     }
 
@@ -157,7 +158,9 @@ public final class TerminalPrefsFile {
                 choices.putIfAbsent(kind, old);
             }
         }
-        prefs.load(pins, tabs, choices, sizes);
+        boolean rail = !(root.get("railExpanded") instanceof JsonPrimitive primitive && primitive.isBoolean())
+                || primitive.getAsBoolean();
+        prefs.load(pins, tabs, choices, sizes, rail);
     }
 
     /** A saved choice: {@code only} or {@code hiding} with kind ids; null when it is neither. */

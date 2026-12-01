@@ -50,6 +50,25 @@ class TerminalPrefsFileTest {
         assertEquals(TerminalSize.SMALL, loaded.size(TerminalKind.CRAFTING));
     }
 
+    /** The rail starts expanded; a collapse is saved, and a file without the key stays expanded. */
+    @Test
+    void theRailStateSurvivesTheFile() {
+        TerminalPrefs<KindKey<?>> saved = new TerminalPrefs<>();
+        assertTrue(saved.railExpanded());
+        assertTrue(TerminalPrefsFile.write(saved, JsonOps.INSTANCE).get("railExpanded").getAsBoolean());
+        saved.setRailExpanded(false);
+        assertTrue(saved.isDirty());
+        JsonObject json = TerminalPrefsFile.write(saved, JsonOps.INSTANCE);
+
+        TerminalPrefs<KindKey<?>> loaded = new TerminalPrefs<>();
+        TerminalPrefsFile.read(JsonParser.parseString(json.toString()).getAsJsonObject(), JsonOps.INSTANCE, loaded);
+        assertFalse(loaded.railExpanded());
+        assertFalse(loaded.isDirty());
+
+        TerminalPrefsFile.read(JsonParser.parseString("{}").getAsJsonObject(), JsonOps.INSTANCE, loaded);
+        assertTrue(loaded.railExpanded());
+    }
+
     /** An old file's shared view becomes the same ticks on every terminal type that has no choice of its own. */
     @Test
     void anOldViewMigratesToTicks() {

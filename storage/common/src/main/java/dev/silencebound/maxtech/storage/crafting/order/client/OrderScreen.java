@@ -17,6 +17,7 @@ import dev.silencebound.maxtech.storage.terminal.client.TerminalTab;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalTabs;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -24,6 +25,7 @@ import org.jspecify.annotations.Nullable;
  * the items it names, and planned as one job. "Copy code" puts the list's code on the clipboard. Client only.
  */
 public final class OrderScreen extends TerminalSubScreen {
+    private static final ResourceLocation TAB = MaxtechStorage.id("order_list");
     public static final int WIDTH = 256;
     public static final int HEIGHT = 222;
     private static final int MARGIN = 8;
@@ -50,6 +52,11 @@ public final class OrderScreen extends TerminalSubScreen {
     }
 
     @Override
+    protected ResourceLocation railTab() {
+        return TAB;
+    }
+
+    @Override
     protected void init() {
         super.init();
         EditBox box = new EditBox(font, left + MARGIN, top + 32, WIDTH - 2 * MARGIN, 12,
@@ -66,11 +73,10 @@ public final class OrderScreen extends TerminalSubScreen {
         addRenderableWidget(box);
         setInitialFocus(box);
         int buttonY = top + HEIGHT - MARGIN - 16;
-        addRenderableWidget(new AccentButton(left + MARGIN, buttonY, 50, 16,
-                Component.translatable(RequestContent.BACK_KEY), () -> true, this::back));
-        addRenderableWidget(new AccentButton(left + MARGIN + 54, buttonY, 50, 16,
+        addBackButton(left + MARGIN, buttonY);
+        addRenderableWidget(new AccentButton(left + MARGIN + backSpace(), buttonY, 50, 16,
                 Component.translatable(OrderList.CLEAR_KEY), () -> !text.isEmpty(), () -> box.setValue("")));
-        addRenderableWidget(new AccentButton(left + MARGIN + 108, buttonY, 66, 16,
+        addRenderableWidget(new AccentButton(left + MARGIN + backSpace() + 54, buttonY, 66, 16,
                 Component.translatable(OrderList.COPY_KEY), () -> !resolved.roots().isEmpty(), this::copy));
         addRenderableWidget(new AccentButton(left + WIDTH - MARGIN - 60, buttonY, 60, 16,
                 Component.translatable(OrderList.PLAN_KEY), () -> !resolved.roots().isEmpty(), this::plan));

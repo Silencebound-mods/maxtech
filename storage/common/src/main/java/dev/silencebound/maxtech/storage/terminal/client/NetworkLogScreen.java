@@ -13,6 +13,7 @@ import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import java.util.List;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -22,6 +23,7 @@ import org.jspecify.annotations.Nullable;
  * Client only.
  */
 public final class NetworkLogScreen extends TerminalSubScreen {
+    private static final ResourceLocation TAB = MaxtechStorage.id("network_log");
     public static final int WIDTH = 300;
     public static final int HEIGHT = 222;
     private static final int MARGIN = 8;
@@ -46,10 +48,14 @@ public final class NetworkLogScreen extends TerminalSubScreen {
     }
 
     @Override
+    protected ResourceLocation railTab() {
+        return TAB;
+    }
+
+    @Override
     protected void init() {
         super.init();
-        addRenderableWidget(new AccentButton(left + MARGIN, top + HEIGHT - MARGIN - 16, 50, 16,
-                Component.translatable(RequestContent.BACK_KEY), () -> true, this::back));
+        addBackButton(left + MARGIN, top + HEIGHT - MARGIN - 16);
         ask();
     }
 

@@ -1,18 +1,24 @@
 package dev.silencebound.maxtech.storage.terminal.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 /**
  * A screen over a terminal's open menu that is not the terminal grid itself: the crafting screens and the screens of
  * {@link TerminalTab}s. It never closes the menu, so the server keeps the session and payloads can name the menu's
  * container id; Escape and {@link #back()} return to the terminal screen. If the server closes the menu, the screen
- * goes away with it. Subclasses lay out inside the panel at ({@link #left}, {@link #top}). Client only.
+ * goes away with it. The terminal's {@link TerminalRail} stays on the left, so one click switches screens; it takes the
+ * place of a Back button (see {@link #addBackButton}). Subclasses lay out inside the panel at ({@link #left},
+ * {@link #top}). Client only.
  */
 public abstract class TerminalSubScreen extends ExtractScreen {
     protected final TerminalMenu menu;
@@ -24,6 +30,11 @@ public abstract class TerminalSubScreen extends ExtractScreen {
     protected int panelHeight;
     protected int left;
     protected int top;
+    private boolean railShown;
+    /** What {@link #railTab} answers for a screen that is no tab. */
+    private static final ResourceLocation NO_TAB = MaxtechStorage.id("sub_screen");
+    /** The width a Back button takes, with the gap to the next button. */
+    private static final int BACK_SPACE = 54;
 
     /**
      * @param parent
@@ -48,8 +59,56 @@ public abstract class TerminalSubScreen extends ExtractScreen {
     @Override
     protected void init() {
         panelHeight = panelHeight(height);
-        left = (width - panelWidth) / 2;
         top = AccentFrame.top(height, panelHeight);
+        RailLayout.Placement placed = showsRail() && minecraft != null && minecraft.player != null
+                ? RailLayout.place(width, panelWidth, 0, 0,
+                        TerminalPrefsFile.get(minecraft.player.registryAccess()).railExpanded())
+                : new RailLayout.Placement((width - panelWidth) / 2, 0, 0, false);
+        left = placed.contentLeft();
+        railShown = placed.visible();
+        if (railShown && minecraft != null && minecraft.player != null) {
+            addRenderableWidget(new TerminalRail(placed.railX(), top, placed.expanded(), menu,
+                    TerminalPrefsFile.get(minecraft.player.registryAccess()), railTab(), null,
+                    new TerminalRail.Actions(this::back, this::openTab, this::rebuildWidgets)));
+        }
+    }
+
+    /**
+     * Whether this screen has the rail; a screen that is the only one over its menu (no terminal behind it) has not.
+     */
+    protected boolean showsRail() {
+        return true;
+    }
+
+    /** The id of the {@link TerminalTab} this screen is, lit on the rail; a screen that is no tab keeps the default. */
+    protected ResourceLocation railTab() {
+        return NO_TAB;
+    }
+
+    /**
+     * Adds a Back button at {@code x}, {@code y}, but only while the rail is not there to do its job (a window too
+     * narrow for it, or a screen without it).
+     */
+    protected void addBackButton(int x, int y) {
+        if (!railShown) {
+            addRenderableWidget(new AccentButton(x, y, 50, 16, Component.translatable(RequestContent.BACK_KEY),
+                    () -> true, this::back));
+        }
+    }
+
+    /** The room a Back button takes at the left margin, with its gap: 0 while the rail replaces it. */
+    protected int backSpace() {
+        return railShown ? 0 : BACK_SPACE;
+    }
+
+    private void openTab(TerminalTab tab) {
+        if (minecraft == null || minecraft.player == null) {
+            return;
+        }
+        TerminalScreen terminal = parent != null
+                ? parent
+                : new TerminalScreen(menu, minecraft.player.getInventory(), terminalTitle);
+        minecraft.setScreen(tab.opener().open(terminal, menu));
     }
 
     /**

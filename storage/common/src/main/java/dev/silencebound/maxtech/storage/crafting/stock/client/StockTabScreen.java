@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.stock.client;
 
+import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
@@ -23,6 +24,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
@@ -34,6 +36,7 @@ import org.jspecify.annotations.Nullable;
  * here. Client only.
  */
 public final class StockTabScreen extends TerminalSubScreen {
+    private static final ResourceLocation TAB = MaxtechStorage.id("stock_keepers");
     public static final int WIDTH = 300;
     public static final int HEIGHT = 222;
     private static final int MARGIN = 8;
@@ -77,6 +80,11 @@ public final class StockTabScreen extends TerminalSubScreen {
     }
 
     @Override
+    protected ResourceLocation railTab() {
+        return TAB;
+    }
+
+    @Override
     protected void init() {
         super.init();
         int y = top + 20;
@@ -112,8 +120,7 @@ public final class StockTabScreen extends TerminalSubScreen {
                 this::setHeld);
         button(x + RIGHT_WIDTH / 2 + 1, y, RIGHT_WIDTH / 2 - 1, () -> Component.translatable(StockTexts.CLEAR),
                 this::editable, () -> edit(current -> current.withKey(Optional.empty())));
-        addRenderableWidget(new AccentButton(left + MARGIN, top + HEIGHT - MARGIN - 16, 50, 16,
-                Component.translatable(RequestContent.BACK_KEY), () -> true, this::back));
+        addBackButton(left + MARGIN, top + HEIGHT - MARGIN - 16);
         Platform.get().network().sendToServer(new StockPayloads.Watch(menu.containerId));
     }
 

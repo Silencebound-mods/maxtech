@@ -56,6 +56,15 @@ public final class TerminalContent {
     public static final String KINDS_TITLE_KEY = key("kinds.title");
     public static final String KINDS_ALL_KEY = key("kinds.all");
     public static final String KINDS_NONE_KEY = key("kinds.none");
+    /** The left rail: its group headings, rows and collapse button with their hints. */
+    public static final String RAIL_VIEW_KEY = key("rail.view");
+    public static final String RAIL_SCREENS_KEY = key("rail.screens");
+    public static final String RAIL_ITEMS_KEY = key("rail.items");
+    public static final String RAIL_ITEMS_HINT_KEY = key("rail.items.hint");
+    public static final String RAIL_CRAFTABLE_KEY = key("rail.craftable");
+    public static final String RAIL_COLLAPSE_KEY = key("rail.collapse");
+    public static final String RAIL_COLLAPSE_HINT_KEY = key("rail.collapse.hint");
+    public static final String RAIL_EXPAND_HINT_KEY = key("rail.expand.hint");
     public static final String SIZE_KEY = key("size");
     public static final String SIZE_SMALL_KEY = key("size.small");
     public static final String SIZE_TALL_KEY = key("size.tall");
@@ -147,6 +156,14 @@ public final class TerminalContent {
         ModContent.CONTENT.translation(VIEW_NONE_KEY, "Nothing");
         ModContent.CONTENT.translation(VIEW_HINT_KEY, "Click to pick the kinds the grid lists");
         ModContent.CONTENT.translation(KINDS_TITLE_KEY, "Kinds");
+        ModContent.CONTENT.translation(RAIL_VIEW_KEY, "View");
+        ModContent.CONTENT.translation(RAIL_SCREENS_KEY, "Screens");
+        ModContent.CONTENT.translation(RAIL_ITEMS_KEY, "Items");
+        ModContent.CONTENT.translation(RAIL_ITEMS_HINT_KEY, "The terminal's item list");
+        ModContent.CONTENT.translation(RAIL_CRAFTABLE_KEY, "Craftable");
+        ModContent.CONTENT.translation(RAIL_COLLAPSE_KEY, "Collapse");
+        ModContent.CONTENT.translation(RAIL_COLLAPSE_HINT_KEY, "Collapse the rail to icons");
+        ModContent.CONTENT.translation(RAIL_EXPAND_HINT_KEY, "Show the labels again");
         ModContent.CONTENT.translation(KINDS_ALL_KEY, "All");
         ModContent.CONTENT.translation(KINDS_NONE_KEY, "None");
         ModContent.CONTENT.translation(SIZE_KEY, "Size: %s. Click for the next size, right-click for the one before.");
