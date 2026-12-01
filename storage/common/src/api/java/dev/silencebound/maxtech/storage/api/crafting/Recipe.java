@@ -22,9 +22,10 @@ import org.jetbrains.annotations.ApiStatus;
  *
  * <p>
  * Substitutes: every input slot remembers the exact key the player placed ({@link #picked()}). With the recipe-wide
- * {@link #substitutes()} switch of its kind off, a slot takes only that key; on, it also takes the keys of the input's
- * tag (a tag input) or of the picked key's tags (an exact input). An entry in {@link #overrides()} wins over the switch
- * for its slot: a pin takes only its key, an open tag every key of the tag.
+ * {@link #substitutes()} switch of its kind off, a slot takes only that key. On, a recipe taken from a game recipe
+ * ({@link #recipe()} present) also lets in what that recipe's ingredient allows, kept as the input's tag; an exact
+ * input, or any input of a recipe without a source recipe (manual, recorded), stays its picked key. An entry in
+ * {@link #overrides()} wins over the switch for its slot: a pin takes only its key, an open tag every key of the tag.
  *
  * <p>
  * Immutable; safe on any thread.
@@ -91,9 +92,10 @@ public record Recipe(UUID id, Mode mode, List<PatternInput> inputs, List<KindKey
     }
 
     /**
-     * Recipe-wide substitutes, per resource kind: whether a slot of that kind without an override may use other keys
-     * (true: its tag's keys for a tag input, the keys sharing a tag with its picked key for an exact input) or only its
-     * {@linkplain Recipe#picked() picked} key (false). Other kinds than items and fluids always take their picked key.
+     * Recipe-wide substitutes, per resource kind: whether a slot of that kind without an override may use what the
+     * source recipe's ingredient allows (true: its tag's keys for a tag input of a recipe with a
+     * {@linkplain Recipe#recipe() source recipe}) or only its {@linkplain Recipe#picked() picked} key (false). Exact
+     * inputs, recipes without a source recipe and kinds other than items and fluids always take their picked key.
      *
      * <p>
      * Immutable; safe on any thread.

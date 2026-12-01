@@ -34,8 +34,19 @@ public final class Planner<K> {
     public record Limits(int nodeCap, long deadlineNanos, int chanceRepeatCap, LongSupplier clock) {
     }
 
-    /** One input of a pattern, per craft. */
-    public record Input<K>(List<K> candidates, long amount, boolean returned) {
+    /**
+     * One input of a pattern, per craft.
+     *
+     * @param remainders
+     *            what each candidate leaves per craft, at the same index (amount 0 for nothing), so the remainder
+     *            follows the candidate the planner takes; empty when the input leaves nothing or the pattern lists its
+     *            remainders itself
+     */
+    public record Input<K>(List<K> candidates, long amount, boolean returned, List<Remainder<K>> remainders) {
+        /** An input whose remainders, if any, the pattern lists. */
+        public Input(List<K> candidates, long amount, boolean returned) {
+            this(candidates, amount, returned, List.of());
+        }
     }
 
     /** One remainder per craft: what comes back from an input (a bucket from a water bucket). */
@@ -233,6 +244,12 @@ public final class Planner<K> {
             missing += node(pick, total, index);
             if (input.returned()) {
                 change(pick, input.amount());
+            }
+            if (!input.remainders().isEmpty()) {
+                Remainder<K> remainder = input.remainders().get(input.candidates().indexOf(pick));
+                if (remainder.amount() > 0) {
+                    change(remainder.key(), saturatedMultiply(remainder.amount(), crafts));
+                }
             }
         }
         for (Remainder<K> remainder : pattern.remainders()) {

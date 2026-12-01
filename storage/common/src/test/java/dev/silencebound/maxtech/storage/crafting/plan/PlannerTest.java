@@ -154,6 +154,18 @@ class PlannerTest {
     }
 
     @Test
+    void remainderFollowsTheCandidateTaken() {
+        stock.put("honey_bottle", 1);
+        pattern("treat", 1, 1f, List.of(), List.of(new Planner.Input<>(List.of("sugar", "honey_bottle"), 1, false,
+                List.of(new Planner.Remainder<>("sugar", 0), new Planner.Remainder<>("glass_bottle", 1)))));
+        pattern("pair", 1, List.of(in(1, "treat"), in(1, "glass_bottle")));
+        PlanTree<String> tree = plan("pair", 1);
+        assertTrue(tree.complete(), () -> "missing " + tree.missing());
+        assertEquals(1, tree.used().getLong("honey_bottle"), "the stored candidate taken");
+        assertEquals(1, step(tree, "glass_bottle").stored(), "its bottle comes back");
+    }
+
+    @Test
     void surplusOfTheMainOutputIsReused() {
         stock.put("log", 1);
         pattern("planks", 4, List.of(in(1, "log")));

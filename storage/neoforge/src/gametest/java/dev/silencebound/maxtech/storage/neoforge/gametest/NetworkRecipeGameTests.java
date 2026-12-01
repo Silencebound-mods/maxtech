@@ -24,6 +24,8 @@ import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.plan.PlanTree;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
+import dev.silencebound.maxtech.storage.subnet.SubnetBlockEntity;
+import dev.silencebound.maxtech.storage.subnet.SubnetMode;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -34,10 +36,13 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -61,10 +66,12 @@ public final class NetworkRecipeGameTests {
     private static final String[] NAMES = {"network_recipes_priority_pick", "network_recipes_fallback",
             "network_recipes_tie", "network_recipes_disabled_ignored", "network_recipes_need_worker",
             "network_recipes_substitute_tag", "network_recipes_pin_refuses", "network_recipes_open_tag",
-            "network_recipes_fluid_substitute"};
-    /** Capture and plan of a 1,023-step tree with 2,000 book recipes: the same budget as the provider tree's. */
+            "network_recipes_fluid_substitute", "network_recipes_exact_stays", "network_recipes_worker_gone",
+            "network_recipes_library_changes", "network_recipes_subnet_links"};
+    /** Capture and plan of two 511-step trees with 2,000 book recipes: the provider tree's budget for 1,023 steps. */
     private static final long BUDGET_NANOS = 50_000_000;
-    private static final int PERF_ITEMS = 1023;
+    /** Items per perf tree: an odd count gives a full binary tree. */
+    private static final int PERF_TREE = 511;
     private static final int PERF_RECIPES = 2000;
 
     private static final KindKey<ItemKey> INGOT = item(Items.IRON_INGOT);
@@ -78,6 +85,9 @@ public final class NetworkRecipeGameTests {
     private static final KindKey<ItemKey> STICK = item(Items.STICK);
     private static final KindKey<ItemKey> DIRT = item(Items.DIRT);
     private static final KindKey<ItemKey> MUD = item(Items.MUD);
+    private static final KindKey<ItemKey> GOLD = item(Items.GOLD_INGOT);
+    private static final KindKey<ItemKey> IRON_BLOCK = item(Items.IRON_BLOCK);
+    private static final KindKey<ItemKey> CHARCOAL = item(Items.CHARCOAL);
     private static final KindKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
     private static final KindKey<FluidKey> FLOWING_WATER = StorageKeys.of(FluidKey.of(Fluids.FLOWING_WATER));
     private static final WorkerType SMELTERS = new WorkerType.Machine(new WorkerType.Target.Group("smelters"));
@@ -97,6 +107,10 @@ public final class NetworkRecipeGameTests {
         register(NAMES[6], NetworkRecipeGameTests::pinRefuses);
         register(NAMES[7], NetworkRecipeGameTests::openTag);
         register(NAMES[8], NetworkRecipeGameTests::fluidSubstitute);
+        register(NAMES[9], NetworkRecipeGameTests::exactStays);
+        register(NAMES[10], NetworkRecipeGameTests::workerGone);
+        register(NAMES[11], NetworkRecipeGameTests::libraryChanges);
+        register(NAMES[12], NetworkRecipeGameTests::subnetLinks);
         register(PERF, NetworkRecipeGameTests::perf);
     }
 
@@ -172,6 +186,7 @@ public final class NetworkRecipeGameTests {
         private int priority;
         private boolean enabled = true;
         private Recipe.Substitutes substitutes = Recipe.Substitutes.NONE;
+        private Optional<ResourceLocation> source = Optional.empty();
         private final Map<Integer, Recipe.SlotOverride> overrides = new HashMap<>();
 
         Builder(KindKey<?> output, long count) {
@@ -192,6 +207,12 @@ public final class NetworkRecipeGameTests {
 
         Builder priority(int value) {
             priority = value;
+            return this;
+        }
+
+        /** The game recipe it was taken from, which lets the substitute switches in. */
+        Builder source(String path) {
+            source = Optional.of(ResourceLocation.withDefaultNamespace(path));
             return this;
         }
 
@@ -218,8 +239,7 @@ public final class NetworkRecipeGameTests {
                 picked.add(slot.picked());
             }
             return new Recipe(UUID.randomUUID(), mode, inputs, picked, List.of(new PatternOutput(output, count, 1f)),
-                    Optional.empty(), Optional.empty(), worker, priority, enabled, Recipe.Source.MANUAL, substitutes,
-                    overrides);
+                    Optional.empty(), source, worker, priority, enabled, Recipe.Source.MANUAL, substitutes, overrides);
         }
     }
 
@@ -388,16 +408,106 @@ public final class NetworkRecipeGameTests {
         }).thenSucceed();
     }
 
+    /** A worker unregistering takes its recipes out of the next plan. */
+    private static void workerGone(GameTestHelper helper) {
+        setUp(helper);
+        Worker smelter = new StubWorker(SMELTERS::equals);
+        helper.startSequence().thenWaitUntil(() -> ready(helper, smelter)).thenExecute(() -> {
+            NetworkState network = NetworkGameTests.state(helper, NetworkGameTests.at(1));
+            add(helper, recipe(INGOT, 1).in(Slot.exact(RAW, 1)).build());
+            NetworkGameTests.insert(network, RAW, 4);
+            helper.assertTrue(CraftingPlanner.planNow(network, INGOT, 1).plan().complete(), "planned with a smelter");
+            network.recipes().unregister(smelter);
+            CraftingPlanner.Result result = CraftingPlanner.planNow(network, INGOT, 1);
+            helper.assertValueEqual(result.plan().missing().getLong(INGOT), 1L, "the smelter left");
+        }).thenSucceed();
+    }
+
     /**
-     * Item substitutes on: a log tag input takes the stored birch log for the picked oak log, and an exact plank input
-     * takes birch planks, which share a tag with it. Off: only the picked oak log counts.
+     * The library stops serving while a second core reaches its shelf (conflict) and serves again once that core is
+     * gone; once the library's own core is broken, the network has no recipes.
+     */
+    private static void libraryChanges(GameTestHelper helper) {
+        setUp(helper);
+        BlockPos rival = CORE.south(2);
+        helper.startSequence().thenWaitUntil(() -> ready(helper)).thenExecute(() -> {
+            NetworkState network = NetworkGameTests.state(helper, NetworkGameTests.at(1));
+            add(helper, recipe(INGOT, 1).in(Slot.exact(RAW, 1)).build());
+            NetworkGameTests.insert(network, RAW, 4);
+            helper.assertTrue(CraftingPlanner.planNow(network, INGOT, 1).plan().complete(), "planned");
+            helper.setBlock(rival, LibraryContent.CORE.get());
+        }).thenWaitUntil(() -> helper.assertTrue(core(helper).conflict(), "conflict")).thenExecute(() -> {
+            NetworkState network = NetworkGameTests.state(helper, NetworkGameTests.at(1));
+            helper.assertValueEqual(CraftingPlanner.planNow(network, INGOT, 1).plan().missing().getLong(INGOT), 1L,
+                    "no recipes while in conflict");
+            helper.destroyBlock(rival);
+        }).thenWaitUntil(() -> helper.assertFalse(core(helper).conflict(), "conflict over")).thenExecute(() -> {
+            NetworkState network = NetworkGameTests.state(helper, NetworkGameTests.at(1));
+            helper.assertTrue(CraftingPlanner.planNow(network, INGOT, 1).plan().complete(), "serving again");
+            helper.destroyBlock(CORE);
+        }).thenIdle(2).thenExecute(() -> {
+            NetworkState network = NetworkGameTests.state(helper, NetworkGameTests.at(1));
+            helper.assertValueEqual(CraftingPlanner.planNow(network, INGOT, 1).plan().missing().getLong(INGOT), 1L,
+                    "no library, no recipes");
+        }).thenSucceed();
+    }
+
+    /**
+     * The library and its book sit on a subnet; the parent holds the worker and the stock. Merged, the parent plans
+     * with the subnet's book; isolated, it has no recipes; merged again, it plans with them again.
+     */
+    private static void subnetLinks(GameTestHelper helper) {
+        BlockPos controller = NetworkGameTests.controller(helper, 1);
+        NetworkGameTests.power(helper, controller, 1_000_000);
+        NetworkGameTests.device(helper, NetworkGameTests.at(2));
+        SubnetBlockEntity subnet = SubnetGameTests.subnet(helper, NetworkGameTests.at(3), Direction.WEST);
+        BlockPos childCore = NetworkGameTests.at(4);
+        helper.setBlock(childCore, LibraryContent.CORE.get());
+        helper.setBlock(childCore.south(), LibraryContent.SHELF.get());
+        Worker smelter = new StubWorker(SMELTERS::equals);
+        helper.startSequence().thenWaitUntil(() -> {
+            LibraryCoreBlockEntity core = GameTestHelpers.getBlockEntity(helper, childCore,
+                    LibraryCoreBlockEntity.class);
+            helper.assertTrue(core.formed() && core.inCharge(), "the subnet's library serves it");
+            helper.assertTrue(core.network() != NetworkGameTests.state(helper, controller), "two networks");
+        }).thenExecute(() -> {
+            subnet.buffer().receive(1_000_000);
+            LibraryCoreBlockEntity core = GameTestHelpers.getBlockEntity(helper, childCore,
+                    LibraryCoreBlockEntity.class);
+            GameTestHelpers.getBlockEntity(helper, childCore.south(), LibraryShelfBlockEntity.class)
+                    .insert(new ItemStack(LibraryContent.MEMORY_4.get()));
+            helper.assertValueEqual(core.add(recipe(INGOT, 1).in(Slot.exact(RAW, 1)).build()),
+                    RecipeBook.AddResult.ADDED, "recipe added");
+            NetworkState parent = NetworkGameTests.state(helper, controller);
+            parent.recipes().register(smelter);
+            NetworkGameTests.insert(parent, RAW, 4);
+            helper.assertTrue(CraftingPlanner.planNow(parent, INGOT, 1).plan().complete(), "merged: the subnet's book");
+            subnet.setMode(SubnetMode.ISOLATED);
+        }).thenIdle(2).thenExecute(() -> {
+            NetworkState parent = NetworkGameTests.state(helper, controller);
+            parent.recipes().register(smelter);
+            helper.assertValueEqual(CraftingPlanner.planNow(parent, INGOT, 1).plan().missing().getLong(INGOT), 1L,
+                    "isolated: no recipes");
+            subnet.setMode(SubnetMode.MERGED);
+        }).thenIdle(2).thenExecute(() -> {
+            NetworkState parent = NetworkGameTests.state(helper, controller);
+            parent.recipes().register(smelter);
+            helper.assertTrue(CraftingPlanner.planNow(parent, INGOT, 1).plan().complete(), "merged again");
+        }).thenSucceed();
+    }
+
+    /**
+     * Item substitutes on, for recipes taken from a game recipe: a log tag input takes the stored birch log for the
+     * picked oak log, and a plank tag slot takes birch planks. Off: only the picked oak log counts.
      */
     private static void substituteTag(GameTestHelper helper) {
         run(helper, network -> {
-            Recipe planks = recipe(OAK_PLANKS, 4).crafting()
+            Recipe planks = recipe(OAK_PLANKS, 4).crafting().source("oak_planks")
                     .in(new Slot(new PatternIngredient.ItemTag(ItemTags.LOGS), OAK_LOG, 1)).substitutes(true, false)
                     .build();
-            Recipe sticks = recipe(STICK, 4).crafting().in(Slot.exact(OAK_PLANKS, 2)).substitutes(true, false).build();
+            Recipe sticks = recipe(STICK, 4).crafting().source("stick")
+                    .in(new Slot(new PatternIngredient.ItemTag(ItemTags.PLANKS), OAK_PLANKS, 2))
+                    .substitutes(true, false).build();
             add(helper, planks, sticks);
             NetworkGameTests.insert(network, BIRCH_LOG, 2);
             CraftingPlanner.Result result = CraftingPlanner.planNow(network, OAK_PLANKS, 8);
@@ -407,7 +517,7 @@ public final class NetworkRecipeGameTests {
             NetworkGameTests.insert(network, BIRCH_PLANKS, 2);
             CraftingPlanner.Result stick = CraftingPlanner.planNow(network, STICK, 4);
             helper.assertValueEqual(rootRecipe(stick).id(), sticks.id(), "the stick recipe");
-            helper.assertValueEqual(used(stick, BIRCH_PLANKS), 2L, "birch planks for the exact oak input");
+            helper.assertValueEqual(used(stick, BIRCH_PLANKS), 2L, "birch planks for the plank slot");
 
             Recipe exact = new Recipe(planks.id(), planks.mode(), planks.inputs(), planks.picked(), planks.outputs(),
                     planks.recipeType(), planks.recipe(), planks.worker(), planks.priority(), true, planks.source(),
@@ -419,11 +529,34 @@ public final class NetworkRecipeGameTests {
         });
     }
 
+    /**
+     * Item substitutes on let in only what the source recipe's ingredient allows: an exact iron slot refuses stored
+     * gold (both are ingots), and a tag slot of a recipe without a source recipe (a manual processing recipe) stays its
+     * picked key.
+     */
+    private static void exactStays(GameTestHelper helper) {
+        run(helper, network -> {
+            add(helper,
+                    recipe(IRON_BLOCK, 1).crafting().source("iron_block").in(Slot.exact(INGOT, 9))
+                            .substitutes(true, false).build(),
+                    recipe(CHARCOAL, 1).in(new Slot(new PatternIngredient.ItemTag(ItemTags.LOGS), OAK_LOG, 1))
+                            .substitutes(true, false).build());
+            NetworkGameTests.insert(network, GOLD, 9);
+            NetworkGameTests.insert(network, BIRCH_LOG, 2);
+            CraftingPlanner.Result block = CraftingPlanner.planNow(network, IRON_BLOCK, 1);
+            helper.assertValueEqual(block.plan().missing().getLong(INGOT), 9L, "iron missing");
+            helper.assertValueEqual(used(block, GOLD), 0L, "gold refused");
+            CraftingPlanner.Result charcoal = CraftingPlanner.planNow(network, CHARCOAL, 1);
+            helper.assertValueEqual(charcoal.plan().missing().getLong(OAK_LOG), 1L, "the processing slot stays oak");
+            helper.assertValueEqual(used(charcoal, BIRCH_LOG), 0L, "birch refused");
+        });
+    }
+
     /** With item substitutes on, a slot pinned to the oak log refuses the stored birch log. */
     private static void pinRefuses(GameTestHelper helper) {
         run(helper, network -> {
             add(helper,
-                    recipe(OAK_PLANKS, 4).crafting()
+                    recipe(OAK_PLANKS, 4).crafting().source("oak_planks")
                             .in(new Slot(new PatternIngredient.ItemTag(ItemTags.LOGS), OAK_LOG, 1))
                             .substitutes(true, false).override(0, new Recipe.SlotOverride.PinExact(OAK_LOG)).build());
             NetworkGameTests.insert(network, BIRCH_LOG, 2);
@@ -433,7 +566,10 @@ public final class NetworkRecipeGameTests {
         });
     }
 
-    /** With substitutes off, a slot opened to the planks tag takes birch planks for its picked oak planks. */
+    /**
+     * With substitutes off and no source recipe, a slot opened to the planks tag takes birch planks for its picked oak
+     * planks.
+     */
     private static void openTag(GameTestHelper helper) {
         run(helper, network -> {
             add(helper, recipe(STICK, 4).crafting().in(Slot.exact(OAK_PLANKS, 2))
@@ -446,13 +582,14 @@ public final class NetworkRecipeGameTests {
     }
 
     /**
-     * Fluid substitutes on: the water input takes stored flowing water, which shares the water tag. With only item
-     * substitutes on, the fluid input stays exact.
+     * Fluid substitutes on: a water tag input of a recipe with a source recipe takes stored flowing water. With only
+     * item substitutes on, the fluid input stays its picked water.
      */
     private static void fluidSubstitute(GameTestHelper helper) {
         run(helper, network -> {
-            Recipe mud = recipe(MUD, 1).in(Slot.exact(WATER, 250)).in(Slot.exact(DIRT, 1)).substitutes(false, true)
-                    .build();
+            Recipe mud = recipe(MUD, 1).source("mud")
+                    .in(new Slot(new PatternIngredient.FluidTag(FluidTags.WATER), WATER, 250)).in(Slot.exact(DIRT, 1))
+                    .substitutes(false, true).build();
             add(helper, mud);
             NetworkGameTests.insert(network, FLOWING_WATER, 1000);
             NetworkGameTests.insert(network, DIRT, 4);
@@ -470,49 +607,75 @@ public final class NetworkRecipeGameTests {
     }
 
     /**
-     * A binary tree of 1,023 steps made by book recipes, in a book of 2,000 enabled recipes (the rest more routes for
-     * the stored leaves): capturing the snapshot and planning stay within the provider tree's budget. Substitutes stay
-     * off, so the tree is the provider tree's (with them on, stored items sharing a tag cut the tree short). Runs in
-     * its own batch.
+     * Two binary trees of 511 steps made by book recipes, in a book of 2,000 enabled recipes (the rest more routes for
+     * the stored leaves): the first with substitutes off, the second with item substitutes on and a plank tag input per
+     * step from a source recipe, every plank stored. Capturing the snapshot and planning both stay within the provider
+     * tree's budget. Plank items stay out of the trees, so the tag input never cuts a tree short. Runs in its own
+     * batch.
      */
     private static void perf(GameTestHelper helper) {
         List<Item> items = new ArrayList<>();
+        List<Item> planks = new ArrayList<>();
         for (Item item : BuiltInRegistries.ITEM) {
-            if (!item.equals(Items.AIR) && items.size() < PERF_ITEMS) {
+            if (item.builtInRegistryHolder().is(ItemTags.PLANKS)) {
+                planks.add(item);
+            } else if (!item.equals(Items.AIR) && items.size() < 2 * PERF_TREE) {
                 items.add(item);
             }
         }
-        int inner = (items.size() - 1) / 2;
+        List<Item> off = items.subList(0, PERF_TREE);
+        List<Item> on = items.subList(PERF_TREE, 2 * PERF_TREE);
+        int inner = (PERF_TREE - 1) / 2;
         setUp(helper);
         helper.startSequence().thenWaitUntil(() -> ready(helper)).thenExecute(() -> {
             NetworkState network = NetworkGameTests.state(helper, NetworkGameTests.at(1));
             for (int i = 0; i < inner; i++) {
-                add(helper, recipe(item(items.get(i)), 1).crafting().in(Slot.exact(item(items.get(2 * i + 1)), 1))
-                        .in(Slot.exact(item(items.get(2 * i + 2)), 1)).build());
+                add(helper, recipe(item(off.get(i)), 1).crafting().in(Slot.exact(item(off.get(2 * i + 1)), 1))
+                        .in(Slot.exact(item(off.get(2 * i + 2)), 1)).build());
+                add(helper,
+                        recipe(item(on.get(i)), 1).crafting().source("tree_" + i)
+                                .in(Slot.exact(item(on.get(2 * i + 1)), 1)).in(Slot.exact(item(on.get(2 * i + 2)), 1))
+                                .in(new Slot(new PatternIngredient.ItemTag(ItemTags.PLANKS), OAK_PLANKS, 1))
+                                .substitutes(true, false).build());
             }
-            for (int i = inner; i < PERF_RECIPES; i++) {
-                int leaf = inner + (i % (items.size() - inner));
-                add(helper, recipe(item(items.get(leaf)), 1).in(Slot.exact(item(items.get(i % inner)), 1))
+            int leaves = PERF_TREE - inner;
+            for (int i = 2 * inner; i < PERF_RECIPES; i++) {
+                List<Item> tree = i % 2 == 0 ? off : on;
+                add(helper, recipe(item(tree.get(inner + i % leaves)), 1).in(Slot.exact(item(tree.get(i % inner)), 1))
                         .priority(i % 7).build());
             }
-            for (int i = inner; i < items.size(); i++) {
-                NetworkGameTests.insert(network, item(items.get(i)), 64);
+            for (int i = inner; i < PERF_TREE; i++) {
+                NetworkGameTests.insert(network, item(off.get(i)), 64);
+                NetworkGameTests.insert(network, item(on.get(i)), 64);
+            }
+            for (Item plank : planks) {
+                NetworkGameTests.insert(network, item(plank), 1000);
             }
             helper.assertValueEqual(network.recipes().snapshot().size(), PERF_RECIPES, "every recipe indexed");
-            KindKey<ItemKey> root = item(items.getFirst());
-            CraftingPlanner.planNow(network, root, 1);
+            KindKey<ItemKey> offRoot = item(off.getFirst());
+            KindKey<ItemKey> onRoot = item(on.getFirst());
+            CraftingPlanner.planNow(network, offRoot, 1);
+            CraftingPlanner.planNow(network, onRoot, 1);
             PerfBudget.measureUnder(helper, PERF, BUDGET_NANOS, () -> {
                 long start = System.nanoTime();
-                CraftingPlanner.Result result = CraftingPlanner.planNow(network, root, 1);
-                long took = System.nanoTime() - start;
-                helper.assertTrue(result.plan().complete(), "complete: " + result.plan().missing());
-                helper.assertValueEqual(result.plan().steps().size(), items.size(), "one step per item");
-                rootRecipe(result);
-                LOGGER.info("{}: {} steps from {} book recipes against {} stored kinds in {} ms (budget {} ms).", PERF,
-                        result.plan().steps().size(), PERF_RECIPES, network.contents().size(), took / 1e6,
-                        BUDGET_NANOS / 1e6);
-                return took;
-            }, took -> "planning " + items.size() + " steps took " + took / 1e6 + " ms");
+                CraftingPlanner.Result plain = CraftingPlanner.planNow(network, offRoot, 1);
+                long between = System.nanoTime();
+                CraftingPlanner.Result substituted = CraftingPlanner.planNow(network, onRoot, 1);
+                long end = System.nanoTime();
+                helper.assertTrue(plain.plan().complete(), "off complete: " + plain.plan().missing());
+                helper.assertTrue(substituted.plan().complete(), "on complete: " + substituted.plan().missing());
+                helper.assertValueEqual(plain.plan().steps().size(), PERF_TREE, "one step per item");
+                helper.assertValueEqual(substituted.plan().steps().size(), PERF_TREE + inner,
+                        "one step per item and one per plank input");
+                rootRecipe(plain);
+                rootRecipe(substituted);
+                LOGGER.info(
+                        "{}: {} + {} steps from {} book recipes against {} stored kinds in {} + {} ms (budget {} "
+                                + "ms).",
+                        PERF, plain.plan().steps().size(), substituted.plan().steps().size(), PERF_RECIPES,
+                        network.contents().size(), (between - start) / 1e6, (end - between) / 1e6, BUDGET_NANOS / 1e6);
+                return end - start;
+            }, took -> "planning two trees took " + took / 1e6 + " ms");
         }).thenSucceed();
     }
 }

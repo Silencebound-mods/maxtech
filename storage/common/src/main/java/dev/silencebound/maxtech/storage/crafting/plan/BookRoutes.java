@@ -16,7 +16,6 @@ import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -39,10 +38,12 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>
  * Substitutes resolve here, into the planner's candidate list per input: a pinned slot takes its pin, a slot opened to
- * a tag takes the stored keys of the tag; otherwise, with the recipe's switch for the slot's kind on, a tag input takes
- * the stored keys of its tag and an exact input the stored keys sharing a tag with it, and with the switch off only the
- * picked key. The picked key always comes first, so a shortfall names it. The planner then takes the candidate the
- * stock holds most of, and the plan's steps (and so its reservations) name the key it took.
+ * a tag takes the stored keys of the tag; otherwise only the picked key, unless the recipe's switch for the slot's kind
+ * is on and the recipe was taken from a game recipe ({@link Recipe#recipe()}): then a tag input, which is what that
+ * recipe's ingredient allows, takes the stored keys of its tag (owner 2026-12-01: alternatives only from the source
+ * recipe's ingredient, never from the picked key's own tags). The picked key always comes first, so a shortfall names
+ * it. The planner then takes the candidate the stock holds most of, and the plan's steps (and so its reservations) name
+ * the key it took.
  *
  * <p>
  * Book recipes get pattern ids from {@code firstId} on, in the order they are converted, and their patterns and recipes
@@ -60,8 +61,6 @@ final class BookRoutes implements Function<KindKey<?>, List<Planner.Pattern<Kind
     private final ObjectArrayList<Recipe> recipes = new ObjectArrayList<>();
     /** Stored keys per tag, worked out once per plan. */
     private final Object2ObjectOpenHashMap<TagKey<?>, List<KindKey<?>>> tagged = new Object2ObjectOpenHashMap<>();
-    /** Stored keys sharing a tag with a key, worked out once per plan. */
-    private final Object2ObjectOpenHashMap<KindKey<?>, List<KindKey<?>>> related = new Object2ObjectOpenHashMap<>();
 
     BookRoutes(RecipeIndex index, Object2LongMap<KindKey<?>> stock,
             Map<KindKey<?>, List<Planner.Pattern<KindKey<?>>>> providers,
@@ -125,26 +124,37 @@ final class BookRoutes implements Function<KindKey<?>, List<Planner.Pattern<Kind
         patterns.add(pattern);
         recipes.add(recipe);
         List<Planner.Input<KindKey<?>>> inputs = new ArrayList<>(recipe.inputs().size());
-        @Nullable
-        List<Planner.Remainder<KindKey<?>>> remainders = null;
         boolean leaves = PatternTable.hasRemainders(pattern);
         for (int i = 0; i < recipe.inputs().size(); i++) {
             List<KindKey<?>> candidates = candidates(recipe, i);
             boolean returned = PatternReturns.returned(pattern, i);
-            inputs.add(new Planner.Input<>(candidates, recipe.inputs().get(i).amount(), returned));
-            if (!returned && leaves) {
-                Planner.Remainder<KindKey<?>> remainder = CraftingPlanner.remainder(candidates.getFirst(),
-                        recipe.inputs().get(i).amount());
-                if (remainder != null) {
-                    if (remainders == null) {
-                        remainders = new ArrayList<>(1);
-                    }
-                    remainders.add(remainder);
+            long amount = recipe.inputs().get(i).amount();
+            inputs.add(new Planner.Input<>(candidates, amount, returned,
+                    !returned && leaves ? remainders(candidates, amount) : List.of()));
+        }
+        return new Planner.Pattern<>(id, main.key(), main.amount(), main.chance(), inputs, List.of());
+    }
+
+    /**
+     * What each candidate leaves per craft (a bucket from a water bucket), at the candidate's index, amount 0 for
+     * nothing; empty when none leaves anything.
+     */
+    private static List<Planner.Remainder<KindKey<?>>> remainders(List<KindKey<?>> candidates, long amount) {
+        @Nullable
+        List<Planner.Remainder<KindKey<?>>> out = null;
+        for (int c = 0; c < candidates.size(); c++) {
+            Planner.Remainder<KindKey<?>> remainder = CraftingPlanner.remainder(candidates.get(c), amount);
+            if (remainder != null && out == null) {
+                out = new ArrayList<>(candidates.size());
+                for (int k = 0; k < c; k++) {
+                    out.add(new Planner.Remainder<>(candidates.get(k), 0));
                 }
             }
+            if (out != null) {
+                out.add(remainder != null ? remainder : new Planner.Remainder<>(candidates.get(c), 0));
+            }
         }
-        return new Planner.Pattern<>(id, main.key(), main.amount(), main.chance(), inputs,
-                remainders == null ? List.of() : remainders);
+        return out == null ? List.of() : out;
     }
 
     /** The pattern a book recipe runs as, for the job; a recipe of a Crafter table names its table's recipe type. */
@@ -179,7 +189,7 @@ final class BookRoutes implements Function<KindKey<?>, List<Planner.Pattern<Kind
         boolean open = picked.kind() == ResourceKinds.ITEM
                 ? recipe.substitutes().items()
                 : picked.kind() == ResourceKinds.FLUID && recipe.substitutes().fluids();
-        if (!open) {
+        if (!open || recipe.recipe().isEmpty()) {
             return List.of(picked);
         }
         PatternIngredient ingredient = recipe.inputs().get(slot).ingredient();
@@ -189,7 +199,7 @@ final class BookRoutes implements Function<KindKey<?>, List<Planner.Pattern<Kind
         if (ingredient instanceof PatternIngredient.FluidTag tag) {
             return withPicked(picked, tagged(tag.tag()));
         }
-        return withPicked(picked, related(picked));
+        return List.of(picked);
     }
 
     /** {@code picked} followed by {@code others} without it. */
@@ -218,26 +228,6 @@ final class BookRoutes implements Function<KindKey<?>, List<Planner.Pattern<Kind
         return known;
     }
 
-    private List<KindKey<?>> related(KindKey<?> key) {
-        List<KindKey<?>> known = related.get(key);
-        if (known == null) {
-            List<TagKey<?>> tags = tagsOf(key);
-            known = new ArrayList<>();
-            if (!tags.isEmpty()) {
-                for (KindKey<?> stored : stock.keySet()) {
-                    for (int i = 0; i < tags.size(); i++) {
-                        if (inTag(stored, tags.get(i))) {
-                            known.add(stored);
-                            break;
-                        }
-                    }
-                }
-            }
-            related.put(key, known);
-        }
-        return known;
-    }
-
     /** The first entry of an item or fluid tag, if it has one. */
     private static Optional<KindKey<?>> firstOf(TagKey<?> tag) {
         if (tag.isFor(Registries.ITEM)) {
@@ -262,21 +252,6 @@ final class BookRoutes implements Function<KindKey<?>, List<Planner.Pattern<Kind
     @SuppressWarnings("unchecked")
     private static TagKey<Fluid> fluidTag(TagKey<?> tag) {
         return (TagKey<Fluid>) tag;
-    }
-
-    /** The tags of an item or fluid key; empty for other kinds. */
-    private static List<TagKey<?>> tagsOf(KindKey<?> key) {
-        List<TagKey<?>> tags = new ArrayList<>();
-        if (key.key() instanceof ItemKey item) {
-            for (Iterator<TagKey<Item>> it = item.item().builtInRegistryHolder().tags().iterator(); it.hasNext();) {
-                tags.add(it.next());
-            }
-        } else if (key.key() instanceof FluidKey fluid) {
-            for (Iterator<TagKey<Fluid>> it = fluid.fluid().builtInRegistryHolder().tags().iterator(); it.hasNext();) {
-                tags.add(it.next());
-            }
-        }
-        return tags;
     }
 
     /** Whether the item or fluid {@code key} is in {@code tag}; false for a tag of the other registry. */
