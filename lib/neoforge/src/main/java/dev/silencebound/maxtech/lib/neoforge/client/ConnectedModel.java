@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.lib.neoforge.client;
 
 import com.google.gson.JsonDeserializationContext;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.multiblock.ConnectedFaces;
 import dev.silencebound.maxtech.lib.api.multiblock.MultiblockConnections;
@@ -41,44 +42,59 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Lib's connected-texture model for multiblock members ({@code "loader": "maxtech_lib:connected"}): a full cube whose
- * every face is one quad with the sprite for the face's frame edges ({@link ConnectedFaces#edges}), so the frame shows
- * only on the multiblock's outer edges. Only members of the same formed multiblock connect: the neighbours come from
- * the members' {@link MultiblockConnections}, read from the block state or, for a member with a block entity, from its
- * model data ({@link MultiblockModelData#CONNECTIONS}), never from the block types around it. An edge neighbour (two
- * steps away, along an edge) counts when a connected direct neighbour is connected towards it.
+ * faces show the sprite for the face's frame edges ({@link ConnectedFaces#edges}), so the frame shows only on the
+ * multiblock's outer edges. Only members of the same formed multiblock connect: the neighbours come from the members'
+ * {@link MultiblockConnections}, read from the block state or, for a member with a block entity, from its model data
+ * ({@link MultiblockModelData#CONNECTIONS}), never from the block types around it; a block of the 26 around counts when
+ * it is reached over connections inside that cube ({@link ConnectedFaces#occupancy}).
+ *
+ * <p>
+ * Inner corners ({@link ConnectedFaces#corners}: the inside of an L, where two connected edges meet beside a missing
+ * diagonal) draw the frame's corner. Such a face is cut into nine slices on the frame width, the corner slices from the
+ * lone block's sprite and the rest from the edge mask's sprite, so nothing overlaps and 16 sprites stay enough; a face
+ * without inner corners is one quad.
  *
  * <p>
  * Textures: {@code "frames"} names the lone block's sprite ({@code <frames>}, every edge drawn) and the 15 others are
- * {@code <frames>_<mask>} by edge mask (1 top, 2 right, 4 bottom, 8 left), as Storage's CPU sprites. An optional
- * {@code "unformed"} texture covers every face while the block's {@link MultiblockConnections#formed()} property is
- * false. Cutout layer. Edges are worked out once per block at meshing ({@link #getModelData}); all quads are baked when
- * models bake, and nothing animates or ticks. An item or a block drawn without level data shows the lone sprite.
+ * {@code <frames>_<mask>} by edge mask (1 top, 2 right, 4 bottom, 8 left), as Storage's CPU sprites; the frame is
+ * {@code "frame_width"} pixels wide (1 by default). An optional {@code "unformed"} texture covers every face while the
+ * block's {@link MultiblockConnections#formed()} property is false. Cutout layer. Edges and corners are worked out once
+ * per block at meshing ({@link #getModelData}); all quads are baked when models bake, and nothing animates or ticks. An
+ * item or a block drawn without level data shows the lone sprite.
  */
 final class ConnectedModel implements IDynamicBakedModel {
     static final ResourceLocation LOADER_ID = MaxtechLib.id("connected");
-    /** Per face (by {@link Direction#get3DDataValue()}) four edge bits; {@link #UNFORMED} on top. */
-    private static final ModelProperty<Integer> EDGES = new ModelProperty<>();
-    private static final int UNFORMED = 1 << 24;
+    /** Per face (by {@link Direction#get3DDataValue()}) eight bits, edges low and corners high; then UNFORMED. */
+    private static final ModelProperty<Long> FACE_BITS = new ModelProperty<>();
+    private static final long UNFORMED = 1L << 48;
     private static final Direction[] FACES = Direction.values();
     private static final ChunkRenderTypeSet LAYERS = ChunkRenderTypeSet.of(RenderType.cutout());
     private static final FaceBakery BAKERY = new FaceBakery();
 
-    /** By face * 16 + edge mask: one quad each. */
-    private final List<BakedQuad>[] faces;
+    /** By face * 256 + corner mask * 16 + edge mask; null for corners that edge mask cannot have. */
+    private final @Nullable List<BakedQuad>[] faces;
     /** By face, while unformed; null without an unformed texture. */
     private final List<BakedQuad> @Nullable [] unformed;
     private final TextureAtlasSprite particle;
     private final ItemTransforms transforms;
 
     @SuppressWarnings("unchecked") // Arrays of a generic type.
-    private ConnectedModel(List<TextureAtlasSprite> frames, @Nullable TextureAtlasSprite unformedSprite,
-            TextureAtlasSprite particle, ItemTransforms transforms) {
+    private ConnectedModel(List<TextureAtlasSprite> frames, float frameWidth,
+            @Nullable TextureAtlasSprite unformedSprite, TextureAtlasSprite particle, ItemTransforms transforms) {
         this.particle = particle;
         this.transforms = transforms;
-        this.faces = new List[FACES.length * 16];
+        this.faces = new List[FACES.length * 256];
         for (Direction face : FACES) {
-            for (int mask = 0; mask < 16; mask++) {
-                faces[face.get3DDataValue() * 16 + mask] = List.of(quad(face, frames.get(mask)));
+            for (int edges = 0; edges < 16; edges++) {
+                int possible = possibleCorners(edges);
+                for (int corners = 0; corners < 16; corners++) {
+                    if ((corners & ~possible) != 0) {
+                        continue;
+                    }
+                    faces[face.get3DDataValue() * 256 + corners * 16 + edges] = corners == 0
+                            ? List.of(quad(face, frames.get(edges), 0, 0, 16, 16))
+                            : sliced(face, frames.get(edges), frames.get(ConnectedFaces.ALL), corners, frameWidth);
+                }
             }
         }
         if (unformedSprite == null) {
@@ -86,32 +102,100 @@ final class ConnectedModel implements IDynamicBakedModel {
         } else {
             List<BakedQuad>[] lists = new List[FACES.length];
             for (Direction face : FACES) {
-                lists[face.get3DDataValue()] = List.of(quad(face, unformedSprite));
+                lists[face.get3DDataValue()] = List.of(quad(face, unformedSprite, 0, 0, 16, 16));
             }
             this.unformed = lists;
         }
     }
 
-    private static BakedQuad quad(Direction face, TextureAtlasSprite sprite) {
-        // Full-face UVs with no turn, as vanilla gives a cube: ConnectedFaces numbers the edges for these.
-        BlockElementFace element = new BlockElementFace(face, -1, "", new BlockFaceUV(new float[]{0, 0, 16, 16}, 0));
-        return BAKERY.bakeQuad(new Vector3f(0, 0, 0), new Vector3f(16, 16, 16), element, sprite, face,
-                BlockModelRotation.X0_Y0, null, true);
+    /** The corners that may draw with {@code edges}: those with neither edge beside them drawn. */
+    private static int possibleCorners(int edges) {
+        int mask = 0;
+        for (int i = 0; i < 4; i++) {
+            if ((edges & ((1 << i) | (1 << ((i + 1) & 3)))) == 0) {
+                mask |= 1 << i;
+            }
+        }
+        return mask;
+    }
+
+    /**
+     * The face cut into nine slices on the frame width: the corner slices in {@code corners} from {@code lone}, the
+     * others from {@code sprite}.
+     */
+    private static List<BakedQuad> sliced(Direction face, TextureAtlasSprite sprite, TextureAtlasSprite lone,
+            int corners, float width) {
+        float[] cuts = {0, width, 16 - width, 16};
+        List<BakedQuad> quads = new ArrayList<>(9);
+        for (int row = 0; row < 3; row++) {
+            for (int column = 0; column < 3; column++) {
+                int corner = corner(row, column);
+                boolean drawn = corner >= 0 && (corners & (1 << corner)) != 0;
+                quads.add(quad(face, drawn ? lone : sprite, cuts[column], cuts[row], cuts[column + 1], cuts[row + 1]));
+            }
+        }
+        return List.copyOf(quads);
+    }
+
+    /** The corner index of the slice in {@code row} (0 top) and {@code column} (0 left), or -1 for another slice. */
+    private static int corner(int row, int column) {
+        if (row == 1 || column == 1) {
+            return -1;
+        }
+        if (row == 0) {
+            return column == 2 ? 0 : 3;
+        }
+        return column == 2 ? 1 : 2;
+    }
+
+    /**
+     * A quad covering the texture rectangle ({@code u0}, {@code v0}) to ({@code u1}, {@code v1}) of {@code face},
+     * placed where vanilla's full-face UVs of a cube put that rectangle (the inverse of
+     * {@code BlockElement.uvsByFace}), so {@link ConnectedFaces}' edge and corner numbering holds for every slice.
+     */
+    private static BakedQuad quad(Direction face, TextureAtlasSprite sprite, float u0, float v0, float u1, float v1) {
+        float[] from = {0, 0, 0};
+        float[] to = {16, 16, 16};
+        switch (face) {
+            case DOWN -> set(from, to, 0, u0, u1, 2, 16 - v1, 16 - v0);
+            case UP -> set(from, to, 0, u0, u1, 2, v0, v1);
+            case NORTH -> set(from, to, 0, 16 - u1, 16 - u0, 1, 16 - v1, 16 - v0);
+            case SOUTH -> set(from, to, 0, u0, u1, 1, 16 - v1, 16 - v0);
+            case WEST -> set(from, to, 2, u0, u1, 1, 16 - v1, 16 - v0);
+            case EAST -> set(from, to, 2, 16 - u1, 16 - u0, 1, 16 - v1, 16 - v0);
+        }
+        // A new BlockFaceUV per quad: bakeQuad changes its array in place.
+        BlockElementFace element = new BlockElementFace(face, -1, "", new BlockFaceUV(new float[]{u0, v0, u1, v1}, 0));
+        return BAKERY.bakeQuad(new Vector3f(from[0], from[1], from[2]), new Vector3f(to[0], to[1], to[2]), element,
+                sprite, face, BlockModelRotation.X0_Y0, null, true);
+    }
+
+    private static void set(float[] from, float[] to, int axisA, float a0, float a1, int axisB, float b0, float b1) {
+        from[axisA] = a0;
+        to[axisA] = a1;
+        from[axisB] = b0;
+        to[axisB] = b1;
     }
 
     @Override
     public ModelData getModelData(BlockAndTintGetter level, BlockPos pos, BlockState state, ModelData data) {
-        int packed;
+        long packed;
         if (unformed != null && !MultiblockConnections.isFormed(state)) {
             packed = UNFORMED;
         } else {
-            int occupancy = occupancy(level, pos, connections(state, data));
+            BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+            // Meshing reads a region one section around, so the whole cube lies inside it.
+            int occupancy = ConnectedFaces.occupancy(connections(state, data), (dx, dy, dz) -> {
+                at.setWithOffset(pos, dx, dy, dz);
+                return connections(level.getBlockState(at), level.getModelData(at));
+            });
             packed = 0;
             for (Direction face : FACES) {
-                packed |= ConnectedFaces.edges(face, occupancy) << (face.get3DDataValue() * 4);
+                long bits = ConnectedFaces.edges(face, occupancy) | (ConnectedFaces.corners(face, occupancy) << 4);
+                packed |= bits << (face.get3DDataValue() * 8);
             }
         }
-        return data.derive().with(EDGES, packed).build();
+        return data.derive().with(FACE_BITS, packed).build();
     }
 
     /** A member's connections: from its block state, else from its block entity's model data. */
@@ -123,44 +207,23 @@ final class ConnectedModel implements IDynamicBakedModel {
         return mask == null ? 0 : mask;
     }
 
-    /**
-     * The same-multiblock members among the 18 neighbours the face edges read, as {@link ConnectedFaces}' occupancy
-     * cube: the six beside the block from its own connections, and the twelve along its edges from the connections of
-     * the connected blocks beside it. Meshing reads a region one section around, so all lie inside it.
-     */
-    static int occupancy(BlockAndTintGetter level, BlockPos pos, int connections) {
-        int bits = 0;
-        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
-        for (Direction side : FACES) {
-            if ((connections & ConnectedFaces.connection(side)) == 0) {
-                continue;
-            }
-            bits |= ConnectedFaces.bit(side.getStepX(), side.getStepY(), side.getStepZ());
-            at.setWithOffset(pos, side);
-            int beyond = connections(level.getBlockState(at), level.getModelData(at));
-            for (Direction along : FACES) {
-                if (along.getAxis() != side.getAxis() && (beyond & ConnectedFaces.connection(along)) != 0) {
-                    bits |= ConnectedFaces.bit(side.getStepX() + along.getStepX(), side.getStepY() + along.getStepY(),
-                            side.getStepZ() + along.getStepZ());
-                }
-            }
-        }
-        return bits;
-    }
-
     @Override
     public List<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction side, RandomSource random,
             ModelData data, @Nullable RenderType renderType) {
         if (side == null) {
             return List.of();
         }
-        Integer packed = data.get(EDGES);
+        Long packed = data.get(FACE_BITS);
         List<BakedQuad> @Nullable [] unformedFaces = unformed;
         if (packed != null && (packed & UNFORMED) != 0 && unformedFaces != null) {
             return unformedFaces[side.get3DDataValue()];
         }
-        int mask = packed == null ? ConnectedFaces.ALL : (packed >> (side.get3DDataValue() * 4)) & 15;
-        return faces[side.get3DDataValue() * 16 + mask];
+        int bits = packed == null ? ConnectedFaces.ALL : (int) (packed >> (side.get3DDataValue() * 8)) & 255;
+        List<BakedQuad> quads = faces[side.get3DDataValue() * 256 + bits];
+        if (quads == null) {
+            quads = faces[side.get3DDataValue() * 256 + (bits & 15)];
+        }
+        return quads == null ? List.of() : quads;
     }
 
     @Override
@@ -203,12 +266,16 @@ final class ConnectedModel implements IDynamicBakedModel {
         return ItemOverrides.EMPTY;
     }
 
-    /** The JSON side: the textures are read when the model bakes. */
-    record Unbaked() implements IUnbakedGeometry<Unbaked> {
+    /** The JSON side: the frame width; the textures are read when the model bakes. */
+    record Unbaked(float frameWidth) implements IUnbakedGeometry<Unbaked> {
         static final IGeometryLoader<Unbaked> LOADER = Unbaked::read;
 
         private static Unbaked read(JsonObject json, JsonDeserializationContext context) {
-            return new Unbaked();
+            float width = json.has("frame_width") ? json.get("frame_width").getAsFloat() : 1;
+            if (!(width > 0 && width < 8)) {
+                throw new JsonParseException("frame_width must be above 0 and below 8: " + width);
+            }
+            return new Unbaked(width);
         }
 
         @Override
@@ -226,7 +293,7 @@ final class ConnectedModel implements IDynamicBakedModel {
             TextureAtlasSprite particle = context.hasMaterial("particle")
                     ? spriteGetter.apply(context.getMaterial("particle"))
                     : sprites.get(ConnectedFaces.ALL);
-            return new ConnectedModel(List.copyOf(sprites), unformed, particle, context.getTransforms());
+            return new ConnectedModel(List.copyOf(sprites), frameWidth, unformed, particle, context.getTransforms());
         }
     }
 }
