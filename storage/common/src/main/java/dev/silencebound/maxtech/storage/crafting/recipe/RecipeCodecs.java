@@ -46,8 +46,8 @@ public final class RecipeCodecs {
             .fieldOf("label").xmap(WorkerType.Target.Group::new, WorkerType.Target.Group::label);
 
     /** A worker target as {@code {"type": "recipe_type"|"block"|"group", ...}}. */
-    public static final Codec<WorkerType.Target> TARGET = Codec.STRING.dispatch("type", RecipeCodecs::targetType,
-            RecipeCodecs::targetCodec);
+    public static final Codec<WorkerType.Target> TARGET = typeName("recipe_type", "block", "group").dispatch("type",
+            RecipeCodecs::targetType, RecipeCodecs::targetCodec);
 
     private static final MapCodec<WorkerType.Crafter> CRAFTER = MapCodec
             .unit(() -> (WorkerType.Crafter) WorkerType.crafter());
@@ -57,8 +57,8 @@ public final class RecipeCodecs {
             .xmap(WorkerType.Generator::new, WorkerType.Generator::target);
 
     /** A worker type as {@code {"type": "crafter"|"machine"|"generator", ...}}. */
-    public static final Codec<WorkerType> WORKER_TYPE = Codec.STRING.dispatch("type", RecipeCodecs::workerType,
-            RecipeCodecs::workerCodec);
+    public static final Codec<WorkerType> WORKER_TYPE = typeName("crafter", "machine", "generator").dispatch("type",
+            RecipeCodecs::workerType, RecipeCodecs::workerCodec);
 
     public static final Codec<Recipe.Substitutes> SUBSTITUTES = RecordCodecBuilder.create(instance -> instance
             .group(Codec.BOOL.optionalFieldOf("items", false).forGetter(Recipe.Substitutes::items),
@@ -73,8 +73,8 @@ public final class RecipeCodecs {
             .xmap(Recipe.SlotOverride.OpenTag::new, open -> TagKey.create(Registries.FLUID, open.tag().location()));
 
     /** A slot override as {@code {"type": "pin"|"item_tag"|"fluid_tag", ...}}. */
-    public static final Codec<Recipe.SlotOverride> SLOT_OVERRIDE = Codec.STRING.dispatch("type",
-            RecipeCodecs::overrideType, RecipeCodecs::overrideCodec);
+    public static final Codec<Recipe.SlotOverride> SLOT_OVERRIDE = typeName("pin", "item_tag", "fluid_tag")
+            .dispatch("type", RecipeCodecs::overrideType, RecipeCodecs::overrideCodec);
 
     private static final Codec<Map.Entry<Integer, Recipe.SlotOverride>> OVERRIDE_ENTRY = RecordCodecBuilder
             .create(instance -> instance
@@ -109,6 +109,17 @@ public final class RecipeCodecs {
     private RecipeCodecs() {
     }
 
+    /**
+     * A variant's {@code type} name, checked before dispatch: a name not in {@code names} is a decode error instead of
+     * a fallback variant.
+     */
+    private static Codec<String> typeName(String... names) {
+        List<String> known = List.of(names);
+        return Codec.STRING.validate(name -> known.contains(name)
+                ? DataResult.success(name)
+                : DataResult.error(() -> "unknown type: " + name));
+    }
+
     private static <E extends Enum<E>> Codec<E> enumCodec(E[] values, String what) {
         return Codec.STRING.comapFlatMap(name -> {
             for (E value : values) {
@@ -132,7 +143,8 @@ public final class RecipeCodecs {
         return switch (type) {
             case "recipe_type" -> RECIPE_TYPE_TARGET;
             case "block" -> BLOCK_TARGET;
-            default -> GROUP_TARGET;
+            case "group" -> GROUP_TARGET;
+            default -> throw new IllegalStateException("unknown target type: " + type);
         };
     }
 
@@ -148,7 +160,8 @@ public final class RecipeCodecs {
         return switch (type) {
             case "crafter" -> CRAFTER;
             case "generator" -> GENERATOR;
-            default -> MACHINE;
+            case "machine" -> MACHINE;
+            default -> throw new IllegalStateException("unknown worker type: " + type);
         };
     }
 
@@ -163,7 +176,8 @@ public final class RecipeCodecs {
         return switch (type) {
             case "item_tag" -> ITEM_TAG;
             case "fluid_tag" -> FLUID_TAG;
-            default -> PIN;
+            case "pin" -> PIN;
+            default -> throw new IllegalStateException("unknown override type: " + type);
         };
     }
 

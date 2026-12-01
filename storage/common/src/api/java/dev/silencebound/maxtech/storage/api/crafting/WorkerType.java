@@ -15,13 +15,14 @@ import org.jetbrains.annotations.ApiStatus;
  */
 @ApiStatus.Experimental
 public sealed interface WorkerType {
-    /** The Crafter: crafting-table recipes, crafted inside the block. */
+    /** The Crafter: crafting-table, smithing and stonecutting recipes, crafted inside the block. */
     static WorkerType crafter() {
         return Crafter.INSTANCE;
     }
 
     /**
-     * A Crafter block, for crafting-table recipes. Has no target: every Crafter runs every crafting-table recipe.
+     * A Crafter block, for crafting-table, smithing and stonecutting recipes. Has no target: every Crafter runs every
+     * such recipe.
      */
     record Crafter() implements WorkerType {
         private static final Crafter INSTANCE = new Crafter();

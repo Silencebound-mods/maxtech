@@ -44,8 +44,8 @@ import org.jetbrains.annotations.ApiStatus;
  * @param recipe
  *            the game recipe it was taken from, if known
  * @param worker
- *            which workers run it; {@link Mode#CRAFTING} needs the {@link WorkerType.Crafter Crafter}, the Crafter
- *            never runs {@link Mode#PROCESSING}, and a generator runs processing recipes only
+ *            which workers run it: the {@link WorkerType.Crafter Crafter} for every mode but {@link Mode#PROCESSING}, a
+ *            machine or generator for processing
  * @param priority
  *            its rank among recipes with the same main output; higher first
  * @param enabled
@@ -68,9 +68,9 @@ public record Recipe(UUID id, Mode mode, List<PatternInput> inputs, List<Pattern
         CRAFTING,
         /** A machine recipe: inputs go into a machine, outputs come back out. */
         PROCESSING,
-        /** A smithing recipe: template, base and addition. */
+        /** A smithing recipe: template, base and addition, run by a Crafter. */
         SMITHING,
-        /** A stonecutter recipe: one input. */
+        /** A stonecutter recipe: one input, run by a Crafter. */
         STONECUTTING
     }
 
@@ -160,7 +160,7 @@ public record Recipe(UUID id, Mode mode, List<PatternInput> inputs, List<Pattern
         } else if (inputs.isEmpty()) {
             throw new IllegalArgumentException("a recipe needs at least one input");
         }
-        if ((mode == Mode.CRAFTING && !crafter) || (mode == Mode.PROCESSING && crafter)) {
+        if ((mode == Mode.PROCESSING) == crafter) {
             throw new IllegalArgumentException("mode " + mode + " does not fit worker " + worker);
         }
         int most = switch (mode) {
