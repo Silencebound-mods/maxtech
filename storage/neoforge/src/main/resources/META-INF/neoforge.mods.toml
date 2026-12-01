@@ -65,5 +65,14 @@ versionRange = "[2.0.9,)"
 ordering = "NONE"
 side = "BOTH"
 
+# Polymorph's recipe selector on the crafting terminal and the crafting tablet (compat.polymorph), installed only when
+# Polymorph is loaded. The minimum is the version it is compiled and tested against.
+[[dependencies.maxtech_storage]]
+modId = "polymorph"
+type = "optional"
+versionRange = "[1.2.0,)"
+ordering = "NONE"
+side = "BOTH"
+
 [[accessTransformers]]
 file = "META-INF/accesstransformer.cfg"

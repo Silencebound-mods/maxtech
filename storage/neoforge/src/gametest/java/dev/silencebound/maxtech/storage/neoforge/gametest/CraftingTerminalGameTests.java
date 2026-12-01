@@ -29,6 +29,7 @@ import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.terminal.TerminalAction;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import dev.silencebound.maxtech.storage.terminal.crafting.CraftingPanel;
+import dev.silencebound.maxtech.storage.terminal.crafting.CraftingRecipeChoice;
 import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminal;
 import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalBlock;
 import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalBlockEntity;
@@ -78,7 +79,7 @@ public final class CraftingTerminalGameTests {
             "crafting_terminal_drops_grid", "crafting_terminal_viewer_transfer",
             "crafting_terminal_remainder_network_full", "crafting_terminal_remainder_without_deposit",
             "crafting_terminal_worn_tool_stays", "crafting_terminal_two_menus",
-            "crafting_terminal_shift_keeps_remainder_room"};
+            "crafting_terminal_shift_keeps_remainder_room", "crafting_terminal_recipe_choice"};
     private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
     private static final int TERMINAL_X = 3;
     private static final Registrar<Item> ITEMS = Registrars.create(MaxtechStorage.MOD_ID, Registries.ITEM);
@@ -95,6 +96,7 @@ public final class CraftingTerminalGameTests {
         register(NAMES[8], CraftingTerminalGameTests::wornToolStays);
         register(NAMES[9], CraftingTerminalGameTests::twoMenus);
         register(NAMES[10], CraftingTerminalGameTests::shiftCraftKeepsRemainderRoom);
+        register(NAMES[11], CraftingTerminalGameTests::recipeChoice);
     }
 
     /** See {@link #WORN_TOOL}. */
@@ -627,6 +629,48 @@ public final class CraftingTerminalGameTests {
                     "planks used up");
             one.removed(first);
             two.removed(second);
+        }).thenSucceed();
+    }
+
+    /**
+     * Two data recipes ({@code maxtech_test:choice_a}, {@code choice_b}) take the same gunpowder and clay. With a
+     * chooser installed, as Polymorph's compat does, the grid shows the chosen recipe's result and follows a new choice
+     * after the menu is told its slots changed; taking the result gives the chosen item. Without one the grid still
+     * crafts.
+     */
+    private static void recipeChoice(GameTestHelper helper) {
+        CraftingTerminalBlockEntity terminal = network(helper);
+        ServerPlayer player = player(helper, "recipe_choice");
+        helper.startSequence().thenWaitUntil(() -> net(terminal)).thenExecute(() -> {
+            TerminalMenu menu = menu(terminal, player);
+            CraftingPanel panel = panel(menu);
+            terminal.grid().setItem(0, new ItemStack(Items.GUNPOWDER));
+            terminal.grid().setItem(1, new ItemStack(Items.CLAY_BALL));
+            String[] pick = {"maxtech_test:choice_b"};
+            try {
+                CraftingRecipeChoice.install((open, crafter, input, level, matches, previous) -> {
+                    helper.assertTrue(matches.size() >= 2, "both recipes match");
+                    return matches.stream().filter(holder -> holder.id().toString().equals(pick[0])).findFirst();
+                });
+                menu.broadcastChanges();
+                helper.assertTrue(panel.result().is(Items.NETHER_BRICK), "the chosen recipe b crafts");
+                pick[0] = "maxtech_test:choice_a";
+                menu.broadcastChanges();
+                helper.assertTrue(panel.result().is(Items.NETHER_BRICK), "a grid that did not change keeps its result");
+                menu.slotsChanged(player.getInventory());
+                menu.broadcastChanges();
+                helper.assertTrue(panel.result().is(Items.BRICK), "the new choice a crafts after slotsChanged");
+                menu.clicked(TerminalMenu.RESULT_SLOT, 0, ClickType.PICKUP, player);
+                helper.assertTrue(menu.getCarried().is(Items.BRICK), "taking gives the chosen item");
+            } finally {
+                CraftingRecipeChoice.install(null);
+            }
+            terminal.grid().setItem(0, new ItemStack(Items.GUNPOWDER));
+            terminal.grid().setItem(1, new ItemStack(Items.CLAY_BALL));
+            menu.broadcastChanges();
+            helper.assertTrue(panel.result().is(Items.BRICK) || panel.result().is(Items.NETHER_BRICK),
+                    "without a chooser the grid still crafts one of them");
+            menu.removed(player);
         }).thenSucceed();
     }
 }

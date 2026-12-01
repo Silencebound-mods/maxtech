@@ -472,6 +472,16 @@ public final class TerminalMenu extends AbstractContainerMenu
         }
     }
 
+    /** A recipe selector asks for the result again after a pick; the grid itself did not change. */
+    @Override
+    public void slotsChanged(Container container) {
+        CraftingPanel gridPanel = panel;
+        if (gridPanel != null) {
+            gridPanel.invalidate();
+        }
+        super.slotsChanged(container);
+    }
+
     @Override
     public void broadcastChanges() {
         CraftingPanel gridPanel = panel;

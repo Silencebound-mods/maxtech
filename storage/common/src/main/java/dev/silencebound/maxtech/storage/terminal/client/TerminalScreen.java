@@ -123,6 +123,8 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
      * defaults on the first opening.
      */
     private static String lastSearch = "";
+    /** Set while the arrow keys put a remembered search into the box, so the box's responder keeps the walk going. */
+    private boolean walkingHistory;
     private static @Nullable ListSort lastSort;
     private static boolean lastReversed;
     /** Crafting job notices inside the screen (B09 item 21d). */
@@ -327,6 +329,9 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         box.setValue(lastSearch);
         box.setResponder(text -> {
             lastSearch = text;
+            if (!walkingHistory) {
+                prefs.history().resetCursor();
+            }
             if (StorageClientConfig.jeiSearchSync()) {
                 TerminalSearchSync.set(text);
             }
@@ -1056,7 +1061,19 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
             return true;
         }
         EditBox box = search;
+        if (box != null && box.isFocused() && (event.isUp() || event.isDown())) {
+            String text = event.isUp() ? prefs.history().older(box.getValue()) : prefs.history().newer();
+            if (text != null) {
+                walkingHistory = true;
+                box.setValue(text);
+                walkingHistory = false;
+            }
+            return true;
+        }
         if (box != null && box.isFocused() && !event.isEscape()) {
+            if (event.isConfirmation()) {
+                prefs.recordSearch(box.getValue());
+            }
             // Printable keys arrive through charTyped; this keeps "e" and the hotbar keys from acting on the screen.
             box.keyPressed(event.key(), event.scancode(), event.modifiers());
             return true;
@@ -1079,6 +1096,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     @Override
     public void removed() {
         super.removed();
+        prefs.recordSearch(lastSearch);
         menu.showViewFilters(false);
         if (minecraft != null && minecraft.player != null) {
             TerminalPrefsFile.save(minecraft.player.registryAccess());

@@ -10,6 +10,7 @@ import dev.silencebound.maxtech.storage.neoforge.compat.create.StockLinkContent;
 import dev.silencebound.maxtech.storage.neoforge.compat.curios.CuriosCarriedSource;
 import dev.silencebound.maxtech.storage.neoforge.compat.curios.CuriosSlots;
 import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.ChemicalCellContent;
+import dev.silencebound.maxtech.storage.neoforge.compat.polymorph.PolymorphCompat;
 import dev.silencebound.maxtech.storage.neoforge.compat.refinedstorage.RefinedStorageCompat;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
@@ -35,5 +36,6 @@ public final class MaxtechStorageNeoForge {
             CreateCompat.install(modBus);
         }
         RefinedStorageCompat.init();
+        PolymorphCompat.install(ModList.get().isLoaded(PolymorphCompat.MOD_ID));
     }
 }

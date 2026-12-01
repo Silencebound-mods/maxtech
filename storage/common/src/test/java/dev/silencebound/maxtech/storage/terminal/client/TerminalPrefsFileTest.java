@@ -86,6 +86,21 @@ class TerminalPrefsFileTest {
         assertEquals(null, loaded.groupTab("maxtech_storage:group_crafting"));
     }
 
+    /** The search history survives the file in order; a file without it has none. */
+    @Test
+    void theSearchHistorySurvivesTheFile() {
+        TerminalPrefs<KindKey<?>> saved = new TerminalPrefs<>();
+        saved.recordSearch("iron");
+        saved.recordSearch("gold");
+        JsonObject json = TerminalPrefsFile.write(saved, JsonOps.INSTANCE);
+
+        TerminalPrefs<KindKey<?>> loaded = new TerminalPrefs<>();
+        TerminalPrefsFile.read(JsonParser.parseString(json.toString()).getAsJsonObject(), JsonOps.INSTANCE, loaded);
+        assertEquals(List.of("gold", "iron"), loaded.history().entries());
+        TerminalPrefsFile.read(JsonParser.parseString("{}").getAsJsonObject(), JsonOps.INSTANCE, loaded);
+        assertEquals(List.of(), loaded.history().entries());
+    }
+
     /** An old file's shared view becomes the same ticks on every terminal type that has no choice of its own. */
     @Test
     void anOldViewMigratesToTicks() {

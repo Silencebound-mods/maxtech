@@ -20,7 +20,7 @@ builds on Lib's public api only; its rules: `farms/CLAUDE.md`.
 scripts/pr.sh merge <pr>                         # wait for green CI and squash-merge (run in the background)
 ```
 
-Optional mods join the dev runs only with their flag: `-PwithAe2`, `-PwithRs`, `-PwithRei`, `-PwithJei`, `-PwithCurios`,
+Optional mods join the dev runs only with their flag: `-PwithAe2`, `-PwithRs`, `-PwithRei`, `-PwithJei`, `-PwithCurios`, `-PwithPolymorph`,
 `-PwithKubeJs`, `-PwithCc` (each `=true`). `-PwithFtbChunks` and `runScreenshots` are not on 1.21.1 yet. `-Pgametest`
 picks a namespace only (`maxtech_storage:*`), not a prefix.
 
