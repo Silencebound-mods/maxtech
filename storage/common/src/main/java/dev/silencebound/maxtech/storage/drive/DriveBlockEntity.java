@@ -25,8 +25,8 @@ import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import dev.silencebound.maxtech.storage.network.StorageNetworkLogic;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
-import dev.silencebound.maxtech.storage.priority.Prioritized;
-import dev.silencebound.maxtech.storage.priority.PriorityControl;
+import dev.silencebound.maxtech.storage.priority.StoragePrioritized;
+import dev.silencebound.maxtech.storage.priority.StoragePriority;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
@@ -63,8 +63,8 @@ import org.jspecify.annotations.Nullable;
  * {@link CellStorage} when it goes in or the drive loads (getting its id on its first drive), and unmounted when it
  * comes out or the drive is broken or unloaded; each change re-indexes the drive's providers. Its contents never live
  * here, so the drive saves only the cell items, its priority and which cells it empties or fills ({@link CellTransfer},
- * a task on the network scheduler). Every mounted cell joins the index at the drive's priority ({@link #setPriority});
- * cells have no priority of their own.
+ * a task on the network scheduler). Every mounted cell joins the index at the drive's insert and extract priority
+ * ({@link #setPriorities}); cells have no priority of their own.
  *
  * <p>
  * The cell slots are an item handler that takes cells only, one per slot, from hand, hoppers or ports. Clients get one
@@ -72,7 +72,7 @@ import org.jspecify.annotations.Nullable;
  * {@link CellBytes#BAND_LOW}, {@link CellBytes#BAND_HIGH}, {@link CellBytes#BAND_FULL} or {@link #BAND_INACTIVE}; it is
  * sent only when a band changes, and the drive model reads it from the model data. Never ticks.
  */
-public final class DriveBlockEntity extends StorageDeviceBlockEntity implements Prioritized {
+public final class DriveBlockEntity extends StorageDeviceBlockEntity implements StoragePrioritized {
     public static final int SLOTS = 8;
     /** Band of an empty slot. */
     public static final int BAND_EMPTY = 0;
@@ -93,7 +93,7 @@ public final class DriveBlockEntity extends StorageDeviceBlockEntity implements 
     private final CellTransfer transfer = new CellTransfer(this);
     private List<StorageProvider> providers = List.of();
     private int bands;
-    private int priority;
+    private final StoragePriority priority = new StoragePriority();
     private boolean loaded;
 
     public DriveBlockEntity(BlockPos pos, BlockState state) {
@@ -156,26 +156,24 @@ public final class DriveBlockEntity extends StorageDeviceBlockEntity implements 
         return (bands >>> (slot * BAND_BITS)) & BAND_MASK;
     }
 
-    /** The priority of every cell in the drive (owner decision 2026-10-07: cells have none of their own). */
+    /** The priorities of every cell in the drive (owner decision 2026-10-07: cells have none of their own). */
     @Override
-    public int priority() {
+    public StoragePriority priorities() {
         return priority;
     }
 
     /**
-     * Sets the priority, clamped to {@link PriorityControl#MIN}..{@link PriorityControl#MAX}; the mounted cells take it
-     * and leave and rejoin their network's index with it. Server side.
+     * Sets the priorities (the whole int range); the mounted cells take them and leave and rejoin their network's index
+     * with them. Server side.
      */
     @Override
-    public void setPriority(int priority) {
-        int clamped = PriorityControl.clamp(priority);
-        if (clamped == this.priority) {
+    public void setPriorities(int insert, int extract, boolean linked) {
+        if (!priority.set(insert, extract, linked)) {
             return;
         }
-        this.priority = clamped;
         for (CellInventory inventory : mounted) {
             if (inventory != null) {
-                inventory.setPriority(clamped);
+                inventory.setPriorities(priority.insert(), priority.extract());
             }
         }
         setChanged();
@@ -228,7 +226,7 @@ public final class DriveBlockEntity extends StorageDeviceBlockEntity implements 
 
     /** Whether the drive holds anything its item must carry: cells or a priority. */
     public boolean hasContents() {
-        return priority != 0 || cellCount() > 0;
+        return !priority.isDefault() || cellCount() > 0;
     }
 
     /**
@@ -411,7 +409,7 @@ public final class DriveBlockEntity extends StorageDeviceBlockEntity implements 
         }
         CellInventory inventory = storage.mount(data.id(), type, cellItem.casing(), data, cellCommitted);
         if (inventory != null) {
-            inventory.setPriority(priority);
+            inventory.setPriorities(priority.insert(), priority.extract());
             inventory.setDraining(transfer.draining(slot));
         }
         mounted[slot] = inventory;
@@ -560,9 +558,7 @@ public final class DriveBlockEntity extends StorageDeviceBlockEntity implements 
         }
         cells.serialize(output.child(CELLS));
         output.putInt(BANDS, bands);
-        if (priority != 0) {
-            output.putInt(PRIORITY, priority);
-        }
+        priority.save(output, PRIORITY);
         int transfers = transfer.packedModes();
         if (transfers != 0) {
             output.putInt(TRANSFERS, transfers);
@@ -575,7 +571,7 @@ public final class DriveBlockEntity extends StorageDeviceBlockEntity implements 
         cells.deserialize(input.childOrEmpty(CELLS));
         bands = Nbt.getIntOr(input, BANDS, bands);
         // Read before mountAll below, which hands it to the cells.
-        priority = PriorityControl.clamp(Nbt.getIntOr(input, PRIORITY, 0));
+        priority.load(input, PRIORITY);
         // Before mountAll too: a cell being emptied is mounted draining.
         transfer.loadModes(Nbt.getIntOr(input, TRANSFERS, 0));
         if (level != null && level.isClientSide()) {

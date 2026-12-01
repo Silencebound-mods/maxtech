@@ -17,7 +17,7 @@ import net.minecraft.network.codec.StreamCodec;
  * @param id
  *            the cell's id; {@link CellData#NO_ID} for a block that held nothing
  * @param priority
- *            the block's priority
+ *            the block's insert priority; a split extract priority travels in {@code maxtech_storage:extract_priority}
  * @param usedBytes
  *            cached: bytes used when the block was broken
  * @param totalBytes

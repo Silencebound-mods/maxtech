@@ -41,6 +41,7 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
     private final CellKeys keys;
     private final CellType type;
     private int priority;
+    private int extractPriority;
     private final Runnable onCommit;
     private final long totalBytes;
     private final long kindBytes;
@@ -276,12 +277,18 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
         return priority;
     }
 
+    @Override
+    public int extractPriority() {
+        return extractPriority;
+    }
+
     /**
-     * Sets the priority the network sees; the drive's own, 0 for a cell outside a drive. The holder re-indexes its
-     * providers afterwards ({@link StorageProvider#priority()}).
+     * Sets the insert and extract priority the network sees; the holder's own, 0 for a cell outside a drive. The holder
+     * re-indexes its providers afterwards ({@link StorageProvider#priority()}).
      */
-    public void setPriority(int priority) {
-        this.priority = priority;
+    public void setPriorities(int insert, int extract) {
+        this.priority = insert;
+        this.extractPriority = extract;
     }
 
     /**

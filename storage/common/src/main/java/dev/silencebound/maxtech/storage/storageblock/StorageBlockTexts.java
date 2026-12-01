@@ -28,8 +28,8 @@ public final class StorageBlockTexts {
         return Component.translatable(KINDS, InfoFormat.number(kinds));
     }
 
-    /** "Priority: 5". */
-    public static MutableComponent priority(int priority) {
-        return Component.translatable(PRIORITY, Integer.toString(priority));
+    /** "Priority: 5" or "Priority: insert 5, extract 3" for {@code value} from {@code StoragePriority.value()}. */
+    public static MutableComponent priority(Component value) {
+        return Component.translatable(PRIORITY, value);
     }
 }

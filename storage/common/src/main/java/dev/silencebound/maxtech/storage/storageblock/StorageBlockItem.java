@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.storage.storageblock;
 
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.controller.recovery.CellRecovery;
+import dev.silencebound.maxtech.storage.priority.StoragePriority;
+import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
@@ -48,8 +50,12 @@ public final class StorageBlockItem extends BlockItem {
         if (data != null && data.kept() > 0) {
             lines.accept(Component.translatable(StorageBlockTexts.KEPT, data.kept()).withStyle(ChatFormatting.GOLD));
         }
-        if (data != null && data.priority() != 0) {
-            lines.accept(StorageBlockTexts.priority(data.priority()).withStyle(ChatFormatting.DARK_GRAY));
+        Integer extract = stack.get(ModDataComponents.EXTRACT_PRIORITY.get());
+        int insert = data == null ? 0 : data.priority();
+        if (insert != 0 || extract != null) {
+            lines.accept(StorageBlockTexts
+                    .priority(StoragePriority.value(insert, extract == null ? insert : extract, extract == null))
+                    .withStyle(ChatFormatting.DARK_GRAY));
         }
         lines.accept(Component.translatable(StorageBlockTexts.HOLDS).withStyle(ChatFormatting.DARK_GRAY));
     }

@@ -6,6 +6,8 @@ import dev.silencebound.maxtech.lib.api.text.TooltipDetail;
 import dev.silencebound.maxtech.lib.api.text.TooltipSection;
 import dev.silencebound.maxtech.lib.api.text.TooltipStack;
 import dev.silencebound.maxtech.lib.api.text.Tooltips;
+import dev.silencebound.maxtech.storage.priority.PriorityControl;
+import dev.silencebound.maxtech.storage.priority.StoragePriority;
 import dev.silencebound.maxtech.storage.cell.StorageCellItem;
 import dev.silencebound.maxtech.storage.research.ResearchNode;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
@@ -82,9 +84,9 @@ public final class BulkDriveItem extends BlockItem {
         } else if (contents != null || BulkDriveBlockEntity.keptOnItem(stack)) {
             lines.accept(Component.translatable(StorageCellItem.KEPT_KEY, 1).withStyle(ChatFormatting.GOLD));
         }
-        int priority = stack.getOrDefault(BulkContent.PRIORITY.get(), 0);
-        if (priority != 0) {
-            lines.accept(BulkTexts.priority(priority));
+        StoragePriority priority = PriorityControl.read(stack, BulkContent.PRIORITY.get());
+        if (!priority.isDefault()) {
+            lines.accept(BulkTexts.priority(priority.value()));
         }
     }
 }

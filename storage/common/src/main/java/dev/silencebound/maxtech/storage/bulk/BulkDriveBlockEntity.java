@@ -24,8 +24,9 @@ import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageNetworkLogic;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
-import dev.silencebound.maxtech.storage.priority.Prioritized;
 import dev.silencebound.maxtech.storage.priority.PriorityControl;
+import dev.silencebound.maxtech.storage.priority.StoragePrioritized;
+import dev.silencebound.maxtech.storage.priority.StoragePriority;
 import dev.silencebound.maxtech.storage.save.KeptValue;
 import dev.silencebound.maxtech.storage.tool.blueprint.DeviceSettings;
 import dev.silencebound.maxtech.storage.tool.blueprint.SettingsCopyable;
@@ -53,8 +54,8 @@ import org.slf4j.Logger;
 /**
  * The bulk drive (M6f area B): one block that is one {@link StorageProvider} of its network, holding a single item kind
  * with no byte cap ({@link BulkStore}). Its contents live here, as one key and one count, so its save and its item stay
- * the same size whatever it holds. Inserts reach it at its priority like a drive's cells; once it holds a kind, inserts
- * of that kind come to it first (the network asks holders before the priority list).
+ * the same size whatever it holds. Inserts reach it at its insert priority like a drive's cells; once it holds a kind,
+ * inserts of that kind come to it before others of the same priority.
  *
  * <p>
  * Players with full access put the held stack in by using the block, and take a stack out by sneak-using it with an
@@ -62,7 +63,10 @@ import org.slf4j.Logger;
  * contents and priority as item components (also when broken in creative mode or picked up with the storage wrench).
  * While its chunk is unloaded it counts as one offline cell of its network, like a drive. Never ticks.
  */
-public final class BulkDriveBlockEntity extends StorageDeviceBlockEntity implements SettingsCopyable, Prioritized {
+public final class BulkDriveBlockEntity extends StorageDeviceBlockEntity
+        implements
+            SettingsCopyable,
+            StoragePrioritized {
     /** Lowest and highest priority: the shared range ({@link PriorityControl}). */
     public static final int MIN_PRIORITY = PriorityControl.MIN;
     public static final int MAX_PRIORITY = PriorityControl.MAX;
@@ -71,6 +75,7 @@ public final class BulkDriveBlockEntity extends StorageDeviceBlockEntity impleme
     private static final String PRIORITY = "priority";
 
     private final BulkStore store = new BulkStore(this::committed);
+    private final StoragePriority priority = new StoragePriority();
     private final List<StorageProvider> providers = List.of(store);
     /**
      * Saved contents that no longer load (an item of a removed mod), written back unchanged until the mod returns; the
@@ -141,22 +146,24 @@ public final class BulkDriveBlockEntity extends StorageDeviceBlockEntity impleme
     }
 
     @Override
-    public int priority() {
-        return store.priority();
+    public StoragePriority priorities() {
+        return priority;
     }
 
-    /**
-     * Sets the priority, clamped to {@link #MIN_PRIORITY}..{@link #MAX_PRIORITY}; the store leaves and rejoins its
-     * network's index with it. Server side.
-     */
+    /** Sets the priorities (the whole int range); the store leaves and rejoins its network's index with them. */
     @Override
-    public void setPriority(int priority) {
-        int clamped = Math.clamp(priority, MIN_PRIORITY, MAX_PRIORITY);
-        if (clamped != store.priority()) {
-            store.setPriority(clamped);
+    public void setPriorities(int insert, int extract, boolean linked) {
+        if (priority.set(insert, extract, linked)) {
+            store.setPriorities(priority.insert(), priority.extract());
             setChanged();
             providersChanged();
         }
+    }
+
+    /** Takes {@code priorities} without re-indexing: loading and placing re-index once afterwards. */
+    private void restorePriorities(StoragePriority priorities) {
+        priority.set(priorities);
+        store.setPriorities(priority.insert(), priority.extract());
     }
 
     /**
@@ -199,11 +206,12 @@ public final class BulkDriveBlockEntity extends StorageDeviceBlockEntity impleme
     public DeviceSettings copyableSettings() {
         return new DeviceSettings(SETTINGS_KIND, () -> {
             DataComponentMap.Builder components = DataComponentMap.builder();
-            if (store.priority() != 0) {
-                components.set(BulkContent.PRIORITY.get(), store.priority());
-            }
+            PriorityControl.write(priority, components, BulkContent.PRIORITY.get());
             return components.build();
-        }, components -> setPriority(components.getOrDefault(BulkContent.PRIORITY.get(), 0)));
+        }, components -> {
+            StoragePriority read = PriorityControl.read(components, BulkContent.PRIORITY.get());
+            setPriorities(read.insert(), read.extract(), read.linked());
+        });
     }
 
     /** The drive as an item, carrying its contents and priority. */
@@ -252,7 +260,7 @@ public final class BulkDriveBlockEntity extends StorageDeviceBlockEntity impleme
         sink.line(BulkTexts.contents(contents()));
         sink.line(Component.translatable(BulkTexts.CAPACITY,
                 InfoFormat.number(StorageServerConfig.BULK_DRIVE_MAX_COUNT.getAsLong())));
-        sink.line(BulkTexts.priority(store.priority()));
+        sink.line(BulkTexts.priority(priority.value()));
     }
 
     @Override
@@ -268,9 +276,7 @@ public final class BulkDriveBlockEntity extends StorageDeviceBlockEntity impleme
             data.put(CONTENTS, kept.copy());
             components.set(DataComponents.BLOCK_ENTITY_DATA, TypedEntityData.of(getType(), data));
         }
-        if (store.priority() != 0) {
-            components.set(BulkContent.PRIORITY.get(), store.priority());
-        }
+        PriorityControl.write(priority, components, BulkContent.PRIORITY.get());
     }
 
     /**
@@ -289,8 +295,7 @@ public final class BulkDriveBlockEntity extends StorageDeviceBlockEntity impleme
             store.setLocked(true);
         }
         store.load(contents == null ? null : contents.key(), contents == null ? 0 : contents.count());
-        store.setPriority(
-                Math.clamp(components.getOrDefault(BulkContent.PRIORITY.get(), 0), MIN_PRIORITY, MAX_PRIORITY));
+        restorePriorities(PriorityControl.read(components, BulkContent.PRIORITY.get()));
         providersChanged();
         if (level instanceof ServerLevel) {
             fullMayHaveChanged();
@@ -307,9 +312,7 @@ public final class BulkDriveBlockEntity extends StorageDeviceBlockEntity impleme
         } else {
             output.storeNullable(CONTENTS, BulkContents.CODEC, contents());
         }
-        if (store.priority() != 0) {
-            output.putInt(PRIORITY, store.priority());
-        }
+        priority.save(output, PRIORITY);
     }
 
     /**
@@ -344,7 +347,9 @@ public final class BulkDriveBlockEntity extends StorageDeviceBlockEntity impleme
         }
         store.setLocked(keptContents != null);
         store.load(contents == null ? null : contents.key(), contents == null ? 0 : contents.count());
-        store.setPriority(Math.clamp(Nbt.getIntOr(input, PRIORITY, 0), MIN_PRIORITY, MAX_PRIORITY));
+        StoragePriority loaded = new StoragePriority();
+        loaded.load(input, PRIORITY);
+        restorePriorities(loaded);
         providersChanged();
     }
 }

@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.lib.api.text.TooltipIcon;
 import dev.silencebound.maxtech.lib.api.text.Tooltips;
 import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
-import dev.silencebound.maxtech.storage.priority.PriorityControl;
+import dev.silencebound.maxtech.storage.priority.StoragePriority;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.core.component.DataComponents;
@@ -60,9 +60,9 @@ public final class DriveItem extends BlockItem {
         if (cells > 0) {
             tooltip.stat(TooltipIcon.CELLS, Component.translatable(CELLS_KEY, cells));
         }
-        int priority = priority(stack);
-        if (priority != 0) {
-            tooltip.stat(TooltipIcon.PRIORITY, PriorityControl.line(priority));
+        StoragePriority priority = priorities(stack);
+        if (!priority.isDefault()) {
+            tooltip.stat(TooltipIcon.PRIORITY, priority.line());
         }
         tooltip.appendTo(lines);
     }
@@ -71,5 +71,13 @@ public final class DriveItem extends BlockItem {
     public static int priority(ItemStack stack) {
         CustomData data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
         return data == null ? 0 : Nbt.getIntOr(TypedEntityData.copyTagWithoutId(data), "priority", 0);
+    }
+
+    /** The insert and extract priority in a drive item's block entity data; the default without data. */
+    public static StoragePriority priorities(ItemStack stack) {
+        CustomData data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
+        return data == null
+                ? new StoragePriority()
+                : StoragePriority.of(TypedEntityData.copyTagWithoutId(data), "priority");
     }
 }

@@ -48,9 +48,12 @@ final class StorageIndex implements StorageContents {
     /** Kind keys made for item and fluid keys not interned; cleared past {@link #FRESH_LIMIT}. */
     private final Object2ObjectOpenHashMap<Object, KindKey<?>> fresh = new Object2ObjectOpenHashMap<>();
     private final CowSnapshot<Int2LongOpenHashMap> totals = CowSnapshot.int2Long();
-    /** Key id -> the providers holding it; each entry knows its own amount. */
+    /**
+     * Key id -> the providers holding it, highest extract priority first (ties in the order they came); each entry
+     * knows its own amount.
+     */
     private final Int2ObjectOpenHashMap<ObjectArrayList<Entry>> holders = new Int2ObjectOpenHashMap<>();
-    /** Every provider in the index, highest priority first. */
+    /** Every provider in the index, highest insert priority first. */
     private final ObjectArrayList<Entry> providers = new ObjectArrayList<>();
     private @Nullable Snapshot snapshot;
     private final IntPredicate itemIds = this::isItem;
@@ -90,7 +93,9 @@ final class StorageIndex implements StorageContents {
     /** One indexed provider, what the index was told it holds, and the listener it reports to. */
     final class Entry implements StorageProvider.Listener {
         final StorageProvider provider;
-        final int priority;
+        /** The provider's priorities, read once when it joins; a change makes it leave and rejoin. */
+        final int insertPriority;
+        final int extractPriority;
         /** Whether the provider shows another network ({@link NetworkView}); left out of the native reads. */
         final boolean view;
         /** Key id -> amount, as reported; what is subtracted when the provider leaves. */
@@ -98,7 +103,8 @@ final class StorageIndex implements StorageContents {
 
         Entry(StorageProvider provider) {
             this.provider = provider;
-            this.priority = provider.priority();
+            this.insertPriority = provider.priority();
+            this.extractPriority = provider.extractPriority();
             this.view = provider instanceof NetworkView;
         }
 
@@ -120,7 +126,7 @@ final class StorageIndex implements StorageContents {
     Entry add(StorageProvider provider) {
         Entry entry = new Entry(provider);
         int at = 0;
-        while (at < providers.size() && providers.get(at).priority >= entry.priority) {
+        while (at < providers.size() && providers.get(at).insertPriority >= entry.insertPriority) {
             at++;
         }
         providers.add(at, entry);
@@ -147,12 +153,14 @@ final class StorageIndex implements StorageContents {
         }
     }
 
-    /** Every indexed provider, highest priority first; read-only. */
+    /** Every indexed provider, highest insert priority first; read-only. */
     ObjectArrayList<Entry> providers() {
         return providers;
     }
 
-    /** The providers holding the key with {@code id}; null when none does. Read-only. */
+    /**
+     * The providers holding the key with {@code id}, highest extract priority first; null when none does. Read-only.
+     */
     @Nullable
     ObjectArrayList<Entry> holders(int id) {
         return holders.get(id);
@@ -217,7 +225,12 @@ final class StorageIndex implements StorageContents {
                 list = new ObjectArrayList<>(2);
                 holders.put(id, list);
             }
-            list.add(entry);
+            // Highest extract priority first; from the end, so equal priorities cost one comparison.
+            int at = list.size();
+            while (at > 0 && list.get(at - 1).extractPriority < entry.extractPriority) {
+                at--;
+            }
+            list.add(at, entry);
         } else if (before > 0 && after <= 0) {
             ObjectArrayList<Entry> list = holders.get(id);
             if (list != null) {

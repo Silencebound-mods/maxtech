@@ -41,7 +41,7 @@ public final class StorageBlockMenu extends AbstractContainerMenu implements Pri
         addLong(used, block == null ? null : block::usedBytes);
         addLong(total, block == null ? null : block::totalBytes);
         addLong(kinds, block == null ? null : block::kinds);
-        priority = PriorityControl.sync(block, this::addDataSlot);
+        priority = PriorityControl.syncStorage(block, this::addDataSlot);
     }
 
     private void addLong(DataSlot[] parts, @Nullable LongSupplier value) {
@@ -102,6 +102,31 @@ public final class StorageBlockMenu extends AbstractContainerMenu implements Pri
             return false;
         }
         current.setPriority(priority);
+        return true;
+    }
+
+    @Override
+    public boolean splitsPriority() {
+        return true;
+    }
+
+    @Override
+    public int extractPriority() {
+        return PriorityControl.readExtract(priority);
+    }
+
+    @Override
+    public boolean prioritiesLinked() {
+        return PriorityControl.readLinked(priority);
+    }
+
+    @Override
+    public boolean applyPriorities(Player player, int insert, int extract, boolean linked) {
+        StorageBlockEntity current = block;
+        if (current == null || !NetworkAccess.canConfigure(player, current)) {
+            return false;
+        }
+        current.setPriorities(insert, extract, linked);
         return true;
     }
 

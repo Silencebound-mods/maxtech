@@ -7,6 +7,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- Separate insert and extract priorities for drives, bulk drives, storage blocks, subnet controllers and storage buses: unlink them in the priority tab to fill one store first but empty another first. Extracts now take from the highest extract priority first. Existing devices keep their priority as both, linked.
 - Provider pulls of non-item kinds now count in the network's transferred statistics, as port moves do.
 - Right-clicking a crafting CPU core opens a progress view of its job: the crafting tree or a compact step list, each step with done/total, crafts in flight and what it waits for (a provider's reason, a missing input, power), the time so far and an approximate time left, and Cancel with the crafting terminal's rule. An idle CPU shows its size. Jobs now save when a CPU took them; jobs saved before show the elapsed time as unknown.
 - Pickup magnet on the pocket uplink: with it on, items you pick up go to the linked network first (what it cannot take, because it is full, out of range or offline, goes to your inventory as usual). Using the uplink now opens a screen with the overflow and magnet switches and an allow or deny list of up to 9 items that both follow (an empty list still takes every item; old filters carry over as allow lists); the right-click gestures are retired. A key, unbound by default and under "MaxTech Storage gadgets", toggles the magnet while the uplink is in the inventory or a Curios slot.

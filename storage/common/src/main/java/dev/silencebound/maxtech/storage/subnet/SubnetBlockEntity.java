@@ -27,7 +27,8 @@ import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import dev.silencebound.maxtech.storage.network.StorageNetworkLogic;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
-import dev.silencebound.maxtech.storage.priority.Prioritized;
+import dev.silencebound.maxtech.storage.priority.StoragePrioritized;
+import dev.silencebound.maxtech.storage.priority.StoragePriority;
 import dev.silencebound.maxtech.storage.priority.PriorityControl;
 import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.longs.LongLists;
@@ -67,7 +68,7 @@ import org.jspecify.annotations.Nullable;
  * or a subnet controller placed before it. Then both its views show nothing, so the parent never sees the same storage
  * twice.
  */
-public final class SubnetBlockEntity extends StorageDeviceBlockEntity implements NetworkController, Prioritized {
+public final class SubnetBlockEntity extends StorageDeviceBlockEntity implements NetworkController, StoragePrioritized {
     private static final String ENERGY = "energy";
     private static final String SHEDDING_ARMED = "shedding_armed";
     private static final String MODE = "mode";
@@ -91,7 +92,7 @@ public final class SubnetBlockEntity extends StorageDeviceBlockEntity implements
     private final SubnetView down = new SubnetView(false);
     private final SubnetFilter filter = new SubnetFilter(this::viewsChanged);
     private SubnetMode mode = SubnetMode.MERGED;
-    private int priority;
+    private final StoragePriority priority = new StoragePriority();
     private LongList exits = LongLists.EMPTY_LIST;
     private List<StorageProvider> downProviders = List.of();
     private List<StorageProvider> upProviders = List.of();
@@ -143,7 +144,7 @@ public final class SubnetBlockEntity extends StorageDeviceBlockEntity implements
     }
 
     @Override
-    public int priority() {
+    public StoragePriority priorities() {
         return priority;
     }
 
@@ -159,12 +160,10 @@ public final class SubnetBlockEntity extends StorageDeviceBlockEntity implements
         }
     }
 
-    /** Sets the priority, clamped to {@link #MIN_PRIORITY}..{@link #MAX_PRIORITY}. Server side. */
+    /** Sets the priorities of both views (the whole int range). Server side. */
     @Override
-    public void setPriority(int priority) {
-        int clamped = Math.clamp(priority, MIN_PRIORITY, MAX_PRIORITY);
-        if (clamped != this.priority) {
-            this.priority = clamped;
+    public void setPriorities(int insert, int extract, boolean linked) {
+        if (priority.set(insert, extract, linked)) {
             viewsChanged();
         }
     }
@@ -307,14 +306,14 @@ public final class SubnetBlockEntity extends StorageDeviceBlockEntity implements
         sink.line(standby
                 ? Component.translatable(ControllerContent.STANDBY_KEY)
                 : Component.translatable(SubnetTexts.INFO_MODE, Component.translatable(mode.translationKey()),
-                        InfoFormat.number(priority), InfoFormat.number(filter.size())));
+                        priority.value(), InfoFormat.number(filter.size())));
     }
 
     @Override
     public void addDetails(BlockInfoRequest request, BlockInfoSink sink) {
         if (standby) {
             sink.line(Component.translatable(SubnetTexts.INFO_MODE, Component.translatable(mode.translationKey()),
-                    InfoFormat.number(priority), InfoFormat.number(filter.size())));
+                    priority.value(), InfoFormat.number(filter.size())));
         }
         NetworkState parent = parent();
         sink.line(parent == null
@@ -338,7 +337,7 @@ public final class SubnetBlockEntity extends StorageDeviceBlockEntity implements
         output.putLong(ENERGY, buffer.stored());
         output.putBoolean(SHEDDING_ARMED, sheddingArmed);
         output.putInt(MODE, mode.id());
-        output.putInt(PRIORITY, priority);
+        priority.save(output, PRIORITY);
         PortSaving.saveAllItems(output.child(FILTER), filter.getItems());
         if (uplink.link.joinSeq() > 0) {
             output.putLong(UPLINK_JOIN_SEQ, uplink.link.joinSeq());
@@ -354,7 +353,7 @@ public final class SubnetBlockEntity extends StorageDeviceBlockEntity implements
         buffer.load(Nbt.getLongOr(input, ENERGY, 0L));
         sheddingArmed = Nbt.getBooleanOr(input, SHEDDING_ARMED, false);
         mode = SubnetMode.byId(Nbt.getIntOr(input, MODE, SubnetMode.MERGED.id()));
-        priority = Math.clamp(Nbt.getIntOr(input, PRIORITY, 0), MIN_PRIORITY, MAX_PRIORITY);
+        priority.load(input, PRIORITY);
         if (level == null) {
             // Only a chunk load keeps the placement time; block data put on a placed block (an item) does not.
             placedAt = Nbt.getLongOr(input, PLACED_AT, UNPLACED);
@@ -530,7 +529,12 @@ public final class SubnetBlockEntity extends StorageDeviceBlockEntity implements
 
         @Override
         public int priority() {
-            return priority;
+            return priority.insert();
+        }
+
+        @Override
+        public int extractPriority() {
+            return priority.extract();
         }
     }
 }

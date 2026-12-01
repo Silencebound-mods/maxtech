@@ -28,7 +28,7 @@ import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.part.CableParts;
-import dev.silencebound.maxtech.storage.priority.PriorityControl;
+import dev.silencebound.maxtech.storage.priority.StoragePriority;
 import dev.silencebound.maxtech.storage.redstone.RedstoneControl;
 import java.util.List;
 import java.util.Optional;
@@ -142,8 +142,8 @@ public final class PortWorker {
     private final List<StorageProvider> busProviders = List.of(bus);
     private final BusCadence cadence = new BusCadence();
     private BusAccess busAccess = BusAccess.BOTH;
-    /** The storage priority in storage mode (the shared priority page); higher takes stores first. */
-    private int priority;
+    /** The storage priorities in storage mode (the shared priority page); higher takes stores or gives first. */
+    private final StoragePriority priority = new StoragePriority();
     private BusStatus busStatus = BusStatus.NOTHING;
     /** The fingerprint of the contents at the last look that built them. */
     private long fingerprint;
@@ -365,9 +365,7 @@ public final class PortWorker {
         if (busAccess != BusAccess.BOTH) {
             output.putString(ACCESS, busAccess.getSerializedName());
         }
-        if (priority != 0) {
-            output.putInt(PRIORITY, priority);
-        }
+        priority.save(output, PRIORITY);
         if (bus.hasStranded()) {
             output.store(STRANDED, BusStranded.LIST_CODEC, bus.strandedEntries());
         }
@@ -386,7 +384,7 @@ public final class PortWorker {
         input.child(CARDS).ifPresent(child -> PortSaving.loadAllItems(child, cards.getItems()));
         cards.recount();
         busAccess = BusAccess.byName(Nbt.getStringOr(input, ACCESS, ""));
-        priority = PriorityControl.clamp(Nbt.getIntOr(input, PRIORITY, 0));
+        priority.load(input, PRIORITY);
         bus.loadStranded(input.read(STRANDED, BusStranded.LIST_CODEC).orElse(List.of()));
         redstone.load(input);
     }
@@ -442,23 +440,31 @@ public final class PortWorker {
     }
 
     /** Takes the storage access and priority from a placed item, without saving or waking (the port is not running). */
-    void restoreBus(BusAccess access, int priority) {
+    void restoreBus(BusAccess access, StoragePriority priorities) {
         this.busAccess = access;
-        this.priority = PriorityControl.clamp(priority);
+        this.priority.set(priorities);
     }
 
-    /** The storage priority (whole int range, like a drive's). */
-    public int priority() {
+    /** The storage priorities (whole int range, like a drive's). */
+    public StoragePriority priorities() {
         return priority;
     }
 
-    /** Sets the storage priority; in storage mode the network indexes the port again at it. Server side. */
+    /** The storage insert priority. */
+    public int priority() {
+        return priority.insert();
+    }
+
+    /** Sets both storage priorities, keeping the link; see {@link #setPriorities}. */
     public void setPriority(int next) {
-        int clamped = PriorityControl.clamp(next);
-        if (clamped == priority) {
+        setPriorities(next, next, priority.linked());
+    }
+
+    /** Sets the storage priorities; in storage mode the network indexes the port again at them. Server side. */
+    public void setPriorities(int insert, int extract, boolean linked) {
+        if (!priority.set(insert, extract, linked)) {
             return;
         }
-        priority = clamped;
         saved.run();
         if (mode.get() == PortMode.STORAGE) {
             link.providersChanged();
@@ -643,7 +649,12 @@ public final class PortWorker {
 
         @Override
         public int priority() {
-            return priority;
+            return priority.insert();
+        }
+
+        @Override
+        public int extractPriority() {
+            return priority.extract();
         }
 
         @Override

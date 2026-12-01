@@ -63,7 +63,7 @@ public final class SubnetMenu extends AbstractContainerMenu implements PriorityM
             }
         }
         mode = addDataSlot(subnet == null ? DataSlot.standalone() : new Mode(subnet));
-        priority = PriorityControl.sync(subnet, this::addDataSlot);
+        priority = PriorityControl.syncStorage(subnet, this::addDataSlot);
     }
 
     /** The client's menu; data slots and slot sync fill it. */
@@ -113,6 +113,31 @@ public final class SubnetMenu extends AbstractContainerMenu implements PriorityM
             return false;
         }
         current.setPriority(priority);
+        return true;
+    }
+
+    @Override
+    public boolean splitsPriority() {
+        return true;
+    }
+
+    @Override
+    public int extractPriority() {
+        return PriorityControl.readExtract(priority);
+    }
+
+    @Override
+    public boolean prioritiesLinked() {
+        return PriorityControl.readLinked(priority);
+    }
+
+    @Override
+    public boolean applyPriorities(Player player, int insert, int extract, boolean linked) {
+        SubnetBlockEntity current = subnet;
+        if (current == null || !NetworkAccess.canConfigure(player, current)) {
+            return false;
+        }
+        current.setPriorities(insert, extract, linked);
         return true;
     }
 

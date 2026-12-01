@@ -128,7 +128,7 @@ public final class PortMenu extends AbstractContainerMenu implements LabelMenu, 
             matches[i] = addDataSlot(port == null ? DataSlot.standalone() : new Live(port, Live.MATCH, i));
             keeps[i] = addDataSlot(port == null ? DataSlot.standalone() : new Live(port, Live.KEEP, i));
         }
-        priority = PriorityControl.sync(port, this::addDataSlot);
+        priority = PriorityControl.syncStorage(port, this::addDataSlot);
     }
 
     /** A data slot that reads the port's export order or one filter slot's settings; server side. */
@@ -348,6 +348,31 @@ public final class PortMenu extends AbstractContainerMenu implements LabelMenu, 
             return false;
         }
         current.setPriority(priority);
+        return true;
+    }
+
+    @Override
+    public boolean splitsPriority() {
+        return true;
+    }
+
+    @Override
+    public int extractPriority() {
+        return PriorityControl.readExtract(priority);
+    }
+
+    @Override
+    public boolean prioritiesLinked() {
+        return PriorityControl.readLinked(priority);
+    }
+
+    @Override
+    public boolean applyPriorities(Player player, int insert, int extract, boolean linked) {
+        PortDevice current = port;
+        if (current == null || !current.stillValid(player) || !NetworkAccess.canConfigure(player, current)) {
+            return false;
+        }
+        current.setPriorities(insert, extract, linked);
         return true;
     }
 

@@ -92,6 +92,13 @@ public final class ModDataComponents {
     public static final RegistryEntry<DataComponentType<?>, DataComponentType<Integer>> PORT_PRIORITY = COMPONENTS
             .register("port_priority", () -> DataComponentType.<Integer>builder().persistent(Codec.INT)
                     .networkSynchronized(ByteBufCodecs.VAR_INT).build());
+    /**
+     * A storage device's extract priority, only while it is split from the insert priority (which each device keeps in
+     * its own priority data); without it the two are linked. Synced for the tooltip.
+     */
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<Integer>> EXTRACT_PRIORITY = COMPONENTS
+            .register("extract_priority", () -> DataComponentType.<Integer>builder().persistent(Codec.INT)
+                    .networkSynchronized(ByteBufCodecs.VAR_INT).build());
     /** The speed cards in a port's item, block or part (M6c). Synced for the tooltip. */
     public static final RegistryEntry<DataComponentType<?>, DataComponentType<Integer>> PORT_SPEED_CARDS = COMPONENTS
             .register("port_speed_cards",

@@ -65,6 +65,7 @@ public final class SubnetGameTests {
     private static final String TOO_LITTLE = "subnet_parent_too_little_fe";
     private static final String LOOP = "subnet_loop_counts_fe_once";
     private static final String ANTENNA = "subnet_antenna_link_stays_inside";
+    private static final String SPLIT = "subnet_split_priorities";
 
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
             GameTestRegistries.TEST_FUNCTION);
@@ -80,6 +81,7 @@ public final class SubnetGameTests {
         FUNCTIONS.register(TOO_LITTLE, () -> StorageTestEnvironment.clearing(SubnetGameTests::parentTooLittle));
         FUNCTIONS.register(LOOP, () -> StorageTestEnvironment.clearing(SubnetGameTests::loop));
         FUNCTIONS.register(ANTENNA, () -> StorageTestEnvironment.clearing(SubnetGameTests::antennaInside));
+        FUNCTIONS.register(SPLIT, () -> StorageTestEnvironment.clearing(SubnetGameTests::splitPriorities));
     }
 
     private SubnetGameTests() {
@@ -101,6 +103,7 @@ public final class SubnetGameTests {
         test(event, TOO_LITTLE, plain);
         test(event, LOOP, plain);
         test(event, ANTENNA, plain);
+        test(event, SPLIT, plain);
     }
 
     private static void test(RegisterGameTestsEvent event, String name, Holder<TestEnvironmentDefinition<?>> env) {
@@ -326,6 +329,46 @@ public final class SubnetGameTests {
                             "far device in the parent");
                     helper.assertFalse(subnet.parent() == subnet.network(), "subnet merged into the parent");
                 }).thenSucceed();
+    }
+
+    /**
+     * Merged, the subnet sees the parent's iron through a view at the controller's priorities, beside its own device at
+     * 0 that holds iron too: with insert 10 and extract -10, the subnet's inserts go to the parent and its extracts
+     * come from its own device; swapped, the other way round.
+     */
+    private static void splitPriorities(GameTestHelper helper) {
+        BlockPos controller = NetworkGameTests.controller(helper, 1);
+        NetworkGameTests.cables(helper, 2, 4, CableContent.STORAGE_CABLE_TIER_1.type().get());
+        TestStorage.TestDevice parentDevice = NetworkGameTests.device(helper, new BlockPos(2, 1, 2));
+        SubnetBlockEntity subnet = subnet(helper, NetworkGameTests.at(5), Direction.WEST);
+        NetworkGameTests.cables(helper, 6, 7, CableContent.STORAGE_CABLE_TIER_1.type().get());
+        TestStorage.TestDevice subnetDevice = NetworkGameTests.device(helper, NetworkGameTests.at(8));
+        helper.startSequence().thenWaitUntil(() -> {
+            NetworkState parent = NetworkGameTests.state(helper, controller);
+            helper.assertTrue(subnet.parent() == parent, "uplink not in the parent");
+            helper.assertTrue(NetworkGameTests.net(helper, subnetDevice) != parent, "the subnet is its own network");
+        }).thenExecute(() -> {
+            NetworkGameTests.power(helper, controller, 10_000);
+            subnet.buffer().receive(10_000);
+            subnet.setMode(SubnetMode.MERGED);
+            subnet.setPriorities(10, -10, false);
+            parentDevice.provider.setDirect(IRON, 20);
+            subnetDevice.provider.setDirect(IRON, 20);
+        }).thenIdle(2).thenExecute(() -> {
+            NetworkState child = NetworkGameTests.net(helper, subnetDevice);
+            helper.assertValueEqual(child.contents().amount(IRON), 40L, "the subnet sees both");
+            helper.assertValueEqual(NetworkGameTests.insert(child, IRON, 5), 5L, "iron stored");
+            helper.assertValueEqual(parentDevice.provider.amount(IRON), 25L, "the parent (insert 10) after the insert");
+            helper.assertValueEqual(extract(child, IRON, 7), 7L, "iron taken");
+            helper.assertValueEqual(subnetDevice.provider.amount(IRON), 13L, "own device (extract 0) after the take");
+            subnet.setPriorities(-10, 10, false);
+        }).thenIdle(2).thenExecute(() -> {
+            NetworkState child = NetworkGameTests.net(helper, subnetDevice);
+            helper.assertValueEqual(NetworkGameTests.insert(child, IRON, 5), 5L, "iron stored again");
+            helper.assertValueEqual(subnetDevice.provider.amount(IRON), 18L, "own device (insert 0) after the swap");
+            helper.assertValueEqual(extract(child, IRON, 7), 7L, "iron taken again");
+            helper.assertValueEqual(parentDevice.provider.amount(IRON), 18L, "the parent (extract 10) after the swap");
+        }).thenSucceed();
     }
 
     private static long extract(NetworkState network, KindKey<?> key, long amount) {

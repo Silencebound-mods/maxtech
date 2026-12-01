@@ -128,10 +128,12 @@ public final class LabelCopyGameTests {
             helper.assertValueEqual(foreign.mode(), PortMode.IMPORT, "someone else's port untouched");
             helper.assertTrue(foreign.filter().isBlank(), "someone else's filter untouched");
 
-            layout.bank().setPriority(5);
+            layout.bank().setPriorities(5, -4, false);
             helper.assertValueEqual(LabelCopy.copy(owner, layout.bank()), new LabelCopy.Result(1, 0, 0),
                     "one drive changed");
             helper.assertValueEqual(layout.other().priority(), 5, "the priority copied");
+            helper.assertValueEqual(layout.other().priorities().extract(), -4, "the extract priority copied");
+            helper.assertFalse(layout.other().priorities().linked(), "the split copied");
         }).thenSucceed();
     }
 
