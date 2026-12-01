@@ -8,6 +8,8 @@ import org.objectweb.asm.Handle
 import org.objectweb.asm.MethodVisitor
 import org.objectweb.asm.Opcodes
 import org.objectweb.asm.Type
+import org.objectweb.asm.signature.SignatureReader
+import org.objectweb.asm.signature.SignatureVisitor
 
 /**
  * Finds uses of `@ApiStatus.Internal` api members in compiled classes (plan decision 6: install points stay internal
@@ -16,7 +18,8 @@ import org.objectweb.asm.Type
  *
  * An api type is internal when it or an enclosing type carries the annotation; a member is internal when it does or
  * its type is. A use is a call, field access, method reference, `new`, cast, `instanceof`, class literal, or a class
- * that extends or implements an internal type. Calls resolve through the class hierarchy of both class sets, so an
+ * that extends or implements an internal type, an internal type named in a field, parameter, return, throws, generic
+ * signature or annotation, and a method that overrides an internal method. Calls resolve through the class hierarchy of both class sets, so an
  * internal method reached through a subclass or an interface still counts. Bytecode, not source: the annotation has
  * class retention, so the check sees exactly what javac resolved.
  */
@@ -124,11 +127,14 @@ class InternalApiScanner {
     private inner class UseCollector(private val found: MutableSet<Use>) : ClassVisitor(Opcodes.ASM9) {
         private lateinit var user: String
 
+        private var superTypes: List<String> = emptyList()
+
         override fun visit(version: Int, access: Int, name: String, signature: String?, superName: String?,
                            interfaces: Array<out String>?) {
             user = name
-            superName?.let { type(it) }
-            interfaces?.forEach { type(it) }
+            superTypes = listOfNotNull(superName) + (interfaces?.toList() ?: emptyList())
+            superTypes.forEach { type(it) }
+            signature(signature)
         }
 
         fun type(internalName: String) {
@@ -136,6 +142,75 @@ class InternalApiScanner {
                 if (it.sort == Type.ARRAY) it.elementType.internalName else it.internalName
             }
             if (internalType(name)) found.add(Use(dotted(user), dotted(name)))
+        }
+
+        /** Every object type in a field or method descriptor. */
+        fun desc(descriptor: String) {
+            val parsed = Type.getType(descriptor)
+            if (parsed.sort == Type.METHOD) {
+                parsed.argumentTypes.forEach { constant(it) }
+                constant(parsed.returnType)
+            } else {
+                constant(parsed)
+            }
+        }
+
+        /** Every class named in a generic signature, including type arguments and bounds. */
+        fun signature(signature: String?) {
+            if (signature == null) return
+            val visitor = object : SignatureVisitor(Opcodes.ASM9) {
+                private val outers = ArrayDeque<String>()
+
+                override fun visitClassType(name: String) {
+                    outers.clear()
+                    outers.addLast(name)
+                    type(name)
+                }
+
+                override fun visitInnerClassType(name: String) {
+                    val inner = outers.last() + "$" + name
+                    outers.addLast(inner)
+                    type(inner)
+                }
+
+                override fun visitTypeArgument(wildcard: Char): SignatureVisitor = this
+                override fun visitTypeArgument() {}
+                override fun visitArrayType(): SignatureVisitor = this
+                override fun visitClassBound(): SignatureVisitor = this
+                override fun visitInterfaceBound(): SignatureVisitor = this
+                override fun visitSuperclass(): SignatureVisitor = this
+                override fun visitInterface(): SignatureVisitor = this
+                override fun visitParameterType(): SignatureVisitor = this
+                override fun visitReturnType(): SignatureVisitor = this
+                override fun visitExceptionType(): SignatureVisitor = this
+            }
+            SignatureReader(signature).accept(visitor)
+        }
+
+        fun annotation(descriptor: String): AnnotationVisitor {
+            desc(descriptor)
+            return object : AnnotationVisitor(Opcodes.ASM9) {
+                override fun visit(name: String?, value: Any?) = constant(value)
+                override fun visitEnum(name: String?, descriptor: String, value: String) = desc(descriptor)
+                override fun visitAnnotation(name: String?, descriptor: String): AnnotationVisitor =
+                    annotation(descriptor)
+                override fun visitArray(name: String?): AnnotationVisitor = this
+            }
+        }
+
+        override fun visitAnnotation(descriptor: String, visible: Boolean): AnnotationVisitor = annotation(descriptor)
+
+        override fun visitTypeAnnotation(typeRef: Int, typePath: org.objectweb.asm.TypePath?, descriptor: String,
+                                         visible: Boolean): AnnotationVisitor = annotation(descriptor)
+
+        override fun visitField(access: Int, name: String, descriptor: String, signature: String?,
+                                value: Any?): FieldVisitor {
+            desc(descriptor)
+            signature(signature)
+            return object : FieldVisitor(Opcodes.ASM9) {
+                override fun visitAnnotation(descriptor: String, visible: Boolean): AnnotationVisitor =
+                    annotation(descriptor)
+            }
         }
 
         fun member(owner: String, name: String, key: String) {
@@ -164,7 +239,25 @@ class InternalApiScanner {
         }
 
         override fun visitMethod(access: Int, name: String, descriptor: String, signature: String?,
-                                 exceptions: Array<out String>?): MethodVisitor = object : MethodVisitor(Opcodes.ASM9) {
+                                 exceptions: Array<out String>?): MethodVisitor {
+            desc(descriptor)
+            signature(signature)
+            exceptions?.forEach { type(it) }
+            val overridable = access and (Opcodes.ACC_STATIC or Opcodes.ACC_PRIVATE) == 0 && !name.startsWith("<")
+            if (overridable) superTypes.forEach { member(it, name, name + descriptor) }
+            return code()
+        }
+
+        private fun code(): MethodVisitor = object : MethodVisitor(Opcodes.ASM9) {
+            override fun visitAnnotation(descriptor: String, visible: Boolean): AnnotationVisitor =
+                annotation(descriptor)
+
+            override fun visitParameterAnnotation(parameter: Int, descriptor: String, visible: Boolean):
+                AnnotationVisitor = annotation(descriptor)
+
+            override fun visitTypeAnnotation(typeRef: Int, typePath: org.objectweb.asm.TypePath?, descriptor: String,
+                                             visible: Boolean): AnnotationVisitor = annotation(descriptor)
+
             override fun visitMethodInsn(opcode: Int, owner: String, name: String, descriptor: String,
                                          isInterface: Boolean) {
                 member(owner, name, name + descriptor)
