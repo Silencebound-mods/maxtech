@@ -146,14 +146,22 @@ public final class PatternPanel {
     }
 
     /**
-     * Whether draft slot {@code slot} may be edited: an output, or an input below the cap; inputs above a lowered cap
-     * that a loaded pattern filled stay editable, so they can be cleared.
+     * Whether draft slot {@code slot} may be edited: an output, or an input the mode shows: one of a table mode's own,
+     * or for processing one below the cap; inputs above a lowered cap that a loaded pattern filled stay editable, so
+     * they can be cleared.
      */
     private boolean editable(int slot) {
         if (slot < 0 || slot >= SLOTS) {
             return false;
         }
-        return slot >= PatternDraft.INPUTS || slot < Math.max(cap(), draft().inputs().size());
+        if (slot >= PatternDraft.INPUTS) {
+            return true;
+        }
+        PatternDraft draft = draft();
+        if (draft.mode().table()) {
+            return slot < draft.mode().inputs();
+        }
+        return slot < Math.max(cap(), draft.inputs().size());
     }
 
     /** Whether {@code player} may keep the panel open: the craft access level; always on the client. */
