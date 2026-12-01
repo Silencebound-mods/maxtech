@@ -8,7 +8,7 @@ import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
-import dev.silencebound.maxtech.storage.api.crafting.PatternProvider;
+import dev.silencebound.maxtech.storage.crafting.pattern.PatternProvider;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.crafting.pattern.GeneratorSource;
 import dev.silencebound.maxtech.storage.crafting.provider.CraftingDeliveries;

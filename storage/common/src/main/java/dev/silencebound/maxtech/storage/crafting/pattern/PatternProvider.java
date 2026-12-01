@@ -1,28 +1,27 @@
-package dev.silencebound.maxtech.storage.api.crafting;
+package dev.silencebound.maxtech.storage.crafting.pattern;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.Object2LongMaps;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
+import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import java.util.List;
-import org.jetbrains.annotations.ApiStatus;
 
 /**
- * Something on a storage network that runs patterns: Storage's pattern provider, and from M7b routed crafting pipes.
- * The network collects the patterns of every provider; a crafting job sends each step to a provider that has the step's
- * pattern and is free.
+ * Something on a storage network that runs patterns: Storage's pattern provider and generator provider. The network
+ * collects the patterns of every provider; a crafting job sends each step to a provider that has the step's pattern and
+ * is free.
  *
  * <p>
  * Outputs need no callback: whatever the provider pulls from the machine, or a machine pushes into an interface, enters
  * the network, and running jobs count it against what they expect.
  *
  * <p>
- * Server thread only, never per tick.
- * <p>
- * Experimental (Storage 0.5.0): may change in any Storage minor version, also after 1.0.
+ * Internal since Storage 0.12.0, when the public api moved to recipes and workers
+ * ({@link dev.silencebound.maxtech.storage.api.crafting.Worker}); it goes with the pattern providers. Server thread
+ * only, never per tick.
  */
-@ApiStatus.Experimental
 public interface PatternProvider {
     /** The patterns this provider runs; empty when it has none. */
     List<CraftingPattern> patterns();
