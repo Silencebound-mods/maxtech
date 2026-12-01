@@ -40,6 +40,15 @@ dependencies {
     if (withCurios) {
         runtimeOnly(libs.curios)
     }
+    // Polymorph (LGPL-3.0) is optional (compat.polymorph: its recipe selector on the crafting terminal and tablet);
+    // compiled against only, never bundled. It joins the dev client, server and GameTest runs only with
+    // withPolymorph=true; never datagen or the jar.
+    compileOnly(libs.polymorph)
+    val withPolymorph = providers.gradleProperty("withPolymorph").map { it.trim().toBoolean() }.getOrElse(false) &&
+        gradle.startParameter.taskNames.none { it.contains("runData") }
+    if (withPolymorph) {
+        runtimeOnly(libs.polymorph)
+    }
     // Construction Wands Revived (MIT) is optional (compat.constructionwand: wands take from a carried pocket uplink's
     // network); compiled against only, never bundled. From Modrinth's maven by version id (4.2.2 for 1.21.1). It joins
     // the dev client, server and GameTest runs with withConstructionWand=true (the builder_wand_* GameTests); never

@@ -28,6 +28,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.inventory.ResultSlot;
 import net.minecraft.world.inventory.Slot;
@@ -35,7 +36,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.world.item.crafting.RecipeType;
 // PLATFORM-LEAK: every move between the grid and the network runs in a NeoForge transaction (PRD 7.2).
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
@@ -136,6 +136,11 @@ public final class CraftingPanel {
         return container == results;
     }
 
+    /** Works the result out again at the next refresh even if the grid did not change; server only. */
+    public void invalidate() {
+        seenVersion = -1;
+    }
+
     /** Works the result out again if the grid changed since; server only. */
     public void refresh(Player player) {
         if (source != null && player instanceof ServerPlayer serverPlayer && grid.version() != seenVersion) {
@@ -148,9 +153,10 @@ public final class CraftingPanel {
         ServerLevel level = (ServerLevel) player.level();
         CraftingInput input = grid.asCraftInput();
         ItemStack result = ItemStack.EMPTY;
-        RecipeHolder<CraftingRecipe> hint = lastRecipe;
-        Optional<RecipeHolder<CraftingRecipe>> found = level.getServer().getRecipeManager()
-                .getRecipeFor(RecipeType.CRAFTING, input, level, hint);
+        // Only for a menu that shows this grid, so a chooser does not send its recipe list to another screen.
+        AbstractContainerMenu open = player.containerMenu instanceof CraftingGridMenu ? player.containerMenu : null;
+        Optional<RecipeHolder<CraftingRecipe>> found = CraftingRecipeChoice.find(open, player, level, input,
+                lastRecipe);
         if (found.isPresent()) {
             RecipeHolder<CraftingRecipe> holder = found.get();
             lastRecipe = holder;
@@ -379,9 +385,8 @@ public final class CraftingPanel {
 
     private NonNullList<ItemStack> remainders(ServerPlayer player, CraftingInput input) {
         ServerLevel level = (ServerLevel) player.level();
-        RecipeHolder<CraftingRecipe> hint = lastRecipe;
-        Optional<RecipeHolder<CraftingRecipe>> found = level.getServer().getRecipeManager()
-                .getRecipeFor(RecipeType.CRAFTING, input, level, hint);
+        Optional<RecipeHolder<CraftingRecipe>> found = CraftingRecipeChoice.find(null, player, level, input,
+                lastRecipe);
         if (found.isPresent()) {
             // With the crafting player set, as vanilla's result slot does.
             return Platform.get().menus().craftingRemainders(player, found.get().value(), input);

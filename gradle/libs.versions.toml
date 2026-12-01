@@ -31,6 +31,8 @@ architectury = "13.0.6"
 cloth-config = "15.0.130"
 # Jade for 1.21.1 NeoForge; compileOnly, runtime only in dev runs.
 jade = "15.10.6+neoforge"
+# Modrinth version id of Polymorph 1.2.0+1.21.1 (NeoForge)
+polymorph = "9yWvrF5o"
 # GuideME for 1.21.1 (the guides): required by Lib and bundled in its jar. From Maven Central.
 # Its range [21.1,21.2) also lives in lib/neoforge/build.gradle.kts (jarJar) and neoforge.mods.toml.
 guideme = "21.1.22"
@@ -60,6 +62,7 @@ cloth-config-neoforge = { module = "me.shedaniel.cloth:cloth-config-neoforge", v
 kubejs = { module = "maven.modrinth:kubejs", version.ref = "kubejs" }
 rhino = { module = "maven.modrinth:rhino", version.ref = "rhino" }
 curios = { module = "maven.modrinth:curios", version.ref = "curios" }
+polymorph = { module = "maven.modrinth:polymorph", version.ref = "polymorph" }
 jade-neoforge = { module = "maven.modrinth:jade", version.ref = "jade" }
 guideme = { module = "org.appliedenergistics:guideme", version.ref = "guideme" }
 ftb-teams-neoforge = { module = "dev.ftb.mods:ftb-teams-neoforge", version.ref = "ftb-teams" }

@@ -117,6 +117,11 @@ public final class TerminalPrefsFile {
             groupTabs.addProperty(entry.getKey(), entry.getValue());
         }
         root.add("groupTabs", groupTabs);
+        JsonArray history = new JsonArray();
+        for (String search : prefs.history().entries()) {
+            history.add(search);
+        }
+        root.add("searchHistory", history);
         return root;
     }
 
@@ -180,6 +185,15 @@ public final class TerminalPrefsFile {
             }
         }
         prefs.loadGroupTabs(lastTabs);
+        List<String> searches = new ArrayList<>();
+        if (root.get("searchHistory") instanceof JsonArray array) {
+            for (JsonElement element : array) {
+                if (element instanceof JsonPrimitive primitive && primitive.isString()) {
+                    searches.add(primitive.getAsString());
+                }
+            }
+        }
+        prefs.history().load(searches);
     }
 
     /** A saved choice: {@code only} or {@code hiding} with kind ids; null when it is neither. */

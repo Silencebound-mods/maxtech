@@ -33,6 +33,7 @@ public final class TerminalPrefs<K> {
     private final EnumMap<TerminalKind, KindChoice> choices = new EnumMap<>(TerminalKind.class);
     private final EnumMap<TerminalKind, TerminalSize> sizes = new EnumMap<>(TerminalKind.class);
     private final Map<String, String> groupTabs = new java.util.LinkedHashMap<>();
+    private final SearchHistory history = new SearchHistory();
     private boolean railExpanded = true;
     private int version;
     private boolean dirty;
@@ -85,6 +86,18 @@ public final class TerminalPrefs<K> {
     /** The saved searches; read-only. */
     public List<String> tabs() {
         return Collections.unmodifiableList(tabs);
+    }
+
+    /** The recent searches behind the search box's arrow keys; saved with the pins and tabs. */
+    public SearchHistory history() {
+        return history;
+    }
+
+    /** Remembers {@code search} in the history; marks the prefs for saving when the list changed. */
+    public void recordSearch(String search) {
+        if (history.record(search)) {
+            changed(true);
+        }
     }
 
     /** Which kinds the grid of terminal kind {@code kind} lists; {@link KindChoice#ALL} until the player picks. */

@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.tool.tablet;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridFill;
 import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridMenu;
+import dev.silencebound.maxtech.storage.terminal.crafting.CraftingRecipeChoice;
 import dev.silencebound.maxtech.lib.gui.transfer.IngredientSource;
 import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -33,7 +34,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.world.item.crafting.RecipeType;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -229,7 +229,7 @@ public final class CraftingTabletMenu extends AbstractContainerMenu implements C
         if (player instanceof ServerPlayer serverPlayer && player.level() instanceof ServerLevel level) {
             CraftingInput input = craftSlots.asCraftInput();
             ItemStack result = ItemStack.EMPTY;
-            var maybeRecipe = level.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level);
+            var maybeRecipe = CraftingRecipeChoice.find(this, serverPlayer, level, input, null);
             if (maybeRecipe.isPresent()) {
                 RecipeHolder<CraftingRecipe> holder = maybeRecipe.get();
                 if (resultSlots.setRecipeUsed(level, serverPlayer, holder)) {
