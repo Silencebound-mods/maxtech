@@ -14,12 +14,14 @@ built from `storage/common/src/api` and published as `maxtech_storage-api`; it n
 | `StorageNetwork.Status` | Online or paused. | stable |
 | `StorageContents` | Totals by key with interned int ids, generations and immutable snapshots for off-thread readers. | stable |
 | `StorageDevice` | A block entity on the network: role, operations per second, network change callback. | stable |
-| **`storage.api.crafting`** | The pattern format and the provider interface the network sends crafting steps to. | experimental |
+| **`storage.api.crafting`** | The pattern format, the Recipe Book's recipes and the workers the network sends crafting steps to. | experimental |
 | `CraftingPattern` | Kind, inputs, outputs, source recipe; immutable. | experimental |
 | `PatternIngredient` | Exact key, item tag or fluid tag. | experimental |
 | `PatternInput` | Ingredient, amount, target face, returned. | experimental |
 | `PatternOutput` | Key, amount, chance in (0, 1]. | experimental |
-| `PatternProvider` | Runs patterns: lists them, says whether it can take a batch, takes inputs all or nothing. | experimental |
+| `Recipe` | A Recipe Book entry: inputs, outputs, mode, worker type, priority, enabled, source, substitutes, slot overrides. | experimental |
+| `WorkerType` | Which workers run a recipe: the Crafter, or a machine or generator by recipe type, block or group label. | experimental |
+| `Worker` | Runs recipes: matches worker types, reports status, takes inputs all or nothing. Replaced `PatternProvider` in 0.12.0. | experimental |
 
 ## Findings and decisions
 
@@ -35,8 +37,8 @@ The owner decided the findings of the 1.0 inventory on 2026-10-15; Storage 0.5.0
    client and server of different Storage versions never exchange it.
 3. **Crafting api maturity.** Done: `storage.api.crafting` is `@ApiStatus.Experimental` (package and every type) and
    may change in any Storage minor version until a second implementation (a bridge or a pipe) has used it.
-4. **Foreign types.** Open: `StorageContents.Snapshot` exposes fastutil's `Int2LongMap` and `PatternProvider.pushKinds`
-   takes an `Object2LongMap<KindKey<?>>` (the old `push` with `StackKey` is deprecated); recommend keeping them (they avoid boxing on hot paths) and naming the choice
+4. **Foreign types.** Open: `StorageContents.Snapshot` exposes fastutil's `Int2LongMap` and `Worker.push`
+   takes an `Object2LongMap<KindKey<?>>` (until 0.12.0 `PatternProvider.pushKinds` did); recommend keeping them (they avoid boxing on hot paths) and naming the choice
    in the package Javadoc.
 5. **Chance representations differ.** Open: `PatternOutput.chance` is a float in (0, 1]; Lib's `ItemOutput.chance` is
    an int in hundredths of a percent.

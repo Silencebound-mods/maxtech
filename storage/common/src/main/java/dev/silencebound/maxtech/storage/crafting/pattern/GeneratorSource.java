@@ -9,8 +9,7 @@ import java.util.UUID;
  * A provider that makes one output without inputs by switching a machine on (M7C item 11, the generator provider): a
  * cobblestone generator, an infinite water source. Internal, not part of the public api: the planner treats such an
  * output as an infinite source without inputs, and the executor orders amounts from it, per job, instead of pushing
- * pattern inputs. Its {@link dev.silencebound.maxtech.storage.api.crafting.PatternProvider#patterns() patterns} stay
- * empty. Server thread only.
+ * pattern inputs. Its {@link PatternProvider#patterns() patterns} stay empty. Server thread only.
  */
 public interface GeneratorSource {
     /** What it makes, an item or a fluid, or empty while it is not set up. */
