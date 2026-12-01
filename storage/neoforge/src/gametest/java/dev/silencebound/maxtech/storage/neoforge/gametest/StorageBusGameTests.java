@@ -90,6 +90,7 @@ public final class StorageBusGameTests {
         register("storage_bus_no_dupe_with_hopper", StorageBusGameTests::noDupeWithHopper);
         register("storage_bus_priority_against_drive", StorageBusGameTests::priorityAgainstDrive);
         register("storage_bus_filter", StorageBusGameTests::filter);
+        register("storage_bus_split_priorities", StorageBusGameTests::splitPriorities);
         register("storage_bus_read_only_and_write_only", StorageBusGameTests::readOnlyAndWriteOnly);
         register("storage_bus_refuses_own_interface", StorageBusGameTests::refusesOwnInterface);
         register("storage_bus_refuses_loop_between_networks", StorageBusGameTests::refusesLoopBetweenNetworks);
@@ -200,7 +201,7 @@ public final class StorageBusGameTests {
 
     /**
      * With priority 10 the bus takes a new kind before the drive (priority 0); at -10 the drive takes the next new
-     * kind. A kind the chest already holds goes there whatever the priority, as for every provider.
+     * kind. A kind the chest already holds goes there first only at equal priority, as for every provider.
      */
     private static void priorityAgainstDrive(GameTestHelper helper) {
         TestStorage.TestDevice drive = network(helper);
@@ -221,6 +222,45 @@ public final class StorageBusGameTests {
                     helper.assertValueEqual(count(chest, Items.DIRT), 0, "dirt in the chest");
                     helper.assertValueEqual(again.contents().amount(COBBLE), 16L, "cobblestone still indexed");
                 }).thenSucceed();
+    }
+
+    /**
+     * A buffer chest behind the bus at insert 10, extract -10, both it and the drive (0) holding cobblestone: stores go
+     * to the chest, takes come from the drive; swapped, the other way round.
+     */
+    private static void splitPriorities(GameTestHelper helper) {
+        TestStorage.TestDevice drive = network(helper);
+        ChestBlockEntity chest = chest(helper, new ItemStack(Items.COBBLESTONE, 20));
+        PortBlockEntity port = bus(helper);
+        port.setPriorities(10, -10, false);
+        drive.provider.setDirect(COBBLE, 20);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(
+                        NetworkGameTests.state(helper, CONTROLLER).contents().amount(COBBLE), 40L, "indexed both"))
+                .thenExecute(() -> {
+                    NetworkState network = NetworkGameTests.state(helper, CONTROLLER);
+                    helper.assertValueEqual(NetworkGameTests.insert(network, COBBLE, 5), 5L, "cobblestone stored");
+                    helper.assertValueEqual(count(chest, Items.COBBLESTONE), 25, "the chest (insert 10)");
+                    helper.assertValueEqual(take(network, COBBLE, 7), 7L, "cobblestone taken");
+                    helper.assertValueEqual(drive.provider.amount(COBBLE), 13L, "the drive (extract 0)");
+                    port.setPriorities(-10, 10, false);
+                }).thenWaitUntil(() -> helper.assertValueEqual(port.worker().busStatus(), BusStatus.MOUNTED, "mounted"))
+                .thenExecute(() -> {
+                    NetworkState network = NetworkGameTests.state(helper, CONTROLLER);
+                    helper.assertValueEqual(NetworkGameTests.insert(network, COBBLE, 5), 5L, "stored again");
+                    helper.assertValueEqual(drive.provider.amount(COBBLE), 18L, "the drive (insert 0) after the swap");
+                    helper.assertValueEqual(take(network, COBBLE, 7), 7L, "taken again");
+                    helper.assertValueEqual(count(chest, Items.COBBLESTONE), 18,
+                            "the chest (extract 10) after the swap");
+                }).thenSucceed();
+    }
+
+    private static long take(NetworkState network, KindKey<?> key, long amount) {
+        try (Transaction transaction = Transaction.openRoot()) {
+            long moved = network.extract(key, amount, transaction);
+            transaction.commit();
+            return moved;
+        }
     }
 
     /**

@@ -142,7 +142,7 @@ public final class NetworkSnapshotGameTests {
         layout.port().setLabel(DeviceLabel.of("smelt", DyeColor.ORANGE));
         layout.part().setMode(PortMode.EXPORT);
         layout.part().setLabel(DeviceLabel.of("feed", null));
-        layout.drive().setPriority(7);
+        layout.drive().setPriorities(7, -3, false);
         layout.drive().setLabel(DeviceLabel.of("bank", null));
         layout.logic().worker().setGraph(0, "Full", LogicControllerGameTests.crossesNotify(COBBLE, 10, "full"));
         layout.core().setCraftLimits(new CraftLimits(64, 1));
@@ -155,7 +155,7 @@ public final class NetworkSnapshotGameTests {
         layout.port().setLabel(DeviceLabel.NONE);
         layout.part().setMode(PortMode.IMPORT);
         layout.part().setLabel(DeviceLabel.of("griefed", DyeColor.RED));
-        layout.drive().setPriority(0);
+        layout.drive().setPriorities(0, 0, true);
         layout.drive().setLabel(DeviceLabel.NONE);
         layout.logic().worker().removeGraph(0);
         layout.core().setCraftLimits(CraftLimits.DEFAULT);
@@ -237,6 +237,8 @@ public final class NetworkSnapshotGameTests {
             helper.assertValueEqual(layout.part().mode(), PortMode.EXPORT, "part mode back");
             helper.assertValueEqual(layout.part().label(), DeviceLabel.of("feed", null), "part label back");
             helper.assertValueEqual(layout.drive().priority(), 7, "drive priority back");
+            helper.assertValueEqual(layout.drive().priorities().extract(), -3, "drive extract priority back");
+            helper.assertFalse(layout.drive().priorities().linked(), "drive split back");
             helper.assertValueEqual(layout.drive().label(), DeviceLabel.of("bank", null), "drive label back");
             helper.assertValueEqual(layout.logic().worker().size(), 1, "logic rule back");
             helper.assertValueEqual(layout.logic().worker().name(0), "Full", "logic rule name back");

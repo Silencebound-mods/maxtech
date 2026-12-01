@@ -55,11 +55,6 @@ final class StorageIndex implements StorageContents {
     private final Int2ObjectOpenHashMap<ObjectArrayList<Entry>> holders = new Int2ObjectOpenHashMap<>();
     /** Every provider in the index, highest insert priority first. */
     private final ObjectArrayList<Entry> providers = new ObjectArrayList<>();
-    /**
-     * Providers whose insert and extract priority differ; while there are none, a key's holders are in insert order
-     * too.
-     */
-    private int split;
     private @Nullable Snapshot snapshot;
     private final IntPredicate itemIds = this::isItem;
     private volatile @Nullable Snapshot published;
@@ -135,9 +130,6 @@ final class StorageIndex implements StorageContents {
             at++;
         }
         providers.add(at, entry);
-        if (entry.insertPriority != entry.extractPriority) {
-            split++;
-        }
         provider.forEachStored((key, amount) -> apply(entry, key, amount));
         provider.setListener(entry);
         return entry;
@@ -151,9 +143,6 @@ final class StorageIndex implements StorageContents {
         if (!providers.remove(entry)) {
             return;
         }
-        if (entry.insertPriority != entry.extractPriority) {
-            split--;
-        }
         entry.provider.setListener(null);
         int[] ids = entry.held.keySet().toIntArray();
         for (int id : ids) {
@@ -162,11 +151,6 @@ final class StorageIndex implements StorageContents {
                 apply(entry, key, -entry.held.get(id));
             }
         }
-    }
-
-    /** Whether some provider's insert and extract priority differ, so holders are not in insert order. */
-    boolean splitPriorities() {
-        return split > 0;
     }
 
     /** Every indexed provider, highest insert priority first; read-only. */

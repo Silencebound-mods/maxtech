@@ -29,7 +29,7 @@ Empty drive
 
 Use the drive with a cell to mount it (eight slots), empty-handed to open it. A higher **priority** fills first.
 Unlink it in the priority tab to set an **insert** and an **extract** priority: fill one store first but empty
-another first, such as a buffer chest behind a storage bus. Inserts of a kind already stored still go where it is.
+another first, such as a buffer chest behind a storage bus. At equal priority, inserts of a kind already stored go where it is.
 
 <RecipeFor id="maxtech_storage:storage_drive" />
 

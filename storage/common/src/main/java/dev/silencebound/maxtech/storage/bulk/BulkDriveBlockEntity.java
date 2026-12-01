@@ -54,8 +54,8 @@ import org.slf4j.Logger;
 /**
  * The bulk drive (M6f area B): one block that is one {@link StorageProvider} of its network, holding a single item kind
  * with no byte cap ({@link BulkStore}). Its contents live here, as one key and one count, so its save and its item stay
- * the same size whatever it holds. Inserts reach it at its priority like a drive's cells; once it holds a kind, inserts
- * of that kind come to it first (the network asks holders before the priority list).
+ * the same size whatever it holds. Inserts reach it at its insert priority like a drive's cells; once it holds a kind,
+ * inserts of that kind come to it before others of the same priority.
  *
  * <p>
  * Players with full access put the held stack in by using the block, and take a stack out by sneak-using it with an

@@ -372,10 +372,12 @@ public final class BulkDriveGameTests {
         BulkDriveBlockEntity source = drive(helper, first);
         BulkDriveBlockEntity target = drive(helper, NetworkGameTests.at(4));
         insert(COBBLE, 50, source.store());
-        source.setPriority(9);
+        source.setPriorities(9, -1, false);
         Blueprint blueprint = Blueprints.copy(source);
         helper.assertTrue(Blueprints.paste(target, blueprint), "the card refused a bulk drive");
         helper.assertValueEqual(target.priority(), 9, "pasted priority");
+        helper.assertValueEqual(target.priorities().extract(), -1, "pasted extract priority");
+        helper.assertFalse(target.priorities().linked(), "pasted split");
         helper.assertValueEqual(target.store().count(), 0L, "items pasted onto the target");
         helper.assertTrue(target.store().key() == null, "the lock was pasted onto the target");
         helper.assertValueEqual(source.store().count(), 50L, "items left in the source");

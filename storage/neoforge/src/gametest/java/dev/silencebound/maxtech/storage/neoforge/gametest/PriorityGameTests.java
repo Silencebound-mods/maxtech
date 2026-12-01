@@ -1,5 +1,13 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import net.minecraft.core.component.DataComponentMap;
+
+import dev.silencebound.maxtech.storage.storageblock.StorageBlockData;
+
+import dev.silencebound.maxtech.storage.registry.ModDataComponents;
+
+import dev.silencebound.maxtech.storage.cell.CellData;
+
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -49,7 +57,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class PriorityGameTests {
     private static final String[] NAMES = {"priority_old_saves_linked", "priority_split_saved", "priority_buffer_order",
-            "priority_linked_edit"};
+            "priority_old_items_linked", "priority_linked_edit", "priority_insert_before_holders",
+            "priority_three_levels"};
     private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     private static final long POWER = 100_000;
 
@@ -59,7 +68,10 @@ public final class PriorityGameTests {
         register(NAMES[0], PriorityGameTests::oldSavesLinked);
         register(NAMES[1], PriorityGameTests::splitSaved);
         register(NAMES[2], PriorityGameTests::bufferOrder);
-        register(NAMES[3], PriorityGameTests::linkedEdit);
+        register(NAMES[3], PriorityGameTests::oldItemsLinked);
+        register(NAMES[4], PriorityGameTests::linkedEdit);
+        register(NAMES[5], PriorityGameTests::insertBeforeHolders);
+        register(NAMES[6], PriorityGameTests::threeLevels);
     }
 
     private PriorityGameTests() {
@@ -155,19 +167,115 @@ public final class PriorityGameTests {
             assertPriorities(helper, ((StoragePrioritized) to).priorities(), 6, -2, false,
                     "placed from a " + from.getClass().getSimpleName() + " item");
         }
-        BulkDriveBlockEntity bulk = (BulkDriveBlockEntity) devices.get(1);
-        ItemStack old = new ItemStack(BulkContent.BULK_DRIVE.get());
-        old.set(BulkContent.PRIORITY.get(), 9);
-        bulk.applyComponents(old.getComponents(), DataComponentPatch.EMPTY);
-        assertPriorities(helper, bulk.priorities(), 9, 9, true, "placed from an old bulk drive item");
         helper.succeed();
     }
 
-    private static void fill(BulkDriveBlockEntity drive, long amount) {
-        try (Transaction transaction = Transaction.openRoot()) {
-            drive.store().insert(COBBLE, amount, transaction);
-            transaction.commit();
+    /**
+     * On a device that is split now, a save from before the split (one {@code priority}) and an item from before it
+     * (the priority component alone, or block entity data with one {@code priority}) load linked, for every device.
+     */
+    private static void oldItemsLinked(GameTestHelper helper) {
+        HolderLookup.Provider registries = helper.getLevel().registryAccess();
+        List<StoragePrioritized> devices = devices(helper);
+        for (StoragePrioritized device : devices) {
+            String name = device.getClass().getSimpleName();
+            BlockEntity entity = (BlockEntity) device;
+            device.setPriorities(6, -2, false);
+            CompoundTag tag = entity.saveWithoutMetadata(registries);
+            tag.putInt("priority", 4);
+            tag.remove(StoragePriority.EXTRACT);
+            entity.loadWithComponents(tag, registries);
+            assertPriorities(helper, device.priorities(), 4, 4, true, "of a split " + name + " loading an old save");
         }
+        DataComponentMap.Builder bulk = DataComponentMap.builder();
+        bulk.set(BulkContent.PRIORITY.get(), 9);
+        DataComponentMap.Builder block = DataComponentMap.builder();
+        block.set(StorageBlockContent.DATA.get(), new StorageBlockData(CellData.NO_ID, 9, 0, 0, 0, 0));
+        DataComponentMap.Builder port = DataComponentMap.builder();
+        port.set(ModDataComponents.PORT_PRIORITY.get(), 9);
+        List<DataComponentMap> items = List.of(bulk.build(), block.build(), port.build());
+        int[] carriers = {1, 2, 4};
+        for (int i = 0; i < carriers.length; i++) {
+            StoragePrioritized device = devices.get(carriers[i]);
+            device.setPriorities(6, -2, false);
+            ((BlockEntity) device).applyComponents(items.get(i), DataComponentPatch.EMPTY);
+            assertPriorities(helper, device.priorities(), 9, 9, true,
+                    "of a split " + device.getClass().getSimpleName() + " placed from an old item");
+        }
+        helper.succeed();
+    }
+
+    private static long fill(BulkDriveBlockEntity drive, long amount) {
+        try (Transaction transaction = Transaction.openRoot()) {
+            long moved = drive.store().insert(COBBLE, amount, transaction);
+            transaction.commit();
+            return moved;
+        }
+    }
+
+    /**
+     * Insert order (owner decision 2026-12-01, as in RS2): an empty buffer at insert priority 10 gets cobblestone
+     * before a drive at 0 that already holds it; at equal priority the holder gets it before an empty drive that comes
+     * first in the index.
+     */
+    private static void insertBeforeHolders(GameTestHelper helper) {
+        BlockPos controller = NetworkGameTests.controller(helper, 1);
+        BulkDriveBlockEntity empty = BulkDriveGameTests.drive(helper, NetworkGameTests.at(2));
+        BulkDriveBlockEntity holder = BulkDriveGameTests.drive(helper, NetworkGameTests.at(3));
+        BulkDriveBlockEntity buffer = BulkDriveGameTests.drive(helper, NetworkGameTests.at(4));
+        helper.startSequence().thenWaitUntil(() -> {
+            helper.assertTrue(empty.network() != null && holder.network() != null && buffer.network() != null,
+                    "not in a network");
+        }).thenExecute(() -> {
+            NetworkGameTests.power(helper, controller, POWER);
+            // Re-indexed last, so the empty drive at the same priority comes first in the index.
+            holder.setPriority(1);
+            holder.setPriority(0);
+            fill(holder, 20);
+            buffer.setPriority(10);
+            NetworkState network = NetworkGameTests.state(helper, controller);
+            helper.assertValueEqual(NetworkGameTests.insert(network, COBBLE, 5), 5L, "cobblestone stored");
+            helper.assertValueEqual(buffer.store().count(), 5L, "the empty buffer (insert 10)");
+            helper.assertValueEqual(holder.store().count(), 20L, "the holder (insert 0)");
+            buffer.setPriority(-5);
+            helper.assertValueEqual(NetworkGameTests.insert(network, COBBLE, 5), 5L, "cobblestone stored again");
+            helper.assertValueEqual(holder.store().count(), 25L, "the holder at equal priority");
+            helper.assertValueEqual(empty.store().count(), 0L, "the empty drive at equal priority");
+            helper.assertValueEqual(buffer.store().count(), 5L, "the buffer now below");
+        }).thenSucceed();
+    }
+
+    /**
+     * Three levels, Integer.MAX_VALUE, 0 and Integer.MIN_VALUE, all holding cobblestone: with the top drive full the
+     * insert goes on to 0, never MIN_VALUE; extracts with the extract priorities reversed take from MIN_VALUE's drive
+     * (extract MAX_VALUE) first.
+     */
+    private static void threeLevels(GameTestHelper helper) {
+        BlockPos controller = NetworkGameTests.controller(helper, 1);
+        BulkDriveBlockEntity low = BulkDriveGameTests.drive(helper, NetworkGameTests.at(2));
+        BulkDriveBlockEntity mid = BulkDriveGameTests.drive(helper, NetworkGameTests.at(3));
+        BulkDriveBlockEntity top = BulkDriveGameTests.drive(helper, NetworkGameTests.at(4));
+        helper.startSequence().thenWaitUntil(() -> {
+            helper.assertTrue(low.network() != null && mid.network() != null && top.network() != null,
+                    "not in a network");
+        }).thenExecute(() -> {
+            NetworkGameTests.power(helper, controller, POWER);
+            low.setPriorities(Integer.MIN_VALUE, Integer.MAX_VALUE, false);
+            mid.setPriorities(0, 0, true);
+            top.setPriorities(Integer.MAX_VALUE, Integer.MIN_VALUE, false);
+            fill(low, 10);
+            fill(mid, 10);
+            long full = fill(top, Long.MAX_VALUE);
+            NetworkState network = NetworkGameTests.state(helper, controller);
+            helper.assertValueEqual(NetworkGameTests.insert(network, COBBLE, 5), 5L, "cobblestone stored");
+            helper.assertValueEqual(top.store().count(), full, "the full top drive");
+            helper.assertValueEqual(mid.store().count(), 15L, "the drive at 0");
+            helper.assertValueEqual(low.store().count(), 10L, "the drive at MIN_VALUE");
+            helper.assertValueEqual(extract(network, 12), 12L, "cobblestone taken");
+            helper.assertValueEqual(low.store().count(), 0L, "the drive at extract MAX_VALUE, emptied first");
+            helper.assertValueEqual(mid.store().count(), 13L, "the drive at extract 0 next");
+            helper.assertValueEqual(top.store().count(), full, "the drive at extract MIN_VALUE last");
+        }).thenSucceed();
     }
 
     private static long extract(NetworkState network, long amount) {

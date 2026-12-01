@@ -167,8 +167,8 @@ public enum ShowcaseStation {
             case CHESTS -> "A network chest, which puts what is dropped into it in the network, and a storage chest,"
                     + " which keeps its own items, with a drive and a terminal.";
             case PRIORITY -> "An import port fed by a hopper and a chest, a drive at priority 2147483647, a bulk drive"
-                    + " at 0 and a drive at -100: new items go to the highest priority with room, and a kind already"
-                    + " stored goes where it is first.";
+                    + " at 0 and a drive at -100: new items go to the highest priority with room, and at equal priority"
+                    + " a kind already stored goes where it is first.";
             case PORTS -> "A block port and a port part importing from chests, and an interface stocking cobblestone,"
                     + " with a drive.";
             case P2P -> "An item P2P pair: a hopper under a chest feeds the input, the output fills the chest in front"
