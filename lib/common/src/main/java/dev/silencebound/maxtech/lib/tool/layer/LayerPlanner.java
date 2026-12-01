@@ -15,6 +15,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -160,12 +161,21 @@ public final class LayerPlanner {
     }
 
     /**
-     * Whether the layer may take out {@code state}: no block entity, not unbreakable, no fluid in it, and its item
-     * places it again, so what was dug can be put back.
+     * Whether the layer may take out {@code state}: no block entity, not unbreakable, no fluid in it, its item places
+     * it (a real block, not fire or a portal), and not one part of a block of several (a door or tall plant half, a
+     * bed, an extended piston or its head), whose other part would vanish with it.
      */
-    static boolean diggable(Level level, BlockPos pos, BlockState state) {
+    public static boolean diggable(Level level, BlockPos pos, BlockState state) {
         return !state.hasBlockEntity() && state.getDestroySpeed(level, pos) >= 0 && state.getFluidState().isEmpty()
-                && state.getBlock().asItem() instanceof BlockItem item && item.getBlock().equals(state.getBlock());
+                && state.getBlock().asItem() instanceof BlockItem item && item.getBlock().equals(state.getBlock())
+                && !multiPart(state);
+    }
+
+    private static boolean multiPart(BlockState state) {
+        return state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)
+                || state.hasProperty(BlockStateProperties.BED_PART)
+                || state.hasProperty(BlockStateProperties.PISTON_TYPE)
+                || (state.hasProperty(BlockStateProperties.EXTENDED) && state.getValue(BlockStateProperties.EXTENDED));
     }
 
     private static @Nullable List<BlockPos> surfacePath(Level level, BlockPos from, BlockPos to,

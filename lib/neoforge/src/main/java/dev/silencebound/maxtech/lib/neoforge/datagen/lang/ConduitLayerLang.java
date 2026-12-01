@@ -64,7 +64,7 @@ final class ConduitLayerLang {
                 "Along floors and walls rather than through open air");
         choice(lang, LayerSettings.Route.SURFACE, "Surface", "Through free space only");
         choice(lang, LayerSettings.Route.DEEP, "Deep",
-                "Down at the start, along at the set depth, up at the end; dug blocks are kept");
+                "Down at the start, along at the set depth, up at the end; dug blocks drop as mined");
         choice(lang, LayerSettings.Route.COVERED, "Covered",
                 "In the top block of the ground, which stays on the cable as a facade");
         for (LayerSettings.Depth depth : LayerSettings.Depth.values()) {

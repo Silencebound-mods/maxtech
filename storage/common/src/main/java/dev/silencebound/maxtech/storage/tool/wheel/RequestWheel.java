@@ -87,6 +87,36 @@ public final class RequestWheel {
     public record Result(Outcome outcome, long moved) {
     }
 
+    /** What {@link #pinNext} did. */
+    public enum AddOutcome {
+        /** The player carries no pocket uplink, or is a spectator. */
+        NO_UPLINK,
+        /** The uplink is not bound to a network. */
+        NO_NETWORK,
+        /** The item is pinned already. */
+        ALREADY,
+        /** Every slot holds a pin. */
+        FULL,
+        /** The item is pinned now. */
+        ADDED
+    }
+
+    /** The outcome of {@link #pinNext} and the slot the item is pinned in (-1 when it is not). */
+    public record Added(AddOutcome outcome, int slot) {
+    }
+
+    /** Client to server: pin {@code key} in the wheel's first free slot (the terminal's entry menu). */
+    public record AddPin(ItemKey key) implements CustomPacketPayload {
+        public static final Type<AddPin> TYPE = new Type<>(MaxtechStorage.id("add_request_wheel_pin"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, AddPin> STREAM_CODEC = StreamCodec
+                .composite(ItemKey.STREAM_CODEC, AddPin::key, AddPin::new);
+
+        @Override
+        public Type<AddPin> type() {
+            return TYPE;
+        }
+    }
+
     /** Client to server: the wheel key was pressed. */
     public record Open() implements CustomPacketPayload {
         public static final Type<Open> TYPE = new Type<>(MaxtechStorage.id("open_request_wheel"));
@@ -159,6 +189,12 @@ public final class RequestWheel {
                         send(server);
                     }
                 });
+        Platform.get().network().registerToServer(MaxtechStorage.MOD_ID, AddPin.TYPE, AddPin.STREAM_CODEC,
+                (payload, player) -> {
+                    if (player instanceof ServerPlayer server) {
+                        tell(server, pinNext(server, payload.key()));
+                    }
+                });
         Platform.get().network().registerToClient(MaxtechStorage.MOD_ID, State.TYPE, State.STREAM_CODEC,
                 (payload, player) -> WheelScreen.show(payload.slots()));
     }
@@ -194,6 +230,38 @@ public final class RequestWheel {
         }
         data.setPins(player.getUUID(), link, pins);
         return true;
+    }
+
+    /**
+     * Pins {@code key} in the first free slot of {@code player}'s wheel, unless it is pinned already or every slot is
+     * taken. Takes nothing from the network.
+     */
+    public static Added pinNext(ServerPlayer player, ItemKey key) {
+        ItemStack uplink = uplink(player);
+        if (uplink.isEmpty()) {
+            return new Added(AddOutcome.NO_UPLINK, -1);
+        }
+        GlobalPos link = link(uplink);
+        if (link == null) {
+            return new Added(AddOutcome.NO_NETWORK, -1);
+        }
+        WheelData data = WheelData.get(player.server);
+        WheelPins pins = data.pins(player.getUUID(), link);
+        int free = -1;
+        for (int slot = 0; slot < WheelPins.SLOTS; slot++) {
+            ItemKey pinned = pins.get(slot);
+            if (pinned == null) {
+                free = free < 0 ? slot : free;
+            } else if (pinned.equals(key)) {
+                return new Added(AddOutcome.ALREADY, slot);
+            }
+        }
+        if (free < 0) {
+            return new Added(AddOutcome.FULL, -1);
+        }
+        pins.set(free, key);
+        data.setPins(player.getUUID(), link, pins);
+        return new Added(AddOutcome.ADDED, free);
     }
 
     /** Opens the wheel on the client with the player's pins, or says why it cannot. */
@@ -271,6 +339,20 @@ public final class RequestWheel {
             }
         }
         return room;
+    }
+
+    private static void tell(ServerPlayer player, Added added) {
+        Component message = switch (added.outcome()) {
+            case NO_UPLINK -> Component.translatable(WheelContent.NONE_KEY);
+            case NO_NETWORK -> Component.translatable(WheelContent.UNBOUND_KEY);
+            case ALREADY -> Component.translatable(WheelContent.ALREADY_KEY, added.slot() + 1);
+            case FULL -> Component.translatable(WheelContent.FULL_KEY);
+            case ADDED -> Component.translatable(WheelContent.ADDED_KEY, added.slot() + 1);
+        };
+        // A GameTest player has no connection to send the message to.
+        if (player.connection != null) {
+            player.displayClientMessage(message, true);
+        }
     }
 
     private static void tell(ServerPlayer player, Result result) {

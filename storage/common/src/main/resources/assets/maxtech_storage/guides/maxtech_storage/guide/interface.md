@@ -14,7 +14,7 @@ A <ItemLink id="maxtech_storage:storage_interface" /> lets hoppers, pipes and ma
 inventory and tank. The <ItemLink id="maxtech_storage:storage_interface_part" /> does the same for one cable face
 ([parts](parts.md)).
 
-<GameScene zoom="3" interactive>
+<GameScene zoom="3" interactive={true}>
 <ImportStructure src="interface.nbt" />
 <DiamondAnnotation pos="0.5 0.5 0" color="#ff00e5ff">
 Hopper: chest into the network

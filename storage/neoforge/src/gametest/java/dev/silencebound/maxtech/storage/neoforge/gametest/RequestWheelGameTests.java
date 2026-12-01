@@ -24,6 +24,7 @@ import dev.silencebound.maxtech.storage.tool.wheel.WheelData;
 import dev.silencebound.maxtech.storage.tool.wheel.WheelPins;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
@@ -66,6 +67,7 @@ public final class RequestWheelGameTests {
         register("wheel_pull_moves_only_what_network_has", RequestWheelGameTests::pullMovesWhatThereIs);
         register("wheel_pull_modes_and_room", RequestWheelGameTests::pullModesAndRoom);
         register("wheel_pull_refused_without_access", RequestWheelGameTests::pullRefusedWithoutAccess);
+        register("wheel_pin_next_free_slot", RequestWheelGameTests::pinNextFreeSlot);
     }
 
     private RequestWheelGameTests() {
@@ -256,6 +258,34 @@ public final class RequestWheelGameTests {
 
     private static int count(ServerPlayer player, net.minecraft.world.item.Item item) {
         return player.getInventory().countItem(item);
+    }
+
+    /**
+     * The terminal's "Add to request wheel": an item goes into the first free slot (slot 0 is taken, so 1, then the gap
+     * at 2), an item already pinned is not pinned twice, a full wheel takes nothing, and an unbound uplink is refused.
+     */
+    private static void pinNextFreeSlot(GameTestHelper helper) {
+        ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "wheel_adder");
+        player.getInventory().setItem(0, new ItemStack(UplinkContent.POCKET_UPLINK.get()));
+        helper.assertValueEqual(RequestWheel.pinNext(player, ItemKey.of(Items.DIRT)).outcome(),
+                RequestWheel.AddOutcome.NO_NETWORK, "unbound uplink");
+        carryBound(helper, player);
+        RequestWheel.pin(player, 0, ItemKey.of(Items.COBBLESTONE));
+        RequestWheel.pin(player, 3, ItemKey.of(Items.STONE));
+        helper.assertValueEqual(RequestWheel.pinNext(player, ItemKey.of(Items.DIRT)),
+                new RequestWheel.Added(RequestWheel.AddOutcome.ADDED, 1), "first free slot");
+        helper.assertValueEqual(RequestWheel.pinNext(player, ItemKey.of(Items.STONE)),
+                new RequestWheel.Added(RequestWheel.AddOutcome.ALREADY, 3), "pinned already");
+        helper.assertValueEqual(RequestWheel.pinNext(player, ItemKey.of(Items.DIAMOND)),
+                new RequestWheel.Added(RequestWheel.AddOutcome.ADDED, 2), "next gap");
+        WheelPins pins = Objects.requireNonNull(RequestWheel.pins(player), "pins");
+        helper.assertValueEqual(pins.get(1), ItemKey.of(Items.DIRT), "saved pin");
+        for (int slot = 4; slot < WheelPins.SLOTS; slot++) {
+            RequestWheel.pin(player, slot, ItemKey.of(Items.GOLD_INGOT));
+        }
+        helper.assertValueEqual(RequestWheel.pinNext(player, ItemKey.of(Items.EMERALD)).outcome(),
+                RequestWheel.AddOutcome.FULL, "full wheel");
+        helper.succeed();
     }
 
     /** A bound uplink in the player's slot 0. */

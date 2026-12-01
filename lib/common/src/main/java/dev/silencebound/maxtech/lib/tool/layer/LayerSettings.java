@@ -101,7 +101,7 @@ public record LayerSettings(Action action, PathMode path, Route route, Depth dep
     public enum Route implements MenuChoice, StringRepresentable {
         /** Through free space only. */
         SURFACE("surface"),
-        /** Down at the start, along at {@link Depth} below the lower end, up at the end; dug blocks are kept. */
+        /** Down at the start, along at {@link Depth} below the lower end, up at the end; dug blocks drop as mined. */
         DEEP("deep"),
         /** In the top block of the ground, which stays on the conduit as its facade. */
         COVERED("covered");

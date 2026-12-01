@@ -12,7 +12,7 @@ item_ids:
 The <ItemLink id="maxtech_storage:io_port" /> empties cells into the network or fills them from it in bulk. It takes a
 channel like any device.
 
-<GameScene zoom="3" interactive>
+<GameScene zoom="3" interactive={true}>
 <ImportStructure src="io_port.nbt" />
 <DiamondAnnotation pos="1.5 0.5 0" color="#ff00e5ff">
 IO port

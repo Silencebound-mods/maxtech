@@ -32,7 +32,7 @@ power or is not connected. A red or amber dot on one says something needs you, s
 job; hover it for why. **Searches** lists the searches you saved (**+ Save search** keeps the one in the box; right-click
 one to remove it). The button at the bottom folds the rail to icons and back; a folded rail opens the lists as popups.
 
-<GameScene zoom="3" interactive>
+<GameScene zoom="3" interactive={true}>
 <ImportStructure src="terminals.nbt" />
 <DiamondAnnotation pos="1.5 0.5 0" color="#ff00e5ff">
 Terminal

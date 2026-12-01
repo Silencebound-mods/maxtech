@@ -17,7 +17,7 @@ item_ids:
 Items and fluids live in cells. A cell mounted in a <ItemLink id="maxtech_storage:storage_drive" /> offers its space to
 the network.
 
-<GameScene zoom="3" interactive>
+<GameScene zoom="3" interactive={true}>
 <ImportStructure src="drives.nbt" />
 <DiamondAnnotation pos="1.5 0.5 0" color="#ff00e5ff">
 A light for each mounted cell
