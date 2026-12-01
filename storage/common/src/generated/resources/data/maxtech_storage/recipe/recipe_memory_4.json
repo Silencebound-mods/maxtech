@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "M": {
+      "tag": "maxtech_storage:recipe_memory_3"
+    },
+    "P": {
+      "tag": "maxtech_storage:elite_memory_processor"
+    },
+    "S": {
+      "tag": "maxtech_storage:superconductor_wire"
+    }
+  },
+  "pattern": [
+    "MPM",
+    "MSM"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:recipe_memory_4"
+  }
+}

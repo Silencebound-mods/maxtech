@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.provider;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
-import dev.silencebound.maxtech.storage.api.crafting.PatternProvider;
+import dev.silencebound.maxtech.storage.crafting.pattern.PatternProvider;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.crafting.job.PatternDispatch;
 import dev.silencebound.maxtech.storage.crafting.pattern.NetworkPatterns;

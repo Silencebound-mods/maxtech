@@ -21,7 +21,7 @@ A crafting CPU runs [crafting jobs](crafting_requests.md). Put a <ItemLink id="m
 on the network and touch it with part blocks, in any shape. Each core runs one job at a time; two cores sharing parts
 conflict and neither runs.
 
-<GameScene zoom="3" interactive>
+<GameScene zoom="3" interactive={true}>
 <ImportStructure src="crafting_cpu.nbt" />
 <DiamondAnnotation pos="2.5 1 1.5" color="#ff00e5ff">
 Core, on the cable

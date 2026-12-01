@@ -128,6 +128,22 @@ public final class ResearchState {
         return bits;
     }
 
+    /** Clears the bit of an entry whose completion was taken back. */
+    void revokedBit(ResearchTree index, int bit) {
+        bits(index).clear(bit);
+    }
+
+    /** Forgets all progress; the bits are rebuilt on the next read. */
+    void clear() {
+        completed.clear();
+        counters.clear();
+        points = 0;
+        tokenProgress = 0;
+        tokens = 0;
+        seen.clear();
+        bitsFor = null;
+    }
+
     /** Sets the bit of a newly completed entry. */
     void completedBit(ResearchTree index, int bit) {
         bits(index).set(bit);

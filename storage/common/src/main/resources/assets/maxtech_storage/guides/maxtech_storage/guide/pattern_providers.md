@@ -16,7 +16,7 @@ item_ids:
 A <ItemLink id="maxtech_storage:pattern_provider" /> holds [patterns](patterns.md) and runs them on the block it faces
 (as a cable part, the block beyond the face). Its patterns become craftable on the network.
 
-<GameScene zoom="3" interactive>
+<GameScene zoom="3" interactive={true}>
 <ImportStructure src="providers.nbt" />
 <DiamondAnnotation pos="1.5 1 1.5" color="#ff00e5ff">
 Provider on a crafting assembler

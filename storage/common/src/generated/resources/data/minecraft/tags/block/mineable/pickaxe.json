@@ -109,6 +109,8 @@
     "maxtech_storage:crafting_cpu_co_processor_basic",
     "maxtech_storage:crafting_cpu_co_processor_advanced",
     "maxtech_storage:crafting_cpu_co_processor_elite",
+    "maxtech_storage:recipe_library_core",
+    "maxtech_storage:recipe_library_shelf",
     "maxtech_storage:logic_controller",
     "maxtech_storage:sensor",
     "maxtech_storage:smart_label",

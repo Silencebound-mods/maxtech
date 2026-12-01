@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_library_core": {
+      "conditions": {
+        "items": [
+          {
+            "items": "maxtech_storage:recipe_library_core"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "maxtech_storage:recipe_library_shelf"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_library_core"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "maxtech_storage:recipe_library_shelf"
+    ]
+  }
+}

@@ -7,6 +7,8 @@ import dev.silencebound.maxtech.lib.info.InfoLookups;
 import dev.silencebound.maxtech.lib.neoforge.platform.NeoForgeBlockLookup;
 import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.crafting.library.LibraryContent;
+import dev.silencebound.maxtech.storage.crafting.library.LibraryShelfBlockEntity;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlock;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import java.util.ArrayList;
@@ -57,5 +59,10 @@ final class StorageCapabilities {
                 .capability();
         event.registerBlock(info, (level, pos, state, blockEntity,
                 side) -> blockEntity instanceof StorageDeviceBlockEntity device ? device : null, blocks);
+        // Library shelves are no devices but tell what memory they hold.
+        event.registerBlock(info,
+                (level, pos, state, blockEntity,
+                        side) -> blockEntity instanceof LibraryShelfBlockEntity shelf ? shelf : null,
+                LibraryContent.SHELF.get());
     }
 }

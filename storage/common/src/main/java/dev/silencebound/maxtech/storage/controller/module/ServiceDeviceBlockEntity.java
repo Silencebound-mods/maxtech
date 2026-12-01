@@ -97,8 +97,8 @@ public class ServiceDeviceBlockEntity extends StorageDeviceBlockEntity implement
                             InfoFormat.number(rules.players().size() + rules.teams().size())));
                 }
             }
-            case ANTENNA_MOUNT, DIMENSION_BRIDGE -> {
-                // The antenna mount shows its pairing, the bridge its drain.
+            case ANTENNA_MOUNT, DIMENSION_BRIDGE, RECIPE_LIBRARY -> {
+                // The antenna mount shows its pairing, the bridge its drain; the library is no service device block.
             }
         }
     }

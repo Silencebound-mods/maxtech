@@ -65,6 +65,7 @@ final class CoreHolder<S> implements MultiblockCore<S> {
         bound = index.restore(pos, saved.placedAt, state, saved.members, saved.dark, saved.limit,
                 SavedMultiblock.savesMembers(type));
         multiblocks.scheduleRefills(index);
+        multiblocks.connectionsLater(type, pos);
     }
 
     @Override

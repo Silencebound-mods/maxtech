@@ -1828,6 +1828,14 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 - `DataPackRegistryEvent.NewRegistry` is posted from `DataPackRegistriesHooks` during registry setup, after every mod's constructor, so Lib registers each research tree's registry there and refuses `ResearchTrees.register` afterwards.
 - Lib's api source set cannot import Lib's main classes (`LegacySavedData`, `Platform`): api types get main's services through an `@ApiStatus.Internal` setter Lib calls in `MaxtechLib.init` (`ResearchTrees.setDataSource`, like `TaskSchedulers.setLevelSource`).
 
+## Lib research sync (2026-12-01; verified with javap on the NeoForge 21.1.268 merged jar, its sources jar, and the `research_*` GameTests and `ResearchSyncTest`)
+
+- `PlayerAdvancements.award` posts `AdvancementEvent.AdvancementEarnEvent` from inside `display().ifPresent(...)`, so on 21.1 advancements without a display (recipe unlocks) never fire it; a `display().isPresent()` check in the handler is only a guard.
+- `PacketDistributor.sendToPlayer` throws `UnsupportedOperationException` ("Payload ... may not be sent to the client!", `NetworkRegistry.checkPacket`) when the connection did not negotiate the payload's channel, as with vanilla's `GameTestHelper.makeMockServerPlayerInLevel` connection. A payload sent from login or other events must check `player.connection.hasChannel(payload)` first (`ICommonPacketListener`, also takes a `CustomPacketPayload.Type` or id); Lib's research sender does.
+- A `WeakHashMap` whose value holds its key strongly never drops the entry; an index cached per registry must hold the registry in a `WeakReference`. Unit tests can build one without bootstrapping: `new MappedRegistry<>(key, Lifecycle.stable())`, `register(ResourceKey, value, RegistrationInfo.BUILT_IN)`, `freeze()`, wrapped in `new RegistryAccess.ImmutableRegistryAccess(List.of(registry))`.
+- `ByteBufCodecs.byteArray(int max)` exists on 1.21.1 (with `BitSet.valueOf`/`toByteArray` for a bitset payload); `ResourceLocationArgument.id()`/`getId` and `EntityArgument.players()` are the 1.21.1 names. `EntityArgument.players()` refuses a UUID string ("Only players may be affected by this command, but the provided selector includes entities"), and a name over 16 characters does not parse ("Invalid name or UUID"): a command GameTest selects a joined mock player by a short name.
+- A `LootModifier` subclass's codec can close over per-kind values (item, chance supplier): one class, one `MapCodec` per registered id, the JSON still holding only `type` and `conditions`. `LootTable.getRandomItems(LootParams)` applies global loot modifiers, with the table's id as `LootContext.getQueriedLootTableId()` (verified by `research_loot_modifier_chests`).
+
 ## Network canister (2026-12-01; verified in the patched 1.21.1 / NeoForge 21.1.268 sources and by the `canister_*` GameTests)
 
 - `BucketItem.emptyContents(@Nullable Player, Level, BlockPos, @Nullable BlockHitResult, @Nullable ItemStack container)` is NeoForge's stack-aware form (the 4-argument one is deprecated and passes null); the container only feeds `FluidUtil.getFluidContained` for `FluidType.isVaporizedOnPlacement`, so a throwaway `new ItemStack(bucketItem)` places a bucket of its fluid exactly as using the bucket would, sound and nether evaporation included. It places only a `FlowingFluid`; a hit on a block that cannot hold it retries beside the clicked face.
@@ -1851,3 +1859,28 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 - The server's selection packet (`CPacketPlayerRecipeSelection`) stores the pick, then calls `player.containerMenu.slotsChanged(player.getInventory())` and `broadcastChanges()`. A custom crafting menu must recompute its result in `slotsChanged` whatever container is passed (Storage's `TerminalMenu` invalidates its panel; the tablet always recomputes).
 - Storage hook: `terminal.crafting.CraftingRecipeChoice` (common) finds the recipe for the crafting terminal and tablet; `compat.polymorph.PolymorphChooser` installs Polymorph's choice behind `ModList.isLoaded("polymorph")`. Tablet remainders on take come from vanilla's `ResultSlot` and Polymorph's own `MixinRecipeManager`, not from the hook.
 - Search history: `SearchHistory` (20 entries, newest first, blank skipped, a repeat moves to the front) lives in `TerminalPrefs` and the prefs file `config/maxtech_storage-terminal.json` as `searchHistory`; `InputWithModifiers.isUp()/isDown()/isConfirmation()` are the key tests on the shimmed `KeyEvent`.
+
+## Tool review fixes (2026-12-01; verified in `neoforge-21.1.268-sources.jar` from `build/moddev/artifacts` and by the `conduit_layer_*`, `canister_*`, `wand_*` GameTests)
+
+- NeoForge 21.1.268 has **no `FillBucketEvent`** (no such class in the sources jar), and vanilla's `BucketItem.use` posts no bucket event either: it checks only `level.mayInteract(player, pos)` and `player.mayUseItemAt(pos.relative(face), face, stack)`. Protection mods veto bucket use through `PlayerInteractEvent.RightClickItem`, which `ServerPlayerGameMode.useItem` posts (`CommonHooks.onItemRightClick`) before `Item.use` runs, so an item that does its world moves inside `use` (the network canister) is vetoed the same way as a bucket.
+- `ItemStack.useOn` runs `CommonHooks.onPlaceItemIntoWorld`: for any item but a `BucketItem` it captures block snapshots, posts `BlockEvent.EntityPlaceEvent` (or the multi-place event), and on cancel restores the snapshots and returns `FAIL`, sending no packet, so a GameTest mock player without a connection can test a cancelled placement (unlike a cancelled break event).
+- `Block.getDrops(state, serverLevel, pos, blockEntity, entity, tool)` runs the block's loot table only; the correct-tool check lives in the player's break path, so stone dropped this way with `ItemStack.EMPTY` as the tool gives cobblestone (the conduit layer's dug blocks).
+- `BlockStateProperties.DOUBLE_BLOCK_HALF` (doors, tall plants), `BED_PART`, `PISTON_TYPE` (piston heads) and `EXTENDED` (piston bases) mark the parts of blocks made of several; removing one part with `removeBlock` lets the other vanish through `updateShape`.
+## Recipe Book api types (2026-12-01; verified by compiling and the `recipe_*` GameTests)
+
+- Storage's `src/api` source set does not see `main` (only Lib's api), so codecs for api records live in `main`
+  (`PatternCodecs`, `RecipeCodecs`) and reuse each other there; `PatternCodecs.KEY` is public for that.
+- 1.21.1: `TagKey.isFor(ResourceKey<? extends Registry<?>>)` tells a wildcard `TagKey<?>`'s registry; to encode it with
+  `TagKey.codec(Registries.ITEM)` rebuild it with `TagKey.create(Registries.ITEM, tag.location())` instead of a cast.
+- Error Prone's `OperatorPrecedence` fails the build on `a && b || c && d` without parentheses.
+- Unit tests in `storage/common/src/test` cannot bootstrap the registries on 21.1 (Lib's `GameBootstrap` note), so
+  codec tests that hold item or fluid keys are GameTests.
+
+## Recipe Library (2026-12-01; verified in `neoforge-21.1.268-sources.jar` from `build/moddev/artifacts`, Lib's `lib.api.multiblock` sources and the `recipe_library_*` GameTests)
+
+- `GameTestHelper.destroyBlock(pos)` calls `level.destroyBlock(abs, false, null)`: no drops. A test that checks a block's drop calls `helper.getLevel().destroyBlock(helper.absolutePos(pos), true)`.
+- Lib's `MultiblockLogic` callbacks get no level; a type whose state needs block entities (the library's shelves) marks its state dirty there and counts again from the core's block entity, which has the level, on the next read.
+- NeoForge's `ModelBuilder.texture(key, ResourceLocation)` checks the texture exists through the `ExistingFileHelper`; `customLoader(...)`'s `toJson` runs last on the finished root, so the `textures` are already in it. A `CustomLoaderBuilder` subclass with only the 4-argument constructor writes `"loader": <id>` (Storage's `LibraryModels`).
+- `ItemContainerContents.fromItems(List)` / `copyInto(NonNullList)` / `copyOne()` exist on 1.21.1; `DataComponents.CONTAINER` carries a shelf's memory in its item.
+- `AbstractContainerMenu.doClick` checks `slot.mayPickup(player)` before a quick move, a pick-up and a swap, so a slot that refuses there keeps its item on every click path.
+- `NetworkService` is iterated by exhaustive switches (`ServiceDeviceBlockEntity.serviceInfo`, Error Prone `MissingCasesInEnumSwitch`) and by `ServiceDeviceGameTests.devicesTakeChannels`; a new service needs both.

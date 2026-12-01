@@ -11,9 +11,9 @@ import org.jetbrains.annotations.ApiStatus;
 /**
  * Machines sleeping until a {@link Gate} may open for their owner, so research wakes exactly those instead of machines
  * polling. A machine whose gate is closed adds itself; when its owner's team completes an entry granting that gate, or
- * its owner changes team, it is removed and its wake action runs once, and it checks its gate again (and adds itself
- * again if still closed). A machine that is broken or unloaded removes itself. Everything is forgotten when the server
- * stops.
+ * its owner changes team, or its tree's mode turns {@link ResearchMode#OFF} ({@link ResearchTrees#modeChanged}), it is
+ * removed and its wake action runs once, and it checks its gate again (and adds itself again if still closed). A
+ * machine that is broken or unloaded removes itself. Everything is forgotten when the server stops.
  * <p>
  * Threading: server thread only. A wake action runs inside the completing call and must not block.
  */
@@ -112,6 +112,29 @@ public final class Waiters {
             for (Owned device : devices.keySet().toArray(new Owned[0])) {
                 if (device.ownerRecord().isOwner(player)) {
                     take(gate, devices, device, wake);
+                }
+            }
+        }
+        run(wake);
+    }
+
+    /** Wakes every device waiting on a gate of {@code tree}; its mode turned off, which opens every gate. */
+    static void wakeAll(TreeSpec tree) {
+        if (WAITING.isEmpty()) {
+            return;
+        }
+        List<Runnable> wake = new ArrayList<>();
+        for (Gate gate : WAITING.keySet().toArray(new Gate[0])) {
+            if (gate.tree() != tree) {
+                continue;
+            }
+            Reference2ObjectLinkedOpenHashMap<Owned, Runnable> devices = WAITING.remove(gate);
+            if (devices != null) {
+                for (Owned device : devices.keySet().toArray(new Owned[0])) {
+                    Runnable action = devices.get(device);
+                    if (action != null) {
+                        wake.add(action);
+                    }
                 }
             }
         }

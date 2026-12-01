@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.crafting.provider;
 
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
-import dev.silencebound.maxtech.storage.api.crafting.PatternProvider;
+import dev.silencebound.maxtech.storage.crafting.pattern.PatternProvider;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternHost;
 import dev.silencebound.maxtech.storage.tool.blueprint.DeviceSettings;
 import dev.silencebound.maxtech.storage.tool.blueprint.SettingsCopyable;

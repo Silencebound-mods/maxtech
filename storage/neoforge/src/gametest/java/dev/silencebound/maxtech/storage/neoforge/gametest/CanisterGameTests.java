@@ -23,6 +23,7 @@ import dev.silencebound.maxtech.storage.tool.canister.CanisterMoves;
 import dev.silencebound.maxtech.storage.tool.canister.CanisterSelect;
 import dev.silencebound.maxtech.storage.tool.canister.CanisterSlotUpgradeItem;
 import dev.silencebound.maxtech.storage.tool.canister.NetworkCanisterItem;
+import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -35,6 +36,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -43,7 +45,9 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -76,6 +80,9 @@ public final class CanisterGameTests {
         register("canister_partial_network", CanisterGameTests::partialNetwork);
         register("canister_partial_handler", CanisterGameTests::partialHandler);
         register("canister_saves_contents", CanisterGameTests::savesContents);
+        register("canister_waterlogging", CanisterGameTests::waterlogging);
+        register("canister_creative", CanisterGameTests::creative);
+        register("canister_place_refused", CanisterGameTests::placeRefused);
         StorageTests.function(TIERS, StorageTestEnvironment.clearing(CanisterGameTests::tierCounts));
     }
 
@@ -135,8 +142,9 @@ public final class CanisterGameTests {
     }
 
     /**
-     * A new canister has one slot; each upgrade doubles it (2, then 4) and is used up; a third is refused and kept.
-     * Sneak-scrolling steps the active slot round, and does nothing for a one-slot canister.
+     * A new canister has one slot; each upgrade doubles it (2, then 4) and is used up; a third is refused and kept. A
+     * use applies it with the upgrade in either hand. Sneak-scrolling steps the active slot round, and does nothing for
+     * a one-slot canister.
      */
     private static void slotUpgrade(GameTestHelper helper) {
         ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "canister_upgrade");
@@ -146,11 +154,19 @@ public final class CanisterGameTests {
         helper.assertValueEqual(NetworkCanisterItem.contents(canister).slots().size(), 1, "new canister");
         helper.assertFalse(CanisterSelect.select(player, 1), "stepped a one-slot canister");
 
-        helper.assertTrue(CanisterSlotUpgradeItem.apply(player, upgrades, canister), "first upgrade");
+        // The upgrade in the main hand, the canister in the off hand.
+        player.setItemInHand(InteractionHand.MAIN_HAND, upgrades);
+        player.setItemInHand(InteractionHand.OFF_HAND, canister);
+        upgrades.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
         helper.assertValueEqual(NetworkCanisterItem.contents(canister).slots().size(), 2, "after one upgrade");
         helper.assertValueEqual(upgrades.getCount(), 2, "first upgrade used");
-        helper.assertTrue(CanisterSlotUpgradeItem.apply(player, upgrades, canister), "second upgrade");
+        // The canister in the main hand, the upgrade in the off hand: the canister's use comes first.
+        player.setItemInHand(InteractionHand.MAIN_HAND, canister);
+        player.setItemInHand(InteractionHand.OFF_HAND, upgrades);
+        canister.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+        player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
         helper.assertValueEqual(NetworkCanisterItem.contents(canister).slots().size(), 4, "after two upgrades");
+        helper.assertValueEqual(upgrades.getCount(), 1, "second upgrade used");
         helper.assertFalse(CanisterSlotUpgradeItem.apply(player, upgrades, canister), "third upgrade");
         helper.assertValueEqual(NetworkCanisterItem.contents(canister).slots().size(), 4, "after a refused upgrade");
         helper.assertValueEqual(upgrades.getCount(), 1, "refused upgrade kept");
@@ -179,7 +195,7 @@ public final class CanisterGameTests {
         store.tx.key = 7;
         store.tx.amount = 3000;
         BlockPos abs = helper.absolutePos(storePos);
-        helper.assertTrue(CanisterMoves.hasStorage(level, abs, Direction.UP), "store has no handler");
+        helper.assertTrue(CanisterMoves.hasStorage(level, abs, Direction.UP), "store has a handler");
         helper.assertValueEqual(CanisterMoves.fillFromBlock(level, abs, Direction.UP, canister), 0L, "mixed in");
         helper.assertValueEqual(store.tx.amount, 3000, "store after refusal");
         helper.assertValueEqual(CanisterMoves.emptyIntoBlock(level, abs, Direction.UP, canister), 0L, "water in");
@@ -259,6 +275,13 @@ public final class CanisterGameTests {
             helper.assertValueEqual(CanisterMoves.fillFromNetwork(player, empty), 5000L, "from a short network");
             helper.assertValueEqual(network.contents().amount(WATER), 0L, "network water after");
             helper.assertValueEqual(active(empty).amount() + active(canister).amount(), 9 * BUCKET, "water total");
+
+            // A slot kept for water takes nothing from a network that holds only lava.
+            put(network, LAVA, 3000);
+            ItemStack locked = bound(helper, kept(new ItemStack(CanisterContent.NETWORK_CANISTER.get()), WATER, 0));
+            helper.assertValueEqual(CanisterMoves.fillFromNetwork(player, locked), 0L, "lava into a water slot");
+            helper.assertValueEqual(active(locked), new CanisterContents.Slot(WATER, 0), "water slot after");
+            helper.assertValueEqual(network.contents().amount(LAVA), 3000L, "network lava");
         }).thenSucceed();
     }
 
@@ -336,12 +359,72 @@ public final class CanisterGameTests {
         helper.assertTrue(key != null && key.isUnknown(), "removed kind loads as unknown");
         helper.assertValueEqual(unknown.activeSlot().amount(), 500L, "unknown amount");
         helper.assertValueEqual(CanisterContents.CODEC.encodeStart(ops, unknown).getOrThrow(), tag, "saved back");
+        RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), level.registryAccess());
+        CanisterContents.STREAM_CODEC.encode(buffer, unknown);
+        helper.assertValueEqual(CanisterContents.STREAM_CODEC.decode(buffer), unknown, "synced unknown");
 
         ServerPlayer player = NetworkGameTests.player(level, "canister_unknown");
         ItemStack held = bound(helper, new ItemStack(CanisterContent.NETWORK_CANISTER.get()));
         held.set(CanisterContent.CONTENTS.get(), unknown);
         helper.assertValueEqual(CanisterMoves.emptyIntoNetwork(player, held), 0L, "unknown moved");
         helper.assertValueEqual(NetworkCanisterItem.contents(held), unknown, "unknown kept");
+        helper.succeed();
+    }
+
+    /**
+     * A bucket placed on a slab waterlogs it instead of filling the space above, and picking the slab's water up takes
+     * it back out of the slab.
+     */
+    private static void waterlogging(GameTestHelper helper) {
+        ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "canister_waterlog");
+        ItemStack canister = kept(new ItemStack(CanisterContent.NETWORK_CANISTER.get()), WATER, BUCKET);
+        BlockPos slab = new BlockPos(6, 1, 6);
+        helper.setBlock(slab, Blocks.OAK_SLAB);
+        helper.assertValueEqual(CanisterMoves.place(player, canister, hit(helper, slab)), BUCKET, "placed");
+        helper.assertBlockProperty(slab, BlockStateProperties.WATERLOGGED, true);
+        helper.assertBlockPresent(Blocks.AIR, slab.above());
+        helper.assertValueEqual(active(canister).amount(), 0L, "slot after waterlogging");
+        helper.assertValueEqual(CanisterMoves.pickUp(player, canister, hit(helper, slab)), BUCKET, "picked up");
+        helper.assertBlockProperty(slab, BlockStateProperties.WATERLOGGED, false);
+        helper.assertValueEqual(active(canister).amount(), BUCKET, "slot after pickup");
+        helper.succeed();
+    }
+
+    /** A creative player's place and pickup move the fluid as in survival: the canister makes or keeps none. */
+    private static void creative(GameTestHelper helper) {
+        ServerPlayer player = NetworkGameTests.connectedPlayer(helper.getLevel(), "canister_creative");
+        player.setGameMode(GameType.CREATIVE);
+        helper.assertTrue(player.isCreative(), "creative player");
+        ItemStack canister = kept(new ItemStack(CanisterContent.NETWORK_CANISTER.get()), WATER, BUCKET);
+        BlockPos floor = new BlockPos(8, 1, 8);
+        helper.setBlock(floor, Blocks.STONE);
+        helper.assertValueEqual(CanisterMoves.place(player, canister, hit(helper, floor)), BUCKET, "placed");
+        helper.assertBlockPresent(Blocks.WATER, floor.above());
+        helper.assertValueEqual(active(canister).amount(), 0L, "slot after a creative place");
+        helper.assertValueEqual(CanisterMoves.pickUp(player, canister, hit(helper, floor.above())), BUCKET, "pickup");
+        helper.assertBlockPresent(Blocks.AIR, floor.above());
+        helper.assertValueEqual(active(canister).amount(), BUCKET, "slot after a creative pickup");
+        helper.succeed();
+    }
+
+    /**
+     * Nothing is placed and the slot keeps its bucket when the world refuses: a player who may not build, and a target
+     * with no room (the clicked face of a stone wall).
+     */
+    private static void placeRefused(GameTestHelper helper) {
+        ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "canister_refused");
+        ItemStack canister = kept(new ItemStack(CanisterContent.NETWORK_CANISTER.get()), WATER, BUCKET);
+        BlockPos floor = new BlockPos(8, 1, 8);
+        helper.setBlock(floor, Blocks.STONE);
+        player.getAbilities().mayBuild = false;
+        helper.assertValueEqual(CanisterMoves.place(player, canister, hit(helper, floor)), 0L,
+                "placed without mayBuild");
+        player.getAbilities().mayBuild = true;
+        helper.assertBlockPresent(Blocks.AIR, floor.above());
+        helper.setBlock(floor.above(), Blocks.STONE);
+        helper.assertValueEqual(CanisterMoves.place(player, canister, hit(helper, floor)), 0L, "placed into stone");
+        helper.assertBlockPresent(Blocks.STONE, floor.above());
+        helper.assertValueEqual(active(canister), new CanisterContents.Slot(WATER, BUCKET), "slot after refusals");
         helper.succeed();
     }
 

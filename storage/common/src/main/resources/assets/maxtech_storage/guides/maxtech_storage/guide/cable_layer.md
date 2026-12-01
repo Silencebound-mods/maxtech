@@ -21,13 +21,14 @@ Use it in the air for its settings:
 
 - **Use**: lay a run, or pick up the connected cables between two cables you click.
 - **Path**: shortest, straight lines with corners, or along floors and walls.
-- **Route**: on the surface; deep, at a set depth below the lower end, keeping the dug blocks; or covered, in the top
+- **Route**: on the surface; deep, at a set depth below the lower end, where dug blocks drop as if mined; or covered, in the top
   block of the ground, which stays on the cable as a facade.
 
-Sneak-use it in the air to drop a planned run, or to take back the last run with its cables and dug blocks.
+Sneak-use it in the air to drop a planned run, or to take back the last run's cables. Dug blocks are not put back
+and energy is not refunded.
 
 Cables come from your inventory. Sneak-use the layer on a <ItemLink id="maxtech_storage:storage_controller" /> to
-take them from that network instead, and to store dug blocks there (needs wireless range and access).
+take them from that network instead, and to store what it digs there (needs wireless range and access).
 
 Each cable costs <Config key="tools.layer.energyPerCable" unit="MU" />, each dug or covered block
 <Config key="tools.layer.energyPerDug" unit="MU" />. A run is at most

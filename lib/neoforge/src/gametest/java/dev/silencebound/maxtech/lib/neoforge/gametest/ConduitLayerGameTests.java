@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitType;
 import dev.silencebound.maxtech.lib.api.conduit.Conduits;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
+import dev.silencebound.maxtech.lib.facade.Facades;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
@@ -38,6 +39,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -58,6 +61,8 @@ public final class ConduitLayerGameTests {
     private static final List<String> NAMES = new ArrayList<>();
     /** A player whose block breaks the test's break event cancels, as a claim mod would. */
     private static @Nullable ServerPlayer protectedPlayer;
+    /** A player whose block placements the test's place event cancels. */
+    private static @Nullable ServerPlayer protectedPlacer;
 
     static {
         register("conduit_layer_paths", ConduitLayerGameTests::paths);
@@ -66,6 +71,10 @@ public final class ConduitLayerGameTests {
         register("conduit_layer_pick_up", ConduitLayerGameTests::pickUp);
         register("conduit_layer_deep", ConduitLayerGameTests::deep);
         register("conduit_layer_covered", ConduitLayerGameTests::covered);
+        register("conduit_layer_undo_changed", ConduitLayerGameTests::undoChanged);
+        register("conduit_layer_undo_refused", ConduitLayerGameTests::undoRefused);
+        register("conduit_layer_place_refused", ConduitLayerGameTests::placeRefused);
+        register("conduit_layer_diggable", ConduitLayerGameTests::diggable);
     }
 
     private ConduitLayerGameTests() {
@@ -84,6 +93,14 @@ public final class ConduitLayerGameTests {
             event.registerTest(id,
                     new FunctionGameTestInstance(ResourceKey.create(GameTestRegistries.TEST_FUNCTION, id),
                             new TestData<>(environment, STRUCTURE, 100, 0, true)));
+        }
+    }
+
+    @SubscribeEvent
+    static void placeBlock(BlockEvent.EntityPlaceEvent event) {
+        ServerPlayer guarded = protectedPlacer;
+        if (guarded != null && event.getEntity() != null && event.getEntity().getUUID().equals(guarded.getUUID())) {
+            event.setCanceled(true);
         }
     }
 
@@ -233,8 +250,9 @@ public final class ConduitLayerGameTests {
 
     /**
      * Ground of stone up to y = 2, ends on it at y = 3, one block deep: the run goes down at x = 1, along y = 2 and up
-     * at x = 6, digging 6 stone into the inventory. A player whose break event is cancelled lays only the first free
-     * cell and digs nothing. Undo puts the stone back and returns the pieces.
+     * at x = 6, digging 6 stone, which drop as mined: 6 cobblestone. A player whose break event is cancelled lays only
+     * the first free cell and digs nothing. Undo returns the pieces and puts no block back, not even with stone in the
+     * inventory.
      */
     private static void deep(GameTestHelper helper) {
         ground(helper, 18, 20, 2);
@@ -273,16 +291,20 @@ public final class ConduitLayerGameTests {
             }
             assertTube(helper, new BlockPos(1, 3, 19));
             assertTube(helper, new BlockPos(6, 3, 19));
-            helper.assertValueEqual(count(player, Items.STONE), 6, "dug stone kept");
+            helper.assertValueEqual(count(player, Items.COBBLESTONE), 6, "dug stone drops cobblestone");
+            helper.assertValueEqual(count(player, Items.STONE), 0, "no stone dug out whole");
             helper.assertValueEqual(count(player, piece), 0, "pieces used");
 
+            player.getInventory().setItem(2, new ItemStack(Items.STONE, 3));
             LayerRuns.Result undone = LayerRuns.undo(player, layer);
+            helper.assertValueEqual(undone.outcome(), LayerRuns.Outcome.DONE, "deep undo");
             helper.assertValueEqual(undone.count(), 8, "cells taken back");
             for (int x = 1; x <= 6; x++) {
-                helper.assertBlockPresent(Blocks.STONE, new BlockPos(x, 2, 19));
+                helper.assertBlockPresent(Blocks.AIR, new BlockPos(x, 2, 19));
             }
             helper.assertBlockPresent(Blocks.AIR, new BlockPos(1, 3, 19));
-            helper.assertValueEqual(count(player, Items.STONE), 0, "stone put back");
+            helper.assertValueEqual(count(player, Items.STONE), 3, "no stone taken to put back");
+            helper.assertValueEqual(count(player, Items.COBBLESTONE), 6, "cobblestone kept");
             helper.assertValueEqual(count(player, piece), 8, "pieces back");
         });
         helper.succeed();
@@ -291,7 +313,8 @@ public final class ConduitLayerGameTests {
     /**
      * Ground of stone up to y = 1, raised to y = 2 at x = 5 and 6: a covered run from above x = 1 to above x = 6 runs
      * in the top stone, climbing inside column 5, and every conduit wears stone as its facade; nothing is dug into the
-     * inventory. Undo puts the stone back.
+     * inventory. With the first cell's facade swapped for dirt, undo puts the stone back everywhere else and hands the
+     * dirt facade out.
      */
     private static void covered(GameTestHelper helper) {
         ground(helper, 22, 24, 1);
@@ -329,12 +352,120 @@ public final class ConduitLayerGameTests {
             helper.assertValueEqual(count(player, Items.STONE), 0, "covered stone is not handed out");
             helper.assertValueEqual(count(player, piece), 0, "pieces used");
 
-            LayerRuns.undo(player, layer);
-            for (BlockPos pos : run) {
+            BlockPos swapped = helper.absolutePos(run.get(0));
+            ConduitBlockEntity first = assertTube(helper, run.get(0));
+            Facades.remove(helper.getLevel(), swapped, first);
+            helper.assertTrue(Facades.set(helper.getLevel(), swapped, first, Blocks.DIRT.defaultBlockState()), "swap");
+            LayerRuns.Result undone = LayerRuns.undo(player, layer);
+            helper.assertValueEqual(undone.outcome(), LayerRuns.Outcome.DONE, "covered undo");
+            helper.assertValueEqual(undone.count(), 7, "cells taken back");
+            helper.assertBlockPresent(Blocks.AIR, run.get(0));
+            for (BlockPos pos : run.subList(1, run.size())) {
                 helper.assertBlockPresent(Blocks.STONE, pos);
             }
+            helper.assertValueEqual(count(player, Facades.stack(Blocks.DIRT.defaultBlockState()).getItem()), 1,
+                    "dirt facade handed out");
             helper.assertValueEqual(count(player, piece), 7, "pieces back");
         });
+        helper.succeed();
+    }
+
+    /** A run of 4 with one tube broken by hand since: undo takes back the other 3 and gives no extra piece. */
+    private static void undoChanged(GameTestHelper helper) {
+        floor(helper, 0, 9, 8, 11);
+        withPlayer(helper, (player, layer) -> {
+            Item piece = tubeItem();
+            player.getInventory().setItem(1, new ItemStack(piece, 4));
+            ConduitLayerItem.confirm(player, layer, InteractionHand.MAIN_HAND,
+                    helper.absolutePos(new BlockPos(1, 1, 10)), helper.absolutePos(new BlockPos(4, 1, 10)));
+            helper.setBlock(new BlockPos(2, 1, 10), Blocks.AIR);
+            LayerRuns.Result undone = LayerRuns.undo(player, layer);
+            helper.assertValueEqual(undone.outcome(), LayerRuns.Outcome.DONE, "undone");
+            helper.assertValueEqual(undone.count(), 3, "cells taken back");
+            helper.assertValueEqual(count(player, piece), 3, "pieces back, none for the broken tube");
+        });
+        helper.succeed();
+    }
+
+    /**
+     * An undo the break event refuses changes nothing and keeps the run as the last run; a later undo the event allows
+     * takes it all back.
+     */
+    private static void undoRefused(GameTestHelper helper) {
+        floor(helper, 0, 9, 8, 11);
+        withPlayer(helper, (player, layer) -> {
+            Item piece = tubeItem();
+            player.getInventory().setItem(1, new ItemStack(piece, 4));
+            ConduitLayerItem.confirm(player, layer, InteractionHand.MAIN_HAND,
+                    helper.absolutePos(new BlockPos(1, 1, 10)), helper.absolutePos(new BlockPos(4, 1, 10)));
+            protectedPlayer = player;
+            LayerRuns.Result refused;
+            try {
+                refused = LayerRuns.undo(player, layer);
+            } finally {
+                protectedPlayer = null;
+            }
+            helper.assertValueEqual(refused.outcome(), LayerRuns.Outcome.BLOCKED, "refused undo");
+            helper.assertValueEqual(refused.count(), 0, "cells taken back when refused");
+            assertTube(helper, new BlockPos(1, 1, 10));
+            LastRun kept = Objects.requireNonNull(layer.get(ConduitLayerContent.LAST_RUN.get()), "last run kept");
+            helper.assertValueEqual(kept.cells().size(), 4, "cells kept for a retry");
+            LayerRuns.Result undone = LayerRuns.undo(player, layer);
+            helper.assertValueEqual(undone.count(), 4, "retried undo");
+            helper.assertValueEqual(count(player, piece), 4, "pieces back");
+            helper.assertTrue(!layer.has(ConduitLayerContent.LAST_RUN.get()), "last run cleared");
+        });
+        helper.succeed();
+    }
+
+    /**
+     * A covered run whose first placement the place event cancels stops there: the stone taken out for it is back,
+     * every piece returns and nothing is dug out or kept as the last run.
+     */
+    private static void placeRefused(GameTestHelper helper) {
+        ground(helper, 22, 24, 1);
+        withPlayer(helper, (player, layer) -> {
+            Item piece = tubeItem();
+            layer.set(ConduitLayerContent.SETTINGS.get(), LayerSettings.DEFAULT.withRoute(LayerSettings.Route.COVERED)
+                    .withPath(LayerSettings.PathMode.STRAIGHT));
+            player.getInventory().setItem(1, new ItemStack(piece, 4));
+            protectedPlacer = player;
+            LayerRuns.Result refused;
+            try {
+                refused = ConduitLayerItem.confirm(player, layer, InteractionHand.MAIN_HAND,
+                        helper.absolutePos(new BlockPos(1, 2, 23)), helper.absolutePos(new BlockPos(4, 2, 23)));
+            } finally {
+                protectedPlacer = null;
+            }
+            helper.assertValueEqual(refused.outcome(), LayerRuns.Outcome.BLOCKED, "place event refused");
+            helper.assertValueEqual(refused.count(), 0, "cells laid");
+            for (int x = 1; x <= 4; x++) {
+                helper.assertBlockPresent(Blocks.STONE, new BlockPos(x, 1, 23));
+            }
+            helper.assertValueEqual(count(player, piece), 4, "pieces returned");
+            helper.assertValueEqual(count(player, Items.STONE) + count(player, Items.COBBLESTONE), 0, "nothing dug");
+            helper.assertTrue(!layer.has(ConduitLayerContent.LAST_RUN.get()), "no last run");
+        });
+        helper.succeed();
+    }
+
+    /**
+     * Stone and a retracted piston may be dug; bedrock, a chest, water and every part of a block of several (door, tall
+     * plant, bed, extended piston and its head) may not.
+     */
+    private static void diggable(GameTestHelper helper) {
+        BlockPos pos = helper.absolutePos(new BlockPos(20, 1, 20));
+        helper.assertTrue(LayerPlanner.diggable(helper.getLevel(), pos, Blocks.STONE.defaultBlockState()), "stone");
+        helper.assertTrue(LayerPlanner.diggable(helper.getLevel(), pos, Blocks.PISTON.defaultBlockState()),
+                "retracted piston");
+        List<BlockState> refused = List.of(Blocks.BEDROCK.defaultBlockState(), Blocks.CHEST.defaultBlockState(),
+                Blocks.WATER.defaultBlockState(), Blocks.OAK_DOOR.defaultBlockState(),
+                Blocks.SUNFLOWER.defaultBlockState(), Blocks.RED_BED.defaultBlockState(),
+                Blocks.PISTON.defaultBlockState().setValue(BlockStateProperties.EXTENDED, true),
+                Blocks.PISTON_HEAD.defaultBlockState());
+        for (BlockState state : refused) {
+            helper.assertFalse(LayerPlanner.diggable(helper.getLevel(), pos, state), "diggable: " + state);
+        }
         helper.succeed();
     }
 

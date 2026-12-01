@@ -133,8 +133,8 @@ GuideME is back as Storage's required guide (MGM item 1, 26.1.15-beta, bundled j
 - **Tables**: `PageCompiler.parse` enables GFM tables (`GfmTableSyntax`); `compileTable` makes a `LytTable` with a
   bold first row and column alignment, and compiles each cell in block context, so tags such as `<ItemLink>` and
   custom flow tags work inside cells.
-- **Scenes**: `<GameScene zoom="3" interactive>` (a bare attribute is `true`; `{true}` also works) holds scene elements
-  only: `SceneTagCompiler` iterates its children and **silently skips** anything that is not an MDX element, and a
+- **Scenes**: `<GameScene zoom="3" interactive={true}>` (write `{true}`: a bare `interactive` works but GuideME logs
+  a warning for it) holds scene elements only: `SceneTagCompiler` iterates its children and **silently skips** anything that is not an MDX element, and a
   one-line `<DiamondAnnotation ...>text</DiamondAnnotation>` is parsed as a paragraph, so it vanishes; write each
   element and an annotation's text on their own lines. `<Block id x y z p:<property>="value" />` (id without namespace
   = the page's), `<ImportStructure src="x.nbt" pos="..." />` (vanilla structure NBT through `StructureTemplate.load`),

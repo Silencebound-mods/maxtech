@@ -41,6 +41,8 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The network builder's wand: each shape places exactly its size from the network, extend adds one layer to the clicked
@@ -56,6 +58,8 @@ public final class BuildersWandGameTests {
     private static final BlockPos CORE = new BlockPos(5, 1, 2);
     /** Where the wand builds, away from the network and the player. */
     private static final BlockPos FROM = new BlockPos(12, 1, 10);
+    /** A player whose oak plank placements the test's place event cancels. */
+    private static @Nullable ServerPlayer refusedPlanks;
 
     static {
         TestStorage.init();
@@ -74,6 +78,7 @@ public final class BuildersWandGameTests {
         register("wand_creative_replace_undo", BuildersWandGameTests::creativeReplaceUndo);
         register("wand_replace_not_allowed", BuildersWandGameTests::replaceNotAllowed);
         register("wand_use_two_corners", BuildersWandGameTests::useTwoCorners);
+        register("wand_replace_placement_refused", BuildersWandGameTests::replacePlacementRefused);
     }
 
     private BuildersWandGameTests() {
@@ -90,6 +95,15 @@ public final class BuildersWandGameTests {
                 StorageTestEnvironment.plain());
         for (String name : NAMES) {
             StorageTests.test(event, environment, name, MaxtechStorage.id("empty_42x4x27"), 200);
+        }
+    }
+
+    @SubscribeEvent
+    static void place(BlockEvent.EntityPlaceEvent event) {
+        ServerPlayer refused = refusedPlanks;
+        if (refused != null && event.getEntity() != null && event.getEntity().getUUID().equals(refused.getUUID())
+                && event.getPlacedBlock().is(Blocks.OAK_PLANKS)) {
+            event.setCanceled(true);
         }
     }
 
@@ -288,6 +302,32 @@ public final class BuildersWandGameTests {
             helper.assertValueEqual(count(helper, Blocks.STONE), 4, "line on top of the glass");
             helper.assertBlockPresent(Blocks.STONE, FROM.above());
             helper.assertValueEqual(stored(network, Items.STONE), 6L, "taken");
+        });
+    }
+
+    /**
+     * Replacing three stone with planks the place event refuses after each stone came out: every stone is put back from
+     * the network, so the world, the stone and the planks in the network end as they began.
+     */
+    private static void replacePlacementRefused(GameTestHelper helper) {
+        run(helper, (player, network) -> {
+            seed(network, Items.OAK_PLANKS, 10);
+            for (int x = 0; x < 3; x++) {
+                helper.setBlock(FROM.east(x), Blocks.STONE);
+            }
+            refusedPlanks = player;
+            WandActions.Result result;
+            try {
+                result = WandActions.replace(player, wand(helper, Blocks.OAK_PLANKS), helper.absolutePos(FROM),
+                        helper.absolutePos(FROM.east(2)), Direction.UP);
+            } finally {
+                refusedPlanks = null;
+            }
+            helper.assertValueEqual(result.done(), 0, "replaced");
+            helper.assertValueEqual(result.skipped(), 3, "skipped");
+            helper.assertValueEqual(count(helper, Blocks.STONE), 3, "stone put back");
+            helper.assertValueEqual(stored(network, Items.STONE), 0L, "stone left in the network");
+            helper.assertValueEqual(stored(network, Items.OAK_PLANKS), 10L, "planks back in the network");
         });
     }
 

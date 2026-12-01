@@ -13,4 +13,13 @@ import org.jetbrains.annotations.ApiStatus;
 public interface ResearchOption {
     /** The type this option is written as; its {@link ResearchOptionType#name} goes into {@code type}. */
     ResearchOptionType<?> type();
+
+    /**
+     * Whether this option can be met in the running game; an option that names content the pack lacks (an unknown item,
+     * an unregistered puzzle) answers false, is shown as not offered and never completes its entry. Server thread.
+     * Default true.
+     */
+    default boolean offered() {
+        return true;
+    }
 }

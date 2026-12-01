@@ -15,5 +15,10 @@ public enum NetworkService {
     /** An antenna mount links the network to the far antenna it is paired with. */
     ANTENNA_MOUNT,
     /** Pocket devices reach the network from other dimensions while a dimension bridge is a member. */
-    DIMENSION_BRIDGE
+    DIMENSION_BRIDGE,
+    /**
+     * The network's Recipe Book is its Recipe Library's (recipe book PR 3); of several library cores only the one that
+     * joined first serves it. Holds no channel.
+     */
+    RECIPE_LIBRARY
 }

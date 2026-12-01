@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "maxtech_lib:connected",
+  "textures": {
+    "frames": "maxtech_storage:block/library/shelf",
+    "particle": "maxtech_storage:block/library/shelf"
+  }
+}

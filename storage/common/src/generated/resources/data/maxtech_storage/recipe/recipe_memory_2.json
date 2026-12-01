@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "tag": "maxtech_storage:circuit_board"
+    },
+    "M": {
+      "tag": "maxtech_storage:recipe_memory_1"
+    },
+    "P": {
+      "tag": "maxtech_storage:advanced_memory_processor"
+    }
+  },
+  "pattern": [
+    "MPM",
+    "MBM"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:recipe_memory_2"
+  }
+}

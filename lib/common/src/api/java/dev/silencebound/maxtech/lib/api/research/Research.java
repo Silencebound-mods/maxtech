@@ -1,9 +1,9 @@
 package dev.silencebound.maxtech.lib.api.research;
 
+import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import org.jetbrains.annotations.ApiStatus;
@@ -21,6 +21,9 @@ import org.jspecify.annotations.Nullable;
  */
 @ApiStatus.Experimental
 public final class Research {
+    /** The seen set of advancements a team was credited for ({@link TreeSpec.Builder#advancementPoints}). */
+    public static final String SEEN_ADVANCEMENTS = "advancements";
+
     private Research() {
     }
 
@@ -109,9 +112,13 @@ public final class Research {
         }
         team.counters.put(counter, after);
         team.dirty();
+        int completed = team.completed.size();
         List<ResearchTree.Entry> readers = read.readers();
         for (int i = 0; i < readers.size(); i++) {
             checkCounters(team, readers.get(i));
+        }
+        if (team.completed.size() != completed) {
+            ResearchSync.changed(team);
         }
     }
 
@@ -147,7 +154,7 @@ public final class Research {
         if (!entry.entry().anyOf().contains(option)) {
             return Result.NO_SUCH_OPTION;
         }
-        completeNow(team, entry);
+        completeAndSync(team, entry);
         return Result.DONE;
     }
 
@@ -171,7 +178,7 @@ public final class Research {
             return Result.NOT_ENOUGH;
         }
         team.points -= cost;
-        completeNow(team, entry);
+        completeAndSync(team, entry);
         return Result.DONE;
     }
 
@@ -186,7 +193,7 @@ public final class Research {
             return Result.NOT_ENOUGH;
         }
         team.tokens--;
-        completeNow(team, entry);
+        completeAndSync(team, entry);
         return Result.DONE;
     }
 
@@ -201,6 +208,52 @@ public final class Research {
             return Result.ALREADY_COMPLETE;
         }
         return isAvailable(team, entry) ? null : Result.REQUIRES_OTHERS;
+    }
+
+    /**
+     * Completes {@code id} for {@code team} whatever it requires and whatever the mode: a command or a quest reward.
+     * Entries it makes available complete when their counters are met, as after any completion.
+     */
+    public static Result grant(ResearchState team, ResourceLocation id) {
+        ResearchTree.Entry entry = team.data().index().find(id);
+        if (entry == null) {
+            return Result.UNKNOWN_ENTRY;
+        }
+        if (isComplete(team, entry)) {
+            return Result.ALREADY_COMPLETE;
+        }
+        completeAndSync(team, entry);
+        return Result.DONE;
+    }
+
+    /**
+     * Takes back {@code team}'s completion of {@code id}, also of an entry the loaded tree lacks; entries completed
+     * after it stay complete. Start entries cannot be taken back. Returns whether it was completed.
+     */
+    public static boolean revoke(ResearchState team, ResourceLocation id) {
+        if (!team.completed.remove(id)) {
+            return false;
+        }
+        ResearchTree index = team.data().index();
+        ResearchTree.Entry entry = index.find(id);
+        if (entry != null && !entry.start()) {
+            team.revokedBit(index, entry.index());
+        }
+        team.dirty();
+        ResearchSync.changed(team);
+        return true;
+    }
+
+    /** Clears all of {@code team}'s progress in its tree: entries, counters, points, tokens and seen sets. */
+    public static void reset(ResearchState team) {
+        team.clear();
+        team.dirty();
+        ResearchSync.changed(team);
+    }
+
+    private static void completeAndSync(ResearchState team, ResearchTree.Entry entry) {
+        completeNow(team, entry);
+        ResearchSync.changed(team);
     }
 
     private static void completeNow(ResearchState team, ResearchTree.Entry entry) {
