@@ -224,7 +224,17 @@ public final class DraftTree {
                     List.of(ResearchGates.CPU_TIER_2)),
             node("cpu_tier_3", "CPU Tier 3", "crafting", 5, 5, "void_crystal", List.of("cpu_tier_2", "void_crystal"),
                     List.of(Task.items(VOID_CRYSTAL, 128), new Puzzle(BYTE_PACKING, 2), new Points(1500)),
-                    List.of(ResearchGates.CPU_TIER_3)));
+                    List.of(ResearchGates.CPU_TIER_3)),
+            // Co-processors: the basic one is open; the advanced and elite ones count once researched, a rung after
+            // the CPU tier of the same material.
+            node("co_processor_advanced", "Advanced Co-Processors", "crafting", 6, 4,
+                    "crafting_cpu_co_processor_advanced", List.of("autocrafting", "elite_processors"),
+                    List.of(Task.of(TaskType.MACHINE_RUNS, 2048), new Puzzle(BYTE_PACKING, 2), new Points(1000)),
+                    List.of(ResearchGates.CO_PROCESSOR_ADVANCED)),
+            node("co_processor_elite", "Elite Co-Processors", "crafting", 7, 5, "crafting_cpu_co_processor_elite",
+                    List.of("co_processor_advanced", "void_crystal"),
+                    List.of(Task.items(VOID_CRYSTAL, 256), new Puzzle(MASK_ALIGNMENT, 2), new Points(1800)),
+                    List.of(ResearchGates.CO_PROCESSOR_ELITE)));
 
     /** The branch names, in screen order. */
     public static final List<String> BRANCHES = List.of("processors", "memory", "cells", "network", "void", "crafting");
@@ -266,6 +276,12 @@ public final class DraftTree {
             }
             case "surge_regulator" -> {
                 return "Surge Regulator Card";
+            }
+            case "co_processor_advanced" -> {
+                return "Advanced Co-Processors";
+            }
+            case "co_processor_elite" -> {
+                return "Elite Co-Processors";
             }
             default -> {
             }

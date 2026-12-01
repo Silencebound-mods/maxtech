@@ -10,6 +10,9 @@ item_ids:
   - maxtech_storage:crafting_cpu_storage
   - maxtech_storage:crafting_cpu_lane
   - maxtech_storage:crafting_cpu_cache
+  - maxtech_storage:crafting_cpu_co_processor_basic
+  - maxtech_storage:crafting_cpu_co_processor_advanced
+  - maxtech_storage:crafting_cpu_co_processor_elite
 ---
 
 # Crafting CPU
@@ -39,8 +42,11 @@ Cache
 - <ItemLink id="maxtech_storage:crafting_cpu_storage" /> adds job steps.
 - <ItemLink id="maxtech_storage:crafting_cpu_lane" /> adds lanes (steps waiting on machines at once).
 - <ItemLink id="maxtech_storage:crafting_cpu_cache" /> adds crafts per dispatch.
+- Co-processors add lanes past the tier's cap: <ItemLink id="maxtech_storage:crafting_cpu_co_processor_basic" /> 1,
+  <ItemLink id="maxtech_storage:crafting_cpu_co_processor_advanced" /> 4,
+  <ItemLink id="maxtech_storage:crafting_cpu_co_processor_elite" /> 16, up to 64 per CPU.
 
-Tiers 2 and 3 need [research](research.md). Hold a part near a CPU to see where it fits.
+Tiers 2 and 3, and advanced and elite co-processors, need [research](research.md). Hold a part near a CPU to see where it fits.
 
 A job takes the smallest free CPU that fits. It sends steps to [pattern providers](pattern_providers.md) and keeps
 what later steps need; finished outputs go to storage as each batch arrives. Active lanes cost MU; an idle CPU costs nothing, and without power it waits. If
@@ -57,3 +63,9 @@ busy until storage has room. Breaking the core then puts them in the controller'
 <RecipeFor id="maxtech_storage:crafting_cpu_lane" />
 
 <RecipeFor id="maxtech_storage:crafting_cpu_cache" />
+
+<RecipeFor id="maxtech_storage:crafting_cpu_co_processor_basic" />
+
+<RecipeFor id="maxtech_storage:crafting_cpu_co_processor_advanced" />
+
+<RecipeFor id="maxtech_storage:crafting_cpu_co_processor_elite" />

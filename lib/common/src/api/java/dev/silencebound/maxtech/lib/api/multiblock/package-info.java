@@ -7,8 +7,11 @@
  * ({@link dev.silencebound.maxtech.lib.api.multiblock.FreeForm}) and the size limit; its
  * {@link dev.silencebound.maxtech.lib.api.multiblock.MultiblockLogic} hears when a structure forms, grows, merges,
  * splits or breaks. {@link dev.silencebound.maxtech.lib.api.multiblock.ConnectedFaces} holds the connected-texture
- * maths. Positions are {@code BlockPos.asLong()} values. Nothing here ticks. Experimental (Lib 0.30.0) until a fixed
- * pattern machine ships; the level integration follows in a later Lib version.
+ * maths. Positions are {@code BlockPos.asLong()} values.
+ * {@link dev.silencebound.maxtech.lib.api.multiblock.Multiblocks} keeps them in levels through the member blocks'
+ * hooks, and a core's block entity saves its multiblock through a
+ * {@link dev.silencebound.maxtech.lib.api.multiblock.MultiblockCore}. Nothing here ticks. Experimental (Lib 0.30.0,
+ * level integration 0.31.0) until a fixed pattern machine ships.
  */
 @ApiStatus.Experimental
 @NullMarked

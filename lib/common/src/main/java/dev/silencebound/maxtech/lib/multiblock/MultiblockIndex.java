@@ -10,12 +10,12 @@ import dev.silencebound.maxtech.lib.api.multiblock.MultiblockType;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.longs.LongLists;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ReferenceArrayList;
 import java.util.List;
@@ -37,16 +37,22 @@ import org.jspecify.annotations.Nullable;
  * <li>Break: the member leaves at once, a dark one lights in its place, and the group is dirty; {@link #refill} (the
  * caller's one coalesced tick at the returned core) fills again from the cores, O(limit x 6) reads. Members the fill no
  * longer reaches form new elected multiblocks ({@code split}); designated ones keep the cores they reach, and parts
- * without a core leave. A broken elected core hands its state to the first active member; a broken designated core
- * unforms.</li>
+ * without a core leave. A broken elected core hands its state to the first loaded member (none loaded: the multiblock
+ * unforms and leaves the index, and reforms as a member's chunk loads); a broken designated core unforms.</li>
  * <li>Unloaded blocks are never read: a known member there stays, and the fill crosses it only to other known
  * members.</li>
+ * <li>Load and unload: {@link #restore} puts a loaded core's saved multiblock back (O(members) inserts and one block
+ * read per loaded member, to drop members broken while the core was away); {@link #unload} takes it out again without
+ * events.</li>
  * </ul>
  *
- * Server thread. Hot calls ({@link #placed}, {@link #removed}, the fill) use no streams, lambdas or boxing.
+ * Groups that wait for a refill are listed in {@link #refillCount()}/{@link #refillAt} for the caller to schedule.
+ * Server thread. Hot calls ({@link #placed}, {@link #removed}, the fill) use no streams, lambdas or boxing and reuse
+ * their lists; the lists handed to the logic are valid only during its call.
  */
 public final class MultiblockIndex<S> {
     private static final Direction[] SIDES = Direction.values();
+    private static final LongList NONE = LongLists.EMPTY_LIST;
 
     private final MultiblockType<S> type;
     private final MultiblockLogic<S> logic;
@@ -54,15 +60,38 @@ public final class MultiblockIndex<S> {
     private final JoinRule join;
     private final boolean designated;
     private final Long2ObjectOpenHashMap<Group<S>> index = new Long2ObjectOpenHashMap<>();
-    /** The groups next to a placed block; reused. */
+    /** Cores whose groups wait for a refill since the caller last cleared the list. */
+    private final LongArrayList refills = new LongArrayList();
+
+    // Reused lists; each belongs to one step, so a step that calls another never shares one.
     private final ReferenceArrayList<Group<S>> neighbours = new ReferenceArrayList<>(6);
+    private final LongArrayList one = new LongArrayList(1);
+    private final LongArrayList orphaned = new LongArrayList();
+    private final LongArrayList mergeOrphaned = new LongArrayList();
+    private final LongArrayList lost = new LongArrayList();
+    private final LongArrayList removedScratch = new LongArrayList();
+    private final LongArrayList addedScratch = new LongArrayList();
+    private final ObjectArrayList<Group<S>> groups = new ObjectArrayList<>();
+    private final ObjectArrayList<CoreView<S>> coresScratch = new ObjectArrayList<>();
+    private final ReferenceArrayList<Group<S>> touched = new ReferenceArrayList<>();
+    private final Fill<S> fill = new Fill<>();
 
     public MultiblockIndex(MultiblockType<S> type, MultiblockGrid grid) {
+        this(type, grid, type.logic());
+    }
+
+    /** An index whose events go to {@code logic} rather than the type's (Lib wraps it to mark cores for saving). */
+    public MultiblockIndex(MultiblockType<S> type, MultiblockGrid grid, MultiblockLogic<S> logic) {
         this.type = type;
-        this.logic = type.logic();
+        this.logic = logic;
         this.grid = grid;
         this.join = type.joinRule();
         this.designated = type.coreMode() == CoreMode.DESIGNATED;
+    }
+
+    /** The type this index keeps. */
+    public MultiblockType<S> type() {
+        return type;
     }
 
     /** The multiblock the block at {@code pos} belongs to: its oldest core's view; empty when none. */
@@ -78,14 +107,44 @@ public final class MultiblockIndex<S> {
 
     /** The view of the core at {@code pos}; empty when no core of this index stands there. */
     public Optional<Multiblock<S>> core(long pos) {
+        return Optional.ofNullable(coreAt(pos));
+    }
+
+    /** {@link #core} without the {@code Optional}. */
+    public @Nullable Multiblock<S> coreAt(long pos) {
         Group<S> group = find(pos);
-        return group == null ? Optional.empty() : Optional.ofNullable(group.coreAt(pos));
+        return group == null ? null : group.coreAt(pos);
+    }
+
+    /** Whether a core of this index stands at {@code pos}. */
+    public boolean isCore(long pos) {
+        return coreAt(pos) != null;
     }
 
     /** Whether the group of the block at {@code pos} waits for a {@link #refill}. */
     public boolean dirty(long pos) {
         Group<S> group = find(pos);
         return group != null && group.dirty;
+    }
+
+    /** How many positions the index knows, over all its multiblocks; for tests. */
+    public int indexed() {
+        return index.size();
+    }
+
+    /** How many refills were asked for since {@link #clearRefills}; the caller schedules one at each core. */
+    public int refillCount() {
+        return refills.size();
+    }
+
+    /** The core of the {@code i}th refill asked for. */
+    public long refillAt(int i) {
+        return refills.getLong(i);
+    }
+
+    /** Forgets the refills asked for, once the caller scheduled them. */
+    public void clearRefills() {
+        refills.clear();
     }
 
     /** A block that the grid now reports at {@code pos} was placed at game time {@code now}. */
@@ -147,7 +206,7 @@ public final class MultiblockIndex<S> {
         }
         survivor.dark.add(pos);
         index.put(pos, survivor);
-        LongArrayList orphaned = new LongArrayList();
+        orphaned.clear();
         for (int i = 0; i < neighbours.size(); i++) {
             Group<S> other = neighbours.get(i);
             if (other != survivor) {
@@ -156,16 +215,28 @@ public final class MultiblockIndex<S> {
         }
         rebalance(survivor, orphaned);
         // Events last: the logic sees the finished multiblock.
-        for (int i = 0; i < neighbours.size(); i++) {
-            Group<S> other = neighbours.get(i);
-            if (other != survivor && !designated) {
-                logic.merged(survivor.primary(), other.primary());
+        if (neighbours.size() > 1) {
+            if (!designated) {
+                for (int i = 0; i < neighbours.size(); i++) {
+                    Group<S> other = neighbours.get(i);
+                    if (other != survivor) {
+                        logic.merged(survivor.primary(), other.primary());
+                    }
+                }
             }
+            // What the merge moved into the state may allow another limit.
+            recomputeLimit(survivor, orphaned);
         }
-        LongList added = index.containsKey(pos) ? LongLists.singleton(pos) : LongLists.EMPTY_LIST;
-        logic.changed(survivor.primary(), added, orphaned);
+        one.clear();
+        if (index.get(pos) == survivor) {
+            one.add(pos);
+        }
+        logic.changed(survivor.primary(), one, orphaned);
         if (designated) {
             updateFormed(survivor);
+        }
+        if (survivor.dirty) {
+            refills.add(survivor.primary().pos);
         }
         if (orphanNext) {
             refill(survivor, now);
@@ -173,8 +244,8 @@ public final class MultiblockIndex<S> {
     }
 
     /**
-     * The block at {@code pos} was broken. Returns the multiblock whose core should {@link #refill} on its next tick,
-     * or null when nothing is left to fill.
+     * The block at {@code pos} was broken. Returns the multiblock whose core should {@link #refill} on its next tick
+     * (also listed in {@link #refillAt}), or null when nothing is left to fill.
      */
     public @Nullable Multiblock<S> removed(long pos) {
         Group<S> group = find(pos);
@@ -185,10 +256,13 @@ public final class MultiblockIndex<S> {
         if (!group.active.remove(pos)) {
             group.dark.remove(pos);
         }
+        one.clear();
+        one.add(pos);
+        orphaned.clear();
         CoreView<S> core = group.coreAt(pos);
         if (core == null) {
-            rebalance(group, new LongArrayList());
-            logic.changed(group.primary(), LongLists.EMPTY_LIST, LongLists.singleton(pos));
+            rebalance(group, orphaned);
+            logic.changed(group.primary(), NONE, one);
         } else if (!designated) {
             if (group.size() == 0) {
                 core.dead = true;
@@ -196,10 +270,22 @@ public final class MultiblockIndex<S> {
                 logic.unformed(core);
                 return null;
             }
-            core.pos = group.active.isEmpty() ? group.dark.firstLong() : group.active.firstLong();
-            rebalance(group, new LongArrayList());
+            if (!handCoreOver(group, core)) {
+                // No member is loaded to save the multiblock: it leaves the index and reforms as chunks load.
+                for (LongIterator it = group.active.iterator(); it.hasNext();) {
+                    index.remove(it.nextLong());
+                }
+                for (LongIterator it = group.dark.iterator(); it.hasNext();) {
+                    index.remove(it.nextLong());
+                }
+                core.dead = true;
+                core.formed = false;
+                logic.unformed(core);
+                return null;
+            }
+            rebalance(group, orphaned);
             logic.coreMoved(core, pos);
-            logic.changed(core, LongLists.EMPTY_LIST, LongLists.singleton(pos));
+            logic.changed(core, NONE, one);
         } else {
             group.cores.remove(core);
             core.dead = true;
@@ -208,15 +294,38 @@ public final class MultiblockIndex<S> {
                 logic.unformed(core);
             }
             if (group.cores.isEmpty()) {
-                // The parts reach no core any more.
+                // The parts reach no core any more: they leave with it.
+                copyMembers(group, one);
                 dissolve(group);
+                logic.changed(core, NONE, one);
                 return null;
             }
-            rebalance(group, new LongArrayList());
+            rebalance(group, orphaned);
+            logic.changed(group.primary(), NONE, one);
             updateFormed(group);
         }
         group.dirty = true;
+        refills.add(group.primary().pos);
         return group.primary();
+    }
+
+    /** Gives {@code core} to the first loaded member, active before dark; false when none is loaded. */
+    private boolean handCoreOver(Group<S> group, CoreView<S> core) {
+        for (LongIterator it = group.active.iterator(); it.hasNext();) {
+            long member = it.nextLong();
+            if (grid.isLoaded(member)) {
+                core.pos = member;
+                return true;
+            }
+        }
+        for (LongIterator it = group.dark.iterator(); it.hasNext();) {
+            long member = it.nextLong();
+            if (grid.isLoaded(member)) {
+                core.pos = member;
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Fills the multiblock of the block at {@code pos} again from its cores, at game time {@code now}. */
@@ -233,16 +342,115 @@ public final class MultiblockIndex<S> {
         if (group == null) {
             return;
         }
-        int old = group.limit;
-        group.limit = type.limit(group.primary());
-        if (old == group.limit) {
+        orphaned.clear();
+        recomputeLimit(group, orphaned);
+        if (!orphaned.isEmpty()) {
+            logic.changed(group.primary(), NONE, orphaned);
+        }
+    }
+
+    /**
+     * The core at {@code core} loaded with what it saved: its placed time, state, active and dark members in order and
+     * the limit at its last fill. Members already in another multiblock (taken while this core was unloaded) make the
+     * two merge; loaded members that are no members any more, and a multiblock that saved no members ({@code complete}
+     * false), ask for a refill. A limit other than the saved one tells the logic. Members in still-unloaded chunks are
+     * taken on trust (blocks are never read there): one broken while away stays a ghost member until the next change at
+     * or around it. Returns the core's view; a core the index already knows keeps its multiblock and ignores the saved
+     * one.
+     */
+    public Multiblock<S> restore(long core, long placedAt, S state, LongList active, LongList dark, int savedLimit,
+            boolean complete) {
+        touched.clear();
+        Group<S> existing = find(core);
+        if (existing != null) {
+            CoreView<S> known = existing.coreAt(core);
+            if (known != null) {
+                return known;
+            }
+            // Another multiblock's fill took this block as a member before it loaded: take it back, then merge.
+            index.remove(core);
+            if (!existing.active.remove(core)) {
+                existing.dark.remove(core);
+            }
+            touched.add(existing);
+        }
+        Group<S> group = new Group<>();
+        CoreView<S> view = new CoreView<>(type, core, placedAt, state, group);
+        group.addCore(view);
+        group.active.add(core);
+        index.put(core, group);
+        boolean dirty = !complete;
+        dirty |= restoreInto(group, active, group.active);
+        dirty |= restoreInto(group, dark, group.dark);
+        view.formed = true;
+        group.limit = type.limit(view);
+        orphaned.clear();
+        rebalance(group, orphaned);
+        if (group.limit != savedLimit) {
+            logic.limitChanged(view, savedLimit);
+        }
+        for (int i = 0; i < touched.size(); i++) {
+            mergePair(rootOf(group), rootOf(touched.get(i)));
+        }
+        Group<S> root = rootOf(group);
+        if (dirty || root.dirty) {
+            root.dirty = true;
+            refills.add(root.primary().pos);
+        }
+        return view;
+    }
+
+    /** Adds the saved {@code members} to {@code group}; returns whether any had to be left out. */
+    private boolean restoreInto(Group<S> group, LongList members, LongLinkedOpenHashSet into) {
+        int ceiling = type.ceiling();
+        boolean dirty = false;
+        for (int i = 0; i < members.size(); i++) {
+            long pos = members.getLong(i);
+            if (group.contains(pos)) {
+                continue;
+            }
+            Group<S> owner = find(pos);
+            if (owner != null) {
+                if (!touched.contains(owner)) {
+                    touched.add(owner);
+                }
+                continue;
+            }
+            if (group.size() >= ceiling || (grid.isLoaded(pos) && role(grid.role(pos)) == MemberRole.NONE)) {
+                // Broken while the core was unloaded, or over a lowered ceiling.
+                dirty = true;
+                continue;
+            }
+            into.add(pos);
+            index.put(pos, group);
+        }
+        return dirty;
+    }
+
+    /**
+     * The core at {@code core} unloads: its multiblock leaves the index without events and is inactive until the core
+     * loads again. A designated core in a conflict leaves alone; its position stays a part of the others until it loads
+     * again and takes itself back.
+     */
+    public void unload(long core) {
+        Group<S> group = find(core);
+        if (group == null) {
             return;
         }
-        LongArrayList orphaned = new LongArrayList();
-        rebalance(group, orphaned);
-        logic.limitChanged(group.primary(), old);
-        if (!orphaned.isEmpty()) {
-            logic.changed(group.primary(), LongLists.EMPTY_LIST, orphaned);
+        CoreView<S> view = group.coreAt(core);
+        if (view == null) {
+            return;
+        }
+        if (group.cores.size() > 1) {
+            group.cores.remove(view);
+            updateFormed(group);
+            return;
+        }
+        for (LongIterator it = group.active.iterator(); it.hasNext();) {
+            index.remove(it.nextLong());
+        }
+        for (LongIterator it = group.dark.iterator(); it.hasNext();) {
+            index.remove(it.nextLong());
         }
     }
 
@@ -291,8 +499,8 @@ public final class MultiblockIndex<S> {
                 into.addCore(from.cores.get(i));
             }
             from.cores.clear();
-            // An empty group answers its old primary for the merged event; designated groups fire none.
         } else {
+            // The absorbed view keeps its core, placed time and state for the merged event.
             CoreView<S> absorbed = from.primary();
             absorbed.dead = true;
             absorbed.formed = false;
@@ -300,9 +508,19 @@ public final class MultiblockIndex<S> {
         into.dirty |= from.dirty;
     }
 
+    /** Asks the type for the group's limit again; on a change rebalances and tells the logic. */
+    private void recomputeLimit(Group<S> group, LongArrayList orphaned) {
+        int old = group.limit;
+        group.limit = type.limit(group.primary());
+        if (old != group.limit) {
+            rebalance(group, orphaned);
+            logic.limitChanged(group.primary(), old);
+        }
+    }
+
     /**
-     * Restores the order rules: cores first, at most the ceiling (the rest leave, into {@code orphaned}), the first
-     * {@code limit} active and the rest dark.
+     * Restores the order rules: cores first, at most the ceiling (the rest leave, into {@code orphaned}; cores never),
+     * the first {@code limit} active and the rest dark.
      */
     private void rebalance(Group<S> group, LongArrayList orphaned) {
         int ceiling = type.ceiling();
@@ -311,7 +529,7 @@ public final class MultiblockIndex<S> {
             group.dark.remove(core);
             group.active.addAndMoveToFirst(core);
         }
-        while (group.size() > ceiling) {
+        while (group.size() > ceiling && (!group.dark.isEmpty() || group.active.size() > group.cores.size())) {
             long out = group.dark.isEmpty() ? group.active.removeLastLong() : group.dark.removeLastLong();
             index.remove(out);
             orphaned.add(out);
@@ -342,6 +560,15 @@ public final class MultiblockIndex<S> {
         }
     }
 
+    private static <S> void copyMembers(Group<S> group, LongArrayList into) {
+        for (LongIterator it = group.active.iterator(); it.hasNext();) {
+            into.add(it.nextLong());
+        }
+        for (LongIterator it = group.dark.iterator(); it.hasNext();) {
+            into.add(it.nextLong());
+        }
+    }
+
     private void dissolve(Group<S> group) {
         for (LongIterator it = group.active.iterator(); it.hasNext();) {
             index.remove(it.nextLong());
@@ -354,10 +581,14 @@ public final class MultiblockIndex<S> {
         group.dirty = false;
     }
 
-    /** One fill's findings: per component its members in fill order, and the other groups it touched. */
+    /**
+     * One fill's findings: per component its members in fill order, and the other groups it touched. Reused: the member
+     * lists stay in {@code pool} between fills.
+     */
     private static final class Fill<S> {
         final Long2IntOpenHashMap component = new Long2IntOpenHashMap();
         final ObjectArrayList<LongArrayList> members = new ObjectArrayList<>();
+        final ObjectArrayList<LongArrayList> pool = new ObjectArrayList<>();
         final LongArrayList skipped = new LongArrayList();
         final IntArrayList touchComponent = new IntArrayList();
         final ReferenceArrayList<Group<S>> touchGroup = new ReferenceArrayList<>();
@@ -365,12 +596,32 @@ public final class MultiblockIndex<S> {
         Fill() {
             component.defaultReturnValue(-1);
         }
+
+        void clear() {
+            component.clear();
+            members.clear();
+            skipped.clear();
+            touchComponent.clear();
+            touchGroup.clear();
+        }
+
+        LongArrayList next() {
+            int at = members.size();
+            if (at == pool.size()) {
+                pool.add(new LongArrayList());
+            }
+            LongArrayList list = pool.get(at);
+            list.clear();
+            members.add(list);
+            return list;
+        }
     }
 
     private void refill(Group<S> group, long now) {
         group.dirty = false;
         int ceiling = type.ceiling();
-        Fill<S> fill = new Fill<>();
+        Fill<S> fill = this.fill;
+        fill.clear();
         // Designated: one component per set of cores that reach each other; elected: the core's.
         for (int i = 0; i < group.cores.size(); i++) {
             long core = group.cores.get(i).pos;
@@ -382,8 +633,10 @@ public final class MultiblockIndex<S> {
         for (int i = 0; i < fill.skipped.size(); i++) {
             fill.component.putIfAbsent(fill.skipped.getLong(i), Integer.MAX_VALUE);
         }
-        LongArrayList lost = new LongArrayList();
-        LongArrayList removed = new LongArrayList();
+        LongArrayList lost = this.lost;
+        LongArrayList removed = removedScratch;
+        lost.clear();
+        removed.clear();
         collectLost(group.active, fill, lost, removed);
         collectLost(group.dark, fill, lost, removed);
         if (!designated) {
@@ -393,17 +646,29 @@ public final class MultiblockIndex<S> {
                 }
             }
         }
-        LongArrayList added = new LongArrayList();
+        LongArrayList added = addedScratch;
+        added.clear();
         LongArrayList main = fill.members.get(0);
         for (int i = 0; i < main.size(); i++) {
             if (!group.contains(main.getLong(i))) {
                 added.add(main.getLong(i));
             }
         }
+        // Designated parts compare their members with the shared ones before (a rare path, so it may allocate).
+        @Nullable
+        LongOpenHashSet before = null;
+        if (designated && fill.members.size() > 1) {
+            before = new LongOpenHashSet(group.size());
+            before.addAll(group.active);
+            before.addAll(group.dark);
+        }
         // Parts: designated components beyond the first take their cores along; elected lost groups get new states.
-        ObjectArrayList<Group<S>> groups = new ObjectArrayList<>(fill.members.size());
+        ObjectArrayList<Group<S>> groups = this.groups;
+        groups.clear();
         groups.add(group);
-        ObjectArrayList<CoreView<S>> cores = new ObjectArrayList<>(group.cores);
+        ObjectArrayList<CoreView<S>> cores = coresScratch;
+        cores.clear();
+        cores.addAll(group.cores);
         group.cores.clear();
         for (int c = 1; c < fill.members.size(); c++) {
             Group<S> part = new Group<>();
@@ -422,8 +687,9 @@ public final class MultiblockIndex<S> {
                 groups.get(fill.component.get(core.pos)).addCore(core);
             }
         }
+        cores.clear();
         // Members that no component took leave.
-        LongArrayList orphaned = new LongArrayList();
+        orphaned.clear();
         for (int i = 0; i < lost.size(); i++) {
             int c = fill.component.get(lost.getLong(i));
             if (c < 0 || c >= fill.members.size()) {
@@ -432,18 +698,18 @@ public final class MultiblockIndex<S> {
             }
         }
         int oldLimit = group.limit;
+        group.active.clear();
+        group.dark.clear();
         for (int c = 0; c < groups.size(); c++) {
             Group<S> target = groups.get(c);
             LongArrayList order = fill.members.get(c);
-            target.limit = type.limit(target.primary());
-            LongLinkedOpenHashSet active = new LongLinkedOpenHashSet();
-            LongLinkedOpenHashSet dark = new LongLinkedOpenHashSet();
             for (int i = 0; i < order.size(); i++) {
                 long pos = order.getLong(i);
-                (i < target.limit ? active : dark).add(pos);
+                target.active.add(pos);
                 index.put(pos, target);
             }
-            target.setSets(active, dark);
+            // The members are in place before the type reads its limit; rebalance darkens those over it.
+            target.limit = type.limit(target.primary());
             rebalance(target, orphaned);
         }
         if (group.limit != oldLimit) {
@@ -458,6 +724,13 @@ public final class MultiblockIndex<S> {
                 parts.add(groups.get(c).primary());
             }
             logic.split(group.primary(), parts);
+            for (int c = 1; c < groups.size(); c++) {
+                if (before == null) {
+                    logic.formed(groups.get(c).primary());
+                } else {
+                    partChanged(groups.get(c), before);
+                }
+            }
         }
         if (designated) {
             for (int c = 0; c < groups.size(); c++) {
@@ -465,6 +738,31 @@ public final class MultiblockIndex<S> {
             }
         }
         mergeTouching(fill, groups);
+        groups.clear();
+    }
+
+    /** A designated part's {@code changed}: its members against the shared ones {@code before} the split. */
+    private void partChanged(Group<S> part, LongOpenHashSet before) {
+        LongArrayList added = new LongArrayList();
+        LongArrayList removed = new LongArrayList();
+        for (LongIterator it = before.iterator(); it.hasNext();) {
+            long pos = it.nextLong();
+            if (!part.contains(pos)) {
+                removed.add(pos);
+            }
+        }
+        addMissing(part.active, before, added);
+        addMissing(part.dark, before, added);
+        logic.changed(part.primary(), added, removed);
+    }
+
+    private static void addMissing(LongLinkedOpenHashSet set, LongOpenHashSet before, LongArrayList into) {
+        for (LongIterator it = set.iterator(); it.hasNext();) {
+            long pos = it.nextLong();
+            if (!before.contains(pos)) {
+                into.add(pos);
+            }
+        }
     }
 
     /** Adds to {@code lost} and {@code removed} the members of {@code set} outside the first component. */
@@ -482,24 +780,33 @@ public final class MultiblockIndex<S> {
     /** Groups that a fill found touching another multiblock merge into the oldest (designated: conflict). */
     private void mergeTouching(Fill<S> fill, ObjectArrayList<Group<S>> groups) {
         for (int i = 0; i < fill.touchGroup.size(); i++) {
-            Group<S> a = rootOf(groups.get(fill.touchComponent.getInt(i)));
-            Group<S> b = rootOf(fill.touchGroup.get(i));
-            if (a == b || a.cores.isEmpty() || b.cores.isEmpty()) {
-                continue;
-            }
-            Group<S> survivor = b.primary().olderThan(a.primary()) ? b : a;
-            Group<S> other = survivor == a ? b : a;
-            absorb(survivor, other);
-            LongArrayList orphaned = new LongArrayList();
-            rebalance(survivor, orphaned);
-            if (designated) {
-                updateFormed(survivor);
-            } else {
-                logic.merged(survivor.primary(), other.primary());
-            }
-            if (!orphaned.isEmpty()) {
-                logic.changed(survivor.primary(), LongLists.EMPTY_LIST, orphaned);
-            }
+            mergePair(rootOf(groups.get(fill.touchComponent.getInt(i))), rootOf(fill.touchGroup.get(i)));
+        }
+    }
+
+    /** Merges two touching groups into the older; fires the events and asks for a refill if either waited for one. */
+    private void mergePair(Group<S> a, Group<S> b) {
+        if (a == b || a.cores.isEmpty() || b.cores.isEmpty()) {
+            return;
+        }
+        Group<S> survivor = b.primary().olderThan(a.primary()) ? b : a;
+        Group<S> other = survivor == a ? b : a;
+        CoreView<S> absorbed = other.primary();
+        absorb(survivor, other);
+        LongArrayList orphaned = mergeOrphaned;
+        orphaned.clear();
+        rebalance(survivor, orphaned);
+        if (designated) {
+            updateFormed(survivor);
+        } else {
+            logic.merged(survivor.primary(), absorbed);
+        }
+        recomputeLimit(survivor, orphaned);
+        if (!orphaned.isEmpty()) {
+            logic.changed(survivor.primary(), NONE, orphaned);
+        }
+        if (survivor.dirty) {
+            refills.add(survivor.primary().pos);
         }
     }
 
@@ -514,18 +821,15 @@ public final class MultiblockIndex<S> {
     /**
      * Breadth-first from {@code start} as a new component of {@code fill}: members of {@code group} and members of no
      * multiblock, joined by the join rule (designated cores never to cores), nearest first, up to {@code ceiling}.
-     * Across an unloaded block only known members of {@code group} count.
+     * Across an unloaded block only known members of {@code group} count. The component's member list is the queue.
      */
     private void fill(Group<S> group, long start, Fill<S> fill, int ceiling) {
         int component = fill.members.size();
-        LongArrayList out = new LongArrayList();
-        fill.members.add(out);
-        LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
+        LongArrayList out = fill.next();
         fill.component.put(start, component);
         out.add(start);
-        queue.enqueue(start);
-        while (!queue.isEmpty()) {
-            long at = queue.dequeueLong();
+        for (int head = 0; head < out.size(); head++) {
+            long at = out.getLong(head);
             boolean atLoaded = grid.isLoaded(at);
             boolean atCore = designated && isCore(group, at, atLoaded);
             for (Direction side : SIDES) {
@@ -566,7 +870,6 @@ public final class MultiblockIndex<S> {
                 }
                 fill.component.put(next, component);
                 out.add(next);
-                queue.enqueue(next);
             }
         }
     }
