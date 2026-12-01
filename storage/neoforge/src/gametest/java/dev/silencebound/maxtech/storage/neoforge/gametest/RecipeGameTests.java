@@ -44,8 +44,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * The Recipe Book's api types (recipe book PR 2): the recipe codec keeps every field of every worker type, substitute
- * switches and per-slot overrides survive a save, and recipes the api refuses (smithing or stonecutting on a machine
- * among them) do not decode.
+ * switches and per-slot overrides survive a save, and recipes the api refuses (smithing or stonecutting on a machine,
+ * an override or picked key of another kind than its slot, since PR 4) do not decode.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class RecipeGameTests {
@@ -54,6 +54,7 @@ public final class RecipeGameTests {
     private static final KindKey<ItemKey> IRON_ORE = StorageKeys.of(ItemKey.of(Items.IRON_ORE));
     private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
     private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> COAL = StorageKeys.of(ItemKey.of(Items.COAL));
     private static final KindKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
 
     static {
@@ -91,6 +92,7 @@ public final class RecipeGameTests {
                 List.of(input(new PatternIngredient.ItemTag(ItemTags.COALS), 1),
                         new PatternInput(new PatternIngredient.Exact(WATER), 250, Optional.of(Direction.UP), false),
                         new PatternInput(new PatternIngredient.Exact(IRON_ORE), 2, Optional.empty(), true)),
+                List.of(COAL, WATER, IRON_ORE),
                 List.of(new PatternOutput(IRON, 2, 1f), new PatternOutput(COBBLE, 1, 0.25f)),
                 Optional.of(ResourceLocation.fromNamespaceAndPath("othermod", "mixing")),
                 Optional.of(ResourceLocation.fromNamespaceAndPath("othermod", "iron_mix")),
@@ -107,20 +109,21 @@ public final class RecipeGameTests {
         PatternInput ore = input(new PatternIngredient.Exact(IRON_ORE), 1);
         List<PatternOutput> iron = List.of(new PatternOutput(IRON, 1, 1f));
         return List.of(processing(),
-                new Recipe(UUID.randomUUID(), Recipe.Mode.CRAFTING, List.of(ore, ore), iron, Optional.empty(),
-                        Optional.empty(), WorkerType.crafter(), 5, true, Recipe.Source.MANUAL,
+                new Recipe(UUID.randomUUID(), Recipe.Mode.CRAFTING, List.of(ore, ore), List.of(IRON_ORE, IRON_ORE),
+                        iron, Optional.empty(), Optional.empty(), WorkerType.crafter(), 5, true, Recipe.Source.MANUAL,
                         new Recipe.Substitutes(true, false), Map.of()),
-                new Recipe(UUID.randomUUID(), Recipe.Mode.PROCESSING, List.of(),
+                new Recipe(UUID.randomUUID(), Recipe.Mode.PROCESSING, List.of(), List.of(),
                         List.of(new PatternOutput(COBBLE, 1, 1f)), Optional.empty(), Optional.empty(),
                         new WorkerType.Generator(new WorkerType.Target.Block(
                                 ResourceLocation.fromNamespaceAndPath("othermod", "cobble_gen"))),
                         1, true, Recipe.Source.MANUAL, Recipe.Substitutes.NONE, Map.of()),
-                new Recipe(UUID.randomUUID(), Recipe.Mode.STONECUTTING, List.of(ore), iron,
+                new Recipe(UUID.randomUUID(), Recipe.Mode.STONECUTTING, List.of(ore), List.of(IRON_ORE), iron,
                         Optional.of(ResourceLocation.withDefaultNamespace("stonecutting")), Optional.empty(),
                         WorkerType.crafter(), 0, true, Recipe.Source.DETECTED, new Recipe.Substitutes(false, true),
                         Map.of()),
-                new Recipe(UUID.randomUUID(), Recipe.Mode.SMITHING, List.of(ore, ore, ore), iron, Optional.empty(),
-                        Optional.empty(), WorkerType.crafter(), 0, true, Recipe.Source.MANUAL, Recipe.Substitutes.NONE,
+                new Recipe(UUID.randomUUID(), Recipe.Mode.SMITHING, List.of(ore, ore, ore),
+                        List.of(IRON_ORE, IRON_ORE, IRON_ORE), iron, Optional.empty(), Optional.empty(),
+                        WorkerType.crafter(), 0, true, Recipe.Source.MANUAL, Recipe.Substitutes.NONE,
                         Map.of(1, new Recipe.SlotOverride.PinExact(IRON_ORE))));
     }
 
@@ -198,6 +201,18 @@ public final class RecipeGameTests {
         refuse(ops, accepted, processing, "an energy pin", json -> override(json, 0).getAsJsonObject("override").add(
                 "key",
                 KindKey.CODEC.encodeStart(ops, new KindKey<>(ResourceKinds.ENERGY, EnergyKey.INSTANCE)).getOrThrow()));
+        refuse(ops, accepted, processing, "a fluid pin on an item slot", json -> override(json, 0)
+                .getAsJsonObject("override").add("key", KindKey.CODEC.encodeStart(ops, WATER).getOrThrow()));
+        refuse(ops, accepted, processing, "an item tag opened on a fluid slot", json -> {
+            JsonObject open = override(json, 1).getAsJsonObject("override");
+            open.addProperty("type", "item_tag");
+            open.addProperty("tag", "minecraft:logs");
+        });
+        refuse(ops, accepted, processing, "a picked key other than the exact input's",
+                json -> json.getAsJsonArray("picked").set(2, KindKey.CODEC.encodeStart(ops, IRON).getOrThrow()));
+        refuse(ops, accepted, processing, "a fluid picked for an item tag",
+                json -> json.getAsJsonArray("picked").set(0, KindKey.CODEC.encodeStart(ops, WATER).getOrThrow()));
+        refuse(ops, accepted, processing, "a picked key missing", json -> json.getAsJsonArray("picked").remove(2));
         refuse(ops, accepted, crafting, "ten crafting inputs", json -> inputs(json, 10));
         refuse(ops, accepted, crafting, "a crafting recipe without inputs", json -> inputs(json, 0));
         refuse(ops, accepted, smithing, "two smithing inputs", json -> inputs(json, 2));
@@ -213,7 +228,7 @@ public final class RecipeGameTests {
                 () -> new WorkerType.Target.Group("g".repeat(WorkerType.Target.MAX_LABEL + 1)));
         refuseNew(accepted, "a stonecutting recipe for a machine (api)",
                 () -> new Recipe(UUID.randomUUID(), Recipe.Mode.STONECUTTING, stonecutting.inputs(),
-                        stonecutting.outputs(), Optional.empty(), Optional.empty(),
+                        stonecutting.picked(), stonecutting.outputs(), Optional.empty(), Optional.empty(),
                         new WorkerType.Machine(
                                 new WorkerType.Target.Block(ResourceLocation.withDefaultNamespace("stonecutter"))),
                         0, true, Recipe.Source.MANUAL, Recipe.Substitutes.NONE, Map.of()));
@@ -255,14 +270,18 @@ public final class RecipeGameTests {
         throw new GameTestAssertException("no override for slot " + slot);
     }
 
-    /** The first input repeated {@code count} times. */
+    /** The first input and its picked key repeated {@code count} times. */
     private static void inputs(JsonObject json, int count) {
         JsonElement first = json.getAsJsonArray("inputs").get(0);
+        JsonElement firstPicked = json.getAsJsonArray("picked").get(0);
         JsonArray inputs = new JsonArray();
+        JsonArray picked = new JsonArray();
         for (int i = 0; i < count; i++) {
             inputs.add(first.deepCopy());
+            picked.add(firstPicked.deepCopy());
         }
         json.add("inputs", inputs);
+        json.add("picked", picked);
     }
 
     private static void crafter(JsonObject json) {

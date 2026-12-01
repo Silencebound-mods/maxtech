@@ -33,6 +33,8 @@ public final class RecipeBook {
     private final LinkedHashMap<UUID, Recipe> recipes = new LinkedHashMap<>();
     private final List<Tag> kept;
     private final Runnable changed;
+    /** Counts the changes, so a network's recipe index knows when to build again. */
+    private long version;
 
     RecipeBook(KeptList<Recipe> saved, Runnable changed) {
         for (Recipe recipe : saved.known()) {
@@ -50,6 +52,11 @@ public final class RecipeBook {
     /** Whether the book holds nothing. */
     public boolean isEmpty() {
         return size() == 0;
+    }
+
+    /** Changes with every add, update and remove; compare for equality only. */
+    public long version() {
+        return version;
     }
 
     /** Saved recipes that do not load now, kept as saved. */
@@ -76,6 +83,7 @@ public final class RecipeBook {
             return AddResult.FULL;
         }
         recipes.put(recipe.id(), recipe);
+        version++;
         changed.run();
         return AddResult.ADDED;
     }
@@ -86,6 +94,7 @@ public final class RecipeBook {
             return false;
         }
         recipes.put(recipe.id(), recipe);
+        version++;
         changed.run();
         return true;
     }
@@ -95,6 +104,7 @@ public final class RecipeBook {
         if (recipes.remove(id) == null) {
             return false;
         }
+        version++;
         changed.run();
         return true;
     }

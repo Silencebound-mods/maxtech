@@ -1876,6 +1876,14 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 - Unit tests in `storage/common/src/test` cannot bootstrap the registries on 21.1 (Lib's `GameBootstrap` note), so
   codec tests that hold item or fluid keys are GameTests.
 
+## Recipe Book planner (2026-12-01; verified in `neoforge-21.1.268-sources.jar` and the `network_recipes_*` GameTests)
+
+- 1.21.1: `Holder.tags()` returns `Stream<TagKey<T>>` (no list); `Registry.getTagOrEmpty(TagKey)` is an `Iterable<Holder<T>>`.
+- Vanilla's fluid tag `minecraft:water` holds `flowing_water` as well as `water`, so a fluid key of flowing water
+  shares a tag with water (a usable second fluid in substitute tests).
+- A test break that leaves a private method or local unused fails the compile (Error Prone `UnusedMethod`,
+  `UnusedVariable`, `-Werror`): break by changing a condition, not by deleting the call.
+
 ## Recipe Library (2026-12-01; verified in `neoforge-21.1.268-sources.jar` from `build/moddev/artifacts`, Lib's `lib.api.multiblock` sources and the `recipe_library_*` GameTests)
 
 - `GameTestHelper.destroyBlock(pos)` calls `level.destroyBlock(abs, false, null)`: no drops. A test that checks a block's drop calls `helper.getLevel().destroyBlock(helper.absolutePos(pos), true)`.

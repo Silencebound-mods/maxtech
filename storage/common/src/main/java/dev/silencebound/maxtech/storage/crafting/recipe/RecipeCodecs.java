@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
@@ -91,6 +92,7 @@ public final class RecipeCodecs {
     public static final Codec<Recipe> RECIPE = RecordCodecBuilder.<Raw>create(instance -> instance
             .group(UUIDUtil.CODEC.fieldOf("id").forGetter(Raw::id), MODE.fieldOf("mode").forGetter(Raw::mode),
                     PatternCodecs.INPUT.listOf(0, PatternCodecs.MAX_INPUTS).fieldOf("inputs").forGetter(Raw::inputs),
+                    PatternCodecs.KEY.listOf(0, PatternCodecs.MAX_INPUTS).fieldOf("picked").forGetter(Raw::picked),
                     PatternCodecs.OUTPUT.listOf(1, PatternCodecs.MAX_OUTPUTS).fieldOf("outputs")
                             .forGetter(Raw::outputs),
                     ResourceLocation.CODEC.optionalFieldOf("recipe_type").forGetter(Raw::recipeType),
@@ -194,22 +196,22 @@ public final class RecipeCodecs {
 
     private static DataResult<Recipe> build(Raw raw) {
         try {
-            return DataResult.success(new Recipe(raw.id, raw.mode, raw.inputs, raw.outputs, raw.recipeType, raw.recipe,
-                    raw.worker, raw.priority, raw.enabled, raw.source, raw.substitutes, raw.overrides));
+            return DataResult.success(new Recipe(raw.id, raw.mode, raw.inputs, raw.picked, raw.outputs, raw.recipeType,
+                    raw.recipe, raw.worker, raw.priority, raw.enabled, raw.source, raw.substitutes, raw.overrides));
         } catch (IllegalArgumentException e) {
             return DataResult.error(e::getMessage);
         }
     }
 
     /** The fields before the api's checks. */
-    private record Raw(UUID id, Recipe.Mode mode, List<PatternInput> inputs, List<PatternOutput> outputs,
-            Optional<ResourceLocation> recipeType, Optional<ResourceLocation> recipe, WorkerType worker, int priority,
-            boolean enabled, Recipe.Source source, Recipe.Substitutes substitutes,
+    private record Raw(UUID id, Recipe.Mode mode, List<PatternInput> inputs, List<KindKey<?>> picked,
+            List<PatternOutput> outputs, Optional<ResourceLocation> recipeType, Optional<ResourceLocation> recipe,
+            WorkerType worker, int priority, boolean enabled, Recipe.Source source, Recipe.Substitutes substitutes,
             Map<Integer, Recipe.SlotOverride> overrides) {
         static Raw of(Recipe recipe) {
-            return new Raw(recipe.id(), recipe.mode(), recipe.inputs(), recipe.outputs(), recipe.recipeType(),
-                    recipe.recipe(), recipe.worker(), recipe.priority(), recipe.enabled(), recipe.source(),
-                    recipe.substitutes(), recipe.overrides());
+            return new Raw(recipe.id(), recipe.mode(), recipe.inputs(), recipe.picked(), recipe.outputs(),
+                    recipe.recipeType(), recipe.recipe(), recipe.worker(), recipe.priority(), recipe.enabled(),
+                    recipe.source(), recipe.substitutes(), recipe.overrides());
         }
     }
 }

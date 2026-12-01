@@ -21,13 +21,16 @@ import org.jetbrains.annotations.ApiStatus;
  * when inputs are missing.
  *
  * <p>
- * Substitutes: {@link #substitutes()} opens every tagged input recipe-wide, per resource kind; an entry in
- * {@link #overrides()} wins over it for its input slot.
+ * Substitutes: every input slot remembers the exact key the player placed ({@link #picked()}). With the recipe-wide
+ * {@link #substitutes()} switch of its kind off, a slot takes only that key. On, a recipe taken from a game recipe
+ * ({@link #recipe()} present) also lets in what that recipe's ingredient allows, kept as the input's tag; an exact
+ * input, or any input of a recipe without a source recipe (manual, recorded), stays its picked key. An entry in
+ * {@link #overrides()} wins over the switch for its slot: a pin takes only its key, an open tag every key of the tag.
  *
  * <p>
  * Immutable; safe on any thread.
  * <p>
- * Experimental (Storage 0.12.0): may change in any Storage minor version, also after 1.0.
+ * Experimental (Storage 0.12.0; picked keys since 0.13.0): may change in any Storage minor version, also after 1.0.
  *
  * @param id
  *            the recipe's id in the book, kept when it is copied to another network
@@ -37,6 +40,9 @@ import org.jetbrains.annotations.ApiStatus;
  *            inputs per craft, in slot order: none for a {@link WorkerType.Generator generator}; at least one
  *            otherwise, at most nine for {@link Mode#CRAFTING}, three for {@link Mode#SMITHING} and one for
  *            {@link Mode#STONECUTTING}
+ * @param picked
+ *            per input, the exact key the player placed in its slot (since Storage 0.13.0): the input's own key for an
+ *            exact input, an item for an item tag, a fluid for a fluid tag; never energy or an unknown resource
  * @param outputs
  *            outputs per craft, at least one; the first is the main output
  * @param recipeType
@@ -59,9 +65,10 @@ import org.jetbrains.annotations.ApiStatus;
  *            for none
  */
 @ApiStatus.Experimental
-public record Recipe(UUID id, Mode mode, List<PatternInput> inputs, List<PatternOutput> outputs,
-        Optional<ResourceLocation> recipeType, Optional<ResourceLocation> recipe, WorkerType worker, int priority,
-        boolean enabled, Source source, Substitutes substitutes, Map<Integer, SlotOverride> overrides) {
+public record Recipe(UUID id, Mode mode, List<PatternInput> inputs, List<KindKey<?>> picked,
+        List<PatternOutput> outputs, Optional<ResourceLocation> recipeType, Optional<ResourceLocation> recipe,
+        WorkerType worker, int priority, boolean enabled, Source source, Substitutes substitutes,
+        Map<Integer, SlotOverride> overrides) {
     /** How a recipe is laid out and edited. */
     public enum Mode {
         /** A crafting-table recipe in a three by three grid, run by a Crafter. */
@@ -85,8 +92,10 @@ public record Recipe(UUID id, Mode mode, List<PatternInput> inputs, List<Pattern
     }
 
     /**
-     * Recipe-wide substitutes: whether an input given as a tag may use any key of the tag (true) or only the key the
-     * player picked (false).
+     * Recipe-wide substitutes, per resource kind: whether a slot of that kind without an override may use what the
+     * source recipe's ingredient allows (true: its tag's keys for a tag input of a recipe with a
+     * {@linkplain Recipe#recipe() source recipe}) or only its {@linkplain Recipe#picked() picked} key (false). Exact
+     * inputs, recipes without a source recipe and kinds other than items and fluids always take their picked key.
      *
      * <p>
      * Immutable; safe on any thread.
@@ -141,11 +150,13 @@ public record Recipe(UUID id, Mode mode, List<PatternInput> inputs, List<Pattern
 
     /**
      * Copies the lists and the map. Throws {@link IllegalArgumentException} when the inputs do not fit the mode or the
-     * worker type, without outputs, when the mode does not fit the worker type, or for an override of a slot that has
-     * no input.
+     * worker type, without outputs, when the mode does not fit the worker type, when the picked keys do not fit the
+     * inputs (one per input, the exact input's key, the tag's kind), or for an override of a slot that has no input or
+     * whose kind differs from the slot's.
      */
     public Recipe {
         inputs = List.copyOf(inputs);
+        picked = List.copyOf(picked);
         outputs = List.copyOf(outputs);
         overrides = Map.copyOf(overrides);
         if (outputs.isEmpty()) {
@@ -172,10 +183,45 @@ public record Recipe(UUID id, Mode mode, List<PatternInput> inputs, List<Pattern
         if (inputs.size() > most || (mode == Mode.SMITHING && inputs.size() != 3)) {
             throw new IllegalArgumentException("mode " + mode + " cannot hold " + inputs.size() + " inputs");
         }
-        for (Integer slot : overrides.keySet()) {
+        if (picked.size() != inputs.size()) {
+            throw new IllegalArgumentException(inputs.size() + " inputs but " + picked.size() + " picked keys");
+        }
+        for (int i = 0; i < inputs.size(); i++) {
+            checkPicked(inputs.get(i).ingredient(), picked.get(i), i);
+        }
+        for (Map.Entry<Integer, SlotOverride> entry : overrides.entrySet()) {
+            int slot = entry.getKey();
             if (slot < 0 || slot >= inputs.size()) {
                 throw new IllegalArgumentException("override for slot " + slot + " without an input");
             }
+            checkOverride(entry.getValue(), picked.get(slot), slot);
+        }
+    }
+
+    private static void checkPicked(PatternIngredient ingredient, KindKey<?> key, int slot) {
+        if (key.kind() == ResourceKinds.ENERGY || key.isUnknown()) {
+            throw new IllegalArgumentException("slot " + slot + " cannot hold a key of kind " + key.kindId());
+        }
+        boolean fits = switch (ingredient) {
+            case PatternIngredient.Exact exact -> exact.key().equals(key);
+            case PatternIngredient.ItemTag tag -> key.kind() == ResourceKinds.ITEM;
+            case PatternIngredient.FluidTag tag -> key.kind() == ResourceKinds.FLUID;
+        };
+        if (!fits) {
+            throw new IllegalArgumentException("slot " + slot + "'s picked key does not fit its input");
+        }
+    }
+
+    /** A pin's kind must be the slot's, an open tag's registry the slot's kind (items or fluids). */
+    private static void checkOverride(SlotOverride override, KindKey<?> slotKey, int slot) {
+        boolean fits = switch (override) {
+            case SlotOverride.PinExact pin -> pin.key().kind() == slotKey.kind();
+            case SlotOverride.OpenTag open -> open.tag().isFor(Registries.ITEM)
+                    ? slotKey.kind() == ResourceKinds.ITEM
+                    : slotKey.kind() == ResourceKinds.FLUID;
+        };
+        if (!fits) {
+            throw new IllegalArgumentException("slot " + slot + "'s override is of another kind than its input");
         }
     }
 
