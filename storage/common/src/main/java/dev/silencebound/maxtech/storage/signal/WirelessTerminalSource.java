@@ -12,6 +12,7 @@ import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import dev.silencebound.maxtech.storage.terminal.TerminalSource;
 import dev.silencebound.maxtech.storage.terminal.TerminalStatus;
 import dev.silencebound.maxtech.storage.terminal.filter.CarriedViewFilters;
+import dev.silencebound.maxtech.storage.tool.universal.UniversalTerminalItem;
 import it.unimi.dsi.fastutil.ints.Int2LongMap;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerPlayer;
@@ -59,10 +60,20 @@ public final class WirelessTerminalSource implements TerminalSource {
         return stack.isEmpty() ? 0 : Math.max(0, WirelessTerminalItem.energy(stack) - spending.spent);
     }
 
+    /** The carried slot the terminal was opened from. */
+    public CarriedSlot slot() {
+        return slot;
+    }
+
+    @Override
+    public boolean universal() {
+        return UniversalTerminalItem.is(slot.get());
+    }
+
     /** The stack in the slot while it is still a terminal bound to this network; empty once it was moved away. */
     private ItemStack held() {
         ItemStack stack = slot.get();
-        return stack.getItem() instanceof WirelessTerminalItem
+        return stack.getItem() instanceof PocketTerminal
                 && link.equals(stack.get(ModDataComponents.WIRELESS_LINK.get())) ? stack : ItemStack.EMPTY;
     }
 

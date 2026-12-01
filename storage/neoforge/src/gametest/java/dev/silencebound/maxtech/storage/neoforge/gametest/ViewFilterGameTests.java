@@ -358,6 +358,8 @@ public final class ViewFilterGameTests {
                     helper.getLevel().registryAccess());
             open.writeBlockPos(BlockPos.ZERO);
             open.writeBoolean(true);
+            // Not opened from a universal terminal.
+            open.writeBoolean(false);
             TerminalMenu menu = switch (kind) {
                 case 0 -> TerminalMenu.fromNetwork(1, player.getInventory(), open);
                 case 1 -> TerminalMenu.fromNetworkCrafting(1, player.getInventory(), open);

@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge.compat.constructionwand;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import dev.silencebound.maxtech.storage.tool.uplink.PocketUplinkItem;
+import dev.silencebound.maxtech.storage.tool.uplink.PocketUplink;
 import dev.silencebound.maxtech.storage.tool.uplink.UplinkSupply;
 import nadiendev.constructionwand.ConstructionWand;
 import nadiendev.constructionwand.api.IContainerHandler;
@@ -29,7 +29,7 @@ public final class UplinkContainerHandler implements IContainerHandler {
 
     @Override
     public boolean matches(Player player, ItemStack itemStack, ItemStack inventoryStack) {
-        return inventoryStack.getItem() instanceof PocketUplinkItem
+        return inventoryStack.getItem() instanceof PocketUplink
                 && inventoryStack.has(ModDataComponents.WIRELESS_LINK.get());
     }
 

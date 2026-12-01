@@ -2,18 +2,16 @@ package dev.silencebound.maxtech.storage.tool.tablet;
 
 import dev.silencebound.maxtech.lib.api.carried.CarriedSlot;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.storage.config.StorageModules;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.energy.ItemEnergy;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
 import dev.silencebound.maxtech.storage.research.ResearchNode;
-import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
 import dev.silencebound.maxtech.storage.signal.SignalContent;
-import dev.silencebound.maxtech.storage.signal.WirelessCoverage;
 import dev.silencebound.maxtech.storage.signal.WirelessTerminalItem;
 import dev.silencebound.maxtech.storage.signal.WirelessTerminalItem.Reach;
+import dev.silencebound.maxtech.storage.tool.universal.UniversalTerminalItem;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
@@ -44,7 +42,7 @@ import org.jspecify.annotations.Nullable;
  * fills; each pull from or return to the network costs {@code crafting.tablet.energyPerOperation}, and an empty tablet
  * does not open. See {@link CraftingTabletMenu} for what the grid does.
  */
-public final class CraftingTabletItem extends Item {
+public final class CraftingTabletItem extends Item implements PocketCraftingGrid {
     /** The charge bar's colour, as the wireless terminal's. */
     private static final int BAR_COLOUR = 0x46B2BD;
 
@@ -79,27 +77,20 @@ public final class CraftingTabletItem extends Item {
      * the tablet's own charge. Server thread.
      */
     public static Reach reach(ServerPlayer player, ItemStack stack) {
-        if (!StorageModules.WIRELESS.isEnabled()) {
-            return Reach.DISABLED;
-        }
-        if (!ResearchUnlocks.isUnlocked(player, ResearchGates.WIRELESS_TERMINAL)) {
-            return Reach.LOCKED;
-        }
-        GlobalPos link = stack.get(ModDataComponents.WIRELESS_LINK.get());
-        if (link == null) {
-            return Reach.UNBOUND;
-        }
-        ControllerBlockEntity core = WirelessTerminalItem.core(player, link);
-        if (core == null || core.network() == null) {
-            return Reach.NO_NETWORK;
-        }
-        if (!WirelessCoverage.reaches(core, player.level(), player.position())) {
-            return link.dimension().equals(player.level().dimension()) || WirelessCoverage.range(core) <= 0
-                    ? Reach.OUT_OF_RANGE
-                    : Reach.OTHER_DIMENSION;
-        }
-        int cost = energyPerOperation();
-        return cost > 0 && energy(stack) < cost ? Reach.NO_POWER : Reach.OK;
+        return WirelessTerminalItem.reach(player, stack,
+                stack.getItem() instanceof PocketCraftingGrid grid
+                        ? grid.gridEnergyPerOperation()
+                        : energyPerOperation());
+    }
+
+    @Override
+    public int gridCapacity() {
+        return capacity();
+    }
+
+    @Override
+    public int gridEnergyPerOperation() {
+        return energyPerOperation();
     }
 
     /**
@@ -115,7 +106,7 @@ public final class CraftingTabletItem extends Item {
     public static @Nullable TabletAccess access(ServerPlayer player, CarriedSlot slot) {
         ItemStack stack = slot.get();
         GlobalPos link = stack.get(ModDataComponents.WIRELESS_LINK.get());
-        if (!(stack.getItem() instanceof CraftingTabletItem) || link == null) {
+        if (!(stack.getItem() instanceof PocketCraftingGrid grid) || link == null) {
             return null;
         }
         Reach reach = reach(player, stack);
@@ -123,7 +114,7 @@ public final class CraftingTabletItem extends Item {
         if (core == null || core.network() == null || (reach != Reach.OK && reach != Reach.NO_POWER)) {
             return null;
         }
-        return new TabletAccess(player, slot, link, core);
+        return new TabletAccess(player, slot, link, core, grid);
     }
 
     @Override
@@ -155,8 +146,7 @@ public final class CraftingTabletItem extends Item {
             Platform.get().menus().open(player,
                     new SimpleMenuProvider((id, inventory, opener) -> CraftingTabletMenu.server(id, inventory, access),
                             stack.getHoverName()),
-                    buffer -> {
-                    });
+                    buffer -> buffer.writeBoolean(UniversalTerminalItem.is(stack)));
         }
     }
 

@@ -1,0 +1,25 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "maxtech_lib:content_enabled",
+      "toggle": "maxtech_storage:wireless"
+    }
+  ],
+  "type": "maxtech_storage:universal_terminal",
+  "category": "equipment",
+  "ingredients": [
+    {
+      "item": "maxtech_storage:wireless_terminal"
+    },
+    {
+      "item": "maxtech_storage:crafting_tablet"
+    },
+    {
+      "item": "maxtech_storage:pocket_uplink"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:universal_terminal"
+  }
+}

@@ -108,9 +108,8 @@ final class TerminalRail extends ExtractWidget {
         this.actions = actions;
         this.expanded = expanded;
         boolean listsScreens = RailModel.listsScreens(menu.status());
-        this.entries = RailModel.entries(
-                RailModel.listed(TerminalTabs.all(), listsScreens, tab -> tab.visible().test(menu)),
-                TerminalTabs.groups());
+        this.entries = RailModel.entries(RailModel.listed(TerminalTabs.all(), listsScreens,
+                tab -> tab.visible().test(menu), TerminalTabs::ownOnly), TerminalTabs.groups());
         int viewRows = view == null ? 0 : 1;
         int screenRows = listsScreens ? 1 + entries.size() : 0;
         int searchRows = RailLayout.NO_SEARCHES;

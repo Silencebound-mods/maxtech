@@ -25,7 +25,8 @@ dimension; channels <Config key="signal.antenna.channelsTier1" />,
 
 The <ItemLink id="maxtech_storage:wireless_terminal" /> opens a terminal from afar once bound to a controller; range
 comes from <ItemLink id="maxtech_storage:controller_wireless_access_mount" /> blocks and each transfer costs
-<Config key="signal.wireless.energyPerOperation" unit="MU" />.
+<Config key="signal.wireless.energyPerOperation" unit="MU" />. The
+[universal wireless terminal](universal_terminal.md) joins it with the crafting tablet and the pocket uplink.
 
 ## Across dimensions
 

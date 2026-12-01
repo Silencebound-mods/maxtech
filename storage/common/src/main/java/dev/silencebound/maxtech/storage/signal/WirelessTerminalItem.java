@@ -50,7 +50,7 @@ import org.jspecify.annotations.Nullable;
  * energy capability and spends {@code signal.wireless.energyPerOperation} per insert or extract
  * ({@link WirelessTerminalSource}); one that cannot pay an operation does not open.
  */
-public final class WirelessTerminalItem extends Item {
+public final class WirelessTerminalItem extends Item implements PocketTerminal {
     /** Why a wireless terminal opens or not. */
     public enum Reach {
         OK(""), DISABLED(SignalContent.WIRELESS_DISABLED_KEY), LOCKED(SignalContent.NEEDS_RESEARCH_KEY), UNBOUND(
@@ -171,10 +171,11 @@ public final class WirelessTerminalItem extends Item {
             return null;
         }
         return new WirelessTerminalSource(
-                new NetworkTerminal(core, viewer -> viewer == player && player.isAlive() && core.network() == network
-                        && link.equals(slot.get().get(ModDataComponents.WIRELESS_LINK.get()))
-                        && slot.get().getItem() instanceof WirelessTerminalItem && StorageModules.WIRELESS.isEnabled()
-                        && WirelessCoverage.reaches(core, player.level(), player.position())),
+                new NetworkTerminal(core,
+                        viewer -> viewer == player && player.isAlive() && core.network() == network
+                                && link.equals(slot.get().get(ModDataComponents.WIRELESS_LINK.get()))
+                                && slot.get().getItem() instanceof PocketTerminal && StorageModules.WIRELESS.isEnabled()
+                                && WirelessCoverage.reaches(core, player.level(), player.position())),
                 player, slot, link, core);
     }
 

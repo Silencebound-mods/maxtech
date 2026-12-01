@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.storage.energy.ItemEnergy;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.signal.SignalContent;
 import dev.silencebound.maxtech.storage.signal.WirelessTerminalItem;
+import dev.silencebound.maxtech.storage.tool.universal.UniversalContent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
@@ -22,6 +23,6 @@ final class SignalSetup {
         event.registerItem(Capabilities.Energy.ITEM,
                 (stack, access) -> ItemEnergy.chargeOnly(access, ModDataComponents.WIRELESS_ENERGY.get(),
                         WirelessTerminalItem.capacity(), WirelessTerminalItem.maxInput()),
-                SignalContent.WIRELESS_TERMINAL.get());
+                SignalContent.WIRELESS_TERMINAL.get(), UniversalContent.UNIVERSAL_TERMINAL.get());
     }
 }

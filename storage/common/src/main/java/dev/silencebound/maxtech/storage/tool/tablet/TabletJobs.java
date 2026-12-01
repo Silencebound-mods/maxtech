@@ -96,8 +96,7 @@ public final class TabletJobs {
         @Override
         public boolean payAction(TransactionContext transaction) {
             NetworkState network = access.network();
-            if (network == null || access.energy() < CraftingTabletItem.energyPerOperation()
-                    || !access.bridgePaid(network, transaction)) {
+            if (network == null || access.energy() < access.cost() || !access.bridgePaid(network, transaction)) {
                 return false;
             }
             charge.add(transaction);

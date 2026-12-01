@@ -58,9 +58,13 @@ public record TerminalTab(ResourceLocation id, ResourceLocation icon, Component 
         return new TerminalTab(id, icon, title, visible, opener, badge, group, order);
     }
 
-    /** Builds a tab's screen. */
+    /**
+     * Builds a tab's screen; returns null when the tab instead asks the server for another menu (the universal
+     * terminal's other screens), whose screen replaces the terminal's when it opens.
+     */
     @FunctionalInterface
     public interface Opener {
+        @Nullable
         Screen open(TerminalScreen parent, TerminalMenu menu);
     }
 

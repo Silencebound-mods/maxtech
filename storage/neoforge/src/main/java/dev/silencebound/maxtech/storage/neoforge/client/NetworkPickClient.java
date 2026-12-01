@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge.client;
 import dev.silencebound.maxtech.lib.api.carried.CarriedItems;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.signal.NetworkPick;
-import dev.silencebound.maxtech.storage.signal.WirelessTerminalItem;
+import dev.silencebound.maxtech.storage.signal.PocketTerminal;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.phys.BlockHitResult;
@@ -32,7 +32,7 @@ final class NetworkPickClient {
         LocalPlayer player = minecraft.player;
         if (player == null || player.hasInfiniteMaterials() || player.isSpectator()
                 || !(minecraft.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK
-                || CarriedItems.find(player, WirelessTerminalItem.class).isEmpty()) {
+                || CarriedItems.find(player, PocketTerminal.class).isEmpty()) {
             return;
         }
         NetworkPick.send(hit.getBlockPos());

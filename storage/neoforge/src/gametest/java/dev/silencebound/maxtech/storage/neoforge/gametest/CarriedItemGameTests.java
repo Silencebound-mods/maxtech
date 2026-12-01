@@ -33,6 +33,7 @@ import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.research.Research;
 import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.signal.PocketTerminal;
 import dev.silencebound.maxtech.storage.signal.SignalContent;
 import dev.silencebound.maxtech.storage.signal.WirelessTerminalItem;
 import dev.silencebound.maxtech.storage.signal.WirelessTerminalSource;
@@ -45,6 +46,7 @@ import dev.silencebound.maxtech.storage.tool.carried.GadgetPick;
 import dev.silencebound.maxtech.storage.tool.tablet.CraftingTabletContent;
 import dev.silencebound.maxtech.storage.tool.tablet.CraftingTabletItem;
 import dev.silencebound.maxtech.storage.tool.tablet.TabletAccess;
+import dev.silencebound.maxtech.storage.tool.universal.UniversalContent;
 import dev.silencebound.maxtech.storage.tool.uplink.PickupOverflow;
 import dev.silencebound.maxtech.storage.tool.uplink.UplinkContent;
 import java.util.ArrayList;
@@ -98,6 +100,7 @@ public final class CarriedItemGameTests {
         register("carried_gadgets_open_from_extra_slot", CarriedItemGameTests::gadgetsOpen);
         register("carried_remote_hears_notice_in_extra_slot", CarriedItemGameTests::remoteNotice);
         register("carried_pick_one_key", CarriedItemGameTests::pickOneKey);
+        register("carried_universal_from_extra_slot", CarriedItemGameTests::universalInExtraSlot);
     }
 
     private CarriedItemGameTests() {
@@ -303,6 +306,44 @@ public final class CarriedItemGameTests {
         }).thenSucceed();
     }
 
+    /**
+     * The universal terminal only in the extra slot: it is found as a terminal, opens the terminal and the grid over
+     * that slot with its one charge, stores overflow, and opens by the gadget key; emptied, all of it stops.
+     */
+    private static void universalInExtraSlot(GameTestHelper helper) {
+        installFake();
+        TestStorage.TestDevice drive = network(helper);
+        ServerPlayer player = researched(helper, "carried_universal");
+        UUID id = player.getUUID();
+        helper.startSequence().thenWaitUntil(() -> ready(helper, drive)).thenExecute(() -> {
+            ItemStack universal = charged(bound(helper, new ItemStack(UniversalContent.UNIVERSAL_TERMINAL.get())));
+            EXTRA.put(id, universal);
+            Optional<CarriedSlot> slot = CarriedItems.locate(player, PocketTerminal.class);
+            helper.assertTrue(slot.isPresent() && slot.get().get() == universal, "located as a terminal");
+            WirelessTerminalSource source = slot.isEmpty() ? null : WirelessTerminalItem.source(player, slot.get());
+            helper.assertTrue(
+                    source != null && source.stillValid(player) && source.universal() && source.energy() == 10_000,
+                    "terminal open from the slot");
+            TabletAccess access = slot.isEmpty() ? null : CraftingTabletItem.access(player, slot.get());
+            helper.assertTrue(access != null && access.canView() && access.energy() == 10_000
+                    && access.capacity() == WirelessTerminalItem.capacity(), "grid open from the slot");
+            fill(player.getInventory());
+            helper.assertValueEqual(PickupOverflow.overflow(player, item(helper, player, 6)), 6, "overflow stored");
+
+            EXTRA.remove(id);
+            helper.assertTrue(source != null && !source.stillValid(player), "terminal after the slot emptied");
+            helper.assertTrue(access != null && !access.canView(), "grid after the slot emptied");
+            helper.assertValueEqual(PickupOverflow.overflow(player, item(helper, player, 6)), 0,
+                    "overflow after the slot emptied");
+
+            FakePlayer keyed = new FakePlayer(helper.getLevel(), new GameProfile(UUID.randomUUID(), "universal_key"));
+            EXTRA.put(keyed.getUUID(), new ItemStack(UniversalContent.UNIVERSAL_TERMINAL.get()));
+            helper.assertValueEqual(CarriedOpen.carried(keyed), List.of(CarriedGadget.UNIVERSAL_TERMINAL),
+                    "the gadget key finds it");
+            EXTRA.remove(keyed.getUUID());
+        }).thenExecute(() -> EXTRA.remove(id)).thenSucceed();
+    }
+
     /** A core with a wireless access mount and a cabled test drive; returns the drive. */
     static TestStorage.TestDevice network(GameTestHelper helper) {
         helper.setBlock(CORE, ControllerContent.CONTROLLER.get());
@@ -378,7 +419,7 @@ public final class CarriedItemGameTests {
     }
 
     /** Gives {@code player}'s team the Wireless research and puts the player at the core. */
-    private static <P extends ServerPlayer> P researched(GameTestHelper helper, P player) {
+    static <P extends ServerPlayer> P researched(GameTestHelper helper, P player) {
         ServerLevel level = helper.getLevel();
         ResearchTeam team = Research.team(player, true);
         Research.addPoints(level.getServer(), team, 2000);

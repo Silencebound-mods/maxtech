@@ -22,7 +22,7 @@ public final class UplinkSupply {
 
     /** The network {@code uplink}, carried by {@code player}, takes building items from; null when none. */
     public static @Nullable NetworkState network(ServerPlayer player, ItemStack uplink) {
-        if (!(uplink.getItem() instanceof PocketUplinkItem) || player.isSpectator()) {
+        if (!(uplink.getItem() instanceof PocketUplink) || player.isSpectator()) {
             return null;
         }
         return UplinkReach.network(player, uplink, AccessLevel.FULL);

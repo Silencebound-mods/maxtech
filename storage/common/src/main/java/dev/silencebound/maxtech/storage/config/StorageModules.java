@@ -12,6 +12,7 @@ import dev.silencebound.maxtech.storage.p2p.P2PKind;
 import dev.silencebound.maxtech.storage.signal.SignalContent;
 import dev.silencebound.maxtech.storage.tool.belt.BeltContent;
 import dev.silencebound.maxtech.storage.tool.tablet.CraftingTabletContent;
+import dev.silencebound.maxtech.storage.tool.universal.UniversalContent;
 import dev.silencebound.maxtech.storage.tool.uplink.UplinkContent;
 import dev.silencebound.maxtech.storage.world.WorldContent;
 import dev.silencebound.maxtech.storage.world.WorldKind;
@@ -144,7 +145,7 @@ public final class StorageModules {
                 .hides(CellContent.MEMORY_MODULE_5).hides(CellContent.MEMORY_MODULE_6).hides(ModuleContent.VOID_MODULE)
                 .hides(ExpansionContent.DIMENSION_BRIDGE);
         WIRELESS.toggle().hides(UplinkContent.POCKET_UPLINK).hides(BeltContent.RESTOCK_BELT)
-                .hides(CraftingTabletContent.TABLET);
+                .hides(CraftingTabletContent.TABLET).hides(UniversalContent.UNIVERSAL_TERMINAL);
         for (P2PKind kind : P2PKind.values()) {
             p2p(kind).toggle().hides(P2PContent.block(kind)).hides(P2PContent.partItem(kind));
         }

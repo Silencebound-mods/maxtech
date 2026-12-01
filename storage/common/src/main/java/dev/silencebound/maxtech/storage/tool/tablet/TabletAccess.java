@@ -34,19 +34,34 @@ public final class TabletAccess {
     private final CarriedSlot slot;
     private final GlobalPos link;
     private final ControllerBlockEntity core;
+    private final PocketCraftingGrid grid;
 
-    TabletAccess(ServerPlayer player, CarriedSlot slot, GlobalPos link, ControllerBlockEntity core) {
+    TabletAccess(ServerPlayer player, CarriedSlot slot, GlobalPos link, ControllerBlockEntity core,
+            PocketCraftingGrid grid) {
         this.player = player;
         this.slot = slot;
         this.link = link;
         this.core = core;
+        this.grid = grid;
     }
 
-    /** The tablet in its slot while it is still bound to this network; empty once it was moved away. */
+    /** The carried slot the grid was opened from. */
+    public CarriedSlot slot() {
+        return slot;
+    }
+
+    /** FE the item the grid was opened from holds when full. */
+    public int capacity() {
+        return grid.gridCapacity();
+    }
+
+    /** The tablet in its slot while it is still the same kind of item bound to this network; empty once moved away. */
+    @SuppressWarnings("ReferenceEquality") // items are singletons, compared by identity
     private ItemStack held() {
         ItemStack stack = slot.get();
-        return stack.getItem() instanceof CraftingTabletItem
-                && link.equals(stack.get(ModDataComponents.WIRELESS_LINK.get())) ? stack : ItemStack.EMPTY;
+        return stack.getItem() == grid && link.equals(stack.get(ModDataComponents.WIRELESS_LINK.get()))
+                ? stack
+                : ItemStack.EMPTY;
     }
 
     /** The network while the tablet reaches it (power aside), else null. */
@@ -103,7 +118,7 @@ public final class TabletAccess {
 
     /** Takes the FE of one operation off the tablet; false (nothing taken) when it holds less. */
     boolean pay() {
-        long cost = CraftingTabletItem.energyPerOperation();
+        long cost = cost();
         ItemStack stack = held();
         if (cost <= 0) {
             return !stack.isEmpty();
@@ -160,8 +175,9 @@ public final class TabletAccess {
         return stack.copyWithCount(stack.getCount() - (int) moved);
     }
 
-    private static long cost() {
-        return CraftingTabletItem.energyPerOperation();
+    /** FE one operation costs the item the grid was opened from. */
+    long cost() {
+        return grid.gridEnergyPerOperation();
     }
 
     @SuppressWarnings("ReferenceEquality") // levels are compared by identity

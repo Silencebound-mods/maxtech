@@ -94,6 +94,14 @@ public interface TerminalSource {
         return null;
     }
 
+    /**
+     * Whether the terminal was opened from a universal terminal, whose screen then offers its other screens; read once
+     * when the menu opens. False by default.
+     */
+    default boolean universal() {
+        return false;
+    }
+
     /** The value of one of the menu's status fields ({@link TerminalMenu#STATUS} ...), for its data slots. */
     int status(int field);
 }

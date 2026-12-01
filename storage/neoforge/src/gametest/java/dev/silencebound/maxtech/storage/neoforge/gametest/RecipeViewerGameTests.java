@@ -91,7 +91,8 @@ public final class RecipeViewerGameTests {
         RegistryFriendlyByteBuf open = new RegistryFriendlyByteBuf(Unpooled.buffer(),
                 helper.getLevel().registryAccess());
         open.writeBlockPos(BlockPos.ZERO);
-        // No view filter slots, as for a wireless terminal.
+        // No view filter slots, as for a wireless terminal, and not opened from a universal terminal.
+        open.writeBoolean(false);
         open.writeBoolean(false);
         TerminalMenu menu = TerminalMenu.fromNetwork(1, player.getInventory(), open);
         KindKey<?>[] keys = {cobble, diamond};

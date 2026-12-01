@@ -8,6 +8,7 @@ import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.signal.SignalContent;
+import dev.silencebound.maxtech.storage.tool.universal.UniversalTerminalItem;
 import it.unimi.dsi.fastutil.objects.Object2LongLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import java.util.ArrayList;
@@ -91,6 +92,8 @@ public final class CraftingTabletMenu extends AbstractContainerMenu implements C
     /** What the last recipe transfer asked for, per cell; server only. */
     private List<List<ItemStack>> wanted = List.of();
     private long lastRequest = Long.MIN_VALUE / 2;
+    /** Whether the grid was opened from a universal terminal; the client's from the open buffer. */
+    private boolean universal;
 
     private CraftingTabletMenu(int containerId, Inventory inventory, @Nullable TabletAccess access,
             ContainerData data) {
@@ -123,7 +126,9 @@ public final class CraftingTabletMenu extends AbstractContainerMenu implements C
 
     /** The client's menu; its data comes from the server. */
     public static CraftingTabletMenu fromNetwork(int containerId, Inventory inventory, RegistryFriendlyByteBuf buffer) {
-        return new CraftingTabletMenu(containerId, inventory, null, new SimpleContainerData(DATA));
+        CraftingTabletMenu menu = new CraftingTabletMenu(containerId, inventory, null, new SimpleContainerData(DATA));
+        menu.universal = buffer.readBoolean();
+        return menu;
     }
 
     /** The server's menu over {@code access}. */
@@ -133,7 +138,7 @@ public final class CraftingTabletMenu extends AbstractContainerMenu implements C
             public int get(int index) {
                 return switch (index) {
                     case ENERGY -> access.energy();
-                    case CAPACITY -> CraftingTabletItem.capacity();
+                    case CAPACITY -> access.capacity();
                     case REACH -> reachNow(access);
                     default -> 0;
                 };
@@ -148,14 +153,26 @@ public final class CraftingTabletMenu extends AbstractContainerMenu implements C
                 return DATA;
             }
         };
-        return new CraftingTabletMenu(containerId, inventory, access, data);
+        CraftingTabletMenu menu = new CraftingTabletMenu(containerId, inventory, access, data);
+        menu.universal = UniversalTerminalItem.is(access.slot().get());
+        return menu;
+    }
+
+    /** Whether the grid was opened from a universal terminal, whose other screens its screen then offers. */
+    public boolean universal() {
+        return universal;
+    }
+
+    /** What the server's menu reaches the network through; null on the client. */
+    public @Nullable TabletAccess access() {
+        return access;
     }
 
     private static int reachNow(TabletAccess access) {
         if (access.network() == null) {
             return REACH_AWAY;
         }
-        return access.energy() < CraftingTabletItem.energyPerOperation() ? REACH_NO_POWER : REACH_OK;
+        return access.energy() < access.cost() ? REACH_NO_POWER : REACH_OK;
     }
 
     public int energy() {
