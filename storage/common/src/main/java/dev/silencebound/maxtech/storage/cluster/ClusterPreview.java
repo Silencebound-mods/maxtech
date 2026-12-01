@@ -84,6 +84,9 @@ public final class ClusterPreview {
         text(ClusterNeeds.Kind.CPU_LANE_EXTRA, "%1$s lane blocks add nothing: the tier's lane cap is reached");
         text(ClusterNeeds.Kind.CPU_CACHE_EXTRA, "%1$s cache blocks add nothing: the tier's batch cap is reached");
         text(ClusterNeeds.Kind.CPU_COMPLETE, "Every cap of the tier is reached");
+        text(ClusterNeeds.Kind.CPU_CO_LANES, "Co-processors add %1$s lanes past the tier's cap (at most %2$s)");
+        text(ClusterNeeds.Kind.CPU_CO_LOCKED, "%1$s co-processors add nothing until their research is done");
+        text(ClusterNeeds.Kind.CPU_CO_EXTRA, "%1$s co-processor lanes add nothing: the cap of %2$s is reached");
     }
 
     /** What the preview is of. */
@@ -327,11 +330,14 @@ public final class ClusterPreview {
         }
         CpuStats.Caps caps = CpuStats.Caps.of(best.cpuTier());
         CpuStats.Parts parts = CpuStats.Parts.fromConfig();
-        int total = bestScan.storage() + bestScan.lanes() + bestScan.caches();
-        boolean helps = !conflict && ClusterNeeds.helps(bestScan.count(part), total, maxParts, caps, parts, part);
+        int total = bestScan.total();
+        ClusterNeeds.CoProcessors co = coProcessors(best, bestScan);
+        boolean helps = !conflict && (part.coProcessor()
+                ? total < maxParts && co.lanes() < co.cap() && best.counts(part)
+                : ClusterNeeds.helps(bestScan.count(part), total, maxParts, caps, parts, part));
         List<ClusterNeeds.Need> needs = new ArrayList<>();
         ClusterNeeds.cpu(corePos, best.cpuTier().level(), bestScan.storage(), bestScan.lanes(), bestScan.caches(),
-                conflict, maxParts, caps, parts, needs);
+                conflict, maxParts, caps, parts, co, needs);
         return new Preview(Mode.CPU, corePos, cluster, growth, helps, conflict, needs);
     }
 
@@ -346,7 +352,18 @@ public final class ClusterPreview {
         ClusterNeeds.cpu(core.getBlockPos().asLong(), core.cpuTier().level(), core.count(CpuPart.STORAGE),
                 core.count(CpuPart.LANE), core.count(CpuPart.CACHE), core.conflict(),
                 StorageServerConfig.CPU_MAX_PARTS.getAsInt(), CpuStats.Caps.of(core.cpuTier()),
-                CpuStats.Parts.fromConfig(), out);
+                CpuStats.Parts.fromConfig(), coProcessors(core, core.cluster()), out);
+    }
+
+    /** The co-processor numbers of {@code scan} for the cluster of {@code core}, research checked. Server thread. */
+    private static ClusterNeeds.CoProcessors coProcessors(CpuCoreBlockEntity core, CpuCluster.Scan scan) {
+        CpuStats.CoProcessors config = CpuStats.CoProcessors.fromConfig();
+        int basic = core.counted(scan, CpuPart.CO_PROCESSOR_BASIC);
+        int advanced = core.counted(scan, CpuPart.CO_PROCESSOR_ADVANCED);
+        int elite = core.counted(scan, CpuPart.CO_PROCESSOR_ELITE);
+        int blocks = scan.basic() + scan.advanced() + scan.elite();
+        return new ClusterNeeds.CoProcessors(blocks, blocks - basic - advanced - elite,
+                config.lanes(basic, advanced, elite), config.uncapped(basic, advanced, elite), config.max());
     }
 
     /**

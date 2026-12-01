@@ -7,6 +7,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- Crafting CPU co-processors in three tiers (basic, advanced, elite) that join a CPU cluster and add 1, 4 or 16 lanes past the tier's lane cap, up to 64 per CPU (`crafting.cpu.coProcessor.*`). Advanced and elite ones count once researched; each active lane costs the tier's MU per lane.
 - Universal wireless terminal: crafted from a wireless terminal, a crafting tablet and a pocket uplink, it keeps their link, charge and settings in one item (parts bound to different networks do not craft). Use opens the terminal; the rail switches to the crafting grid and the uplink, and carried in the inventory or a Curios charm slot it does the uplink's overflow and magnet work. The separate items stay.
 - Separate insert and extract priorities for drives, bulk drives, storage blocks, subnet controllers and storage buses: unlink them in the priority tab to fill one store first but empty another first. Extracts now take from the highest extract priority first. Existing devices keep their priority as both, linked.
 - Processing patterns take up to 81 inputs (`crafting.patternMaxInputs`, 1 to 256): the pattern terminal shows 16 at a time in a scrolling 4 by 4 grid, recipe viewers fill all of them, and a pattern tooltip lists the first nine and counts the rest. Patterns above a lowered cap keep working; the terminal only refuses to encode new ones.

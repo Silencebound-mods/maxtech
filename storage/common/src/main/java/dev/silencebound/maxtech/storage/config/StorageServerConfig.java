@@ -2092,6 +2092,14 @@ public final class StorageServerConfig {
     public static final List<IntSupplier> CPU_MAX_BATCH;
     /** Per CPU tier: MU per active lane per tick ({@code crafting.cpu.tierN.muPerLane}); see {@link MovedKeys}. */
     public static final List<LongSupplier> CPU_MU_PER_LANE;
+    /** Lanes a basic co-processor adds ({@code crafting.cpu.coProcessor.basicLanes}). */
+    public static final IntSupplier CPU_CO_BASIC_LANES;
+    /** Lanes an advanced co-processor adds ({@code crafting.cpu.coProcessor.advancedLanes}). */
+    public static final IntSupplier CPU_CO_ADVANCED_LANES;
+    /** Lanes an elite co-processor adds ({@code crafting.cpu.coProcessor.eliteLanes}). */
+    public static final IntSupplier CPU_CO_ELITE_LANES;
+    /** Most lanes co-processors add to one CPU ({@code crafting.cpu.coProcessor.maxLanes}). */
+    public static final IntSupplier CPU_CO_MAX_LANES;
 
     static {
         ConfigBuilder builder = BUILDER;
@@ -2134,6 +2142,18 @@ public final class StorageServerConfig {
         CPU_MAX_LANES = List.copyOf(lanes);
         CPU_MAX_BATCH = List.copyOf(batch);
         CPU_MU_PER_LANE = List.copyOf(fe);
+        builder.push("coProcessor");
+        CPU_CO_BASIC_LANES = builder
+                .comment("Lanes each basic co-processor adds, on top of the tier's maxLanes; each active lane",
+                        "pays the tier's muPerLane.")
+                .defineInRange("basicLanes", CONFIG.intDefault("crafting.cpu.coProcessor.basicLanes"), 0, 4096);
+        CPU_CO_ADVANCED_LANES = builder.comment("Lanes each advanced co-processor adds, once researched.")
+                .defineInRange("advancedLanes", CONFIG.intDefault("crafting.cpu.coProcessor.advancedLanes"), 0, 4096);
+        CPU_CO_ELITE_LANES = builder.comment("Lanes each elite co-processor adds, once researched.")
+                .defineInRange("eliteLanes", CONFIG.intDefault("crafting.cpu.coProcessor.eliteLanes"), 0, 4096);
+        CPU_CO_MAX_LANES = builder.comment("Most lanes co-processors add to one CPU, all tiers together.")
+                .defineInRange("maxLanes", CONFIG.intDefault("crafting.cpu.coProcessor.maxLanes"), 0, 4096);
+        builder.pop();
         builder.pop();
         builder.pop();
     }

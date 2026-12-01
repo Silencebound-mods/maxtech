@@ -321,6 +321,7 @@ Parts, by topic. A new section goes at the end of the part it fits:
 ## Cell parts and compatible components (M6b area B; verified in the patched 26.1.2.109 sources, by compiling and by the `cell_parts_*` GameTests)
 
 - `StreamCodec.composite` has overloads up to 12 fields (patched sources); `RecordCodecBuilder` groups go to 16.
+  On 1.21.1 (NeoForge 21.1.268 sources jar, 2026-12-01): vanilla `StreamCodec.composite` stops at 6 fields; `CpuStatus`'s stats codec uses 5.
 - Adding fields to a persistent data component without breaking saved items: `optionalFieldOf(name, default)` for each new field. `ItemStack.CODEC.parse(registryAccess.createSerializationContext(JsonOps.INSTANCE), json)` of an item JSON in the old shape checks it (`cell_parts_old_starter_cell`); a required `fieldOf` fails with "No key ... in MapLike".
 - `Item.getName(ItemStack)` takes the stack; there is no no-argument `getName()`. For a part list in a tooltip, `Component.translatable(item.getDescriptionId())`.
 - Matching a tag without allocating: `item.builtInRegistryHolder().is(TagKey<Item>)` and `fluid.builtInRegistryHolder().is(TagKey<Fluid>)`; `TagKey.location()` is the tag's `Identifier`.

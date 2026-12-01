@@ -19,15 +19,29 @@ import org.jspecify.annotations.Nullable;
 public final class CpuCluster {
     private static final Direction[] SIDES = Direction.values();
 
-    /** What a fill found: parts per kind, and whether another core touches the cluster (a conflict). */
-    public record Scan(int storage, int lanes, int caches, boolean conflict) {
+    /**
+     * What a fill found: parts per kind (co-processors per tier, research not checked), and whether another core
+     * touches the cluster (a conflict).
+     */
+    public record Scan(int storage, int lanes, int caches, int basic, int advanced, int elite, boolean conflict) {
+        /** A fill that found nothing. */
+        public static final Scan EMPTY = new Scan(0, 0, 0, 0, 0, 0, false);
+
         /** Parts of {@code part}. */
         public int count(CpuPart part) {
             return switch (part) {
                 case STORAGE -> storage;
                 case LANE -> lanes;
                 case CACHE -> caches;
+                case CO_PROCESSOR_BASIC -> basic;
+                case CO_PROCESSOR_ADVANCED -> advanced;
+                case CO_PROCESSOR_ELITE -> elite;
             };
+        }
+
+        /** Every counted part. */
+        public int total() {
+            return storage + lanes + caches + basic + advanced + elite;
         }
     }
 
@@ -47,6 +61,9 @@ public final class CpuCluster {
         int storage = 0;
         int lanes = 0;
         int caches = 0;
+        int basic = 0;
+        int advanced = 0;
+        int elite = 0;
         LongOpenHashSet seen = new LongOpenHashSet();
         LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
         long self = core.asLong();
@@ -70,6 +87,9 @@ public final class CpuCluster {
                             case STORAGE -> storage++;
                             case LANE -> lanes++;
                             case CACHE -> caches++;
+                            case CO_PROCESSOR_BASIC -> basic++;
+                            case CO_PROCESSOR_ADVANCED -> advanced++;
+                            case CO_PROCESSOR_ELITE -> elite++;
                         }
                         parts++;
                         queue.enqueue(key);
@@ -83,7 +103,7 @@ public final class CpuCluster {
                 }
             }
         }
-        return new Scan(storage, lanes, caches, conflict);
+        return new Scan(storage, lanes, caches, basic, advanced, elite, conflict);
     }
 
     /**
