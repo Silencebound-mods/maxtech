@@ -18,6 +18,7 @@ import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.terminal.ItemLocator;
+import dev.silencebound.maxtech.storage.terminal.LocatePayloads;
 import dev.silencebound.maxtech.storage.terminal.TerminalAction;
 import dev.silencebound.maxtech.storage.terminal.TerminalBlock;
 import dev.silencebound.maxtech.storage.terminal.TerminalBlockEntity;
@@ -52,7 +53,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class TerminalLocateGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_16x12x16");
-    private static final String[] NAMES = {"terminal_locate_places", "terminal_locate_refused"};
+    private static final String[] NAMES = {"terminal_locate_places", "terminal_locate_refused",
+            "terminal_locate_unloaded"};
     private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
 
     static {
@@ -60,6 +62,7 @@ public final class TerminalLocateGameTests {
         StorageTestEnvironment.init();
         register(NAMES[0], TerminalLocateGameTests::places);
         register(NAMES[1], TerminalLocateGameTests::refused);
+        register(NAMES[2], TerminalLocateGameTests::unloaded);
     }
 
     private TerminalLocateGameTests() {
@@ -133,7 +136,7 @@ public final class TerminalLocateGameTests {
 
     /**
      * Locate lists the test device (50) before the drive's second cell (30) and outlines both through walls on the
-     * Locate channel; the chat lines give the total and each place; a second press within the rate limit does nothing.
+     * Locate channel; the result lists the total and each place; a second press within the rate limit does nothing.
      */
     private static void places(GameTestHelper helper) {
         DriveBlockEntity[] drive = new DriveBlockEntity[1];
@@ -154,14 +157,18 @@ public final class TerminalLocateGameTests {
             helper.assertValueEqual(places.get(1).slot(), 1, "the second cell");
             helper.assertTrue(ItemLocator.places(network, StorageKeys.of(ItemKey.of(Items.DIRT))).isEmpty(),
                     "dirt is nowhere");
-            List<Component> lines = ItemLocator.lines(places, Component.literal("Cobblestone"));
-            helper.assertValueEqual(lines.size(), 3, "a total and two places");
-            helper.assertTrue(lines.get(0).getContents() instanceof TranslatableContents found
+            LocatePayloads.Result result = ItemLocator.result(7, places, Component.literal("Cobblestone"));
+            helper.assertValueEqual(result.containerId(), 7, "the menu it answers");
+            helper.assertValueEqual(result.total(), 80L, "the total is 80");
+            helper.assertValueEqual(result.places(), 2, "two places");
+            helper.assertValueEqual(result.rows().size(), 2, "a row for each");
+            helper.assertValueEqual(result.outlines().size(), 2, "an outline for each");
+            helper.assertTrue(ItemLocator.title(result).getContents() instanceof TranslatableContents found
                     && found.getKey().equals(ItemLocator.FOUND_KEY) && "80".equals(String.valueOf(found.getArgs()[1])),
-                    "the total is 80");
-            helper.assertTrue(lines.get(2).getContents() instanceof TranslatableContents cell
+                    "the title has the total");
+            helper.assertTrue(ItemLocator.line(result.rows().get(1)).getContents() instanceof TranslatableContents cell
                     && cell.getKey().equals(ItemLocator.CELL_LINE_KEY) && "2".equals(String.valueOf(cell.getArgs()[2])),
-                    "the drive's line names cell 2");
+                    "the drive's row names cell 2");
 
             TerminalMenu menu = TerminalMenu.server(1, player.getInventory(), terminal, update -> {
             });
@@ -215,6 +222,36 @@ public final class TerminalLocateGameTests {
                 Highlights.setObserver(null);
             }
             helper.assertTrue(sent.isEmpty(), "no outline for the stranger");
+        }).thenSucceed();
+    }
+
+    /**
+     * Devices in chunks that are not loaded are not listed, and looking never loads one: a device at a far position
+     * (never placed, so its chunk does not exist) is not loaded, a placed one is, and one taken out of its chunk is
+     * not; a place whose device left its chunk drops out of the list.
+     */
+    private static void unloaded(GameTestHelper helper) {
+        DriveBlockEntity[] drive = new DriveBlockEntity[1];
+        TerminalBlockEntity terminal = network(helper, drive);
+        helper.startSequence().thenWaitUntil(() -> {
+            CellGameTests.mounted(helper, drive[0], 1);
+            net(terminal);
+        }).thenExecute(() -> fill(helper, drive[0])).thenExecute(() -> {
+            NetworkState network = net(terminal);
+            helper.assertValueEqual(ItemLocator.places(network, COBBLE).size(), 2, "both listed while loaded");
+            BlockPos far = helper.absolutePos(NetworkGameTests.at(3)).offset(200_000, 0, 200_000);
+            TestStorage.TestDevice faraway = new TestStorage.TestDevice(far,
+                    helper.getLevel().getBlockState(helper.absolutePos(NetworkGameTests.at(3))));
+            faraway.setLevel(helper.getLevel());
+            helper.assertFalse(ItemLocator.loaded(faraway), "a device in an unloaded chunk is not loaded");
+            helper.assertFalse(helper.getLevel().hasChunkAt(far), "and asking did not load its chunk");
+            helper.assertTrue(ItemLocator.loaded(drive[0]), "a placed drive is loaded");
+            BlockPos absolute = helper.absolutePos(NetworkGameTests.at(3));
+            helper.getLevel().getChunkAt(absolute).removeBlockEntity(absolute);
+            List<ItemLocator.Place> places = ItemLocator.places(network, COBBLE);
+            helper.assertValueEqual(places.size(), 1, "only the loaded drive");
+            helper.assertValueEqual(places.get(0).pos(), helper.absolutePos(NetworkGameTests.at(2)), "the drive");
+            helper.assertValueEqual(places.get(0).amount(), 30L, "its amount");
         }).thenSucceed();
     }
 }
