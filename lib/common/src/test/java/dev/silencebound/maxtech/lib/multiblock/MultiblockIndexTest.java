@@ -13,7 +13,9 @@ import dev.silencebound.maxtech.lib.api.multiblock.MemberRole;
 import dev.silencebound.maxtech.lib.api.multiblock.Multiblock;
 import dev.silencebound.maxtech.lib.api.multiblock.MultiblockLogic;
 import dev.silencebound.maxtech.lib.api.multiblock.MultiblockType;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongList;
+import it.unimi.dsi.fastutil.longs.LongLists;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.List;
@@ -96,6 +98,10 @@ class MultiblockIndexTest {
 
     private static long at(int x) {
         return BlockPos.asLong(x, 64, 0);
+    }
+
+    private static long at(int x, int z) {
+        return BlockPos.asLong(x, 64, z);
     }
 
     private static int x(long pos) {
@@ -297,31 +303,46 @@ class MultiblockIndexTest {
             place(index, x);
         }
         State state = get(index, 0).state();
+        long placedAt = get(index, 0).placedAt();
         events.log.clear();
         breakBlock(index, 0);
         Multiblock<State> multiblock = get(index, 1);
-        assertEquals(at(1), multiblock.core());
+        // Whichever member takes over, it holds the state and the placed time.
+        int core = x(multiblock.core());
+        assertTrue(core == 1 || core == 2, "core at " + core);
         assertSame(state, multiblock.state());
+        assertEquals(placedAt, multiblock.placedAt());
         assertEquals(2, multiblock.size());
-        assertTrue(events.log.contains("moved 0 -> 1"), events.log.toString());
-        breakBlock(index, 1);
-        breakBlock(index, 2);
-        assertTrue(events.log.contains("unformed 2"), events.log.toString());
-        assertTrue(index.multiblock(at(2)).isEmpty());
+        assertTrue(events.log.contains("moved 0 -> " + core), events.log.toString());
+        int other = core == 1 ? 2 : 1;
+        breakBlock(index, core);
+        breakBlock(index, other);
+        assertTrue(events.log.contains("unformed " + other), events.log.toString());
+        assertTrue(index.multiblock(at(other)).isEmpty());
     }
 
     @Test
     void handOverThenSplitWhenTheCoreBridged() {
         MultiblockIndex<State> index = elected();
         place(index, 1);
+        long placedAt = time;
+        State state = get(index, 1).state();
         place(index, 0);
         place(index, 2);
+        events.log.clear();
         breakBlock(index, 1);
         Multiblock<State> left = get(index, 0);
         Multiblock<State> right = get(index, 2);
         assertNotSame(left, right);
         assertEquals(1, left.size());
         assertEquals(1, right.size());
+        // The member first in fill order took the core over with its state; the cut-off one is new.
+        assertSame(state, left.state());
+        assertEquals(placedAt, left.placedAt());
+        assertNotSame(state, right.state());
+        assertEquals(time, right.placedAt(), "a split part is placed at the refill");
+        assertEquals(List.of("moved 1 -> 0", "changed 0 +0 -1", "changed 0 +0 -1", "split 0 -> 2", "formed 2"),
+                events.log);
     }
 
     @Test
@@ -366,5 +387,242 @@ class MultiblockIndexTest {
         breakBlock(index, 5);
         assertEquals(5, get(index, 0).size());
         assertEquals(2, get(index, 7).size());
+    }
+
+    @Test
+    void fillMergesATouchingMultiblockIntoTheOldest() {
+        ceiling = 3;
+        MultiblockIndex<State> index = elected();
+        for (int x = 0; x < 3; x++) {
+            place(index, x);
+        }
+        // 3 stays out at the ceiling; 4 forms a multiblock whose fill takes 3 and finds the full one touching.
+        place(index, 3);
+        assertTrue(index.multiblock(at(3)).isEmpty());
+        events.log.clear();
+        place(index, 4);
+        assertTrue(events.log.contains("merged 0 <- 4"), events.log.toString());
+        Multiblock<State> survivor = get(index, 0);
+        assertEquals(3, survivor.size());
+        assertTrue(index.multiblock(at(4)).isEmpty(), "over the ceiling after the merge");
+    }
+
+    @Test
+    void threeWayMergeKeepsTheOldest() {
+        MultiblockIndex<State> index = elected();
+        long[] around = {at(2, 1), at(0, 1), at(1, 0)};
+        for (long pos : around) {
+            grid.members.add(pos);
+            index.placed(pos, ++time);
+        }
+        State oldest = index.multiblock(around[0]).orElseThrow().state();
+        events.log.clear();
+        grid.members.add(at(1, 1));
+        index.placed(at(1, 1), ++time);
+        Multiblock<State> merged = index.multiblock(at(1, 1)).orElseThrow();
+        assertEquals(around[0], merged.core());
+        assertSame(oldest, merged.state());
+        assertEquals(4, merged.size());
+        for (long pos : around) {
+            assertSame(merged, index.multiblock(pos).orElseThrow());
+        }
+        assertEquals(2, events.log.stream().filter(e -> e.startsWith("merged 2 <-")).count(), events.log.toString());
+    }
+
+    @Test
+    void mergeOverTheLimitDarkensTheRest() {
+        limit = 2;
+        MultiblockIndex<State> index = elected();
+        place(index, 0);
+        place(index, 1);
+        place(index, 3);
+        place(index, 4);
+        place(index, 2);
+        Multiblock<State> merged = get(index, 4);
+        assertEquals(5, merged.size());
+        assertEquals(2, merged.members().size());
+        assertEquals(3, merged.darkMembers().size());
+        assertEquals(at(0), merged.members().iterator().nextLong(), "the core stays active");
+        assertTrue(merged.members().contains(at(1)), "the survivor's own active members stay active");
+    }
+
+    @Test
+    void limitIsReadWithTheNewMembers() {
+        MultiblockType<State> type = FreeForm
+                .<State>builder(ResourceLocation.fromNamespaceAndPath("test", "sized"), state -> MemberRole.NONE)
+                .limit(multiblock -> multiblock.size() - 1).logic(events).build(State::new);
+        MultiblockIndex<State> index = new MultiblockIndex<>(type, grid);
+        place(index, 0);
+        place(index, 1);
+        place(index, 3);
+        place(index, 4);
+        // A merge asks for the limit again: 5 members allow 4.
+        place(index, 2);
+        assertEquals(4, get(index, 0).limit());
+        assertTrue(events.log.contains("limit 1 -> 4"), events.log.toString());
+        // A split reads it with the members each part keeps, not the ones before.
+        breakBlock(index, 2);
+        assertEquals(1, get(index, 0).limit());
+        assertEquals(1, get(index, 0).members().size());
+        assertEquals(1, get(index, 4).limit());
+    }
+
+    @Test
+    void designatedSplitKeepsEachCore() {
+        MultiblockIndex<State> index = index(CoreMode.DESIGNATED, ConflictRule.NONE_WORK);
+        placeCore(index, 0);
+        place(index, 1);
+        place(index, 2);
+        place(index, 3);
+        placeCore(index, 4);
+        Multiblock<State> first = index.core(at(0)).orElseThrow();
+        Multiblock<State> second = index.core(at(4)).orElseThrow();
+        State secondState = second.state();
+        assertTrue(first.conflict());
+        events.log.clear();
+        breakBlock(index, 2);
+        assertTrue(first.formed() && second.formed(), "out of the conflict");
+        assertFalse(first.conflict());
+        assertEquals(2, first.size());
+        assertEquals(2, second.size());
+        assertSame(second, get(index, 3));
+        assertSame(secondState, second.state());
+        assertTrue(events.log.contains("split 0 -> 4"), events.log.toString());
+        // The part hears what it lost against the shared members: 0 and 1.
+        assertTrue(events.log.contains("changed 4 +0 -2"), events.log.toString());
+        assertTrue(events.log.contains("formed 0") && events.log.contains("formed 4"), events.log.toString());
+    }
+
+    @Test
+    void lastDesignatedCoreTellsItsPartsLeft() {
+        MultiblockIndex<State> index = index(CoreMode.DESIGNATED, ConflictRule.NONE_WORK);
+        placeCore(index, 0);
+        place(index, 1);
+        place(index, 2);
+        events.log.clear();
+        breakBlock(index, 0);
+        assertEquals(List.of("unformed 0", "changed 0 +0 -3"), events.log);
+        assertEquals(0, index.indexed());
+    }
+
+    @Test
+    void ceilingBelowTheCoresKeepsTheCores() {
+        MultiblockIndex<State> index = index(CoreMode.DESIGNATED, ConflictRule.NONE_WORK);
+        placeCore(index, 0);
+        place(index, 1);
+        placeCore(index, 2);
+        ceiling = 1;
+        index.updateLimit(at(1));
+        assertTrue(index.core(at(0)).isPresent());
+        assertTrue(index.core(at(2)).isPresent());
+        assertTrue(index.multiblock(at(1)).isEmpty(), "the part leaves first");
+    }
+
+    @Test
+    void restoreSkipsMembersBrokenWhileAway() {
+        MultiblockIndex<State> index = elected();
+        for (int x = 0; x < 4; x++) {
+            place(index, x);
+        }
+        Multiblock<State> saved = get(index, 0);
+        LongArrayList active = new LongArrayList(saved.members());
+        State state = saved.state();
+        // A fresh level index, as after a reload; 2 broke while the core was unloaded, 3 is in an unloaded chunk.
+        MultiblockIndex<State> loaded = elected();
+        grid.members.remove(at(2));
+        grid.unloaded.add(at(3));
+        Multiblock<State> view = loaded.restore(at(0), 1, state, active, LongLists.EMPTY_LIST, saved.limit(), true);
+        assertSame(state, view.state());
+        assertEquals(3, view.size(), "0, 1 and the unread 3");
+        assertFalse(view.contains(at(2)));
+        assertTrue(loaded.dirty(at(0)));
+        assertEquals(1, loaded.refillCount());
+        assertEquals(at(0), loaded.refillAt(0));
+        // The refill finds 3 cut off, behind the gap.
+        grid.unloaded.clear();
+        loaded.refill(at(0), ++time);
+        assertEquals(2, get(loaded, 0).size());
+        assertEquals(1, get(loaded, 3).size());
+    }
+
+    @Test
+    void restoreWithoutChangesNeedsNoRefill() {
+        MultiblockIndex<State> index = elected();
+        for (int x = 0; x < 3; x++) {
+            place(index, x);
+        }
+        Multiblock<State> saved = get(index, 0);
+        MultiblockIndex<State> loaded = elected();
+        events.log.clear();
+        loaded.restore(at(0), saved.placedAt(), saved.state(), new LongArrayList(saved.members()),
+                new LongArrayList(saved.darkMembers()), saved.limit(), true);
+        assertEquals(3, get(loaded, 2).size());
+        assertFalse(loaded.dirty(at(0)));
+        assertEquals(0, loaded.refillCount());
+        assertTrue(events.log.isEmpty(), events.log.toString());
+        // A second load of the same core keeps what the index has.
+        assertSame(get(loaded, 0),
+                loaded.restore(at(0), 99, new State(), LongLists.EMPTY_LIST, LongLists.EMPTY_LIST, 1, true));
+    }
+
+    @Test
+    void restoreTellsAChangedLimit() {
+        MultiblockIndex<State> loaded = elected();
+        grid.members.add(at(0));
+        grid.members.add(at(1));
+        limit = 2;
+        Multiblock<State> view = loaded.restore(at(0), 1, new State(), LongArrayList.of(at(0)), LongArrayList.of(at(1)),
+                1, true);
+        assertEquals(2, view.members().size(), "research while unloaded lit the dark member");
+        assertEquals(List.of("limit 1 -> 2"), events.log);
+    }
+
+    @Test
+    void restoreMergesWithAMultiblockThatTookItsMembers() {
+        for (int x = 0; x < 3; x++) {
+            grid.members.add(at(x));
+        }
+        MultiblockIndex<State> loaded = elected();
+        // Placed while the core at 0 was unloaded: its fill takes the saved members, the core included.
+        time = 10;
+        place(loaded, 3);
+        assertEquals(4, get(loaded, 0).size());
+        State state = new State();
+        events.log.clear();
+        loaded.restore(at(0), 1, state, LongArrayList.of(at(0), at(1), at(2)), LongLists.EMPTY_LIST, Integer.MAX_VALUE,
+                true);
+        Multiblock<State> merged = get(loaded, 3);
+        assertEquals(at(0), merged.core(), "the older core survives");
+        assertSame(state, merged.state());
+        assertEquals(4, merged.size());
+        assertTrue(events.log.contains("merged 0 <- 3"), events.log.toString());
+    }
+
+    @Test
+    void unloadTakesTheMultiblockOut() {
+        MultiblockIndex<State> index = elected();
+        for (int x = 0; x < 3; x++) {
+            place(index, x);
+        }
+        events.log.clear();
+        index.unload(at(1));
+        assertEquals(3, index.indexed(), "a member's unload changes nothing");
+        index.unload(at(0));
+        assertEquals(0, index.indexed());
+        assertTrue(index.multiblock(at(2)).isEmpty());
+        assertTrue(events.log.isEmpty(), events.log.toString());
+    }
+
+    @Test
+    void unloadedConflictingCoreLeavesTheOtherWorking() {
+        MultiblockIndex<State> index = index(CoreMode.DESIGNATED, ConflictRule.NONE_WORK);
+        placeCore(index, 0);
+        place(index, 1);
+        placeCore(index, 2);
+        index.unload(at(2));
+        Multiblock<State> first = index.core(at(0)).orElseThrow();
+        assertTrue(first.formed());
+        assertTrue(first.contains(at(2)), "its position stays a part until it loads again");
+        assertTrue(index.core(at(2)).isEmpty());
     }
 }
