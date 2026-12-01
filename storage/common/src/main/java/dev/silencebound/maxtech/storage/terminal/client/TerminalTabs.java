@@ -25,8 +25,8 @@ public final class TerminalTabs {
     public static final String CRAFTING_KEY = "gui." + MaxtechStorage.MOD_ID + ".terminal.rail.group.crafting";
     public static final String NETWORK_KEY = "gui." + MaxtechStorage.MOD_ID + ".terminal.rail.group.network";
     public static final String AUTOMATION_KEY = "gui." + MaxtechStorage.MOD_ID + ".terminal.rail.group.automation";
-    private static final List<TerminalTabGroup> GROUPS = List.of(group(CRAFTING, "tab_jobs", CRAFTING_KEY),
-            group(NETWORK, "tab_log", NETWORK_KEY), group(AUTOMATION, "tab_stock", AUTOMATION_KEY));
+    private static final List<TerminalTabGroup> GROUPS = List.of(group(CRAFTING, "rail_crafting", CRAFTING_KEY),
+            group(NETWORK, "rail_network", NETWORK_KEY), group(AUTOMATION, "rail_automation", AUTOMATION_KEY));
 
     private TerminalTabs() {
     }

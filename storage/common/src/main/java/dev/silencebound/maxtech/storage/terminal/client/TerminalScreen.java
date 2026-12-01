@@ -1228,11 +1228,6 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         return VIEW_ALL_ICON;
     }
 
-    /** The Items row's icon on the rail. */
-    static ResourceLocation itemsIcon() {
-        return VIEW_ITEMS_ICON;
-    }
-
     /** A kind's name: Lib's {@code kind.<namespace>.<path>}, else the id's path. */
     private static Component kindName(ResourceKind<?> kind) {
         return Component.translatableWithFallback(FaceTexts.kindKey(kind), kind.id().getPath());

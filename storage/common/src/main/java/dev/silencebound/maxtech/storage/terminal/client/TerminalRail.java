@@ -40,10 +40,16 @@ import org.jspecify.annotations.Nullable;
 final class TerminalRail extends ExtractWidget {
     private static final int ICON = 16;
     private static final int BADGE_ROOM = 8;
-    private static final String[] FILTER_GLYPH = {"#########", ".#######.", "..#####..", "...###...", "...###...",
-            "...###...", "...###..."};
-    private static final String[] SEARCH_GLYPH = {"..####....", ".#....#...", "#......#..", "#......#..", "#......#..",
-            "#......#..", ".#....#...", "..####.#..", ".......##.", "........##"};
+    /**
+     * The rail's own icons, drawn by {@code tools/rail_icons_to_png.py}; the screens' groups use theirs in
+     * TerminalTabs.
+     */
+    static final ResourceLocation FILTER_ICON = TerminalTab.sprite("rail_filter");
+    static final ResourceLocation ITEMS_ICON = TerminalTab.sprite("rail_items");
+    static final ResourceLocation SEARCHES_ICON = TerminalTab.sprite("rail_searches");
+    static final ResourceLocation SAVE_SEARCH_ICON = TerminalTab.sprite("rail_save_search");
+    static final ResourceLocation COLLAPSE_ICON = TerminalTab.sprite("rail_collapse");
+    static final ResourceLocation EXPAND_ICON = TerminalTab.sprite("rail_expand");
 
     /** What the rail's View and Searches rows read and do; the terminal screen's own state. */
     interface View {
@@ -242,11 +248,18 @@ final class TerminalRail extends ExtractWidget {
         for (Row row : rows.rows()) {
             drawRow(graphics, font, row, row.equals(hovered));
         }
-        Component collapse = expanded
-                ? Component.literal("<< ").append(Component.translatable(TerminalContent.RAIL_COLLAPSE_KEY))
-                : Component.literal(">>");
-        AccentFrame.button(graphics, font, getX() + RailLayout.PAD, getY() + rows.collapseY(),
-                width - 2 * RailLayout.PAD, RailLayout.COLLAPSE_HEIGHT, collapse, overCollapse);
+        int cx = getX() + RailLayout.PAD;
+        int cy = getY() + rows.collapseY();
+        int cw = width - 2 * RailLayout.PAD;
+        AccentFrame.button(graphics, font, cx, cy, cw, RailLayout.COLLAPSE_HEIGHT, Component.empty(), overCollapse);
+        if (expanded) {
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, COLLAPSE_ICON, cx + 3, cy - 2, ICON, ICON, 0xFFFFFFFF);
+            graphics.text(font, Component.translatable(TerminalContent.RAIL_COLLAPSE_KEY), cx + 3 + ICON + 1,
+                    cy + (RailLayout.COLLAPSE_HEIGHT - 8) / 2 + 1, AccentFrame.TEXT, false);
+        } else {
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, EXPAND_ICON, cx + (cw - ICON) / 2, cy - 2, ICON, ICON,
+                    0xFFFFFFFF);
+        }
         if (overCollapse) {
             ScreenComponents.tooltip(graphics, font,
                     List.of(Component.translatable(
@@ -305,7 +318,7 @@ final class TerminalRail extends ExtractWidget {
         }
         int iconX = expanded ? rx + 3 : rx + (RailLayout.ICON_ROW - ICON) / 2;
         int iconY = expanded ? ry : ry + (RailLayout.ICON_ROW - ICON) / 2;
-        drawIcon(graphics, row, iconX, iconY, lit, enabled);
+        drawIcon(graphics, row, iconX, iconY, enabled);
         SideTabs.Badge badge = badge(row);
         if (expanded) {
             int labelX = iconX + ICON + 3;
@@ -336,11 +349,21 @@ final class TerminalRail extends ExtractWidget {
             graphics.fill(rx, ry, rx + 2, ry + row.height(), AccentFrame.BAR_TOP);
         }
         boolean save = row.index() >= searches.size();
-        String text = save
-                ? Component.translatable(TerminalContent.RAIL_SAVE_KEY).getString()
-                : searches.get(row.index());
-        graphics.text(font, TextFit.fit(text, rw - 8, font::width), rx + 5, ry + (row.height() - 8) / 2,
+        String text = save ? saveLabel() : searches.get(row.index());
+        int textX = rx + 5;
+        if (save) {
+            // The icon has two empty rows above and below its drawing, so it fits the 12 px row.
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SAVE_SEARCH_ICON, rx + 1, ry - 2, ICON, ICON, 0xFFFFFFFF);
+            textX = rx + 1 + ICON;
+        }
+        graphics.text(font, TextFit.fit(text, rx + rw - textX - 2, font::width), textX, ry + (row.height() - 8) / 2,
                 lit ? AccentFrame.BAR_TOP : save ? AccentFrame.LABEL : AccentFrame.TEXT, false);
+    }
+
+    /** The save row's text without its leading "+ ": the row has its own icon. */
+    private static String saveLabel() {
+        String text = Component.translatable(TerminalContent.RAIL_SAVE_KEY).getString();
+        return text.startsWith("+ ") ? text.substring(2) : text;
     }
 
     /** Whether a tab's screen can be opened now: an online network and the tab's own say. */
@@ -362,34 +385,24 @@ final class TerminalRail extends ExtractWidget {
         return row.group() != Group.SCREENS || row.index() == 0 || entryEnabled(entries.get(row.index() - 1));
     }
 
-    private void drawIcon(GuiGraphicsExtractor graphics, Row row, int x, int y, boolean lit, boolean enabled) {
-        int colour = lit ? AccentFrame.BAR_TOP : enabled ? AccentFrame.TEXT : AccentFrame.LABEL;
+    private void drawIcon(GuiGraphicsExtractor graphics, Row row, int x, int y, boolean enabled) {
         int tint = enabled ? 0xFFFFFFFF : 0x70FFFFFF;
+        ResourceLocation icon;
         if (row.group() == Group.SEARCHES) {
-            glyph(graphics, SEARCH_GLYPH, x + 3, y + 3, colour);
+            icon = SEARCHES_ICON;
         } else if (row.group() == Group.SCREENS && row.index() == 0) {
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, TerminalScreen.itemsIcon(), x + 3, y + 3, 10, 10, tint);
+            icon = ITEMS_ICON;
         } else if (row.group() == Group.SCREENS) {
             RailModel.Entry entry = entries.get(row.index() - 1);
             TerminalTabGroup group = entry.group();
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED,
-                    group != null ? group.icon() : entry.tabs().getFirst().icon(), x, y, ICON, ICON, tint);
+            icon = group != null ? group.icon() : entry.tabs().getFirst().icon();
         } else {
-            glyph(graphics, FILTER_GLYPH, x + 3, y + 4, colour);
-            if (view != null && view.filterActive()) {
-                // Something is not at its default: a cyan corner says so.
-                graphics.fill(x + ICON - 4, y + 1, x + ICON - 1, y + 4, AccentFrame.BAR_TOP);
-            }
+            icon = FILTER_ICON;
         }
-    }
-
-    private static void glyph(GuiGraphicsExtractor graphics, String[] pattern, int x, int y, int colour) {
-        for (int row = 0; row < pattern.length; row++) {
-            for (int column = 0; column < pattern[row].length(); column++) {
-                if (pattern[row].charAt(column) == '#') {
-                    graphics.fill(x + column, y + row, x + column + 1, y + row + 1, colour);
-                }
-            }
+        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, icon, x, y, ICON, ICON, tint);
+        if (row.group() == Group.VIEW && view != null && view.filterActive()) {
+            // Something is not at its default: a cyan corner says so.
+            graphics.fill(x + ICON - 4, y + 1, x + ICON - 1, y + 4, AccentFrame.BAR_TOP);
         }
     }
 
