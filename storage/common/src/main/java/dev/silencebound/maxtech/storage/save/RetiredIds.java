@@ -22,7 +22,7 @@ public final class RetiredIds {
     public static final Map<ResourceLocation, ResourceLocation> BLOCKS_AND_ITEMS = Map.of(CAPACITOR_BANK,
             id("energy_cell_tier_1"));
 
-    /** Storage's cable layer became Lib's ({@code maxtech_lib:conduit_layer}, Lib 0.31.0); items only. */
+    /** Storage's cable layer became Lib's ({@code maxtech_lib:conduit_layer}, Lib 0.32.0); items only. */
     public static final ResourceLocation CABLE_LAYER = id("cable_layer");
 
     /** Retired item ids that name an item only (no block), to their replacements. */

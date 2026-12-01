@@ -83,7 +83,7 @@ third-party library Lib bundles, and it is allowed because its licences permit r
 - The build's hot reload and website tasks live in `maxtech.neoforge` and apply to any mod with guide pages.
 - A Lib-only install loads GuideME too; a newer GuideME from another mod (AE2) still replaces the bundled one.
 
-## Amendment: shared conduit tools in Lib (owner decision 2026-12-01, Lib 0.31.0)
+## Amendment: shared conduit tools in Lib (owner decision 2026-12-01, Lib 0.32.0)
 
 Storage's cable layer became a tool for every conduit type, so Farms' lab tubes and later mods get it without
 Storage. The exception for the facade widens to shared conduit tools: items every mod with conduits needs may live in

@@ -94,7 +94,7 @@ opt-in ignores block entities, as Storage's cables do. `ConduitApiGameTests` (`c
 
 Lib's cable layer (`maxtech_lib:conduit_layer`) lays, takes back and picks up runs of any conduit whose item is the
 one Lib made for it, so an addon's tubes work with it unchanged. By default it takes pieces from the player's
-inventory and is free. An addon can hook in through `lib.api.conduit.layer` (experimental, Lib 0.31.0):
+inventory and is free. An addon can hook in through `lib.api.conduit.layer` (experimental, Lib 0.32.0):
 `ConduitLayers.registerSource` adds a `LayerSource`, a store a layer can be linked to (Storage: a network bound by a
 sneak-use on a controller), and `ConduitLayers.registerCost` adds a `LayerCost`, a price per piece and per dug block
 that can refuse a run (Storage: MU from the layer's battery). Register during mod construction.

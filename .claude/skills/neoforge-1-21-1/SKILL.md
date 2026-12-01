@@ -1126,7 +1126,7 @@ Facts found while working on the guide that are not about GuideME:
 - `NeoForge.EVENT_BUS.post(new PlayerEvent.PlayerLoggedOutEvent(player))` in a GameTest runs the mods' logout
   subscribers (used by `crafting_terminal_viewer_transfer` for `CraftingGridMenus.forget`).
 
-## Cable layer: break events, component aliases, test structures (verified 2026-12-01, 1.21.1, Lib 0.31.0)
+## Cable layer: break events, component aliases, test structures (verified 2026-12-01, 1.21.1, Lib 0.32.0)
 
 - `CommonHooks.fireBlockBreak(Level, GameType, ServerPlayer, BlockPos, BlockState)` (21.1.268 sources) returns the
   `BlockEvent.BreakEvent`; it is pre-cancelled when the main-hand item's `canAttackBlock` is false (swords),

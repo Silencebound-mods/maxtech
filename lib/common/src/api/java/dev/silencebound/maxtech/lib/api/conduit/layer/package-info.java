@@ -5,7 +5,7 @@
  * {@link dev.silencebound.maxtech.lib.api.conduit.layer.LayerCost} (Storage: MU per piece and per dug block), both
  * registered with {@link dev.silencebound.maxtech.lib.api.conduit.layer.ConduitLayers}.
  * <p>
- * Everything here is experimental since Lib 0.31.0.
+ * Everything here is experimental since Lib 0.32.0.
  */
 @ApiStatus.Experimental
 @NullMarked
