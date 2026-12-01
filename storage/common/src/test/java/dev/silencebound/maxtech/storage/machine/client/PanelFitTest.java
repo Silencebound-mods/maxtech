@@ -30,6 +30,7 @@ import dev.silencebound.maxtech.storage.subnet.SubnetMenu;
 import dev.silencebound.maxtech.storage.terminal.client.NetworkLogScreen;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalScreen;
 import dev.silencebound.maxtech.storage.tool.belt.BeltMenu;
+import dev.silencebound.maxtech.storage.tool.uplink.UplinkMenu;
 import dev.silencebound.maxtech.storage.tool.probe.ProbeMenu;
 import dev.silencebound.maxtech.storage.tool.tablet.CraftingTabletMenu;
 import dev.silencebound.maxtech.storage.workbench.CellWorkbenchMenu;
@@ -69,6 +70,7 @@ class PanelFitTest {
             new Panel("sensor", SensorMenu.WIDTH, SensorMenu.HEIGHT, true),
             new Panel("subnet", SubnetMenu.WIDTH, SubnetMenu.HEIGHT, true),
             new Panel("belt", BeltMenu.WIDTH, BeltMenu.HEIGHT, true),
+            new Panel("uplink", UplinkMenu.WIDTH, UplinkMenu.HEIGHT, true),
             new Panel("probe", ProbeMenu.WIDTH, ProbeMenu.HEIGHT, true),
             new Panel("crafting tablet", CraftingTabletMenu.WIDTH, CraftingTabletMenu.HEIGHT, true),
             new Panel("cell workbench", CellWorkbenchMenu.WIDTH, CellWorkbenchMenu.HEIGHT, true),
