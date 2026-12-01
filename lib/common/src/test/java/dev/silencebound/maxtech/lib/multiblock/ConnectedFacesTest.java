@@ -136,4 +136,73 @@ class ConnectedFacesTest {
         assertEquals(connections(Direction.NORTH),
                 ConnectedFaces.connections(PART, cores, key -> key != north, current));
     }
+
+    private static int at(int dx, int dy, int dz) {
+        return ConnectedFaces.bit(dx, dy, dz);
+    }
+
+    /** The inside of an L on a floor: the top face draws the frame's corner pixel where the diagonal is missing. */
+    @Test
+    void innerCornerOfAnLDrawsTheCorner() {
+        // Up's texture: top is north, right is east.
+        int occupancy = at(1, 0, 0) | at(0, 0, -1);
+        assertEquals(ConnectedFaces.BOTTOM | ConnectedFaces.LEFT, ConnectedFaces.edges(Direction.UP, occupancy));
+        assertEquals(ConnectedFaces.TOP_RIGHT, ConnectedFaces.corners(Direction.UP, occupancy));
+    }
+
+    @Test
+    void filledDiagonalDrawsNoCorner() {
+        int occupancy = at(1, 0, 0) | at(0, 0, -1) | at(1, 0, -1);
+        assertEquals(0, ConnectedFaces.corners(Direction.UP, occupancy));
+    }
+
+    /** A diagonal whose top face is covered by a block above shows no top face, so the corner is drawn. */
+    @Test
+    void coveredDiagonalDrawsTheCorner() {
+        int occupancy = at(1, 0, 0) | at(0, 0, -1) | at(1, 0, -1) | at(1, 1, -1);
+        assertEquals(ConnectedFaces.TOP_RIGHT, ConnectedFaces.corners(Direction.UP, occupancy));
+    }
+
+    /** A drawn edge covers its corners; a flat 3 x 3 floor's middle block draws nothing on top. */
+    @Test
+    void cornersOnlyBetweenOpenEdges() {
+        assertEquals(0, ConnectedFaces.corners(Direction.UP, 0));
+        int floor = 0;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if (dx != 0 || dz != 0) {
+                    floor |= at(dx, 0, dz);
+                }
+            }
+        }
+        assertEquals(0, ConnectedFaces.corners(Direction.UP, floor));
+        int plus = at(1, 0, 0) | at(-1, 0, 0) | at(0, 0, 1) | at(0, 0, -1);
+        assertEquals(ConnectedFaces.TOP_RIGHT | ConnectedFaces.BOTTOM_RIGHT | ConnectedFaces.BOTTOM_LEFT
+                | ConnectedFaces.TOP_LEFT, ConnectedFaces.corners(Direction.UP, plus));
+    }
+
+    /**
+     * The occupancy cube follows connections: the diagonal of an L counts only when a connected neighbour connects to
+     * it.
+     */
+    @Test
+    void occupancyFollowsConnections() {
+        int east = connections(Direction.EAST);
+        int north = connections(Direction.NORTH);
+        int west = connections(Direction.WEST);
+        int south = connections(Direction.SOUTH);
+        // The centre connects east and north; those connect back only, so the diagonal is not reached.
+        ConnectedFaces.Connections lShape = (dx, dy,
+                dz) -> dx == 1 && dz == 0 ? west : dx == 0 && dz == -1 ? south : north | east | west | south;
+        int l = ConnectedFaces.occupancy(east | north, lShape);
+        assertEquals(at(1, 0, 0) | at(0, 0, -1), l);
+        assertEquals(ConnectedFaces.TOP_RIGHT, ConnectedFaces.corners(Direction.UP, l));
+        // A ring: the east block connects north to the diagonal too.
+        ConnectedFaces.Connections ring = (dx, dy, dz) -> dx == 1 && dz == 0
+                ? west | north
+                : dx == 1 && dz == -1 ? south | west : dx == 0 && dz == -1 ? south | east : 0;
+        int full = ConnectedFaces.occupancy(east | north, ring);
+        assertEquals(at(1, 0, 0) | at(0, 0, -1) | at(1, 0, -1), full);
+        assertEquals(0, ConnectedFaces.corners(Direction.UP, full));
+    }
 }

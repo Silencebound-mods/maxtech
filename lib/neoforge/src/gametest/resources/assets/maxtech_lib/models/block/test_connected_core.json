@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "maxtech_lib:connected",
+  "textures": {
+    "frames": "maxtech_lib:block/test_connected/core"
+  }
+}

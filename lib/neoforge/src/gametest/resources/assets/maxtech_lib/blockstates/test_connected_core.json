@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "maxtech_lib:block/test_connected_core"
+    }
+  }
+}
