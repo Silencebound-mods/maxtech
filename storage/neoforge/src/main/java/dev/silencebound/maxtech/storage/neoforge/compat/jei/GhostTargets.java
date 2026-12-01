@@ -14,6 +14,8 @@ import dev.silencebound.maxtech.storage.port.PortFilter;
 import dev.silencebound.maxtech.storage.port.client.PortScreen;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalScreen;
 import dev.silencebound.maxtech.storage.terminal.filter.client.ViewFilterScreen;
+import dev.silencebound.maxtech.storage.tool.wheel.WheelPins;
+import dev.silencebound.maxtech.storage.tool.wheel.client.WheelScreen;
 import java.util.ArrayList;
 import java.util.List;
 import mezz.jei.api.gui.handlers.IGhostIngredientHandler;
@@ -86,6 +88,39 @@ final class GhostTargets {
             return StorageKeys.of(FluidKey.of(fluid.getFluid(), fluid.getComponentsPatch()));
         }
         return null;
+    }
+
+    /** The request wheel's slots: an item dropped on one is pinned. */
+    static final class Wheel implements IGhostIngredientHandler<WheelScreen> {
+        @Override
+        public <I> List<Target<I>> getTargetsTyped(WheelScreen gui, ITypedIngredient<I> ingredient, boolean doStart) {
+            List<Target<I>> targets = new ArrayList<>(WheelPins.SLOTS);
+            if (StorageKeys.item(key(ingredient.getIngredient())) == null) {
+                return targets;
+            }
+            for (int slot = 0; slot < WheelPins.SLOTS; slot++) {
+                Rect2i area = gui.slotArea(slot);
+                int target = slot;
+                targets.add(new Target<>() {
+                    @Override
+                    public Rect2i getArea() {
+                        return area;
+                    }
+
+                    @Override
+                    public void accept(I dropped) {
+                        if (StorageKeys.inner(key(dropped)) instanceof ItemKey item) {
+                            gui.dropOnSlot(target, item);
+                        }
+                    }
+                });
+            }
+            return targets;
+        }
+
+        @Override
+        public void onComplete() {
+        }
     }
 
     /** The pattern terminal's draft slots the draft's mode uses. */
