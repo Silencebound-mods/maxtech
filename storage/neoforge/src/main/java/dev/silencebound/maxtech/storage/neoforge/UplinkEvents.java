@@ -11,9 +11,9 @@ import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 
 /**
- * Pickup overflow for the pocket uplink. {@link ItemEntityPickupEvent.Pre} fires on every touch, before vanilla checks
- * the pickup delay and the item's target, so the handler repeats those checks unless another handler forced the pickup;
- * once the uplink stored the stack, the pickup is denied so vanilla does nothing more with it.
+ * Pickup magnet and overflow for the pocket uplink. {@link ItemEntityPickupEvent.Pre} fires on every touch, before
+ * vanilla checks the pickup delay and the item's target, so the handler repeats those checks unless another handler
+ * forced the pickup; once the uplink stored the stack, the pickup is denied so vanilla does nothing more with it.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 final class UplinkEvents {
@@ -29,6 +29,12 @@ final class UplinkEvents {
         ItemEntity item = event.getItemEntity();
         UUID target = item.getTarget();
         if (!state.isTrue() && (item.hasPickUpDelay() || (target != null && !target.equals(player.getUUID())))) {
+            return;
+        }
+        // The magnet first; a stack it stored whole is gone, a rest it left goes on to overflow and vanilla.
+        PickupOverflow.magnet(player, item);
+        if (item.getItem().isEmpty()) {
+            event.setCanPickup(TriState.FALSE);
             return;
         }
         if (PickupOverflow.overflow(player, item) > 0) {

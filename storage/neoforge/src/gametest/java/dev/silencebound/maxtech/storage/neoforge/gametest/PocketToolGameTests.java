@@ -27,6 +27,8 @@ import dev.silencebound.maxtech.storage.tool.belt.RestockBeltItem;
 import dev.silencebound.maxtech.storage.tool.uplink.PickupOverflow;
 import dev.silencebound.maxtech.storage.tool.uplink.PocketUplinkItem;
 import dev.silencebound.maxtech.storage.tool.uplink.UplinkContent;
+import dev.silencebound.maxtech.storage.tool.uplink.UplinkMagnet;
+import dev.silencebound.maxtech.storage.tool.uplink.UplinkMenu;
 import dev.silencebound.maxtech.storage.tool.uplink.UplinkSettings;
 import java.util.ArrayList;
 import java.util.List;
@@ -41,6 +43,7 @@ import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ClickType;
@@ -74,6 +77,9 @@ public final class PocketToolGameTests {
         TestStorage.init();
         StorageTestEnvironment.init();
         register("pocket_uplink_overflow", PocketToolGameTests::uplinkOverflow);
+        register("pocket_uplink_magnet", PocketToolGameTests::uplinkMagnet);
+        register("pocket_uplink_magnet_key", PocketToolGameTests::uplinkMagnetKey);
+        register("pocket_uplink_menu", PocketToolGameTests::uplinkMenu);
         register("pocket_uplink_access_and_range", PocketToolGameTests::uplinkAccessAndRange);
         register("pocket_belt_restock", PocketToolGameTests::beltRestock);
         register("pocket_belt_menu", PocketToolGameTests::beltMenu);
@@ -118,8 +124,8 @@ public final class PocketToolGameTests {
             helper.assertTrue(cobble.isRemoved(), "item entity kept");
             helper.assertValueEqual(network.contents().amount(COBBLE), 10L, "stored when full");
 
-            // On the filter: only listed items overflow.
-            PocketUplinkItem.configure(uplink, new ItemStack(Items.DIRT), false);
+            // On the allow list: only listed items overflow.
+            uplink.set(UplinkContent.SETTINGS.get(), UplinkSettings.DEFAULT.toggled(Items.DIRT, 9));
             helper.assertValueEqual(PocketUplinkItem.settings(uplink).filter(), List.of(Items.DIRT), "filter");
             ItemEntity off = item(helper, player, Items.COBBLESTONE, 5);
             helper.assertValueEqual(PickupOverflow.overflow(player, off), 0, "stored off the filter");
@@ -127,16 +133,136 @@ public final class PocketToolGameTests {
             helper.assertValueEqual(PickupOverflow.overflow(player, item(helper, player, Items.DIRT, 7)), 7,
                     "stored on the filter");
 
-            // Switched off: nothing overflows; sneak-use clears the filter.
-            PocketUplinkItem.configure(uplink, ItemStack.EMPTY, false);
-            helper.assertFalse(PocketUplinkItem.settings(uplink).active(), "switched off");
+            // Switched off: nothing overflows.
+            uplink.set(UplinkContent.SETTINGS.get(), PocketUplinkItem.settings(uplink).withActive(false));
             helper.assertValueEqual(PickupOverflow.overflow(player, item(helper, player, Items.DIRT, 3)), 0,
                     "stored while off");
-            PocketUplinkItem.configure(uplink, ItemStack.EMPTY, true);
-            helper.assertValueEqual(PocketUplinkItem.settings(uplink).filter(), List.of(), "cleared");
             helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(Items.DIRT))), 7L,
                     "dirt stored");
         }).thenSucceed();
+    }
+
+    /**
+     * The magnet (on) sends listed items to the network through the pickup event while the inventory has room; an item
+     * the deny list names stays in the inventory; with the magnet off nothing goes in while there is room. A full
+     * network and an uplink out of range both leave the item in the inventory, nothing lost.
+     */
+    private static void uplinkMagnet(GameTestHelper helper) {
+        TestStorage.TestDevice drive = network(helper);
+        ServerPlayer player = researched(helper, "uplink_magnet");
+        ItemStack uplink = bound(helper, new ItemStack(UplinkContent.POCKET_UPLINK.get()));
+        helper.startSequence().thenWaitUntil(() -> ready(helper, drive)).thenExecute(() -> {
+            NetworkState network = NetworkGameTests.state(helper, CORE);
+            player.getInventory().setItem(0, uplink);
+
+            pickup(helper, player, Items.COBBLESTONE, 10);
+            helper.assertValueEqual(player.getInventory().countItem(Items.COBBLESTONE), 10, "magnet off lost the item");
+            player.getInventory().clearContent();
+            player.getInventory().setItem(0, uplink);
+            helper.assertValueEqual(network.contents().amount(COBBLE), 0L, "stored with the magnet off");
+
+            uplink.set(UplinkContent.SETTINGS.get(), UplinkSettings.DEFAULT.withMagnet(true));
+            ItemEntity cobble = item(helper, player, Items.COBBLESTONE, 10);
+            ItemEntityPickupEvent.Pre event = NeoForge.EVENT_BUS.post(new ItemEntityPickupEvent.Pre(player, cobble));
+            helper.assertValueEqual(event.canPickup(), TriState.FALSE, "vanilla pickup after the magnet");
+            helper.assertTrue(cobble.isRemoved(), "item entity kept");
+            helper.assertValueEqual(network.contents().amount(COBBLE), 10L, "magnet stored");
+            helper.assertTrue(player.getInventory().countItem(Items.COBBLESTONE) == 0, "inventory got a copy");
+
+            // Deny list: the listed item is picked up the normal way.
+            uplink.set(UplinkContent.SETTINGS.get(),
+                    UplinkSettings.DEFAULT.withMagnet(true).withDeny(true).toggled(Items.DIRT, 9));
+            pickup(helper, player, Items.DIRT, 4);
+            helper.assertValueEqual(player.getInventory().countItem(Items.DIRT), 4, "denied item lost");
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(Items.DIRT))), 0L,
+                    "denied item stored");
+            helper.assertValueEqual(pickup(helper, player, Items.GRAVEL, 2).isRemoved(), true, "other item");
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(Items.GRAVEL))), 2L,
+                    "unlisted item stored on a deny list");
+
+            // Allow list: only the listed item goes in.
+            uplink.set(UplinkContent.SETTINGS.get(), UplinkSettings.DEFAULT.withMagnet(true).toggled(Items.SAND, 9));
+            pickup(helper, player, Items.GRAVEL, 3);
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(Items.GRAVEL))), 2L,
+                    "unlisted item stored on an allow list");
+            helper.assertValueEqual(player.getInventory().countItem(Items.GRAVEL), 3, "unlisted item lost");
+
+            // Out of range: the item stays with the player.
+            Vec3 home = player.position();
+            player.setPos(home.add(80, 0, 0));
+            int before = player.getInventory().countItem(Items.SAND);
+            pickup(helper, player, Items.SAND, 6);
+            helper.assertValueEqual(player.getInventory().countItem(Items.SAND), before + 6, "lost out of range");
+            player.setPos(home);
+
+            // Full network: the item goes to the inventory.
+            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.DIAMOND)), TestStorage.DEVICE_CAPACITY);
+            long sand = network.contents().amount(StorageKeys.of(ItemKey.of(Items.SAND)));
+            pickup(helper, player, Items.SAND, 6);
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(Items.SAND))), sand,
+                    "stored into a full network");
+            helper.assertValueEqual(player.getInventory().countItem(Items.SAND), before + 12, "lost when full");
+        }).thenSucceed();
+    }
+
+    /** The magnet key flips the first carried uplink's magnet, and does nothing for a player without one. */
+    private static void uplinkMagnetKey(GameTestHelper helper) {
+        ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "uplink_key");
+        helper.assertTrue(UplinkMagnet.toggle(player).isEmpty(), "toggled without an uplink");
+        helper.assertTrue(player.getInventory().isEmpty(), "inventory changed");
+        ItemStack uplink = new ItemStack(UplinkContent.POCKET_UPLINK.get());
+        player.getInventory().setItem(20, uplink);
+        helper.assertValueEqual(UplinkMagnet.toggle(player).orElseThrow(), true, "first press");
+        helper.assertTrue(PocketUplinkItem.settings(uplink).magnet(), "magnet component");
+        helper.assertValueEqual(UplinkMagnet.toggle(player).orElseThrow(), false, "second press");
+        helper.succeed();
+    }
+
+    /**
+     * The uplink's menu: the cursor item lists into a slot, an empty cursor clears it, switches flip; nothing moves.
+     */
+    private static void uplinkMenu(GameTestHelper helper) {
+        ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "uplink_menu");
+        Inventory inventory = player.getInventory();
+        ItemStack uplink = new ItemStack(UplinkContent.POCKET_UPLINK.get());
+        inventory.setItem(0, uplink);
+        inventory.selected = 0;
+        UplinkMenu menu = UplinkMenu.server(1, inventory, InteractionHand.MAIN_HAND);
+        menu.setCarried(new ItemStack(Items.DIRT, 5));
+        helper.assertTrue(menu.clickMenuButton(player, 0), "list click");
+        menu.setCarried(new ItemStack(Items.SAND, 5));
+        menu.clickMenuButton(player, 1);
+        menu.clickMenuButton(player, 5);
+        helper.assertValueEqual(menu.settings().filter(), List.of(Items.DIRT, Items.SAND), "list");
+        menu.clickMenuButton(player, 2);
+        helper.assertValueEqual(menu.settings().filter(), List.of(Items.DIRT, Items.SAND), "duplicate listed");
+        helper.assertValueEqual(menu.getCarried().getCount(), 5, "cursor changed");
+        menu.setCarried(ItemStack.EMPTY);
+        menu.clickMenuButton(player, 0);
+        helper.assertValueEqual(menu.settings().filter(), List.of(Items.SAND), "cleared slot");
+        helper.assertTrue(menu.clickMenuButton(player, UplinkMenu.BUTTON_MAGNET), "magnet");
+        helper.assertTrue(menu.clickMenuButton(player, UplinkMenu.BUTTON_MODE), "mode");
+        helper.assertTrue(menu.clickMenuButton(player, UplinkMenu.BUTTON_OVERFLOW), "overflow");
+        helper.assertTrue(menu.settings().magnet() && menu.settings().deny() && !menu.settings().active(), "switches");
+        helper.assertFalse(menu.clickMenuButton(player, UplinkMenu.BUTTON_MODE + 1), "button past the end");
+        helper.assertFalse(menu.clickMenuButton(player, -1), "negative button");
+        helper.assertTrue(menu.stillValid(player), "valid with the uplink in hand");
+        inventory.selected = 1;
+        helper.assertFalse(menu.stillValid(player), "valid without the uplink in hand");
+        helper.succeed();
+    }
+
+    /** A pickup through the event, as the game does it; the item is gone from the world when the pickup took it. */
+    private static ItemEntity pickup(GameTestHelper helper, ServerPlayer player, Item item, int count) {
+        ItemEntity entity = item(helper, player, item, count);
+        ItemEntityPickupEvent.Pre event = NeoForge.EVENT_BUS.post(new ItemEntityPickupEvent.Pre(player, entity));
+        if (!event.canPickup().isFalse()) {
+            player.getInventory().add(entity.getItem());
+            if (entity.getItem().isEmpty()) {
+                entity.discard();
+            }
+        }
+        return entity;
     }
 
     /**
@@ -257,7 +383,8 @@ public final class PocketToolGameTests {
         BeltMarks marks = RestockBeltItem.marks(inventory.getItem(0));
         Tag saved = BeltMarks.CODEC.encodeStart(ops, marks).getOrThrow();
         helper.assertValueEqual(BeltMarks.CODEC.parse(ops, saved).getOrThrow(), marks, "marks round trip");
-        UplinkSettings settings = UplinkSettings.DEFAULT.toggled(Items.DIRT, 9).withActive(false);
+        UplinkSettings settings = UplinkSettings.DEFAULT.toggled(Items.DIRT, 9).withActive(false).withMagnet(true)
+                .withDeny(true);
         Tag savedSettings = UplinkSettings.CODEC.encodeStart(ops, settings).getOrThrow();
         helper.assertValueEqual(UplinkSettings.CODEC.parse(ops, savedSettings).getOrThrow(), settings,
                 "uplink settings round trip");
