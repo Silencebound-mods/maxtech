@@ -21,8 +21,11 @@ import org.jspecify.annotations.Nullable;
  * entries, resolved once per loaded tree. A machine that checks often keeps a {@link Cache}; a machine that waits for
  * the unlock registers on {@link Waiters} instead of checking again.
  * <p>
- * Threading: the {@code ServerLevel} and {@code ResearchState} checks on the server thread only; {@link #test(Player)}
- * on either side.
+ * Threading: the gate caches its resolved indices without locking, so every check that reads progress runs on the
+ * server thread only: {@link #test(ServerLevel, OwnerRecord)}, {@link #test(ResearchState)} and {@link Cache}.
+ * {@link #test(Player)} may also be called on the client, where it answers true without touching that state; the
+ * client's display-only answer is {@link UnlockSnapshots#isUnlocked}. {@link #tree} and {@link #unlock} from any
+ * thread.
  */
 @ApiStatus.Experimental
 public final class Gate {

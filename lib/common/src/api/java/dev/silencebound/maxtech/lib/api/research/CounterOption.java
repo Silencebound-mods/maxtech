@@ -25,12 +25,4 @@ public interface CounterOption extends ResearchOption {
     default boolean highest() {
         return false;
     }
-
-    /**
-     * Whether this option can be met in the running game; an option that names content the pack lacks answers false and
-     * never completes its entry. Default true.
-     */
-    default boolean offered() {
-        return true;
-    }
 }

@@ -65,8 +65,13 @@ public final class GameTestHelpers {
      * connection; without that, Jade's login ping makes {@code PlayerList.placeNewPlayer} throw.
      */
     public static ServerPlayer makeMockServerPlayerInLevel(GameTestHelper helper) {
-        CommonListenerCookie cookie = CommonListenerCookie
-                .createInitial(new GameProfile(UUID.randomUUID(), "test-mock-player"), false);
+        return makeMockServerPlayerInLevel(helper, "test-mock-player");
+    }
+
+    /** {@link #makeMockServerPlayerInLevel(GameTestHelper)} named {@code name}, for commands that select by name. */
+    public static ServerPlayer makeMockServerPlayerInLevel(GameTestHelper helper, String name) {
+        CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), name),
+                false);
         ServerPlayer player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(), cookie.gameProfile(),
                 cookie.clientInformation()) {
             @Override

@@ -1,0 +1,7 @@
+{
+  "branch": "main",
+  "order": 1,
+  "requires": ["maxtech_lib:start"],
+  "any_of": [{"type": "task", "counter": "stored", "count": 10}, {"type": "points", "cost": 5}],
+  "unlocks": ["maxtech_lib:test_alpha"]
+}

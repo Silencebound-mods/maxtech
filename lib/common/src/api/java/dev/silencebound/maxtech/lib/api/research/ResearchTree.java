@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.lib.api.research;
 import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -31,7 +32,8 @@ public final class ResearchTree {
     private static final int[] NONE = new int[0];
 
     private final TreeSpec spec;
-    private final @Nullable Registry<ResearchEntry> registry;
+    /** Weak: {@link TreeSpec}'s index map is keyed weakly by this registry, so the index must not keep it alive. */
+    private final @Nullable WeakReference<Registry<ResearchEntry>> registry;
     private final List<Entry> entries;
     private final Map<ResourceLocation, Entry> byId = new HashMap<>();
     private final Map<ResourceLocation, int[]> byUnlock = new HashMap<>();
@@ -108,7 +110,7 @@ public final class ResearchTree {
     private ResearchTree(TreeSpec spec, Map<ResourceLocation, ResearchEntry> loaded,
             @Nullable Registry<ResearchEntry> registry) {
         this.spec = spec;
-        this.registry = registry;
+        this.registry = registry == null ? null : new WeakReference<>(registry);
         List<Map.Entry<ResourceLocation, ResearchEntry>> enabled = new ArrayList<>();
         for (Map.Entry<ResourceLocation, ResearchEntry> e : loaded.entrySet()) {
             if (e.getValue().enabled()) {
@@ -192,9 +194,11 @@ public final class ResearchTree {
         return new ResearchTree(spec, entries, registry);
     }
 
+    /** The registry this index was built from; null for an index built without one or once it was collected. */
     @Nullable
     Registry<ResearchEntry> registry() {
-        return registry;
+        WeakReference<Registry<ResearchEntry>> ref = registry;
+        return ref == null ? null : ref.get();
     }
 
     /** The tree this index belongs to. */

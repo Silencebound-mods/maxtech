@@ -111,6 +111,20 @@ public final class ResearchData extends CodecSavedData {
         return membershipVersion;
     }
 
+    /**
+     * Looks {@code player}'s team up again now; whether it differs from the remembered one (then cached answers are
+     * dropped as on a team change). A player not remembered yet is only looked up.
+     */
+    boolean recheck(UUID player) {
+        ResearchState before = byOwner.remove(player);
+        ResearchState now = stateOf(player);
+        if (before == null || before == now) {
+            return false;
+        }
+        membershipVersion++;
+        return true;
+    }
+
     /** {@code player}'s team may have changed: look it up again next time. */
     void teamChanged(UUID player) {
         byOwner.remove(player);
