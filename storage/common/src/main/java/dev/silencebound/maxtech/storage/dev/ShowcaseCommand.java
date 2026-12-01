@@ -19,11 +19,12 @@ import net.minecraft.server.level.ServerPlayer;
 import org.jspecify.annotations.Nullable;
 
 /**
- * {@code /maxtech_storage showcase [<station> [here]|list|clear|reset-steps]}: builds the dev showcase next to the
- * caller, or one station around the caller's feet, lists the stations, or removes every build in the dimension (game
- * masters only), and {@code /maxtech_storage steps tick <wall> <step>}, which the chat's tick links of a step wall run
- * ({@link ShowcaseBoards}), plus {@code /maxtech_storage scene ...} for the screenshot scenes ({@link ShowcaseScenes}).
- * The NeoForge glue registers them in dev runs only.
+ * {@code /maxtech_storage showcase [<station> [here]|<group> [here]|list|clear|reset-steps]}: builds the dev showcase
+ * (the main stations) next to the caller, or one station around the caller's feet, or a group of an optional mod's
+ * stations ({@code mekanism}, only with that mod loaded), lists the stations, or removes every build in the dimension
+ * (game masters only), and {@code /maxtech_storage steps tick <wall> <step>}, which the chat's tick links of a step
+ * wall run ({@link ShowcaseBoards}), plus {@code /maxtech_storage scene ...} for the screenshot scenes
+ * ({@link ShowcaseScenes}). The NeoForge glue registers them in dev runs only.
  */
 public final class ShowcaseCommand {
     private ShowcaseCommand() {
@@ -35,8 +36,18 @@ public final class ShowcaseCommand {
      */
     public static LiteralArgumentBuilder<CommandSourceStack> build() {
         LiteralArgumentBuilder<CommandSourceStack> showcase = Commands.literal("showcase")
-                .executes(context -> run(context.getSource(), List.of(ShowcaseStation.values()), false));
+                .executes(context -> run(context.getSource(), ShowcaseStation.main(), false));
+        // A group (the Mekanism stations) exists only with its mod loaded, as do its stations.
+        if (ShowcaseMods.loaded(ShowcaseMods.MEKANISM)) {
+            List<ShowcaseStation> group = ShowcaseStation.group(ShowcaseMods.MEKANISM);
+            showcase.then(
+                    Commands.literal(ShowcaseMods.MEKANISM).executes(context -> run(context.getSource(), group, false))
+                            .then(Commands.literal("here").executes(context -> run(context.getSource(), group, true))));
+        }
         for (ShowcaseStation station : ShowcaseStation.values()) {
+            if (!station.available()) {
+                continue;
+            }
             showcase.then(Commands.literal(station.id())
                     .executes(context -> run(context.getSource(), List.of(station), false)).then(Commands
                             .literal("here").executes(context -> run(context.getSource(), List.of(station), true))));
@@ -162,7 +173,12 @@ public final class ShowcaseCommand {
     /** Each station with its summary; clicking a line builds that station at the clicker's feet. */
     private static int list(CommandSourceStack source) {
         source.sendSuccess(() -> Component.translatable(Showcase.Messages.LIST), false);
+        int listed = 0;
         for (ShowcaseStation station : ShowcaseStation.values()) {
+            if (!station.available()) {
+                continue;
+            }
+            listed++;
             String command = "/maxtech_storage showcase " + station.id() + " here";
             Component line = Component
                     .translatable(Showcase.Messages.STATION,
@@ -172,7 +188,12 @@ public final class ShowcaseCommand {
                             .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(command))));
             source.sendSuccess(() -> line, false);
         }
-        return ShowcaseStation.values().length;
+        if (ShowcaseMods.loaded(ShowcaseMods.MEKANISM)) {
+            source.sendSuccess(
+                    () -> Component.translatable(Showcase.Messages.GROUP, ShowcaseMods.MEKANISM, ShowcaseMods.MEKANISM),
+                    false);
+        }
+        return listed;
     }
 
     private static int run(CommandSourceStack source, List<ShowcaseStation> stations, boolean here) {

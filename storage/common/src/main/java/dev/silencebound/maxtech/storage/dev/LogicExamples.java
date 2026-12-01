@@ -114,6 +114,17 @@ public final class LogicExamples {
         return graphs;
     }
 
+    /**
+     * A graph that lights the condition switch {@code lamp} while the network holds over {@code on} of {@code key}, and
+     * turns it off again at {@code off} or less (the showcase's chemical display station).
+     */
+    public static LogicGraph<LogicKey> lampOver(LogicKey key, long on, long off, String lamp) {
+        return new Builder()
+                .node(1, NodeTypes.COUNT_CROSSES, 0, 0,
+                        s -> s.withItem("item", key).withNumber("threshold", on).withNumber("switch_back", off))
+                .node(2, NodeTypes.REDSTONE_OUT, 1, 0, s -> s.withText("label", lamp)).wire(1, "past", 2, "on").build();
+    }
+
     private static final class Builder {
         private final List<LogicNode<LogicKey>> nodes = new ArrayList<>();
         private final List<Wire> wires = new ArrayList<>();
