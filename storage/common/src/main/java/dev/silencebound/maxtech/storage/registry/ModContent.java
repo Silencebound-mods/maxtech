@@ -65,6 +65,7 @@ import dev.silencebound.maxtech.storage.tool.cartridge.CartridgeContent;
 import dev.silencebound.maxtech.storage.tool.copier.CopierContent;
 import dev.silencebound.maxtech.storage.tool.goggles.GogglesContent;
 import dev.silencebound.maxtech.storage.tool.layer.LayerContent;
+import dev.silencebound.maxtech.storage.tool.wand.WandContent;
 import dev.silencebound.maxtech.storage.tool.probe.ProbeContent;
 import dev.silencebound.maxtech.storage.tool.quarantine.QuarantineContent;
 import dev.silencebound.maxtech.storage.tool.setup.SetupContent;
@@ -149,6 +150,7 @@ public final class ModContent {
         MailContent.init();
         BoardContent.init();
         LayerContent.init();
+        WandContent.init();
         BulkContent.init();
         StorageBlockContent.init();
         IoPortContent.init();

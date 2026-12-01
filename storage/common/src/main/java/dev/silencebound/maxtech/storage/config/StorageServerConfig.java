@@ -1677,6 +1677,8 @@ public final class StorageServerConfig {
     public static final IntSupplier LAYER_ENERGY_PER_CABLE;
     /** Most positions in one cable layer run ({@code tools.layer.maxLength}). */
     public static final IntSupplier LAYER_MAX_LENGTH;
+    /** Most blocks one use of the network builder's wand changes ({@code tools.wand.maxBlocks}). */
+    public static final IntSupplier WAND_MAX_BLOCKS;
 
     static {
         ConfigBuilder builder = BUILDER;
@@ -1690,6 +1692,12 @@ public final class StorageServerConfig {
                 .defineInRange("energyPerCable", CONFIG.intDefault("tools.layer.energyPerCable"), 0, Integer.MAX_VALUE);
         LAYER_MAX_LENGTH = builder.comment("Most blocks one cable layer run covers, both ends included.")
                 .defineInRange("maxLength", CONFIG.intDefault("tools.layer.maxLength"), 1, 256);
+        builder.pop();
+        builder.push("wand");
+        WAND_MAX_BLOCKS = builder
+                .comment("Most blocks one use of the network builder's wand places, replaces or undoes; larger",
+                        "shapes are refused.")
+                .defineInRange("maxBlocks", CONFIG.intDefault("tools.wand.maxBlocks"), 1, 4096);
         builder.pop();
         builder.pop();
     }

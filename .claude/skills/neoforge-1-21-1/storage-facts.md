@@ -1677,6 +1677,12 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 - **Sophisticated Backpacks** (1.21.x, 3.26.x, NeoForge 21.1.229): the refill upgrade takes only from the backpack's own `getInventoryForUpgradeProcessing()`; restock (`IItemHandlerInteractionUpgrade.onHandlerInteract`) runs only when the backpack is used on a block with `ItemHandler.BLOCK`. No hook for an item source carried by the player without a mixin.
 - FML 4.0.45 (NeoForge 21.1.268) routes an `@EventBusSubscriber` class's `IModBusEvent` listeners (`RegisterCapabilitiesEvent`, `FMLCommonSetupEvent`) to the mod bus by itself, without `bus = MOD`. `ParallelDispatchEvent.enqueueWork` returns a future whose failure FML's `DeferredWorkQueue` logs and turns into a loading error, so ignoring it is safe (Error Prone's `FutureReturnValueIgnored` needs a suppression).
 
+## Network builder's wand on 1.21.1 (2026-12-01; verified by compiling and the `wand_*` GameTests)
+
+- `Block.getDrops(state, serverLevel, pos, null, player, tool)` with a netherite pickaxe enchanted through `registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SILK_TOUCH)` gives stone for stone and nothing for bedrock's empty table; the wand's replace uses it to accept only blocks that drop exactly one of their own item, so undo can place what the network got back.
+- `ItemStack.useOn` on a copy stack, as a `ServerPlayer` not on the player list and with `instabuild` off, shrinks the stack when it places; the stack must be read before giving the rest back (the give-back empties it), or a paid placement looks free.
+- Error Prone flags `ordinal()` calls (`EnumOrdinal`) but not `WandMode::ordinal` method references, so `ByIdMap.continuous(E::ordinal, ...)` plus `ByteBufCodecs.idMapper` compiles; persist by name with `StringRepresentable.fromEnum`.
+
 ## CC: Tweaked peripheral (2026-11-29; 26.1.2 facts, verified in the 1.120.0 sources jars, by compiling and the `cc_*` GameTests with `-PwithCc=true`)
 
 - CC: Tweaked for 26.1.2 is on its own maven, `https://maven.squiddev.cc` (group `cc.tweaked`, not on Modrinth's maven or Central): `cc-tweaked-26.1.2-forge-api:1.120.0` (the `forge` in the name is NeoForge; its Gradle metadata pulls `-core-api`) to compile against, `cc-tweaked-26.1.2-forge:1.120.0` (a self-contained mod jar) for dev runs. Mod id `computercraft`, needs NeoForge `[26.1.2.29-beta,26.2)`. Newer lines exist (`26.2`, `26.3`); Storage targets 26.1.2. Licence: the core API (`IPeripheral` and friends) is the ComputerCraft Public License ("may be redistributed unmodified and in full only"), the rest MPL-2.0; compiling against it and not bundling it is fine.
@@ -1828,3 +1834,7 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 - `Inventory.getSelectionSize()` is 9 (hotbar size) and `Inventory.INVENTORY_SIZE` 36 on 1.21.1; `Inventory.add(ItemStack)` fills the main 36 slots only, leaves the rest in the stack, and splits counts over a stack's size.
 - `Codec#lenientOptionalFieldOf` reads a field that fails to decode (an item that left the game) as empty; `WheelPins` uses it so one lost pin costs only itself.
 - The wheel's pull goes through `UplinkSupply.take` (one root transaction, full access via `UplinkReach.network`, the dimension bridge's surcharge); `RequestWheelGameTests` pin the counts.
+## Locate panel (item locator)
+
+- Verified on 21.1.268 (compiled and GameTested): `ComponentSerialization.STREAM_CODEC` works inside `StreamCodec.composite` on a `RegistryFriendlyByteBuf`; `ConduitBlockEntity.isChunkPresent(level, x, z)` asks `getChunkNow` and never loads a chunk; a block entity taken out with `chunk.removeBlockEntity` is dropped from the network's holders at once, so the locator's own `loaded` check matters for chunks that merely are not present.
+- Client-side highlights need no Lib change: `HighlightStore.client().show(request)` on a channel of your own, re-shown each client tick with a short duration, makes a line that follows the player.

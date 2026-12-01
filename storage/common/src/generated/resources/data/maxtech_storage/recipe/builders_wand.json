@@ -1,0 +1,33 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "maxtech_lib:content_enabled",
+      "toggle": "maxtech_storage:wireless"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "I": {
+      "tag": "maxtech_storage:advanced_io_processor"
+    },
+    "O": {
+      "tag": "maxtech_storage:oscillator"
+    },
+    "P": {
+      "tag": "c:ingots/signal_alloy"
+    },
+    "Q": {
+      "tag": "c:gems/lumen_quartz"
+    }
+  },
+  "pattern": [
+    " QO",
+    " IQ",
+    "P  "
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:builders_wand"
+  }
+}

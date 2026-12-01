@@ -755,6 +755,17 @@ def cable_layer():
     return s
 
 
+def builders_wand():
+    """The network builder's wand: a graphite grip, a steel rod and a lumen block at its tip, ready to place."""
+    s = Sprite()
+    shaft(s, 0, 3, "graphite")
+    shaft(s, 4, 9, "steel")
+    s.outline("graphite", "steel")
+    s.rect(10, 1, 14, 5, "lumen", lambda x, y: 5 if (x, y) == (11, 2) else 4 if y == 2 or x == 11 else 3)
+    s.outline("lumen")
+    return s
+
+
 def tablet(symbol, accent="lumen"):
     """A tablet: a steel frame round a large screen."""
     s = Sprite()
@@ -972,6 +983,7 @@ def outputs():
     o["pocket_uplink"] = pocket_uplink()
     o["restock_belt"] = restock_belt()
     o["cable_layer"] = cable_layer()
+    o["builders_wand"] = builders_wand()
     o["crafting_tablet"] = tablet([(x, y, 4 if (x + y) % 2 else 3) for x in (5, 6, 7, 8, 9, 10)
                                    for y in (4, 5, 6, 7, 8, 9, 10) if (x - 5) % 2 == 0 and (y - 4) % 2 == 0
                                    and y < 10 and x < 10] + [(9, 6, 5), (10, 7, 4), (9, 8, 5)])
