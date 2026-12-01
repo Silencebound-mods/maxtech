@@ -1677,6 +1677,8 @@ public final class StorageServerConfig {
     public static final IntSupplier LAYER_ENERGY_PER_CABLE;
     /** FE the cable layer spends per block it digs or covers ({@code tools.layer.energyPerDug}). */
     public static final IntSupplier LAYER_ENERGY_PER_DUG;
+    /** Most blocks one use of the network builder's wand changes ({@code tools.wand.maxBlocks}). */
+    public static final IntSupplier WAND_MAX_BLOCKS;
 
     static {
         ConfigBuilder builder = BUILDER;
@@ -1692,6 +1694,12 @@ public final class StorageServerConfig {
                 .comment("MU the cable layer spends for each block it digs out or covers on an underground run.",
                         "0 makes digging free. Run length is Lib's conduitLayer.maxLength.")
                 .defineInRange("energyPerDug", CONFIG.intDefault("tools.layer.energyPerDug"), 0, Integer.MAX_VALUE);
+        builder.pop();
+        builder.push("wand");
+        WAND_MAX_BLOCKS = builder
+                .comment("Most blocks one use of the network builder's wand places, replaces or undoes; larger",
+                        "shapes are refused.")
+                .defineInRange("maxBlocks", CONFIG.intDefault("tools.wand.maxBlocks"), 1, 4096);
         builder.pop();
         builder.pop();
     }

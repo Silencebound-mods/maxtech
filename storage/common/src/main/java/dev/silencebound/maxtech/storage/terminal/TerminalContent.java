@@ -115,6 +115,9 @@ public final class TerminalContent {
     public static final String RESTOCK_KEY = "key." + MaxtechStorage.MOD_ID + ".terminal.restock";
     public static final String LOCATE_KEY = "key." + MaxtechStorage.MOD_ID + ".terminal.locate";
     public static final String LOCATE_HINT_KEY = key("locate_hint");
+    public static final String ENTRY_PIN_KEY = key("entry_pin");
+    public static final String ENTRY_UNPIN_KEY = key("entry_unpin");
+    public static final String ENTRY_LOCATE_KEY = key("entry_locate");
 
     /** Recipes name the two forms by these tags, never the items. */
     public static final TagKey<Item> TERMINAL_TAG = MaterialTags.component("storage_terminal");
@@ -221,7 +224,7 @@ public final class TerminalContent {
         ModContent.CONTENT.translation(LINK_KEY, "Link: %s channels, %s%% in use");
         ModContent.CONTENT.translation(KINDS_KEY, "Kinds stored: %s");
         ModContent.CONTENT.translation(SLOTS_KEY, "%s / %s slots");
-        ModContent.CONTENT.translation(PIN_HINT_KEY, "Shift-right-click to pin or unpin");
+        ModContent.CONTENT.translation(PIN_HINT_KEY, "Alt-right-click for the menu, shift-right-click to pin");
         ModContent.CONTENT.translation(PINNED_KEY, "Pinned");
         ModContent.CONTENT.translation(TAB_ADD_KEY, "Save the search as a tab");
         ModContent.CONTENT.translation(TAB_KEY, "Tab \"%s\": click to search, right-click to remove");
@@ -230,6 +233,9 @@ public final class TerminalContent {
         ModContent.CONTENT.translation(RESTOCK_KEY, "Restock the hotbar");
         ModContent.CONTENT.translation(LOCATE_KEY, "Locate the item under the mouse");
         ModContent.CONTENT.translation(LOCATE_HINT_KEY, "%s: show where it is stored");
+        ModContent.CONTENT.translation(ENTRY_PIN_KEY, "Pin to top");
+        ModContent.CONTENT.translation(ENTRY_UNPIN_KEY, "Unpin");
+        ModContent.CONTENT.translation(ENTRY_LOCATE_KEY, "Locate");
         for (TerminalStatus status : TerminalStatus.values()) {
             ModContent.CONTENT.translation(status.translationKey(), switch (status) {
                 case NO_NETWORK -> "No network";
