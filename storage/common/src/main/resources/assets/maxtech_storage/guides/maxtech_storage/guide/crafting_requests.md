@@ -13,8 +13,8 @@ A storage terminal can ask the network to craft anything a [pattern](patterns.md
 Craftable entries carry a cyan "C". Middle-click or Ctrl-click one, set the amount, press Next. The server shows a plan:
 what comes from storage, what is crafted and what is missing (red). Start queues the job once nothing is missing.
 
-- **Delivery**: to storage, to you (within <Config key="crafting.deliveryRange" unit="blocks" />) or to a labelled
-  [port](ports.md).
+- **Delivery**: to storage, to you (each batch as it arrives, within
+  <Config key="crafting.deliveryRange" unit="blocks" />) or to a labelled [port](ports.md) when the job ends.
 - **Tree** and **CPU** (extended mode): see the full steps, or pick a [crafting CPU](crafting_cpu.md) tier.
 - **Start partial**: crafts what it can and waits for the rest.
 - **Order list** tab: plan many items as one job, e.g. `stick*64, torch*16`.

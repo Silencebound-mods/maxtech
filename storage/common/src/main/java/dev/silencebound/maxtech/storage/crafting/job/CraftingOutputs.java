@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.crafting.job;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.storage.crafting.generator.GeneratorDispatch;
 import dev.silencebound.maxtech.storage.crafting.provider.CraftingDeliveries;
 import dev.silencebound.maxtech.storage.display.production.ProductionStats;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -12,10 +13,11 @@ import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
  * Counts crafting outputs for running jobs (M7 C13): the {@link CraftingDeliveries} listener. Providers report what
  * they pull out of machines and interfaces what machines push into them, after the items entered storage; running jobs
  * on that network (or one sharing patterns and CPUs with it, C30) count what they expect, main outputs first, then
- * returned inputs and crafting remainders, and take that much back out of storage at once, so an export bus on the same
- * item cannot take it first (inside an open transaction the CPU takes it on its next run instead). What no job expects,
- * a cancelled job's outputs among them, simply stays in storage (C19). Each delivery is counted once, by the first job
- * that expects it. Server thread only.
+ * returned inputs and crafting remainders. What the job's later steps still need, and returned inputs and remainders,
+ * they take back out of storage at once, so an export bus on the same item cannot take it first (inside an open
+ * transaction the CPU takes it on its next run instead); finished outputs stay in storage, and a delivery to the player
+ * gets each batch of the job's item as it arrives. What no job expects, a cancelled job's outputs among them, simply
+ * stays in storage (C19). Each delivery is counted once, by the first job that expects it. Server thread only.
  */
 public final class CraftingOutputs implements CraftingDeliveries.Listener {
     public static final CraftingOutputs INSTANCE = new CraftingOutputs();
@@ -50,24 +52,31 @@ public final class CraftingOutputs implements CraftingDeliveries.Listener {
         }
         CraftingJobs jobs = CraftingJobs.get(level);
         long left = amount;
+        long stayed = 0;
         for (JobRun run : runs.all()) {
             if (left <= 0) {
                 break;
             }
             CraftingJob job = jobs.get(run.job());
             if (job != null && counts(level, network, job, run)) {
-                long counted = run.count(key, left, job.steps());
+                long owed = run.pull.getLong(key);
+                long counted = run.count(key, left, job);
                 left -= counted;
+                stayed += counted - (run.pull.getLong(key) - owed);
                 if (counted > 0 && run.cpu != JobRun.NO_CPU) {
                     ProductionStats.of(network).crafted(run.cpu, counted);
                 }
                 if (counted > 0 && canPullNow()) {
                     JobDriver.pullCounted(network, run);
+                    CraftDelivery.handOver(level, job, run, network);
                 }
             }
         }
         if (left < amount) {
             runs.touched();
+        }
+        if (stayed > 0) {
+            GeneratorDispatch.stayed(network, key, stayed);
         }
     }
 

@@ -84,7 +84,8 @@ import org.jspecify.annotations.Nullable;
  * {@link GeneratorSource} for that item ({@link #craftSource()}), so the item counts as craftable and the planner makes
  * it with a generator step; the job's order keeps the switch on. It cannot pull the item itself, so it counts what
  * arrives: the item's total in the network above what was there when the order came in, less what jobs counted already
- * and have still to take out ({@link CraftingDemand#counted}). Its evaluation reports that much to
+ * and have still to take out ({@link CraftingDemand#counted}) and what they counted through another path and left in
+ * storage as finished outputs ({@code CraftSource#stayed}). Its evaluation reports that much to
  * {@link CraftingDeliveries}, at most what its orders still owe, and lowers each order to what its job still waits for
  * (units an interface reported reach the job directly). With nothing owed, or the job ended or cancelled
  * ({@link GeneratorDispatch#cancel}), the signal goes off.
@@ -853,6 +854,17 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
         @Override
         public boolean busy() {
             return !orders.isEmpty();
+        }
+
+        /**
+         * Units a job counted through another path (an interface's report) that stay in storage: they raised the total
+         * but are not this switch's arrivals. Its own reports reset the baseline after they are counted anyway.
+         */
+        @Override
+        public void stayed(NetworkState network, long amount) {
+            if (network == bound && !orders.isEmpty()) {
+                baseline += amount;
+            }
         }
 
         @Override

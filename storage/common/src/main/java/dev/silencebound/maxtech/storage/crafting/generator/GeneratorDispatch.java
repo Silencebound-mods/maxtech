@@ -128,6 +128,17 @@ public final class GeneratorDispatch {
         return total;
     }
 
+    /**
+     * Tells the generators for {@code key} on {@code network} that jobs counted {@code amount} of it arriving there and
+     * left it in storage as finished outputs ({@link GeneratorSource#stayed}).
+     */
+    public static void stayed(NetworkState network, KindKey<?> key, long amount) {
+        List<GeneratorSource> generators = network.patterns().generatorsFor(key);
+        for (int i = 0; i < generators.size(); i++) {
+            generators.get(i).stayed(network, amount);
+        }
+    }
+
     /** Whether some generator for {@code key} is on the network or a linked one, whether or not it can work now. */
     public static boolean present(NetworkState network, KindKey<?> key) {
         if (!network.patterns().generatorsFor(key).isEmpty()) {

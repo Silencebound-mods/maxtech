@@ -99,6 +99,7 @@ Api changes are marked **Api**.
   a controller that still lists one as a module drops it.
 
 ### Changed
+- Crafting jobs put finished outputs into network storage as each batch arrives instead of holding them in the CPU until the job ends; the CPU keeps only what later steps of the job need. A craft delivered to you arrives batch by batch while you are in range; what does not fit stays in storage.
 - A filled tank of another kind (a Mekanism chemical tank) clicked onto a filter slot now names what it holds (the chemical) instead of the tank item; an empty tank still names the item.
 - **Api** (0.11.0): `StorageContents` takes Lib `KindKey`s: `amount(KindKey)`, `keyId(KindKey)` and `kindKey(int)` (empty for an id not in use). `amount(StackKey)`, `keyId(StackKey)` and `key(int)` stay as deprecated methods.
 - **Api** (0.10.0): `storage.api.crafting` keys are Lib `KindKey`s: `PatternIngredient.matches(KindKey)`, `PatternIngredient.Exact(KindKey)`, `PatternOutput(KindKey, ...)` and the new `PatternProvider.pushKinds(..., Object2LongMap<KindKey<?>>)`, which the network calls. The `StackKey` constructors, `matches(StackKey)` and `push(..., Object2LongMap<StackKey>)` stay as deprecated overloads; a provider that overrides only `push` still gets items and fluids through the default `pushKinds`. A pattern never holds energy or an unknown resource. Encoded patterns and pattern provider saves from earlier versions load unchanged.
