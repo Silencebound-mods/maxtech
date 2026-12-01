@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.crafting.assembler;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.save.SaveFormat;
+import dev.silencebound.maxtech.lib.api.save.SaveFormat;
 import dev.silencebound.maxtech.lib.save.VersionedBlockEntity;
 import dev.silencebound.maxtech.lib.shim.misc.ComponentInputs;
 import dev.silencebound.maxtech.lib.shim.saving.PortSaving;

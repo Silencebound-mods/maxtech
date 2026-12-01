@@ -8,6 +8,7 @@ import dev.silencebound.maxtech.lib.api.energy.EnergyNetworks;
 import dev.silencebound.maxtech.lib.api.guide.GuideConfigValues;
 import dev.silencebound.maxtech.lib.api.inventory.InventoryFactory;
 import dev.silencebound.maxtech.lib.api.machine.MachineProcessFactory;
+import dev.silencebound.maxtech.lib.api.net.Payloads;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
@@ -29,6 +30,7 @@ import dev.silencebound.maxtech.lib.machine.MachineTasks;
 import dev.silencebound.maxtech.lib.level.LevelState;
 import dev.silencebound.maxtech.lib.network.NetworkBootstrap;
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.lib.platform.PlatformPayloads;
 import dev.silencebound.maxtech.lib.profile.LibProfiler;
 import dev.silencebound.maxtech.lib.registry.ModContent;
 import dev.silencebound.maxtech.lib.resource.LibKindTags;
@@ -62,6 +64,7 @@ public final class MaxtechLib {
                 return Platform.get().registry().registrar(modId, registry);
             }
         });
+        Payloads.setBackend(new PlatformPayloads(Platform.get().network()));
         Conduits.setFactory(new LibConduits());
         ConduitParts.setFactory(new LibConduitParts());
         InventoryFactory.install(new LibInventoryFactory());

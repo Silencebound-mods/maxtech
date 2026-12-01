@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.energy.EnergyEndpoint;
@@ -424,7 +425,7 @@ public final class MachineProcessGameTests {
         BlockPos pos = helper.absolutePos(MACHINE);
         machine.process.stop();
         machine.slots.set(0, new ItemStack(Items.COBBLESTONE, 2));
-        machine.process.load(TagValueInput.create(ProblemReporter.DISCARDING, registries, tag));
+        machine.process.load(SaveViews.input(TagValueInput.create(ProblemReporter.DISCARDING, registries, tag)));
         helper.assertValueEqual(machine.process.progress(), 8L, "progress as loaded");
         machine.process.start(level, pos);
         helper.startSequence().thenExecuteAfter(1, () -> {
@@ -434,7 +435,7 @@ public final class MachineProcessGameTests {
             assertSlot(helper, machine, 0, Items.COBBLESTONE, 2);
             machine.process.stop();
             machine.slots.set(0, new ItemStack(Items.DIRT, 3));
-            machine.process.load(TagValueInput.create(ProblemReporter.DISCARDING, registries, tag));
+            machine.process.load(SaveViews.input(TagValueInput.create(ProblemReporter.DISCARDING, registries, tag)));
             machine.process.start(level, pos);
         }).thenWaitUntil(() -> assertStatus(helper, machine, MachineStatus.NO_RECIPE)).thenExecute(() -> {
             helper.assertValueEqual(machine.process.progress(), 0L, "progress without a recipe");
@@ -859,22 +860,22 @@ public final class MachineProcessGameTests {
         protected void saveAdditional(CompoundTag portTag, HolderLookup.Provider portRegistries) {
             ValueOutput out = TagValueOutput.wrap(PortSaving.reporter(this), portRegistries, portTag);
             super.saveAdditional(portTag, portRegistries);
-            slots.save(out.child("items"));
-            water.save(out.child("water"));
-            lava.save(out.child("lava"));
-            redstone.save(out.child("redstone"));
-            process.save(out.child("process"));
+            slots.save(SaveViews.output(out.child("items")));
+            water.save(SaveViews.output(out.child("water")));
+            lava.save(SaveViews.output(out.child("lava")));
+            redstone.save(SaveViews.output(out.child("redstone")));
+            process.save(SaveViews.output(out.child("process")));
         }
 
         @Override
         protected void loadAdditional(CompoundTag portTag, HolderLookup.Provider portRegistries) {
             ValueInput in = TagValueInput.create(PortSaving.reporter(this), portRegistries, portTag);
             super.loadAdditional(portTag, portRegistries);
-            in.child("items").ifPresent(slots::load);
-            in.child("water").ifPresent(water::load);
-            in.child("lava").ifPresent(lava::load);
-            in.child("redstone").ifPresent(redstone::load);
-            in.child("process").ifPresent(process::load);
+            in.child("items").map(SaveViews::input).ifPresent(slots::load);
+            in.child("water").map(SaveViews::input).ifPresent(water::load);
+            in.child("lava").map(SaveViews::input).ifPresent(lava::load);
+            in.child("redstone").map(SaveViews::input).ifPresent(redstone::load);
+            in.child("process").map(SaveViews::input).ifPresent(process::load);
         }
     }
 }

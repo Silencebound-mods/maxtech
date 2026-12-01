@@ -24,7 +24,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
-import dev.silencebound.maxtech.lib.save.SaveFormat;
+import dev.silencebound.maxtech.lib.api.save.SaveFormat;
 import dev.silencebound.maxtech.lib.save.VersionedBlockEntity;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import net.minecraft.world.level.block.Block;

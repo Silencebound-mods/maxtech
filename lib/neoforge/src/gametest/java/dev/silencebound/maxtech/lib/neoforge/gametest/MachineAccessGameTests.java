@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.lib.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.save.SaveOutput;
+import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
@@ -251,7 +253,7 @@ public final class MachineAccessGameTests {
 
         ItemSlots slots = MACHINE.build(slot -> {
         });
-        slots.load(input(helper, saved));
+        slots.load(SaveViews.input(input(helper, saved)));
         helper.assertTrue(slots.unknown(2), "slot 2 not unknown");
         ResourceHandler<ItemResource> items = Handlers.machineItems(slots);
         try (Transaction tx = Transaction.openRoot()) {
@@ -272,7 +274,7 @@ public final class MachineAccessGameTests {
 
         ItemSlots small = ItemSlots.builder(2).build(slot -> {
         });
-        small.load(input(helper, save(helper, original::save)));
+        small.load(SaveViews.input(input(helper, save(helper, original::save))));
         helper.assertValueEqual(small.overflow().size(), 2, "overflow before");
         ResourceHandler<ItemResource> smallItems = Handlers.machineItems(small);
         helper.assertValueEqual(smallItems.size(), 2, "handler slots (overflow exposed)");
@@ -297,7 +299,7 @@ public final class MachineAccessGameTests {
         tankSave.put("resource", resource);
         FluidTank unknown = FluidTank.create(4000, () -> {
         });
-        unknown.load(input(helper, tankSave));
+        unknown.load(SaveViews.input(input(helper, tankSave)));
         Handlers.MachineTank<FluidKey> view = Handlers.machineTank(unknown);
         try (Transaction tx = Transaction.openRoot()) {
             helper.assertValueEqual(view.insert(FluidKey.of(Fluids.WATER), 100, tx), 0L, "unknown tank took water");
@@ -381,10 +383,10 @@ public final class MachineAccessGameTests {
         }
         ItemSlots loaded = MACHINE.build(slot -> {
         });
-        loaded.load(input(helper, save(helper, slots::save)));
+        loaded.load(SaveViews.input(input(helper, save(helper, slots::save))));
         FluidTank loadedTank = FluidTank.create(4000, () -> {
         });
-        loadedTank.load(input(helper, save(helper, tank::save)));
+        loadedTank.load(SaveViews.input(input(helper, save(helper, tank::save))));
         int coal = 0;
         int diamonds = 0;
         for (int i = 0; i < loaded.size(); i++) {
@@ -414,10 +416,10 @@ public final class MachineAccessGameTests {
         helper.fail(message);
     }
 
-    private static CompoundTag save(GameTestHelper helper, Consumer<ValueOutput> saver) {
+    private static CompoundTag save(GameTestHelper helper, Consumer<SaveOutput> saver) {
         TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING,
                 helper.getLevel().registryAccess());
-        saver.accept(out);
+        saver.accept(SaveViews.output(out));
         return out.buildResult();
     }
 

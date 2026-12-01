@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.lib.api.inventory;
 
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
+import dev.silencebound.maxtech.lib.api.save.SaveInput;
+import dev.silencebound.maxtech.lib.api.save.SaveOutput;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
@@ -107,8 +107,8 @@ public interface ResourceTank<K> {
     void clear();
 
     /** Saves the contents into {@code output}, a child the owner names (e.g. {@code output.child("tank")}). */
-    void save(ValueOutput output);
+    void save(SaveOutput output);
 
     /** Loads saved contents from {@code input}; does not call the change listener. */
-    void load(ValueInput input);
+    void load(SaveInput input);
 }

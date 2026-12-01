@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.lib.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.save.SaveOutput;
+import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
@@ -304,11 +306,11 @@ public final class InventoryGameTests {
         });
         tank.set(FluidKey.of(Fluids.WATER), 2500);
         TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
-        tank.save(out);
+        tank.save(SaveViews.output(out));
         CompoundTag saved = out.buildResult();
         FluidTank loaded = FluidTank.create(8000, () -> {
         });
-        loaded.load(TagValueInput.create(ProblemReporter.DISCARDING, registries, saved));
+        loaded.load(SaveViews.input(TagValueInput.create(ProblemReporter.DISCARDING, registries, saved)));
         helper.assertValueEqual(loaded.resource(), Optional.of(FluidKey.of(Fluids.WATER)), "round trip fluid");
         helper.assertValueEqual(loaded.amount(), 2500L, "round trip amount");
 
@@ -318,7 +320,7 @@ public final class InventoryGameTests {
         missing.put("resource", resource);
         FluidTank unloaded = FluidTank.create(8000, () -> {
         });
-        unloaded.load(TagValueInput.create(ProblemReporter.DISCARDING, registries, missing));
+        unloaded.load(SaveViews.input(TagValueInput.create(ProblemReporter.DISCARDING, registries, missing)));
         helper.assertValueEqual(unloaded.amount(), 0L, "unloaded amount");
         try (Transaction tx = Transaction.openRoot()) {
             helper.assertValueEqual(Handlers.fluids(unloaded).insert(0, FluidResource.of(Fluids.WATER), 100, tx), 0,
@@ -326,7 +328,7 @@ public final class InventoryGameTests {
             tx.commit();
         }
         TagValueOutput again = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
-        unloaded.save(again);
+        unloaded.save(SaveViews.output(again));
         helper.assertValueEqual(again.buildResult(), missing, "unloaded contents saved back");
         helper.assertTrue(unloaded.unknown(), "unloaded tank not unknown");
         helper.assertFalse(loaded.unknown(), "loaded tank unknown");
@@ -350,10 +352,10 @@ public final class InventoryGameTests {
         helper.fail(message);
     }
 
-    private static CompoundTag save(GameTestHelper helper, Consumer<ValueOutput> saver) {
+    private static CompoundTag save(GameTestHelper helper, Consumer<SaveOutput> saver) {
         TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING,
                 helper.getLevel().registryAccess());
-        saver.accept(out);
+        saver.accept(SaveViews.output(out));
         return out.buildResult();
     }
 
@@ -381,7 +383,7 @@ public final class InventoryGameTests {
         ItemSlots loaded = SLOTS.build(slot -> {
         });
         loaded.set(2, new ItemStack(Items.DIRT));
-        loaded.load(input(helper, save(helper, slots::save)));
+        loaded.load(SaveViews.input(input(helper, save(helper, slots::save))));
         for (int i = 0; i < 4; i++) {
             helper.assertTrue(ItemStack.matches(loaded.stack(i), slots.stack(i)),
                     "slot " + i + ": " + loaded.stack(i) + " instead of " + slots.stack(i));
@@ -405,7 +407,7 @@ public final class InventoryGameTests {
 
         ItemSlots loaded = SLOTS.build(slot -> {
         });
-        loaded.load(input(helper, missing));
+        loaded.load(SaveViews.input(input(helper, missing)));
         helper.assertTrue(loaded.unknown(1), "slot 1 not unknown");
         helper.assertTrue(loaded.stack(1).isEmpty(), "unknown slot shows a stack");
         helper.assertTrue(ItemStack.matches(loaded.stack(0), slots.stack(0)), "slot 0 moved");
@@ -422,7 +424,7 @@ public final class InventoryGameTests {
         helper.assertValueEqual(again, missing, "unknown item not saved back unchanged");
         ItemSlots twice = SLOTS.build(slot -> {
         });
-        twice.load(input(helper, again));
+        twice.load(SaveViews.input(input(helper, again)));
         helper.assertValueEqual(save(helper, twice::save), missing, "second cycle changed the save");
         twice.discardUnknown(1);
         helper.assertFalse(twice.unknown(1), "discarded slot still unknown");
@@ -440,7 +442,7 @@ public final class InventoryGameTests {
         ItemSlots.Builder small = ItemSlots.builder(2);
         IntArrayList changes = new IntArrayList();
         ItemSlots loaded = small.build(changes::add);
-        loaded.load(input(helper, saved));
+        loaded.load(SaveViews.input(input(helper, saved)));
         helper.assertTrue(ItemStack.matches(loaded.stack(0), slots.stack(0)), "slot 0");
         helper.assertValueEqual(loaded.overflow().size(), 2, "overflow size");
         helper.assertTrue(ItemStack.matches(loaded.overflow().get(0), slots.stack(2)), "overflow 0");
@@ -449,7 +451,7 @@ public final class InventoryGameTests {
 
         ItemSlots back = SLOTS.build(slot -> {
         });
-        back.load(input(helper, save(helper, loaded::save)));
+        back.load(SaveViews.input(input(helper, save(helper, loaded::save))));
         for (int i = 0; i < 4; i++) {
             helper.assertTrue(ItemStack.matches(back.stack(i), slots.stack(i)), "slot " + i + " after growing back");
         }
@@ -459,7 +461,7 @@ public final class InventoryGameTests {
         helper.assertValueEqual(changes, IntArrayList.of(-1), "taking overflow did not report a change");
         ItemSlots reloaded = small.build(slot -> {
         });
-        reloaded.load(input(helper, save(helper, loaded::save)));
+        reloaded.load(SaveViews.input(input(helper, save(helper, loaded::save))));
         helper.assertValueEqual(reloaded.overflow().size(), 1, "overflow saved");
         helper.succeed();
     }
@@ -474,7 +476,7 @@ public final class InventoryGameTests {
         big.set(FluidKey.of(Fluids.WATER), 6000);
         FluidTank small = FluidTank.create(4000, () -> {
         });
-        small.load(input(helper, save(helper, big::save)));
+        small.load(SaveViews.input(input(helper, save(helper, big::save))));
         helper.assertValueEqual(small.amount(), 6000L, "overfull amount");
         helper.assertValueEqual(small.insert(FluidKey.of(Fluids.WATER), 100, false), 0L, "overfull tank took");
         try (Transaction tx = Transaction.openRoot()) {
@@ -484,7 +486,7 @@ public final class InventoryGameTests {
         }
         FluidTank again = FluidTank.create(4000, () -> {
         });
-        again.load(input(helper, save(helper, small::save)));
+        again.load(SaveViews.input(input(helper, save(helper, small::save))));
         helper.assertValueEqual(again.amount(), 6000L, "overfull amount saved back");
         helper.assertValueEqual(small.extract(FluidKey.of(Fluids.WATER), 3000, false), 3000L, "drain");
         helper.assertValueEqual(small.insert(FluidKey.of(Fluids.WATER), 5000, false), 1000L, "fills to capacity");
@@ -555,7 +557,7 @@ public final class InventoryGameTests {
         BlockPos pos = new BlockPos(1, 1, 1);
         helper.setBlock(pos, SLOTS_BLOCK.get());
         SlotsEntity entity = GameTestHelpers.getBlockEntity(helper, pos, SlotsEntity.class);
-        entity.slots.load(input(helper, saved));
+        entity.slots.load(SaveViews.input(input(helper, saved)));
         helper.assertTrue(entity.slots.unknown(3), "slot 3 not unknown");
         helper.assertValueEqual(entity.slots.overflow().size(), 2, "overflow before breaking");
         helper.destroyBlock(pos);
@@ -595,7 +597,7 @@ public final class InventoryGameTests {
 
         ItemSlots loaded = SLOTS.build(slot -> {
         });
-        loaded.load(input(helper, saved));
+        loaded.load(SaveViews.input(input(helper, saved)));
         helper.assertTrue(loaded.unknown(0), "an item with an unknown component loaded: " + loaded.stack(0));
         helper.assertTrue(ItemStack.matches(loaded.stack(1), slots.stack(1)), "slot 1 moved");
         helper.assertValueEqual(save(helper, loaded::save), saved, "unknown component not saved back unchanged");
@@ -618,7 +620,7 @@ public final class InventoryGameTests {
 
         FluidTank loaded = FluidTank.create(8000, () -> {
         });
-        loaded.load(input(helper, saved));
+        loaded.load(SaveViews.input(input(helper, saved)));
         helper.assertTrue(loaded.unknown(), "a fluid with an unknown component loaded: " + loaded.resource());
         helper.assertValueEqual(loaded.amount(), 0L, "unknown tank amount");
         helper.assertValueEqual(save(helper, loaded::save), saved, "unknown component not saved back unchanged");

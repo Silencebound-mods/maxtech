@@ -8,9 +8,12 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.RandomSource;
+import org.jetbrains.annotations.ApiStatus;
 
 /**
  * An item output of a machine recipe. Outputs are always our own items (PRD 5.5). Immutable and safe from any thread.
+ * Experimental since Lib 0.29.0: {@code item} is Lib's 1.21.1 stand-in for 26.1's {@code ItemStackTemplate}, which a
+ * move to 26.1 replaces (ADR-0020).
  *
  * @param item
  *            what is produced, with its count
@@ -18,6 +21,7 @@ import net.minecraft.util.RandomSource;
  *            chance in hundredths of a percent, 1 to {@value #ALWAYS}. Each copy of the output is rolled when a run
  *            finishes; a machine keeps room for every copy before it starts, so a chance output is never voided
  */
+@ApiStatus.Experimental
 public record ItemOutput(ItemStackTemplate item, int chance) {
     /** A chance meaning "always". */
     public static final int ALWAYS = 10_000;

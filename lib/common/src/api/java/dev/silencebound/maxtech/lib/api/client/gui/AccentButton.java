@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.api.client.gui;
 
+import dev.silencebound.maxtech.lib.api.client.gui.input.ButtonPress;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractButton;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
@@ -40,7 +41,7 @@ public class AccentButton extends ExtractButton {
     /** Widths are whole multiples of this, so buttons line up on a grid. */
     public static final int GRID = 4;
 
-    private Consumer<InputWithModifiers> action;
+    private Consumer<ButtonPress> action;
     private @Nullable Runnable back;
     private BooleanSupplier enabled = () -> true;
     private BooleanSupplier lit = () -> false;
@@ -77,10 +78,11 @@ public class AccentButton extends ExtractButton {
     }
 
     /**
-     * A button whose label is read every frame and whose action sees the modifier keys (shift for larger steps).
+     * A button whose label is read every frame and whose action sees what pressed it ({@link ButtonPress}: the modifier
+     * keys, shift for larger steps).
      */
     public static AccentButton dynamic(int x, int y, int width, int height, Supplier<Component> label,
-            BooleanSupplier enabled, Consumer<InputWithModifiers> action) {
+            BooleanSupplier enabled, Consumer<ButtonPress> action) {
         AccentButton button = new AccentButton(x, y, width, height, label.get(), enabled, () -> {
         });
         button.action = action;
@@ -182,7 +184,7 @@ public class AccentButton extends ExtractButton {
     @Override
     public void onPress(InputWithModifiers input) {
         if (enabled.getAsBoolean()) {
-            action.accept(input);
+            action.accept(new ButtonPress(input.input(), input.modifiers(), input instanceof MouseButtonEvent));
         }
     }
 

@@ -13,7 +13,9 @@ item_ids:
 Both work within the network's wireless range ([wireless](signal.md)); bind them by sneak-using on a controller.
 
 The <ItemLink id="maxtech_storage:pocket_uplink" /> stores items your inventory has no room for in the network. Use it
-with an item in the other hand to filter by that item.
+to open its screen: switch the pickup magnet on and everything you pick up goes to the network first, and set an allow
+or deny list of items for both. A key (unbound until you set it) toggles the magnet. What the network cannot take lands in
+your inventory as usual.
 
 <RecipeFor id="maxtech_storage:pocket_uplink" />
 

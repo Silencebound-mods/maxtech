@@ -8,7 +8,7 @@ Part of the [Lib api inventory](../lib-1.0.md); labels as defined there.
 | `ConduitType` | One conduit type: network type, tier, base colour, thickness, face modes, per-conduit state. | stable |
 | `ConduitTypes` | The `maxtech_lib:conduit_type` registry key and lookups. | stable |
 | `ConduitFaceMode` | How a conduit face meets a block: both, insert, extract, disabled; stable ids. | stable |
-| `ConduitState` | Server-side state a conduit saves in its block entity (cable parts). | stable |
+| `ConduitState` | Server-side state a conduit saves in its block entity (cable parts); saves to a `SaveOutput` and loads from a `SaveInput` since Lib 0.29.0. | stable |
 | `ConduitLook` | How a conduit block is drawn; its codec is the `look` object of the block state file. Moved from `lib.conduit` for Farms (FM1). | experimental |
 | `ConduitLook.Shell` | The `shell` look: translucent glass with border lines and rims Lib computes from the connections; `shell` sprite, optional `border_colour`, `border`, `rim` (Lib 0.14.0), `frame_bars` (Lib 0.15.0). | experimental |
 | `ConduitShapes`, `ConduitFaceKey` | A conduit's boxes (core, arms, stubs, rings) in pixels and hit shapes; one face decoration. | experimental |

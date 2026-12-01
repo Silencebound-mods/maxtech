@@ -1,4 +1,4 @@
-package dev.silencebound.maxtech.lib.save;
+package dev.silencebound.maxtech.lib.api.save;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -13,7 +13,6 @@ import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import java.util.Map;
 import java.util.stream.Stream;
 import net.minecraft.core.HolderLookup;
@@ -105,17 +104,17 @@ class SaveFormatTest {
 
         CompoundTag current = tag("abc");
         current.putInt(SaveFormat.VERSION_KEY, 4);
-        ValueInput currentInput = TagValueInput.create(ProblemReporter.DISCARDING, lookup, current);
+        SaveInput currentInput = SaveViews.input(TagValueInput.create(ProblemReporter.DISCARDING, lookup, current));
         assertSame(currentInput, format.migrate(KIND, currentInput));
 
-        ValueInput oldInput = TagValueInput.create(ProblemReporter.DISCARDING, lookup, tag(""));
-        ValueInput migrated = format.migrate(KIND, oldInput);
-        assertEquals("abc", Nbt.getStringOr(migrated, "trail", "?"));
-        assertEquals(7, Nbt.getIntOr(migrated, "kept", 0));
+        SaveInput oldInput = SaveViews.input(TagValueInput.create(ProblemReporter.DISCARDING, lookup, tag("")));
+        SaveInput migrated = format.migrate(KIND, oldInput);
+        assertEquals("abc", migrated.getStringOr("trail", "?"));
+        assertEquals(7, migrated.getIntOr("kept", 0));
 
         CompoundTag future = tag("x");
         future.putInt(SaveFormat.VERSION_KEY, 9);
-        ValueInput futureInput = TagValueInput.create(ProblemReporter.DISCARDING, lookup, future);
+        SaveInput futureInput = SaveViews.input(TagValueInput.create(ProblemReporter.DISCARDING, lookup, future));
         assertSame(futureInput, format.migrate(KIND, futureInput));
     }
 
@@ -179,17 +178,17 @@ class SaveFormatTest {
         Object owner = new Object();
         CompoundTag future = tag("x");
         future.putInt(SaveFormat.VERSION_KEY, 9);
-        format.noteLoaded(owner, TagValueInput.create(ProblemReporter.DISCARDING, lookup, future));
+        format.noteLoaded(owner, SaveViews.input(TagValueInput.create(ProblemReporter.DISCARDING, lookup, future)));
         assertEquals(9, stamp(format, owner));
         assertEquals(4, stamp(format, new Object()));
 
-        format.noteLoaded(owner, TagValueInput.create(ProblemReporter.DISCARDING, lookup, tag("")));
+        format.noteLoaded(owner, SaveViews.input(TagValueInput.create(ProblemReporter.DISCARDING, lookup, tag(""))));
         assertEquals(4, stamp(format, owner));
     }
 
     private static int stamp(SaveFormat format, Object owner) {
         TagValueOutput output = TagValueOutput.createWithoutContext(ProblemReporter.DISCARDING);
-        format.write(output, owner);
+        format.write(SaveViews.output(output), owner);
         return Nbt.getIntOr(output.buildResult(), SaveFormat.VERSION_KEY, 0);
     }
 

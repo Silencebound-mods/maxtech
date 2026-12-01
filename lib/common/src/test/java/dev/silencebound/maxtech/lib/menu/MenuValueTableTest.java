@@ -20,8 +20,8 @@ import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.TestKindTable;
 import dev.silencebound.maxtech.lib.api.resource.UnknownResource;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
+import dev.silencebound.maxtech.lib.api.save.SaveInput;
+import dev.silencebound.maxtech.lib.api.save.SaveOutput;
 import io.netty.buffer.Unpooled;
 import java.lang.management.ManagementFactory;
 import java.util.Optional;
@@ -379,11 +379,11 @@ class MenuValueTableTest {
         }
 
         @Override
-        public void save(ValueOutput output) {
+        public void save(SaveOutput output) {
         }
 
         @Override
-        public void load(ValueInput input) {
+        public void load(SaveInput input) {
         }
     }
 
