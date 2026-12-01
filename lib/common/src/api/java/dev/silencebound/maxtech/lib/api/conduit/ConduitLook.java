@@ -119,13 +119,12 @@ public sealed interface ConduitLook {
      * biome's.
      * <p>
      * With {@code frameBars} (Lib 0.15.0) the borders are solid bars instead of lines on the faces: a bar
-     * {@code border} px square on every edge of the tube's outer box, flush with it, and the glass set in by the bar's
-     * width between them, so the bars stand out as a frame. A bend, branch or single tube has a bar on all twelve edges
-     * of its core, each arm one on its four long edges, and the bars run to the block face, where the next tube's go
-     * on. Nothing is left out, so the bars on the far side, seen through the glass, read as the back of the frame. An
-     * open end's edges are bars too (no rim), a rim band becomes a collar one bar deep, and the contents sit
-     * {@code inset} px inside the inset glass. Label marks sit on the inset glass between the bars, mode glyphs past
-     * the collar.
+     * {@code border} px square on every edge of the tube's outer box, flush with it, and the glass between them in the
+     * same plane as the bars' outer faces, so the bars read as a frame. A bend, branch or single tube has a bar on all
+     * twelve edges of its core, each arm one on its four long edges, and the bars run to the block face, where the next
+     * tube's go on. Nothing is left out, so the bars on the far side, seen through the glass, read as the back of the
+     * frame. An open end's edges are bars too (no rim), a rim band becomes a collar one bar deep, and the contents sit
+     * {@code inset} px inside the glass. Label marks sit on the glass between the bars, mode glyphs past the collar.
      * <p>
      * With a {@code barTexture} (Lib 0.15.0) the border lines, rims, bars and collars show that sprite instead of a
      * flat colour, still tinted with {@code borderColour} (white, {@code 0xFFFFFF}, shows the sprite's own colours).
@@ -252,7 +251,7 @@ public sealed interface ConduitLook {
             return new Shell(shell, borderColour, border, rim, inset, laneWidth, frameBars, barTexture, tierStripe);
         }
 
-        /** This look with its borders as solid frame bars and the glass set in between them ({@link #frameBars}). */
+        /** This look with its borders as solid frame bars and the glass between them, flush ({@link #frameBars}). */
         public Shell withFrameBars() {
             return new Shell(shell, borderColour, border, rim, inset, laneWidth, true, barTexture, tierStripe);
         }

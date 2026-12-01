@@ -144,13 +144,13 @@ Lib works the outline out from the connections and draws it as opaque strips jus
   twelve edges instead);
 - a rim band around an arm that meets a block, just inside Lib's connector ring, which stays as on any conduit.
 
-With `frame_bars` (Lib 0.15.0) the borders are solid bars instead of strips, and the glass sits one bar width inside
-the tube's outer box, between the bars, so they stand out as a frame. Every edge of the outer box has a bar `border` px
+With `frame_bars` (Lib 0.15.0) the borders are solid bars instead of strips, and the glass fills the space between
+them, in the same plane as the bars' outer faces, so they read as a frame. Every edge of the outer box has a bar `border` px
 square, flush with it: a straight run's four long edges; an open end's long edges and the four around its end face (no
 rim); at a bend, branch or single tube all twelve edges of the core plus each arm's four. Nothing is left out, so the
 bars on the far side, seen through the glass, read as the back of the frame instead of lines floating in it. Arm bars
 run to the block face and meet the next tube's end to end. A rim band becomes a collar one bar deep around the arm.
-The contents sit `inset` px inside the set-in glass, and the label marks (dye letter, mode glyphs) on it between the
+The contents sit `inset` px inside the glass, and the label marks (dye letter, mode glyphs) on it between the
 bars, the mode glyphs past the collar.
 
 With `bar_texture` (Lib 0.15.0) the border lines, rims, bars and collars show that sprite instead of a flat colour,
@@ -180,7 +180,7 @@ differ without changing its shape. Without frame bars it draws nothing.
 | `rim` | `1.5` | rim width in pixels, 0 to 4; 0 draws none |
 | `inset` | `0.5` | how far the contents sit inside the glass, in pixels, 0 to 4 |
 | `lane_width` | `1` | width of the second lane's strip, in pixels, 0 to 4; 0 draws none |
-| `frame_bars` | `false` | draw the borders as solid bars on every edge with the glass set in between (Lib 0.15.0) |
+| `frame_bars` | `false` | draw the borders as solid bars on every edge with the glass between them, flush (Lib 0.15.0) |
 | `bar_texture` | none (flat) | sprite (block atlas) of borders, rims and bars, tinted with `border_colour` (Lib 0.15.0) |
 | `tier_stripe` | none | `#rrggbb` of the tier stripes beside the frame bars (Lib 0.15.0) |
 

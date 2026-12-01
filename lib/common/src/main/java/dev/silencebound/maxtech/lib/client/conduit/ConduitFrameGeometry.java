@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The frame of a {@link ConduitLook.Shell#frameBars} shell: solid bars on every edge of the tube's outer box and the
- * glass set in between them. Pure geometry, called by {@link ConduitGeometry} once per body key.
+ * glass between them, flush with their outer faces. Pure geometry, called by {@link ConduitGeometry} once per body key.
  *
  * <p>
  * Each bar is {@link #barWidth} px square and flush with the outer box. A straight run has four bars along its length;
@@ -41,9 +41,10 @@ final class ConduitFrameGeometry {
     }
 
     /**
-     * The glass face {@code face} of {@code box} set in between the bars: {@code bar} px further in, and {@code bar} px
-     * in from each of its edges except those across {@code keepAxis} (a run's ends, where the next glass goes on) and
-     * the one on {@code keepSide} (where an open end's core runs on into its arm). {@code box} itself for no bar.
+     * The glass face {@code face} of {@code box} between the bars: in the plane of the bars' outer faces, and
+     * {@code bar} px in from each of its edges except those across {@code keepAxis} (a run's ends, where the next glass
+     * goes on) and the one on {@code keepSide} (where an open end's core runs on into its arm). {@code box} itself for
+     * no bar.
      */
     static AABB glass(AABB box, Direction face, double bar, Direction.@Nullable Axis keepAxis,
             @Nullable Direction keepSide) {
@@ -51,9 +52,7 @@ final class ConduitFrameGeometry {
             return box;
         }
         Direction.Axis normal = face.getAxis();
-        AABB out = face.getAxisDirection() == Direction.AxisDirection.POSITIVE
-                ? ConduitGeometry.with(box, normal, box.min(normal), box.max(normal) - bar)
-                : ConduitGeometry.with(box, normal, box.min(normal) + bar, box.max(normal));
+        AABB out = box;
         for (Direction.Axis axis : Direction.Axis.values()) {
             if (axis == normal || axis == keepAxis) {
                 continue;
@@ -167,10 +166,10 @@ final class ConduitFrameGeometry {
     }
 
     /**
-     * Adds the tier stripes of {@code glass}, the set-in glass faces: on each, a flat strip {@link #STRIPE} px wide (at
-     * most half the face) along every edge a box of {@code frame} lies beside, as long as that box runs along the edge,
-     * {@code lift} px outside the glass, opaque in {@code argb}. Stripes across the face's first in-plane axis run its
-     * whole length; those along it stop at them, so none overlap.
+     * Adds the tier stripes of {@code glass}, the glass faces: on each, a flat strip {@link #STRIPE} px wide (at most
+     * half the face) along every edge a box of {@code frame} lies beside, as long as that box runs along the edge,
+     * {@code lift} px outside the glass (and so the bars), opaque in {@code argb}. Stripes across the face's first
+     * in-plane axis run its whole length; those along it stop at them, so none overlap.
      */
     static void addTierStripes(List<ConduitQuad> out, List<ConduitQuad> glass, List<AABB> frame, int argb,
             double lift) {
@@ -195,9 +194,9 @@ final class ConduitFrameGeometry {
             if (first == null || second == null) {
                 continue;
             }
-            // stripes at the ends of first run along second, at full length
-            List<AABB> across = stripesAt(box, first, second, frame, normal, plane + sign * EPSILON);
-            List<AABB> along = stripesAt(box, second, first, frame, normal, plane + sign * EPSILON);
+            // stripes at the ends of first run along second, at full length; the bars reach back from the glass plane
+            List<AABB> across = stripesAt(box, first, second, frame, normal, plane - sign * EPSILON);
+            List<AABB> along = stripesAt(box, second, first, frame, normal, plane - sign * EPSILON);
             for (AABB stripe : across) {
                 addStripe(out, stripe, face, normal, plane + sign * lift, argb);
             }

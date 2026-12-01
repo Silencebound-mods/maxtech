@@ -15,7 +15,7 @@ import net.minecraft.world.level.Level;
 
 /**
  * The lab tube conduit and the lab network type it forms. Lib owns the tube block: it saves, syncs and draws it (Lib's
- * shell look: cyan glass set in a gunmetal frame of bars, showing the contents the lab network sets), takes dyes and
+ * shell look: cyan glass in a gunmetal frame of bars, showing the contents the lab network sets), takes dyes and
  * facades and reports each tube to the lab network. Tubes never tick.
  */
 public final class LabTubes {

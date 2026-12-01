@@ -135,7 +135,7 @@ class ConduitTierStripeTest {
     private static boolean besideBar(AABB box, Direction face, Direction.Axis[] axes, double a, double b,
             List<AABB> frame) {
         double sign = face.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1 : -1;
-        double depth = ConduitGeometry.bound(box, face) + sign * 0.01;
+        double depth = ConduitGeometry.bound(box, face) - sign * 0.01;
         for (int i = 0; i < 2; i++) {
             Direction.Axis edge = axes[i];
             Direction.Axis along = axes[1 - i];

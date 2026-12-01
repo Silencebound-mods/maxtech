@@ -15,9 +15,8 @@ import net.minecraft.world.phys.AABB;
 
 /**
  * The item piece of a shell conduit: a straight east-west run across the whole block whose two ends look like an open
- * end in the world (bars around the end face, the end glass set in between them, tier stripes beside them), with no
- * contents, labels or rings. Item models are static, so this is what an addon's datagen writes for a shell conduit's
- * item.
+ * end in the world (bars around the end face, the end glass between them, tier stripes beside them), with no contents,
+ * labels or rings. Item models are static, so this is what an addon's datagen writes for a shell conduit's item.
  *
  * <p>
  * Built from the bodies the block model draws, not drawn anew: the west half is the body of a tube whose only arm runs
@@ -64,7 +63,9 @@ public final class ConduitItemGeometry {
         AABB box = quad.box();
         if (quad.facing().getAxis() == Direction.Axis.X) {
             double plane = ConduitGeometry.bound(box, quad.facing());
-            if (plane < from - EPSILON || plane > to + EPSILON) {
+            // The end glass and bars lie on the cut's ends; tier stripes stand just outside the glass.
+            double slack = ConduitGeometry.STRIP_OFFSET + EPSILON;
+            if (plane < from - slack || plane > to + slack) {
                 return;
             }
         } else if (box.maxX < from + EPSILON || box.minX > to - EPSILON) {
