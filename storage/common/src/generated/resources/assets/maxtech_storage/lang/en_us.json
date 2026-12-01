@@ -4454,7 +4454,7 @@
   "showcase.maxtech_storage.priority.hint2": "Highest priority",
   "showcase.maxtech_storage.priority.hint3": "with room fills first",
   "showcase.maxtech_storage.priority.name": "Priority",
-  "showcase.maxtech_storage.priority.summary": "An import port fed by a hopper and a chest, a drive at priority 2147483647, a bulk drive at 0 and a drive at -100: new items go to the highest priority with room, and a kind already stored goes where it is first.",
+  "showcase.maxtech_storage.priority.summary": "An import port fed by a hopper and a chest, a drive at priority 2147483647, a bulk drive at 0 and a drive at -100: new items go to the highest priority with room, and at equal priority a kind already stored goes where it is first.",
   "showcase.maxtech_storage.progress.hint1": "A job lacks 3 raw",
   "showcase.maxtech_storage.progress.hint2": "iron; the walls show",
   "showcase.maxtech_storage.progress.hint3": "blockers and steps",
