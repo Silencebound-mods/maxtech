@@ -1,0 +1,36 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "maxtech_lib:content_enabled",
+      "toggle": "maxtech_storage:wireless"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "tag": "c:buckets/empty"
+    },
+    "G": {
+      "tag": "c:glass_blocks"
+    },
+    "M": {
+      "tag": "c:ingots/tantalum"
+    },
+    "O": {
+      "tag": "maxtech_storage:oscillator"
+    },
+    "P": {
+      "tag": "maxtech_storage:advanced_io_processor"
+    }
+  },
+  "pattern": [
+    "MOM",
+    "GBG",
+    "MPM"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:advanced_network_canister"
+  }
+}

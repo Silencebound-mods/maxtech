@@ -1604,6 +1604,10 @@ public final class StorageServerConfig {
     public static final IntSupplier BELT_INTERVAL_TICKS;
     /** Most slots one restock belt marks ({@code tools.belt.maxMarks}). */
     public static final IntSupplier BELT_MAX_MARKS;
+    /** Buckets per slot of the three network canister tiers ({@code tools.canister.tier<N>Buckets}). */
+    public static final IntSupplier CANISTER_TIER_1_BUCKETS;
+    public static final IntSupplier CANISTER_TIER_2_BUCKETS;
+    public static final IntSupplier CANISTER_TIER_3_BUCKETS;
 
     static {
         ConfigBuilder builder = BUILDER;
@@ -1637,6 +1641,16 @@ public final class StorageServerConfig {
                 .defineInRange("intervalTicks", CONFIG.intDefault("tools.belt.intervalTicks"), 1, 1200);
         BELT_MAX_MARKS = builder.comment("Most inventory slots one restock belt marks.").defineInRange("maxMarks",
                 CONFIG.intDefault("tools.belt.maxMarks"), 1, 36);
+        builder.pop();
+        builder.push("canister");
+        CANISTER_TIER_1_BUCKETS = builder
+                .comment("Buckets (1,000 mB, or 1,000 units of a kind counted like fluids) each slot of a network",
+                        "canister holds. Lowering it keeps what canisters hold; they only take nothing more.")
+                .defineInRange("tier1Buckets", CONFIG.intDefault("tools.canister.tier1Buckets"), 1, 1_000_000);
+        CANISTER_TIER_2_BUCKETS = builder.comment("Buckets each slot of an advanced network canister holds.")
+                .defineInRange("tier2Buckets", CONFIG.intDefault("tools.canister.tier2Buckets"), 1, 1_000_000);
+        CANISTER_TIER_3_BUCKETS = builder.comment("Buckets each slot of an elite network canister holds.")
+                .defineInRange("tier3Buckets", CONFIG.intDefault("tools.canister.tier3Buckets"), 1, 1_000_000);
         builder.pop();
         builder.pop();
     }

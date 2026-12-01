@@ -7,6 +7,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- Network canister in three tiers (16, 64 and 256 buckets per slot, `tools.canister.tier<N>Buckets`): a handheld tank for fluids and every other stored kind but items. It fills from and empties into its bound network wirelessly, into and out of tanks and machines it is used on, and picks up and places fluids like a bucket. A canister slot upgrade doubles its slots up to four; sneak and scroll picks the active slot.
 - Crafting CPUs display source: one line per CPU with the item it makes, a bar, crafts done of total and the time left (idle CPUs read idle), or the steps running now across the CPUs; the style button switches between the two.
 - Universal wireless terminal: crafted from a wireless terminal, a crafting tablet and a pocket uplink, it keeps their link, charge and settings in one item (parts bound to different networks do not craft). Use opens the terminal; the rail switches to the crafting grid and the uplink, and carried in the inventory or a Curios charm slot it does the uplink's overflow and magnet work. The separate items stay.
 - Separate insert and extract priorities for drives, bulk drives, storage blocks, subnet controllers and storage buses: unlink them in the priority tab to fill one store first but empty another first. Extracts now take from the highest extract priority first. Existing devices keep their priority as both, linked.

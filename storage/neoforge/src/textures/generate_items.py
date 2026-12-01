@@ -553,6 +553,8 @@ SYMBOLS = {
     "reserve": _pts([".##.", "#..#", "#..#", "####", "####"], 6, 5),
     # The view filter (B09 item 24): a funnel, 6 px wide at x 5 to 10 so it mirrors about the centre.
     "funnel": _pts(["######", ".####.", "..##..", "..##..", "..##.."], 5, 5),
+    # The canister slot upgrade: a plus (more slots), 6 px wide at x 5 to 10.
+    "slots": _pts(["..##..", "..##..", "######", "######", "..##..", "..##.."], 5, 5),
 }
 
 
@@ -739,6 +741,28 @@ def restock_belt():
     s.outline("steel", "leather")
     s.rect(7, 7, 8, 8, "lumen", 4)
     return s
+
+
+def network_canister(band):
+    """The network canister: a steel tank with a glass window showing a lumen fill, capped and banded in its tier's
+    ramp (steel, gold, data crystal, as the processors' rings)."""
+    s = Sprite()
+    s.rect(4, 3, 11, 14, "steel", lambda x, y: 4 if x == 4 else 2 if x == 11 or y == 14 else 3)
+    s.rect(6, 1, 9, 2, band, lambda x, y: 4 if y == 1 else 3)
+    s.rect(4, 3, 11, 3, band, lambda x, y: 4 if x < 8 else 3)
+    s.rect(4, 13, 11, 13, band, lambda x, y: 3 if x < 8 else 2)
+    s.outline("steel", band)
+    s.rect(6, 5, 9, 11, "glass", lambda x, y: 4 if x == 6 else 3)
+    s.rect(6, 8, 9, 11, "lumen", lambda x, y: 4 if y == 8 else 3)
+    for y in range(5, 12):
+        s.set(5, y, "steel", 1)
+        s.set(10, y, "steel", 1)
+    return s
+
+
+def canister_slot_upgrade():
+    """The slot upgrade: an upgrade card with a plus."""
+    return card("steel", "slots", "lumen")
 
 
 def cable_layer():
@@ -971,6 +995,10 @@ def outputs():
     o["network_goggles"] = network_goggles()
     o["pocket_uplink"] = pocket_uplink()
     o["restock_belt"] = restock_belt()
+    o["network_canister"] = network_canister("steel")
+    o["advanced_network_canister"] = network_canister("gold")
+    o["elite_network_canister"] = network_canister("data")
+    o["canister_slot_upgrade"] = canister_slot_upgrade()
     o["cable_layer"] = cable_layer()
     o["crafting_tablet"] = tablet([(x, y, 4 if (x + y) % 2 else 3) for x in (5, 6, 7, 8, 9, 10)
                                    for y in (4, 5, 6, 7, 8, 9, 10) if (x - 5) % 2 == 0 and (y - 4) % 2 == 0
@@ -1031,7 +1059,8 @@ SYMMETRIC = (
        "batch_amplifier_card", "surge_regulator_card", "copper_wire", "insulated_copper_wire", "superconductor_wire",
        "glass_fibre", "tantalum_capacitor", "circuit_board", "casing_plate", "oscillator", "silicon_wafer",
        "data_crystal_wafer", "blank_pattern", "void_lattice", "research_skip_token", "network_goggles", "restock_belt",
-       "pocket_uplink", "quarantine_tag", "view_filter"]
+       "pocket_uplink", "quarantine_tag", "view_filter", "network_canister", "advanced_network_canister",
+       "elite_network_canister", "canister_slot_upgrade"]
 )
 
 

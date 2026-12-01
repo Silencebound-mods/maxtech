@@ -354,6 +354,10 @@ public final class StorageConfigNames {
         names.put("tools.belt", "Restock belt");
         names.put("tools.belt.intervalTicks", "Refill (ticks)");
         names.put("tools.belt.maxMarks", "Marked slots");
+        names.put("tools.canister", "Network canister");
+        names.put("tools.canister.tier1Buckets", "Basic slot (buckets)");
+        names.put("tools.canister.tier2Buckets", "Advanced slot (buckets)");
+        names.put("tools.canister.tier3Buckets", "Elite slot (buckets)");
         names.put("tools.layer", "Cable layer");
         names.put("tools.layer.energyCapacity", "Battery (MU)");
         names.put("tools.layer.maxInput", "Charge per transfer (MU)");

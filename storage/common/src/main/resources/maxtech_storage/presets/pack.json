@@ -271,5 +271,8 @@
   "cells.storageBlockBytes.tier1": 4096,
   "cells.storageBlockBytes.tier2": 65536,
   "cells.storageBlockBytes.tier3": 262144,
-  "crafting.crafterEnergyPerCraft": 40
+  "crafting.crafterEnergyPerCraft": 40,
+  "tools.canister.tier1Buckets": 16,
+  "tools.canister.tier2Buckets": 64,
+  "tools.canister.tier3Buckets": 256
 }
