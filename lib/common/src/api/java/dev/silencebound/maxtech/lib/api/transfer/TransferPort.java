@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.lib.api.transfer;
 
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
+import dev.silencebound.maxtech.lib.api.save.SaveInput;
+import dev.silencebound.maxtech.lib.api.save.SaveOutput;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
@@ -97,12 +97,12 @@ public interface TransferPort {
      * Saves the settings into the owner's block entity data, the builder's defaults included, and the energy remainder
      * (the part of one MU an energy port holds between operations), if any.
      */
-    void save(ValueOutput output);
+    void save(SaveOutput output);
 
     /**
      * Loads the settings and energy remainder saved by {@link #save}; data without settings loads as the builder's
      * {@link TransferPorts.Builder#defaults} ({@link PortSettings#EMPTY} unless the owner set some), data without a
      * remainder (or a corrupt one) as none.
      */
-    void load(ValueInput input);
+    void load(SaveInput input);
 }

@@ -1,4 +1,4 @@
-package dev.silencebound.maxtech.lib.save;
+package dev.silencebound.maxtech.lib.api.save;
 
 import com.google.common.collect.MapMaker;
 import com.mojang.datafixers.util.Pair;
@@ -11,7 +11,6 @@ import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -20,6 +19,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
+import org.jetbrains.annotations.ApiStatus;
 import org.slf4j.Logger;
 
 /**
@@ -37,13 +37,14 @@ import org.slf4j.Logger;
  * <p>
  * A stamp never goes down: whatever was loaded from a newer version is saved again with that newer version, so a later
  * upgrade never runs a step on data that was already migrated. Block entities and cable parts are tracked through
- * {@link #noteLoaded} and {@link #write(ValueOutput, Object)}, codec values by identity. Data an older build re-saves
+ * {@link #noteLoaded} and {@link #write(SaveOutput, Object)}, codec values by identity. Data an older build re-saves
  * may therefore lack fields of the newer format; steps must not assume more than that the data is no older than its
  * stamp.
  *
  * <p>
- * Thread-safe; steps must be pure.
+ * Thread-safe; steps must be pure. Experimental since Lib 0.29.0 (moved from Lib's internal {@code lib.save}).
  */
+@ApiStatus.Experimental
 public final class SaveFormat {
     /** The key the version is saved under, next to the data's own fields. Data must not use it for anything else. */
     public static final String VERSION_KEY = "data_version";
@@ -85,12 +86,12 @@ public final class SaveFormat {
     }
 
     /** The version {@code input} was saved in; {@link #FIRST_VERSION} when it has none or an invalid one. */
-    public static int versionOf(ValueInput input) {
-        return Math.max(FIRST_VERSION, Nbt.getIntOr(input, VERSION_KEY, FIRST_VERSION));
+    public static int versionOf(SaveInput input) {
+        return Math.max(FIRST_VERSION, input.getIntOr(VERSION_KEY, FIRST_VERSION));
     }
 
     /** Writes the current version into {@code output}, next to the data's own fields. */
-    public void write(ValueOutput output) {
+    public void write(SaveOutput output) {
         output.putInt(VERSION_KEY, currentVersion());
     }
 
@@ -98,15 +99,15 @@ public final class SaveFormat {
      * Writes the version for {@code owner}'s data: the current one, or the newer one its data was last loaded from
      * ({@link #noteLoaded}), so the stamp never goes down.
      */
-    public void write(ValueOutput output, Object owner) {
+    public void write(SaveOutput output, Object owner) {
         output.putInt(VERSION_KEY, stampFor(owner));
     }
 
     /**
-     * Remembers the version {@code owner} is loading its data from, so {@link #write(ValueOutput, Object)} keeps a
-     * newer stamp. Call it on every load; data in this build's version or older clears what was remembered.
+     * Remembers the version {@code owner} is loading its data from, so {@link #write(SaveOutput, Object)} keeps a newer
+     * stamp. Call it on every load; data in this build's version or older clears what was remembered.
      */
-    public void noteLoaded(Object owner, ValueInput input) {
+    public void noteLoaded(Object owner, SaveInput input) {
         noteVersion(owner, versionOf(input));
     }
 
@@ -127,7 +128,7 @@ public final class SaveFormat {
     }
 
     /** Whether {@code input} is already in the current version, so it needs no migration. */
-    public boolean isCurrent(ValueInput input) {
+    public boolean isCurrent(SaveInput input) {
         return versionOf(input) == currentVersion();
     }
 
@@ -166,13 +167,15 @@ public final class SaveFormat {
 
     /**
      * Brings a block entity's or other value-based save to the current version. Returns {@code input} itself when it is
-     * current, could not be migrated or is from a newer version; otherwise a new input over the migrated data.
+     * current, could not be migrated or is from a newer version; otherwise a new input over the migrated data. An old
+     * {@code input} must be one Lib made ({@link SaveViews#unwrap(SaveInput)}).
      */
-    public ValueInput migrate(ResourceLocation kind, ValueInput input) {
+    public SaveInput migrate(ResourceLocation kind, SaveInput input) {
         if (isCurrent(input)) {
             return input;
         }
-        Optional<CompoundTag> whole = input.read(WHOLE);
+        ValueInput view = SaveViews.unwrap(input);
+        Optional<CompoundTag> whole = view.read(WHOLE);
         if (whole.isEmpty()) {
             return input;
         }
@@ -180,7 +183,7 @@ public final class SaveFormat {
         if (migration.outcome() != Outcome.MIGRATED) {
             return input;
         }
-        return TagValueInput.create(ProblemReporter.DISCARDING, input.lookup(), migration.tag());
+        return SaveViews.input(TagValueInput.create(ProblemReporter.DISCARDING, view.lookup(), migration.tag()));
     }
 
     /**

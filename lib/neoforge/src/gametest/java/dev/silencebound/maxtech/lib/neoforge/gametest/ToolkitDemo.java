@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.lib.MaxtechLib;
@@ -403,14 +404,14 @@ public final class ToolkitDemo {
         protected void saveAdditional(CompoundTag portTag, HolderLookup.Provider portRegistries) {
             ValueOutput out = TagValueOutput.wrap(PortSaving.reporter(this), portRegistries, portTag);
             super.saveAdditional(portTag, portRegistries);
-            slots.save(out.child("slots"));
-            tank.save(out.child("tank"));
+            slots.save(SaveViews.output(out.child("slots")));
+            tank.save(SaveViews.output(out.child("tank")));
             out.putLong("energy", energy.stored());
             out.putInt("progress", progress);
             out.putInt("burn", burn);
             out.putInt("cycles", cycles);
-            redstone.save(out.child("redstone"));
-            port.save(out.child("port"));
+            redstone.save(SaveViews.output(out.child("redstone")));
+            port.save(SaveViews.output(out.child("port")));
             out.store("filter", FILTER_CODEC, filter);
         }
 
@@ -418,14 +419,14 @@ public final class ToolkitDemo {
         protected void loadAdditional(CompoundTag portTag, HolderLookup.Provider portRegistries) {
             ValueInput in = TagValueInput.create(PortSaving.reporter(this), portRegistries, portTag);
             super.loadAdditional(portTag, portRegistries);
-            in.child("slots").ifPresent(slots::load);
-            in.child("tank").ifPresent(tank::load);
+            in.child("slots").map(SaveViews::input).ifPresent(slots::load);
+            in.child("tank").map(SaveViews::input).ifPresent(tank::load);
             energy.setStored(Nbt.getLongOr(in, "energy", 0));
             progress = Nbt.getIntOr(in, "progress", 0);
             burn = Nbt.getIntOr(in, "burn", 0);
             cycles = Nbt.getIntOr(in, "cycles", 0);
-            in.child("redstone").ifPresent(redstone::load);
-            in.child("port").ifPresent(port::load);
+            in.child("redstone").map(SaveViews::input).ifPresent(redstone::load);
+            in.child("port").map(SaveViews::input).ifPresent(port::load);
             filter = in.read("filter", FILTER_CODEC).orElseGet(() -> SlotFilter.items(FILTER_SLOTS, FILTER_TAGS));
         }
 

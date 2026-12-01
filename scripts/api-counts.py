@@ -6,7 +6,7 @@ Usage: python3 scripts/api-counts.py            prints the Markdown table
 
 A type is a public top-level type of a file under lib/common/src/api or lib/neoforge/src/api (nested types count with
 their outer type). Label: internal when the type has @ApiStatus.Internal, else experimental when the type or its
-package-info has @ApiStatus.Experimental, else stable. The shim packages (lib.shim.*) are internal and not counted.
+package-info has @ApiStatus.Experimental (in code, not in comments), else stable. The shim packages (lib.shim.*) are internal and not counted.
 """
 import collections
 import pathlib
@@ -21,6 +21,14 @@ TYPE = re.compile(r"^public\s+(?:(?:sealed|non-sealed|abstract|final|static|stri
                   r"(?:class|interface|enum|record|@interface)\s+\w+", re.M)
 
 
+COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
+
+
+def code(text):
+    """The text without comments, so a Javadoc that mentions an annotation does not count as one."""
+    return COMMENT.sub("", text)
+
+
 def package_of(path, base):
     return ".".join(path.relative_to(base).parent.parts)
 
@@ -32,20 +40,20 @@ def collect():
             continue
         pkg_experimental = {}
         for info in base.rglob("package-info.java"):
-            pkg_experimental[package_of(info, base)] = "ApiStatus.Experimental" in info.read_text()
+            pkg_experimental[package_of(info, base)] = "@ApiStatus.Experimental" in code(info.read_text())
         for file in sorted(base.rglob("*.java")):
             if file.name == "package-info.java":
                 continue
-            text = file.read_text()
+            text = code(file.read_text())
             if not TYPE.search(text):
                 continue
             pkg = package_of(file, base)
             if ".shim" in "." + pkg:
                 continue
             head = text[:TYPE.search(text).start()]
-            if "ApiStatus.Internal" in head:
+            if "@ApiStatus.Internal" in head:
                 label = "internal"
-            elif "ApiStatus.Experimental" in head or pkg_experimental.get(pkg, False):
+            elif "@ApiStatus.Experimental" in head or pkg_experimental.get(pkg, False):
                 label = "experimental"
             else:
                 label = "stable"

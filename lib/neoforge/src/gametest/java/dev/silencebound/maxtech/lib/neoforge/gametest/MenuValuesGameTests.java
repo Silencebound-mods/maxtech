@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
 import dev.silencebound.maxtech.lib.api.inventory.ResourceTank;
@@ -399,12 +400,12 @@ public final class MenuValuesGameTests {
         });
         saved.set(FluidKey.of(Fluids.WATER), 2500);
         TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
-        saved.save(out);
+        saved.save(SaveViews.output(out));
         CompoundTag missing = out.buildResult();
         CompoundTag resource = Nbt.getCompoundOrEmpty(missing, "resource");
         resource.putString("id", "gone_mod:goo");
         missing.put("resource", resource);
-        host.fluidTank.load(TagValueInput.create(ProblemReporter.DISCARDING, registries, missing));
+        host.fluidTank.load(SaveViews.input(TagValueInput.create(ProblemReporter.DISCARDING, registries, missing)));
         helper.assertTrue(host.fluidTank.unknown(), "saved fluid still loads");
 
         KindMenu server = new KindMenu(11, player, host);

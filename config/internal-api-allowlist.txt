@@ -1,0 +1,7 @@
+# Uses of @ApiStatus.Internal members of Lib's api that checkInternalApiUse lets through (docs/api/lib-1.0.md, Checks).
+# One line each: <project> <target> -- <reason>, the project as a Gradle path; the target is what the failure names,
+# pkg.Type or pkg.Type#member.
+# An entry nothing uses any more fails the check too; remove it with the code.
+
+:storage:neoforge dev.silencebound.maxtech.lib.api.network.NetworkGraph#acquireProfiling -- GameTest environment: graph tick timing for the perf_* budgets, test code only
+:storage:neoforge dev.silencebound.maxtech.lib.api.network.NetworkGraph#releaseProfiling -- GameTest environment: ends the timing acquireProfiling started

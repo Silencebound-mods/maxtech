@@ -9,8 +9,8 @@ import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Predicate;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
+import dev.silencebound.maxtech.lib.api.save.SaveInput;
+import dev.silencebound.maxtech.lib.api.save.SaveOutput;
 // PLATFORM-LEAK: the tank's own steps are root transactions on its journal (ADR-0002).
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 // PLATFORM-LEAK: see above.
@@ -163,7 +163,7 @@ public class LibResourceTank<K> implements ResourceTank<K> {
     }
 
     @Override
-    public final void save(ValueOutput output) {
+    public final void save(SaveOutput output) {
         Dynamic<?> raw = unloaded;
         if (raw != null) {
             output.store(RESOURCE, Codec.PASSTHROUGH, raw);
@@ -178,9 +178,9 @@ public class LibResourceTank<K> implements ResourceTank<K> {
     }
 
     @Override
-    public final void load(ValueInput input) {
+    public final void load(SaveInput input) {
         unblock();
-        long amount = Nbt.getLongOr(input, AMOUNT, 0);
+        long amount = input.getLongOr(AMOUNT, 0);
         Optional<Dynamic<?>> raw = amount > 0 ? input.read(RESOURCE, Codec.PASSTHROUGH) : Optional.empty();
         // Only a full success: a partial result would silently drop what did not decode (a removed mod's component
         // on a fluid, say), so anything less stays unknown as saved.

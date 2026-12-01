@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.farms.vat;
 
+import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
@@ -455,7 +456,7 @@ public final class GelVatBlockEntity extends BlockEntity {
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider portRegistries) {
         ValueOutput out = TagValueOutput.wrap(PortSaving.reporter(this), portRegistries, tag);
         super.saveAdditional(tag, portRegistries);
-        slots.save(out.child(ITEMS));
+        slots.save(SaveViews.output(out.child(ITEMS)));
         if (!filter.equals(NO_FILTER)) {
             out.store(FILTER, FILTER_CODEC, filter);
         }
@@ -477,7 +478,7 @@ public final class GelVatBlockEntity extends BlockEntity {
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider portRegistries) {
         ValueInput in = TagValueInput.create(PortSaving.reporter(this), portRegistries, tag);
         super.loadAdditional(tag, portRegistries);
-        in.child(ITEMS).ifPresent(slots::load);
+        in.child(ITEMS).map(SaveViews::input).ifPresent(slots::load);
         if (specimen().isEmpty() && !slots.unknown(SPECIMEN)) {
             in.read(LEGACY_SPECIMEN, ItemStack.CODEC).ifPresent(stack -> slots.set(SPECIMEN, stack));
         }

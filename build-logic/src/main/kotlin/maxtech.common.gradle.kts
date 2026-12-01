@@ -1,4 +1,5 @@
 import dev.silencebound.maxtech.gradle.CheckApiJavadoc
+import dev.silencebound.maxtech.gradle.registerInternalApiCheck
 import dev.silencebound.maxtech.gradle.CheckCommonImports
 import dev.silencebound.maxtech.gradle.maxtechModId
 import dev.silencebound.maxtech.gradle.modGroupName
@@ -103,3 +104,6 @@ val checkCommonImports = tasks.register<CheckCommonImports>("checkCommonImports"
 tasks.check {
     dependsOn(checkCommonImports, checkApiJavadoc)
 }
+
+// Storage and Farms must not call Lib's @ApiStatus.Internal api members (docs/api/lib-1.0.md, Checks).
+registerInternalApiCheck()

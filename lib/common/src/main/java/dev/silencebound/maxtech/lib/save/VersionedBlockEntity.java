@@ -1,5 +1,8 @@
 package dev.silencebound.maxtech.lib.save;
 
+import dev.silencebound.maxtech.lib.api.save.SaveFormat;
+import dev.silencebound.maxtech.lib.api.save.SaveInput;
+import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
 import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
@@ -43,15 +46,16 @@ public abstract class VersionedBlockEntity extends BlockEntity {
         ValueInput input = TagValueInput.create(PortSaving.reporter(this), portRegistries, tag);
         super.loadAdditional(tag, portRegistries);
         SaveFormat format = saveFormat();
-        format.noteLoaded(this, input);
-        loadSaved(format.isCurrent(input) ? input : format.migrate(kind(), input));
+        SaveInput view = SaveViews.input(input);
+        format.noteLoaded(this, view);
+        loadSaved(format.isCurrent(view) ? input : SaveViews.unwrap(format.migrate(kind(), view)));
     }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider portRegistries) {
         ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), portRegistries, tag);
         super.saveAdditional(tag, portRegistries);
-        saveFormat().write(output, this);
+        saveFormat().write(SaveViews.output(output), this);
     }
 
     private ResourceLocation kind() {

@@ -10,6 +10,7 @@ import dev.silencebound.maxtech.lib.api.conduit.ConduitHost;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitShapes;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitState;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitType;
+import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import dev.silencebound.maxtech.lib.api.network.NetworkManager;
 import dev.silencebound.maxtech.lib.api.network.NetworkType;
 import dev.silencebound.maxtech.lib.api.network.NodeConnectivity;
@@ -643,7 +644,7 @@ public final class ConduitBlockEntity extends BlockEntity implements ConduitHost
                 Nbt.getIntOr(input, FACE_MODES, ConduitFaceModes.all(type.defaultFaceMode())));
         ConduitState state = read.state();
         if (state != null) {
-            state.load(input.childOrEmpty(STATE));
+            state.load(SaveViews.input(input.childOrEmpty(STATE)));
         }
         conduit = read;
         bindState();
@@ -714,7 +715,7 @@ public final class ConduitBlockEntity extends BlockEntity implements ConduitHost
         ConduitContentsTag.save(output, contents);
         ConduitState state = conduit.state();
         if (withState && state != null) {
-            state.save(output.child(STATE));
+            state.save(SaveViews.output(output.child(STATE)));
         }
         if (state instanceof SyncedConduitState synced) {
             synced.saveSynced(output.child(SYNCED));

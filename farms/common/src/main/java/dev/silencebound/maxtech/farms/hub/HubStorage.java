@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.farms.hub;
 
+import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.nutrient.NutrientTags;
@@ -381,8 +382,8 @@ public final class HubStorage {
     }
 
     void save(ValueOutput out) {
-        tank.save(out.child("nutrient"));
-        slots.save(out.child("items"));
+        tank.save(SaveViews.output(out.child("nutrient")));
+        slots.save(SaveViews.output(out.child("items")));
         Dynamic<?> unknown = unknownRemainder;
         if (unknown != null) {
             out.store(PENDING_REMAINDER, Codec.PASSTHROUGH, unknown);
@@ -404,8 +405,8 @@ public final class HubStorage {
     }
 
     void load(ValueInput in) {
-        in.child("nutrient").ifPresent(tank::load);
-        in.child("items").ifPresent(slots::load);
+        in.child("nutrient").map(SaveViews::input).ifPresent(tank::load);
+        in.child("items").map(SaveViews::input).ifPresent(slots::load);
         // Like Lib's ItemSlots: only a full decode counts (a partial one would drop what did not decode, a removed
         // mod's component say), anything less is kept as saved.
         pendingRemainder = ItemStack.EMPTY;
