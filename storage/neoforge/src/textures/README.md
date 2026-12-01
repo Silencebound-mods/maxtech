@@ -50,6 +50,7 @@ and other device textures. Outside the jar: this folder is not a resource direct
 terminal's side tab icons (`terminal/tab_grid`, `tab_jobs`, `tab_log`, `tab_stock`), 16 x 16 light grey parts with the
 dark outline and one cyan accent, so they read on the terminal's dark buttons and on the hover colour, and the view
 button's 10 x 10 icons (`terminal/view_all`, `view_items`, `view_fluids`).
+The rail's icons (`terminal/rail_*`) are not drawn here: `tools/rail_icons_to_png.py` converts the owner's chosen set (JSON) to PNGs.
 
 `mtx_controller.py` draws the controller's face in the 2a style (MTX item 2, `aeTile()` on the family style 2a page):
 the runic sigil on a dark plate, on the M7R item 7 connected-texture model. 16 plates `block/controller/face/plate_<edges>`

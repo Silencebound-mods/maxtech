@@ -33,7 +33,9 @@ final class StorageTests {
     static final Map<ResourceLocation, String> SERIALIZERS_WITHOUT_OWN_TYPE = Map.of(
             MaxtechStorage.id("component_copying"),
             "a special shapeless crafting recipe with a computed result; it is a crafting_shapeless recipe, which "
-                    + "recipe viewers and KubeJS already handle");
+                    + "recipe viewers and KubeJS already handle",
+            MaxtechStorage.id("universal_terminal"),
+            "a shapeless crafting recipe that keeps its components' data; recipe viewers show it as shapeless");
 
     private StorageTests() {
     }

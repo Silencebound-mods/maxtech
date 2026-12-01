@@ -26,6 +26,7 @@ public final class CarriedContent {
         ModContent.CONTENT.translation(noneKey(CarriedGadget.CRAFTING_TABLET), "You carry no crafting tablet");
         ModContent.CONTENT.translation(noneKey(CarriedGadget.LOGIC_REMOTE), "You carry no logic remote");
         ModContent.CONTENT.translation(noneKey(CarriedGadget.PORTABLE_CELL), "You carry no portable cell");
+        ModContent.CONTENT.translation(noneKey(CarriedGadget.UNIVERSAL_TERMINAL), "You carry no universal terminal");
     }
 
     private CarriedContent() {

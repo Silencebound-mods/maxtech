@@ -967,6 +967,7 @@ def outputs():
     o["research_scanner"] = research_scanner()
     o["network_analyzer"] = handheld(bars, antenna=True)
     o["wireless_terminal"] = handheld(grid, antenna=True)
+    o["universal_terminal"] = handheld(grid, accent="amber", antenna=True)
     o["network_goggles"] = network_goggles()
     o["pocket_uplink"] = pocket_uplink()
     o["restock_belt"] = restock_belt()

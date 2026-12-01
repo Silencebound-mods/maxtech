@@ -348,7 +348,10 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
                     }, tab -> {
                         if (minecraft != null) {
                             prefs.setGroupTab(groupOf(tab), tab.id().toString());
-                            minecraft.setScreen(tab.opener().open(this, menu));
+                            Screen next = tab.opener().open(this, menu);
+                            if (next != null) {
+                                minecraft.setScreen(next);
+                            }
                         }
                     }, this::remake)));
         }
@@ -1232,11 +1235,6 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
             return VIEW_FLUIDS_ICON;
         }
         return VIEW_ALL_ICON;
-    }
-
-    /** The Items row's icon on the rail. */
-    static ResourceLocation itemsIcon() {
-        return VIEW_ITEMS_ICON;
     }
 
     /** A kind's name: Lib's {@code kind.<namespace>.<path>}, else the id's path. */

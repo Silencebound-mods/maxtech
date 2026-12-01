@@ -4,6 +4,8 @@ import dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.storage.tool.universal.UniversalMode;
+import dev.silencebound.maxtech.storage.tool.universal.client.UniversalScreens;
 import dev.silencebound.maxtech.storage.tool.uplink.UplinkContent;
 import dev.silencebound.maxtech.storage.tool.uplink.UplinkMenu;
 import dev.silencebound.maxtech.storage.tool.uplink.UplinkSettings;
@@ -26,6 +28,15 @@ public final class UplinkScreen extends ExtractContainerScreen<UplinkMenu> {
         super(menu, inventory, title, UplinkMenu.WIDTH, UplinkMenu.HEIGHT);
         this.inventoryLabelY = -100;
         this.titleLabelY = -100;
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        if (menu.universal()) {
+            UniversalScreens.addButtons(font, leftPos, topPos, menu.containerId, UniversalMode.UPLINK,
+                    this::addRenderableWidget);
+        }
     }
 
     private static int switchX(int index) {

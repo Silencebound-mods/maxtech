@@ -9,6 +9,7 @@ import dev.silencebound.maxtech.storage.neoforge.compat.curios.CuriosSlots;
 import dev.silencebound.maxtech.storage.signal.SignalContent;
 import dev.silencebound.maxtech.storage.tool.belt.BeltContent;
 import dev.silencebound.maxtech.storage.tool.tablet.CraftingTabletContent;
+import dev.silencebound.maxtech.storage.tool.universal.UniversalContent;
 import dev.silencebound.maxtech.storage.tool.uplink.UplinkContent;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -72,7 +73,7 @@ final class CuriosSlotDatagen {
             tag(CuriosSlots.BELT_TAG).add(BeltContent.RESTOCK_BELT.get());
             tag(CuriosSlots.CHARM_TAG).add(SignalContent.WIRELESS_TERMINAL.get(), CraftingTabletContent.TABLET.get(),
                     RemoteContent.REMOTE.get(), UplinkContent.POCKET_UPLINK.get(),
-                    CellContent.PORTABLE_STORAGE_CELL.get());
+                    CellContent.PORTABLE_STORAGE_CELL.get(), UniversalContent.UNIVERSAL_TERMINAL.get());
         }
 
         @Override

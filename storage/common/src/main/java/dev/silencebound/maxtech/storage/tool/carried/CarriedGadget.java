@@ -9,6 +9,9 @@ import dev.silencebound.maxtech.storage.signal.SignalContent;
 import dev.silencebound.maxtech.storage.signal.WirelessTerminalItem;
 import dev.silencebound.maxtech.storage.tool.tablet.CraftingTabletContent;
 import dev.silencebound.maxtech.storage.tool.tablet.CraftingTabletItem;
+import dev.silencebound.maxtech.storage.tool.universal.UniversalContent;
+import dev.silencebound.maxtech.storage.tool.universal.UniversalMode;
+import dev.silencebound.maxtech.storage.tool.universal.UniversalTerminalItem;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import org.jspecify.annotations.Nullable;
@@ -16,8 +19,9 @@ import org.jspecify.annotations.Nullable;
 /** A gadget that opens by key from wherever the player carries it. */
 public enum CarriedGadget {
     WIRELESS_TERMINAL(WirelessTerminalItem.class, "wireless_terminal"), CRAFTING_TABLET(CraftingTabletItem.class,
-            "crafting_tablet"), LOGIC_REMOTE(LogicRemoteItem.class,
-                    "logic_remote"), PORTABLE_CELL(PortableCellItem.class, "portable_cell");
+            "crafting_tablet"), LOGIC_REMOTE(LogicRemoteItem.class, "logic_remote"), PORTABLE_CELL(
+                    PortableCellItem.class,
+                    "portable_cell"), UNIVERSAL_TERMINAL(UniversalTerminalItem.class, "universal_terminal");
 
     private final Class<? extends Item> item;
     private final String id;
@@ -44,6 +48,7 @@ public enum CarriedGadget {
             case CRAFTING_TABLET -> CraftingTabletContent.TABLET.get();
             case LOGIC_REMOTE -> RemoteContent.REMOTE.get();
             case PORTABLE_CELL -> CellContent.PORTABLE_STORAGE_CELL.get();
+            case UNIVERSAL_TERMINAL -> UniversalContent.UNIVERSAL_TERMINAL.get();
         };
     }
 
@@ -54,6 +59,7 @@ public enum CarriedGadget {
             case CRAFTING_TABLET -> CraftingTabletItem.open(player, slot);
             case LOGIC_REMOTE -> LogicRemoteItem.open(player, slot);
             case PORTABLE_CELL -> PortableCellItem.open(player, slot);
+            case UNIVERSAL_TERMINAL -> UniversalTerminalItem.open(player, slot, UniversalMode.TERMINAL);
         }
     }
 

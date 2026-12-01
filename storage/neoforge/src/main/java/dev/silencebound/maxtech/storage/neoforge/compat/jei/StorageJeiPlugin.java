@@ -16,6 +16,8 @@ import dev.silencebound.maxtech.storage.terminal.filter.client.ViewFilterScreen;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalSearchSync;
 import dev.silencebound.maxtech.storage.machine.MachineContent;
 import dev.silencebound.maxtech.storage.machine.MachineKind;
+import dev.silencebound.maxtech.storage.tool.universal.UniversalContent;
+import net.minecraft.network.chat.Component;
 import dev.silencebound.maxtech.storage.machine.StorageMachineRecipe;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -83,6 +85,8 @@ public final class StorageJeiPlugin implements IModPlugin {
         for (Entry entry : entries) {
             registration.addRecipes(entry.category.holderType(), entry.recipes);
         }
+        registration.addIngredientInfo(new ItemStack(UniversalContent.UNIVERSAL_TERMINAL.get()),
+                VanillaTypes.ITEM_STACK, Component.translatable(UniversalContent.INFO_KEY));
     }
 
     @Override

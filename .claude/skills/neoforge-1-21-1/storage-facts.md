@@ -1791,3 +1791,15 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 - DFU 9.0.19 on 1.21.1 (seen in `pattern_inputs_codec`): `Codec.listOf(min, max)` checks the size on encode too, so
   `encodeStart` of a too long list fails ("List is too long: 257, expected range [1-256]"); to test a decode refusal, encode
   a list at the limit and add an element to the JSON. Raising `max` keeps the encoded form of shorter lists unchanged.
+
+## Universal terminal: switching menus and JEI info (2026-12-01; verified in `neoforge-21.1.268-sources.jar` from `build/moddev/artifacts` and the JEI 19.76.1.484 common-api jar with `javap`)
+
+- `ServerPlayer.openMenu(provider, extraDataWriter)` closes the open container first: `closeContainer()` (sends the
+  client a close packet) when `provider.shouldTriggerClientSideContainerClosingOnOpen()` (NeoForge's default, true for
+  `SimpleMenuProvider`), else only `doCloseContainer()`. So a server-side switch from one menu to another needs no
+  close of its own; the client sees close, then open (the cursor recentres).
+- JEI 19.76 (1.21.1): `IRecipeRegistration.addIngredientInfo(T, IIngredientType<T>, Component...)`, plus
+  `addIngredientInfo(ItemLike, Component...)` and `addItemStackInfo(ItemStack, Component...)` defaults.
+- A shapeless recipe with its own serializer can be written from `common` without NeoForge's `ICondition`: build the
+  recipe object and call `output.accept(id, recipe, null)` (no advancement); a gated output from
+  `StorageModules.gate` still adds its condition (seen in the generated `universal_terminal.json`).

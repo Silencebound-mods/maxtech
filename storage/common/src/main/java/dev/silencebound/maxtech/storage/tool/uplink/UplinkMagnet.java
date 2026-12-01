@@ -50,7 +50,7 @@ public final class UplinkMagnet {
         if (player.isSpectator()) {
             return Optional.empty();
         }
-        ItemStack uplink = CarriedItems.find(player, PocketUplinkItem.class);
+        ItemStack uplink = CarriedItems.find(player, PocketUplink.class);
         if (uplink.isEmpty()) {
             PocketUplinkItem.tell(player, Component.translatable(UplinkContent.MAGNET_NONE_KEY));
             return Optional.empty();
