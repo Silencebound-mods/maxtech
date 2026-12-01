@@ -314,5 +314,6 @@
   "crafting.cpu.coProcessor.maxLanes": 64,
   "tools.canister.tier1Buckets": 16,
   "tools.canister.tier2Buckets": 64,
-  "tools.canister.tier3Buckets": 256
+  "tools.canister.tier3Buckets": 256,
+  "tools.wand.maxBlocks": 256
 }
