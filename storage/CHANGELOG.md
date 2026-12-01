@@ -7,6 +7,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- Network builder's wand: bound to a network, it builds lines, walls, floors and boxes between two clicked corners, extends a clicked surface by one layer and replaces the blocks in an area (the old blocks go into the network), all with blocks from the network and through the normal placement and break checks, with an outline preview. Use in the air undoes the last action. At most `tools.wand.maxBlocks` blocks per use.
 - Alt-right-click on a stored terminal entry opens a small menu: pin or unpin it, or locate it (the L key and shift-right-click still work). Other features add their own rows to it.
 - Locating an entry in a terminal now opens a result panel over the grid (one row per drive cell, chest or other storage device in a loaded chunk, with its amount; click a row to outline only that block) instead of chat lines, and draws a line from you to each outlined block while the outline shows.
 - Crafting CPU co-processors in three tiers (basic, advanced, elite) that join a CPU cluster and add 1, 4 or 16 lanes past the tier's lane cap, up to 64 per CPU (`crafting.cpu.coProcessor.*`). Advanced and elite ones count once researched; each active lane costs the tier's MU per lane.

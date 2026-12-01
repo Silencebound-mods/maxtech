@@ -275,5 +275,6 @@
   "crafting.cpu.coProcessor.basicLanes": 1,
   "crafting.cpu.coProcessor.advancedLanes": 4,
   "crafting.cpu.coProcessor.eliteLanes": 16,
-  "crafting.cpu.coProcessor.maxLanes": 64
+  "crafting.cpu.coProcessor.maxLanes": 64,
+  "tools.wand.maxBlocks": 128
 }
