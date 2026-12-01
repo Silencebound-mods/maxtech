@@ -46,6 +46,7 @@ import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterContent;
 import dev.silencebound.maxtech.storage.terminal.filter.client.ViewFilterScreen;
 import dev.silencebound.maxtech.storage.tool.belt.BeltContent;
 import dev.silencebound.maxtech.storage.tool.belt.client.BeltScreen;
+import dev.silencebound.maxtech.storage.tool.universal.client.UniversalScreens;
 import dev.silencebound.maxtech.storage.tool.uplink.UplinkContent;
 import dev.silencebound.maxtech.storage.tool.uplink.client.UplinkScreen;
 import dev.silencebound.maxtech.storage.tool.probe.client.ProbeScreen;
@@ -81,6 +82,7 @@ public final class MaxtechStorageClient {
         Guides.register(MaxtechStorage.MOD_ID);
         StockTab.init();
         NetworkLogScreen.registerTab();
+        UniversalScreens.init();
         RecordsScreen.registerTab();
         ExportScreen.registerTab();
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ModMenus.PORT, PortScreen::new);

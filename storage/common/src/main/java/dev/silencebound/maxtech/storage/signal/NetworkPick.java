@@ -112,7 +112,7 @@ public final class NetworkPick {
         if (inventory.findSlotMatchingItem(clone) != -1) {
             return Outcome.CARRIED;
         }
-        Optional<CarriedSlot> slot = CarriedItems.locate(player, WirelessTerminalItem.class);
+        Optional<CarriedSlot> slot = CarriedItems.locate(player, PocketTerminal.class);
         WirelessTerminalSource source = slot.isEmpty() ? null : WirelessTerminalItem.source(player, slot.get());
         if (source == null) {
             return Outcome.NO_TERMINAL;

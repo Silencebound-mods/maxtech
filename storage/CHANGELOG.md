@@ -7,6 +7,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- Universal wireless terminal: crafted from a wireless terminal, a crafting tablet and a pocket uplink, it keeps their link, charge and settings in one item (parts bound to different networks do not craft). Use opens the terminal; the rail switches to the crafting grid and the uplink, and carried in the inventory or a Curios charm slot it does the uplink's overflow and magnet work. The separate items stay.
 - Separate insert and extract priorities for drives, bulk drives, storage blocks, subnet controllers and storage buses: unlink them in the priority tab to fill one store first but empty another first. Extracts now take from the highest extract priority first. Existing devices keep their priority as both, linked.
 - Provider pulls of non-item kinds now count in the network's transferred statistics, as port moves do.
 - Right-clicking a crafting CPU core opens a progress view of its job: the crafting tree or a compact step list, each step with done/total, crafts in flight and what it waits for (a provider's reason, a missing input, power), the time so far and an approximate time left, and Cancel with the crafting terminal's rule. An idle CPU shows its size. Jobs now save when a CPU took them; jobs saved before show the elapsed time as unknown.

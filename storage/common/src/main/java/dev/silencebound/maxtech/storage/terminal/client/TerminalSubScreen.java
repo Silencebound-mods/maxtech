@@ -236,7 +236,10 @@ public abstract class TerminalSubScreen extends ExtractScreen {
                 : new TerminalScreen(menu, minecraft.player.getInventory(), terminalTitle);
         TerminalPrefsFile.get(minecraft.player.registryAccess())
                 .setGroupTab((tab.group() != null ? tab.group() : tab.id()).toString(), tab.id().toString());
-        minecraft.setScreen(tab.opener().open(terminal, menu));
+        Screen next = tab.opener().open(terminal, menu);
+        if (next != null) {
+            minecraft.setScreen(next);
+        }
     }
 
     /**

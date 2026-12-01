@@ -348,7 +348,10 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
                     }, tab -> {
                         if (minecraft != null) {
                             prefs.setGroupTab(groupOf(tab), tab.id().toString());
-                            minecraft.setScreen(tab.opener().open(this, menu));
+                            Screen next = tab.opener().open(this, menu);
+                            if (next != null) {
+                                minecraft.setScreen(next);
+                            }
                         }
                     }, this::remake)));
         }

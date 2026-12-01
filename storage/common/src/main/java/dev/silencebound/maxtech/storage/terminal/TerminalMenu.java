@@ -120,6 +120,8 @@ public final class TerminalMenu extends AbstractContainerMenu
     private final int firstFilter;
     /** Whether the screen shows the view filter slots (its popup is open); client side, false on the server. */
     private final UpgradeSlot.Shown filtersShown = new UpgradeSlot.Shown();
+    /** Whether the client's menu was opened from a universal terminal; read from the open buffer. */
+    private boolean universal;
     private final @Nullable PatternPanel patternPanel;
     /**
      * Whether the source tells this menu about changes. Set by the client's first refresh, not in the constructor: a
@@ -312,7 +314,21 @@ public final class TerminalMenu extends AbstractContainerMenu
     public static TerminalMenu fromNetwork(int containerId, Inventory inventory, RegistryFriendlyByteBuf buffer) {
         buffer.readBlockPos();
         return new TerminalMenu(ModMenus.TERMINAL.get(), containerId, inventory, null, new SimpleContainerData(DATA),
-                null, null, null, null, clientFilters(buffer));
+                null, null, null, null, clientFilters(buffer)).readUniversal(buffer);
+    }
+
+    private TerminalMenu readUniversal(RegistryFriendlyByteBuf buffer) {
+        universal = buffer.readBoolean();
+        return this;
+    }
+
+    /**
+     * Whether the menu was opened from a universal terminal, so its screen offers the universal terminal's other
+     * screens; the client reads it from the open buffer, the server from the source.
+     */
+    public boolean universal() {
+        TerminalSource own = source;
+        return own != null ? own.universal() : universal;
     }
 
     /** The client's stand-in for the view filter slots, when {@link #open} said the source has them. */
@@ -325,7 +341,8 @@ public final class TerminalMenu extends AbstractContainerMenu
             RegistryFriendlyByteBuf buffer) {
         buffer.readBlockPos();
         return new TerminalMenu(CraftingTerminalContent.MENU.get(), containerId, inventory, null,
-                new SimpleContainerData(DATA), null, null, TerminalGrid.detached(), null, clientFilters(buffer));
+                new SimpleContainerData(DATA), null, null, TerminalGrid.detached(), null, clientFilters(buffer))
+                .readUniversal(buffer);
     }
 
     /** The client's pattern terminal menu: a terminal menu with a pattern panel the server's drafts fill. */
@@ -333,7 +350,8 @@ public final class TerminalMenu extends AbstractContainerMenu
             RegistryFriendlyByteBuf buffer) {
         buffer.readBlockPos();
         return new TerminalMenu(ModMenus.PATTERN_TERMINAL.get(), containerId, inventory, null,
-                new SimpleContainerData(DATA), null, null, null, new PatternPanel(null), clientFilters(buffer));
+                new SimpleContainerData(DATA), null, null, null, new PatternPanel(null), clientFilters(buffer))
+                .readUniversal(buffer);
     }
 
     /** Opens {@code source}'s GUI at {@code pos} for {@code player}, titled {@code title}. */
@@ -345,6 +363,7 @@ public final class TerminalMenu extends AbstractContainerMenu
                 buffer -> {
                     buffer.writeBlockPos(pos);
                     buffer.writeBoolean(source.viewFilters() != null);
+                    buffer.writeBoolean(source.universal());
                 });
         opened(player, source);
     }

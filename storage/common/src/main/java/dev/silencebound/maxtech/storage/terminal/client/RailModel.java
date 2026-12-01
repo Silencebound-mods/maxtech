@@ -50,9 +50,18 @@ final class RailModel {
      * for it.
      */
     static List<TerminalTab> listed(List<TerminalTab> all, boolean listsScreens, Predicate<TerminalTab> visible) {
+        return listed(all, listsScreens, visible, tab -> false);
+    }
+
+    /**
+     * As {@link #listed(List, boolean, Predicate)}, but a tab {@code ownOnly} takes is listed only where it is
+     * {@code visible}: a screen of one kind of terminal (the universal terminal's), never greyed out on the others.
+     */
+    static List<TerminalTab> listed(List<TerminalTab> all, boolean listsScreens, Predicate<TerminalTab> visible,
+            Predicate<TerminalTab> ownOnly) {
         List<TerminalTab> out = new ArrayList<>(all.size());
         for (TerminalTab tab : all) {
-            if (listsScreens || visible.test(tab)) {
+            if (visible.test(tab) || (listsScreens && !ownOnly.test(tab))) {
                 out.add(tab);
             }
         }

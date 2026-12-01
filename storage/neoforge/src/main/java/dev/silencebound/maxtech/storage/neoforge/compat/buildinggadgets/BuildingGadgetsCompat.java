@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge.compat.buildinggadgets;
 import dev.silencebound.maxtech.lib.api.carried.CarriedItemMatcher;
 import dev.silencebound.maxtech.lib.api.carried.CarriedItems;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.tool.universal.UniversalContent;
 import dev.silencebound.maxtech.storage.tool.uplink.UplinkContent;
 import java.lang.ref.WeakReference;
 import java.util.List;
@@ -53,7 +54,7 @@ public final class BuildingGadgetsCompat {
         if (ModList.get().isLoaded(MOD_ID)) {
             event.registerItem(Capabilities.ItemHandler.ITEM,
                     (stack, context) -> calledFrom(GADGET_PACKAGE) ? handler(stack) : null,
-                    UplinkContent.POCKET_UPLINK.get());
+                    UplinkContent.POCKET_UPLINK.get(), UniversalContent.UNIVERSAL_TERMINAL.get());
         }
     }
 

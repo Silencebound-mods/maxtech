@@ -11,6 +11,8 @@ import dev.silencebound.maxtech.storage.signal.WirelessTerminalItem;
 import dev.silencebound.maxtech.storage.tool.belt.BeltContent;
 import dev.silencebound.maxtech.storage.tool.belt.BeltRestock;
 import dev.silencebound.maxtech.storage.tool.tablet.CraftingTabletContent;
+import dev.silencebound.maxtech.storage.tool.universal.UniversalContent;
+import dev.silencebound.maxtech.storage.tool.uplink.PocketUplink;
 import dev.silencebound.maxtech.storage.tool.uplink.UplinkContent;
 import java.util.ArrayList;
 import java.util.List;
@@ -85,6 +87,7 @@ public final class CuriosGameTests {
             slotFor(helper, player, RemoteContent.REMOTE.get(), CuriosSlots.CHARM);
             slotFor(helper, player, UplinkContent.POCKET_UPLINK.get(), CuriosSlots.CHARM);
             slotFor(helper, player, CellContent.PORTABLE_STORAGE_CELL.get(), CuriosSlots.CHARM);
+            slotFor(helper, player, UniversalContent.UNIVERSAL_TERMINAL.get(), CuriosSlots.CHARM);
 
             ICuriosItemHandler handler = player.getCapability(CuriosCapability.INVENTORY);
             helper.assertTrue(handler != null, "Curios handler");
@@ -101,6 +104,11 @@ public final class CuriosGameTests {
             helper.assertTrue(BeltRestock.beltOf(player) == belt, "belt found in the belt slot");
             CarriedSlot slot = CarriedItems.locate(player, WirelessTerminalItem.class).orElse(CarriedSlot.EMPTY);
             helper.assertTrue(slot.get() == terminal, "terminal located in the charm slot");
+
+            ItemStack universal = new ItemStack(UniversalContent.UNIVERSAL_TERMINAL.get());
+            handler.setEquippedCurio(CuriosSlots.CHARM, 0, universal);
+            CarriedSlot universalSlot = CarriedItems.locate(player, PocketUplink.class).orElse(CarriedSlot.EMPTY);
+            helper.assertTrue(universalSlot.get() == universal, "universal terminal located in the charm slot");
 
             handler.setEquippedCurio(CuriosSlots.BELT, 0, ItemStack.EMPTY);
             handler.setEquippedCurio(CuriosSlots.CHARM, 0, ItemStack.EMPTY);

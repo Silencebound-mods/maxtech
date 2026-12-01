@@ -1788,3 +1788,15 @@ The 26.1 sections below hold for 1.21.1 except for these points.
   `displayClientMessage` on it throws (use `connectedPlayer`); `connectedPlayer`'s mock connection allows mod payloads
   only, so `ServerPlayer.openMenu` (NeoForge's `neoforge:advanced_open_screen`) throws on it. Test a menu by building
   its server side directly with a collecting sender.
+
+## Universal terminal: switching menus and JEI info (2026-12-01; verified in `neoforge-21.1.268-sources.jar` from `build/moddev/artifacts` and the JEI 19.76.1.484 common-api jar with `javap`)
+
+- `ServerPlayer.openMenu(provider, extraDataWriter)` closes the open container first: `closeContainer()` (sends the
+  client a close packet) when `provider.shouldTriggerClientSideContainerClosingOnOpen()` (NeoForge's default, true for
+  `SimpleMenuProvider`), else only `doCloseContainer()`. So a server-side switch from one menu to another needs no
+  close of its own; the client sees close, then open (the cursor recentres).
+- JEI 19.76 (1.21.1): `IRecipeRegistration.addIngredientInfo(T, IIngredientType<T>, Component...)`, plus
+  `addIngredientInfo(ItemLike, Component...)` and `addItemStackInfo(ItemStack, Component...)` defaults.
+- A shapeless recipe with its own serializer can be written from `common` without NeoForge's `ICondition`: build the
+  recipe object and call `output.accept(id, recipe, null)` (no advancement); a gated output from
+  `StorageModules.gate` still adds its condition (seen in the generated `universal_terminal.json`).

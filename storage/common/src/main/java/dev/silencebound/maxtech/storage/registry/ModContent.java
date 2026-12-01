@@ -69,6 +69,7 @@ import dev.silencebound.maxtech.storage.tool.probe.ProbeContent;
 import dev.silencebound.maxtech.storage.tool.quarantine.QuarantineContent;
 import dev.silencebound.maxtech.storage.tool.setup.SetupContent;
 import dev.silencebound.maxtech.storage.tool.tablet.CraftingTabletContent;
+import dev.silencebound.maxtech.storage.tool.universal.UniversalContent;
 import dev.silencebound.maxtech.storage.tool.tracepen.TracePenContent;
 import dev.silencebound.maxtech.storage.tool.uplink.UplinkContent;
 import dev.silencebound.maxtech.storage.tool.usage.UsageContent;
@@ -160,6 +161,7 @@ public final class ModContent {
         AssemblerContent.init();
         CrafterContent.init();
         CraftingTabletContent.init();
+        UniversalContent.init();
         CpuContent.init();
         LogicTexts.init();
         LogicContent.init();

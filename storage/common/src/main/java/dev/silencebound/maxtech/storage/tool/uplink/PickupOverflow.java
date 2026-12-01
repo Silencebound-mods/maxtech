@@ -26,11 +26,11 @@ import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 public final class PickupOverflow {
     /** An uplink whose filter takes the context stack. */
     private static final CarriedItemMatcher<ItemStack> ACCEPTS = (player, candidate,
-            stack) -> candidate.getItem() instanceof PocketUplinkItem
+            stack) -> candidate.getItem() instanceof PocketUplink
                     && PocketUplinkItem.settings(candidate).overflows(stack);
     /** An uplink with the magnet on whose list takes the context stack. */
     private static final CarriedItemMatcher<ItemStack> MAGNETS = (player, candidate,
-            stack) -> candidate.getItem() instanceof PocketUplinkItem
+            stack) -> candidate.getItem() instanceof PocketUplink
                     && PocketUplinkItem.settings(candidate).magnets(stack);
 
     private PickupOverflow() {

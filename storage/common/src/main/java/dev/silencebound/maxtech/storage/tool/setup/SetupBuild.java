@@ -19,6 +19,7 @@ import dev.silencebound.maxtech.storage.part.PartType;
 import dev.silencebound.maxtech.storage.part.PartTypes;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
+import dev.silencebound.maxtech.storage.signal.PocketTerminal;
 import dev.silencebound.maxtech.storage.signal.WirelessTerminalItem;
 import dev.silencebound.maxtech.storage.signal.WirelessTerminalSource;
 import java.util.ArrayList;
@@ -463,7 +464,7 @@ public final class SetupBuild {
     }
 
     private static @Nullable WirelessTerminalSource source(ServerPlayer player) {
-        Optional<CarriedSlot> slot = CarriedItems.locate(player, WirelessTerminalItem.class);
+        Optional<CarriedSlot> slot = CarriedItems.locate(player, PocketTerminal.class);
         return slot.isEmpty() ? null : WirelessTerminalItem.source(player, slot.get());
     }
 

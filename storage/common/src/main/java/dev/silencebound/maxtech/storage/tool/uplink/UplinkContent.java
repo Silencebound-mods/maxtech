@@ -95,5 +95,6 @@ public final class UplinkContent {
      */
     public static void init() {
         UplinkMagnet.register();
+        UplinkMenu.register();
     }
 }

@@ -74,6 +74,18 @@ class RailModelTest {
         }
     }
 
+    /** A tab of one kind of terminal (the universal terminal's) is listed only where it is visible, never greyed. */
+    @Test
+    void anOwnTabIsListedOnlyWhereVisible() {
+        List<TerminalTab> tabs = storageTabs();
+        tabs.add(tab("universal_crafting", null, 0));
+        java.util.function.Predicate<TerminalTab> own = tab -> tab.id().getPath().startsWith("universal_");
+        assertFalse(ids(RailModel.listed(tabs, true, tab -> false, own)).contains("universal_crafting"));
+        assertTrue(ids(RailModel.listed(tabs, true, tab -> true, own)).contains("universal_crafting"));
+        assertEquals(storageTabs().size(), RailModel.listed(tabs, true, tab -> false, own).size(),
+                "other tabs stay listed greyed out");
+    }
+
     @Test
     void aTabWithoutAGroupKeepsItsOwnEntryAfterTheGroups() {
         List<TerminalTab> tabs = storageTabs();

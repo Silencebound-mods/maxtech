@@ -9,6 +9,8 @@ import dev.silencebound.maxtech.storage.machine.client.MenuClick;
 import dev.silencebound.maxtech.storage.tool.tablet.CraftingTabletContent;
 import dev.silencebound.maxtech.storage.tool.tablet.CraftingTabletMenu;
 import dev.silencebound.maxtech.storage.tool.tablet.TabletJobs;
+import dev.silencebound.maxtech.storage.tool.universal.UniversalMode;
+import dev.silencebound.maxtech.storage.tool.universal.client.UniversalScreens;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -50,6 +52,10 @@ public final class CraftingTabletScreen extends ExtractContainerScreen<CraftingT
                 .button(leftPos + BUTTON_X, topPos + JOBS_Y, BUTTON_WIDTH, BUTTON_HEIGHT,
                         () -> Component.translatable(TabletJobs.JOBS_KEY), menu, CraftingTabletMenu.JOBS)
                 .enabled(menu::reaches).tooltip(Component.translatable(TabletJobs.JOBS_TOOLTIP_KEY)));
+        if (menu.universal()) {
+            UniversalScreens.addButtons(font, leftPos, topPos, menu.containerId, UniversalMode.CRAFTING,
+                    this::addRenderableWidget);
+        }
     }
 
     @Override

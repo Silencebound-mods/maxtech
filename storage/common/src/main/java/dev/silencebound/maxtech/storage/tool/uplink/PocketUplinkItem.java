@@ -29,7 +29,7 @@ import net.minecraft.world.level.Level;
  * magnet switches and the allow or deny list; a key toggles the magnet ({@link UplinkMagnet}). The tooltip shows the
  * settings.
  */
-public final class PocketUplinkItem extends Item {
+public final class PocketUplinkItem extends Item implements PocketUplink {
     public PocketUplinkItem(Properties properties) {
         super(properties.stacksTo(1));
     }
@@ -100,6 +100,11 @@ public final class PocketUplinkItem extends Item {
         Consumer<Component> lines = portLines::add;
         super.appendHoverText(stack, context, portLines, flag);
         appendLink(stack, lines);
+        appendSettings(stack, lines);
+    }
+
+    /** The overflow, magnet and list lines of {@code stack}'s settings; shared with the universal terminal. */
+    public static void appendSettings(ItemStack stack, Consumer<Component> lines) {
         UplinkSettings settings = settings(stack);
         lines.accept(Component.translatable(settings.active() ? UplinkContent.ON_KEY : UplinkContent.OFF_KEY)
                 .withStyle(ChatFormatting.GRAY));
