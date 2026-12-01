@@ -33,8 +33,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
+import dev.silencebound.maxtech.lib.api.save.SaveInput;
+import dev.silencebound.maxtech.lib.api.save.SaveOutput;
 // PLATFORM-LEAK: a finished run takes its inputs and puts out its outputs in one NeoForge transaction (ADR-0019).
 import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 // PLATFORM-LEAK: see above.
@@ -353,7 +353,7 @@ public final class LibMachineProcess implements MachineProcess {
     }
 
     @Override
-    public void save(ValueOutput output) {
+    public void save(SaveOutput output) {
         if (progress > 0) {
             output.putLong(PROGRESS, progress);
         }
@@ -378,7 +378,7 @@ public final class LibMachineProcess implements MachineProcess {
     }
 
     @Override
-    public void load(ValueInput input) {
+    public void load(SaveInput input) {
         progress = Math.max(0, input.getLongOr(PROGRESS, 0));
         active = input.getBooleanOr(ACTIVE, false);
         unspent = Math.max(0, input.getLongOr(PAID, 0));

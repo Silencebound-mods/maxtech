@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import static dev.silencebound.maxtech.lib.api.transfer.PortFaceMode.OFF;
 import static dev.silencebound.maxtech.lib.api.transfer.PortFaceMode.PULL;
 import static dev.silencebound.maxtech.lib.api.transfer.PortFaceMode.PUSH;
@@ -367,11 +368,11 @@ public final class TransferPortCoreGameTests {
         helper.assertValueEqual(port.status(ResourceKinds.ITEM), PortStatus.OFF, "status while stopped");
 
         TagValueOutput unchanged = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
-        port.save(unchanged);
+        port.save(SaveViews.output(unchanged));
         CompoundTag unchangedTag = unchanged.buildResult();
         TransferPort otherDefaults = TransferPorts.builder().items(slots, Set.of(PULL))
                 .defaults(faces(Direction.NORTH, PULL)).build();
-        otherDefaults.load(TagValueInput.create(ProblemReporter.DISCARDING, registries, unchangedTag));
+        otherDefaults.load(SaveViews.input(TagValueInput.create(ProblemReporter.DISCARDING, registries, unchangedTag)));
         helper.assertValueEqual(otherDefaults.settings(), pullOnly, "saved defaults under changed builder defaults");
 
         helper.assertValueEqual(port.cycleFace(ResourceKinds.ITEM, Direction.WEST), OFF, "pull to off");
@@ -382,13 +383,13 @@ public final class TransferPortCoreGameTests {
         helper.assertValueEqual(port.settings(), changed, "after two clicks");
 
         TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
-        port.save(out);
+        port.save(SaveViews.output(out));
         CompoundTag saved = out.buildResult();
         TransferPort loaded = TransferPorts.builder().items(slots, Set.of(PULL)).defaults(defaults)
                 .onSettingsChanged(() -> changes[0]++).build();
-        loaded.load(TagValueInput.create(ProblemReporter.DISCARDING, registries, saved));
+        loaded.load(SaveViews.input(TagValueInput.create(ProblemReporter.DISCARDING, registries, saved)));
         helper.assertValueEqual(loaded.settings(), changed, "loaded settings");
-        loaded.load(TagValueInput.create(ProblemReporter.DISCARDING, registries, new CompoundTag()));
+        loaded.load(SaveViews.input(TagValueInput.create(ProblemReporter.DISCARDING, registries, new CompoundTag())));
         helper.assertValueEqual(loaded.settings(), pullOnly, "data without settings loads the defaults");
         helper.assertValueEqual(changes[0], 2, "load ran the settings listener");
         helper.succeed();

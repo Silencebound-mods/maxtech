@@ -105,7 +105,7 @@ Worlds must survive updates within a major version (PRD §8.2), and beta worlds 
   start, inside the `RegisterEvent` for that registry (NeoForge facts in the `neoforge-1-21-1` skill), plus a GameTest
   that loads the old id.
 - **Changed saved format:** add a `MigrationStep` (version N to N+1, a pure function over the saved tag) to the format
-  in `StorageSaveFormats` (Lib: `lib.save.SaveFormat`), plus a JUnit test of the step and, for block entities, a
+  in `StorageSaveFormats` (Lib: `lib.api.save.SaveFormat`), plus a JUnit test of the step and, for block entities, a
   GameTest that loads old data. Block entities, cable parts, saved data and the cell item save `data_version`; data
   without one is version 1. Storage block entities extend `VersionedBlockEntity` and override `loadSaved`, never
   `loadAdditional`.

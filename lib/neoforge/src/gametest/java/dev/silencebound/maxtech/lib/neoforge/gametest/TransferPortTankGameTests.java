@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import static dev.silencebound.maxtech.lib.api.transfer.PortFaceMode.OFF;
 import static dev.silencebound.maxtech.lib.api.transfer.PortFaceMode.PULL;
 import static dev.silencebound.maxtech.lib.api.transfer.PortFaceMode.PUSH;
@@ -283,11 +284,12 @@ public final class TransferPortTankGameTests {
         ServerLevel level = helper.getLevel();
         port.output.set(WATER, 1000);
         TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
-        port.output.save(out);
+        port.output.save(SaveViews.output(out));
         CompoundTag saved = out.buildResult();
         CompoundTag missing = saved.copy();
         Nbt.getCompoundOrEmpty(missing, "resource").putString("id", "missing_mod:goo");
-        port.output.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), missing));
+        port.output.load(
+                SaveViews.input(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), missing)));
         helper.assertTrue(port.output.unknown(), "the tank holds unknown contents: " + missing);
         port.port.setSettings(faces(Direction.EAST, PUSH));
         helper.startSequence().thenExecuteAfter(40, () -> {
@@ -363,10 +365,11 @@ public final class TransferPortTankGameTests {
         ServerLevel level = helper.getLevel();
         port.inputA.set(WATER, 1000);
         TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
-        port.inputA.save(out);
+        port.inputA.save(SaveViews.output(out));
         CompoundTag missing = out.buildResult().copy();
         Nbt.getCompoundOrEmpty(missing, "resource").putString("id", "missing_mod:goo");
-        port.inputA.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), missing));
+        port.inputA.load(
+                SaveViews.input(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), missing)));
         helper.assertTrue(port.inputA.unknown(), "the tank holds unknown contents: " + missing);
         port.inputB.set(LAVA, 4000);
         port.port.setSettings(faces(Direction.WEST, PULL));

@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.energy.EnergyEndpoint;
@@ -184,7 +185,7 @@ public final class TestEnergy {
             super.saveAdditional(portTag, portRegistries);
             output.putLong("input", input.stored());
             output.putLong("output", this.output.stored());
-            port.save(output);
+            port.save(SaveViews.output(output));
         }
 
         @Override
@@ -193,7 +194,7 @@ public final class TestEnergy {
             super.loadAdditional(portTag, portRegistries);
             this.input.setStored(Nbt.getLongOr(input, "input", 0L));
             output.setStored(Nbt.getLongOr(input, "output", 0L));
-            port.load(input);
+            port.load(SaveViews.input(input));
         }
     }
 

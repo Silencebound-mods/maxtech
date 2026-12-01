@@ -1,12 +1,14 @@
-package dev.silencebound.maxtech.lib.save;
+package dev.silencebound.maxtech.lib.api.save;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import org.jetbrains.annotations.ApiStatus;
 
 /**
  * Turns saved data of one {@link SaveFormat} version into the next. Steps are pure: they read and change only the tag
- * they get and touch no world or registry state, so they can be tested with plain JUnit.
+ * they get and touch no world or registry state, so they can be tested with plain JUnit. Experimental since Lib 0.29.0.
  */
+@ApiStatus.Experimental
 @FunctionalInterface
 public interface MigrationStep {
     /**

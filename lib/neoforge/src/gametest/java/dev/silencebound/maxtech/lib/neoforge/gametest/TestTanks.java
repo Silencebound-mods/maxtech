@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
@@ -223,20 +224,20 @@ public final class TestTanks {
         protected void saveAdditional(CompoundTag portTag, HolderLookup.Provider portRegistries) {
             ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), portRegistries, portTag);
             super.saveAdditional(portTag, portRegistries);
-            inputA.save(output.child("input_a"));
-            inputB.save(output.child("input_b"));
-            this.output.save(output.child("output"));
-            port.save(output);
+            inputA.save(SaveViews.output(output.child("input_a")));
+            inputB.save(SaveViews.output(output.child("input_b")));
+            this.output.save(SaveViews.output(output.child("output")));
+            port.save(SaveViews.output(output));
         }
 
         @Override
         protected void loadAdditional(CompoundTag portTag, HolderLookup.Provider portRegistries) {
             ValueInput input = TagValueInput.create(PortSaving.reporter(this), portRegistries, portTag);
             super.loadAdditional(portTag, portRegistries);
-            inputA.load(input.childOrEmpty("input_a"));
-            inputB.load(input.childOrEmpty("input_b"));
-            output.load(input.childOrEmpty("output"));
-            port.load(input);
+            inputA.load(SaveViews.input(input.childOrEmpty("input_a")));
+            inputB.load(SaveViews.input(input.childOrEmpty("input_b")));
+            output.load(SaveViews.input(input.childOrEmpty("output")));
+            port.load(SaveViews.input(input));
         }
     }
 

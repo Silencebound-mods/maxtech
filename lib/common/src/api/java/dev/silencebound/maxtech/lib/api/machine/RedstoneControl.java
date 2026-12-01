@@ -1,8 +1,7 @@
 package dev.silencebound.maxtech.lib.api.machine;
 
-import dev.silencebound.maxtech.lib.shim.saving.Nbt;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
+import dev.silencebound.maxtech.lib.api.save.SaveInput;
+import dev.silencebound.maxtech.lib.api.save.SaveOutput;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
@@ -148,7 +147,7 @@ public final class RedstoneControl {
     }
 
     /** Writes the mode, the reading and the waiting pulses, leaving out defaults. */
-    public void save(ValueOutput output) {
+    public void save(SaveOutput output) {
         if (mode != RedstoneMode.ALWAYS) {
             output.putString(MODE, mode.serializedName());
         }
@@ -163,10 +162,10 @@ public final class RedstoneControl {
     /**
      * Reads what {@link #save} wrote, without saving or waking; an unknown mode loads as {@link RedstoneMode#ALWAYS}.
      */
-    public void load(ValueInput input) {
-        mode = RedstoneMode.byName(Nbt.getStringOr(input, MODE, RedstoneMode.ALWAYS.serializedName()));
-        powered = Nbt.getBooleanOr(input, POWERED, false);
-        pending = mode == RedstoneMode.PULSE ? Math.clamp(Nbt.getIntOr(input, PULSES, 0), 0, MAX_PENDING) : 0;
+    public void load(SaveInput input) {
+        mode = RedstoneMode.byName(input.getStringOr(MODE, RedstoneMode.ALWAYS.serializedName()));
+        powered = input.getBooleanOr(POWERED, false);
+        pending = mode == RedstoneMode.PULSE ? Math.clamp(input.getIntOr(PULSES, 0), 0, MAX_PENDING) : 0;
     }
 
     /**
