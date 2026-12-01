@@ -74,6 +74,7 @@ import dev.silencebound.maxtech.storage.tool.tablet.CraftingTabletContent;
 import dev.silencebound.maxtech.storage.tool.universal.UniversalContent;
 import dev.silencebound.maxtech.storage.tool.tracepen.TracePenContent;
 import dev.silencebound.maxtech.storage.tool.uplink.UplinkContent;
+import dev.silencebound.maxtech.storage.tool.wheel.WheelContent;
 import dev.silencebound.maxtech.storage.tool.usage.UsageContent;
 import dev.silencebound.maxtech.storage.tool.wrench.WrenchContent;
 import dev.silencebound.maxtech.storage.tool.zone.ZonePainterContent;
@@ -133,6 +134,7 @@ public final class ModContent {
         WorldContent.init();
         SubnetContent.init();
         UplinkContent.init();
+        WheelContent.init();
         CarriedContent.init();
         BeltContent.init();
         CanisterContent.init();

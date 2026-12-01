@@ -362,7 +362,7 @@ public final class StorageConfigNames {
         names.put("tools.layer.energyCapacity", "Battery (MU)");
         names.put("tools.layer.maxInput", "Charge per transfer (MU)");
         names.put("tools.layer.energyPerCable", "MU per cable");
-        names.put("tools.layer.maxLength", "Run length (blocks)");
+        names.put("tools.layer.energyPerDug", "MU per dug block");
         names.put("tools.wand", "Builder's wand");
         names.put("tools.wand.maxBlocks", "Blocks per use");
 

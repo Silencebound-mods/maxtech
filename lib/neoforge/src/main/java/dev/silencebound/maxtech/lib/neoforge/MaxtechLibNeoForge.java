@@ -1,6 +1,9 @@
 package dev.silencebound.maxtech.lib.neoforge;
 
 import dev.silencebound.maxtech.lib.MaxtechLib;
+import dev.silencebound.maxtech.lib.tool.layer.ConduitLayerContent;
+import dev.silencebound.maxtech.lib.tool.layer.LayerWorld;
+import net.neoforged.neoforge.common.CommonHooks;
 import dev.silencebound.maxtech.lib.api.menu.MenuTesting;
 import dev.silencebound.maxtech.lib.api.menu.Menus;
 import dev.silencebound.maxtech.lib.menu.FilterDropPayload;
@@ -33,6 +36,9 @@ public final class MaxtechLibNeoForge {
         LibMenus menus = new LibMenus(!FMLEnvironment.production);
         Menus.setBackend(menus);
         MenuTesting.setSupport(menus);
+        ConduitLayerContent.registerMenu();
+        LayerWorld.install((level, pos, state, player) -> !CommonHooks
+                .fireBlockBreak(level, player.gameMode.getGameModeForPlayer(), player, pos, state).isCanceled());
         ResourceHandlerBridge.register();
         ContentEnabledCondition.init();
         Platform.get().network().registerToClient(MaxtechLib.MOD_ID, MenuValuesPayload.TYPE, MenuValuesPayload.CODEC,

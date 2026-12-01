@@ -12,6 +12,7 @@ import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
 import dev.silencebound.maxtech.storage.port.client.PortScreen;
 import dev.silencebound.maxtech.storage.label.client.LabelTab;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalScreen;
+import dev.silencebound.maxtech.storage.tool.wheel.client.WheelScreen;
 import dev.silencebound.maxtech.storage.terminal.filter.client.ViewFilterScreen;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalSearchSync;
 import dev.silencebound.maxtech.storage.machine.MachineContent;
@@ -151,6 +152,9 @@ public final class StorageJeiPlugin implements IModPlugin {
         registration.addGhostIngredientHandler(BoardScreen.class, new GhostTargets.Board());
         registration.addGhostIngredientHandler(ViewFilterScreen.class, new GhostTargets.ViewFilter());
         registration.addGhostIngredientHandler(PortScreen.class, new GhostTargets.Port());
+        // The wheel is no container screen: JEI needs the screen's bounds to draw its list beside it.
+        registration.addGuiScreenHandler(WheelScreen.class, WheelGuiProperties::of);
+        registration.addGhostIngredientHandler(WheelScreen.class, new GhostTargets.Wheel());
     }
 
     @Override

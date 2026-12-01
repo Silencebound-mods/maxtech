@@ -35,7 +35,7 @@ A digital storage network for NeoForge in the spirit of AE2 and Refined Storage,
 
 | Mod | Mod ID | Purpose | Depends on |
 |-----|--------|---------|------------|
-| Lib | `maxtech_lib` | API, conduit and network frameworks, FE helpers, GUI, config, datagen helpers; no player-facing content apart from the facade item (ADR-0014) | none |
+| Lib | `maxtech_lib` | API, conduit and network frameworks, FE helpers, GUI, config, datagen helpers; no player-facing content apart from shared conduit tools, the facade and the cable layer (ADR-0014) | none |
 | Storage | `maxtech_storage` | Digital storage network, autocrafting, AE2/RS bridges (ADR-0010); standalone, runs on FE until it switches to Lib's energy system (§5.11) | Lib |
 
 Each mod ships as one NeoForge jar. Lib additionally publishes an `-api` jar.

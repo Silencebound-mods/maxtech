@@ -110,7 +110,7 @@ public final class GuideGameTests {
             List.of("logic_budget.md", "logic_controller.md"), List.of("logic_remote.md", "logic_controller.md"));
     /**
      * Items a player is sent to the manual for: each must open a page with the hold key. A new device or machine added
-     * without a page fails here.
+     * without a page fails here. Storage's items by path, Lib's by full id.
      */
     private static final List<String> ITEM_PAGES = List.of("storage_cable_tier_1", "storage_cable_tier_2",
             "storage_controller", "storage_drive", "storage_terminal", "storage_terminal_part", "storage_chest",
@@ -120,9 +120,9 @@ public final class GuideGameTests {
             "condition_switch_part", "energy_cell_tier_1", "energy_cell_tier_3", "controller_bandwidth_array",
             "controller_batch_amplifier", "controller_device_bus", "storage_hub_tier_1", "antenna_tier_1",
             "wireless_terminal", "controller_antenna_mount", "controller_wireless_access_mount", "network_goggles",
-            "trace_pen", "zone_painter", "pocket_uplink", "restock_belt", "cable_layer", "controller_dimension_bridge",
-            "usage_report_book", "quarantine_tag", "sensor", "sensor_part", "logic_controller", "logic_remote",
-            "storage_block_tier_1");
+            "trace_pen", "zone_painter", "pocket_uplink", "restock_belt", "maxtech_lib:conduit_layer",
+            "controller_dimension_bridge", "usage_report_book", "quarantine_tag", "sensor", "sensor_part",
+            "logic_controller", "logic_remote", "storage_block_tier_1");
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
             GameTestRegistries.TEST_FUNCTION);
 
@@ -186,8 +186,8 @@ public final class GuideGameTests {
             helper.assertValueEqual(Optional.of(parent), parent(pages.get(id)), id + " parent");
         }
         for (String item : ITEM_PAGES) {
-            helper.assertTrue(itemPages.containsKey(MaxtechStorage.id(item)),
-                    item + " should open a manual page (item_ids)");
+            ResourceLocation id = item.indexOf(':') >= 0 ? ResourceLocation.parse(item) : MaxtechStorage.id(item);
+            helper.assertTrue(itemPages.containsKey(id), item + " should open a manual page (item_ids)");
         }
         helper.succeed();
     }

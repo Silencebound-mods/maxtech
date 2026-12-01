@@ -1,11 +1,12 @@
 package dev.silencebound.maxtech.lib.registry;
 
 import dev.silencebound.maxtech.lib.facade.FacadeContent;
+import dev.silencebound.maxtech.lib.tool.layer.ConduitLayerContent;
 
 /**
  * Lib's framework registrations: the conduit block-entity type and data components, and no player-facing items or
- * worldgen except the facade ({@code FacadeContent}, the one exception ADR-0014 names). Lib's custom registries are
- * created in {@code LibRegistrySetup}.
+ * worldgen except the shared conduit tools ADR-0014 allows: the facade ({@code FacadeContent}) and the conduit layer
+ * ({@code ConduitLayerContent}). Lib's custom registries are created in {@code LibRegistrySetup}.
  */
 public final class ModContent {
     private ModContent() {
@@ -16,5 +17,6 @@ public final class ModContent {
         ModBlockEntities.init();
         ModDataComponents.init();
         FacadeContent.init();
+        ConduitLayerContent.init();
     }
 }

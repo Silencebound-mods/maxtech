@@ -4,6 +4,10 @@ import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.facade.FacadeContent;
 import dev.silencebound.maxtech.lib.facade.FacadeRecipe;
 import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
+import dev.silencebound.maxtech.lib.tool.layer.ConduitLayerContent;
+import net.minecraft.data.recipes.RecipeCategory;
+import net.minecraft.data.recipes.ShapedRecipeBuilder;
+import net.minecraft.world.item.Items;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.PackOutput;
@@ -19,10 +23,10 @@ import net.neoforged.neoforge.common.conditions.NotCondition;
 import net.neoforged.neoforge.common.conditions.TagEmptyCondition;
 
 /**
- * The facade recipes: any block a facade may mimic plus one iron plate gives four facades. A game where no mod tags an
- * iron plate (Storage alone) binds with an iron ingot instead: the two recipes carry opposite
- * {@code neoforge:tag_empty} conditions on {@code c:plates/iron}, which recipe loading tests against the tags being
- * loaded, so exactly one of them loads.
+ * The cable layer's recipe, and the facade recipes: any block a facade may mimic plus one iron plate gives four
+ * facades. A game where no mod tags an iron plate (Storage alone) binds with an iron ingot instead: the two recipes
+ * carry opposite {@code neoforge:tag_empty} conditions on {@code c:plates/iron}, which recipe loading tests against the
+ * tags being loaded, so exactly one of them loads.
  */
 final class LibRecipeProvider extends RecipeProvider {
     private static final TagKey<Item> IRON_PLATES = ItemTags
@@ -38,6 +42,12 @@ final class LibRecipeProvider extends RecipeProvider {
         TagEmptyCondition noPlates = new TagEmptyCondition(IRON_PLATES.location());
         facade(output.withConditions(new NotCondition(noPlates)), IRON_PLATES, "facade");
         facade(output.withConditions(noPlates), Tags.Items.INGOTS_IRON, "facade_from_ingot");
+        // A piston pushes the cable out of a reel of string, driven by redstone; vanilla items only, so every pack
+        // with any conduit mod can make it.
+        ShapedRecipeBuilder.shaped(RecipeCategory.TOOLS, ConduitLayerContent.CONDUIT_LAYER.get()).pattern("IPI")
+                .pattern("SRS").pattern(" I ").define('I', Tags.Items.INGOTS_IRON).define('P', Items.PISTON)
+                .define('S', Tags.Items.STRINGS).define('R', Tags.Items.DUSTS_REDSTONE)
+                .unlockedBy("has_piston", has(Items.PISTON)).save(output, MaxtechLib.id("conduit_layer"));
     }
 
     private static void facade(RecipeOutput out, TagKey<Item> binder, String path) {

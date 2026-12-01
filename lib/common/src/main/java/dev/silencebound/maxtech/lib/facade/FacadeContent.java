@@ -15,8 +15,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * The facade item and its recipe serializer. Lib's one player-facing item (ADR-0014): every mod with conduits needs
- * facades, and Storage runs on Lib alone. The recipes are Lib's datagen ({@code LibRecipeProvider}); Lib has no
+ * The facade item and its recipe serializer. One of Lib's shared conduit tools (ADR-0014): every mod with conduits
+ * needs facades, and Storage runs on Lib alone. The recipes are Lib's datagen ({@code LibRecipeProvider}); Lib has no
  * creative tab, so Storage's tab lists {@link #tabStacks()}.
  */
 public final class FacadeContent {

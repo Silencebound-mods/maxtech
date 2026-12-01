@@ -186,7 +186,7 @@
   "tools.layer.energyCapacity": 100000,
   "tools.layer.maxInput": 2000,
   "tools.layer.energyPerCable": 50,
-  "tools.layer.maxLength": 64,
+  "tools.layer.energyPerDug": 100,
   "devices.dimensionBridge.drainPerTick": 16,
   "devices.dimensionBridge.surchargePerOperation": 200,
   "bulkDrive.maxCount": 2147483647,
