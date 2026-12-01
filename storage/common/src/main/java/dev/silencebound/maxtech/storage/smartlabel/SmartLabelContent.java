@@ -91,6 +91,7 @@ public final class SmartLabelContent {
         ModContent.CONTENT.translation(reasonKey(StuckReason.LOCKED_NO_SIGNAL), "Locked, no signal");
         ModContent.CONTENT.translation(reasonKey(StuckReason.LOCKED_PULSE), "Waits for pulse");
         ModContent.CONTENT.translation(reasonKey(StuckReason.LOCKED_RESULT), "Waits for result");
+        ModContent.CONTENT.translation(reasonKey(StuckReason.SHORT_BATCH), "Batch went short");
     }
 
     private SmartLabelContent() {
@@ -117,6 +118,7 @@ public final class SmartLabelContent {
             case LOCKED_NO_SIGNAL -> 6;
             case LOCKED_PULSE -> 7;
             case LOCKED_RESULT -> 8;
+            case SHORT_BATCH -> 9;
         };
     }
 

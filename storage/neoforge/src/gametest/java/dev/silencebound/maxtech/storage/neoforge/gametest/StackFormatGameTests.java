@@ -64,11 +64,13 @@ public final class StackFormatGameTests {
 
     static {
         StorageTestEnvironment.init();
+        KindTestContent.init();
         register("kindkey_stack_format_saves", StackFormatGameTests::saves);
         register("kindkey_stack_format_stream", StackFormatGameTests::stream);
         register("kindkey_stack_format_stock_rules", StackFormatGameTests::stockRules);
         register("kindkey_stack_format_provider_outputs", StackFormatGameTests::providerOutputs);
         register("kindkey_stack_format_client_payloads", StackFormatGameTests::clientPayloads);
+        register("kindkey_stack_or_kind_same_bytes", StackFormatGameTests::stackOrKind);
     }
 
     private StackFormatGameTests() {
@@ -217,6 +219,46 @@ public final class StackFormatGameTests {
         helper.assertTrue(old.equals(now), "the same bytes for a provider row");
         helper.assertValueEqual(CrafterManager.Providers.CODEC.decode(old).providers(), List.of(provider),
                 "old bytes of a provider row read back");
+        helper.succeed();
+    }
+
+    /**
+     * The formats that carry any stored key keep items and fluids byte for byte:
+     * {@link StorageKeys#STACK_OR_KIND_FORMAT} saves them as {@code StackKey.CODEC} did and reads those saves back, and
+     * both {@link StorageKeys#STACK_OR_KIND_TO_CLIENT} and {@link StorageKeys#STACK_OR_KIND_TO_SERVER} write
+     * {@code StackKey.STREAM_CODEC}'s bytes (leading byte 0 for an item, 1 for a fluid) and read them back. A key of
+     * another kind leads with byte 2 and saves as {@code KindKey.CODEC} does.
+     */
+    private static void stackOrKind(GameTestHelper helper) {
+        RegistryOps<Tag> ops = RegistryOps.create(NbtOps.INSTANCE, helper.getLevel().registryAccess());
+        List<StreamCodec<RegistryFriendlyByteBuf, KindKey<?>>> streams = List.of(StorageKeys.STACK_OR_KIND_TO_CLIENT,
+                StorageKeys.STACK_OR_KIND_TO_SERVER);
+        for (StackKey key : List.<StackKey>of(NAMED, WATER)) {
+            KindKey<?> kindKey = StorageKeys.wrap(key);
+            helper.assertValueEqual(StorageKeys.STACK_OR_KIND_FORMAT.encodeStart(ops, kindKey).getOrThrow(),
+                    stackTag(ops, key), "the save of " + key);
+            helper.assertValueEqual(StorageKeys.STACK_OR_KIND_FORMAT.parse(ops, stackTag(ops, key)).getOrThrow(),
+                    kindKey, "an old save of " + key + " reads back");
+            for (StreamCodec<RegistryFriendlyByteBuf, KindKey<?>> stream : streams) {
+                RegistryFriendlyByteBuf old = buffer(helper);
+                StackKey.STREAM_CODEC.encode(old, key);
+                RegistryFriendlyByteBuf now = buffer(helper);
+                stream.encode(now, kindKey);
+                helper.assertTrue(old.equals(now), "the same bytes for " + key);
+                helper.assertValueEqual((int) now.getByte(0), key instanceof FluidKey ? 1 : 0, "the leading byte");
+                helper.assertValueEqual(stream.decode(old), kindKey, "old bytes of " + key + " read back");
+                helper.assertValueEqual(old.readableBytes(), 0, "every byte read");
+            }
+        }
+        KindKey<Integer> other = new KindKey<>(KindTestContent.SIMULATING, 7);
+        helper.assertValueEqual(StorageKeys.STACK_OR_KIND_FORMAT.encodeStart(ops, other).getOrThrow(),
+                KindKey.CODEC.encodeStart(ops, other).getOrThrow(), "another kind saves as a kind key");
+        for (StreamCodec<RegistryFriendlyByteBuf, KindKey<?>> stream : streams) {
+            RegistryFriendlyByteBuf buffer = buffer(helper);
+            stream.encode(buffer, other);
+            helper.assertValueEqual((int) buffer.getByte(0), 2, "another kind leads with byte 2");
+            helper.assertValueEqual(stream.decode(buffer), other, "another kind reads back");
+        }
         helper.succeed();
     }
 

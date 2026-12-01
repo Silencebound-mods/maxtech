@@ -1,9 +1,8 @@
-package dev.silencebound.maxtech.storage.port;
+package dev.silencebound.maxtech.storage.network;
 
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.platform.KindStorage;
-import dev.silencebound.maxtech.storage.network.StorageTransfer;
 // PLATFORM-LEAK: every port move is a NeoForge transfer transaction against the real handlers (PRD 7.2).
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 // PLATFORM-LEAK: see above.
@@ -11,9 +10,9 @@ import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext
 import org.slf4j.Logger;
 
 /**
- * {@link PortTransfers}' single-key moves for a kind other than items and fluids, between the faced block's
- * {@link KindStorage} (from the kind's bridge, {@link PortKinds}) and the network, each one operation in its own root
- * transaction (ADR-0017, ADR-0018):
+ * Single-key moves for a kind other than items and fluids between a block's {@link KindStorage} (from the kind's
+ * bridge) and the network, each one operation in its own root transaction (ADR-0017, ADR-0018); the ports' moves and
+ * the pattern providers' output pulls:
  * <ul>
  * <li>A transactional handler moves as items do: simulated, the network moves, then the handler moves exactly that, and
  * a broken promise rolls everything back.</li>
@@ -24,17 +23,18 @@ import org.slf4j.Logger;
  * </ul>
  * Never more than {@code amount}; the network caps it at one batch. Server thread, outside any transaction.
  */
-final class PortKindMoves {
+public final class KindMoves {
     private static final Logger LOGGER = LogUtils.getLogger();
 
-    private PortKindMoves() {
+    private KindMoves() {
     }
 
     /**
      * One import operation: up to {@code amount} of {@code resource} from {@code source} into the network as
      * {@code key}; returns what moved, 0 when nothing could or the network refused.
      */
-    static <K> long pull(KindStorage<K> source, KindKey<?> key, K resource, long amount, StorageTransfer transfer) {
+    public static <K> long pull(KindStorage<K> source, KindKey<?> key, K resource, long amount,
+            StorageTransfer transfer) {
         if (amount <= 0) {
             return 0;
         }
@@ -56,7 +56,8 @@ final class PortKindMoves {
      * One export operation: up to {@code amount} of {@code key} out of the network into {@code target} as
      * {@code resource}; returns what moved, 0 when the target has no room, the network holds none or refused.
      */
-    static <K> long push(KindStorage<K> target, KindKey<?> key, K resource, long amount, StorageTransfer transfer) {
+    public static <K> long push(KindStorage<K> target, KindKey<?> key, K resource, long amount,
+            StorageTransfer transfer) {
         if (amount <= 0) {
             return 0;
         }
@@ -156,8 +157,8 @@ final class PortKindMoves {
         if (again < done) {
             long back = Math.clamp(source.insert(resource, done - again, root), 0, done - again);
             if (back < done - again) {
-                LOGGER.error("Port: a handler without transactions gave {} of {}, the network took {} and the handler"
-                        + " took back {}; {} lost", done, key, again, back, done - again - back);
+                LOGGER.error("Kind move: a handler without transactions gave {} of {}, the network took {} and the"
+                        + " handler took back {}; {} lost", done, key, again, back, done - again - back);
             }
         }
         return again;
@@ -173,8 +174,8 @@ final class PortKindMoves {
         if (again < done) {
             long back = Math.clamp(target.extract(resource, done - again, root), 0, done - again);
             if (back < done - again) {
-                LOGGER.error("Port: a handler without transactions took {} of {}, the network gave {} and the handler"
-                        + " gave back {}; {} made", done, key, again, back, done - again - back);
+                LOGGER.error("Kind move: a handler without transactions took {} of {}, the network gave {} and the"
+                        + " handler gave back {}; {} made", done, key, again, back, done - again - back);
             }
         }
         return again;

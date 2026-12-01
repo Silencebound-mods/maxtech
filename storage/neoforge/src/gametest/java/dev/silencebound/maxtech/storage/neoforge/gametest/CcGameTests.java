@@ -3,12 +3,12 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dan200.computercraft.api.peripheral.IPeripheral;
 import dan200.computercraft.api.peripheral.PeripheralCapability;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.storage.network.StorageKeys;
-import java.util.Set;
-import net.minecraft.world.level.material.Fluids;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
@@ -22,29 +22,29 @@ import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.neoforge.compat.computercraft.CcStorage;
 import dev.silencebound.maxtech.storage.neoforge.compat.computercraft.ControllerPeripheral;
+import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.ChemicalCellContent;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
-import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.ChemicalCellContent;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
-import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -72,6 +72,8 @@ public final class CcGameTests {
             register("cc_request_craft", CcGameTests::requestCraft);
             register("cc_peripheral_capability", helper -> WithCc.capability(helper));
             register("cc_kindkey_same_shape", CcGameTests::sameShape);
+            KindTestContent.init();
+            register("cc_other_kinds", CcGameTests::otherKinds);
             if (ModList.get().isLoaded(ChemicalCellContent.MEKANISM)) {
                 register("mekanism_cc_chemicals", CcGameTests::chemicals);
             }
@@ -182,6 +184,41 @@ public final class CcGameTests {
     }
 
     /**
+     * A stored kind with no registry behind it (the GameTest kind) is listed with its kind id as {@code kind} and, with
+     * no id of its own, as {@code name}; a kind filter by that id lists only it. It has no names to count by, no tags,
+     * and a kind id no mod registers is refused.
+     */
+    private static void otherKinds(GameTestHelper helper) {
+        ControllerBlockEntity controller = setUp(helper);
+        KindKey<Integer> key = new KindKey<>(KindTestContent.SIMULATING, 7);
+        String kind = KindTestContent.SIMULATING.id().toString();
+        helper.startSequence().thenWaitUntil(() -> network(controller)).thenExecute(() -> {
+            NetworkState network = network(controller);
+            NetworkGameTests.insert(network, key, 300);
+            NetworkGameTests.insert(network, PLANKS, 16);
+            try {
+                helper.assertValueEqual(items(CcStorage.list(controller, 0, 0, null)).size(), 2, "both listed");
+                List<?> only = items(CcStorage.list(controller, 0, 0, kind));
+                helper.assertValueEqual(only.size(), 1, "only the test kind by its id");
+                Map<?, ?> row = (Map<?, ?>) only.getFirst();
+                helper.assertValueEqual(row.get("kind"), kind, "its kind");
+                helper.assertValueEqual(row.get("name"), kind, "named by its kind id");
+                helper.assertValueEqual(row.get("count"), 300L, "its amount");
+                helper.assertValueEqual(items(CcStorage.list(controller, 0, 0, "item")).size(), 1, "items only");
+                helper.assertValueEqual(CcStorage.countByTag(controller, "#minecraft:planks", kind), 0L,
+                        "a kind filter leaves out the planks");
+                helper.assertTrue(
+                        refusal(() -> CcStorage.count(controller, "maxtech_storage:seven", kind)).startsWith("unknown"),
+                        "no id to count by");
+                helper.assertTrue(refusal(() -> CcStorage.list(controller, 0, 0, "maxtech_missing:essence"))
+                        .contains("kind must be"), "a kind no mod registers");
+            } catch (CcStorage.CcError e) {
+                throw new GameTestAssertException(String.valueOf(e.getMessage()));
+            }
+        }).thenSucceed();
+    }
+
+    /**
      * With Mekanism, chemicals are one more kind for scripts: listed with the chemical kind's id as {@code kind} and
      * their own id as {@code name}, filtered by that kind id, counted by id (with the kind, or alone when no item or
      * fluid has the id), craftable and requested through a pattern that makes one; energy is no kind a script may name.
@@ -225,6 +262,10 @@ public final class CcGameTests {
                 helper.assertValueEqual(CcStorage.count(controller, "mekanism:hydrogen", kind), 500L, "by kind");
                 helper.assertValueEqual(CcStorage.count(controller, "mekanism:carbon", null), 50L, "by id alone");
                 helper.assertValueEqual(CcStorage.count(controller, "mekanism:chlorine", kind), 300L, "by kind");
+                helper.assertValueEqual(CcStorage.countByTag(controller, "#mekanism:gaseous", kind), 500L,
+                        "hydrogen by a chemical tag");
+                helper.assertValueEqual(CcStorage.countByTag(controller, "#mekanism:gaseous", null), 500L,
+                        "the same without a kind");
                 helper.assertTrue(CcStorage.isCraftable(controller, "mekanism:hydrogen_chloride", kind),
                         "hydrogen chloride craftable");
                 helper.assertValueEqual(items(CcStorage.listCraftable(controller, 0, 0, kind)).size(), 1,

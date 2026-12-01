@@ -7,6 +7,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- Provider pulls of non-item kinds now count in the network's transferred statistics, as port moves do.
 - Right-clicking a crafting CPU core opens a progress view of its job: the crafting tree or a compact step list, each step with done/total, crafts in flight and what it waits for (a provider's reason, a missing input, power), the time so far and an approximate time left, and Cancel with the crafting terminal's rule. An idle CPU shows its size. Jobs now save when a CPU took them; jobs saved before show the elapsed time as unknown.
 - Pickup magnet on the pocket uplink: with it on, items you pick up go to the linked network first (what it cannot take, because it is full, out of range or offline, goes to your inventory as usual). Using the uplink now opens a screen with the overflow and magnet switches and an allow or deny list of up to 9 items that both follow (an empty list still takes every item; old filters carry over as allow lists); the right-click gestures are retired. A key, unbound by default and under "MaxTech Storage gadgets", toggles the magnet while the uplink is in the inventory or a Curios slot.
 - The CC: Tweaked peripheral lists, counts, checks and requests crafts of every stored kind: `kind` takes `item`, `fluid` or another kind's id (`maxtech_lib:mekanism_chemical`), rows name chemicals by their own id, and a name only a chemical has needs no kind. Display templates and layout scripts take a chemical's id wherever they take an item's: `{icon mekanism:hydrogen}`, the script's `icon` widget and `grid`/`table` entries draw it with its icon and name, and `{count mekanism:hydrogen}` now parses. Logic's craft nodes ask for and follow crafts of chemicals.
@@ -132,6 +133,9 @@ Api changes are marked **Api**.
   same in words.
 
 ### Fixed
+- A pattern provider waiting for a chemical from a machine that only executes no longer shows "output blocked" while the
+  output is not there yet. A batch a machine took only part of now shows its own stuck reason instead of waiting
+  silently.
 - A cancelled crafting job no longer voids fluids storage has no room for: the CPU keeps them and stays busy until
   storage has room; breaking the core puts them in the controller's recovery bin.
 - Cable part items (terminals, ports, display panel, interfaces, links and the rest) are centred in their icons, with
