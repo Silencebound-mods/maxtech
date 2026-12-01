@@ -436,8 +436,8 @@ public final class ShowcaseGameTests {
     private static void stepsHappenWithoutAPlayer(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer player = NetworkGameTests.player(level, "showcase_steps");
-        Showcase.Build all = Showcase.build(level, helper.absolutePos(new BlockPos(1, 1, 1)),
-                List.of(ShowcaseStation.values()), player);
+        Showcase.Build all = Showcase.build(level, helper.absolutePos(new BlockPos(1, 1, 1)), ShowcaseStation.main(),
+                player);
         helper.assertTrue(all.warnings().isEmpty(), "builder warnings: " + all.warnings());
         Map<ShowcaseStation, BlockPos> pads = new EnumMap<>(all.pads());
         for (Map<ShowcaseStation, Set<Integer>> listed : List.of(PLAYER_STEPS, DRIVEN_STEPS)) {
@@ -582,12 +582,12 @@ public final class ShowcaseGameTests {
         ServerLevel level = helper.getLevel();
         ServerPlayer player = NetworkGameTests.player(level, "showcase");
         // Rows of Showcase.ROW pads, as the command builds them.
-        Showcase.Build all = Showcase.build(level, helper.absolutePos(new BlockPos(1, 1, 1)),
-                List.of(ShowcaseStation.values()), player);
+        Showcase.Build all = Showcase.build(level, helper.absolutePos(new BlockPos(1, 1, 1)), ShowcaseStation.main(),
+                player);
         helper.assertTrue(all.warnings().isEmpty(), "builder warnings: " + all.warnings());
         Map<ShowcaseStation, BlockPos> pads = all.pads();
         Map<ShowcaseStation, BlockPos> hubs = all.hubs();
-        helper.assertValueEqual(hubs.size(), ShowcaseStation.values().length, "stations built");
+        helper.assertValueEqual(hubs.size(), ShowcaseStation.main().size(), "stations built");
         ResearchTeam team = Research.team(player, false);
         for (ResearchTree.Entry entry : Research.tree(level.getServer()).entries()) {
             helper.assertTrue(Research.isComplete(team, entry), "research not done: " + entry.id());
@@ -609,7 +609,7 @@ public final class ShowcaseGameTests {
                     "core stock missing");
         }).thenExecute(() -> {
             BlockPos controller = Objects.requireNonNull(hubs.get(ShowcaseStation.CORE));
-            helper.assertValueEqual(ShowcaseBoards.count(level, all.bounds()), ShowcaseStation.values().length,
+            helper.assertValueEqual(ShowcaseBoards.count(level, all.bounds()), ShowcaseStation.main().size(),
                     "step walls watched");
             // By bounds, not every build in the level: repeated runs build side by side in one level.
             Showcase.clear(level, all.bounds());
@@ -649,7 +649,7 @@ public final class ShowcaseGameTests {
         helper.assertTrue(labels >= 1, station + " has no label");
     }
 
-    private static void check(GameTestHelper helper, ShowcaseStation station, BlockPos pad, BlockPos hub) {
+    static void check(GameTestHelper helper, ShowcaseStation station, BlockPos pad, BlockPos hub) {
         for (int x = ShowcaseBoards.WALL_X; x < ShowcaseBoards.WALL_X + ShowcaseBoards.WALL_WIDTH; x++) {
             for (int y = 0; y < ShowcaseBoards.WALL_HEIGHT; y++) {
                 expect(helper, pad.offset(x, y, 0), DisplayContent.PANEL.get(), station);
@@ -760,7 +760,7 @@ public final class ShowcaseGameTests {
         return client.settings();
     }
 
-    private static void expect(GameTestHelper helper, BlockPos pos, Block block, ShowcaseStation station) {
+    static void expect(GameTestHelper helper, BlockPos pos, Block block, ShowcaseStation station) {
         helper.assertTrue(helper.getLevel().getBlockState(pos).is(block),
                 station + ": no " + block.getName().getString() + " at " + pos.toShortString());
     }
@@ -773,7 +773,7 @@ public final class ShowcaseGameTests {
         return type.cast(entity);
     }
 
-    private static NetworkState network(GameTestHelper helper, BlockPos pos) {
+    static NetworkState network(GameTestHelper helper, BlockPos pos) {
         NetworkState network = StorageNetworks.network(helper.getLevel(), StorageNetworks.ID, pos);
         if (network == null) {
             throw new GameTestAssertException(("no network at " + pos));

@@ -142,7 +142,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     /** The kinds tab's icons are 10 x 10, centred in the side button. */
     private static final int VIEW_ICON = 10;
     /** The kinds panel right of the side strip: width, title and row heights. */
-    private static final int KINDS_WIDTH = 104;
+    static final int KINDS_WIDTH = 104;
     private static final int KINDS_ROW = 12;
     private static final int KINDS_TOP = 30;
     /** Whether the kinds panel is open; kept between openings like the craftable filter. */
@@ -1108,7 +1108,20 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     }
 
     private int kindsX() {
-        return leftPos + imageWidth + 2 + SIDE_BUTTON + 2;
+        return kindsX(leftPos, imageWidth, width);
+    }
+
+    /**
+     * Where the kinds panel goes: right of the side strip when the window has room, else left of the terminal, else
+     * over the terminal's right edge, so it never leaves the screen.
+     */
+    static int kindsX(int left, int terminalWidth, int screenWidth) {
+        int right = left + terminalWidth + 2 + SIDE_BUTTON + 2;
+        if (right + KINDS_WIDTH <= screenWidth) {
+            return right;
+        }
+        int beside = left - 2 - KINDS_WIDTH;
+        return beside >= 0 ? beside : left + terminalWidth - KINDS_WIDTH;
     }
 
     private static int kindsHeight() {

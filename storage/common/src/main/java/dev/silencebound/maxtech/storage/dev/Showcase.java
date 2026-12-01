@@ -376,9 +376,11 @@ public final class Showcase {
         out.put(BRIDGE_MISSING, "is not loaded.");
         out.put(BRIDGE_RUN_WITH, "Run the game with");
         out.putAll(ShowcaseExtras.translations());
+        out.putAll(ShowcaseMekanism.translations());
         out.put(Messages.BUILT, "Built %s showcase station(s) from %s; all research done for your team.");
         out.put(Messages.STATION, "%s: %s");
         out.put(Messages.LIST, "Showcase stations (click one to build it here):");
+        out.put(Messages.GROUP, "Station group %s: /maxtech_storage showcase %s builds all of it.");
         out.put(Messages.CLEARED, "Removed %s showcase build(s).");
         out.put(Messages.NOTHING, "No showcase build to remove in this dimension.");
         out.put(Messages.WARNING, "Showcase: %s");
@@ -410,6 +412,7 @@ public final class Showcase {
         public static final String BUILT = key("built");
         public static final String STATION = key("station");
         public static final String LIST = key("list");
+        public static final String GROUP = key("group");
         public static final String CLEARED = key("cleared");
         public static final String NOTHING = key("nothing");
         public static final String WARNING = key("warning");
@@ -502,6 +505,9 @@ public final class Showcase {
                 case PROGRESS -> ShowcaseExtras.progress(pad);
                 case CREATE -> ShowcaseExtras.create(pad);
                 case BUILDERS -> ShowcaseExtras.builders(pad);
+                case MEKANISM_CELLS, MEKANISM_SEPARATOR, MEKANISM_BUS, MEKANISM_TERMINAL, MEKANISM_CRAFTING,
+                        MEKANISM_DISPLAY, MEKANISM_RADIOACTIVE, MEKANISM_ORE, MEKANISM_FUEL, MEKANISM_UNIVERSAL ->
+                    ShowcaseMekanism.build(station, pad);
             };
             pads.put(station, pad.origin);
             hubs.put(station, hub);
