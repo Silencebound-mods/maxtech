@@ -87,8 +87,9 @@ public final class TerminalContent {
             "network_log", RAIL_LABEL_LOG, "network_history", RAIL_LABEL_HISTORY, "export", RAIL_LABEL_EXPORT);
     public static final String SIZE_KEY = key("size");
     public static final String SIZE_SMALL_KEY = key("size.small");
+    public static final String SIZE_MEDIUM_KEY = key("size.medium");
     public static final String SIZE_TALL_KEY = key("size.tall");
-    public static final String SIZE_FILL_KEY = key("size.fill");
+    public static final String SIZE_FIT_KEY = key("size.fit");
     public static final String SORT_KEY = key("sort");
     public static final String SORT_COUNT_KEY = key("sort.count");
     public static final String SORT_NAME_KEY = key("sort.name");
@@ -202,8 +203,9 @@ public final class TerminalContent {
         ModContent.CONTENT.translation(KINDS_NONE_KEY, "None");
         ModContent.CONTENT.translation(SIZE_KEY, "Size: %s. Click for the next size, right-click for the one before.");
         ModContent.CONTENT.translation(SIZE_SMALL_KEY, "Small");
+        ModContent.CONTENT.translation(SIZE_MEDIUM_KEY, "Medium");
         ModContent.CONTENT.translation(SIZE_TALL_KEY, "Tall");
-        ModContent.CONTENT.translation(SIZE_FILL_KEY, "Fill the window");
+        ModContent.CONTENT.translation(SIZE_FIT_KEY, "Fit the window");
         ModContent.CONTENT.translation(SORT_KEY, "Sort: %s");
         ModContent.CONTENT.translation(SORT_COUNT_KEY, "Count");
         ModContent.CONTENT.translation(SORT_NAME_KEY, "Name");

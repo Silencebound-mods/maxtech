@@ -82,10 +82,10 @@ class TerminalPrefsTest {
         prefs.setChoice(TerminalKind.CRAFTING, KindChoice.of(TerminalView.ITEMS));
         assertFalse(prefs.isDirty(), "an equal choice again changes nothing");
         prefs.load(List.of(), List.of(), Map.of(TerminalKind.PATTERN, KindChoice.NONE),
-                Map.of(TerminalKind.PATTERN, TerminalSize.FILL));
+                Map.of(TerminalKind.PATTERN, TerminalSize.FIT));
         assertEquals(KindChoice.NONE, prefs.choice(TerminalKind.PATTERN));
         assertEquals(KindChoice.ALL, prefs.choice(TerminalKind.CRAFTING), "a kind not loaded lists everything");
-        assertEquals(TerminalSize.FILL, prefs.size(TerminalKind.PATTERN));
+        assertEquals(TerminalSize.FIT, prefs.size(TerminalKind.PATTERN));
         assertEquals(TerminalSize.SMALL, prefs.size(TerminalKind.TERMINAL), "a kind not loaded is small");
     }
 
@@ -108,10 +108,11 @@ class TerminalPrefsTest {
 
     @Test
     void sizeButtonCyclesBothWays() {
-        assertEquals(TerminalSize.TALL, TerminalSize.SMALL.step(true));
-        assertEquals(TerminalSize.FILL, TerminalSize.TALL.step(true));
-        assertEquals(TerminalSize.SMALL, TerminalSize.FILL.step(true));
-        assertEquals(TerminalSize.FILL, TerminalSize.SMALL.step(false));
+        assertEquals(TerminalSize.MEDIUM, TerminalSize.SMALL.step(true));
+        assertEquals(TerminalSize.TALL, TerminalSize.MEDIUM.step(true));
+        assertEquals(TerminalSize.FIT, TerminalSize.TALL.step(true));
+        assertEquals(TerminalSize.SMALL, TerminalSize.FIT.step(true));
+        assertEquals(TerminalSize.FIT, TerminalSize.SMALL.step(false));
         for (TerminalSize size : TerminalSize.values()) {
             assertEquals(size, TerminalSize.bySerialName(size.serialName()));
         }

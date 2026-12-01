@@ -56,17 +56,43 @@ class TerminalLayoutTest {
                     TerminalLayout layout = TerminalLayout.of(size, window, panel);
                     assertTrue(layout.height() <= window, size + " in a window " + window + " high");
                 }
-                TerminalLayout fill = TerminalLayout.of(TerminalSize.FILL, window, panel);
-                assertTrue(fill.height() + TerminalLayout.CELL > window, "fill leaves no room for a row: " + window);
+                TerminalLayout fill = TerminalLayout.of(TerminalSize.FIT, window, panel);
+                assertTrue(fill.height() + TerminalLayout.CELL > window, "fit leaves no room for a row: " + window);
                 assertEquals(TerminalLayout.BASE_HEIGHT, TerminalLayout.of(TerminalSize.SMALL, window, panel).height());
             }
         }
-        assertEquals(0, TerminalLayout.extraRows(TerminalSize.TALL, 240, false), "no room for tall rows");
-        assertEquals(2, TerminalLayout.extraRows(TerminalSize.TALL, 280, false), "room for two of the three");
-        assertEquals(3, TerminalLayout.extraRows(TerminalSize.TALL, 294, false));
-        assertEquals(3, TerminalLayout.extraRows(TerminalSize.TALL, 1000, true), "tall stays three rows");
-        assertEquals(8, TerminalLayout.extraRows(TerminalSize.FILL, 400, false));
-        assertEquals(42, TerminalLayout.extraRows(TerminalSize.FILL, 1000, true));
+        assertEquals(0, TerminalLayout.extraRows(TerminalSize.MEDIUM, 240, false), "no room for medium rows");
+        assertEquals(2, TerminalLayout.extraRows(TerminalSize.MEDIUM, 280, false), "room for two of the three");
+        assertEquals(3, TerminalLayout.extraRows(TerminalSize.MEDIUM, 294, false));
+        assertEquals(3, TerminalLayout.extraRows(TerminalSize.MEDIUM, 1000, true), "medium stays three rows");
+        assertEquals(6, TerminalLayout.extraRows(TerminalSize.TALL, 1000, true), "tall stays six rows");
+        assertEquals(8, TerminalLayout.extraRows(TerminalSize.FIT, 400, false));
+        assertEquals(42, TerminalLayout.extraRows(TerminalSize.FIT, 1000, true));
+    }
+
+    /** Item rows per preset in a tall window: the same step each time; the crafting and pattern panels take four. */
+    @Test
+    void presetsStepByTheSameRows() {
+        int[] plain = {6, 9, 12};
+        int[] withPanel = {2, 5, 8};
+        TerminalSize[] presets = {TerminalSize.SMALL, TerminalSize.MEDIUM, TerminalSize.TALL};
+        for (int i = 0; i < presets.length; i++) {
+            assertEquals(plain[i], TerminalLayout.of(presets[i], 1000, false).itemRows(), "plain " + presets[i]);
+            assertEquals(withPanel[i], TerminalLayout.of(presets[i], 1000, true).itemRows(), "panel " + presets[i]);
+        }
+    }
+
+    /** Fit gains one row for every 18 pixels of window height and never overflows. */
+    @Test
+    void fitGrowsOneRowAtATime() {
+        int previous = TerminalLayout.of(TerminalSize.FIT, 240, false).itemRows();
+        for (int window = 241; window <= 900; window++) {
+            int rows = TerminalLayout.of(TerminalSize.FIT, window, false).itemRows();
+            assertTrue(rows == previous || rows == previous + 1, "one row at a time at " + window);
+            previous = rows;
+        }
+        assertEquals(6, TerminalLayout.of(TerminalSize.FIT, 240, false).itemRows());
+        assertEquals(7, TerminalLayout.of(TerminalSize.FIT, 258, false).itemRows());
     }
 
     /** In a window lower than the base layout every size gives up rows, down to one row of items. */
@@ -75,7 +101,7 @@ class TerminalLayoutTest {
         TerminalLayout small = TerminalLayout.of(TerminalSize.SMALL, 200, false);
         assertTrue(small.height() <= 200);
         assertEquals(3, small.itemRows());
-        TerminalLayout crafting = TerminalLayout.of(TerminalSize.FILL, 225, true);
+        TerminalLayout crafting = TerminalLayout.of(TerminalSize.FIT, 225, true);
         assertTrue(crafting.height() <= 225);
         assertEquals(1, crafting.itemRows(), "the crafting panel keeps its rows; the item grid gives them up");
         for (boolean panel : new boolean[]{false, true}) {

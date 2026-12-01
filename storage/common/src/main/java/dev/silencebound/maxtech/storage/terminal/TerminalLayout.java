@@ -62,8 +62,10 @@ public record TerminalLayout(int extraRows, boolean panel) {
     /** The advanced panel's column, right of the outputs. */
     public static final int EDIT_X = PATTERN_OUTPUT_X + CELL + 3;
 
-    /** Rows {@link TerminalSize#TALL} adds to the base layout, when the window has room for them. */
-    public static final int TALL_EXTRA_ROWS = 3;
+    /** Rows {@link TerminalSize#MEDIUM} adds to the base layout, when the window has room for them. */
+    public static final int MEDIUM_EXTRA_ROWS = 3;
+    /** Rows {@link TerminalSize#TALL} adds: the same step again. */
+    public static final int TALL_EXTRA_ROWS = 2 * MEDIUM_EXTRA_ROWS;
     /** Fewest item grid rows any size keeps, even in a window lower than the base layout. */
     public static final int MIN_ITEM_ROWS = 1;
     /** View filter slots a terminal block or part has (B09 item 24). */
@@ -85,16 +87,17 @@ public record TerminalLayout(int extraRows, boolean panel) {
 
     /**
      * The rows {@code size} adds to the base layout in a window {@code windowHeight} high, so the panel is never taller
-     * than the window: small none, tall {@link #TALL_EXTRA_ROWS}, fill every row that fits; fewer when the window has
-     * no room for them, and fewer than none when even the base layout is too tall, down to {@link #MIN_ITEM_ROWS} rows
-     * of items (only then can the panel be taller than the window).
+     * than the window: small none, medium {@link #MEDIUM_EXTRA_ROWS}, tall {@link #TALL_EXTRA_ROWS}, fit every row that
+     * fits; fewer when the window has no room for them, and fewer than none when even the base layout is too tall, down
+     * to {@link #MIN_ITEM_ROWS} rows of items (only then can the panel be taller than the window).
      */
     public static int extraRows(TerminalSize size, int windowHeight, boolean panel) {
         int fit = Math.floorDiv(windowHeight - BASE_HEIGHT, CELL);
         int wanted = switch (size) {
             case SMALL -> 0;
+            case MEDIUM -> MEDIUM_EXTRA_ROWS;
             case TALL -> TALL_EXTRA_ROWS;
-            case FILL -> fit;
+            case FIT -> fit;
         };
         int least = MIN_ITEM_ROWS - BASE_ROWS + (panel ? PANEL_ROWS : 0);
         return Math.max(least, Math.min(wanted, fit));

@@ -110,7 +110,7 @@ public final class TerminalPrefsFile {
         for (Map.Entry<TerminalKind, TerminalSize> entry : prefs.sizes().entrySet()) {
             sizes.addProperty(entry.getKey().serialName(), entry.getValue().serialName());
         }
-        root.add("sizes", sizes);
+        root.add("terminalSizes", sizes);
         root.addProperty("railExpanded", prefs.railExpanded());
         JsonObject groupTabs = new JsonObject();
         for (Map.Entry<String, String> entry : prefs.groupTabs().entrySet()) {
@@ -139,11 +139,16 @@ public final class TerminalPrefsFile {
                 ? primitive.getAsString()
                 : null;
         Map<TerminalKind, TerminalSize> sizes = new EnumMap<>(TerminalKind.class);
-        if (root.get("sizes") instanceof JsonObject object) {
+        // The sizes' names changed (tall is medium now, fill is fit): old files keep theirs under "sizes".
+        boolean legacy = !(root.get("terminalSizes") instanceof JsonObject);
+        if ((legacy ? root.get("sizes") : root.get("terminalSizes")) instanceof JsonObject object) {
             for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
                 TerminalKind kind = TerminalKind.bySerialName(entry.getKey());
                 if (kind != null && entry.getValue() instanceof JsonPrimitive size && size.isString()) {
-                    sizes.put(kind, TerminalSize.bySerialName(size.getAsString()));
+                    sizes.put(kind,
+                            legacy
+                                    ? TerminalSize.fromLegacy(size.getAsString())
+                                    : TerminalSize.bySerialName(size.getAsString()));
                 }
             }
         }

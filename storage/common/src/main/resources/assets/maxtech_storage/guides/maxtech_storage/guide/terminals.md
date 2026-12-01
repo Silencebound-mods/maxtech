@@ -22,8 +22,8 @@ panel opens **Filter**: the kinds the grid lists (items, fluids, Mekanism's chem
 each terminal type), **Craftable** to show only what can be crafted, and the view filter slots. Click with a chemical tank on a chemical to fill it, right-click to empty it. Entries marked "C" can be
 crafted ([crafting requests](crafting_requests.md)).
 
-The button right of the sort buttons sets the size: small, tall (three more rows) or fill (as many rows as the window
-holds). Each kind of terminal keeps its own size.
+The button right of the sort buttons sets the size: small, medium (three more rows), tall (six more) or fit (as many
+rows as the window holds). Each kind of terminal keeps its own size.
 
 Under **Screens** the rail lists **Items** and three groups: **Crafting** (jobs, orders, patterns), **Network** (log,
 history) and **Automation** (stock keepers, export). A group opens the tab you used last; its tabs sit along the top of

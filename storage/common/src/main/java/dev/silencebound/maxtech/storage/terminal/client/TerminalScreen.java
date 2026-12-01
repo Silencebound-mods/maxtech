@@ -158,17 +158,23 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     private static final dev.silencebound.maxtech.lib.api.client.gui.Icon CLEAR_ICON = dev.silencebound.maxtech.lib.api.client.gui.Icon
             .glyph("#....#", ".#..#.", "..##..", "..##..", ".#..#.", "#....#");
 
-    /** The size button's icons, in {@link TerminalSize} order: a low box, a tall box, a box between two arrows. */
+    /**
+     * The size button's icons, in {@link TerminalSize} order: a low box, a taller one, a tall one, a box between two
+     * arrows.
+     */
     private static final List<dev.silencebound.maxtech.lib.api.client.gui.Icon> SIZE_ICONS = List.of(
             dev.silencebound.maxtech.lib.api.client.gui.Icon.glyph("########", "#......#", "#......#", "#......#",
                     "########"),
             dev.silencebound.maxtech.lib.api.client.gui.Icon.glyph("########", "#......#", "#......#", "#......#",
-                    "#......#", "#......#", "#......#", "#......#", "#......#", "########"),
+                    "#......#", "#......#", "#......#", "########"),
+            dev.silencebound.maxtech.lib.api.client.gui.Icon.glyph("########", "#......#", "#......#", "#......#",
+                    "#......#", "#......#", "#......#", "#......#", "#......#", "#......#", "########"),
             dev.silencebound.maxtech.lib.api.client.gui.Icon.glyph("...##...", "..####..", "........", "########",
                     "#......#", "#......#", "########", "........", "..####..", "...##..."));
 
     /** The sizes in the order of {@link #SIZE_ICONS}. */
-    private static final List<TerminalSize> SIZES = List.of(TerminalSize.SMALL, TerminalSize.TALL, TerminalSize.FILL);
+    private static final List<TerminalSize> SIZES = List.of(TerminalSize.SMALL, TerminalSize.MEDIUM, TerminalSize.TALL,
+            TerminalSize.FIT);
 
     private static final int SEARCH_ROW = 12;
 
@@ -1182,8 +1188,9 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     private static String sizeKey(TerminalSize size) {
         return switch (size) {
             case SMALL -> TerminalContent.SIZE_SMALL_KEY;
+            case MEDIUM -> TerminalContent.SIZE_MEDIUM_KEY;
             case TALL -> TerminalContent.SIZE_TALL_KEY;
-            case FILL -> TerminalContent.SIZE_FILL_KEY;
+            case FIT -> TerminalContent.SIZE_FIT_KEY;
         };
     }
 
