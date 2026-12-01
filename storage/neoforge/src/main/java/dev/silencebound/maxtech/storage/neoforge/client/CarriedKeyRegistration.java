@@ -20,6 +20,8 @@ final class CarriedKeyRegistration {
     static void registerKeys(RegisterKeyMappingsEvent event) {
         CarriedKeys.OPEN.setKeyConflictContext(KeyConflictContext.IN_GAME);
         event.register(CarriedKeys.OPEN);
+        CarriedKeys.MAGNET.setKeyConflictContext(KeyConflictContext.IN_GAME);
+        event.register(CarriedKeys.MAGNET);
     }
 
     @SubscribeEvent

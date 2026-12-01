@@ -46,6 +46,8 @@ import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterContent;
 import dev.silencebound.maxtech.storage.terminal.filter.client.ViewFilterScreen;
 import dev.silencebound.maxtech.storage.tool.belt.BeltContent;
 import dev.silencebound.maxtech.storage.tool.belt.client.BeltScreen;
+import dev.silencebound.maxtech.storage.tool.uplink.UplinkContent;
+import dev.silencebound.maxtech.storage.tool.uplink.client.UplinkScreen;
 import dev.silencebound.maxtech.storage.tool.probe.client.ProbeScreen;
 import dev.silencebound.maxtech.storage.tool.tablet.CraftingTabletContent;
 import dev.silencebound.maxtech.storage.tool.tablet.client.CraftingTabletScreen;
@@ -98,6 +100,7 @@ public final class MaxtechStorageClient {
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ModMenus.CONTROLLER, ControllerScreen::new);
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ModMenus.SUBNET, SubnetScreen::new);
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, BeltContent.MENU, BeltScreen::new);
+        Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, UplinkContent.MENU, UplinkScreen::new);
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ViewFilterContent.MENU, ViewFilterScreen::new);
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ModMenus.PROBE, ProbeScreen::new);
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ModMenus.MAIL_PORT, MailScreen::new);
