@@ -65,6 +65,22 @@ public final class TerminalContent {
     public static final String RAIL_COLLAPSE_KEY = key("rail.collapse");
     public static final String RAIL_COLLAPSE_HINT_KEY = key("rail.collapse.hint");
     public static final String RAIL_EXPAND_HINT_KEY = key("rail.expand.hint");
+    public static final String RAIL_FILTERS_KEY = key("rail.filters");
+    public static final String RAIL_SEARCHES_KEY = key("rail.searches");
+    public static final String RAIL_SAVE_KEY = key("rail.save");
+    /**
+     * Short names of the registered screens for the rail's rows, by tab id path; their tooltips keep the long names.
+     */
+    private static final String RAIL_LABEL_JOBS = key("rail.label.jobs");
+    private static final String RAIL_LABEL_PATTERNS = key("rail.label.patterns");
+    private static final String RAIL_LABEL_ORDERS = key("rail.label.orders");
+    private static final String RAIL_LABEL_STOCK = key("rail.label.stock");
+    private static final String RAIL_LABEL_LOG = key("rail.label.log");
+    private static final String RAIL_LABEL_HISTORY = key("rail.label.history");
+    private static final String RAIL_LABEL_EXPORT = key("rail.label.export");
+    public static final java.util.Map<String, String> RAIL_LABELS = java.util.Map.of("crafting_jobs", RAIL_LABEL_JOBS,
+            "pattern_overview", RAIL_LABEL_PATTERNS, "order_list", RAIL_LABEL_ORDERS, "stock_keepers", RAIL_LABEL_STOCK,
+            "network_log", RAIL_LABEL_LOG, "network_history", RAIL_LABEL_HISTORY, "export", RAIL_LABEL_EXPORT);
     public static final String SIZE_KEY = key("size");
     public static final String SIZE_SMALL_KEY = key("size.small");
     public static final String SIZE_TALL_KEY = key("size.tall");
@@ -164,6 +180,16 @@ public final class TerminalContent {
         ModContent.CONTENT.translation(RAIL_COLLAPSE_KEY, "Collapse");
         ModContent.CONTENT.translation(RAIL_COLLAPSE_HINT_KEY, "Collapse the rail to icons");
         ModContent.CONTENT.translation(RAIL_EXPAND_HINT_KEY, "Show the labels again");
+        ModContent.CONTENT.translation(RAIL_FILTERS_KEY, "Filters");
+        ModContent.CONTENT.translation(RAIL_SEARCHES_KEY, "Searches");
+        ModContent.CONTENT.translation(RAIL_SAVE_KEY, "+ Save search");
+        ModContent.CONTENT.translation(RAIL_LABEL_JOBS, "Jobs");
+        ModContent.CONTENT.translation(RAIL_LABEL_PATTERNS, "Patterns");
+        ModContent.CONTENT.translation(RAIL_LABEL_ORDERS, "Orders");
+        ModContent.CONTENT.translation(RAIL_LABEL_STOCK, "Stock");
+        ModContent.CONTENT.translation(RAIL_LABEL_LOG, "Log");
+        ModContent.CONTENT.translation(RAIL_LABEL_HISTORY, "History");
+        ModContent.CONTENT.translation(RAIL_LABEL_EXPORT, "Export");
         ModContent.CONTENT.translation(KINDS_ALL_KEY, "All");
         ModContent.CONTENT.translation(KINDS_NONE_KEY, "None");
         ModContent.CONTENT.translation(SIZE_KEY, "Size: %s. Click for the next size, right-click for the one before.");

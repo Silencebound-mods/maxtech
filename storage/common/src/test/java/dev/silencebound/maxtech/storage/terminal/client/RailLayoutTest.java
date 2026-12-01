@@ -6,41 +6,69 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck;
 import dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck.Box;
+import dev.silencebound.maxtech.storage.terminal.TerminalLayout;
+import dev.silencebound.maxtech.storage.terminal.TerminalPrefs;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** The rail, the panel and its strips fit the window at every width, expanded or collapsed. */
+/** The rail, its popups and the panel fit the window at every width, expanded or collapsed. */
 class RailLayoutTest {
     private static final int[] WIDTHS = {320, 326, 360, 400, 426, 480, 640, 854};
-    private static final int LEFT_EXTRA = 28;
     private static final int RIGHT_EXTRA = 19;
-    /** The Items row and every registered tab (seven today, one spare). */
-    private static final int SCREEN_ROWS = 9;
+    /** The Items row and every registered tab (seven today). */
+    private static final int SCREEN_ROWS = 8;
+    /** Kinds, Craftable and Filters. */
+    private static final int VIEW_ROWS = 3;
+    /** A full list of saved searches and the line that saves one. */
+    private static final int SEARCH_LINES = TerminalPrefs.MAX_TABS + 1;
 
     @Test
-    void terminalRailAndPanelStayOnScreen() {
+    void terminalRailPopupsAndPanelStayOnScreen() {
         for (int screenWidth : WIDTHS) {
             for (boolean want : new boolean[]{true, false}) {
-                RailLayout.Placement placed = RailLayout.place(screenWidth, 186, LEFT_EXTRA, RIGHT_EXTRA, want);
+                RailLayout.Placement placed = RailLayout.place(screenWidth, TerminalScreen.WIDTH, 0, RIGHT_EXTRA, want);
                 assertTrue(placed.visible(), "the terminal always has room for a rail at " + screenWidth);
+                RailLayout.Rows rows = RailLayout.rows(placed.expanded(), VIEW_ROWS, SCREEN_ROWS,
+                        RailLayout.SEARCHES_POPUP);
+                int railRight = placed.railX() + placed.railWidth();
+                int popupX = TerminalScreen.kindsX(railRight, screenWidth);
+                int searchHeight = 14 + SEARCH_LINES * 12 + 4;
                 List<Box> boxes = new ArrayList<>();
-                RailLayout.Rows rows = RailLayout.rows(placed.expanded(), 2, SCREEN_ROWS);
                 boxes.add(new Box("Rail", placed.railX(), 0, placed.railWidth(), rows.height()));
-                boxes.add(new Box("Searches", placed.contentLeft() - LEFT_EXTRA, 8, LEFT_EXTRA - 2, 100));
-                boxes.add(new Box("Panel", placed.contentLeft(), 0, 186, 240));
-                boxes.add(new Box("Label tab", placed.contentLeft() + 186, 200, RIGHT_EXTRA, 20));
+                boxes.add(new Box("Panel", placed.contentLeft(), 0, TerminalScreen.WIDTH, 240));
+                boxes.add(new Box("Label tab", placed.contentLeft() + TerminalScreen.WIDTH, 200, RIGHT_EXTRA, 20));
                 assertEquals(List.of(), LayoutCheck.problems(screenWidth, 240, List.of(), boxes),
                         "expanded " + placed.expanded() + " on a window " + screenWidth + " wide");
+                // The popups lie over the panel, so they are checked on their own.
+                List<Box> popups = List.of(new Box("Kinds", popupX, 24, TerminalScreen.KINDS_WIDTH, 106),
+                        new Box("Searches", popupX, 24, TerminalScreen.KINDS_WIDTH, searchHeight),
+                        new Box("Filters", placed.contentLeft() + TerminalLayout.FILTER_STRIP_X,
+                                TerminalLayout.FILTER_STRIP_Y, TerminalLayout.FILTER_STRIP_WIDTH,
+                                TerminalLayout.FILTER_STRIP_HEIGHT));
+                for (Box popup : popups) {
+                    assertEquals(List.of(), LayoutCheck.problems(screenWidth, 240, List.of(popup), List.of()),
+                            popup.name() + " popup on a window " + screenWidth + " wide");
+                }
+                assertTrue(popups.get(2).x() >= railRight, "the filter popup opens beside the rail, not over it");
             }
         }
     }
 
     @Test
+    void nothingFloatsBetweenTheRailAndThePanel() {
+        for (int screenWidth : WIDTHS) {
+            RailLayout.Placement placed = RailLayout.place(screenWidth, TerminalScreen.WIDTH, 0, RIGHT_EXTRA, true);
+            assertEquals(RailLayout.GAP, placed.contentLeft() - placed.railX() - placed.railWidth());
+        }
+    }
+
+    @Test
     void anExpandedRailCollapsesWhenTheWindowIsTooNarrow() {
-        assertFalse(RailLayout.place(320, 186, LEFT_EXTRA, RIGHT_EXTRA, true).expanded());
-        assertTrue(RailLayout.place(854, 186, LEFT_EXTRA, RIGHT_EXTRA, true).expanded());
-        assertFalse(RailLayout.place(854, 186, LEFT_EXTRA, RIGHT_EXTRA, false).expanded());
+        assertTrue(RailLayout.place(320, 186, 0, RIGHT_EXTRA, true).expanded());
+        assertFalse(RailLayout.place(320, 256, 0, 0, true).expanded());
+        assertTrue(RailLayout.place(854, 186, 0, RIGHT_EXTRA, true).expanded());
+        assertFalse(RailLayout.place(854, 186, 0, RIGHT_EXTRA, false).expanded());
     }
 
     @Test
@@ -61,23 +89,39 @@ class RailLayoutTest {
     @Test
     void rowsStayInsideTheRailAndInOrder() {
         for (boolean expanded : new boolean[]{true, false}) {
-            RailLayout.Rows rows = RailLayout.rows(expanded, 2, SCREEN_ROWS);
-            assertEquals(2 + SCREEN_ROWS, rows.rows().size());
-            int previousBottom = 0;
-            for (RailLayout.Row row : rows.rows()) {
-                assertTrue(row.y() >= previousBottom, "rows do not overlap");
-                previousBottom = row.y() + row.height();
+            for (int searches : new int[]{RailLayout.SEARCHES_POPUP, SEARCH_LINES}) {
+                RailLayout.Rows rows = RailLayout.rows(expanded, VIEW_ROWS, SCREEN_ROWS, searches);
+                boolean inline = expanded && searches > 0;
+                assertEquals(VIEW_ROWS + SCREEN_ROWS + (inline ? searches : 1), rows.rows().size());
+                int previousBottom = 0;
+                for (RailLayout.Row row : rows.rows()) {
+                    assertTrue(row.y() >= previousBottom, "rows do not overlap");
+                    previousBottom = row.y() + row.height();
+                }
+                assertTrue(previousBottom <= rows.collapseY());
+                assertTrue(rows.collapseY() + RailLayout.COLLAPSE_HEIGHT <= rows.height());
+                if (!inline) {
+                    assertTrue(rows.height() <= LayoutCheck.MIN_GUI_HEIGHT, "fits the smallest window");
+                }
             }
-            assertTrue(previousBottom <= rows.collapseY());
-            assertTrue(rows.collapseY() + RailLayout.COLLAPSE_HEIGHT <= rows.height());
-            assertTrue(rows.height() <= LayoutCheck.MIN_GUI_HEIGHT, "fits the smallest window: " + rows.height());
         }
     }
 
     @Test
-    void aTerminalWithoutNetworkHasTheKindsRowOnly() {
-        RailLayout.Rows rows = RailLayout.rows(true, 1, 0);
-        assertEquals(1, rows.rows().size());
+    void theSearchesGroupListsEachSearchAndTheSaveLine() {
+        RailLayout.Rows rows = RailLayout.rows(true, 2, 8, 4);
+        List<RailLayout.Row> searches = rows.rows().stream().filter(row -> row.group() == RailLayout.Group.SEARCHES)
+                .toList();
+        assertEquals(4, searches.size());
+        assertEquals(RailLayout.SEARCH_ROW, searches.getFirst().height());
+        assertTrue(rows.headingSearchesY() >= 0);
+        assertEquals(-1, RailLayout.rows(true, 2, 8, RailLayout.NO_SEARCHES).headingSearchesY());
+    }
+
+    @Test
+    void aTerminalWithoutNetworkHasTheKindsRowAndSearches() {
+        RailLayout.Rows rows = RailLayout.rows(true, 1, 0, RailLayout.SEARCHES_POPUP);
+        assertEquals(2, rows.rows().size());
         assertEquals(-1, rows.headingScreensY());
     }
 }

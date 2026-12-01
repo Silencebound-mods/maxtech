@@ -34,6 +34,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterItem;
+import dev.silencebound.maxtech.storage.devicetab.UpgradeSlot;
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterSlots;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
@@ -117,6 +118,8 @@ public final class TerminalMenu extends AbstractContainerMenu
     private final @Nullable CraftingPanel panel;
     /** The first view filter slot, -1 for a source without them; the four come after every other slot. */
     private final int firstFilter;
+    /** Whether the screen shows the view filter slots (its popup is open); client side, false on the server. */
+    private final UpgradeSlot.Shown filtersShown = new UpgradeSlot.Shown();
     private final @Nullable PatternPanel patternPanel;
     /**
      * Whether the source tells this menu about changes. Set by the client's first refresh, not in the constructor: a
@@ -164,7 +167,7 @@ public final class TerminalMenu extends AbstractContainerMenu
         if (filters != null) {
             this.firstFilter = slots.size();
             for (int i = 0; i < TerminalLayout.FILTER_SLOTS; i++) {
-                addSlot(new ViewFilterSlots.FilterSlot(filters, i, layout.filterX(i), layout.filterY(i)));
+                addSlot(new ViewFilterSlots.FilterSlot(filters, i, layout.filterX(i), layout.filterY(i), filtersShown));
             }
         } else {
             this.firstFilter = -1;
@@ -254,8 +257,8 @@ public final class TerminalMenu extends AbstractContainerMenu
         if (firstFilter >= 0) {
             for (int i = 0; i < TerminalLayout.FILTER_SLOTS; i++) {
                 Slot old = slots.get(firstFilter + i);
-                replace(firstFilter + i,
-                        new ViewFilterSlots.FilterSlot(old.container, i, next.filterX(i), next.filterY(i)));
+                replace(firstFilter + i, new ViewFilterSlots.FilterSlot(old.container, i, next.filterX(i),
+                        next.filterY(i), filtersShown));
             }
         }
     }
@@ -263,6 +266,11 @@ public final class TerminalMenu extends AbstractContainerMenu
     private void replace(int index, Slot slot) {
         slot.index = index;
         slots.set(index, slot);
+    }
+
+    /** Shows or hides the view filter slots on the client; hidden slots take no clicks and are not drawn. */
+    public void showViewFilters(boolean shown) {
+        filtersShown.set(shown);
     }
 
     /** Whether the menu has view filter slots (every source but the tablet's jobs view). */

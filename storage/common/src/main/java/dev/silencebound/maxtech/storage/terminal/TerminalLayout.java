@@ -54,10 +54,15 @@ public record TerminalLayout(int extraRows, boolean panel) {
     public static final int MIN_ITEM_ROWS = 1;
     /** View filter slots a terminal block or part has (B09 item 24). */
     public static final int FILTER_SLOTS = 4;
-    /** The view filter strip's left edge, 2 left of the panel, and its size: one column of slots in a 4 px frame. */
-    public static final int FILTER_STRIP_X = -(CELL + 8) - 2;
-    public static final int FILTER_STRIP_WIDTH = CELL + 8;
-    public static final int FILTER_STRIP_HEIGHT = FILTER_SLOTS * CELL + 8;
+    /**
+     * The view filter popup, opened from the rail's Filters row: a title and one row of slots in a frame, at the
+     * panel's left edge (right of the rail) under the search row. Panel-relative.
+     */
+    public static final int FILTER_STRIP_X = 0;
+    public static final int FILTER_STRIP_Y = 24;
+    public static final int FILTER_TITLE = 11;
+    public static final int FILTER_STRIP_WIDTH = FILTER_SLOTS * CELL + 8;
+    public static final int FILTER_STRIP_HEIGHT = FILTER_TITLE + CELL + 8;
 
     /** The layout for {@code size} in a window {@code windowHeight} GUI pixels high. */
     public static TerminalLayout of(TerminalSize size, int windowHeight, boolean panel) {
@@ -81,19 +86,19 @@ public record TerminalLayout(int extraRows, boolean panel) {
         return Math.max(least, Math.min(wanted, fit));
     }
 
-    /** The x of view filter slot {@code slot}, in the strip left of the panel. */
+    /** The x of view filter slot {@code slot}, in the popup's row. */
     public int filterX(int slot) {
-        return FILTER_STRIP_X + 5;
+        return FILTER_STRIP_X + 5 + slot * CELL;
     }
 
-    /** The y of view filter slot {@code slot}: one column, the strip level with the panel's bottom. */
+    /** The y of the view filter slots, under the popup's title. */
     public int filterY(int slot) {
-        return filterStripY() + 5 + slot * CELL;
+        return filterStripY() + FILTER_TITLE + 4;
     }
 
-    /** The top of the view filter strip. */
+    /** The top of the view filter popup. */
     public int filterStripY() {
-        return height() - FILTER_STRIP_HEIGHT;
+        return FILTER_STRIP_Y;
     }
 
     /** Rows of the item grid. */

@@ -85,18 +85,20 @@ class TerminalLayoutTest {
     }
 
     /**
-     * The view filter strip sits level with the panel's bottom, below the saved search tabs (the label tab sits at the
-     * right edge), in every size.
+     * The view filter popup sits inside the panel under the search row, its slots in one row inside the frame, in every
+     * size.
      */
     @Test
-    void filterStripSitsBesideThePanelsBottom() {
+    void filterPopupSitsInsideThePanel() {
         for (int extra : new int[]{0, 3, 20}) {
             TerminalLayout layout = new TerminalLayout(extra, false);
-            assertEquals(layout.height(), layout.filterStripY() + TerminalLayout.FILTER_STRIP_HEIGHT);
-            assertTrue(layout.filterStripY() >= 8 + 16 * 9, "below the saved search tabs");
+            assertTrue(layout.filterStripY() >= 24, "under the search row");
+            assertTrue(layout.filterStripY() + TerminalLayout.FILTER_STRIP_HEIGHT < layout.height());
             for (int slot = 0; slot < TerminalLayout.FILTER_SLOTS; slot++) {
-                assertTrue(layout.filterX(slot) + SLOT < 0, "outside the panel, on the left");
-                assertTrue(layout.filterY(slot) + SLOT < layout.height());
+                assertTrue(layout.filterX(slot) >= TerminalLayout.FILTER_STRIP_X);
+                assertTrue(layout.filterX(slot) + SLOT <= TerminalLayout.FILTER_STRIP_X
+                        + TerminalLayout.FILTER_STRIP_WIDTH, "inside the frame");
+                assertTrue(layout.filterY(slot) + SLOT <= layout.filterStripY() + TerminalLayout.FILTER_STRIP_HEIGHT);
             }
         }
     }

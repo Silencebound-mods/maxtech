@@ -15,7 +15,7 @@ class KindPanelFitTest {
     void panelStaysOnScreenAtEveryWidth() {
         for (int screenWidth : WIDTHS) {
             for (boolean expanded : new boolean[]{true, false}) {
-                RailLayout.Placement placed = RailLayout.place(screenWidth, TerminalScreen.WIDTH, 28, 19, expanded);
+                RailLayout.Placement placed = RailLayout.place(screenWidth, TerminalScreen.WIDTH, 0, 19, expanded);
                 int x = TerminalScreen.kindsX(placed.railX() + placed.railWidth(), screenWidth);
                 List<Box> widgets = List.of(new Box("Kinds", x, 24, TerminalScreen.KINDS_WIDTH, 106));
                 assertEquals(List.of(), LayoutCheck.problems(screenWidth, 272, List.of(), widgets),

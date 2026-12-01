@@ -9,6 +9,7 @@ import dev.silencebound.maxtech.lib.shim.client.gui.ExtractWidget;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.RenderPipelines;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonInfo;
 import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.terminal.KindChoice;
@@ -18,6 +19,7 @@ import dev.silencebound.maxtech.storage.terminal.TerminalPrefs;
 import dev.silencebound.maxtech.storage.terminal.client.RailLayout.Group;
 import dev.silencebound.maxtech.storage.terminal.client.RailLayout.Row;
 import dev.silencebound.maxtech.storage.terminal.client.RailLayout.Rows;
+import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterContent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -30,18 +32,24 @@ import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The terminal's rail on the left of its panel (owner 2026-12-01): a "View" group with the kinds checklist and the
- * craftable filter (on the terminal screen only), and a "Screens" group with the terminal itself ("Items") and every
- * visible {@link TerminalTab}, the current one lit and a tab's badge beside its name. Expanded it shows labels;
- * collapsed it shows icons with the labels as tooltips; a button at the bottom switches, and the choice is kept in
- * {@link TerminalPrefs}. A terminal without a network has the kinds row only. Client only.
+ * The terminal's rail on the left of its panel (owner 2026-12-01): a "View" group with the kinds checklist, the
+ * craftable filter and the view filter slots' popup (on the terminal screen only), a "Screens" group with the terminal
+ * itself ("Items") and every visible {@link TerminalTab}, the current one lit and a tab's badge beside its name, and a
+ * "Searches" group with the saved searches (terminal screen only; when the window has no room for the list, or the rail
+ * is collapsed, one row opens it as a popup). Expanded it shows labels; collapsed it shows icons with the labels as
+ * tooltips; a button at the bottom switches, and the choice is kept in {@link TerminalPrefs}. A terminal without a
+ * network has no craftable filter and no Screens group. Client only.
  */
 final class TerminalRail extends ExtractWidget {
     private static final ResourceLocation GRID_ICON = TerminalTab.sprite("tab_grid");
     private static final int ICON = 16;
     private static final int BADGE_ROOM = 8;
+    private static final String[] FILTER_GLYPH = {"#########", ".#######.", "..#####..", "...###...", "...###...",
+            "...###...", "...###..."};
+    private static final String[] SEARCH_GLYPH = {"..####....", ".#....#...", "#......#..", "#......#..", "#......#..",
+            "#......#..", ".#....#...", "..####.#..", ".......##.", "........##"};
 
-    /** What the rail's View rows read and do; the terminal screen's own state. */
+    /** What the rail's View and Searches rows read and do; the terminal screen's own state. */
     interface View {
         boolean kindsOpen();
 
@@ -52,27 +60,63 @@ final class TerminalRail extends ExtractWidget {
         boolean craftableOnly();
 
         void toggleCraftable();
+
+        /** Whether the menu has view filter slots. */
+        boolean hasFilters();
+
+        boolean filtersOpen();
+
+        void toggleFilters();
+
+        /** Whether a view filter sits in any of the slots. */
+        boolean filtersSet();
+
+        boolean searchesOpen();
+
+        void toggleSearches();
+
+        List<String> searches();
+
+        /** The search showing in the box, stripped. */
+        String activeSearch();
+
+        boolean canSaveSearch();
+
+        void selectSearch(int index);
+
+        void removeSearch(int index);
+
+        void saveSearch();
     }
 
     /** What the rail's Screens rows do. */
     record Actions(Runnable openItems, Consumer<TerminalTab> openTab, Runnable rebuild) {
     }
 
-    private final TerminalMenu menu;
+    private enum ViewRow {
+        KINDS, CRAFTABLE, FILTERS
+    }
+
     private final TerminalPrefs<KindKey<?>> prefs;
     private final @Nullable ResourceLocation current;
     private final @Nullable View view;
     private final Actions actions;
     private final boolean expanded;
     private final List<TerminalTab> tabs = new ArrayList<>();
+    private final List<ViewRow> viewRows = new ArrayList<>(3);
     private final Rows rows;
-    private final int viewRows;
+    /** Whether the saved searches are listed in the rail; false: one row opens them as a popup. */
+    private final boolean inlineSearches;
 
-    TerminalRail(int x, int y, boolean expanded, TerminalMenu menu, TerminalPrefs<KindKey<?>> prefs,
-            @Nullable ResourceLocation current, @Nullable View view, Actions actions) {
+    /**
+     * @param availableHeight
+     *            the height from the rail's top to the window's bottom, which decides whether the saved searches are
+     *            listed inline
+     */
+    TerminalRail(int x, int y, boolean expanded, int availableHeight, TerminalMenu menu,
+            TerminalPrefs<KindKey<?>> prefs, @Nullable ResourceLocation current, @Nullable View view, Actions actions) {
         super(x, y, expanded ? RailLayout.EXPANDED_WIDTH : RailLayout.COLLAPSED_WIDTH, 0,
                 Component.translatable(TerminalContent.RAIL_SCREENS_KEY));
-        this.menu = menu;
         this.prefs = prefs;
         this.current = current;
         this.view = view;
@@ -85,8 +129,26 @@ final class TerminalRail extends ExtractWidget {
                 }
             }
         }
-        this.viewRows = view == null ? 0 : menu.networked() ? 2 : 1;
-        this.rows = RailLayout.rows(expanded, viewRows, menu.networked() ? 1 + tabs.size() : 0);
+        if (view != null) {
+            viewRows.add(ViewRow.KINDS);
+            if (menu.networked()) {
+                viewRows.add(ViewRow.CRAFTABLE);
+            }
+            if (view.hasFilters()) {
+                viewRows.add(ViewRow.FILTERS);
+            }
+        }
+        int screenRows = menu.networked() ? 1 + tabs.size() : 0;
+        int searchRows = RailLayout.NO_SEARCHES;
+        boolean inline = false;
+        if (view != null) {
+            int lines = view.searches().size() + (view.canSaveSearch() ? 1 : 0);
+            inline = expanded && lines > 0
+                    && RailLayout.rows(true, viewRows.size(), screenRows, lines).height() <= availableHeight;
+            searchRows = inline ? lines : RailLayout.SEARCHES_POPUP;
+        }
+        this.inlineSearches = inline;
+        this.rows = RailLayout.rows(expanded, viewRows.size(), screenRows, searchRows);
         this.height = rows.height();
     }
 
@@ -95,9 +157,32 @@ final class TerminalRail extends ExtractWidget {
         return rows.height();
     }
 
-    /** The y of the kinds row, for the panel that opens beside it. */
+    /** Whether the saved searches are listed in the rail itself. */
+    boolean listsSearches() {
+        return inlineSearches;
+    }
+
+    /** The screen y of the first row of {@code group}'s row {@code index}, or the rail's top when there is none. */
+    int rowY(Group group, int index) {
+        for (Row row : rows.rows()) {
+            if (row.group() == group && row.index() == index) {
+                return getY() + row.y();
+            }
+        }
+        return getY();
+    }
+
+    /** The screen y of the row of view row {@code which}, for the popup that opens beside it. */
     int kindsRowY() {
-        return getY() + rows.rows().getFirst().y();
+        return rowY(Group.VIEW, viewRows.indexOf(ViewRow.KINDS));
+    }
+
+    int filtersRowY() {
+        return rowY(Group.VIEW, viewRows.indexOf(ViewRow.FILTERS));
+    }
+
+    int searchesRowY() {
+        return rowY(Group.SEARCHES, 0);
     }
 
     /** The row under {@code mouseY}, or null; the collapse button is handled apart. */
@@ -117,7 +202,26 @@ final class TerminalRail extends ExtractWidget {
     }
 
     @Override
+    protected boolean isValidClickButton(MouseButtonInfo buttonInfo) {
+        return buttonInfo.button() == 0 || buttonInfo.button() == 1;
+    }
+
+    @Override
     public void onClick(MouseButtonEvent event, boolean doubleClick) {
+        Row row = overCollapse(event.y()) ? null : rowAt(event.y());
+        if (row != null && row.group() == Group.SEARCHES && inlineSearches && view != null) {
+            List<String> searches = view.searches();
+            if (row.index() < searches.size()) {
+                if (event.button() == 1) {
+                    view.removeSearch(row.index());
+                } else {
+                    view.selectSearch(row.index());
+                }
+            } else if (event.button() == 0) {
+                view.saveSearch();
+            }
+            return;
+        }
         if (event.button() != 0) {
             return;
         }
@@ -130,21 +234,22 @@ final class TerminalRail extends ExtractWidget {
             actions.rebuild().run();
             return;
         }
-        Row row = rowAt(event.y());
         if (row == null) {
             return;
         }
-        if (row.group() == Group.VIEW) {
-            if (view != null && row.index() == 0) {
-                view.toggleKinds();
-            } else if (view != null) {
-                view.toggleCraftable();
+        if (row.group() == Group.VIEW && view != null) {
+            switch (viewRows.get(row.index())) {
+                case KINDS -> view.toggleKinds();
+                case CRAFTABLE -> view.toggleCraftable();
+                case FILTERS -> view.toggleFilters();
             }
-        } else if (row.index() == 0) {
+        } else if (row.group() == Group.SEARCHES && view != null) {
+            view.toggleSearches();
+        } else if (row.group() == Group.SCREENS && row.index() == 0) {
             if (current != null) {
                 actions.openItems().run();
             }
-        } else {
+        } else if (row.group() == Group.SCREENS) {
             TerminalTab tab = tabs.get(row.index() - 1);
             if (!tab.id().equals(current)) {
                 actions.openTab().accept(tab);
@@ -159,18 +264,11 @@ final class TerminalRail extends ExtractWidget {
         boolean overCollapse = isHovered() && overCollapse(mouseY);
         Row hovered = isHovered() && !overCollapse ? rowAt(mouseY) : null;
         if (expanded) {
-            if (rows.headingViewY() >= 0) {
-                graphics.text(font, Component.translatable(TerminalContent.RAIL_VIEW_KEY), getX() + RailLayout.PAD + 3,
-                        getY() + rows.headingViewY() + 1, AccentFrame.LABEL, false);
-            }
-            if (rows.headingScreensY() >= 0) {
-                graphics.text(font, Component.translatable(TerminalContent.RAIL_SCREENS_KEY),
-                        getX() + RailLayout.PAD + 3, getY() + rows.headingScreensY() + 1, AccentFrame.LABEL, false);
-            }
-        } else if (viewRows > 0 && menu.networked()) {
-            Row last = rows.rows().get(viewRows - 1);
-            int sepY = getY() + last.y() + last.height() + 1;
-            graphics.fill(getX() + 4, sepY, getX() + width - 4, sepY + 1, AccentFrame.SLOT_EDGE);
+            heading(graphics, font, rows.headingViewY(), TerminalContent.RAIL_VIEW_KEY);
+            heading(graphics, font, rows.headingScreensY(), TerminalContent.RAIL_SCREENS_KEY);
+            heading(graphics, font, rows.headingSearchesY(), TerminalContent.RAIL_SEARCHES_KEY);
+        } else {
+            separators(graphics);
         }
         for (Row row : rows.rows()) {
             drawRow(graphics, font, row, row.equals(hovered));
@@ -190,11 +288,38 @@ final class TerminalRail extends ExtractWidget {
         }
     }
 
+    private void heading(GuiGraphicsExtractor graphics, Font font, int y, String key) {
+        if (y >= 0) {
+            graphics.text(font, Component.translatable(key), getX() + RailLayout.PAD + 3, getY() + y + 1,
+                    AccentFrame.LABEL, false);
+        }
+    }
+
+    /** A thin line between the groups of a collapsed rail. */
+    private void separators(GuiGraphicsExtractor graphics) {
+        Group previous = null;
+        for (Row row : rows.rows()) {
+            if (previous != null && row.group() != previous) {
+                int y = getY() + row.y() - RailLayout.GROUP_GAP / 2;
+                graphics.fill(getX() + 4, y, getX() + width - 4, y + 1, AccentFrame.SLOT_EDGE);
+            }
+            previous = row.group();
+        }
+    }
+
+    private boolean isInlineSearch(Row row) {
+        return row.group() == Group.SEARCHES && inlineSearches;
+    }
+
     private void drawRow(GuiGraphicsExtractor graphics, Font font, Row row, boolean hovered) {
         boolean lit = lit(row);
         int rx = getX() + RailLayout.PAD;
         int rw = width - 2 * RailLayout.PAD;
         int ry = getY() + row.y();
+        if (isInlineSearch(row)) {
+            drawSearch(graphics, font, row, rx, ry, rw, lit, hovered);
+            return;
+        }
         if (expanded) {
             if (lit || hovered) {
                 graphics.fill(rx, ry, rx + rw, ry + row.height(), AccentFrame.SLOT);
@@ -207,9 +332,9 @@ final class TerminalRail extends ExtractWidget {
             AccentFrame.button(graphics, font, rx, ry, RailLayout.ICON_ROW, RailLayout.ICON_ROW, Component.empty(),
                     lit || hovered);
         }
-        int iconX = expanded ? rx + 3 : rx + 1;
-        int iconY = expanded ? ry : ry + 1;
-        drawIcon(graphics, row, iconX, iconY);
+        int iconX = expanded ? rx + 3 : rx + (RailLayout.ICON_ROW - ICON) / 2;
+        int iconY = expanded ? ry : ry + (RailLayout.ICON_ROW - ICON) / 2;
+        drawIcon(graphics, row, iconX, iconY, lit);
         SideTabs.Badge badge = badge(row);
         if (expanded) {
             int labelX = iconX + ICON + 3;
@@ -224,8 +349,36 @@ final class TerminalRail extends ExtractWidget {
         }
     }
 
-    private void drawIcon(GuiGraphicsExtractor graphics, Row row, int x, int y) {
-        if (row.group() == Group.VIEW && row.index() == 0 && view != null) {
+    /** A saved search as a text line (the active one lit), or the line that saves the one in the box. */
+    private void drawSearch(GuiGraphicsExtractor graphics, Font font, Row row, int rx, int ry, int rw, boolean lit,
+            boolean hovered) {
+        if (view == null) {
+            return;
+        }
+        List<String> searches = view.searches();
+        if (lit || hovered) {
+            graphics.fill(rx, ry, rx + rw, ry + row.height(), AccentFrame.SLOT);
+        }
+        if (lit) {
+            graphics.fill(rx, ry, rx + 2, ry + row.height(), AccentFrame.BAR_TOP);
+        }
+        boolean save = row.index() >= searches.size();
+        String text = save
+                ? Component.translatable(TerminalContent.RAIL_SAVE_KEY).getString()
+                : searches.get(row.index());
+        graphics.text(font, TextFit.fit(text, rw - 8, font::width), rx + 5, ry + (row.height() - 8) / 2,
+                lit ? AccentFrame.BAR_TOP : save ? AccentFrame.LABEL : AccentFrame.TEXT, false);
+    }
+
+    private void drawIcon(GuiGraphicsExtractor graphics, Row row, int x, int y, boolean lit) {
+        int colour = lit ? AccentFrame.BAR_TOP : AccentFrame.TEXT;
+        if (row.group() == Group.SEARCHES) {
+            glyph(graphics, SEARCH_GLYPH, x + 3, y + 3, colour);
+        } else if (row.group() == Group.SCREENS && row.index() == 0) {
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, TerminalScreen.itemsIcon(), x + 3, y + 3, 10, 10);
+        } else if (row.group() == Group.SCREENS) {
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, tabs.get(row.index() - 1).icon(), x, y, ICON, ICON);
+        } else if (view != null && viewRows.get(row.index()) == ViewRow.KINDS) {
             KindChoice choice = view.choice();
             int inset = (ICON - 10) / 2;
             graphics.blitSprite(RenderPipelines.GUI_TEXTURED, TerminalScreen.choiceIcon(choice), x + inset, y + inset,
@@ -234,12 +387,23 @@ final class TerminalRail extends ExtractWidget {
                 // A mix or nothing: a cyan corner says the icon is not the whole story.
                 graphics.fill(x + ICON - 4, y + 1, x + ICON - 1, y + 4, AccentFrame.BAR_TOP);
             }
-        } else if (row.group() == Group.VIEW) {
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, GRID_ICON, x, y, ICON, ICON);
-        } else if (row.index() == 0) {
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, TerminalScreen.itemsIcon(), x + 3, y + 3, 10, 10);
+        } else if (view != null && viewRows.get(row.index()) == ViewRow.FILTERS) {
+            glyph(graphics, FILTER_GLYPH, x + 3, y + 4, colour);
+            if (view.filtersSet()) {
+                graphics.fill(x + ICON - 4, y + 1, x + ICON - 1, y + 4, AccentFrame.BAR_TOP);
+            }
         } else {
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, tabs.get(row.index() - 1).icon(), x, y, ICON, ICON);
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, GRID_ICON, x, y, ICON, ICON);
+        }
+    }
+
+    private static void glyph(GuiGraphicsExtractor graphics, String[] pattern, int x, int y, int colour) {
+        for (int row = 0; row < pattern.length; row++) {
+            for (int column = 0; column < pattern[row].length(); column++) {
+                if (pattern[row].charAt(column) == '#') {
+                    graphics.fill(x + column, y + row, x + column + 1, y + row + 1, colour);
+                }
+            }
         }
     }
 
@@ -248,13 +412,13 @@ final class TerminalRail extends ExtractWidget {
             boolean lit) {
         if (badge != null) {
             Accent.dot(graphics, x + 1, midY - SideTabs.BADGE / 2, SideTabs.BADGE, badge.level().colour());
-        } else if (row.group() == Group.VIEW && row.index() == 1) {
+        } else if (row.group() == Group.VIEW && view != null && viewRows.get(row.index()) == ViewRow.CRAFTABLE) {
             graphics.fill(x - 1, midY - 4, x + 7, midY + 4, AccentFrame.SLOT_EDGE);
             graphics.fill(x, midY - 3, x + 6, midY + 3, AccentFrame.SLOT);
-            if (view != null && view.craftableOnly()) {
+            if (view.craftableOnly()) {
                 graphics.fill(x + 1, midY - 2, x + 5, midY + 2, AccentFrame.BAR_TOP);
             }
-        } else if (row.group() == Group.VIEW) {
+        } else if (row.group() != Group.SCREENS) {
             for (int i = 0; i < 3; i++) {
                 graphics.fill(x + i * 2, midY, x + i * 2 + 1, midY + 1, AccentFrame.LABEL);
             }
@@ -267,8 +431,25 @@ final class TerminalRail extends ExtractWidget {
     }
 
     private boolean lit(Row row) {
+        if (row.group() == Group.SEARCHES) {
+            if (view == null) {
+                return false;
+            }
+            if (!inlineSearches) {
+                return view.searchesOpen();
+            }
+            List<String> searches = view.searches();
+            return row.index() < searches.size() && searches.get(row.index()).equals(view.activeSearch());
+        }
         if (row.group() == Group.VIEW) {
-            return view != null && (row.index() == 0 ? view.kindsOpen() : view.craftableOnly());
+            if (view == null) {
+                return false;
+            }
+            return switch (viewRows.get(row.index())) {
+                case KINDS -> view.kindsOpen();
+                case CRAFTABLE -> view.craftableOnly();
+                case FILTERS -> view.filtersOpen();
+            };
         }
         if (row.index() == 0) {
             return current == null;
@@ -281,24 +462,46 @@ final class TerminalRail extends ExtractWidget {
     }
 
     private Component label(Row row) {
-        if (row.group() == Group.VIEW) {
-            return Component.translatable(
-                    row.index() == 0 ? TerminalContent.KINDS_TITLE_KEY : TerminalContent.RAIL_CRAFTABLE_KEY);
+        if (row.group() == Group.SEARCHES) {
+            return Component.translatable(TerminalContent.RAIL_SEARCHES_KEY);
         }
-        return row.index() == 0
-                ? Component.translatable(TerminalContent.RAIL_ITEMS_KEY)
-                : tabs.get(row.index() - 1).title();
+        if (row.group() == Group.VIEW) {
+            return Component.translatable(switch (viewRows.get(row.index())) {
+                case KINDS -> TerminalContent.KINDS_TITLE_KEY;
+                case CRAFTABLE -> TerminalContent.RAIL_CRAFTABLE_KEY;
+                case FILTERS -> TerminalContent.RAIL_FILTERS_KEY;
+            });
+        }
+        if (row.index() == 0) {
+            return Component.translatable(TerminalContent.RAIL_ITEMS_KEY);
+        }
+        TerminalTab tab = tabs.get(row.index() - 1);
+        String key = TerminalContent.RAIL_LABELS.get(tab.id().getPath());
+        return key != null && tab.id().getNamespace().equals(dev.silencebound.maxtech.storage.MaxtechStorage.MOD_ID)
+                ? Component.translatable(key)
+                : tab.title();
     }
 
     private List<Component> tooltip(Row row) {
-        if (row.group() == Group.VIEW && row.index() == 0 && view != null) {
-            return List.of(Component.translatable(TerminalContent.VIEW_KEY, TerminalScreen.choiceName(view.choice())),
-                    Component.translatable(TerminalContent.VIEW_HINT_KEY));
+        if (row.group() == Group.SEARCHES) {
+            if (view != null && inlineSearches) {
+                List<String> searches = view.searches();
+                return List.of(row.index() < searches.size()
+                        ? Component.translatable(TerminalContent.TAB_KEY, searches.get(row.index()))
+                        : Component.translatable(TerminalContent.TAB_ADD_KEY));
+            }
+            return List.of(Component.translatable(TerminalContent.RAIL_SEARCHES_KEY));
         }
-        if (row.group() == Group.VIEW) {
-            return List.of(Component.translatable(view != null && view.craftableOnly()
-                    ? RequestContent.FILTER_CRAFTABLE_KEY
-                    : RequestContent.FILTER_ALL_KEY));
+        if (row.group() == Group.VIEW && view != null) {
+            return switch (viewRows.get(row.index())) {
+                case KINDS ->
+                    List.of(Component.translatable(TerminalContent.VIEW_KEY, TerminalScreen.choiceName(view.choice())),
+                            Component.translatable(TerminalContent.VIEW_HINT_KEY));
+                case CRAFTABLE -> List.of(Component.translatable(
+                        view.craftableOnly() ? RequestContent.FILTER_CRAFTABLE_KEY : RequestContent.FILTER_ALL_KEY));
+                case FILTERS -> List.of(Component.translatable(ViewFilterContent.SLOTS_KEY),
+                        Component.translatable(ViewFilterContent.SLOTS_HINT_KEY));
+            };
         }
         if (row.index() == 0) {
             return List.of(Component.translatable(TerminalContent.RAIL_ITEMS_HINT_KEY));

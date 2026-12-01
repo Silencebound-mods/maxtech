@@ -27,7 +27,8 @@ holds). Each kind of terminal keeps its own size.
 
 Under **Screens** the rail lists the terminal's other screens, such as the crafting jobs, and stays on each of them, so
 one click switches screens. A red or amber dot on one says something needs you, such as a stopped or waiting crafting
-job; hover it for why. The button at the bottom folds the rail to icons and back.
+job; hover it for why. **Searches** lists the searches you saved (**+ Save search** keeps the one in the box; right-click
+one to remove it). The button at the bottom folds the rail to icons and back; a folded rail opens the lists as popups.
 
 <GameScene zoom="3" interactive>
 <ImportStructure src="terminals.nbt" />
@@ -60,7 +61,7 @@ The <ItemLink id="maxtech_storage:crafting_terminal" /> (block or cable part) ad
 ## View filters
 
 A <ItemLink id="maxtech_storage:view_filter" /> limits what a terminal shows. Use it in hand to list up to nine items,
-fluids or tags, exact or fuzzy, and pick show listed or hide listed. Put up to four in the slots left of the grid; an
+fluids or tags, exact or fuzzy, and pick show listed or hide listed. Put up to four in the slots that **Filters** in the rail opens; an
 entry shows if any filter shows it. A terminal block or part drops its filters when broken; a storage chest keeps them
 in its item, and a wireless terminal or portable cell carries them in the item.
 

@@ -67,7 +67,7 @@ public abstract class TerminalSubScreen extends ExtractScreen {
         left = placed.contentLeft();
         railShown = placed.visible();
         if (railShown && minecraft != null && minecraft.player != null) {
-            addRenderableWidget(new TerminalRail(placed.railX(), top, placed.expanded(), menu,
+            addRenderableWidget(new TerminalRail(placed.railX(), top, placed.expanded(), height - top, menu,
                     TerminalPrefsFile.get(minecraft.player.registryAccess()), railTab(), null,
                     new TerminalRail.Actions(this::back, this::openTab, this::rebuildWidgets)));
         }
