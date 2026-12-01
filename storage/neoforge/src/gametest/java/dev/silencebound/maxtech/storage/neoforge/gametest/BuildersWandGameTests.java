@@ -71,6 +71,8 @@ public final class BuildersWandGameTests {
         register("wand_replace_returns_removed", BuildersWandGameTests::replace);
         register("wand_undo_returns_placed", BuildersWandGameTests::undo);
         register("wand_undo_after_stock_changed", BuildersWandGameTests::undoAfterStockChanged);
+        register("wand_creative_replace_undo", BuildersWandGameTests::creativeReplaceUndo);
+        register("wand_replace_not_allowed", BuildersWandGameTests::replaceNotAllowed);
         register("wand_use_two_corners", BuildersWandGameTests::useTwoCorners);
     }
 
@@ -151,6 +153,7 @@ public final class BuildersWandGameTests {
                     Direction.UP);
             helper.assertValueEqual(result.outcome(), WandActions.Outcome.TOO_LARGE, "outcome");
             helper.assertValueEqual(stored(network, Items.STONE), 64L, "nothing taken");
+            helper.assertValueEqual(count(helper, Blocks.STONE), 0, "nothing placed");
         });
     }
 
@@ -220,6 +223,52 @@ public final class BuildersWandGameTests {
             helper.assertValueEqual(stored(network, Items.STONE), 0L, "stone left in the network");
             helper.assertValueEqual(count(helper, Blocks.STONE), 1, "stone in the world");
             helper.assertValueEqual(count(helper, Blocks.OAK_PLANKS), 0, "planks in the world");
+        });
+    }
+
+    /**
+     * A creative player replaces three stone with planks and undoes it: the placement takes no planks and the undo puts
+     * the stone back from the network, so the network ends with no stone and the planks it started with.
+     */
+    private static void creativeReplaceUndo(GameTestHelper helper) {
+        run(helper, (player, network) -> {
+            player.getAbilities().instabuild = true;
+            seed(network, Items.OAK_PLANKS, 10);
+            for (int x = 0; x < 3; x++) {
+                helper.setBlock(FROM.east(x), Blocks.STONE);
+            }
+            ItemStack wand = wand(helper, Blocks.OAK_PLANKS);
+            WandActions.replace(player, wand, helper.absolutePos(FROM), helper.absolutePos(FROM.east(2)), Direction.UP);
+            helper.assertValueEqual(stored(network, Items.OAK_PLANKS), 10L, "creative placement took no planks");
+            helper.assertValueEqual(stored(network, Items.STONE), 3L, "removed stone stored");
+            WandActions.Result result = WandActions.undo(player, wand);
+            helper.assertValueEqual(result.restored(), 3, "stone restored");
+            helper.assertValueEqual(stored(network, Items.STONE), 0L, "stone not duplicated");
+            helper.assertValueEqual(stored(network, Items.OAK_PLANKS), 10L, "planks unchanged");
+            helper.assertValueEqual(count(helper, Blocks.STONE), 3, "stone in the world");
+        });
+    }
+
+    /**
+     * A player who may not build leaves the stone where it is and the network untouched (a cancelled break event is not
+     * tested: the mock player has no connection for NeoForge's break-event rollback packets).
+     */
+    private static void replaceNotAllowed(GameTestHelper helper) {
+        run(helper, (player, network) -> {
+            seed(network, Items.OAK_PLANKS, 10);
+            for (int x = 0; x < 3; x++) {
+                helper.setBlock(FROM.east(x), Blocks.STONE);
+            }
+            ItemStack wand = wand(helper, Blocks.OAK_PLANKS);
+            BlockPos a = helper.absolutePos(FROM);
+            BlockPos b = helper.absolutePos(FROM.east(2));
+            player.getAbilities().mayBuild = false;
+            WandActions.Result noBuild = WandActions.replace(player, wand, a, b, Direction.UP);
+            player.getAbilities().mayBuild = true;
+            helper.assertValueEqual(noBuild.done(), 0, "replaced without mayBuild");
+            helper.assertValueEqual(count(helper, Blocks.STONE), 3, "stone in the world");
+            helper.assertValueEqual(stored(network, Items.STONE), 0L, "nothing stored");
+            helper.assertValueEqual(stored(network, Items.OAK_PLANKS), 10L, "planks untouched");
         });
     }
 

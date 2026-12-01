@@ -113,6 +113,11 @@ public final class WandActions {
         Platform.get().lifecycle().onServerStopped(server -> LAST.clear());
     }
 
+    /** Forgets {@code player}'s last action when they log out. */
+    public static void loggedOut(ServerPlayer player) {
+        LAST.remove(player.getUUID());
+    }
+
     /** Most blocks one use changes, from config; any thread. */
     public static int maxBlocks() {
         return (int) StorageServerConfig.loadedOr(() -> StorageServerConfig.WAND_MAX_BLOCKS.getAsInt(), 0);
@@ -184,7 +189,7 @@ public final class WandActions {
                 ranOut = true;
                 break;
             }
-            Change change = placeOne(player, level, network, pos, face, key);
+            Change change = placeOne(player, level, network, pos, face, key, false);
             if (change == null) {
                 skipped++;
             } else {
@@ -199,22 +204,27 @@ public final class WandActions {
 
     /**
      * Places the one {@code key} item just taken from the network at {@code pos} and gives back what the world did not
-     * take; the change it made, or null when nothing was placed.
+     * take; the change it made, or null when nothing was placed. With {@code consume} a placed block always uses the
+     * item up, though creative placement keeps the stack (an undo's restore took that item from the network).
      */
     private static @Nullable Change placeOne(ServerPlayer player, ServerLevel level, NetworkState network, BlockPos pos,
-            Direction face, ItemKey key) {
+            Direction face, ItemKey key, boolean consume) {
         BlockState before = level.getBlockState(pos);
         ItemStack one = key.toStack(1);
         boolean paid;
+        BlockState after;
         try {
             one.useOn(new UseOnContext(level, player, InteractionHand.MAIN_HAND, one,
                     new BlockHitResult(Vec3.atCenterOf(pos), face, pos, false)));
         } finally {
+            after = level.getBlockState(pos);
             // Read before the give-back empties the stack: in creative the placement keeps the item.
             paid = one.isEmpty();
+            if (consume && !after.equals(before) && !after.canBeReplaced()) {
+                one.setCount(0);
+            }
             giveBack(player, network, one);
         }
-        BlockState after = level.getBlockState(pos);
         if (after.equals(before) || after.canBeReplaced()) {
             return null;
         }
@@ -238,6 +248,8 @@ public final class WandActions {
         ServerLevel level = player.serverLevel();
         ItemKey key = ItemKey.of(block.asItem());
         ItemStack silk = silkTool(level);
+        BlockState shape = block.defaultBlockState();
+        CollisionContext collision = CollisionContext.of(player);
         List<Change> changes = new ArrayList<>();
         int replaced = 0;
         int skipped = 0;
@@ -252,7 +264,7 @@ public final class WandActions {
                 continue;
             }
             Item oldItem = removable(player, level, pos, old, silk);
-            if (oldItem == null || !block.defaultBlockState().canSurvive(level, pos)) {
+            if (oldItem == null || !shape.canSurvive(level, pos) || !level.isUnobstructed(shape, pos, collision)) {
                 skipped++;
                 continue;
             }
@@ -260,12 +272,22 @@ public final class WandActions {
                 stop = Outcome.SHORT;
                 break;
             }
-            if (!remove(player, wand, network, level, pos, old, oldItem)) {
+            Removal removal = remove(player, wand, network, level, pos, old, oldItem);
+            if (removal != Removal.DONE) {
                 giveBack(player, network, key.toStack(1));
-                stop = Outcome.FULL;
-                break;
+                if (removal == Removal.FULL) {
+                    stop = Outcome.FULL;
+                    break;
+                }
+                skipped++;
+                continue;
             }
-            Change placed = placeOne(player, level, network, pos, face, key);
+            Change placed = placeOne(player, level, network, pos, face, key, false);
+            if (placed == null && restore(player, wand, network, level, pos, old, oldItem)) {
+                // The world refused the new block: the old one is back and nothing changed.
+                skipped++;
+                continue;
+            }
             changes.add(new Change(pos, placed == null ? null : placed.placed(),
                     placed == null ? null : placed.paidWith(), old, oldItem));
             if (placed == null) {
@@ -312,22 +334,27 @@ public final class WandActions {
 
     /**
      * Stores one {@code item} in the network and removes {@code state} at {@code pos}, both or neither: the store
-     * commits only once the block is gone. True when both happened.
+     * commits only once the block is gone. FULL when the network took nothing (or the bridge could not be paid), FAILED
+     * when the world kept the block.
      */
-    private static boolean remove(ServerPlayer player, ItemStack wand, NetworkState network, ServerLevel level,
+    private static Removal remove(ServerPlayer player, ItemStack wand, NetworkState network, ServerLevel level,
             BlockPos pos, BlockState state, Item item) {
         boolean crossing = UplinkReach.crossing(player, wand);
         try (Transaction transaction = Transaction.openRoot()) {
             long stored = network.insert(network.kindKey(ItemKey.of(item)), 1, transaction, player);
             if (stored < 1 || (crossing && !DimensionBridge.pay(network, transaction))) {
-                return false;
+                return Removal.FULL;
             }
             if (!level.getBlockState(pos).equals(state) || !level.destroyBlock(pos, false, player)) {
-                return false;
+                return Removal.FAILED;
             }
             transaction.commit();
-            return true;
+            return Removal.DONE;
         }
+    }
+
+    private enum Removal {
+        DONE, FULL, FAILED
     }
 
     /** Undoes {@code player}'s last action with {@code wand}'s network. */
@@ -392,7 +419,7 @@ public final class WandActions {
         if (paidWith == null) {
             return level.destroyBlock(pos, false, player);
         }
-        return remove(player, wand, network, level, pos, state, paidWith);
+        return remove(player, wand, network, level, pos, state, paidWith) == Removal.DONE;
     }
 
     /** Puts {@code removed} back at {@code pos} with one {@code item} from the network, if it has one. */
@@ -405,7 +432,7 @@ public final class WandActions {
         if (UplinkSupply.take(player, wand, network, key, 1, false) < 1) {
             return false;
         }
-        return placeOne(player, level, network, pos, Direction.UP, key) != null;
+        return placeOne(player, level, network, pos, Direction.UP, key, true) != null;
     }
 
     private static boolean canPlace(ServerPlayer player, ServerLevel level, BlockPos pos, BlockState state,
