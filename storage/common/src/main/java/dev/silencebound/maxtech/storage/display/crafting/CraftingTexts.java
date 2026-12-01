@@ -33,6 +33,23 @@ public final class CraftingTexts {
     public static final String BLOCKERS_HINT = DETAIL + "blockers_hint";
     public static final String STEPS_HINT = DETAIL + "steps_hint";
 
+    private static final String CPU = "gui." + MaxtechStorage.MOD_ID + ".crafting_cpus.";
+    public static final String CPU_TITLE = CPU + "title";
+    public static final String CPU_STATUS = CPU + "status";
+    public static final String CPU_NONE = CPU + "none";
+    public static final String CPU_NAME = CPU + "name";
+    public static final String CPU_IDLE = CPU + "idle";
+    public static final String CPU_CONFLICT = CPU + "conflict";
+    public static final String CPU_COUNT = CPU + "count";
+    public static final String CPU_COUNT_LEFT = CPU + "count_left";
+    public static final String CPU_COUNT_NO_POWER = CPU + "count_no_power";
+    public static final String CPU_LIST_TITLE = CPU + "list_title";
+    public static final String CPU_LIST_STATUS = CPU + "list_status";
+    public static final String CPU_LIST_STATUS_TOP = CPU + "list_status_top";
+    public static final String CPU_LIST_NONE = CPU + "list_none";
+    public static final String CPU_STEP = CPU + "step";
+    public static final String CPU_HINT = CPU + "hint";
+
     private CraftingTexts() {
     }
 
@@ -63,6 +80,22 @@ public final class CraftingTexts {
                 + "Pick an item to follow its job; otherwise the newest running job.");
         add(STEPS_HINT, "One row per step of a crafting job with crafts done of total and its state. "
                 + "Pick an item to follow its job; otherwise the newest running job.");
+        add(CPU_TITLE, "Crafting CPUs");
+        add(CPU_STATUS, "%s of %s busy");
+        add(CPU_NONE, "No crafting CPUs");
+        add(CPU_NAME, "CPU %s");
+        add(CPU_IDLE, "idle");
+        add(CPU_CONFLICT, "conflict");
+        add(CPU_COUNT, "%s/%s");
+        add(CPU_COUNT_LEFT, "%s/%s, ~%s left");
+        add(CPU_COUNT_NO_POWER, "%s/%s, waiting for power");
+        add(CPU_LIST_TITLE, "Running steps");
+        add(CPU_LIST_STATUS, "%s running");
+        add(CPU_LIST_STATUS_TOP, "top %s of %s running");
+        add(CPU_LIST_NONE, "No step running");
+        add(CPU_STEP, "%s/%s, %s running");
+        add(CPU_HINT, "The network's crafting CPUs. One line per CPU shows its item, progress and time left; "
+                + "Running steps lists the steps with crafts in machines now. Change it with the style button.");
     }
 
     private static void add(String key, String english) {
