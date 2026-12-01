@@ -13,6 +13,7 @@ public final class ShowcaseMods {
     public static final String BUILDING_GADGETS = "buildinggadgets2";
     public static final String CONSTRUCTION_WAND = "constructionwand";
     public static final String EMI = "emi";
+    public static final String MEKANISM = "mekanism";
 
     private static volatile Predicate<String> loaded = id -> false;
 

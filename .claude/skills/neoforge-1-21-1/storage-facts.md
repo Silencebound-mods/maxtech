@@ -1750,3 +1750,22 @@ The 26.1 sections below hold for 1.21.1 except for these points.
   round) and none on east, up or down. Lib's deprecated `StackKey.STREAM_CODEC` writes a boolean byte (0 item, 1 fluid)
   before the key, so `StorageKeys.STACK_OR_KIND_TO_CLIENT`/`_TO_SERVER` add byte 2 for any other stored kind and keep
   item and fluid payloads byte for byte.
+
+- Mekanism blocks from common code by id (verified 2026-12-01 with the `mekanism_showcase_group` GameTest and a dump
+  of the creative tab and block entity saves, Mekanism 10.7.19.85): a creative energy cube placed by `setBlock` is empty
+  and never fills (its container only simulates inserts); the charged one is the creative-tab stack
+  `{id:"mekanism:creative_energy_cube",components:{"mekanism:energy":{energy_containers:[L;9223372036854775807L]},
+  "mekanism:side_config":{config:{energy:{eject:1b,side:{front:"output",...}}}}}}` (every side `"output"`), parsed with
+  `ItemStack.parseOptional(registries, TagParser.parseTag(...))` and put on the placed block with vanilla's
+  `BlockEntity.applyComponentsFromItemStack`; it then pushes FE into the machine it touches. A machine's side
+  configuration is saved as `component_config.config<T>` (`T` = transmission ordinal: 0 energy, 1 fluids, 2 chemicals,
+  3 items) holding a data type per side in the order front, left, right, back, top, bottom (0 none, 1 input, 4 output,
+  5/6 output 1/2, 7 input and output, 8 energy, 9 extra) and `eject<T>`; editing it through `saveWithFullMetadata` and
+  `loadWithComponents` before anything caches the block's handlers works. Defaults facing north: electrolytic separator
+  hydrogen out left (east), oxygen out right (west), water in anywhere; purification chamber, crusher and enrichment
+  chamber items in front/left/top, out right (west), back is the energy slot, chemicals in on every side; isotopic
+  centrifuge chemical out front, in left/right/back/bottom, energy not on top; chemical tanks out front (ejecting), in
+  elsewhere. Basic chemical tanks (block) refuse radioactive chemicals such as nuclear waste; the radioactive waste
+  barrel takes them on top and bottom only and lets a little decay. A tank item takes at most 1,000 mB per insert, so
+  fill it in a loop. Fissile fuel and uranium hexafluoride are not radioactive (chemical cells store them). Storage's
+  bulk cells hold a single kind; a cell meant for several chemicals is large or smaller.

@@ -1,15 +1,51 @@
 package dev.silencebound.maxtech.storage.dev;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 /**
  * One pad of the showcase, each showing one idea. The English texts live here so the language provider and the builder
- * share them; the three sign hints are short enough to fit a sign.
+ * share them; the three sign hints are short enough to fit a sign. The stations of an optional mod's group (the
+ * {@code mekanism_*} ones) are offered only while that mod is loaded ({@link #group()}).
  */
 public enum ShowcaseStation {
-    CORE, ACCESS, CHESTS, PRIORITY, PORTS, P2P, DISPLAY, WORLD, CABLES, CHANNELS, HUBS, CONTROLLERS, SUBNET, ANTENNAS, BRIDGES, MACHINES, ENERGY, CPUS, CRAFTING, KEEPER, CARD, TOOLS, LOGIC, SCRIPT, PROGRESS, CREATE, BUILDERS;
+    CORE, ACCESS, CHESTS, PRIORITY, PORTS, P2P, DISPLAY, WORLD, CABLES, CHANNELS, HUBS, CONTROLLERS, SUBNET, ANTENNAS, BRIDGES, MACHINES, ENERGY, CPUS, CRAFTING, KEEPER, CARD, TOOLS, LOGIC, SCRIPT, PROGRESS, CREATE, BUILDERS, MEKANISM_CELLS, MEKANISM_SEPARATOR, MEKANISM_BUS, MEKANISM_TERMINAL, MEKANISM_CRAFTING, MEKANISM_DISPLAY, MEKANISM_RADIOACTIVE, MEKANISM_ORE, MEKANISM_FUEL, MEKANISM_UNIVERSAL;
+
+    /**
+     * The mod whose group the station belongs to ({@code mekanism}), or empty for the main showcase. A group's stations
+     * build and list only with their mod loaded, and the full showcase leaves them out.
+     */
+    public Optional<String> group() {
+        return name().startsWith("MEKANISM_") ? Optional.of(ShowcaseMods.MEKANISM) : Optional.empty();
+    }
+
+    /** Whether the command offers the station: a main one always, a group's only with its mod loaded. */
+    public boolean available() {
+        return group().map(ShowcaseMods::loaded).orElse(true);
+    }
+
+    /** The stations of the main showcase (no group), in order. */
+    public static List<ShowcaseStation> main() {
+        return inGroup(Optional.empty());
+    }
+
+    /** The stations of {@code mod}'s group, in order. */
+    public static List<ShowcaseStation> group(String mod) {
+        return inGroup(Optional.of(mod));
+    }
+
+    private static List<ShowcaseStation> inGroup(Optional<String> group) {
+        List<ShowcaseStation> out = new ArrayList<>();
+        for (ShowcaseStation station : values()) {
+            if (station.group().equals(group)) {
+                out.add(station);
+            }
+        }
+        return out;
+    }
 
     /** The command argument and lang key part. */
     public String id() {
@@ -67,6 +103,16 @@ public enum ShowcaseStation {
             case PROGRESS -> "Crafting progress";
             case CREATE -> "Create stock link";
             case BUILDERS -> "Building tools";
+            case MEKANISM_CELLS -> "Chemical cells";
+            case MEKANISM_SEPARATOR -> "Electrolytic separator";
+            case MEKANISM_BUS -> "Storage bus on a tank";
+            case MEKANISM_TERMINAL -> "Chemicals in terminals";
+            case MEKANISM_CRAFTING -> "Chemical autocrafting";
+            case MEKANISM_DISPLAY -> "Chemical display, logic";
+            case MEKANISM_RADIOACTIVE -> "Radioactive refusal";
+            case MEKANISM_ORE -> "Ore processing";
+            case MEKANISM_FUEL -> "Reactor fuel";
+            case MEKANISM_UNIVERSAL -> "Universal cell";
         };
     }
 
@@ -100,6 +146,16 @@ public enum ShowcaseStation {
             case PROGRESS -> List.of("A job lacks 3 raw", "iron; the walls show", "blockers and steps");
             case CREATE -> List.of("Packager reads the", "stock link; ticker", "orders from the net");
             case BUILDERS -> List.of("Uplink, gadget and", "wand in the chest;", "builds pull the net");
+            case MEKANISM_CELLS -> List.of("Chemical cells of", "four tiers; fill a", "tank in the terminal");
+            case MEKANISM_SEPARATOR -> List.of("Export port: water", "in; import ports", "pull the two gases");
+            case MEKANISM_BUS -> List.of("Port in storage", "mode mounts the", "chemical tank");
+            case MEKANISM_TERMINAL -> List.of("Kinds tab: tick", "Chemicals; tanks", "fill and empty");
+            case MEKANISM_CRAFTING -> List.of("Provider feeds the", "infuser: hydrogen", "and chlorine");
+            case MEKANISM_DISPLAY -> List.of("Wall graphs", "hydrogen; lamp lit", "over 10,000 mB");
+            case MEKANISM_RADIOACTIVE -> List.of("Cells refuse", "radioactive", "chemicals");
+            case MEKANISM_ORE -> List.of("Raw iron and oxygen", "to clumps, dirty", "dust, then dust");
+            case MEKANISM_FUEL -> List.of("Centrifuge makes", "fuel; the tank is", "kept at 4,000 mB");
+            case MEKANISM_UNIVERSAL -> List.of("One universal cell", "holds items, fluids", "and chemicals");
         };
     }
 
@@ -167,6 +223,34 @@ public enum ShowcaseStation {
                     + " -PwithConstructionWand=true). A chest with a bound pocket uplink and the tools; signs explain"
                     + " that building takes blocks from the network through the uplink. A mod that is not loaded gets"
                     + " a sign naming its flag.";
+            case MEKANISM_CELLS -> "Needs Mekanism (-PwithMekanism=true). Chemical cells of four tiers in one drive, an"
+                    + " item, a fluid and a chemical cell in another, a terminal listing six chemicals and a chest of"
+                    + " empty chemical tanks to fill from it.";
+            case MEKANISM_SEPARATOR -> "Needs Mekanism. An electrolytic separator run from the network: an export"
+                    + " port feeds it water from a fluid cell, two import ports pull the hydrogen and the oxygen into"
+                    + " chemical cells. A creative energy cube powers it.";
+            case MEKANISM_BUS -> "Needs Mekanism. A port in storage mode on a chemical tank of ethene: the network"
+                    + " lists the tank's ethene and takes from it directly.";
+            case MEKANISM_TERMINAL -> "Needs Mekanism. A terminal and a pattern terminal on a network of chemicals:"
+                    + " the kinds tab filters them, a click with an empty tank fills it, a full brine tank empties"
+                    + " into the network.";
+            case MEKANISM_CRAFTING -> "Needs Mekanism. A pattern provider feeding a chemical infuser hydrogen and"
+                    + " chlorine for hydrogen chloride, with a CPU; a job for 500 mB starts once the network is"
+                    + " up.";
+            case MEKANISM_DISPLAY -> "Needs Mekanism. A display wall graphing hydrogen and a Logic Controller whose"
+                    + " graph lights a lamp over 10,000 mB of hydrogen (out again under 8,000 mB).";
+            case MEKANISM_RADIOACTIVE ->
+                "Needs Mekanism. Two import ports, one on a chemical tank of hydrogen, one on a"
+                        + " radioactive waste barrel: the hydrogen goes into the chemical and universal cells, the nuclear"
+                        + " waste stays in its barrel, as cells refuse radioactive chemicals; a sign says why.";
+            case MEKANISM_ORE -> "Needs Mekanism. Ore processing run by ports: raw iron and oxygen into a"
+                    + " purification chamber, its clumps into a crusher, the dirty dust into an enrichment chamber, the"
+                    + " iron dust back into the network.";
+            case MEKANISM_FUEL -> "Needs Mekanism. An isotopic centrifuge turns uranium hexafluoride from the"
+                    + " network into fissile fuel, and an export port keeps a tank standing in for a fission reactor at"
+                    + " 4,000 mB (the reactor is in Mekanism Generators, not in the dev runs).";
+            case MEKANISM_UNIVERSAL -> "Needs Mekanism. One universal cell in a drive holding items, fluids and"
+                    + " chemicals at once, with a terminal and a chest of a bucket and a full oxygen tank.";
         };
     }
 

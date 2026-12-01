@@ -164,6 +164,9 @@ public final class ShowcaseSteps {
             case PROGRESS -> progress();
             case CREATE -> create();
             case BUILDERS -> builders();
+            case MEKANISM_CELLS, MEKANISM_SEPARATOR, MEKANISM_BUS, MEKANISM_TERMINAL, MEKANISM_CRAFTING,
+                    MEKANISM_DISPLAY, MEKANISM_RADIOACTIVE, MEKANISM_ORE, MEKANISM_FUEL, MEKANISM_UNIVERSAL ->
+                ShowcaseMekanism.steps(station);
         };
     }
 
@@ -478,11 +481,11 @@ public final class ShowcaseSteps {
         return false;
     }
 
-    private static Step auto(String action, String expected, Detector detector) {
+    static Step auto(String action, String expected, Detector detector) {
         return new Step(action, expected, detector);
     }
 
-    private static Step manual(String action, String expected) {
+    static Step manual(String action, String expected) {
         return new Step(action, expected, null);
     }
 
@@ -492,7 +495,7 @@ public final class ShowcaseSteps {
     }
 
     /** The station's network is online and powered; red when it is not within {@link #PATIENCE} checks. */
-    private static Step online() {
+    static Step online() {
         int[] checks = {0};
         return auto("Walk in", "the controller is online and powered", spot -> {
             NetworkState network = spot.network();
@@ -520,7 +523,7 @@ public final class ShowcaseSteps {
     }
 
     /** The network once held at least {@code from} of {@code key} and now holds less. */
-    private static Detector drops(KindKey<?> key, long from) {
+    static Detector drops(KindKey<?> key, long from) {
         boolean[] seen = {false};
         return spot -> {
             long count = spot.count(key);
@@ -532,7 +535,7 @@ public final class ShowcaseSteps {
     }
 
     /** The network once held {@code base} or less of {@code key} with the network up, and now holds more. */
-    private static Detector rises(KindKey<?> key, long base) {
+    static Detector rises(KindKey<?> key, long base) {
         boolean[] seen = {false};
         return spot -> {
             NetworkState network = spot.network();
@@ -547,11 +550,11 @@ public final class ShowcaseSteps {
         };
     }
 
-    private static Detector reaches(KindKey<?> key, long amount) {
+    static Detector reaches(KindKey<?> key, long amount) {
         return spot -> spot.count(key) >= amount ? Check.DONE : Check.OPEN;
     }
 
-    private static Detector empty(int x, int y, int z) {
+    static Detector empty(int x, int y, int z) {
         return spot -> spot.entity(x, y, z) instanceof Container container && container.isEmpty()
                 ? Check.DONE
                 : Check.OPEN;
@@ -563,7 +566,7 @@ public final class ShowcaseSteps {
                 : Check.OPEN;
     }
 
-    private static Detector lit(int x, int y, int z) {
+    static Detector lit(int x, int y, int z) {
         return spot -> {
             BlockState state = spot.level.getBlockState(spot.pos(x, y, z));
             return state.hasProperty(BlockStateProperties.LIT) && state.getValue(BlockStateProperties.LIT)
