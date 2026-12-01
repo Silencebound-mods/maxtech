@@ -56,7 +56,7 @@ public final class UniversalContent {
         }
         ModContent.CONTENT.translation(INFO_KEY,
                 "Crafted from a wireless terminal, a crafting tablet and a pocket uplink, it keeps their link, charge "
-                        + "and settings. Components bound to different networks do not craft. Use it to open the "
+                        + "and settings; charge above one terminal's capacity is lost. Components bound to different networks do not craft. Use it to open the "
                         + "terminal; switch to the crafting grid or the uplink from the terminal's rail. Carried, it "
                         + "does the uplink's overflow and magnet work.");
     }

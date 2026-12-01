@@ -34,6 +34,12 @@ public final class GameTestHelpers {
             "fluid_network", "hit_block", "network_scale", "player_data", "player_radiation", "portal_fx",
             "render_bolt", "reset_client", "set_delta_movement", "sync_security", "transporter_batch",
             "transporter_sync", "update_container", "update_qio", "update_tile"};
+    /**
+     * Curios' clientbound payloads (9.6.1, {@code curios.common.network.server}), which it sends on join (datapack
+     * sync) and on curio changes when it is loaded (-PwithCurios).
+     */
+    private static final String[] CURIOS_PAYLOADS = {"break", "grabbed_item", "quick_move", "server_page", "set_icons",
+            "sync_active", "sync_curios", "sync_data", "sync_modifiers", "sync_render", "sync_stack"};
 
     private GameTestHelpers() {
     }
@@ -82,7 +88,7 @@ public final class GameTestHelpers {
 
     /**
      * Lets the mock {@code connection} receive the payloads mods send to players without asking
-     * ({@link #LOGIN_PAYLOADS}, Mekanism's), as a real client with those mods would.
+     * ({@link #LOGIN_PAYLOADS}, Mekanism's, Curios'), as a real client with those mods would.
      */
     public static void allowModPayloads(Connection connection) {
         for (ResourceLocation id : LOGIN_PAYLOADS) {
@@ -91,6 +97,10 @@ public final class GameTestHelpers {
         for (String path : MEKANISM_PAYLOADS) {
             ChannelAttributes.getOrCreateAdHocChannels(connection)
                     .add(ResourceLocation.fromNamespaceAndPath("mekanism", path));
+        }
+        for (String path : CURIOS_PAYLOADS) {
+            ChannelAttributes.getOrCreateAdHocChannels(connection)
+                    .add(ResourceLocation.fromNamespaceAndPath("curios", path));
         }
     }
 }
