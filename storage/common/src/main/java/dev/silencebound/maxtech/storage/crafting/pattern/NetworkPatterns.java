@@ -2,7 +2,6 @@ package dev.silencebound.maxtech.storage.crafting.pattern;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
-import dev.silencebound.maxtech.storage.api.crafting.PatternProvider;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;

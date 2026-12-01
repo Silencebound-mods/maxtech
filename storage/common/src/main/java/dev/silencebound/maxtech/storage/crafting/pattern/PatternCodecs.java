@@ -50,7 +50,7 @@ public final class PatternCodecs {
      * ({@code kind: item|fluid}) loads as its kind key. Energy and unknown resources are decode errors, so a pattern
      * with a key of a removed mod stays kept as saved ({@link #KEPT_PATTERN}) and is never planned.
      */
-    private static final Codec<KindKey<?>> KEY = StorageKeys.CODEC
+    public static final Codec<KindKey<?>> KEY = StorageKeys.CODEC
             .validate(key -> key.kind() == ResourceKinds.ENERGY || key.isUnknown()
                     ? DataResult.error(() -> "not a pattern key: " + key.kindId())
                     : DataResult.success(key));

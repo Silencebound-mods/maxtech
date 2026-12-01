@@ -31,8 +31,20 @@ public final class LibMultiblocks implements Multiblocks.Backend {
         if (level instanceof ServerLevel server) {
             LevelMultiblocks multiblocks = LevelMultiblocks.of(server);
             MultiblockIndex<?> index = multiblocks.index(type);
-            index.placed(pos.asLong(), server.getGameTime());
+            MemberConnections<?> connections = multiblocks.connections(type);
+            if (connections != null && connections.writing()) {
+                // A connection write of the same member: nothing changed for the multiblock.
+                return;
+            }
+            long at = pos.asLong();
+            index.placed(at, server.getGameTime());
             multiblocks.scheduleRefills(index);
+            if (connections != null) {
+                connections.markAround(at);
+                connections.flush(at);
+                // The placed block must not change its own state now; its block tick writes it.
+                multiblocks.scheduleTick(at);
+            }
         }
     }
 
@@ -43,6 +55,11 @@ public final class LibMultiblocks implements Multiblocks.Backend {
             return;
         }
         ServerLevel server = (ServerLevel) level;
+        LevelMultiblocks multiblocks = LevelMultiblocks.of(server);
+        MemberConnections<?> connections = multiblocks.connections(type);
+        if (connections != null && connections.writing()) {
+            return;
+        }
         long at = pos.asLong();
         // onRemove runs after the new block is set, so the level answers what stands there now.
         MemberRole role = type.members().role(level.getBlockState(pos));
@@ -57,22 +74,29 @@ public final class LibMultiblocks implements Multiblocks.Backend {
         } else {
             index.removed(at);
         }
-        LevelMultiblocks multiblocks = LevelMultiblocks.ifPresent(server);
-        if (multiblocks != null) {
-            multiblocks.scheduleRefills(index);
+        multiblocks.scheduleRefills(index);
+        if (connections != null) {
+            connections.markAround(at);
+            connections.flush(MemberConnections.NONE);
         }
     }
 
     @Override
     public void tick(MultiblockType<?> type, Level level, BlockPos pos) {
         MultiblockIndex<?> index = existing(type, level);
+        if (index == null) {
+            return;
+        }
         long at = pos.asLong();
-        if (index != null && index.dirty(at)) {
+        LevelMultiblocks multiblocks = LevelMultiblocks.of((ServerLevel) level);
+        if (index.dirty(at)) {
             index.refill(at, level.getGameTime());
-            LevelMultiblocks multiblocks = LevelMultiblocks.ifPresent((ServerLevel) level);
-            if (multiblocks != null) {
-                multiblocks.scheduleRefills(index);
-            }
+            multiblocks.scheduleRefills(index);
+        }
+        MemberConnections<?> connections = multiblocks.connections(type);
+        if (connections != null) {
+            connections.mark(at);
+            connections.flush(MemberConnections.NONE);
         }
     }
 
@@ -81,6 +105,10 @@ public final class LibMultiblocks implements Multiblocks.Backend {
         MultiblockIndex<?> index = existing(type, level);
         if (index != null) {
             index.updateLimit(pos.asLong());
+            MemberConnections<?> connections = LevelMultiblocks.of((ServerLevel) level).connections(type);
+            if (connections != null) {
+                connections.flush(MemberConnections.NONE);
+            }
         }
     }
 

@@ -31,6 +31,7 @@ public final class LibLangSections {
         all.add(FilterLang::addTo);
         all.add(ConduitLayerLang::addTo);
         all.add(ResearchLang::addTo);
+        all.add(MultiblockLang::addTo);
         return all;
     }
 }

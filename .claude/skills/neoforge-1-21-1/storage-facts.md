@@ -1852,3 +1852,13 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 
 - Verified on 21.1.268 (compiled and GameTested): `ComponentSerialization.STREAM_CODEC` works inside `StreamCodec.composite` on a `RegistryFriendlyByteBuf`; `ConduitBlockEntity.isChunkPresent(level, x, z)` asks `getChunkNow` and never loads a chunk; a block entity taken out with `chunk.removeBlockEntity` is dropped from the network's holders at once, so the locator's own `loaded` check matters for chunks that merely are not present.
 - Client-side highlights need no Lib change: `HighlightStore.client().show(request)` on a channel of your own, re-shown each client tick with a short duration, makes a line that follows the player.
+
+## Recipe Book api types (2026-12-01; verified by compiling and the `recipe_*` GameTests)
+
+- Storage's `src/api` source set does not see `main` (only Lib's api), so codecs for api records live in `main`
+  (`PatternCodecs`, `RecipeCodecs`) and reuse each other there; `PatternCodecs.KEY` is public for that.
+- 1.21.1: `TagKey.isFor(ResourceKey<? extends Registry<?>>)` tells a wildcard `TagKey<?>`'s registry; to encode it with
+  `TagKey.codec(Registries.ITEM)` rebuild it with `TagKey.create(Registries.ITEM, tag.location())` instead of a cast.
+- Error Prone's `OperatorPrecedence` fails the build on `a && b || c && d` without parentheses.
+- Unit tests in `storage/common/src/test` cannot bootstrap the registries on 21.1 (Lib's `GameBootstrap` note), so
+  codec tests that hold item or fluid keys are GameTests.

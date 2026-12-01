@@ -38,6 +38,7 @@ public final class MultiblockType<S> {
     private final Supplier<S> newState;
     private final @Nullable Codec<S> stateCodec;
     private final MultiblockLogic<S> logic;
+    private final boolean connectedTextures;
 
     private MultiblockType(Builder<S> builder, Supplier<S> newState) {
         this.id = builder.id;
@@ -51,6 +52,7 @@ public final class MultiblockType<S> {
         this.newState = newState;
         this.stateCodec = builder.stateCodec;
         this.logic = builder.logic;
+        this.connectedTextures = builder.connectedTextures;
     }
 
     /** The type's id, for saving and logs. */
@@ -108,6 +110,14 @@ public final class MultiblockType<S> {
         return logic;
     }
 
+    /**
+     * Whether Lib keeps the members' connections ({@link MultiblockConnections}) up to date, for a connected-texture
+     * model; see {@link Builder#connectedTextures()}.
+     */
+    public boolean connectedTextures() {
+        return connectedTextures;
+    }
+
     @Override
     public String toString() {
         return "MultiblockType[" + id + "]";
@@ -127,6 +137,7 @@ public final class MultiblockType<S> {
         private @Nullable Codec<S> stateCodec;
         private MultiblockLogic<S> logic = new MultiblockLogic<>() {
         };
+        private boolean connectedTextures;
 
         Builder(ResourceLocation id, MemberRule members) {
             this.id = Objects.requireNonNull(id, "id");
@@ -186,6 +197,19 @@ public final class MultiblockType<S> {
         /** The logic that hears the type's changes; one that does nothing by default. */
         public Builder<S> logic(MultiblockLogic<S> logic) {
             this.logic = Objects.requireNonNull(logic, "logic");
+            return this;
+        }
+
+        /**
+         * Keeps the members' connections up to date for Lib's connected-texture model: after every change Lib writes,
+         * for the members it touched and their neighbours, which sides join a member of the same formed multiblock,
+         * into the block state ({@link MultiblockConnections#properties()}, and {@link MultiblockConnections#formed()}
+         * when the block has it) or into a block entity that is a {@link MultiblockConnections.Holder}. A placed block
+         * gets its own connections on a block tick it schedules, since a block must not change its own state while it
+         * is placed. Off by default: a type without the model pays nothing.
+         */
+        public Builder<S> connectedTextures() {
+            this.connectedTextures = true;
             return this;
         }
 
