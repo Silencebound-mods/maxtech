@@ -38,7 +38,16 @@ public enum DisplayMode implements StringRepresentable {
     /** A recorded chart as one bar per hour; for {@link DisplaySourceKind#HISTORY}. */
     HIST("hist", 13),
     /** One line that scrolls: the text, the newest notices, or the value. */
-    TICKER("ticker", 14);
+    TICKER("ticker", 14),
+    /**
+     * One row per crafting CPU: item, bar, crafts done of total, time left; for
+     * {@link DisplaySourceKind#CRAFTING_CPUS}.
+     */
+    CPU_LINE("cpu_line", 15),
+    /**
+     * The steps with crafts in machines now across the CPUs, most first; for {@link DisplaySourceKind#CRAFTING_CPUS}.
+     */
+    CPU_LIST("cpu_list", 16);
 
     private static final DisplayMode[] VALUES = values();
     public static final Codec<DisplayMode> CODEC = StringRepresentable.fromEnum(DisplayMode::values);
@@ -93,6 +102,7 @@ public enum DisplayMode implements StringRepresentable {
         }
         return switch (this) {
             case GRID, TABLE -> source.listsTop();
+            case CPU_LINE, CPU_LIST -> source == DisplaySourceKind.CRAFTING_CPUS;
             case STACK -> source == DisplaySourceKind.STORAGE_KINDS;
             case HIST -> source == DisplaySourceKind.HISTORY;
             case TICKER -> !source.rows() && source != DisplaySourceKind.HISTORY && !source.listsTop();

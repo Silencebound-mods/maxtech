@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.display;
 import dev.silencebound.maxtech.storage.display.alarm.AlarmFeed;
 import dev.silencebound.maxtech.storage.display.crafting.CraftingDetail;
 import dev.silencebound.maxtech.storage.display.crafting.CraftingDetailFeed;
+import dev.silencebound.maxtech.storage.display.crafting.CpuFeed;
 import dev.silencebound.maxtech.storage.display.crafting.CraftingFeed;
 import dev.silencebound.maxtech.storage.display.material.MaterialFeed;
 import dev.silencebound.maxtech.storage.display.production.ProductionFeed;
@@ -26,6 +27,7 @@ public final class RowFeeds {
                     screen.host().settings().item().orElse(null));
             case CRAFTING_STEPS ->
                 new CraftingDetailFeed(screen, CraftingDetail.View.STEPS, screen.host().settings().item().orElse(null));
+            case CRAFTING_CPUS -> new CpuFeed(screen, screen.host().settings().mode() == DisplayMode.CPU_LIST);
             default -> null;
         };
     }
