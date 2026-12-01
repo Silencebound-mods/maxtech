@@ -35,7 +35,7 @@ import org.jspecify.annotations.Nullable;
  * shell sprite projected onto the block ({@link ConduitUvs#projected}), turned so its rows run along the tube. Its
  * border lines and rims ({@link ConduitSilhouette}) are opaque flat strips {@value #STRIP_OFFSET} px outside the glass,
  * one on each face beside an edge. With {@link ConduitLook.Shell#frameBars frame bars} the borders are solid bars
- * instead and the glass sits one bar in between them ({@link ConduitFrameGeometry}).
+ * instead and the glass fills the space between them, flush with their outer faces ({@link ConduitFrameGeometry}).
  */
 public final class ConduitGeometry {
     private static final Direction[] DIRECTIONS = Direction.values();
@@ -90,7 +90,7 @@ public final class ConduitGeometry {
                 DyeColor colour = key.colour();
                 if (labels && colour != null) {
                     // The letter sits on the glass, mostly away from the borders, so its ink suits the glass; with
-                    // frame bars on the set-in glass, between the bars.
+                    // frame bars on the glass between the bars.
                     double bar = ConduitFrameGeometry.barWidth(shell, key.type().thickness());
                     if (bar > 0) {
                         ConduitLabels.addDyeLetter(out, key.type().thickness(), key.arms(), colour,
@@ -140,7 +140,7 @@ public final class ConduitGeometry {
                 double depth = ring.max(side.getAxis()) - ring.min(side.getAxis());
                 double lift = look instanceof ConduitLook.Shell ? MARK_LIFT : ConduitLabels.LIFT;
                 if (look instanceof ConduitLook.Shell shell && ConduitFrameGeometry.barWidth(shell, thickness) > 0) {
-                    // On the set-in glass between the bars, past the collar, which would hide it.
+                    // On the glass between the bars, past the collar, which would hide it.
                     double bar = ConduitFrameGeometry.barWidth(shell, thickness);
                     AABB arm = ConduitShapes.armBeforeRing(thickness, side);
                     double collar = Math.min(shell.rim(), arm.max(side.getAxis()) - arm.min(side.getAxis()));

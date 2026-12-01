@@ -52,8 +52,12 @@ class ConduitItemGeometryTest {
         Set<String> mirrored = new HashSet<>();
         for (ConduitQuad quad : piece) {
             AABB box = quad.box();
-            min = Math.min(min, box.minX);
-            max = Math.max(max, box.maxX);
+            // The end stripes stand a hair outside the glass, which now lies on the block face.
+            boolean stripe = quad.argb() == (0xFF000000 | STRIPE);
+            if (!stripe) {
+                min = Math.min(min, box.minX);
+                max = Math.max(max, box.maxX);
+            }
             assertTrue(box.minY >= 0 && box.maxY <= 16 && box.minZ >= 0 && box.maxZ <= 16, "inside the block");
             assertTrue(!quad.culled(), "an item face is never culled");
             faces.add(key(quad.facing(), box.minX, box.maxX, box, quad.argb()));

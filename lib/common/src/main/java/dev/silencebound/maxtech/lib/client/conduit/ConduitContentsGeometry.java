@@ -104,8 +104,7 @@ public final class ConduitContentsGeometry {
             return out;
         }
         AABB core = ConduitShapes.core(thickness);
-        // Frame bars set the glass one bar in, so the contents go in by as much more.
-        double inset = look.inset() + ConduitFrameGeometry.barWidth(look, thickness);
+        double inset = look.inset();
         if (2 * inset >= ConduitShapes.width(thickness) - EPSILON) {
             return out;
         }

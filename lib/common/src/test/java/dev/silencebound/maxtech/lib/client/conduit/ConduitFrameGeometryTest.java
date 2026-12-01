@@ -189,10 +189,8 @@ class ConduitFrameGeometryTest {
                         continue;
                     }
                     double plane = ConduitGeometry.bound(quad.box(), quad.facing());
-                    double expected = quad.facing().getAxisDirection() == Direction.AxisDirection.POSITIVE
-                            ? HIGH - BAR
-                            : LOW + BAR;
-                    assertEquals(expected, plane, EPS, arms + "/" + rings + ": glass not one bar in " + quad);
+                    double expected = quad.facing().getAxisDirection() == Direction.AxisDirection.POSITIVE ? HIGH : LOW;
+                    assertEquals(expected, plane, EPS, arms + "/" + rings + ": glass not flush with the bars " + quad);
                     AABB pane = flat(quad).deflate(EPS);
                     for (AABB box : solids) {
                         assertFalse(pane.intersects(box.deflate(EPS)),
@@ -282,7 +280,7 @@ class ConduitFrameGeometryTest {
                         continue; // along an arm
                     }
                     // The lane sits just in front of the contents, still inside the glass.
-                    assertTrue(box.min(axis) >= LOW + BAR + 0.1 && box.max(axis) <= HIGH - BAR - 0.1,
+                    assertTrue(box.min(axis) >= LOW + 0.1 && box.max(axis) <= HIGH - 0.1,
                             arms + ": contents outside the glass " + quad);
                 }
             }
@@ -290,8 +288,8 @@ class ConduitFrameGeometryTest {
     }
 
     /**
-     * With labels, the dye letter and the mode marks sit {@link ConduitGeometry#MARK_LIFT} in front of the set-in
-     * glass, within the window between the bars, and touch no bar, collar or ring.
+     * With labels, the dye letter and the mode marks sit {@link ConduitGeometry#MARK_LIFT} in front of the glass,
+     * within the window between the bars, and touch no bar, collar or ring.
      */
     @Test
     void marksSitOnTheGlassBetweenTheBars() {
@@ -318,8 +316,8 @@ class ConduitFrameGeometryTest {
                     AABB box = mark.box();
                     Direction.Axis normal = mark.facing().getAxis();
                     double expected = mark.facing().getAxisDirection() == Direction.AxisDirection.POSITIVE
-                            ? HIGH - BAR + ConduitGeometry.MARK_LIFT
-                            : LOW + BAR - ConduitGeometry.MARK_LIFT;
+                            ? HIGH + ConduitGeometry.MARK_LIFT
+                            : LOW - ConduitGeometry.MARK_LIFT;
                     assertEquals(expected, box.min(normal), EPS, arms + "/" + rings + ": mark off the glass " + mark);
                     for (Direction.Axis axis : Direction.Axis.values()) {
                         // Across the tube; along an arm a mark lies wholly past the core.

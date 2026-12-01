@@ -29,7 +29,7 @@ import org.junit.jupiter.api.Test;
  */
 class ConduitShellSnapshotTest {
     private static final String SHA256 = "01c13c53aedfb194f12f7109d20d738dab520ca906e4c41099e246de67172899";
-    private static final String FRAME_SHA256 = "0edccc74ebe1cf77e59e1d6c1c3c636ec362b6f97d9640c6dd83125671949316";
+    private static final String FRAME_SHA256 = "45e04fc2053d8fbbbbe154e100a8d258ee5216777074ea583214de565f4050a7";
     private static final ResourceLocation GLASS = ResourceLocation.fromNamespaceAndPath("test", "block/glass");
     private static final ConduitContentsGeometry.Paint PAINT = new ConduitContentsGeometry.Paint(
             ResourceLocation.fromNamespaceAndPath("test", "block/still"),

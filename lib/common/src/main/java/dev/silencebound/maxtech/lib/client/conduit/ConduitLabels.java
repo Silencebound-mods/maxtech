@@ -151,8 +151,8 @@ public final class ConduitLabels {
     }
 
     /**
-     * Adds the letter as {@link #addDyeLetter(List, float, int, DyeColor, int, double)} on faces set {@code inset} px
-     * in from the core's and {@code inset} px in from each of their edges, as a framed shell's glass is.
+     * Adds the letter as {@link #addDyeLetter(List, float, int, DyeColor, int, double)} on the core's faces, kept
+     * {@code inset} px in from each of their edges, as a framed shell's glass is.
      */
     @SuppressWarnings("TooManyParameters") // the letter's conduit, dye, ink and placement; kept primitive
     static void addDyeLetter(List<ConduitQuad> out, float thickness, int arms, DyeColor colour, int ink, double lift,
@@ -167,7 +167,7 @@ public final class ConduitLabels {
             if (ConduitConnections.isConnected(arms, face)) {
                 continue;
             }
-            double half = width / 2;
+            double half = ConduitShapes.width(thickness) / 2;
             addGlyph(out, CENTRE + face.getStepX() * half, CENTRE + face.getStepY() * half,
                     CENTRE + face.getStepZ() * half, face, up(face), glyph, LETTER_COLUMNS, LETTER_ROWS, cell, ink,
                     lift);
@@ -195,8 +195,8 @@ public final class ConduitLabels {
     }
 
     /**
-     * Adds the glyph as {@link #addModeMark(List, float, Direction, ConduitFaceMode, double, int, double)} on sides set
-     * {@code inset} px in from the arm's and {@code inset} px in from their long edges, as a framed shell's glass is.
+     * Adds the glyph as {@link #addModeMark(List, float, Direction, ConduitFaceMode, double, int, double)} on sides of
+     * the arm, kept {@code inset} px in from their long edges, as a framed shell's glass is.
      */
     @SuppressWarnings("TooManyParameters") // the mark's arm, mode, position, colour and placement; kept primitive
     static void addModeMark(List<ConduitQuad> out, float thickness, Direction side, ConduitFaceMode mode,
@@ -206,7 +206,7 @@ public final class ConduitLabels {
         if (glyph == 0 || cell < MIN_CELL) {
             return;
         }
-        double half = (ConduitShapes.width(thickness) - 2 * inset) / 2;
+        double half = ConduitShapes.width(thickness) / 2;
         // The glyph's centre, measured along the arm from the block's centre.
         double along = CENTRE - (fromFace + MODE_ROWS * cell / 2);
         for (Direction face : DIRECTIONS) {
