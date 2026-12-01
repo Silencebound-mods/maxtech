@@ -104,11 +104,13 @@ public record CraftDelivery(Kind kind, String label) {
     /**
      * Offers the batch of job {@code job}'s item that arrived in storage since the last try
      * ({@link JobRun#handPending}) to the requester's inventory when it asked for that; what it does not take stays in
-     * storage. Called when outputs were counted and on each CPU run, outside any transaction. Returns the items moved.
+     * storage. Waits while the CPU still has to take some of the key from storage for its later steps. Called when
+     * outputs were counted and on each CPU run, outside any transaction. Returns the items moved.
      */
     static long handOver(ServerLevel level, CraftingJob job, JobRun run, NetworkState network) {
         long batch = run.handPending;
-        if (batch <= 0) {
+        if (batch <= 0 || run.pull.getLong(job.key()) > 0) {
+            // The CPU still has to take some of the key for its later steps: the batch waits for the run after that.
             return 0;
         }
         run.handPending = 0;
@@ -117,13 +119,13 @@ public record CraftDelivery(Kind kind, String label) {
             return 0;
         }
         ServerPlayer player = receiver(level, job, run, network);
-        long want = Math.min(batch, job.amount() - run.delivered);
+        long want = Math.min(batch, job.amount() - run.handed);
         if (player == null || want <= 0) {
             return 0;
         }
         long moved = DisplayTerminal.takeInto(player, network, item, want);
         if (moved > 0) {
-            run.delivered += moved;
+            run.handed += moved;
             run.changed();
         }
         return moved;
@@ -145,7 +147,7 @@ public record CraftDelivery(Kind kind, String label) {
         if (!(job.key().key() instanceof ItemKey item) || player == null) {
             return 0;
         }
-        long want = Math.min(job.amount() - run.delivered, run.buffer.getLong(job.key()));
+        long want = Math.min(job.amount() - run.handed, run.buffer.getLong(job.key()));
         if (want <= 0) {
             return 0;
         }
@@ -157,7 +159,7 @@ public record CraftDelivery(Kind kind, String label) {
         }
         if (moved > 0) {
             JobRun.subtract(run.buffer, job.key(), moved);
-            run.delivered += moved;
+            run.handed += moved;
             run.changed();
         }
         return moved;

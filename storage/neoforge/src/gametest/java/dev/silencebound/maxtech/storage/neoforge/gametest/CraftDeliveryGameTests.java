@@ -71,7 +71,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class CraftDeliveryGameTests {
     private static final String[] NAMES = {"craft_deliver_to_player", "craft_deliver_out_of_range",
             "craft_deliver_to_label", "craft_deliver_refused", "craft_deliver_full_inventory",
-            "craft_deliver_cancelled", "craft_deliver_label_access_lost", "craft_deliver_batches"};
+            "craft_deliver_cancelled", "craft_deliver_label_access_lost", "craft_deliver_batches",
+            "craft_deliver_partial_resume", "craft_deliver_cancel_after_hand_over", "craft_deliver_label_batches"};
 
     /** The "to me" cases. */
     private enum Case {
@@ -100,6 +101,9 @@ public final class CraftDeliveryGameTests {
         register(NAMES[5], helper -> toPlayer(helper, Case.CANCELLED));
         register(NAMES[6], helper -> toLabel(helper, true));
         register(NAMES[7], CraftDeliveryGameTests::batches);
+        register(NAMES[8], CraftDeliveryGameTests::partialResume);
+        register(NAMES[9], CraftDeliveryGameTests::cancelAfterHandOver);
+        register(NAMES[10], CraftDeliveryGameTests::labelBatches);
     }
 
     private CraftDeliveryGameTests() {
@@ -213,7 +217,7 @@ public final class CraftDeliveryGameTests {
         int count = 0;
         for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
             ItemStack stack = inventory.getItem(slot);
-            if (ItemKey.of(stack).equals(key.key())) {
+            if (!stack.isEmpty() && ItemKey.of(stack).equals(key.key())) {
                 count += stack.getCount();
             }
         }
@@ -366,6 +370,121 @@ public final class CraftDeliveryGameTests {
                     helper.assertValueEqual(count(inventory, STICK), 64, "sticks in the inventory");
                     helper.assertValueEqual(network(helper).contents().amount(STICK), 11L, "sticks left in storage");
                     helper.assertTrue(CraftDeliveries.get(helper.getLevel()).get(id[0]) == null, "delivery dropped");
+                    ONLINE.remove(player.getUUID());
+                }).thenSucceed();
+    }
+
+    /** Sixteen sticks from {@code planks} planks for {@code player}, delivered as {@code delivery}; returns the job. */
+    private static UUID submitSticks(GameTestHelper helper, ServerPlayer player, int planks, CraftDelivery delivery) {
+        NetworkState network = network(helper);
+        NetworkGameTests.insert(network, PLANKS, planks);
+        JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(),
+                CraftingPlanner.planNow(network, STICK, 16), JobQueue.Request.player(player.getUUID()));
+        UUID id = submission.job().orElseThrow().id();
+        CraftDeliveries.get(helper.getLevel()).put(id, delivery);
+        return id;
+    }
+
+    /** Each tick while {@code on} is set, the sticks job {@code id} waits for come back. */
+    private static void machine(GameTestHelper helper, UUID[] id, boolean[] on) {
+        helper.onEachTick(() -> {
+            if (on[0] && id[0] != null) {
+                NetworkState network = network(helper);
+                CraftStreamGameTests.arrive(network, STICK, CraftStreamGameTests.owed(network, id[0], STICK));
+            }
+        });
+    }
+
+    /**
+     * Sixteen sticks "to me" from four planks of eight: the eight made go to the player and the job ends partial. Four
+     * more planks resume it for exactly the eight still owed, which reach the player too.
+     */
+    private static void partialResume(GameTestHelper helper) {
+        setUp(helper, true);
+        ServerPlayer player = online(helper, "deliver_partial");
+        player.setPos(helper.absoluteVec(TERMINAL.above().getCenter()));
+        Inventory inventory = player.getInventory();
+        UUID[] id = new UUID[1];
+        boolean[] on = {true};
+        machine(helper, id, on);
+        helper.startSequence().thenWaitUntil(() -> network(helper))
+                .thenExecute(() -> id[0] = submitSticks(helper, player, 4, CraftDelivery.player()))
+                .thenWaitUntil(() -> helper.assertValueEqual(state(helper, id[0]), JobState.PARTIAL, "partial"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(count(inventory, STICK), 8, "the eight made handed over");
+                    helper.assertValueEqual(network(helper).contents().amount(STICK), 0L, "none in storage");
+                    NetworkGameTests.insert(network(helper), PLANKS, 4);
+                }).thenWaitUntil(() -> {
+                    CraftingJob job = CraftingJobs.get(helper.getLevel()).get(id[0]);
+                    if (job == null || job.state() == JobState.PARTIAL) {
+                        throw new GameTestAssertException("not resumed");
+                    }
+                    helper.assertValueEqual(job.amount(), 8L, "the resume plans what is still owed");
+                }).thenWaitUntil(() -> helper.assertValueEqual(state(helper, id[0]), JobState.DONE, "done"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(count(inventory, STICK), 16, "all sixteen handed over");
+                    helper.assertValueEqual(network(helper).contents().amount(STICK), 0L, "none in storage");
+                    helper.assertValueEqual(network(helper).contents().amount(PLANKS), 0L, "every plank used");
+                    ONLINE.remove(player.getUUID());
+                }).thenSucceed();
+    }
+
+    /**
+     * Cancelled after the first four sticks went to the player: they stay with the player, the planks of unsent crafts
+     * come back, and sticks still out land in storage, not with the player. Every stick made is somewhere once.
+     */
+    private static void cancelAfterHandOver(GameTestHelper helper) {
+        CraftingTestContent.Host host = setUp(helper, true);
+        ServerPlayer player = online(helper, "deliver_cancel");
+        player.setPos(helper.absoluteVec(TERMINAL.above().getCenter()));
+        Inventory inventory = player.getInventory();
+        UUID[] id = new UUID[1];
+        helper.startSequence().thenWaitUntil(() -> network(helper))
+                .thenExecute(() -> id[0] = submitSticks(helper, player, 8, CraftDelivery.player()))
+                .thenWaitUntil(() -> helper.assertTrue(owed(helper, id[0]) >= 4, "a craft out")).thenExecute(() -> {
+                    NetworkState network = network(helper);
+                    CraftStreamGameTests.arrive(network, STICK, 4);
+                    helper.assertValueEqual(count(inventory, STICK), 4, "the first batch handed over");
+                    long out = owed(helper, id[0]);
+                    helper.assertTrue(JobQueue.cancel(helper.getLevel(), id[0]), "cancelled");
+                    int sent = host.pushed;
+                    helper.assertValueEqual(network.contents().amount(PLANKS), 8L - 2L * sent, "unsent planks back");
+                    CraftStreamGameTests.arrive(network, STICK, out);
+                    helper.assertValueEqual(count(inventory, STICK), 4, "later sticks not handed over");
+                    helper.assertValueEqual(network.contents().amount(STICK), 4L * sent - 4L,
+                            "the rest of the sticks made in storage");
+                    ONLINE.remove(player.getUUID());
+                }).thenSucceed();
+    }
+
+    /** Sixteen sticks to a label, coming back craft by craft: all sixteen end in the chest at the end. */
+    private static void labelBatches(GameTestHelper helper) {
+        setUp(helper, true);
+        helper.setBlock(CHEST, Blocks.CHEST);
+        helper.setBlock(PORT, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.SOUTH)
+                .setValue(PortBlock.MODE, PortMode.EXPORT));
+        PortBlockEntity port = GameTestHelpers.getBlockEntity(helper, PORT, PortBlockEntity.class);
+        port.setLabel(DeviceLabel.of("Out", null));
+        ServerPlayer player = online(helper, "deliver_label_batches");
+        player.setPos(helper.absoluteVec(TERMINAL.above().getCenter()));
+        UUID[] id = new UUID[1];
+        boolean[] on = {true};
+        machine(helper, id, on);
+        helper.startSequence().thenWaitUntil(() -> {
+            network(helper);
+            helper.assertTrue(port.network() != null, "the port joined");
+        }).thenIdle(30)
+                .thenExecute(
+                        () -> id[0] = submitSticks(helper, player, 8, CraftDelivery.label(DeviceLabel.of("Out", null))))
+                .thenWaitUntil(() -> helper.assertValueEqual(state(helper, id[0]), JobState.DONE, "done"))
+                .thenExecute(() -> {
+                    ChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, CHEST, ChestBlockEntity.class);
+                    int inChest = 0;
+                    for (int slot = 0; slot < chest.getContainerSize(); slot++) {
+                        inChest += chest.getItem(slot).is(Items.STICK) ? chest.getItem(slot).getCount() : 0;
+                    }
+                    helper.assertValueEqual(inChest, 16, "sticks in the chest");
+                    helper.assertValueEqual(network(helper).contents().amount(STICK), 0L, "none left in storage");
                     ONLINE.remove(player.getUUID());
                 }).thenSucceed();
     }

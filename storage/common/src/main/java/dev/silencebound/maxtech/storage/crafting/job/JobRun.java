@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.storage.crafting.job;
 
+import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
@@ -41,7 +43,7 @@ public final class JobRun {
     private record Saved(UUID job, long origin, long cpu, boolean started, List<Long> sent, List<Long> received,
             List<Long> inflight, List<Amount> buffer, List<Amount> extras, List<Amount> need, List<Amount> missing,
             List<Amount> pull, long delivered, int priority, int cpuTier, boolean cancelling) {
-        static final Codec<Saved> CODEC = RecordCodecBuilder.create(i -> i
+        static final MapCodec<Saved> CODEC = RecordCodecBuilder.mapCodec(i -> i
                 .group(UUIDUtil.CODEC.fieldOf("job").forGetter(Saved::job),
                         Codec.LONG.fieldOf("origin").forGetter(Saved::origin),
                         Codec.LONG.optionalFieldOf("cpu", NO_CPU).forGetter(Saved::cpu),
@@ -61,7 +63,10 @@ public final class JobRun {
                 .apply(i, Saved::new));
     }
 
-    public static final Codec<JobRun> CODEC = Saved.CODEC.xmap(JobRun::new, JobRun::save);
+    /** The saved run beside the hand-over count, which the 16 fields of {@link Saved} have no room for. */
+    public static final Codec<JobRun> CODEC = Codec.mapPair(Saved.CODEC, Codec.LONG.optionalFieldOf("handed", 0L))
+            .codec()
+            .xmap(saved -> new JobRun(saved.getFirst(), saved.getSecond()), run -> Pair.of(run.save(), run.handed));
 
     private final UUID job;
     final long origin;
@@ -82,8 +87,13 @@ public final class JobRun {
      * finished outputs here too; they reach the buffer and go back to storage when the job ends.
      */
     final Object2LongLinkedOpenHashMap<KindKey<?>> pull = new Object2LongLinkedOpenHashMap<>();
-    /** The job's items handed to the requester's inventory so far (a delivery to the player). */
+    /** What the job's first request delivered so far, for a partial job's resume ({@link JobQueue}). */
     long delivered;
+    /**
+     * The job's items handed from storage to the requester's inventory so far (a delivery to the player); part of what
+     * {@link #delivered} counts once the job ends, never added to it.
+     */
+    long handed;
     /**
      * Finished outputs of the job's key that arrived in storage and still wait for one try to go to the requester's
      * inventory; the next handover ({@link CraftDelivery#handOver}) clears it. Not saved: after a restart they simply
@@ -130,7 +140,7 @@ public final class JobRun {
         this.cpuTier = cpuTier;
     }
 
-    private JobRun(Saved saved) {
+    private JobRun(Saved saved, long handed) {
         this(saved.job(), saved.origin(), saved.sent().size(), saved.priority(), saved.cpuTier());
         cancelling = saved.cancelling();
         cpu = saved.cpu();
@@ -146,6 +156,7 @@ public final class JobRun {
         load(missing, saved.missing());
         load(pull, saved.pull());
         delivered = saved.delivered();
+        this.handed = handed;
     }
 
     private static void load(Object2LongMap<KindKey<?>> map, List<Amount> amounts) {
