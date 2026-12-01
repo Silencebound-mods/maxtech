@@ -1851,3 +1851,12 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 - `ItemStack.useOn` runs `CommonHooks.onPlaceItemIntoWorld`: for any item but a `BucketItem` it captures block snapshots, posts `BlockEvent.EntityPlaceEvent` (or the multi-place event), and on cancel restores the snapshots and returns `FAIL`, sending no packet, so a GameTest mock player without a connection can test a cancelled placement (unlike a cancelled break event).
 - `Block.getDrops(state, serverLevel, pos, blockEntity, entity, tool)` runs the block's loot table only; the correct-tool check lives in the player's break path, so stone dropped this way with `ItemStack.EMPTY` as the tool gives cobblestone (the conduit layer's dug blocks).
 - `BlockStateProperties.DOUBLE_BLOCK_HALF` (doors, tall plants), `BED_PART`, `PISTON_TYPE` (piston heads) and `EXTENDED` (piston bases) mark the parts of blocks made of several; removing one part with `removeBlock` lets the other vanish through `updateShape`.
+## Recipe Book api types (2026-12-01; verified by compiling and the `recipe_*` GameTests)
+
+- Storage's `src/api` source set does not see `main` (only Lib's api), so codecs for api records live in `main`
+  (`PatternCodecs`, `RecipeCodecs`) and reuse each other there; `PatternCodecs.KEY` is public for that.
+- 1.21.1: `TagKey.isFor(ResourceKey<? extends Registry<?>>)` tells a wildcard `TagKey<?>`'s registry; to encode it with
+  `TagKey.codec(Registries.ITEM)` rebuild it with `TagKey.create(Registries.ITEM, tag.location())` instead of a cast.
+- Error Prone's `OperatorPrecedence` fails the build on `a && b || c && d` without parentheses.
+- Unit tests in `storage/common/src/test` cannot bootstrap the registries on 21.1 (Lib's `GameBootstrap` note), so
+  codec tests that hold item or fluid keys are GameTests.
