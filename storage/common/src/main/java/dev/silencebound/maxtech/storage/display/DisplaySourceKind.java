@@ -114,7 +114,14 @@ public enum DisplaySourceKind implements StringRepresentable {
      * One row per step of one crafting job with crafts done of total and its state, the job chosen like
      * {@link #CRAFTING_BLOCKERS} does. The value is unused (0).
      */
-    CRAFTING_STEPS("crafting_steps", 22, true, "jobs", true);
+    CRAFTING_STEPS("crafting_steps", 22, true, "jobs", true),
+    /**
+     * The network's crafting CPUs and what they make
+     * ({@link dev.silencebound.maxtech.storage.display.crafting.CpuRows}): in {@link DisplayMode#CPU_LINE} one row per
+     * CPU with its item, a bar, crafts done of total and the time left, in {@link DisplayMode#CPU_LIST} the steps with
+     * crafts in machines now, most first. The value is unused (0).
+     */
+    CRAFTING_CPUS("crafting_cpus", 23, true, "cpus", true);
 
     private static final DisplaySourceKind[] VALUES = values();
     /** By network id; ids may have gaps (sources added independently), which read as {@link #ITEM_COUNT}. */

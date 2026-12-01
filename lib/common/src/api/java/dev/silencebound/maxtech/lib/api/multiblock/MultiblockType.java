@@ -1,11 +1,14 @@
 package dev.silencebound.maxtech.lib.api.multiblock;
 
+import com.mojang.serialization.Codec;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.ApiStatus;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A kind of multiblock: which blocks are members, how the core is found, which neighbours join, its shape, how many
@@ -33,6 +36,7 @@ public final class MultiblockType<S> {
     private final ToIntFunction<Multiblock<S>> limit;
     private final IntSupplier ceiling;
     private final Supplier<S> newState;
+    private final @Nullable Codec<S> stateCodec;
     private final MultiblockLogic<S> logic;
 
     private MultiblockType(Builder<S> builder, Supplier<S> newState) {
@@ -45,6 +49,7 @@ public final class MultiblockType<S> {
         this.limit = builder.limit;
         this.ceiling = builder.ceiling;
         this.newState = newState;
+        this.stateCodec = builder.stateCodec;
         this.logic = builder.logic;
     }
 
@@ -93,6 +98,11 @@ public final class MultiblockType<S> {
         return Objects.requireNonNull(newState.get(), "newState");
     }
 
+    /** How the core saves its state ({@link Builder#saveState}); empty when the state is not saved. */
+    public Optional<Codec<S>> stateCodec() {
+        return Optional.ofNullable(stateCodec);
+    }
+
     /** The logic that hears this type's changes. */
     public MultiblockLogic<S> logic() {
         return logic;
@@ -114,6 +124,7 @@ public final class MultiblockType<S> {
         private boolean saveMembers = true;
         private ToIntFunction<Multiblock<S>> limit = multiblock -> Integer.MAX_VALUE;
         private IntSupplier ceiling = () -> DEFAULT_CEILING;
+        private @Nullable Codec<S> stateCodec;
         private MultiblockLogic<S> logic = new MultiblockLogic<>() {
         };
 
@@ -159,6 +170,16 @@ public final class MultiblockType<S> {
         /** Whether the core saves its member list ({@link FreeForm#saveMembers()}); true by default. */
         public Builder<S> saveMembers(boolean save) {
             this.saveMembers = save;
+            return this;
+        }
+
+        /**
+         * Saves the core's state with {@code codec}, next to the member list ({@link MultiblockCore}); without it a
+         * loaded core starts with a new state from the type. Encoded and decoded on the server thread when the core's
+         * chunk saves and loads.
+         */
+        public Builder<S> saveState(Codec<S> codec) {
+            this.stateCodec = Objects.requireNonNull(codec, "codec");
             return this;
         }
 

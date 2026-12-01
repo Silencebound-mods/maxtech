@@ -11,7 +11,11 @@ import org.jetbrains.annotations.ApiStatus;
  */
 @ApiStatus.Experimental
 public interface MultiblockLogic<S> {
-    /** {@code multiblock} works now: a new elected multiblock, or a designated core without (or out of) a conflict. */
+    /**
+     * {@code multiblock} works now: a new elected multiblock (placed alone or split off), or a designated core without
+     * (or out of) a conflict. A new multiblock's members are all in {@link Multiblock#members()} and
+     * {@link Multiblock#darkMembers()}; no {@code changed} reports them again. Not called when a core merely loads.
+     */
     default void formed(Multiblock<S> multiblock) {
     }
 
@@ -28,15 +32,18 @@ public interface MultiblockLogic<S> {
     }
 
     /**
-     * Members of the elected {@code original} no longer reach its core: each group of them is a new multiblock in
-     * {@code parts}, with a new state from the type and its first member as core.
+     * Members of {@code original} no longer reach its core. Elected: each group of them is a new multiblock in
+     * {@code parts}, with a new state from the type and its first member as core; {@code formed} follows for each.
+     * Designated: each group that reaches other cores of a conflict keeps them and their states, and {@code changed}
+     * follows for each part with its members compared to the shared ones before.
      */
     default void split(Multiblock<S> original, List<Multiblock<S>> parts) {
     }
 
     /**
      * {@code multiblock} stopped working: its core broke (an elected one only when it was the last member) or a
-     * designated core met a conflict.
+     * designated core met a conflict. When the last designated core breaks, {@code changed} follows on this view with
+     * every part as removed. Not called when a core's chunk merely unloads.
      */
     default void unformed(Multiblock<S> multiblock) {
     }

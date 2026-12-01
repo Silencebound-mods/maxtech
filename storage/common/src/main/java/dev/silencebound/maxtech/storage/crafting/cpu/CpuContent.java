@@ -17,9 +17,11 @@ import dev.silencebound.maxtech.storage.crafting.provider.CraftingDeliveries;
 import dev.silencebound.maxtech.storage.crafting.stock.BackgroundCrafts;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.registry.ModContent;
+import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import java.util.Set;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
+import net.minecraft.network.chat.Component;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.BlockItem;
@@ -29,9 +31,9 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.material.MapColor;
 
 /**
- * The crafting CPU (M7 C3, C4): three tiered cores, the storage, lane and cache part blocks, the core's block entity
- * type, info and toast texts, recipes and the finished-job toast payload. Placeholder textures until the owner picks
- * the look.
+ * The crafting CPU (M7 C3, C4): three tiered cores, the storage, lane and cache part blocks, three co-processor tiers
+ * that add lanes past the tier's cap, the core's block entity type, info and toast texts, recipes and the finished-job
+ * toast payload. Placeholder textures until the owner picks the look.
  */
 public final class CpuContent {
     public static final TagKey<Item> CORE_1_TAG = MaterialTags.component("crafting_cpu_tier_1");
@@ -65,6 +67,34 @@ public final class CpuContent {
     public static final BlockEntry<CpuPartBlock, BlockItem> CACHE = part(CpuPart.CACHE, "Crafting CPU Cache",
             "advanced_signal_processor");
 
+    public static final TagKey<Item> CO_PROCESSOR_BASIC_TAG = MaterialTags.component("crafting_cpu_co_processor_basic");
+    public static final TagKey<Item> CO_PROCESSOR_ADVANCED_TAG = MaterialTags
+            .component("crafting_cpu_co_processor_advanced");
+
+    // Co-processors scale like the cores: each tier is built from the one below on the next rung of the ladder.
+    public static final BlockEntry<CpuPartBlock, BlockItem> CO_PROCESSOR_BASIC = coProcessor(CpuPart.CO_PROCESSOR_BASIC,
+            "Basic Co-Processor",
+            (recipes, item) -> recipes.shaped(RecipeCategory.MISC, item).pattern("PLP").pattern("STS").pattern("PLP")
+                    .define('P', MaterialTags.SIGNAL_ALLOY_PLATE)
+                    .define('L', MaterialTags.component("advanced_logic_processor"))
+                    .define('S', MaterialTags.component("advanced_signal_processor"))
+                    .define('T', MaterialTags.TANTALUM_INGOT).unlockedBy("has_advanced_logic_processor",
+                            recipes.has(MaterialTags.component("advanced_logic_processor")))
+                    .save(recipes.output()));
+    public static final BlockEntry<CpuPartBlock, BlockItem> CO_PROCESSOR_ADVANCED = coProcessor(
+            CpuPart.CO_PROCESSOR_ADVANCED, "Advanced Co-Processor",
+            (recipes, item) -> recipes.shaped(RecipeCategory.MISC, item).pattern("DED").pattern("ECE").pattern("DED")
+                    .define('D', MaterialTags.DATA_CRYSTAL).define('E', MaterialTags.component("elite_logic_processor"))
+                    .define('C', CO_PROCESSOR_BASIC_TAG)
+                    .unlockedBy("has_co_processor", recipes.has(CO_PROCESSOR_BASIC_TAG)).save(recipes.output()));
+    public static final BlockEntry<CpuPartBlock, BlockItem> CO_PROCESSOR_ELITE = coProcessor(CpuPart.CO_PROCESSOR_ELITE,
+            "Elite Co-Processor",
+            (recipes, item) -> recipes.shaped(RecipeCategory.MISC, item).pattern("VLV").pattern("ECE").pattern("VLV")
+                    .define('V', MaterialTags.VOID_CRYSTAL).define('L', MaterialTags.component("void_lattice"))
+                    .define('E', MaterialTags.component("elite_signal_processor"))
+                    .define('C', CO_PROCESSOR_ADVANCED_TAG)
+                    .unlockedBy("has_co_processor", recipes.has(CO_PROCESSOR_ADVANCED_TAG)).save(recipes.output()));
+
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<CpuCoreBlockEntity>> CORE_BLOCK_ENTITY = Registrars
             .create(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("crafting_cpu", () -> new BlockEntityType<>(CpuCoreBlockEntity::new,
@@ -72,6 +102,8 @@ public final class CpuContent {
 
     private static final String INFO = "info." + MaxtechStorage.MOD_ID + ".crafting_cpu.";
     public static final String INFO_STATS = INFO + "stats";
+    /** {@link #INFO_STATS} with the lanes co-processors add. */
+    public static final String INFO_STATS_CO = INFO + "stats_co";
     public static final String INFO_CONFLICT = INFO + "conflict";
     public static final String INFO_IDLE = INFO + "idle";
     public static final String INFO_RUNNING = INFO + "running";
@@ -130,6 +162,8 @@ public final class CpuContent {
             ModContent.CONTENT.translation(state.translationKey(), state.english());
         }
         ModContent.CONTENT.translation(INFO_STATS, "CPU: %s steps, %s lanes, %s crafts per dispatch");
+        ModContent.CONTENT.translation(INFO_STATS_CO,
+                "CPU: %s steps, %s lanes (%s from co-processors), %s crafts per dispatch");
         ModContent.CONTENT.translation(INFO_CONFLICT, "Another CPU core touches this cluster: neither runs");
         ModContent.CONTENT.translation(INFO_IDLE, "Idle");
         ModContent.CONTENT.translation(INFO_RUNNING, "Crafting %s %s");
@@ -179,6 +213,27 @@ public final class CpuContent {
                         .define('T', MaterialTags.TANTALUM_INGOT)
                         .unlockedBy("has_" + processor, recipes.has(processorTag)).save(recipes.output()))
                 .creativeTab().register();
+    }
+
+    private static BlockEntry<CpuPartBlock, BlockItem> coProcessor(CpuPart part, String lang,
+            ContentRecipe<? super BlockItem> recipe) {
+        String name = "crafting_cpu_" + part.partName();
+        return ModContent.CONTENT.block(name, p -> new CpuPartBlock(part, p))
+                .properties(p -> p.mapColor(MapColor.COLOR_CYAN).strength(3.0F, 6.0F).sound(SoundType.METAL))
+                .simpleItem().model(BlockModel.cubeAll(MaxtechStorage.id("block/cpu/" + part.partName()))).lang(lang)
+                .loot(BlockLoot.SELF).tag(BlockTags.MINEABLE_WITH_PICKAXE).itemTag(MaterialTags.component(name))
+                .recipe(recipe).creativeTab().register();
+    }
+
+    /** The stats line of {@code stats}: {@link #INFO_STATS}, or {@link #INFO_STATS_CO} with co-processor lanes. */
+    public static Component statsLine(CpuStats stats) {
+        if (stats.coLanes() > 0) {
+            return Component.translatable(INFO_STATS_CO, InfoFormat.number(stats.steps()),
+                    InfoFormat.number(stats.lanes()), InfoFormat.number(stats.coLanes()),
+                    InfoFormat.number(stats.batch()));
+        }
+        return Component.translatable(INFO_STATS, InfoFormat.number(stats.steps()), InfoFormat.number(stats.lanes()),
+                InfoFormat.number(stats.batch()));
     }
 
     /**

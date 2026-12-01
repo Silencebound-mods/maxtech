@@ -62,6 +62,8 @@ public final class JobDriver {
     }
 
     private final Object2LongOpenHashMap<KindKey<?>> inputs = new Object2LongOpenHashMap<>();
+    /** What one dispatch offered, kept to count what the providers took; reused, as a run may dispatch per lane. */
+    private final Object2LongOpenHashMap<KindKey<?>> wanted = new Object2LongOpenHashMap<>();
     private long seenVersion = -1;
     /** Set by a dispatch pass when a step had inputs but its providers were locked (B09 item 26). */
     private boolean lockHeld;
@@ -346,7 +348,8 @@ public final class JobDriver {
             }
             int batch = (int) Math.min(Integer.MAX_VALUE, crafts);
             fillInputs(job, i, pattern, batch);
-            Object2LongOpenHashMap<KindKey<?>> wanted = new Object2LongOpenHashMap<>(inputs);
+            wanted.clear();
+            wanted.putAll(inputs);
             int done = CraftingDispatcher.dispatch(network, pattern, batch, inputs);
             List<NetworkState> linked = done > 0 ? List.of() : network.linkedNetworks();
             for (int l = 0; l < linked.size() && done == 0; l++) {
