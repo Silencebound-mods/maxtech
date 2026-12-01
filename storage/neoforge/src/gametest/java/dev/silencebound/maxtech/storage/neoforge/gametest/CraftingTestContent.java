@@ -12,6 +12,7 @@ import dev.silencebound.maxtech.storage.crafting.pattern.PatternHost;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlock;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
+import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -66,6 +67,10 @@ final class CraftingTestContent {
         private List<CraftingPattern> patterns = List.of();
         /** Crafts pushed so far. */
         int pushed;
+        /** Inputs handed over so far, per key; only while {@link #countInputs} is set. */
+        final Object2LongOpenHashMap<KindKey<?>> inputs = new Object2LongOpenHashMap<>();
+        /** Whether pushes add their inputs to {@link #inputs}. */
+        boolean countInputs;
 
         Host(BlockPos pos, BlockState state) {
             super(HOST_TYPE.get(), pos, state);
@@ -99,6 +104,11 @@ final class CraftingTestContent {
         @Override
         public boolean pushKinds(CraftingPattern pattern, int crafts, Object2LongMap<KindKey<?>> inputs) {
             pushed += crafts;
+            if (countInputs) {
+                for (Object2LongMap.Entry<KindKey<?>> entry : inputs.object2LongEntrySet()) {
+                    this.inputs.addTo(entry.getKey(), entry.getLongValue());
+                }
+            }
             return true;
         }
     }

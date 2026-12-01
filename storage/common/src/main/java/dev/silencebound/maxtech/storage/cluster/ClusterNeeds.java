@@ -48,7 +48,13 @@ public final class ClusterNeeds {
         /** a: cache blocks that add nothing. */
         CPU_CACHE_EXTRA(StatusPalette.Tone.WARN),
         /** Every cap of the tier is reached. */
-        CPU_COMPLETE(StatusPalette.Tone.GOOD);
+        CPU_COMPLETE(StatusPalette.Tone.GOOD),
+        /** a: lanes co-processors add past the tier's lane cap, b: the co-processor cap. */
+        CPU_CO_LANES(StatusPalette.Tone.GOOD),
+        /** a: co-processors that add nothing until their research is done. */
+        CPU_CO_LOCKED(StatusPalette.Tone.WARN),
+        /** a: co-processor lanes past the cap that add nothing, b: the cap. */
+        CPU_CO_EXTRA(StatusPalette.Tone.WARN);
 
         private final StatusPalette.Tone tone;
         private final String key;
@@ -112,17 +118,34 @@ public final class ClusterNeeds {
     }
 
     /**
-     * Adds a CPU's lines: a heading, then a conflict (and nothing else), or the part limit when reached, then per part
-     * how many more reach the tier's cap or how many add nothing, or that every cap is reached.
+     * A CPU's co-processors: {@code blocks} of them in the cluster, {@code locked} of those counting nothing for want
+     * of research, the lanes the others add ({@code lanes}, capped) and would add without the cap ({@code uncapped}),
+     * and the cap.
      */
+    public record CoProcessors(int blocks, int locked, int lanes, long uncapped, int cap) {
+        /** A cluster without co-processors. */
+        public static final CoProcessors NONE = new CoProcessors(0, 0, 0, 0, 0);
+    }
+
+    /** {@link #cpu(long, int, int, int, int, boolean, int, CpuStats.Caps, CpuStats.Parts, CoProcessors, List)}. */
     public static void cpu(long core, int tier, int storage, int lanes, int caches, boolean conflict, int maxParts,
             CpuStats.Caps caps, CpuStats.Parts parts, List<Need> out) {
+        cpu(core, tier, storage, lanes, caches, conflict, maxParts, caps, parts, CoProcessors.NONE, out);
+    }
+
+    /**
+     * Adds a CPU's lines: a heading, then a conflict (and nothing else), or the part limit when reached, then per part
+     * how many more reach the tier's cap or how many add nothing, or that every cap is reached; then the co-processors'
+     * lanes, those waiting for research and lanes past the co-processor cap.
+     */
+    public static void cpu(long core, int tier, int storage, int lanes, int caches, boolean conflict, int maxParts,
+            CpuStats.Caps caps, CpuStats.Parts parts, CoProcessors co, List<Need> out) {
         out.add(Need.of(Kind.CPU, core, tier, 0));
         if (conflict) {
             out.add(Need.of(Kind.CPU_CONFLICT, core, 0, 0));
             return;
         }
-        boolean limit = storage + lanes + caches >= maxParts;
+        boolean limit = storage + lanes + caches + co.blocks() >= maxParts;
         if (limit) {
             out.add(Need.of(Kind.CPU_PART_LIMIT, core, maxParts, 0));
         }
@@ -135,6 +158,16 @@ public final class ClusterNeeds {
                 Kind.CPU_CACHE_EXTRA, out);
         if (out.size() == before && !limit) {
             out.add(Need.of(Kind.CPU_COMPLETE, core, 0, 0));
+        }
+        if (co.lanes() > 0) {
+            out.add(Need.of(Kind.CPU_CO_LANES, core, co.lanes(), co.cap()));
+        }
+        if (co.locked() > 0) {
+            out.add(Need.of(Kind.CPU_CO_LOCKED, core, co.locked(), 0));
+        }
+        if (co.uncapped() > co.lanes()) {
+            out.add(Need.of(Kind.CPU_CO_EXTRA, core, (int) Math.min(Integer.MAX_VALUE, co.uncapped() - co.lanes()),
+                    co.cap()));
         }
     }
 

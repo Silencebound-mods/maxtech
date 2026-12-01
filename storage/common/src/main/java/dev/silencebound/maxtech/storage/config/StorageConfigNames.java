@@ -420,6 +420,11 @@ public final class StorageConfigNames {
             names.put(prefix + ".muPerLane", "MU per lane per tick");
             names.put(prefix + ".fePerLane", "Old cost key (deprecated)");
         }
+        names.put("crafting.cpu.coProcessor", "Co-processors");
+        names.put("crafting.cpu.coProcessor.basicLanes", "Lanes per basic");
+        names.put("crafting.cpu.coProcessor.advancedLanes", "Lanes per advanced");
+        names.put("crafting.cpu.coProcessor.eliteLanes", "Lanes per elite");
+        names.put("crafting.cpu.coProcessor.maxLanes", "Most co-processor lanes");
 
         names.put("bridges", "AE2 and RS bridges");
         names.put("bridges.refreshTicks", "Refresh gap (ticks)");
