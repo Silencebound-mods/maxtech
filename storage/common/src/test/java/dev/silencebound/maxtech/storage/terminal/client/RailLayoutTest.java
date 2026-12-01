@@ -16,10 +16,12 @@ import org.junit.jupiter.api.Test;
 class RailLayoutTest {
     private static final int[] WIDTHS = {320, 326, 360, 400, 426, 480, 640, 854};
     private static final int RIGHT_EXTRA = 19;
-    /** The Items row and every registered tab (seven today). */
-    private static final int SCREEN_ROWS = 8;
-    /** Kinds, Craftable and Filters. */
-    private static final int VIEW_ROWS = 3;
+    /** The Items row, the three groups and a tab of its own. */
+    private static final int SCREEN_ROWS = 5;
+    /** The one Filter entry. */
+    private static final int VIEW_ROWS = 1;
+    /** The filter popup: slot band, kinds title and buttons, up to eight kinds, the craftable line. */
+    private static final int FILTER_POPUP_HEIGHT = TerminalLayout.FILTER_STRIP_HEIGHT + 30 + 8 * 12 + 4 + 14;
     /** A full list of saved searches and the line that saves one. */
     private static final int SEARCH_LINES = TerminalPrefs.MAX_TABS + 1;
 
@@ -43,9 +45,8 @@ class RailLayoutTest {
                 // The popups lie over the panel, so they are checked on their own.
                 List<Box> popups = List.of(new Box("Kinds", popupX, 24, TerminalScreen.KINDS_WIDTH, 106),
                         new Box("Searches", popupX, 24, TerminalScreen.KINDS_WIDTH, searchHeight),
-                        new Box("Filters", placed.contentLeft() + TerminalLayout.FILTER_STRIP_X,
-                                TerminalLayout.FILTER_STRIP_Y, TerminalLayout.FILTER_STRIP_WIDTH,
-                                TerminalLayout.FILTER_STRIP_HEIGHT));
+                        new Box("Filter", placed.contentLeft() + TerminalLayout.FILTER_STRIP_X,
+                                TerminalLayout.FILTER_STRIP_Y, TerminalScreen.KINDS_WIDTH, FILTER_POPUP_HEIGHT));
                 for (Box popup : popups) {
                     assertEquals(List.of(), LayoutCheck.problems(screenWidth, 240, List.of(popup), List.of()),
                             popup.name() + " popup on a window " + screenWidth + " wide");

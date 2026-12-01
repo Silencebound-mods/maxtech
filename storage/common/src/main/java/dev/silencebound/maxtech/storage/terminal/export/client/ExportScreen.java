@@ -71,7 +71,8 @@ public final class ExportScreen extends TerminalSubScreen {
     public static void registerTab() {
         TerminalTabs.register(new TerminalTab(MaxtechStorage.id("export"), TerminalTab.sprite("tab_export"),
                 Component.translatable(ExportOutputs.TITLE_KEY), TerminalMenu::networked,
-                (parent, menu) -> new ExportScreen(menu, parent, parent.getTitle())));
+                (parent, menu) -> new ExportScreen(menu, parent, parent.getTitle()))
+                .inGroup(TerminalTabs.AUTOMATION, 1));
     }
 
     @Override

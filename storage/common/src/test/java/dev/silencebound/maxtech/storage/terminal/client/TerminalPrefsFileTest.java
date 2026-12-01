@@ -69,6 +69,23 @@ class TerminalPrefsFileTest {
         assertTrue(loaded.railExpanded());
     }
 
+    /** The last tab of each rail group survives the file; a file without it has none. */
+    @Test
+    void theLastTabOfAGroupSurvivesTheFile() {
+        TerminalPrefs<KindKey<?>> saved = new TerminalPrefs<>();
+        assertEquals(null, saved.groupTab("maxtech_storage:group_crafting"));
+        saved.setGroupTab("maxtech_storage:group_crafting", "maxtech_storage:order_list");
+        assertTrue(saved.isDirty());
+        JsonObject json = TerminalPrefsFile.write(saved, JsonOps.INSTANCE);
+
+        TerminalPrefs<KindKey<?>> loaded = new TerminalPrefs<>();
+        TerminalPrefsFile.read(JsonParser.parseString(json.toString()).getAsJsonObject(), JsonOps.INSTANCE, loaded);
+        assertEquals("maxtech_storage:order_list", loaded.groupTab("maxtech_storage:group_crafting"));
+        assertFalse(loaded.isDirty());
+        TerminalPrefsFile.read(JsonParser.parseString("{}").getAsJsonObject(), JsonOps.INSTANCE, loaded);
+        assertEquals(null, loaded.groupTab("maxtech_storage:group_crafting"));
+    }
+
     /** An old file's shared view becomes the same ticks on every terminal type that has no choice of its own. */
     @Test
     void anOldViewMigratesToTicks() {

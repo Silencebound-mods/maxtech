@@ -48,7 +48,8 @@ public final class OrderScreen extends TerminalSubScreen {
     public static void registerTab() {
         TerminalTabs.register(new TerminalTab(MaxtechStorage.id("order_list"), TerminalTab.sprite("tab_order"),
                 Component.translatable(OrderList.TITLE_KEY), TerminalMenu::networked,
-                (parent, menu) -> new OrderScreen(menu, parent, parent.getTitle(), "")));
+                (parent, menu) -> new OrderScreen(menu, parent, parent.getTitle(), ""))
+                .inGroup(TerminalTabs.CRAFTING, 1));
     }
 
     @Override

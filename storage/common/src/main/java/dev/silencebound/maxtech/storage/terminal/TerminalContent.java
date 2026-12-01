@@ -66,6 +66,10 @@ public final class TerminalContent {
     public static final String RAIL_COLLAPSE_HINT_KEY = key("rail.collapse.hint");
     public static final String RAIL_EXPAND_HINT_KEY = key("rail.expand.hint");
     public static final String RAIL_FILTERS_KEY = key("rail.filters");
+    public static final String RAIL_FILTER_HINT_KEY = key("rail.filter.hint");
+    public static final String RAIL_GROUP_CRAFTING_KEY = dev.silencebound.maxtech.storage.terminal.client.TerminalTabs.CRAFTING_KEY;
+    public static final String RAIL_GROUP_NETWORK_KEY = dev.silencebound.maxtech.storage.terminal.client.TerminalTabs.NETWORK_KEY;
+    public static final String RAIL_GROUP_AUTOMATION_KEY = dev.silencebound.maxtech.storage.terminal.client.TerminalTabs.AUTOMATION_KEY;
     public static final String RAIL_SEARCHES_KEY = key("rail.searches");
     public static final String RAIL_SAVE_KEY = key("rail.save");
     /**
@@ -180,7 +184,11 @@ public final class TerminalContent {
         ModContent.CONTENT.translation(RAIL_COLLAPSE_KEY, "Collapse");
         ModContent.CONTENT.translation(RAIL_COLLAPSE_HINT_KEY, "Collapse the rail to icons");
         ModContent.CONTENT.translation(RAIL_EXPAND_HINT_KEY, "Show the labels again");
-        ModContent.CONTENT.translation(RAIL_FILTERS_KEY, "Filters");
+        ModContent.CONTENT.translation(RAIL_FILTERS_KEY, "Filter");
+        ModContent.CONTENT.translation(RAIL_FILTER_HINT_KEY, "Kinds, craftable and the view filter slots");
+        ModContent.CONTENT.translation(RAIL_GROUP_CRAFTING_KEY, "Crafting");
+        ModContent.CONTENT.translation(RAIL_GROUP_NETWORK_KEY, "Network");
+        ModContent.CONTENT.translation(RAIL_GROUP_AUTOMATION_KEY, "Automation");
         ModContent.CONTENT.translation(RAIL_SEARCHES_KEY, "Searches");
         ModContent.CONTENT.translation(RAIL_SAVE_KEY, "+ Save search");
         ModContent.CONTENT.translation(RAIL_LABEL_JOBS, "Jobs");

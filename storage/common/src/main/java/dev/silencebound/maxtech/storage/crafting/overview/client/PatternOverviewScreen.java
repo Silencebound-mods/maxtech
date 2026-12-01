@@ -68,7 +68,8 @@ public final class PatternOverviewScreen extends TerminalSubScreen {
     public static void registerTab() {
         TerminalTabs.register(new TerminalTab(MaxtechStorage.id("pattern_overview"), TerminalTab.sprite("tab_patterns"),
                 Component.translatable(PatternOverview.TITLE_KEY), TerminalMenu::networked,
-                (parent, menu) -> new PatternOverviewScreen(menu, parent, parent.getTitle())));
+                (parent, menu) -> new PatternOverviewScreen(menu, parent, parent.getTitle()))
+                .inGroup(TerminalTabs.CRAFTING, 2));
     }
 
     @Override

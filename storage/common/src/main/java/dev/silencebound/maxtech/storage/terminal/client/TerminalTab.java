@@ -31,13 +31,31 @@ import org.jspecify.annotations.Nullable;
  * @param badge
  *            the tab's red or amber badge with its reason, null for none (B09 item 21d); read every frame, so it must
  *            hand out a cached badge
+ * @param group
+ *            the id of the {@link TerminalTabGroup} the tab belongs to, null for a tab of its own
+ * @param order
+ *            the tab's place among its group's tabs, lowest first
  */
 public record TerminalTab(ResourceLocation id, ResourceLocation icon, Component title, Predicate<TerminalMenu> visible,
-        Opener opener, Supplier<SideTabs.@Nullable Badge> badge) {
+        Opener opener, Supplier<SideTabs.@Nullable Badge> badge, @Nullable ResourceLocation group, int order) {
     /** A tab without a badge. */
     public TerminalTab(ResourceLocation id, ResourceLocation icon, Component title, Predicate<TerminalMenu> visible,
             Opener opener) {
         this(id, icon, title, visible, opener, () -> null);
+    }
+
+    /** A tab that stands alone on the rail. */
+    public TerminalTab(ResourceLocation id, ResourceLocation icon, Component title, Predicate<TerminalMenu> visible,
+            Opener opener, Supplier<SideTabs.@Nullable Badge> badge) {
+        this(id, icon, title, visible, opener, badge, null, 0);
+    }
+
+    /**
+     * This tab as a member of {@code group} (see {@link TerminalTabGroup}): the rail shows one entry for the group and
+     * its screens show the members as tabs along their top, in the order of {@code order}.
+     */
+    public TerminalTab inGroup(ResourceLocation group, int order) {
+        return new TerminalTab(id, icon, title, visible, opener, badge, group, order);
     }
 
     /** Builds a tab's screen. */

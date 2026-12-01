@@ -10,7 +10,6 @@ import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.RenderPipelines;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonInfo;
-import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.terminal.KindChoice;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
@@ -19,8 +18,6 @@ import dev.silencebound.maxtech.storage.terminal.TerminalPrefs;
 import dev.silencebound.maxtech.storage.terminal.client.RailLayout.Group;
 import dev.silencebound.maxtech.storage.terminal.client.RailLayout.Row;
 import dev.silencebound.maxtech.storage.terminal.client.RailLayout.Rows;
-import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterContent;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
@@ -41,7 +38,6 @@ import org.jspecify.annotations.Nullable;
  * network has no craftable filter and no Screens group. Client only.
  */
 final class TerminalRail extends ExtractWidget {
-    private static final ResourceLocation GRID_ICON = TerminalTab.sprite("tab_grid");
     private static final int ICON = 16;
     private static final int BADGE_ROOM = 8;
     private static final String[] FILTER_GLYPH = {"#########", ".#######.", "..#####..", "...###...", "...###...",
@@ -51,25 +47,17 @@ final class TerminalRail extends ExtractWidget {
 
     /** What the rail's View and Searches rows read and do; the terminal screen's own state. */
     interface View {
-        boolean kindsOpen();
+        /** Whether the filter popup (kinds, craftable, view filter slots) is open. */
+        boolean filterOpen();
 
-        void toggleKinds();
+        void toggleFilter();
+
+        /** Whether any part of the filter is not at its default: a kind choice, the craftable filter or a slot. */
+        boolean filterActive();
 
         KindChoice choice();
 
         boolean craftableOnly();
-
-        void toggleCraftable();
-
-        /** Whether the menu has view filter slots. */
-        boolean hasFilters();
-
-        boolean filtersOpen();
-
-        void toggleFilters();
-
-        /** Whether a view filter sits in any of the slots. */
-        boolean filtersSet();
 
         boolean searchesOpen();
 
@@ -93,18 +81,13 @@ final class TerminalRail extends ExtractWidget {
     record Actions(Runnable openItems, Consumer<TerminalTab> openTab, Runnable rebuild) {
     }
 
-    private enum ViewRow {
-        KINDS, CRAFTABLE, FILTERS
-    }
-
     private final TerminalMenu menu;
     private final TerminalPrefs<KindKey<?>> prefs;
     private final @Nullable ResourceLocation current;
     private final @Nullable View view;
     private final Actions actions;
     private final boolean expanded;
-    private final List<TerminalTab> tabs = new ArrayList<>();
-    private final List<ViewRow> viewRows = new ArrayList<>(3);
+    private final List<RailModel.Entry> entries;
     private final Rows rows;
     /** Whether the saved searches are listed in the rail; false: one row opens them as a popup. */
     private final boolean inlineSearches;
@@ -125,31 +108,21 @@ final class TerminalRail extends ExtractWidget {
         this.actions = actions;
         this.expanded = expanded;
         boolean listsScreens = RailModel.listsScreens(menu.status());
-        for (TerminalTab tab : TerminalTabs.all()) {
-            if (listsScreens || tab.visible().test(menu)) {
-                tabs.add(tab);
-            }
-        }
-        if (view != null) {
-            viewRows.add(ViewRow.KINDS);
-            if (listsScreens) {
-                viewRows.add(ViewRow.CRAFTABLE);
-            }
-            if (view.hasFilters()) {
-                viewRows.add(ViewRow.FILTERS);
-            }
-        }
-        int screenRows = listsScreens ? 1 + tabs.size() : 0;
+        this.entries = RailModel.entries(
+                RailModel.listed(TerminalTabs.all(), listsScreens, tab -> tab.visible().test(menu)),
+                TerminalTabs.groups());
+        int viewRows = view == null ? 0 : 1;
+        int screenRows = listsScreens ? 1 + entries.size() : 0;
         int searchRows = RailLayout.NO_SEARCHES;
         boolean inline = false;
         if (view != null) {
             int lines = view.searches().size() + (view.canSaveSearch() ? 1 : 0);
             inline = expanded && lines > 0
-                    && RailLayout.rows(true, viewRows.size(), screenRows, lines).height() <= availableHeight;
+                    && RailLayout.rows(true, viewRows, screenRows, lines).height() <= availableHeight;
             searchRows = inline ? lines : RailLayout.SEARCHES_POPUP;
         }
         this.inlineSearches = inline;
-        this.rows = RailLayout.rows(expanded, viewRows.size(), screenRows, searchRows);
+        this.rows = RailLayout.rows(expanded, viewRows, screenRows, searchRows);
         this.height = rows.height();
     }
 
@@ -173,13 +146,8 @@ final class TerminalRail extends ExtractWidget {
         return getY();
     }
 
-    /** The screen y of the row of view row {@code which}, for the popup that opens beside it. */
-    int kindsRowY() {
-        return rowY(Group.VIEW, viewRows.indexOf(ViewRow.KINDS));
-    }
-
-    int filtersRowY() {
-        return rowY(Group.VIEW, viewRows.indexOf(ViewRow.FILTERS));
+    int filterRowY() {
+        return rowY(Group.VIEW, 0);
     }
 
     int searchesRowY() {
@@ -243,11 +211,7 @@ final class TerminalRail extends ExtractWidget {
             return;
         }
         if (row.group() == Group.VIEW && view != null) {
-            switch (viewRows.get(row.index())) {
-                case KINDS -> view.toggleKinds();
-                case CRAFTABLE -> view.toggleCraftable();
-                case FILTERS -> view.toggleFilters();
-            }
+            view.toggleFilter();
         } else if (row.group() == Group.SEARCHES && view != null) {
             view.toggleSearches();
         } else if (row.group() == Group.SCREENS && row.index() == 0) {
@@ -255,9 +219,10 @@ final class TerminalRail extends ExtractWidget {
                 actions.openItems().run();
             }
         } else if (row.group() == Group.SCREENS) {
-            TerminalTab tab = tabs.get(row.index() - 1);
-            if (!tab.id().equals(current)) {
-                actions.openTab().accept(tab);
+            RailModel.Entry entry = entries.get(row.index() - 1);
+            TerminalTab target = RailModel.target(entry, prefs.groupTab(entry.id().toString()), this::tabEnabled);
+            if (target != null && !target.id().equals(current)) {
+                actions.openTab().accept(target);
             }
         }
     }
@@ -379,13 +344,23 @@ final class TerminalRail extends ExtractWidget {
                 lit ? AccentFrame.BAR_TOP : save ? AccentFrame.LABEL : AccentFrame.TEXT, false);
     }
 
-    /** Whether the row works now: the craftable filter and the screens need an online network. */
-    private boolean enabled(Row row) {
-        if (row.group() == Group.SCREENS && row.index() > 0) {
-            return RailModel.screensEnabled(menu.status()) && tabs.get(row.index() - 1).visible().test(menu);
+    /** Whether a tab's screen can be opened now: an online network and the tab's own say. */
+    private boolean tabEnabled(TerminalTab tab) {
+        return RailModel.screensEnabled(menu.status()) && tab.visible().test(menu);
+    }
+
+    private boolean entryEnabled(RailModel.Entry entry) {
+        for (TerminalTab tab : entry.tabs()) {
+            if (tabEnabled(tab)) {
+                return true;
+            }
         }
-        return row.group() != Group.VIEW || view == null || viewRows.get(row.index()) != ViewRow.CRAFTABLE
-                || RailModel.screensEnabled(menu.status());
+        return false;
+    }
+
+    /** Whether the row works now: the screens need an online network. */
+    private boolean enabled(Row row) {
+        return row.group() != Group.SCREENS || row.index() == 0 || entryEnabled(entries.get(row.index() - 1));
     }
 
     private void drawIcon(GuiGraphicsExtractor graphics, Row row, int x, int y, boolean lit, boolean enabled) {
@@ -396,23 +371,16 @@ final class TerminalRail extends ExtractWidget {
         } else if (row.group() == Group.SCREENS && row.index() == 0) {
             graphics.blitSprite(RenderPipelines.GUI_TEXTURED, TerminalScreen.itemsIcon(), x + 3, y + 3, 10, 10, tint);
         } else if (row.group() == Group.SCREENS) {
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, tabs.get(row.index() - 1).icon(), x, y, ICON, ICON, tint);
-        } else if (view != null && viewRows.get(row.index()) == ViewRow.KINDS) {
-            KindChoice choice = view.choice();
-            int inset = (ICON - 10) / 2;
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, TerminalScreen.choiceIcon(choice), x + inset, y + inset,
-                    10, 10);
-            if (!choice.equals(KindChoice.ALL)) {
-                // A mix or nothing: a cyan corner says the icon is not the whole story.
-                graphics.fill(x + ICON - 4, y + 1, x + ICON - 1, y + 4, AccentFrame.BAR_TOP);
-            }
-        } else if (view != null && viewRows.get(row.index()) == ViewRow.FILTERS) {
-            glyph(graphics, FILTER_GLYPH, x + 3, y + 4, colour);
-            if (view.filtersSet()) {
-                graphics.fill(x + ICON - 4, y + 1, x + ICON - 1, y + 4, AccentFrame.BAR_TOP);
-            }
+            RailModel.Entry entry = entries.get(row.index() - 1);
+            TerminalTabGroup group = entry.group();
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED,
+                    group != null ? group.icon() : entry.tabs().getFirst().icon(), x, y, ICON, ICON, tint);
         } else {
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, GRID_ICON, x, y, ICON, ICON, tint);
+            glyph(graphics, FILTER_GLYPH, x + 3, y + 4, colour);
+            if (view != null && view.filterActive()) {
+                // Something is not at its default: a cyan corner says so.
+                graphics.fill(x + ICON - 4, y + 1, x + ICON - 1, y + 4, AccentFrame.BAR_TOP);
+            }
         }
     }
 
@@ -431,12 +399,6 @@ final class TerminalRail extends ExtractWidget {
             boolean lit) {
         if (badge != null) {
             Accent.dot(graphics, x + 1, midY - SideTabs.BADGE / 2, SideTabs.BADGE, badge.level().colour());
-        } else if (row.group() == Group.VIEW && view != null && viewRows.get(row.index()) == ViewRow.CRAFTABLE) {
-            graphics.fill(x - 1, midY - 4, x + 7, midY + 4, AccentFrame.SLOT_EDGE);
-            graphics.fill(x, midY - 3, x + 6, midY + 3, AccentFrame.SLOT);
-            if (view.craftableOnly()) {
-                graphics.fill(x + 1, midY - 2, x + 5, midY + 2, AccentFrame.BAR_TOP);
-            }
         } else if (row.group() != Group.SCREENS) {
             for (int i = 0; i < 3; i++) {
                 graphics.fill(x + i * 2, midY, x + i * 2 + 1, midY + 1, AccentFrame.LABEL);
@@ -461,23 +423,25 @@ final class TerminalRail extends ExtractWidget {
             return row.index() < searches.size() && searches.get(row.index()).equals(view.activeSearch());
         }
         if (row.group() == Group.VIEW) {
-            if (view == null) {
-                return false;
-            }
-            return switch (viewRows.get(row.index())) {
-                case KINDS -> view.kindsOpen();
-                case CRAFTABLE -> view.craftableOnly();
-                case FILTERS -> view.filtersOpen();
-            };
+            return view != null && view.filterOpen();
         }
         if (row.index() == 0) {
             return current == null;
         }
-        return tabs.get(row.index() - 1).id().equals(current);
+        return entries.get(row.index() - 1).contains(current);
     }
 
     private SideTabs.@Nullable Badge badge(Row row) {
-        return row.group() == Group.SCREENS && row.index() > 0 ? tabs.get(row.index() - 1).badge().get() : null;
+        if (row.group() != Group.SCREENS || row.index() == 0) {
+            return null;
+        }
+        for (TerminalTab tab : entries.get(row.index() - 1).tabs()) {
+            SideTabs.Badge badge = tab.badge().get();
+            if (badge != null) {
+                return badge;
+            }
+        }
+        return null;
     }
 
     private Component label(Row row) {
@@ -485,20 +449,19 @@ final class TerminalRail extends ExtractWidget {
             return Component.translatable(TerminalContent.RAIL_SEARCHES_KEY);
         }
         if (row.group() == Group.VIEW) {
-            return Component.translatable(switch (viewRows.get(row.index())) {
-                case KINDS -> TerminalContent.KINDS_TITLE_KEY;
-                case CRAFTABLE -> TerminalContent.RAIL_CRAFTABLE_KEY;
-                case FILTERS -> TerminalContent.RAIL_FILTERS_KEY;
-            });
+            return Component.translatable(TerminalContent.RAIL_FILTERS_KEY);
         }
         if (row.index() == 0) {
             return Component.translatable(TerminalContent.RAIL_ITEMS_KEY);
         }
-        TerminalTab tab = tabs.get(row.index() - 1);
+        RailModel.Entry entry = entries.get(row.index() - 1);
+        TerminalTabGroup group = entry.group();
+        if (group != null) {
+            return group.label();
+        }
+        TerminalTab tab = entry.tabs().getFirst();
         String key = TerminalContent.RAIL_LABELS.get(tab.id().getPath());
-        return key != null && tab.id().getNamespace().equals(dev.silencebound.maxtech.storage.MaxtechStorage.MOD_ID)
-                ? Component.translatable(key)
-                : tab.title();
+        return key != null ? Component.translatable(key) : tab.title();
     }
 
     private List<Component> tooltip(Row row) {
@@ -511,31 +474,21 @@ final class TerminalRail extends ExtractWidget {
             }
             return List.of(Component.translatable(TerminalContent.RAIL_SEARCHES_KEY));
         }
-        if (row.group() == Group.VIEW && view != null && !enabled(row)) {
-            return List.of(Component.translatable(RequestContent.FILTER_ALL_KEY), unavailable());
-        }
         if (row.group() == Group.VIEW && view != null) {
-            return switch (viewRows.get(row.index())) {
-                case KINDS ->
-                    List.of(Component.translatable(TerminalContent.VIEW_KEY, TerminalScreen.choiceName(view.choice())),
-                            Component.translatable(TerminalContent.VIEW_HINT_KEY));
-                case CRAFTABLE -> List.of(Component.translatable(
-                        view.craftableOnly() ? RequestContent.FILTER_CRAFTABLE_KEY : RequestContent.FILTER_ALL_KEY));
-                case FILTERS -> List.of(Component.translatable(ViewFilterContent.SLOTS_KEY),
-                        Component.translatable(ViewFilterContent.SLOTS_HINT_KEY));
-            };
+            return List.of(Component.translatable(TerminalContent.RAIL_FILTERS_KEY),
+                    Component.translatable(TerminalContent.RAIL_FILTER_HINT_KEY));
         }
         if (row.index() == 0) {
             return List.of(Component.translatable(TerminalContent.RAIL_ITEMS_HINT_KEY));
         }
-        TerminalTab tab = tabs.get(row.index() - 1);
+        RailModel.Entry entry = entries.get(row.index() - 1);
+        TerminalTabGroup group = entry.group();
+        Component title = group != null ? group.title() : entry.tabs().getFirst().title();
         if (!enabled(row)) {
-            return List.of(tab.title(), unavailable());
+            return List.of(title, unavailable());
         }
-        SideTabs.Badge badge = tab.badge().get();
-        return badge == null
-                ? List.of(tab.title())
-                : List.of(tab.title(), badge.reason().copy().withColor(badge.level().colour()));
+        SideTabs.Badge badge = badge(row);
+        return badge == null ? List.of(title) : List.of(title, badge.reason().copy().withColor(badge.level().colour()));
     }
 
     /** Why a greyed row is greyed: the terminal's status line ("No power" and so on). */

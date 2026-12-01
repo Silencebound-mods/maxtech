@@ -38,7 +38,7 @@ public final class RecordsScreen extends TerminalSubScreen {
     public static void registerTab() {
         TerminalTabs.register(new TerminalTab(MaxtechStorage.id("network_history"), TerminalTab.sprite("tab_history"),
                 Component.translatable(RecordTexts.TAB), TerminalMenu::networked,
-                (parent, menu) -> new RecordsScreen(menu, parent, parent.getTitle())));
+                (parent, menu) -> new RecordsScreen(menu, parent, parent.getTitle())).inGroup(TerminalTabs.NETWORK, 1));
     }
 
     @Override

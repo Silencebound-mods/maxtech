@@ -112,6 +112,11 @@ public final class TerminalPrefsFile {
         }
         root.add("sizes", sizes);
         root.addProperty("railExpanded", prefs.railExpanded());
+        JsonObject groupTabs = new JsonObject();
+        for (Map.Entry<String, String> entry : prefs.groupTabs().entrySet()) {
+            groupTabs.addProperty(entry.getKey(), entry.getValue());
+        }
+        root.add("groupTabs", groupTabs);
         return root;
     }
 
@@ -161,6 +166,15 @@ public final class TerminalPrefsFile {
         boolean rail = !(root.get("railExpanded") instanceof JsonPrimitive primitive && primitive.isBoolean())
                 || primitive.getAsBoolean();
         prefs.load(pins, tabs, choices, sizes, rail);
+        Map<String, String> lastTabs = new java.util.LinkedHashMap<>();
+        if (root.get("groupTabs") instanceof JsonObject object) {
+            for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
+                if (entry.getValue() instanceof JsonPrimitive tab && tab.isString()) {
+                    lastTabs.put(entry.getKey(), tab.getAsString());
+                }
+            }
+        }
+        prefs.loadGroupTabs(lastTabs);
     }
 
     /** A saved choice: {@code only} or {@code hiding} with kind ids; null when it is neither. */

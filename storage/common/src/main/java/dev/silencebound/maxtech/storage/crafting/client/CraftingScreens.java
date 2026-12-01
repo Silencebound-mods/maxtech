@@ -28,7 +28,7 @@ public final class CraftingScreens {
         TerminalTabs.register(new TerminalTab(MaxtechStorage.id("crafting_jobs"), TerminalTab.sprite("tab_jobs"),
                 Component.translatable(RequestContent.JOBS_TITLE_KEY), TerminalMenu::networked,
                 (parent, menu) -> new CraftingJobsScreen(menu, parent, parent.getTitle()).focus(JobToasts.badgeJob()),
-                JobToasts::jobsBadge));
+                JobToasts::jobsBadge).inGroup(TerminalTabs.CRAFTING, 0));
         PatternOverviewScreen.registerTab();
         OrderScreen.registerTab();
     }

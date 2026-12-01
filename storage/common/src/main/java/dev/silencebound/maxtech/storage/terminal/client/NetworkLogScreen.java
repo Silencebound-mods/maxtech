@@ -44,7 +44,8 @@ public final class NetworkLogScreen extends TerminalSubScreen {
     public static void registerTab() {
         TerminalTabs.register(new TerminalTab(MaxtechStorage.id("network_log"), TerminalTab.sprite("tab_log"),
                 Component.translatable(TerminalContent.LOG_TAB_KEY), TerminalMenu::networked,
-                (parent, menu) -> new NetworkLogScreen(menu, parent, parent.getTitle())));
+                (parent, menu) -> new NetworkLogScreen(menu, parent, parent.getTitle()))
+                .inGroup(TerminalTabs.NETWORK, 0));
     }
 
     @Override

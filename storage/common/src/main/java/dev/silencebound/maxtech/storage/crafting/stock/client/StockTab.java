@@ -16,6 +16,7 @@ public final class StockTab {
     public static void init() {
         TerminalTabs.register(new TerminalTab(MaxtechStorage.id("stock_keepers"), TerminalTab.sprite("tab_stock"),
                 Component.translatable(StockTexts.TAB_TITLE), TerminalMenu::networked,
-                (parent, menu) -> new StockTabScreen(menu, parent, parent.getTitle())));
+                (parent, menu) -> new StockTabScreen(menu, parent, parent.getTitle()))
+                .inGroup(TerminalTabs.AUTOMATION, 0));
     }
 }
