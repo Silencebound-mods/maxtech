@@ -226,7 +226,10 @@ public final class KindDisplayGameTests {
                 .thenSucceed();
     }
 
-    /** A label used with a water bucket counts buckets: labels never take a bucket's fluid. */
+    /**
+     * A label used with a water bucket counts buckets: labels never take a bucket's fluid. Pins behaviour that predates
+     * other kinds (a guard for later changes, not a regression test of a fix).
+     */
     private static void labelBucketCountsBucket(GameTestHelper helper) {
         SmartLabelBlockEntity label = SmartLabelGameTests.label(helper, NetworkGameTests.at(3), Direction.EAST,
                 LabelSettings.DEFAULT);
@@ -241,7 +244,10 @@ public final class KindDisplayGameTests {
         helper.succeed();
     }
 
-    /** A label counting a kind no loaded mod registers keeps it through a save and a load, unchanged. */
+    /**
+     * A label counting a kind no loaded mod registers keeps it through a save and a load, unchanged. Pins what
+     * {@code KindKey.CODEC} already does for unknown resources (a guard, not a regression test of a fix).
+     */
     private static void labelUnknownKindKept(GameTestHelper helper) {
         RegistryOps<Tag> ops = CellGameTests.ops(helper);
         CompoundTag other = new CompoundTag();

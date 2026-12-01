@@ -140,6 +140,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
     public static final int MAX_LEFTOVER_TICKS = 100;
     /** The least time without progress before a batch is given up. */
     static final int MIN_GIVE_UP_TICKS = 200;
+    private static final long[] NO_NEEDS = new long[0];
     private static final String SLOTS = "patterns";
     private static final String BLOCKING = "blocking";
     private static final String BATCHES = "batches";
@@ -265,6 +266,11 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
     private @Nullable StuckReason dispatchStuck;
     /** Why the last output pass moved nothing while outputs were due; cleared by a pass that moves something. */
     private @Nullable StuckReason outputStuck;
+    /**
+     * Whether the last batch went in short: a machine without transactions took less than it promised and kept it, so
+     * the batch's outputs will not all come. Cleared by the next batch that goes in whole.
+     */
+    private boolean shortBatch;
     private @Nullable CachedBlockLookup<EnergyHandler> machineEnergy;
 
     /**
@@ -803,7 +809,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         // Inputs into handlers without transactions, by input; made only for a batch that has one.
         @Nullable
         KindStorage<?>[] foreign = null;
-        long[] needs = new long[0];
+        long[] needs = NO_NEEDS;
         try (Transaction root = Transaction.openRoot()) {
             for (int i = 0; i < keys.length; i++) {
                 PatternInput input = pattern.inputs().get(i);
@@ -849,10 +855,14 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
                     return null;
                 }
             }
-            if (foreign != null && !ProviderKinds.insertForeign(foreign, keys, needs, link.network(), root)) {
+            int foreignMoves = foreign == null
+                    ? ProviderKinds.WHOLE
+                    : ProviderKinds.insertForeign(foreign, keys, needs, link.network(), root);
+            if (foreignMoves == ProviderKinds.REFUSED) {
                 return null;
             }
             root.commit();
+            shortBatch = foreignMoves == ProviderKinds.SHORT;
             return keys;
         }
     }
@@ -1150,6 +1160,9 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         StuckReason output = outputStuck;
         if (output != null) {
             return output;
+        }
+        if (shortBatch) {
+            return StuckReason.SHORT_BATCH;
         }
         StuckReason lock = locked();
         return lock != null ? lock : dispatchStuck;

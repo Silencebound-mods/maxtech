@@ -136,6 +136,7 @@ public final class LogicActionGameTests {
         KindTestContent.init();
         register("logic_action_move_items_exact", LogicActionGameTests::moveExact);
         register("logic_action_move_kind", LogicActionGameTests::moveKind);
+        register("logic_action_craft_kind", LogicActionGameTests::craftKind);
         register("logic_action_move_items_partial_and_full", LogicActionGameTests::movePartialAndFull);
         register("logic_action_move_interface", LogicActionGameTests::moveInterface);
         register("logic_action_move_interface_refused", LogicActionGameTests::moveInterfaceRefused);
@@ -432,6 +433,35 @@ public final class LogicActionGameTests {
                     helper.assertValueEqual(keys, List.of(LogicLang.LOG_CRAFT_FAILED, LogicLang.LOG_CRAFT_REFUSED),
                             "log");
                 }).thenSucceed();
+    }
+
+    /**
+     * A craft request for a key of another stored kind goes to the background queue as that key, and counts as running
+     * for the graph until it ends (a second pulse is refused while it runs).
+     */
+    private static void craftKind(GameTestHelper helper) {
+        LogicControllerBlockEntity entity = setUp(helper, "la_craft_kind");
+        StockKeepingGameTests.FakeQueue queue = StockKeepingGameTests.QUEUE;
+        KindKey<Integer> key = new KindKey<>(KindTestContent.SIMULATING, 7);
+        helper.startSequence().thenWaitUntil(() -> network(helper, entity))
+                .thenExecute(() -> entity.worker().setGraph(0, "Craft",
+                        onPulse(NodeTypes.REQUEST_CRAFT,
+                                s -> s.withItem("item", LogicKey.of(key)).withNumber("amount", 500))))
+                .thenWaitUntil(() -> ran(helper, entity)).thenExecute(() -> pulse(helper))
+                .thenWaitUntil(() -> helper.assertValueEqual(queue.calls(network(helper, entity)).size(), 1, "calls"))
+                .thenExecute(() -> {
+                    BackgroundCrafting.Request request = queue.calls(network(helper, entity)).getFirst().request();
+                    helper.assertValueEqual(request.key(), key, "key");
+                    helper.assertValueEqual(request.amount(), 500L, "amount");
+                    helper.assertTrue(entity.worker().craftRunning(LogicKey.of(key)), "running for the graph");
+                    pulse(helper);
+                }).thenIdle(5).thenExecute(() -> {
+                    helper.assertValueEqual(queue.calls(network(helper, entity)).size(), 1, "calls while it runs");
+                    helper.assertValueEqual(why(entity, 2), LogicLang.WHY_CRAFT_RUNNING, "why");
+                    queue.calls(network(helper, entity)).getFirst().done().accept(BackgroundCrafting.Outcome.DONE);
+                }).thenIdle(5).thenExecute(() -> helper.assertFalse(entity.worker().craftRunning(LogicKey.of(key)),
+                        "not running once it ended"))
+                .thenSucceed();
     }
 
     /**

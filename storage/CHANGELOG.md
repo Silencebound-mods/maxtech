@@ -131,6 +131,9 @@ Api changes are marked **Api**.
   same in words.
 
 ### Fixed
+- A pattern provider waiting for a chemical from a machine that only executes no longer shows "output blocked" while the
+  output is not there yet. A batch a machine took only part of now shows its own stuck reason instead of waiting
+  silently.
 - A cancelled crafting job no longer voids fluids storage has no room for: the CPU keeps them and stays busy until
   storage has room; breaking the core puts them in the controller's recovery bin.
 - Cable part items (terminals, ports, display panel, interfaces, links and the rest) are centred in their icons, with

@@ -13,23 +13,22 @@ import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindBridges;
 import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindHandler;
 import dev.silencebound.maxtech.lib.neoforge.api.transfer.SimulatingKindBridge;
 import dev.silencebound.maxtech.lib.neoforge.api.transfer.SimulatingKindHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.SnapshotJournal;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.BooleanSupplier;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.SnapshotJournal;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import java.util.Set;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.capabilities.ItemCapability;
+import java.util.function.BooleanSupplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -39,6 +38,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.BlockCapability;
+import net.neoforged.neoforge.capabilities.ItemCapability;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import org.jspecify.annotations.Nullable;
 
@@ -46,8 +46,9 @@ import org.jspecify.annotations.Nullable;
  * GameTest-only resource kinds and a block for the ports' kind tests ({@link PortKindGameTests}): a one-key store with
  * {@code int} amounts and only simulate-flag calls, reached through Lib's {@link SimulatingKindBridge} as one of two
  * kinds, one that simulates and one that only executes. A store can be set to lie: its executes then move half of what
- * they are asked while its simulations promise all of it. A third kind has only a container item, whose store journals
- * its changes in the transaction ({@link TxStore}), for the transactional container tests.
+ * they are asked while its simulations promise all of it. A third kind journals its changes in the transaction
+ * ({@link TxStore}): in a container item for the transactional container tests, and on a store block that offers it for
+ * the providers' mixed batches.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 final class KindTestContent {
@@ -82,7 +83,10 @@ final class KindTestContent {
     /** A container item of the {@link #TRANSACTIONAL} kind, whose store rolls back with the transaction. */
     static final RegistryEntry<Item, Item> TX_CONTAINER = ITEMS.register("test_kind_tx_container",
             id -> new Item(new Item.Properties()));
-    /** A kind with only a transactional container item side, no block side. */
+    /**
+     * A kind with a transactional container item side, and a block side on a {@link StoreEntity} whose
+     * {@link StoreEntity#txSide} is set.
+     */
     static final ResourceKind<Integer> TRANSACTIONAL = transactionalKind();
     static final RegistryEntry<Block, StoreBlock> STORE = BLOCKS.register("test_kind_store",
             id -> new StoreBlock(BlockBehaviour.Properties.of()));
@@ -113,7 +117,9 @@ final class KindTestContent {
             @Override
             public Cache<Integer> cache(ServerLevel level, BlockPos pos, Direction side, BooleanSupplier isValid,
                     Runnable onInvalidate) {
-                return Optional::empty;
+                return () -> level.getBlockEntity(pos) instanceof StoreEntity entity && entity.txSide
+                        ? Optional.of(entity.tx)
+                        : Optional.empty();
             }
 
             @Override
@@ -159,6 +165,8 @@ final class KindTestContent {
         boolean executeOnly;
         /** Whether executes move half of what they are asked (rounded up) while simulations promise all of it. */
         boolean lies;
+        /** Whether executing inserts move half of what they are asked (rounded up); extracts stay honest. */
+        boolean shortInserts;
         /** How many executing calls ran; a refused move must leave it at 0. */
         int executes;
         /** Whether nothing can be extracted, simulated or not (a one-way input). */
@@ -187,7 +195,7 @@ final class KindTestContent {
                 throwingInserts--;
                 throw new IllegalStateException("test store: insert refused by throwing");
             }
-            int moved = lies ? (room + 1) / 2 : room;
+            int moved = lies || shortInserts ? (room + 1) / 2 : room;
             key = what;
             amount += moved;
             return moved;
@@ -320,6 +328,9 @@ final class KindTestContent {
 
     static final class StoreEntity extends BlockEntity {
         final Store store = new Store();
+        /** The {@link #TRANSACTIONAL} kind's store, offered on every face while {@link #txSide} is set. */
+        final TxStore tx = new TxStore();
+        boolean txSide;
 
         StoreEntity(BlockPos pos, BlockState state) {
             super(STORE_TYPE.get(), pos, state);

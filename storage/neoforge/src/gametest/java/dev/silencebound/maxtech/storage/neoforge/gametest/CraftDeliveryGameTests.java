@@ -72,7 +72,8 @@ public final class CraftDeliveryGameTests {
     private static final String[] NAMES = {"craft_deliver_to_player", "craft_deliver_out_of_range",
             "craft_deliver_to_label", "craft_deliver_refused", "craft_deliver_full_inventory",
             "craft_deliver_cancelled", "craft_deliver_label_access_lost", "craft_deliver_batches",
-            "craft_deliver_partial_resume", "craft_deliver_cancel_after_hand_over", "craft_deliver_label_batches"};
+            "craft_deliver_partial_resume", "craft_deliver_cancel_after_hand_over", "craft_deliver_label_batches",
+            "craft_deliver_waits_for_later_step"};
 
     /** The "to me" cases. */
     private enum Case {
@@ -80,9 +81,13 @@ public final class CraftDeliveryGameTests {
     }
     private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
     private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
+    private static final KindKey<ItemKey> LADDER = StorageKeys.of(ItemKey.of(Items.LADDER));
     private static final CraftingPattern STICKS = new CraftingPattern(CraftingPattern.Kind.CRAFTING,
             List.of(new PatternInput(new PatternIngredient.Exact(PLANKS), 2, Optional.empty(), false)),
             List.of(new PatternOutput(STICK, 4, 1f)), Optional.empty(), Optional.empty());
+    private static final CraftingPattern LADDERS = new CraftingPattern(CraftingPattern.Kind.PROCESSING,
+            List.of(new PatternInput(new PatternIngredient.Exact(STICK), 4, Optional.empty(), false)),
+            List.of(new PatternOutput(LADDER, 1, 1f)), Optional.empty(), Optional.empty());
     private static final BlockPos TERMINAL = NetworkGameTests.at(4);
     private static final BlockPos PORT = NetworkGameTests.at(2).south();
     private static final BlockPos CHEST = PORT.south();
@@ -104,6 +109,7 @@ public final class CraftDeliveryGameTests {
         register(NAMES[8], CraftDeliveryGameTests::partialResume);
         register(NAMES[9], CraftDeliveryGameTests::cancelAfterHandOver);
         register(NAMES[10], CraftDeliveryGameTests::labelBatches);
+        register(NAMES[11], CraftDeliveryGameTests::waitsForLaterStep);
     }
 
     private CraftDeliveryGameTests() {
@@ -486,6 +492,46 @@ public final class CraftDeliveryGameTests {
                     helper.assertValueEqual(inChest, 16, "sticks in the chest");
                     helper.assertValueEqual(network(helper).contents().amount(STICK), 0L, "none left in storage");
                     ONLINE.remove(player.getUUID());
+                }).thenSucceed();
+    }
+
+    /**
+     * Eight sticks "to me" and a ladder of four more in one order, both stick steps out together (a second lane). Of
+     * the twelve sticks reported back only two reach storage (as if a bus took the rest): the CPU takes them for the
+     * ladder and still owes two, so the player gets nothing yet, though the eight are counted. Once the other ten are
+     * back in storage, the CPU takes its two and the eight go to the player while the job still runs.
+     */
+    private static void waitsForLaterStep(GameTestHelper helper) {
+        CraftingTestContent.Host host = setUp(helper, true);
+        host.setPatterns(List.of(STICKS, LADDERS));
+        helper.setBlock(NetworkGameTests.at(2).above(2), CpuContent.LANE.get());
+        ServerPlayer player = online(helper, "deliver_later_step");
+        player.setPos(helper.absoluteVec(TERMINAL.above().getCenter()));
+        Inventory inventory = player.getInventory();
+        UUID[] id = new UUID[1];
+        helper.startSequence().thenWaitUntil(() -> network(helper)).thenIdle(5).thenExecute(() -> {
+            NetworkState network = network(helper);
+            NetworkGameTests.insert(network, PLANKS, 6);
+            JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(),
+                    CraftingPlanner.planOrderNow(network,
+                            List.of(new CraftingPlanner.Root(STICK, 8), new CraftingPlanner.Root(LADDER, 1))),
+                    JobQueue.Request.player(player.getUUID()));
+            id[0] = submission.job().orElseThrow(() -> new GameTestAssertException("refused: " + submission.refusal()))
+                    .id();
+            CraftDeliveries.get(helper.getLevel()).put(id[0], CraftDelivery.player());
+        }).thenWaitUntil(() -> helper.assertValueEqual(owed(helper, id[0]), 12L, "three stick crafts out"))
+                .thenExecute(() -> {
+                    NetworkState network = network(helper);
+                    NetworkGameTests.insert(network, STICK, 2);
+                    CraftingDeliveries.delivered(network, STICK, 12);
+                    helper.assertValueEqual(count(inventory, STICK), 0, "nothing handed over while the CPU owes some");
+                    NetworkGameTests.insert(network, STICK, 10);
+                }).thenWaitUntil(() -> helper.assertValueEqual(count(inventory, STICK), 8, "the eight handed over"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(state(helper, id[0]), JobState.RUNNING, "the job still runs");
+                    helper.assertValueEqual(network(helper).contents().amount(STICK), 0L, "none left in storage");
+                    ONLINE.remove(player.getUUID());
+                    JobQueue.cancel(helper.getLevel(), id[0]);
                 }).thenSucceed();
     }
 

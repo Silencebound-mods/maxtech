@@ -15,6 +15,7 @@ import dev.silencebound.maxtech.storage.crafting.stock.BackgroundCrafts;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
 import dev.silencebound.maxtech.storage.network.DeviceLink;
 import dev.silencebound.maxtech.storage.network.FacingAccess;
+import dev.silencebound.maxtech.storage.network.KindMoves;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.OperationMoves;
 import dev.silencebound.maxtech.storage.storagechest.StorageChestBlockEntity;
@@ -886,7 +887,7 @@ public final class PortWorker {
             if (!filter.acceptsKey(wrapped)) {
                 continue;
             }
-            long moved = PortKindMoves.pull(handler, network.interned(wrapped), resource, amount, transfer);
+            long moved = KindMoves.pull(handler, network.interned(wrapped), resource, amount, transfer);
             if (moved > 0) {
                 lane.index = index;
                 return moved;
@@ -931,7 +932,7 @@ public final class PortWorker {
                 continue;
             }
             tried++;
-            long moved = PortKindMoves.push(handler, key, lane.unwrap(key), allowed, transfer);
+            long moved = KindMoves.push(handler, key, lane.unwrap(key), allowed, transfer);
             if (moved > 0) {
                 if (roundRobin) {
                     lane.turn = (i + 1) % size;
@@ -1251,8 +1252,8 @@ public final class PortWorker {
         while (moved < budget) {
             long step = Math.min(budget - moved, batch);
             long done = intoDevice
-                    ? PortKindMoves.push(handler, moving, resource, step, transfer)
-                    : PortKindMoves.pull(handler, moving, resource, step, transfer);
+                    ? KindMoves.push(handler, moving, resource, step, transfer)
+                    : KindMoves.pull(handler, moving, resource, step, transfer);
             if (done <= 0) {
                 break;
             }
