@@ -394,6 +394,9 @@ Parts, by topic. A new section goes at the end of the part it fits:
 - Client to server is the same: `ServerboundCustomPayloadPacket`'s 32,767-byte `MAX_PAYLOAD_SIZE` applies only to
   discarded (unregistered) payloads, so a registered payload such as the logic editor's whole-graph save is bounded by
   its own codec (`ByteBufCodecs.COMPOUND_TAG` uses `NbtAccounter.defaultQuota()`, 2 MiB) (M7L area F, patched sources).
+  Same on 1.21.1 (patched 1.21.1 sources with NeoForge 21.1.268): `ServerboundCustomPayloadPacket`'s 32767 only goes
+  to `DiscardedPayload.codec`, and `GenericPacketSplitter` splits serverbound packets too; the receiver disconnects
+  once the joined parts pass `NeoForgeConfig.COMMON.splitPacketMaxSizeLimitMb` (default 128) or 65535 parts.
 - `ByteBufCodecs.STRING_UTF8` refuses strings over 32,767 characters on encode (`EncoderException: String too big`).
 - `ServerboundContainerButtonClickPacket(containerId, buttonId)` writes the button id as a var-int, so a menu can pack an
   action and an entry id into it (Storage's `TerminalAction`: four bits of kind, the rest the key id plus one) and needs

@@ -40,10 +40,12 @@ import org.jspecify.annotations.Nullable;
  * A crafting CPU's progress view (owner decision 2026-12-01), slotless. Opens for players with access to the core's
  * network and stays open while they keep it and stay in reach. On the server, once the screen asked ({@link #WATCH}),
  * it watches the core's own job through a job-only {@link CraftingSession} (the job's tree, progress deltas, tiles and
- * stuck providers, as the terminal's jobs screen gets them) and sends a {@link CpuStatus} when the job, the CPU or the
- * job's progress changed, at most every {@link CraftingSession#STATUS_INTERVAL} ticks for progress. Nothing about other
- * jobs is ever sent. {@link #CANCEL} cancels the core's job with the jobs screen's rule and action. No ticker: the work
- * runs in {@link #broadcastChanges()} while the menu is open. Server state is null on the client.
+ * stuck providers, as the terminal's jobs screen gets them; only while the viewer may access the job's network too,
+ * which can be a linked one; a job the session cannot watch is tried again every
+ * {@link CraftingSession#STATUS_INTERVAL} ticks) and sends a {@link CpuStatus} when the job, the CPU or the job's
+ * progress changed, at most every {@link CraftingSession#STATUS_INTERVAL} ticks for progress. Nothing about other jobs
+ * is ever sent. {@link #CANCEL} cancels the core's job with the jobs screen's rule and action. No ticker: the work runs
+ * in {@link #broadcastChanges()} while the menu is open. Server state is null on the client.
  */
 public final class CpuMenu extends AbstractContainerMenu implements SyncedListHolder, JobViewMenu {
     /** Button: the screen is ready; start sending. */
@@ -56,6 +58,7 @@ public final class CpuMenu extends AbstractContainerMenu implements SyncedListHo
     private static final double RANGE_BUFFER = 4.0;
 
     private final @Nullable CpuCoreBlockEntity core;
+    private final @Nullable Player viewer;
     private final @Nullable Consumer<CustomPacketPayload> sender;
     private final @Nullable CraftingSession session;
     private final CraftingClientData data = new CraftingClientData();
@@ -72,11 +75,15 @@ public final class CpuMenu extends AbstractContainerMenu implements SyncedListHo
     private CpuStats sentStats = CpuStats.NONE;
     private boolean sentConflict;
     private long nextStatus;
+    /** The job the session could not watch last, and when to try it again. */
+    private @Nullable UUID failedJob;
+    private long nextWatch;
 
     private CpuMenu(int containerId, @Nullable CpuCoreBlockEntity core, @Nullable Player player,
             @Nullable Consumer<CustomPacketPayload> sender) {
         super(ModMenus.CRAFTING_CPU.get(), containerId);
         this.core = core;
+        this.viewer = player;
         this.sender = sender;
         this.session = core == null || player == null || sender == null
                 ? null
@@ -122,16 +129,21 @@ public final class CpuMenu extends AbstractContainerMenu implements SyncedListHo
         return true;
     }
 
-    /** The network whose storage the core's job uses (it may be a linked one), else the core's own. */
+    /**
+     * The network whose storage the core's job uses (it may be a linked one), else the core's own; null when the viewer
+     * may not access it, so a job from a network they cannot see is never sent or cancelled from here.
+     */
     private @Nullable NetworkState jobNetwork() {
         CpuCoreBlockEntity at = core;
-        if (at == null || !(at.getLevel() instanceof ServerLevel level)) {
+        Player player = viewer;
+        if (at == null || player == null || !(at.getLevel() instanceof ServerLevel level)) {
             return null;
         }
         UUID job = at.job();
         JobRun run = job == null ? null : CraftingRuns.get(level).get(job);
-        NetworkState network = run == null ? null : JobDriver.network(level, run.origin());
-        return network != null ? network : at.network();
+        NetworkState origin = run == null ? null : JobDriver.network(level, run.origin());
+        NetworkState network = origin != null ? origin : at.network();
+        return network != null && network.canAccess(player) ? network : null;
     }
 
     /** The last status the server sent; null before the first. Client side. */
@@ -177,6 +189,7 @@ public final class CpuMenu extends AbstractContainerMenu implements SyncedListHo
             watching = true;
             sentOnce = false;
             watchedJob = null;
+            failedJob = null;
             return true;
         }
         UUID job = at.job();
@@ -200,14 +213,18 @@ public final class CpuMenu extends AbstractContainerMenu implements SyncedListHo
         }
         long now = level.getGameTime();
         UUID job = at.job();
-        if (!Objects.equals(job, watchedJob)) {
+        if (!Objects.equals(job, watchedJob) && (!Objects.equals(job, failedJob) || now >= nextWatch)) {
             if (job == null) {
                 current.unwatch();
                 watchedJob = null;
             } else if (current.watch(job)) {
                 watchedJob = job;
+                failedJob = null;
+            } else {
+                // The session cannot find the job yet (its network is forming) or the viewer may not see its network.
+                failedJob = job;
+                nextWatch = now + CraftingSession.STATUS_INTERVAL;
             }
-            // Else the session cannot find the job yet (its network is forming); tried again next tick.
         }
         JobRun run = job == null ? null : CraftingRuns.get(level).get(job);
         long version = run == null ? -1 : run.version();

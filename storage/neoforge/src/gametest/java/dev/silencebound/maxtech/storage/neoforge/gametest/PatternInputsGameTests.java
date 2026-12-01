@@ -66,7 +66,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class PatternInputsGameTests {
     private static final String[] NAMES = {"pattern_inputs_codec", "pattern_inputs_terminal_cap",
-            "pattern_inputs_provider_push"};
+            "pattern_inputs_provider_push", "pattern_inputs_table_slots"};
     private static final String LOWERED = "pattern_inputs_lowered_cap";
     /** The cap {@link #LOWERED}'s environment sets. */
     private static final int LOWERED_CAP = 20;
@@ -79,6 +79,7 @@ public final class PatternInputsGameTests {
         register(NAMES[0], PatternInputsGameTests::codec);
         register(NAMES[1], PatternInputsGameTests::terminalCap);
         register(NAMES[2], PatternInputsGameTests::providerPush);
+        register(NAMES[3], PatternInputsGameTests::tableSlots);
         register(LOWERED, PatternInputsGameTests::loweredCap);
     }
 
@@ -279,6 +280,36 @@ public final class PatternInputsGameTests {
         menu.setCarried(ItemStack.EMPTY);
         helper.assertValueEqual(panel.draft().filledInputs(), DEFAULT_CAP + 19, "a pattern above the cap loads whole");
         helper.assertTrue(panel.ghost(player, DEFAULT_CAP + 18, IRON), "and its inputs stay editable");
+        helper.succeed();
+    }
+
+    /**
+     * The crafting, stonecutting and smithing modes take inputs only in the slots they show (nine, one, three): a click
+     * or a ghost on a hidden slot is refused and leaves the draft as it was; processing takes slots up to the cap.
+     */
+    private static void tableSlots(GameTestHelper helper) {
+        ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "pattern_inputs_table");
+        PatternTerminalBlockEntity terminal = terminal(helper, NetworkGameTests.at(2));
+        TerminalMenu menu = TerminalMenu.server(1, player.getInventory(), terminal, update -> {
+        });
+        PatternPanel panel = PatternGameTests.panel(menu);
+        record Mode(Action action, int shown) {
+        }
+        for (Mode mode : List.of(new Mode(Action.MODE_CRAFTING, 9), new Mode(Action.MODE_STONECUTTING, 1),
+                new Mode(Action.MODE_SMITHING, 3))) {
+            click(menu, player, Action.CLEAR, 0);
+            click(menu, player, mode.action(), 0);
+            helper.assertTrue(panel.ghost(player, mode.shown() - 1, IRON), mode + ": the last slot shown");
+            helper.assertTrue(!panel.ghost(player, mode.shown(), IRON), mode + ": a hidden slot by ghost");
+            menu.setCarried(new ItemStack(Items.IRON_INGOT));
+            helper.assertTrue(!menu.clickMenuButton(player, Action.SET.button(PatternDraft.GRID)),
+                    mode + ": a hidden slot by click");
+            menu.setCarried(ItemStack.EMPTY);
+            helper.assertValueEqual(panel.draft().filledInputs(), 1, mode + ": only the shown slot filled");
+            helper.assertTrue(panel.draft().input(mode.shown() - 1).isPresent(), mode + ": in its place");
+        }
+        click(menu, player, Action.MODE_PROCESSING, 0);
+        helper.assertTrue(panel.ghost(player, PatternDraft.GRID, IRON), "processing takes slot nine");
         helper.succeed();
     }
 

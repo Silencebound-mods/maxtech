@@ -136,6 +136,8 @@ Api changes are marked **Api**.
   same in words.
 
 ### Fixed
+- A crafting CPU's progress view no longer shows or cancels a job from a linked network the viewer may not access.
+- The pattern terminal's crafting, stonecutting and smithing modes no longer fill input slots they do not show.
 - A pattern provider waiting for a chemical from a machine that only executes no longer shows "output blocked" while the
   output is not there yet. A batch a machine took only part of now shows its own stuck reason instead of waiting
   silently.

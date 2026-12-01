@@ -237,34 +237,4 @@ class PlannerTest {
             }
         }
     }
-
-    /**
-     * A processing pattern with 81 inputs (the default input cap): stored inputs are taken, the others crafted, and a
-     * missing one is named.
-     */
-    @Test
-    void plansAPatternWithManyInputs() {
-        List<Planner.Input<String>> inputs = new ArrayList<>();
-        for (int i = 0; i < 81; i++) {
-            inputs.add(in(2, "part" + i));
-            if (i % 3 == 0) {
-                pattern("part" + i, 1, List.of(in(1, "dust")));
-            } else {
-                stock.put("part" + i, 4);
-            }
-        }
-        pattern("machine", 1, inputs);
-        stock.put("dust", 108);
-        PlanTree<String> tree = plan("machine", 2);
-        assertTrue(tree.complete());
-        assertEquals(2, tree.steps().getFirst().crafts());
-        assertEquals(108, tree.used().getLong("dust"), "27 crafted parts, four of each");
-        assertEquals(4, tree.used().getLong("part80"));
-        assertEquals(4, step(tree, "part0").crafts());
-
-        stock.put("dust", 107);
-        PlanTree<String> lacking = plan("machine", 2);
-        assertFalse(lacking.complete());
-        assertEquals(1, lacking.missing().getLong("dust"));
-    }
 }

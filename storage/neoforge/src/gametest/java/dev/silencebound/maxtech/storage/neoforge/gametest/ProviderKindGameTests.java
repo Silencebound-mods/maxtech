@@ -25,6 +25,7 @@ import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.JobState;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
+import dev.silencebound.maxtech.storage.crafting.provider.LockMode;
 import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
 import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
@@ -77,7 +78,7 @@ public final class ProviderKindGameTests {
     private static final String[] NAMES = {"provider_kind_push_and_pull", "provider_kind_refused_full",
             "provider_kind_refused_execute_only", "provider_kind_short_undone", "provider_kind_short_kept",
             "pattern_kind_draft_and_ghost", "provider_kind_execute_only_pull_waits", "provider_kind_output_blocked",
-            "provider_kind_mixed_short_kept", "provider_kind_mixed_short_undone"};
+            "provider_kind_mixed_short_kept", "provider_kind_mixed_short_undone", "provider_kind_short_then_locked"};
     private static final String MEKANISM = "mekanism_provider_infuser_job";
     private static final String MEKANISM_TANK = "mekanism_pattern_tank_sets_chemical";
     private static final int KEY = 7;
@@ -98,6 +99,7 @@ public final class ProviderKindGameTests {
         register(NAMES[7], ProviderKindGameTests::outputBlocked);
         register(NAMES[8], ProviderKindGameTests::mixedShortKept);
         register(NAMES[9], ProviderKindGameTests::mixedShortUndone);
+        register(NAMES[10], ProviderKindGameTests::shortThenLocked);
         if (ModList.get().isLoaded(ChemicalCellContent.MEKANISM)) {
             register(MEKANISM, ProviderKindGameTests::mekanismInfuser);
             register(MEKANISM_TANK, ProviderKindGameTests::mekanismTank);
@@ -247,12 +249,6 @@ public final class ProviderKindGameTests {
             provider.logic().clearPending();
             helper.assertTrue(provider.logic().stuck() == null,
                     "no report once nothing is in flight: " + provider.logic().stuck());
-            store.amount = oneWay ? 50 : 25;
-            // Ending the job (nothing in flight) drops the report, so it neither lingers nor masks other reasons.
-            provider.logic().clearPending();
-            helper.assertTrue(provider.logic().stuck() == null,
-                    "no report once nothing is in flight: " + provider.logic().stuck());
-            store.amount = oneWay ? 50 : 25;
             // A batch that goes in whole clears the report.
             store.lies = false;
             store.oneWay = false;
@@ -262,6 +258,35 @@ public final class ProviderKindGameTests {
             helper.assertTrue(provider.logic().stuck() == null,
                     "nothing to report after a whole batch: " + provider.logic().stuck());
         }).thenSucceed();
+    }
+
+    /**
+     * A provider locked until a pulse sends a batch that goes short: while it is in flight the short batch is reported;
+     * once its output came back and nothing is in flight, the lock shows, not the old report.
+     */
+    private static void shortThenLocked(GameTestHelper helper) {
+        KindKey<Integer> input = new KindKey<>(KindTestContent.SIMULATING, KEY);
+        KindKey<Integer> product = new KindKey<>(KindTestContent.SIMULATING, PRODUCT);
+        CraftingPattern pattern = processing(List.of(in(input, 100, Optional.empty())), product, 40);
+        KindTestContent.Store store = store(helper, 0);
+        store.lies = true;
+        store.oneWay = true;
+        PatternProviderBlockEntity provider = provider(helper, List.of(pattern));
+        provider.logic().setLockMode(LockMode.UNTIL_PULSE);
+        helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
+            helper.assertTrue(provider.logic().pushKinds(pattern, 1, inputs(input, 100)), "the batch went short");
+            helper.assertTrue(provider.logic().stuck() == StuckReason.SHORT_BATCH,
+                    "the short batch is reported: " + provider.logic().stuck());
+            store.lies = false;
+            store.oneWay = false;
+            store.key = PRODUCT;
+            store.amount = 40;
+        }).thenWaitUntil(() -> helper.assertValueEqual(provider.logic().inFlight(), 0, "the batch is done"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(network(provider).contents().amount(product), 40L, "the product pulled");
+                    helper.assertTrue(provider.logic().stuck() == StuckReason.LOCKED_PULSE,
+                            "the lock shows once the batch ended: " + provider.logic().stuck());
+                }).thenSucceed();
     }
 
     private static KindTestContent.StoreEntity storeEntity(GameTestHelper helper) {
