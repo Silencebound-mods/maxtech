@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.subnet;
 import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
+import dev.silencebound.maxtech.storage.priority.StoragePriority;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
 import dev.silencebound.maxtech.storage.research.ResearchNode;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
@@ -63,6 +64,6 @@ public final class SubnetItem extends BlockItem {
         CompoundTag tag = TypedEntityData.copyTagWithoutId(data);
         SubnetMode mode = SubnetMode.byId(Nbt.getIntOr(tag, "mode", SubnetMode.MERGED.id()));
         lines.accept(Component.translatable(SubnetTexts.TOOLTIP_MODE, Component.translatable(mode.translationKey()),
-                Nbt.getIntOr(tag, "priority", 0), StorageSaveFormats.savedMu(tag)));
+                StoragePriority.of(tag, "priority").value(), StorageSaveFormats.savedMu(tag)));
     }
 }

@@ -19,8 +19,9 @@ import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import dev.silencebound.maxtech.storage.network.StorageNetworkLogic;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
-import dev.silencebound.maxtech.storage.priority.Prioritized;
-import dev.silencebound.maxtech.storage.priority.PriorityControl;
+import dev.silencebound.maxtech.storage.priority.StoragePrioritized;
+import dev.silencebound.maxtech.storage.priority.StoragePriority;
+import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -47,13 +48,13 @@ import org.jspecify.annotations.Nullable;
  * storage wrench), so the contents follow the item wherever it goes and the item never grows with them. While its chunk
  * is unloaded it counts as one offline cell of its network, like a drive. Never ticks. Server thread.
  */
-public final class StorageBlockEntity extends StorageDeviceBlockEntity implements Prioritized {
+public final class StorageBlockEntity extends StorageDeviceBlockEntity implements StoragePrioritized {
     private static final String CELL = "cell";
     private static final String PRIORITY = "priority";
 
     private final Runnable committed = this::committed;
     private long cellId = CellData.NO_ID;
-    private int priority;
+    private final StoragePriority priority = new StoragePriority();
     private @Nullable CellInventory mounted;
     private List<StorageProvider> providers = List.of();
     private boolean loaded;
@@ -123,24 +124,19 @@ public final class StorageBlockEntity extends StorageDeviceBlockEntity implement
     }
 
     @Override
-    public int priority() {
+    public StoragePriority priorities() {
         return priority;
     }
 
-    /**
-     * Sets the priority, clamped to {@link PriorityControl#MIN}..{@link PriorityControl#MAX}; the cell leaves and
-     * rejoins its network's index with it. Server side.
-     */
+    /** Sets the priorities (the whole int range); the cell leaves and rejoins its network's index with them. */
     @Override
-    public void setPriority(int priority) {
-        int clamped = PriorityControl.clamp(priority);
-        if (clamped == this.priority) {
+    public void setPriorities(int insert, int extract, boolean linked) {
+        if (!priority.set(insert, extract, linked)) {
             return;
         }
-        this.priority = clamped;
         CellInventory cell = mounted;
         if (cell != null) {
-            cell.setPriority(clamped);
+            cell.setPriorities(priority.insert(), priority.extract());
         }
         setChanged();
         if (loaded) {
@@ -217,7 +213,7 @@ public final class StorageBlockEntity extends StorageDeviceBlockEntity implement
         CellInventory cell = storage.mount(cellId, StorageBlockContent.UNIVERSAL.get(), tier().bytes(), committed);
         refused = cell == null;
         if (cell != null) {
-            cell.setPriority(priority);
+            cell.setPriorities(priority.insert(), priority.extract());
         }
         mounted = cell;
         providers = cell == null ? List.of() : List.of(cell);
@@ -292,16 +288,19 @@ public final class StorageBlockEntity extends StorageDeviceBlockEntity implement
         if (refused && loaded) {
             sink.line(Component.translatable(StorageBlockTexts.INACTIVE).withStyle(ChatFormatting.RED));
         }
-        sink.line(StorageBlockTexts.priority(priority));
+        sink.line(StorageBlockTexts.priority(priority.value()));
     }
 
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
         boolean holds = holdsAnything();
-        if (holds || priority != 0) {
+        if (holds || !priority.isDefault()) {
             components.set(StorageBlockContent.DATA.get(), new StorageBlockData(holds ? cellId : CellData.NO_ID,
-                    priority, holds ? usedBytes : 0, totalBytes, holds ? kinds : 0, holds ? kept : 0));
+                    priority.insert(), holds ? usedBytes : 0, totalBytes, holds ? kinds : 0, holds ? kept : 0));
+        }
+        if (!priority.linked()) {
+            components.set(ModDataComponents.EXTRACT_PRIORITY.get(), priority.extract());
         }
     }
 
@@ -319,15 +318,17 @@ public final class StorageBlockEntity extends StorageDeviceBlockEntity implement
             return;
         }
         boolean ownCellInUse = loaded ? holdsAnything() : cellId != CellData.NO_ID;
+        Integer extract = components.get(ModDataComponents.EXTRACT_PRIORITY.get());
+        int insert = data.priority();
         if (ownCellInUse && data.id() != cellId) {
-            setPriority(data.priority());
+            setPriorities(insert, extract == null ? insert : extract, extract == null);
             return;
         }
         if (loaded) {
             unmount();
         }
         cellId = data.id();
-        priority = PriorityControl.clamp(data.priority());
+        priority.set(insert, extract == null ? insert : extract, extract == null);
         usedBytes = data.usedBytes();
         totalBytes = data.totalBytes();
         kinds = data.kinds();
@@ -347,15 +348,13 @@ public final class StorageBlockEntity extends StorageDeviceBlockEntity implement
         if (cellId != CellData.NO_ID) {
             output.putLong(CELL, cellId);
         }
-        if (priority != 0) {
-            output.putInt(PRIORITY, priority);
-        }
+        priority.save(output, PRIORITY);
     }
 
     @Override
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
         cellId = Nbt.getLongOr(input, CELL, CellData.NO_ID);
-        priority = PriorityControl.clamp(Nbt.getIntOr(input, PRIORITY, 0));
+        priority.load(input, PRIORITY);
     }
 }

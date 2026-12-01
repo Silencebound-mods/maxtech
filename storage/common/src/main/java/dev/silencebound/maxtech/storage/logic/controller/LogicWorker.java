@@ -3711,7 +3711,10 @@ public final class LogicWorker
         }
     }
 
-    /** Sets the priority of the devices labelled {@code label} that have one, through the shared priority setting. */
+    /**
+     * Sets the priority of the devices labelled {@code label} that have one, through the shared priority setting; a
+     * storage device's insert and extract priority both, its link kept.
+     */
     @Override
     public void setPriority(String label, long priority) {
         if (!collect(LogicAction.device(running, LogicAction.Kind.SET_PRIORITY, label, priority))) {

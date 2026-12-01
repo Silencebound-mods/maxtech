@@ -53,11 +53,19 @@ public interface StorageProvider {
     void setListener(@Nullable Listener listener);
 
     /**
-     * Where inserts try first: higher first, ties in no fixed order. 0 by default. Must not change while the provider
-     * is in a network; a provider whose priority changes leaves and rejoins.
+     * The insert priority: where inserts try first, higher first, ties in no fixed order. 0 by default. Must not change
+     * while the provider is in a network; a provider whose priority changes leaves and rejoins.
      */
     default int priority() {
         return 0;
+    }
+
+    /**
+     * The extract priority: where extracts take from first, higher first, ties in no fixed order. {@link #priority()}
+     * by default. Must not change while the provider is in a network, as {@link #priority()}.
+     */
+    default int extractPriority() {
+        return priority();
     }
 
     /** Receives a provider's contents; see {@link #forEachStored}. */

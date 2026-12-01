@@ -30,6 +30,7 @@ public final class BulkStore extends SnapshotJournal<BulkStore.State> implements
     private @Nullable KindKey<?> key;
     private long count;
     private int priority;
+    private int extractPriority;
     private @Nullable KindKey<?> committedKey;
     private long committedCount;
     private @Nullable Listener listener;
@@ -115,6 +116,11 @@ public final class BulkStore extends SnapshotJournal<BulkStore.State> implements
         return priority;
     }
 
+    @Override
+    public int extractPriority() {
+        return extractPriority;
+    }
+
     /** The kind the drive is locked to; null while it is empty. Committed state outside a transaction. */
     public @Nullable ItemKey key() {
         return key != null && key.key() instanceof ItemKey item ? item : null;
@@ -125,9 +131,13 @@ public final class BulkStore extends SnapshotJournal<BulkStore.State> implements
         return count;
     }
 
-    /** Sets the priority; the drive re-indexes its provider afterwards ({@link StorageProvider#priority()}). */
-    void setPriority(int priority) {
-        this.priority = priority;
+    /**
+     * Sets the insert and extract priority; the drive re-indexes its provider afterwards
+     * ({@link StorageProvider#priority()}).
+     */
+    void setPriorities(int insert, int extract) {
+        this.priority = insert;
+        this.extractPriority = extract;
     }
 
     /** Replaces the contents outside any transaction (loading, placing a drive item); reports nothing. */

@@ -10,19 +10,23 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 
 /**
- * The priority page's packet. A vanilla menu button id cannot carry every int, so the page sends the priority itself.
- * The server acts only for the sender's open {@link PriorityMenu} with the payload's container id, and the menu checks
- * that the player may configure the block.
+ * The priority page's packet. A vanilla menu button id cannot carry every int, so the page sends the priorities
+ * themselves. The server acts only for the sender's open {@link PriorityMenu} with the payload's container id, and the
+ * menu checks that the player may configure the block.
  */
 public final class PriorityPayloads {
     private PriorityPayloads() {
     }
 
-    /** Client to server: set the priority of the open menu's block to {@code priority}. */
-    public record Set(int containerId, int priority) implements CustomPacketPayload {
+    /**
+     * Client to server: set the open menu's block to {@code insert} and {@code extract}, linked or not; a block with
+     * one priority takes {@code insert}.
+     */
+    public record Set(int containerId, int insert, int extract, boolean linked) implements CustomPacketPayload {
         public static final Type<Set> TYPE = new Type<>(MaxtechStorage.id("priority_set"));
         public static final StreamCodec<ByteBuf, Set> STREAM_CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT,
-                Set::containerId, ByteBufCodecs.INT, Set::priority, Set::new);
+                Set::containerId, ByteBufCodecs.INT, Set::insert, ByteBufCodecs.INT, Set::extract, ByteBufCodecs.BOOL,
+                Set::linked, Set::new);
 
         @Override
         public Type<Set> type() {
@@ -37,8 +41,9 @@ public final class PriorityPayloads {
     }
 
     /**
-     * Sets the priority of {@code player}'s open menu {@code containerId} as a {@link Set} does; false, changing
-     * nothing, when that is not an open priority menu or the player may not configure its block. Server side.
+     * Sets the priority of {@code player}'s open menu {@code containerId}, both priorities and the link kept for a
+     * storage device; false, changing nothing, when that is not an open priority menu or the player may not configure
+     * its block. Server side.
      */
     public static boolean apply(Player player, int containerId, int priority) {
         AbstractContainerMenu open = player.containerMenu;
@@ -46,7 +51,14 @@ public final class PriorityPayloads {
                 && menu.applyPriority(player, priority);
     }
 
+    /** {@link #apply(Player, int, int)} for a {@link Set}: both priorities and the link. */
+    public static boolean apply(Player player, int containerId, int insert, int extract, boolean linked) {
+        AbstractContainerMenu open = player.containerMenu;
+        return open.containerId == containerId && open instanceof PriorityMenu menu
+                && menu.applyPriorities(player, insert, extract, linked);
+    }
+
     private static void set(Set payload, Player player) {
-        apply(player, payload.containerId(), payload.priority());
+        apply(player, payload.containerId(), payload.insert(), payload.extract(), payload.linked());
     }
 }

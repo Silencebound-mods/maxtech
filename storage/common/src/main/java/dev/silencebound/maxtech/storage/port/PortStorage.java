@@ -81,8 +81,11 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
 
         PortFilter filter();
 
-        /** The port's priority; read when the network indexes the provider. */
+        /** The port's insert priority; read when the network indexes the provider. */
         int priority();
+
+        /** The port's extract priority; read when the network indexes the provider. */
+        int extractPriority();
 
         /** The Storage network whose device the port faces, for loop checks; null for a plain inventory. */
         @Nullable
@@ -282,6 +285,11 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
     @Override
     public int priority() {
         return host.priority();
+    }
+
+    @Override
+    public int extractPriority() {
+        return host.extractPriority();
     }
 
     /** The Storage network the port mounts through another network's device, so loops through it can be found. */

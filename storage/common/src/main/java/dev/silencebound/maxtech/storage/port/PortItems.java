@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.port;
 
 import dev.silencebound.maxtech.storage.priority.PriorityControl;
+import dev.silencebound.maxtech.storage.priority.StoragePriority;
 import dev.silencebound.maxtech.storage.redstone.RedstoneControl;
 import dev.silencebound.maxtech.storage.redstone.RedstoneMode;
 import dev.silencebound.maxtech.storage.redstone.RedstoneTexts;
@@ -44,9 +45,7 @@ public final class PortItems {
         if (worker.busAccess() != BusAccess.BOTH) {
             components.set(ModDataComponents.PORT_ACCESS.get(), worker.busAccess());
         }
-        if (worker.priority() != 0) {
-            components.set(ModDataComponents.PORT_PRIORITY.get(), worker.priority());
-        }
+        PriorityControl.write(worker.priorities(), components, ModDataComponents.PORT_PRIORITY.get());
         worker.redstone().write(components);
     }
 
@@ -56,7 +55,8 @@ public final class PortItems {
      */
     static void readBus(DataComponentHolder components, PortWorker worker) {
         worker.setBusAccess(components.getOrDefault(ModDataComponents.PORT_ACCESS.get(), BusAccess.BOTH));
-        worker.setPriority(components.getOrDefault(ModDataComponents.PORT_PRIORITY.get(), 0));
+        StoragePriority priority = PriorityControl.read(components, ModDataComponents.PORT_PRIORITY.get());
+        worker.setPriorities(priority.insert(), priority.extract(), priority.linked());
         worker.setOrder(components.getOrDefault(ModDataComponents.PORT_ORDER.get(), PortOrder.FILTER));
         worker.redstone().setMode(RedstoneControl.mode(components));
     }
@@ -64,7 +64,7 @@ public final class PortItems {
     /** {@link #readBus} for a port being placed or loaded from its item: sets the values without saving or waking. */
     static void restoreBus(DataComponentHolder components, PortWorker worker) {
         worker.restoreBus(components.getOrDefault(ModDataComponents.PORT_ACCESS.get(), BusAccess.BOTH),
-                components.getOrDefault(ModDataComponents.PORT_PRIORITY.get(), 0));
+                PriorityControl.read(components, ModDataComponents.PORT_PRIORITY.get()));
         worker.restoreOrder(components.getOrDefault(ModDataComponents.PORT_ORDER.get(), PortOrder.FILTER));
         worker.redstone().restore(RedstoneControl.mode(components));
     }
@@ -140,9 +140,9 @@ public final class PortItems {
             BusAccess access = stack.getOrDefault(ModDataComponents.PORT_ACCESS.get(), BusAccess.BOTH);
             lines.accept(
                     Component.translatable(PortContent.ACCESS_KEY, Component.translatable(access.translationKey())));
-            int priority = stack.getOrDefault(ModDataComponents.PORT_PRIORITY.get(), 0);
-            if (priority != 0) {
-                lines.accept(PriorityControl.line(priority));
+            StoragePriority priority = PriorityControl.read(stack, ModDataComponents.PORT_PRIORITY.get());
+            if (!priority.isDefault()) {
+                lines.accept(priority.line());
             }
         }
         if (mode == PortMode.EXPORT) {

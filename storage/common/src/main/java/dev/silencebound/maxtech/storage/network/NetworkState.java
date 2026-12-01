@@ -3446,17 +3446,22 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
     }
 
     /**
-     * Inserts into the providers, those holding the key first; {@code views} false leaves out {@link NetworkView}s.
-     * {@code id} is {@code key}'s id in the index, -1 when it is not interned.
+     * Inserts into the providers, those holding the key first, each group by insert priority; {@code views} false
+     * leaves out {@link NetworkView}s. {@code id} is {@code key}'s id in the index, -1 when it is not interned.
      */
     private long insertInto(KindKey<?> key, int id, long amount, TransactionContext transaction, boolean views) {
         long left = amount;
         ObjectArrayList<StorageIndex.Entry> holding = id < 0 ? null : index.holders(id);
         if (holding != null) {
-            for (int i = 0; i < holding.size() && left > 0; i++) {
-                StorageIndex.Entry entry = holding.get(i);
-                if (views || !entry.view) {
-                    left -= entry.provider.insert(key, left, transaction);
+            if (index.splitPriorities()) {
+                left = insertIntoHolders(holding, key, left, transaction, views);
+            } else {
+                // Holders are in extract order, the same as insert order while no provider splits them.
+                for (int i = 0; i < holding.size() && left > 0; i++) {
+                    StorageIndex.Entry entry = holding.get(i);
+                    if (views || !entry.view) {
+                        left -= entry.provider.insert(key, left, transaction);
+                    }
                 }
             }
         }
@@ -3470,6 +3475,40 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         return amount - left;
     }
 
+    /**
+     * Inserts into {@code holding} (in extract order) by insert priority, highest first: one pass per priority level
+     * found, so no sorting and nothing allocated. Returns what is left of {@code left}.
+     */
+    private static long insertIntoHolders(ObjectArrayList<StorageIndex.Entry> holding, KindKey<?> key, long left,
+            TransactionContext transaction, boolean views) {
+        // Exclusive upper bound of the next level; a long so Integer.MAX_VALUE is a level too.
+        long ceiling = Long.MAX_VALUE;
+        while (left > 0) {
+            int level = Integer.MIN_VALUE;
+            boolean found = false;
+            for (int i = 0; i < holding.size(); i++) {
+                StorageIndex.Entry entry = holding.get(i);
+                int priority = entry.insertPriority;
+                if ((views || !entry.view) && priority < ceiling && (!found || priority > level)) {
+                    level = priority;
+                    found = true;
+                }
+            }
+            if (!found) {
+                break;
+            }
+            for (int i = 0; i < holding.size() && left > 0; i++) {
+                StorageIndex.Entry entry = holding.get(i);
+                if (entry.insertPriority == level && (views || !entry.view)) {
+                    left -= entry.provider.insert(key, left, transaction);
+                }
+            }
+            ceiling = level;
+        }
+        return left;
+    }
+
+    /** Takes from the providers holding the key, highest extract priority first. */
     private long extractFrom(KindKey<?> key, int id, long amount, TransactionContext transaction, boolean views) {
         ObjectArrayList<StorageIndex.Entry> holding = id < 0 ? null : index.holders(id);
         if (holding == null) {

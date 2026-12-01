@@ -27,8 +27,8 @@ public final class BulkTexts {
                 contents.key().toStack(1).getHoverName());
     }
 
-    /** "Priority: 5". */
-    public static Component priority(int priority) {
-        return Component.translatable(PRIORITY, Integer.toString(priority));
+    /** "Priority: 5" or "Priority: insert 5, extract 3" for {@code value} from {@code StoragePriority.value()}. */
+    public static Component priority(Component value) {
+        return Component.translatable(PRIORITY, value);
     }
 }

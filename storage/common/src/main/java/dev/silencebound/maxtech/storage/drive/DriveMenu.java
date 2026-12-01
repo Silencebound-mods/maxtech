@@ -94,7 +94,7 @@ public final class DriveMenu extends AbstractContainerMenu implements PriorityMe
                 addSlot(new Slot(portInventory, portColumn, portLeft + portColumn * 18, portTop + 58));
             }
         }
-        priority = PriorityControl.sync(drive, this::addDataSlot);
+        priority = PriorityControl.syncStorage(drive, this::addDataSlot);
         transfers = addDataSlot(drive == null ? DataSlot.standalone() : new Packed(drive, Packed.MODES));
         results = addDataSlot(drive == null ? DataSlot.standalone() : new Packed(drive, Packed.RESULTS));
         ended = addDataSlot(drive == null ? DataSlot.standalone() : new Packed(drive, Packed.ENDED));
@@ -178,6 +178,31 @@ public final class DriveMenu extends AbstractContainerMenu implements PriorityMe
             return false;
         }
         current.setPriority(priority);
+        return true;
+    }
+
+    @Override
+    public boolean splitsPriority() {
+        return true;
+    }
+
+    @Override
+    public int extractPriority() {
+        return PriorityControl.readExtract(priority);
+    }
+
+    @Override
+    public boolean prioritiesLinked() {
+        return PriorityControl.readLinked(priority);
+    }
+
+    @Override
+    public boolean applyPriorities(Player player, int insert, int extract, boolean linked) {
+        DriveBlockEntity current = drive;
+        if (current == null || current.isRemoved() || !NetworkAccess.canConfigure(player, current)) {
+            return false;
+        }
+        current.setPriorities(insert, extract, linked);
         return true;
     }
 

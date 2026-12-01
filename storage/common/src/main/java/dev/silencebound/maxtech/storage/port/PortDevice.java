@@ -8,7 +8,8 @@ import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.network.Glance;
 import dev.silencebound.maxtech.storage.network.LogicMover;
 import dev.silencebound.maxtech.storage.network.NetworkInfo;
-import dev.silencebound.maxtech.storage.priority.Prioritized;
+import dev.silencebound.maxtech.storage.priority.StoragePrioritized;
+import dev.silencebound.maxtech.storage.priority.StoragePriority;
 import dev.silencebound.maxtech.storage.redstone.RedstoneControl;
 import dev.silencebound.maxtech.storage.redstone.RedstoneControlled;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
@@ -25,7 +26,7 @@ import net.minecraft.world.item.ItemStack;
  * A port in either form, as its GUI sees it: the block or the part on a cable. Its priority (the shared priority page)
  * counts in storage mode only. Server thread.
  */
-public interface PortDevice extends SettingsCopyable, LogicMover, Prioritized, RedstoneControlled {
+public interface PortDevice extends SettingsCopyable, LogicMover, StoragePrioritized, RedstoneControlled {
     PortMode mode();
 
     /** Sets the mode (import, export, storage); the look follows. Server side. */
@@ -43,16 +44,16 @@ public interface PortDevice extends SettingsCopyable, LogicMover, Prioritized, R
         return worker().redstone();
     }
 
-    /** The storage priority; see {@link PortWorker#priority()}. */
+    /** The storage priorities; see {@link PortWorker#priorities()}. */
     @Override
-    default int priority() {
-        return worker().priority();
+    default StoragePriority priorities() {
+        return worker().priorities();
     }
 
-    /** Sets the storage priority; see {@link PortWorker#setPriority}. */
+    /** Sets the storage priorities; see {@link PortWorker#setPriorities}. */
     @Override
-    default void setPriority(int priority) {
-        worker().setPriority(priority);
+    default void setPriorities(int insert, int extract, boolean linked) {
+        worker().setPriorities(insert, extract, linked);
     }
 
     /**
@@ -98,7 +99,7 @@ public interface PortDevice extends SettingsCopyable, LogicMover, Prioritized, R
         PortWorker worker = port.worker();
         if (port.mode() == PortMode.STORAGE) {
             sink.line(Component.translatable(PortContent.BUS_DETAIL_KEY, busTarget(worker),
-                    Component.translatable(worker.busAccess().translationKey()), InfoFormat.number(worker.priority())));
+                    Component.translatable(worker.busAccess().translationKey()), worker.priorities().value()));
             return;
         }
         sink.line(Component.translatable(NetworkInfo.PORT_DETAIL_KEY,

@@ -22,6 +22,7 @@ import dev.silencebound.maxtech.storage.p2p.P2PSettings;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.priority.Prioritized;
+import dev.silencebound.maxtech.storage.priority.StoragePrioritized;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.sensor.SensorContent;
 import dev.silencebound.maxtech.storage.sensor.SensorDevice;
@@ -50,8 +51,8 @@ import org.jspecify.annotations.Nullable;
  * <ul>
  * <li>a device with blueprint card settings ({@link SettingsCopyable}: ports, interfaces, condition switches, displays,
  * world devices, bulk drives; blocks and parts): those settings, written and applied the card's way;</li>
- * <li>every device: its label, its storage priority ({@link Prioritized}) and, when the network may pause it, its power
- * priority;</li>
+ * <li>every device: its label, its priority ({@link Prioritized}; a split extract priority in the settings) and, when
+ * the network may pause it, its power priority;</li>
  * <li>the controller: its access list (security rules), craft limits and the network name; the logic controller: its
  * rules and shared variables; a smart label, a sensor (block and part), a generator provider and an alarm module: their
  * settings; a stock keeper: its rules; a P2P end (block and part): its link (role and frequency).</li>
@@ -156,6 +157,10 @@ public final class SnapshotDevices {
             settings.set(SmartLabelContent.SETTINGS.get(), smart.settings());
         }
         captureMore(device, settings);
+        if (device instanceof StoragePrioritized storage && !storage.priorities().linked()) {
+            // A split extract priority rides in the settings, so the entry format stays as it was.
+            settings.set(ModDataComponents.EXTRACT_PRIORITY.get(), storage.priorities().extract());
+        }
         Optional<Integer> priority = device instanceof Prioritized prioritized
                 ? Optional.of(prioritized.priority())
                 : Optional.empty();
@@ -268,7 +273,11 @@ public final class SnapshotDevices {
         } else if (device instanceof SmartLabelBlockEntity smart) {
             smart.setSettings(components.getOrDefault(SmartLabelContent.SETTINGS.get(), LabelSettings.DEFAULT));
         }
-        if (device instanceof Prioritized prioritized && entry.priority().isPresent()) {
+        if (device instanceof StoragePrioritized storage && entry.priority().isPresent()) {
+            int insert = entry.priority().get();
+            Integer extract = components.get(ModDataComponents.EXTRACT_PRIORITY.get());
+            storage.setPriorities(insert, extract == null ? insert : extract, extract == null);
+        } else if (device instanceof Prioritized prioritized && entry.priority().isPresent()) {
             prioritized.setPriority(entry.priority().get());
         }
         if (device.sheddable() && entry.powerPriority().isPresent()) {

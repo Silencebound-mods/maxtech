@@ -41,7 +41,7 @@ public final class BulkDriveMenu extends AbstractContainerMenu implements Priori
         for (int i = 0; i < count.length; i++) {
             count[i] = addDataSlot(drive == null ? DataSlot.standalone() : new Count(drive, i));
         }
-        priority = PriorityControl.sync(drive, this::addDataSlot);
+        priority = PriorityControl.syncStorage(drive, this::addDataSlot);
     }
 
     /** The client's menu; the kind comes from the opening buffer, the rest from data slots. */
@@ -94,6 +94,31 @@ public final class BulkDriveMenu extends AbstractContainerMenu implements Priori
             return false;
         }
         current.setPriority(priority);
+        return true;
+    }
+
+    @Override
+    public boolean splitsPriority() {
+        return true;
+    }
+
+    @Override
+    public int extractPriority() {
+        return PriorityControl.readExtract(priority);
+    }
+
+    @Override
+    public boolean prioritiesLinked() {
+        return PriorityControl.readLinked(priority);
+    }
+
+    @Override
+    public boolean applyPriorities(Player player, int insert, int extract, boolean linked) {
+        BulkDriveBlockEntity current = drive;
+        if (current == null || !NetworkAccess.canConfigure(player, current)) {
+            return false;
+        }
+        current.setPriorities(insert, extract, linked);
         return true;
     }
 

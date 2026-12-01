@@ -155,7 +155,7 @@ public final class DeviceTabs {
     /** The shared priority tab for a {@link PriorityMenu}, shown while {@code shown} is true. */
     public <M extends AbstractContainerMenu & PriorityMenu> DeviceTabs priority(M priorityMenu, BooleanSupplier shown) {
         specs.add(new Spec(DeviceTab.PRIORITY, new PriorityFlyout<>(priorityMenu), shown,
-                () -> priorityMenu.priority() != 0));
+                () -> priorityMenu.priority() != 0 || !priorityMenu.prioritiesLinked()));
         return this;
     }
 

@@ -7,6 +7,8 @@ import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.priority.Prioritized;
+import dev.silencebound.maxtech.storage.priority.StoragePrioritized;
+import dev.silencebound.maxtech.storage.priority.StoragePriority;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import dev.silencebound.maxtech.storage.shim.ComponentPatches;
 import dev.silencebound.maxtech.storage.tool.blueprint.Blueprint;
@@ -27,11 +29,11 @@ import net.minecraft.world.entity.player.Player;
  * Copy settings to many devices (M7C item 8): the label page's "copy to all" button applies the open device's settings
  * to every other device on its network with the same label. Settings are what the blueprint card copies (a port's
  * filter and mode, an interface's, a bulk drive's priority and so on: {@link SettingsCopyable}) and, for blocks with a
- * storage priority ({@link Prioritized}: drives, bulk drives, subnet controllers), the priority. A device takes them
- * only when it is the same kind (the card's kind, or the same block for a priority) and the player may configure it;
- * the player must be able to configure the open device too. Contents (cells, cards, stock) never move. The player gets
- * a summary of what changed, what was refused and what was another kind. A subnet's labels are its own, so devices in a
- * subnet are reached from a device in that subnet. Server thread.
+ * priority ({@link Prioritized}: drives, bulk drives, subnet controllers), the priority, both of a storage device. A
+ * device takes them only when it is the same kind (the card's kind, or the same block for a priority) and the player
+ * may configure it; the player must be able to configure the open device too. Contents (cells, cards, stock) never
+ * move. The player gets a summary of what changed, what was refused and what was another kind. A subnet's labels are
+ * its own, so devices in a subnet are reached from a device in that subnet. Server thread.
  */
 public final class LabelCopy {
     public static final String BUTTON_KEY = key("button");
@@ -137,7 +139,10 @@ public final class LabelCopy {
             if (settings && blueprint != null && target instanceof SettingsCopyable copyable) {
                 Blueprints.paste(copyable, blueprint);
             }
-            if (prioritySame) {
+            if (prioritySame && source instanceof StoragePrioritized from && target instanceof StoragePrioritized to) {
+                StoragePriority both = from.priorities();
+                to.setPriorities(both.insert(), both.extract(), both.linked());
+            } else if (prioritySame) {
                 ((Prioritized) target).setPriority(priority);
             }
             changed++;
