@@ -243,6 +243,16 @@ public final class ProviderKindGameTests {
             helper.assertValueEqual(store.amount, oneWay ? 50 : 25, "the store kept what it did not give back");
             helper.assertTrue(provider.logic().stuck() == StuckReason.SHORT_BATCH,
                     "the short batch is reported: " + provider.logic().stuck());
+            // Ending the job (nothing in flight) drops the report, so it neither lingers nor masks other reasons.
+            provider.logic().clearPending();
+            helper.assertTrue(provider.logic().stuck() == null,
+                    "no report once nothing is in flight: " + provider.logic().stuck());
+            store.amount = oneWay ? 50 : 25;
+            // Ending the job (nothing in flight) drops the report, so it neither lingers nor masks other reasons.
+            provider.logic().clearPending();
+            helper.assertTrue(provider.logic().stuck() == null,
+                    "no report once nothing is in flight: " + provider.logic().stuck());
+            store.amount = oneWay ? 50 : 25;
             // A batch that goes in whole clears the report.
             store.lies = false;
             store.oneWay = false;

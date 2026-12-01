@@ -1161,7 +1161,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         if (output != null) {
             return output;
         }
-        if (shortBatch) {
+        if (shortBatch && inFlight > 0) {
             return StuckReason.SHORT_BATCH;
         }
         StuckReason lock = locked();
@@ -1201,6 +1201,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
      * provider no longer waits for the output.
      */
     public void clearPending() {
+        shortBatch = false;
         outputStuck = null;
         boolean wasBusy = resultKey != null || inFlight > 0;
         resultKey = null;
@@ -1385,6 +1386,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         if (batches.isEmpty()) {
             // Byproducts may still be on their way (a later slot, a later tick): see pull (M7C item 3).
             boolean wasBusy = inFlight > 0;
+            shortBatch = false;
             inFlight = 0;
             if (wasBusy) {
                 freed();
