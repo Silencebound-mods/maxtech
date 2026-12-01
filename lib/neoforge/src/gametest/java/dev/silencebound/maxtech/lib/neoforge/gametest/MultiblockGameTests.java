@@ -23,6 +23,7 @@ import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
 import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -61,7 +62,10 @@ import org.jspecify.annotations.Nullable;
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID)
 public final class MultiblockGameTests {
     private static final String[] NAMES = {"multiblock_place", "multiblock_merge", "multiblock_split",
-            "multiblock_reload", "multiblock_hand_over", "multiblock_designated"};
+            "multiblock_reload", "multiblock_hand_over", "multiblock_designated", "multiblock_merge_reload",
+            "multiblock_designated_reload", "multiblock_no_member_save"};
+    /** Block ticks run per position, to see that two breaks in one tick cost one refill. */
+    private static final Long2IntOpenHashMap TICKS = new Long2IntOpenHashMap();
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechLib.MOD_ID,
             GameTestRegistries.TEST_FUNCTION);
     private static final Registrar<Block> BLOCKS = Registrars.create(MaxtechLib.MOD_ID, Registries.BLOCK);
@@ -77,12 +81,18 @@ public final class MultiblockGameTests {
     static final RegistryEntry<Block, MemberBlock> PART = BLOCKS.register("test_multiblock_part",
             id -> new MemberBlock(BlockBehaviour.Properties.of().strength(1.5F), () -> MultiblockGameTests.DESIGNATED,
                     false));
+    static final RegistryEntry<Block, MemberBlock> UNLISTED = BLOCKS.register("test_multiblock_unlisted",
+            id -> new MemberBlock(BlockBehaviour.Properties.of().strength(1.5F), () -> MultiblockGameTests.NO_MEMBERS,
+                    true));
     static final RegistryEntry<BlockEntityType<?>, BlockEntityType<CoreEntity>> MEMBER_ENTITY = ENTITIES.register(
             "test_multiblock_member",
             () -> new BlockEntityType<>((pos, state) -> new CoreEntity(pos, state), Set.of(MEMBER.get()), null));
     static final RegistryEntry<BlockEntityType<?>, BlockEntityType<CoreEntity>> CORE_ENTITY = ENTITIES.register(
             "test_multiblock_core",
             () -> new BlockEntityType<>((pos, state) -> new CoreEntity(pos, state), Set.of(CORE.get()), null));
+    static final RegistryEntry<BlockEntityType<?>, BlockEntityType<CoreEntity>> UNLISTED_ENTITY = ENTITIES.register(
+            "test_multiblock_unlisted",
+            () -> new BlockEntityType<>((pos, state) -> new CoreEntity(pos, state), Set.of(UNLISTED.get()), null));
 
     /** Elected members; merged states add their items up, the absorbed one is left empty. */
     public static final MultiblockType<Items> ELECTED = FreeForm
@@ -103,6 +113,12 @@ public final class MultiblockGameTests {
                             : state.is(PART.get()) ? MemberRole.MEMBER : MemberRole.NONE)
             .core(CoreMode.DESIGNATED).saveState(Items.CODEC).build(Items::new);
 
+    /** Elected members whose core saves no member list: the fill finds them again on load. */
+    static final MultiblockType<Items> NO_MEMBERS = FreeForm
+            .<Items>builder(MaxtechLib.id("test_multiblock_unlisted"),
+                    state -> state.is(UNLISTED.get()) ? MemberRole.MEMBER : MemberRole.NONE)
+            .saveMembers(false).saveState(Items.CODEC).build(Items::new);
+
     private static final ResourceLocation STRUCTURE = MaxtechLib.id("empty_7x2x3");
 
     static {
@@ -112,6 +128,9 @@ public final class MultiblockGameTests {
         FUNCTIONS.register(NAMES[3], () -> MultiblockGameTests::reload);
         FUNCTIONS.register(NAMES[4], () -> MultiblockGameTests::handOver);
         FUNCTIONS.register(NAMES[5], () -> MultiblockGameTests::designated);
+        FUNCTIONS.register(NAMES[6], () -> MultiblockGameTests::mergeReload);
+        FUNCTIONS.register(NAMES[7], () -> MultiblockGameTests::designatedReload);
+        FUNCTIONS.register(NAMES[8], () -> MultiblockGameTests::noMemberSave);
     }
 
     private MultiblockGameTests() {
@@ -171,6 +190,7 @@ public final class MultiblockGameTests {
 
         @Override
         protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+            TICKS.addTo(pos.asLong(), 1);
             Multiblocks.tick(type.get(), level, pos);
         }
 
@@ -185,8 +205,11 @@ public final class MultiblockGameTests {
         public final MultiblockCore<Items> core;
 
         CoreEntity(BlockPos pos, BlockState state) {
-            super(state.is(CORE.get()) ? CORE_ENTITY.get() : MEMBER_ENTITY.get(), pos, state);
-            core = Multiblocks.newCore(state.is(CORE.get()) ? DESIGNATED : ELECTED);
+            super(state.is(CORE.get())
+                    ? CORE_ENTITY.get()
+                    : state.is(UNLISTED.get()) ? UNLISTED_ENTITY.get() : MEMBER_ENTITY.get(), pos, state);
+            core = Multiblocks
+                    .newCore(state.is(CORE.get()) ? DESIGNATED : state.is(UNLISTED.get()) ? NO_MEMBERS : ELECTED);
         }
 
         @Override
@@ -296,6 +319,11 @@ public final class MultiblockGameTests {
         helper.assertTrue(helper.getLevel().getBlockTicks().hasScheduledTick(row(helper, 0), MEMBER.get()),
                 "a refill tick at the core");
         helper.startSequence().thenExecuteAfter(2, () -> {
+            int refills = 0;
+            for (int x = 0; x <= 6; x++) {
+                refills += TICKS.get(row(helper, x).asLong());
+            }
+            helper.assertValueEqual(refills, 1, "refills for two breaks");
             Multiblock<Items> left = find(helper, ELECTED, 0);
             Multiblock<Items> middle = find(helper, ELECTED, 3);
             Multiblock<Items> right = find(helper, ELECTED, 6);
@@ -318,30 +346,92 @@ public final class MultiblockGameTests {
             set(helper, x, MEMBER.get());
         }
         find(helper, ELECTED, 1).state().count = 9;
-        ServerLevel level = helper.getLevel();
-        BlockPos corePos = row(helper, 1);
-        CompoundTag[] saved = new CompoundTag[1];
-        helper.startSequence().thenExecuteAfter(1, () -> {
-            CoreEntity core = entity(helper, 1);
-            saved[0] = core.saveWithFullMetadata(level.registryAccess());
-            core.onChunkUnloaded();
-            level.getChunkAt(corePos).removeBlockEntity(corePos);
-            helper.assertTrue(Multiblocks.find(ELECTED, level, row(helper, 3)).isEmpty(), "inactive while unloaded");
+        helper.startSequence().thenExecuteAfter(1, () -> reloadCore(helper, 1, () -> {
+            helper.assertTrue(Multiblocks.find(ELECTED, helper.getLevel(), row(helper, 3)).isEmpty(),
+                    "inactive while unloaded");
             // Broken while the core is away: the hook finds no multiblock to tell.
             set(helper, 4, Blocks.AIR);
-            BlockEntity loaded = BlockEntity.loadStatic(corePos, level.getBlockState(corePos), saved[0],
-                    level.registryAccess());
-            if (loaded == null) {
-                throw new GameTestAssertException("The core did not load");
-            }
-            LevelChunk chunk = level.getChunkAt(corePos);
-            chunk.addAndRegisterBlockEntity(loaded);
-        }).thenExecuteAfter(1, () -> {
+        })).thenExecuteAfter(1, () -> {
             Multiblock<Items> multiblock = find(helper, ELECTED, 3);
-            helper.assertValueEqual(multiblock.core(), corePos.asLong(), "core");
+            helper.assertValueEqual(multiblock.core(), row(helper, 1).asLong(), "core");
             helper.assertValueEqual(multiblock.size(), 3, "members without the broken one");
             helper.assertFalse(multiblock.contains(row(helper, 4).asLong()), "the broken member left");
             helper.assertValueEqual(multiblock.state().count, 9, "saved state");
+        }).thenSucceed();
+    }
+
+    /** Saves the core at {@code x}, unloads it, runs {@code whileAway} and loads the saved block entity again. */
+    private static void reloadCore(GameTestHelper helper, int x, Runnable whileAway) {
+        ServerLevel level = helper.getLevel();
+        BlockPos corePos = row(helper, x);
+        CoreEntity core = entity(helper, x);
+        CompoundTag saved = core.saveWithFullMetadata(level.registryAccess());
+        core.onChunkUnloaded();
+        level.getChunkAt(corePos).removeBlockEntity(corePos);
+        whileAway.run();
+        BlockEntity loaded = BlockEntity.loadStatic(corePos, level.getBlockState(corePos), saved,
+                level.registryAccess());
+        if (loaded == null) {
+            throw new GameTestAssertException("The core did not load");
+        }
+        level.getChunkAt(corePos).addAndRegisterBlockEntity(loaded);
+    }
+
+    /** A merge leaves the survivor's saved members complete, and the absorbed core does not come back on a reload. */
+    private static void mergeReload(GameTestHelper helper) {
+        set(helper, 1, MEMBER.get());
+        set(helper, 3, MEMBER.get());
+        find(helper, ELECTED, 1).state().count = 5;
+        find(helper, ELECTED, 3).state().count = 7;
+        helper.startSequence().thenExecuteAfter(1, () -> set(helper, 2, MEMBER.get()))
+                .thenExecuteAfter(1, () -> reloadCore(helper, 1, () -> {
+                })).thenExecuteAfter(1, () -> {
+                    Multiblock<Items> multiblock = find(helper, ELECTED, 3);
+                    helper.assertValueEqual(multiblock.core(), row(helper, 1).asLong(), "the older core");
+                    helper.assertValueEqual(multiblock.size(), 3, "members");
+                    helper.assertValueEqual(multiblock.state().count, 12, "merged state");
+                    helper.assertTrue(Multiblocks.core(ELECTED, helper.getLevel(), row(helper, 3)).isEmpty(),
+                            "the absorbed core stays gone");
+                }).thenSucceed();
+    }
+
+    /** A designated core's reload brings its parts, which have no block entities, back without a fill. */
+    private static void designatedReload(GameTestHelper helper) {
+        set(helper, 1, CORE.get());
+        set(helper, 2, PART.get());
+        set(helper, 3, PART.get());
+        find(helper, DESIGNATED, 1).state().count = 6;
+        helper.startSequence()
+                .thenExecuteAfter(1,
+                        () -> reloadCore(helper, 1,
+                                () -> helper.assertTrue(
+                                        Multiblocks.find(DESIGNATED, helper.getLevel(), row(helper, 3)).isEmpty(),
+                                        "parts inactive away")))
+                .thenExecuteAfter(1, () -> {
+                    Multiblock<Items> multiblock = find(helper, DESIGNATED, 3);
+                    helper.assertValueEqual(multiblock.size(), 3, "core and parts");
+                    helper.assertTrue(multiblock.formed(), "formed again");
+                    helper.assertValueEqual(multiblock.state().count, 6, "saved state");
+                }).thenSucceed();
+    }
+
+    /** A type that saves no member list saves none, and the core's reload fills its members again. */
+    private static void noMemberSave(GameTestHelper helper) {
+        for (int x = 1; x <= 3; x++) {
+            set(helper, x, UNLISTED.get());
+        }
+        find(helper, NO_MEMBERS, 1).state().count = 3;
+        helper.startSequence().thenExecuteAfter(1, () -> {
+            CompoundTag saved = entity(helper, 1).saveWithoutMetadata(helper.getLevel().registryAccess())
+                    .getCompound("multiblock");
+            helper.assertValueEqual(saved.getLongArray("members").length, 0, "no saved members");
+            helper.assertValueEqual(saved.getInt("state"), 3, "state still saved");
+            reloadCore(helper, 1, () -> {
+            });
+        }).thenExecuteAfter(2, () -> {
+            Multiblock<Items> multiblock = find(helper, NO_MEMBERS, 3);
+            helper.assertValueEqual(multiblock.size(), 3, "the fill found the members");
+            helper.assertValueEqual(multiblock.state().count, 3, "saved state");
         }).thenSucceed();
     }
 

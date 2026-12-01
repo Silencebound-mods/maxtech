@@ -37,8 +37,8 @@ import org.jspecify.annotations.Nullable;
  * <li>Break: the member leaves at once, a dark one lights in its place, and the group is dirty; {@link #refill} (the
  * caller's one coalesced tick at the returned core) fills again from the cores, O(limit x 6) reads. Members the fill no
  * longer reaches form new elected multiblocks ({@code split}); designated ones keep the cores they reach, and parts
- * without a core leave. A broken elected core hands its state to the first active member; a broken designated core
- * unforms.</li>
+ * without a core leave. A broken elected core hands its state to the first loaded member (none loaded: the multiblock
+ * unforms and leaves the index, and reforms as a member's chunk loads); a broken designated core unforms.</li>
  * <li>Unloaded blocks are never read: a known member there stays, and the fill crosses it only to other known
  * members.</li>
  * <li>Load and unload: {@link #restore} puts a loaded core's saved multiblock back (O(members) inserts and one block
@@ -270,7 +270,19 @@ public final class MultiblockIndex<S> {
                 logic.unformed(core);
                 return null;
             }
-            core.pos = group.active.isEmpty() ? group.dark.firstLong() : group.active.firstLong();
+            if (!handCoreOver(group, core)) {
+                // No member is loaded to save the multiblock: it leaves the index and reforms as chunks load.
+                for (LongIterator it = group.active.iterator(); it.hasNext();) {
+                    index.remove(it.nextLong());
+                }
+                for (LongIterator it = group.dark.iterator(); it.hasNext();) {
+                    index.remove(it.nextLong());
+                }
+                core.dead = true;
+                core.formed = false;
+                logic.unformed(core);
+                return null;
+            }
             rebalance(group, orphaned);
             logic.coreMoved(core, pos);
             logic.changed(core, NONE, one);
@@ -295,6 +307,25 @@ public final class MultiblockIndex<S> {
         group.dirty = true;
         refills.add(group.primary().pos);
         return group.primary();
+    }
+
+    /** Gives {@code core} to the first loaded member, active before dark; false when none is loaded. */
+    private boolean handCoreOver(Group<S> group, CoreView<S> core) {
+        for (LongIterator it = group.active.iterator(); it.hasNext();) {
+            long member = it.nextLong();
+            if (grid.isLoaded(member)) {
+                core.pos = member;
+                return true;
+            }
+        }
+        for (LongIterator it = group.dark.iterator(); it.hasNext();) {
+            long member = it.nextLong();
+            if (grid.isLoaded(member)) {
+                core.pos = member;
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Fills the multiblock of the block at {@code pos} again from its cores, at game time {@code now}. */
@@ -322,8 +353,10 @@ public final class MultiblockIndex<S> {
      * The core at {@code core} loaded with what it saved: its placed time, state, active and dark members in order and
      * the limit at its last fill. Members already in another multiblock (taken while this core was unloaded) make the
      * two merge; loaded members that are no members any more, and a multiblock that saved no members ({@code complete}
-     * false), ask for a refill. A limit other than the saved one tells the logic. Returns the core's view; a core the
-     * index already knows keeps its multiblock and ignores the saved one.
+     * false), ask for a refill. A limit other than the saved one tells the logic. Members in still-unloaded chunks are
+     * taken on trust (blocks are never read there): one broken while away stays a ghost member until the next change at
+     * or around it. Returns the core's view; a core the index already knows keeps its multiblock and ignores the saved
+     * one.
      */
     public Multiblock<S> restore(long core, long placedAt, S state, LongList active, LongList dark, int savedLimit,
             boolean complete) {

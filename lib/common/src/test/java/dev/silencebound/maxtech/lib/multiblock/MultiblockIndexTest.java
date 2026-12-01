@@ -307,18 +307,46 @@ class MultiblockIndexTest {
         events.log.clear();
         breakBlock(index, 0);
         Multiblock<State> multiblock = get(index, 1);
-        // Whichever member takes over, it holds the state and the placed time.
-        int core = x(multiblock.core());
-        assertTrue(core == 1 || core == 2, "core at " + core);
+        // The first member in fill order takes over, holding the state and the placed time.
+        assertEquals(at(1), multiblock.core());
         assertSame(state, multiblock.state());
         assertEquals(placedAt, multiblock.placedAt());
         assertEquals(2, multiblock.size());
-        assertTrue(events.log.contains("moved 0 -> " + core), events.log.toString());
-        int other = core == 1 ? 2 : 1;
-        breakBlock(index, core);
-        breakBlock(index, other);
-        assertTrue(events.log.contains("unformed " + other), events.log.toString());
-        assertTrue(index.multiblock(at(other)).isEmpty());
+        assertTrue(events.log.contains("moved 0 -> 1"), events.log.toString());
+        breakBlock(index, 1);
+        assertEquals(at(2), get(index, 2).core());
+        breakBlock(index, 2);
+        assertTrue(events.log.contains("unformed 2"), events.log.toString());
+        assertTrue(index.multiblock(at(2)).isEmpty());
+    }
+
+    @Test
+    void brokenCoreHandsOverToALoadedMember() {
+        MultiblockIndex<State> index = elected();
+        for (int x = 0; x < 3; x++) {
+            place(index, x);
+        }
+        grid.unloaded.add(at(1));
+        events.log.clear();
+        breakBlock(index, 0);
+        // Member 1 is first in order but unloaded, so its record would never be saved.
+        assertEquals(at(2), get(index, 2).core());
+        assertTrue(events.log.contains("moved 0 -> 2"), events.log.toString());
+    }
+
+    @Test
+    void brokenCoreWithNoLoadedMemberLeavesTheIndex() {
+        MultiblockIndex<State> index = elected();
+        for (int x = 0; x < 3; x++) {
+            place(index, x);
+        }
+        grid.unloaded.add(at(1));
+        grid.unloaded.add(at(2));
+        events.log.clear();
+        breakBlock(index, 0);
+        assertEquals(0, index.indexed());
+        assertTrue(events.log.contains("unformed 0"), events.log.toString());
+        assertTrue(index.multiblock(at(1)).isEmpty());
     }
 
     @Test
