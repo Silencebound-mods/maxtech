@@ -3140,7 +3140,7 @@
   "item.maxtech_storage.wireless_terminal": "Wireless Terminal",
   "item.maxtech_storage.zone_painter": "Zone Painter",
   "itemGroup.maxtech_storage": "MaxTech Storage",
-  "jei.maxtech_storage.universal_terminal.info": "Crafted from a wireless terminal, a crafting tablet and a pocket uplink, it keeps their link, charge and settings. Components bound to different networks do not craft. Use it to open the terminal; switch to the crafting grid or the uplink from the terminal's rail. Carried, it does the uplink's overflow and magnet work.",
+  "jei.maxtech_storage.universal_terminal.info": "Crafted from a wireless terminal, a crafting tablet and a pocket uplink, it keeps their link, charge and settings; charge above one terminal's capacity is lost. Components bound to different networks do not craft. Use it to open the terminal; switch to the crafting grid or the uplink from the terminal's rail. Carried, it does the uplink's overflow and magnet work.",
   "key.category.maxtech_storage.gadgets": "MaxTech Storage gadgets",
   "key.category.maxtech_storage.terminal": "MaxTech Storage terminal",
   "key.maxtech_storage.open_gadget": "Open a carried gadget",

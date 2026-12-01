@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.carried.CarriedSlot;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
@@ -49,8 +50,10 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.network.registration.ChannelAttributes;
 
 /**
  * The universal wireless terminal: its recipe keeps each component's link, charge and settings and refuses components
@@ -71,6 +74,7 @@ public final class UniversalTerminalGameTests {
         register("universal_recipe_refuses_other_networks", UniversalTerminalGameTests::recipeRefusesOtherNetworks);
         register("universal_switch_validates_requests", UniversalTerminalGameTests::switchValidates);
         register("universal_overflow_and_magnet", UniversalTerminalGameTests::overflowAndMagnet);
+        register("universal_real_open_path", UniversalTerminalGameTests::realOpenPath);
     }
 
     private UniversalTerminalGameTests() {
@@ -219,6 +223,83 @@ public final class UniversalTerminalGameTests {
             helper.assertTrue(player.containerMenu instanceof TerminalMenu, "still the terminal");
             player.containerMenu = player.inventoryMenu;
         }).thenSucceed();
+    }
+
+    /**
+     * The real open path, with a player on the player list whose mock connection accepts the open-screen payload: use
+     * opens nothing without charge or out of range and the terminal otherwise; a switch request through
+     * {@link UniversalSwitch#handle(ServerPlayer, int, int)} opens the grid and the uplink, is refused once the player
+     * walked out of range and opens nothing without charge; once the terminal moved to another slot or a plain wireless
+     * terminal took its place, a request is refused and the menu closes on the next player tick.
+     */
+    // makeMockServerPlayerInLevel is the way to put a player on the player list; menus are compared by identity
+    @SuppressWarnings({"removal", "ReferenceEquality"})
+    private static void realOpenPath(GameTestHelper helper) {
+        TestStorage.TestDevice drive = CarriedItemGameTests.network(helper);
+        ServerPlayer player = CarriedItemGameTests.researched(helper,
+                GameTestHelpers.makeMockServerPlayerInLevel(helper));
+        ChannelAttributes.getOrCreateAdHocChannels(player.connection.getConnection())
+                .add(ResourceLocation.fromNamespaceAndPath("neoforge", "advanced_open_screen"));
+        Vec3 home = player.position();
+        helper.startSequence().thenWaitUntil(() -> CarriedItemGameTests.ready(helper, drive)).thenExecute(() -> {
+            Inventory inventory = player.getInventory();
+            inventory.selected = 0;
+            ItemStack universal = CarriedItemGameTests.bound(helper,
+                    new ItemStack(UniversalContent.UNIVERSAL_TERMINAL.get()));
+            inventory.setItem(0, universal);
+            use(helper, player);
+            helper.assertTrue(player.containerMenu == player.inventoryMenu, "no charge: " + player.containerMenu);
+            CarriedItemGameTests.charged(universal);
+            player.setPos(home.add(80, 0, 0));
+            use(helper, player);
+            helper.assertTrue(player.containerMenu == player.inventoryMenu, "out of range: " + player.containerMenu);
+            player.setPos(home);
+            use(helper, player);
+            helper.assertTrue(player.containerMenu instanceof TerminalMenu menu && menu.universal(),
+                    "terminal open: " + player.containerMenu);
+
+            helper.assertValueEqual(
+                    UniversalSwitch.handle(player, player.containerMenu.containerId, UniversalMode.CRAFTING.index()),
+                    Outcome.SWITCHED, "to the grid");
+            helper.assertTrue(player.containerMenu instanceof CraftingTabletMenu menu && menu.universal(),
+                    "grid open: " + player.containerMenu);
+            helper.assertValueEqual(
+                    UniversalSwitch.handle(player, player.containerMenu.containerId, UniversalMode.UPLINK.index()),
+                    Outcome.SWITCHED, "to the uplink");
+            helper.assertTrue(player.containerMenu instanceof UplinkMenu menu && menu.universal(),
+                    "uplink open: " + player.containerMenu);
+            helper.assertValueEqual(
+                    UniversalSwitch.handle(player, player.containerMenu.containerId, UniversalMode.TERMINAL.index()),
+                    Outcome.SWITCHED, "back to the terminal");
+            helper.assertTrue(player.containerMenu instanceof TerminalMenu, "terminal again: " + player.containerMenu);
+
+            int terminalId = player.containerMenu.containerId;
+            player.setPos(home.add(80, 0, 0));
+            helper.assertValueEqual(UniversalSwitch.handle(player, terminalId, UniversalMode.CRAFTING.index()),
+                    Outcome.NOT_OPEN, "out of range");
+            player.setPos(home);
+            universal.set(ModDataComponents.WIRELESS_ENERGY.get(), 0);
+            helper.assertValueEqual(UniversalSwitch.handle(player, terminalId, UniversalMode.CRAFTING.index()),
+                    Outcome.SWITCHED, "asked without charge");
+            helper.assertTrue(player.containerMenu.containerId == terminalId, "the grid does not open without charge");
+            CarriedItemGameTests.charged(universal);
+
+            inventory.setItem(0, ItemStack.EMPTY);
+            inventory.setItem(5, universal);
+            helper.assertValueEqual(UniversalSwitch.handle(player, terminalId, UniversalMode.CRAFTING.index()),
+                    Outcome.NOT_OPEN, "moved to another slot");
+            inventory.setItem(0, CarriedItemGameTests
+                    .charged(CarriedItemGameTests.bound(helper, new ItemStack(SignalContent.WIRELESS_TERMINAL.get()))));
+            helper.assertValueEqual(UniversalSwitch.handle(player, terminalId, UniversalMode.CRAFTING.index()),
+                    Outcome.NOT_OPEN, "a plain terminal in its slot");
+            player.tick();
+            helper.assertTrue(player.containerMenu == player.inventoryMenu,
+                    "the menu closes once the terminal left: " + player.containerMenu);
+        }).thenExecute(() -> helper.getLevel().getServer().getPlayerList().remove(player)).thenSucceed();
+    }
+
+    private static void use(GameTestHelper helper, ServerPlayer player) {
+        player.getMainHandItem().use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
     }
 
     /** Builds the server menu {@code mode} opens for {@code slot}, as the game would, and makes it the open one. */

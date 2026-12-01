@@ -11,6 +11,8 @@ import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
+import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
+import dev.silencebound.maxtech.storage.controller.module.SecuritySettings;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuCoreBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuMenu;
@@ -21,9 +23,13 @@ import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.JobRun;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
+import dev.silencebound.maxtech.storage.crafting.request.CraftingSession;
 import dev.silencebound.maxtech.storage.crafting.request.RequestPayloads;
+import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
+import dev.silencebound.maxtech.storage.subnet.SubnetBlockEntity;
+import dev.silencebound.maxtech.storage.subnet.SubnetMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -31,6 +37,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -49,13 +56,14 @@ import net.neoforged.fml.common.EventBusSubscriber;
 /**
  * The crafting CPU's progress view (owner decision 2026-12-01): the job's start time saved and loaded (and absent from
  * runs saved before it was kept), opening refused without network access, an idle CPU opening with its size, and Cancel
- * from the view cancelling the CPU's job without losing items while the view only ever names that job. A powered
- * controller at x = 1, a test storage device at x = 2, a pattern host at x = 3 and a tier-1 CPU core at x = 4.
+ * from the view cancelling the CPU's job without losing items while the view only ever names that job, refused for a
+ * crafter who did not request it, and no tree of a job from a network the viewer may not access. A powered controller
+ * at x = 1, a test storage device at x = 2, a pattern host at x = 3 and a tier-1 CPU core at x = 4.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class CpuViewGameTests {
     private static final String[] NAMES = {"cpu_view_start_time_saved", "cpu_view_refused_without_access",
-            "cpu_view_idle_opens", "cpu_view_cancel"};
+            "cpu_view_idle_opens", "cpu_view_cancel", "cpu_view_cancel_refused", "cpu_view_origin_access"};
     private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
     private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
     private static final CraftingPattern STICKS = new CraftingPattern(CraftingPattern.Kind.CRAFTING,
@@ -70,6 +78,8 @@ public final class CpuViewGameTests {
         register(NAMES[1], CpuViewGameTests::refusedWithoutAccess);
         register(NAMES[2], CpuViewGameTests::idleOpens);
         register(NAMES[3], CpuViewGameTests::cancel);
+        register(NAMES[4], CpuViewGameTests::cancelRefused);
+        register(NAMES[5], CpuViewGameTests::originAccess);
     }
 
     private CpuViewGameTests() {
@@ -278,6 +288,119 @@ public final class CpuViewGameTests {
             }
             menu[0].removed(player);
             JobQueue.cancel(helper.getLevel(), jobs[1].id());
+        }).thenSucceed();
+    }
+
+    /**
+     * Cancel from the view follows the jobs screen's rule: a crafter (craft access) who did not request the job is
+     * refused and the job keeps running; a player with full access who did not request it either may cancel it.
+     */
+    private static void cancelRefused(GameTestHelper helper) {
+        ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "cpu_view_refused_owner");
+        ServerPlayer crafter = NetworkGameTests.player(helper.getLevel(), "cpu_view_refused_crafter");
+        ServerPlayer admin = NetworkGameTests.player(helper.getLevel(), "cpu_view_refused_admin");
+        Setup setup = setUp(helper);
+        NetworkGameTests.controllerEntity(helper, setup.controller()).setOwner(OwnerRecord.of(owner));
+        ControllerClusterGameTests.expansion(helper, setup.controller().above(), ExpansionContent.SECURITY_MODULE);
+        NetworkGameTests.controllerEntity(helper, setup.controller())
+                .setSecurity(SecuritySettings.DEFAULT
+                        .withPlayer(crafter.getUUID(), crafter.getGameProfile().getName(), AccessLevel.CRAFT)
+                        .withPlayer(admin.getUUID(), admin.getGameProfile().getName(), AccessLevel.FULL));
+        CraftingJob[] job = new CraftingJob[1];
+        helper.startSequence().thenWaitUntil(() -> {
+            core(helper, setup);
+            helper.assertTrue(NetworkGameTests.controllerEntity(helper, setup.controller()).secured(), "module active");
+        }).thenExecute(() -> {
+            NetworkState network = network(setup);
+            NetworkGameTests.insert(network, PLANKS, 8);
+            job[0] = submit(network, 16);
+        }).thenWaitUntil(() -> helper.assertTrue(setup.host().pushed >= 1, "a craft sent")).thenExecute(() -> {
+            CpuCoreBlockEntity core = core(helper, setup);
+            List<CustomPacketPayload> sent = new ArrayList<>();
+            CpuMenu menu = CpuMenu.server(5, near(helper, crafter, setup), core, sent::add);
+            menu.clickMenuButton(crafter, CpuMenu.WATCH);
+            menu.broadcastChanges();
+            helper.assertFalse(menu.clickMenuButton(crafter, CpuMenu.CANCEL), "a crafter cancelled another's job");
+            CraftingJob still = CraftingJobs.get(helper.getLevel()).get(job[0].id());
+            helper.assertTrue(still != null && job[0].id().equals(core.job()), "the job still runs on the CPU");
+            menu.removed(crafter);
+            CpuMenu full = CpuMenu.server(6, near(helper, admin, setup), core, payload -> {
+            });
+            full.clickMenuButton(admin, CpuMenu.WATCH);
+            full.broadcastChanges();
+            helper.assertTrue(full.clickMenuButton(admin, CpuMenu.CANCEL), "full access cancels it");
+            helper.assertTrue(CraftingJobs.get(helper.getLevel()).get(job[0].id()) == null, "job gone");
+            full.removed(admin);
+        }).thenSucceed();
+    }
+
+    /**
+     * A job of a parent network the viewer may not access runs on the CPU of a subnet sharing up, which they may: the
+     * view never sends the job's tree and cannot cancel it. The failed watch is not tried again before
+     * {@link CraftingSession#STATUS_INTERVAL} ticks passed; once the viewer may access the parent, the tree comes.
+     */
+    private static void originAccess(GameTestHelper helper) {
+        ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "cpu_view_origin_owner");
+        ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "cpu_view_origin_viewer");
+        BlockPos controller = NetworkGameTests.controller(helper, 1);
+        NetworkGameTests.controllerEntity(helper, controller).setOwner(OwnerRecord.of(owner));
+        ControllerClusterGameTests.expansion(helper, controller.above(), ExpansionContent.SECURITY_MODULE);
+        helper.setBlock(NetworkGameTests.at(2), CraftingTestContent.HOST.get());
+        NetworkGameTests.device(helper, new BlockPos(2, 1, 2));
+        SubnetBlockEntity subnet = SubnetGameTests.subnet(helper, NetworkGameTests.at(3), Direction.WEST);
+        BlockPos childHostPos = NetworkGameTests.at(4);
+        helper.setBlock(childHostPos, CraftingTestContent.HOST.get());
+        CraftingTestContent.Host childHost = GameTestHelpers.getBlockEntity(helper, childHostPos,
+                CraftingTestContent.Host.class);
+        childHost.setPatterns(List.of(STICKS));
+        BlockPos cpu = NetworkGameTests.at(5);
+        helper.setBlock(cpu, CpuContent.CORE_1.get());
+        List<CustomPacketPayload> sent = new ArrayList<>();
+        CraftingJob[] job = new CraftingJob[1];
+        CpuMenu[] menu = new CpuMenu[1];
+        helper.startSequence().thenWaitUntil(() -> {
+            NetworkState parent = NetworkGameTests.state(helper, controller);
+            helper.assertTrue(childHost.network() != null && childHost.network() != parent, "two networks");
+            helper.assertTrue(subnet.parent() == parent, "uplink in the parent");
+            helper.assertTrue(NetworkGameTests.controllerEntity(helper, controller).secured(), "module active");
+        }).thenExecute(() -> {
+            NetworkGameTests.power(helper, controller, 1_000_000);
+            subnet.buffer().receive(1_000_000);
+            subnet.setMode(SubnetMode.SHARES_UP);
+        }).thenIdle(2).thenExecute(() -> {
+            NetworkState parent = NetworkGameTests.state(helper, controller);
+            NetworkGameTests.insert(parent, PLANKS, 8);
+            CraftingPlanner.Result plan = CraftingPlanner.planNow(parent, STICK, 16);
+            JobQueue.Submission submission = JobQueue.submit(parent, parent.nodes().iterator().nextLong(), plan,
+                    JobQueue.Request.player(owner.getUUID()));
+            job[0] = submission.job()
+                    .orElseThrow(() -> new GameTestAssertException("refused: " + submission.refusal()));
+            CpuCoreBlockEntity core = GameTestHelpers.getBlockEntity(helper, cpu, CpuCoreBlockEntity.class);
+            helper.assertTrue(job[0].id().equals(core.job()), "the parent's job on the subnet's CPU");
+            BlockPos at = helper.absolutePos(cpu);
+            viewer.setPos(at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5);
+            helper.assertTrue(CpuMenu.mayOpen(viewer, core), "the viewer may open the subnet's CPU");
+            helper.assertFalse(parent.canAccess(viewer), "the viewer may access the parent");
+            menu[0] = CpuMenu.server(7, viewer, core, sent::add);
+            menu[0].clickMenuButton(viewer, CpuMenu.WATCH);
+            menu[0].broadcastChanges();
+            helper.assertValueEqual(of(sent, CpuStatus.class).getLast().job(), Optional.of(job[0].id()),
+                    "the status shows the CPU busy");
+            helper.assertTrue(of(sent, RequestPayloads.Job.class).isEmpty(), "the tree of a job the viewer cannot see");
+            helper.assertFalse(menu[0].clickMenuButton(viewer, CpuMenu.CANCEL),
+                    "cancelled a job the viewer cannot see");
+            helper.assertTrue(CraftingJobs.get(helper.getLevel()).get(job[0].id()) != null, "the job still there");
+            NetworkGameTests.controllerEntity(helper, controller).setSecurity(SecuritySettings.DEFAULT
+                    .withPlayer(viewer.getUUID(), viewer.getGameProfile().getName(), AccessLevel.VIEW));
+            menu[0].broadcastChanges();
+            helper.assertTrue(of(sent, RequestPayloads.Job.class).isEmpty(), "a failed watch tried again at once");
+        }).thenIdle(CraftingSession.STATUS_INTERVAL).thenExecute(() -> {
+            menu[0].broadcastChanges();
+            List<RequestPayloads.Job> views = of(sent, RequestPayloads.Job.class);
+            helper.assertTrue(!views.isEmpty() && views.getFirst().id().equals(job[0].id()),
+                    "the tree once the viewer may access the parent");
+            menu[0].removed(viewer);
+            JobQueue.cancel(helper.getLevel(), job[0].id());
         }).thenSucceed();
     }
 }
