@@ -33,7 +33,9 @@ Crafter
 
 It pushes a batch's inputs into the machine, then pulls the outputs back into the network. A machine may also push
 results into an [interface](interface.md). Chemicals and other resources another mod bridges go in and come out the
-same way; a machine that cannot promise to take all of a batch's chemicals gets none of the batch. **Blocking mode**
+same way; a machine that cannot promise to take all of a batch's chemicals gets none of the batch. One that takes less
+than it promised and keeps it gets the batch as it is, the rest goes back into storage, and the job shows "the machine
+took only part of a batch" as its stuck reason: cancel it and craft again. **Blocking mode**
 (on by default) holds the next batch until the machine is empty. Nine pattern slots; research adds up to
 <Config key="crafting.providerExtraSlots" /> more. With several providers for a pattern,
 <Config key="crafting.dispatchStrategy" /> splits the batches.

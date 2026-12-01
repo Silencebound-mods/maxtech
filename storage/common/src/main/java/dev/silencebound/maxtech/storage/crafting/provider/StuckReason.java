@@ -37,7 +37,12 @@ public enum StuckReason {
     /** The provider pushed a batch and waits for a redstone pulse before the next. */
     LOCKED_PULSE("locked_pulse", "provider locked (waiting for a redstone pulse)"),
     /** The provider pushed a batch and waits until its main output is back in the network. */
-    LOCKED_RESULT("locked_result", "provider locked (waiting for the result)");
+    LOCKED_RESULT("locked_result", "provider locked (waiting for the result)"),
+    /**
+     * A machine without transactions (Mekanism's) took less of the last batch than it promised and kept it: the rest of
+     * the batch's inputs went back into storage, and the job waits for outputs that will not all come.
+     */
+    SHORT_BATCH("short_batch", "the machine took only part of a batch; the rest is back in storage");
 
     private static final IntFunction<StuckReason> BY_ID = ByIdMap.continuous(Enum::ordinal, values(),
             ByIdMap.OutOfBoundsStrategy.ZERO);

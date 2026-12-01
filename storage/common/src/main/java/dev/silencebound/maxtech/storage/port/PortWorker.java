@@ -15,6 +15,7 @@ import dev.silencebound.maxtech.storage.crafting.stock.BackgroundCrafts;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
 import dev.silencebound.maxtech.storage.network.DeviceLink;
 import dev.silencebound.maxtech.storage.network.FacingAccess;
+import dev.silencebound.maxtech.storage.network.KindMoves;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.OperationMoves;
 import dev.silencebound.maxtech.storage.storagechest.StorageChestBlockEntity;
@@ -64,9 +65,8 @@ import org.jspecify.annotations.Nullable;
  * change events wake it again; a refused operation waits as long as the network says. A tier that needs research sleeps
  * until a node completes for its owner's team ({@link PortResearchWaits}). A port a land claim keeps from the inventory
  * moves nothing and sleeps until its claim answer runs out ({@link FacingAccess}). Other resource kinds with a transfer
- * bridge (Mekanism's chemicals) move through {@link PortKinds}' lanes, the faced block's side last
- * ({@link PortKindMoves}); an export port moves only what its filter names of them (a ghost slot per key). Never ticks.
- * Server thread.
+ * bridge (Mekanism's chemicals) move through {@link PortKinds}' lanes, the faced block's side last ({@link KindMoves});
+ * an export port moves only what its filter names of them (a ghost slot per key). Never ticks. Server thread.
  *
  * <p>
  * In {@link PortMode#STORAGE} the port moves nothing itself: it adds {@link PortStorage} to its network's storage, and
@@ -897,7 +897,7 @@ public final class PortWorker {
             if (!filter.acceptsKey(wrapped)) {
                 continue;
             }
-            long moved = PortKindMoves.pull(handler, network.interned(wrapped), resource, amount, transfer);
+            long moved = KindMoves.pull(handler, network.interned(wrapped), resource, amount, transfer);
             if (moved > 0) {
                 lane.index = index;
                 return moved;
@@ -912,8 +912,8 @@ public final class PortWorker {
     /**
      * One export operation of a lane, as {@link #push} does for fluids: over the kind's export list from the first key
      * in filter order or, in round robin, after the key the last operation moved, the first key the network holds that
-     * the handler takes ({@link PortKindMoves#push}, the handler's side last); keep amounts and the crafting card as
-     * for items and fluids.
+     * the handler takes ({@link KindMoves#push}, the handler's side last); keep amounts and the crafting card as for
+     * items and fluids.
      */
     private <K> long pushLane(PortKinds.Lane<K> lane, KindStorage<K> handler, long amount, StorageTransfer transfer) {
         NetworkState network = transfer.network();
@@ -942,7 +942,7 @@ public final class PortWorker {
                 continue;
             }
             tried++;
-            long moved = PortKindMoves.push(handler, key, lane.unwrap(key), allowed, transfer);
+            long moved = KindMoves.push(handler, key, lane.unwrap(key), allowed, transfer);
             if (moved > 0) {
                 if (roundRobin) {
                     lane.turn = (i + 1) % size;
@@ -1262,8 +1262,8 @@ public final class PortWorker {
         while (moved < budget) {
             long step = Math.min(budget - moved, batch);
             long done = intoDevice
-                    ? PortKindMoves.push(handler, moving, resource, step, transfer)
-                    : PortKindMoves.pull(handler, moving, resource, step, transfer);
+                    ? KindMoves.push(handler, moving, resource, step, transfer)
+                    : KindMoves.pull(handler, moving, resource, step, transfer);
             if (done <= 0) {
                 break;
             }

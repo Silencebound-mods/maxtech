@@ -8,6 +8,7 @@ import dev.silencebound.maxtech.lib.platform.CachedBlockLookup;
 import dev.silencebound.maxtech.lib.platform.KindLookup;
 import dev.silencebound.maxtech.lib.platform.KindStorage;
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.storage.network.KindMoves;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
@@ -34,8 +35,7 @@ import org.slf4j.Logger;
  * comes in short, the provider takes back what went in where the handler allows and refuses the batch. What it cannot
  * take back has really moved: the batch then counts as pushed, and the rest of its foreign inputs go into the network
  * instead, so nothing is lost and nothing made.</li>
- * <li>Pull: up to the amount expected, into the network first (in a nested transaction), then exactly what the network
- * took out of the handler; a handler that gave less keeps the network at what it really gave.</li>
+ * <li>Pull: up to the amount expected, as a port pulls ({@link KindMoves#pull}).</li>
  * </ul>
  * Server thread only.
  */
@@ -43,6 +43,10 @@ final class ProviderKinds {
     private static final Logger LOGGER = LogUtils.getLogger();
     /** A face and kind looked up once that has no bridge. */
     private static final Object NO_BRIDGE = new Object();
+    /** {@link #insertForeign}'s answers: the batch is refused, went in whole, or went in short and stays pushed. */
+    static final int REFUSED = 0;
+    static final int WHOLE = 1;
+    static final int SHORT = 2;
 
     /** Per face and kind index: the kind's cached lookup, {@link #NO_BRIDGE}, or null before the first look. */
     private @Nullable Object[] caches = new Object[0];
@@ -110,12 +114,13 @@ final class ProviderKinds {
 
     /**
      * Carries out the inserts into handlers without transactions, last, after every other input went in as part of
-     * {@code root}: {@code storages[i]} is null for every input that is not one of them. Returns true when the batch
-     * stays pushed (the caller commits {@code root}), false when it is refused (the caller rolls {@code root} back, and
-     * nothing foreign remains in the machine).
+     * {@code root}: {@code storages[i]} is null for every input that is not one of them. Returns {@link #WHOLE} when
+     * every input went in, {@link #SHORT} when some went in short and could not all be taken back (the batch stays
+     * pushed and the caller commits {@code root}), {@link #REFUSED} when the batch is refused (the caller rolls
+     * {@code root} back, and nothing foreign remains in the machine).
      */
     @SuppressWarnings("unchecked") // see above
-    static boolean insertForeign(@Nullable KindStorage<?>[] storages, KindKey<?>[] keys, long[] needs,
+    static int insertForeign(@Nullable KindStorage<?>[] storages, KindKey<?>[] keys, long[] needs,
             @Nullable NetworkState network, TransactionContext root) {
         long[] done = new long[keys.length];
         int shortAt = -1;
@@ -131,7 +136,7 @@ final class ProviderKinds {
             }
         }
         if (shortAt < 0) {
-            return true;
+            return WHOLE;
         }
         // A simulation promised more than the insert took: take back what went in, newest first.
         long stranded = 0;
@@ -143,7 +148,7 @@ final class ProviderKinds {
             }
         }
         if (stranded == 0) {
-            return false;
+            return REFUSED;
         }
         // Some of it stays in the machine whatever happens: the batch goes as it is, and what of its foreign inputs
         // did not go in is stored in the network, so the job's buffer, which lets go of the whole batch, loses none.
@@ -161,65 +166,32 @@ final class ProviderKinds {
             }
         }
         LOGGER.warn("Pattern provider: a machine took less than it promised and kept it; a batch went in short");
-        return true;
+        return SHORT;
     }
 
     /**
-     * One pull operation: up to {@code amount} of {@code key} out of {@code source} into the network; returns what
-     * moved, 0 when the source has none, or -1 when it has some and the network took none.
+     * One pull operation through {@link KindMoves#pull}: up to {@code amount} of {@code key} out of {@code source} into
+     * the network; returns what moved, 0 when nothing did (the source has none or gave none, or the network cannot
+     * operate now), or -1 when the source holds some and the network takes none of it (storage is full for it).
      */
-    @SuppressWarnings("unchecked") // see above
     static long pull(KindStorage<?> source, KindKey<?> key, long amount, StorageTransfer transfer) {
-        KindStorage<Object> storage = (KindStorage<Object>) source;
-        Object resource = key.key();
-        try (Transaction root = Transaction.openRoot()) {
-            long offer = Math.min(amount, storage.simulateExtract(resource, amount, root));
-            if (offer <= 0) {
-                return 0;
-            }
-            long moved;
-            if (storage.transactional()) {
-                long stored = transfer.insert(key, offer, root);
-                moved = stored > 0 && storage.extract(resource, stored, root) == stored ? stored : 0;
-            } else {
-                moved = pullForeign(storage, key, resource, offer, transfer, root);
-            }
-            if (moved <= 0) {
-                return -1;
-            }
-            root.commit();
+        long moved = pullAs(source, key, amount, transfer);
+        if (moved > 0) {
             return moved;
         }
+        return transfer.canOperate() && holds(source, key) && refuses(key, transfer) ? -1 : 0;
     }
 
-    /** The source cannot roll back: it gives last, after the network took what it will get. */
-    private static long pullForeign(KindStorage<Object> source, KindKey<?> key, Object resource, long offer,
-            StorageTransfer transfer, Transaction root) {
-        long given;
-        try (Transaction part = Transaction.open(root)) {
-            long put = transfer.insert(key, offer, part);
-            if (put <= 0) {
-                return 0;
-            }
-            given = Math.clamp(source.extract(resource, put, part), 0, put);
-            if (given == put) {
-                part.commit();
-                return given;
-            }
+    @SuppressWarnings("unchecked") // the handler was looked up for the key's kind
+    private static <K> long pullAs(KindStorage<K> source, KindKey<?> key, long amount, StorageTransfer transfer) {
+        return KindMoves.pull(source, key, (K) key.key(), amount, transfer);
+    }
+
+    /** Whether the network takes none of {@code key} now; asks in a transaction that rolls back. */
+    private static boolean refuses(KindKey<?> key, StorageTransfer transfer) {
+        try (Transaction probe = Transaction.openRoot()) {
+            return transfer.insert(key, 1, probe) <= 0;
         }
-        if (given <= 0) {
-            return 0;
-        }
-        // The part rolled back: the network stores exactly what the source gave; it took more a moment ago.
-        long again = Math.clamp(transfer.insert(key, given, root), 0, given);
-        if (again < given) {
-            long back = Math.clamp(source.insert(resource, given - again, root), 0, given - again);
-            if (back < given - again) {
-                LOGGER.error("Pattern provider: a handler without transactions gave {} of {}, the network took {} and"
-                        + " the handler took back {}; {} lost", given, key, again, back, given - again - back);
-            }
-        }
-        return again;
     }
 
     /** Whether {@code key} reaches a machine through this class: a stored kind other than items and fluids. */
