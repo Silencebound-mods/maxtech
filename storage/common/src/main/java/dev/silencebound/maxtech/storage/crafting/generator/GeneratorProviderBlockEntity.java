@@ -7,7 +7,9 @@ import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternProvider;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternHost;
+import dev.silencebound.maxtech.storage.crafting.worker.WorkerHost;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
+import java.util.List;
 import dev.silencebound.maxtech.storage.priority.Prioritized;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -22,7 +24,11 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** The generator provider's block entity: a {@link GeneratorLogic} and the signal it gives. Never ticks. */
-public final class GeneratorProviderBlockEntity extends StorageDeviceBlockEntity implements PatternHost, Prioritized {
+public final class GeneratorProviderBlockEntity extends StorageDeviceBlockEntity
+        implements
+            PatternHost,
+            Prioritized,
+            WorkerHost {
     /** How far beyond block reach the menu stays usable, as for vanilla containers. */
     static final double RANGE_BUFFER = 4.0;
 
@@ -40,6 +46,8 @@ public final class GeneratorProviderBlockEntity extends StorageDeviceBlockEntity
                     }
                 }
             });
+
+    private final List<GeneratorWorker> workers = List.of(logic.worker());
 
     public GeneratorProviderBlockEntity(BlockPos pos, BlockState state) {
         super(GeneratorContent.BLOCK_ENTITY.get(), pos, state);
@@ -74,6 +82,12 @@ public final class GeneratorProviderBlockEntity extends StorageDeviceBlockEntity
 
     public GeneratorLogic logic() {
         return logic;
+    }
+
+    /** Its one Recipe Book worker, for generator recipes (recipe book PR 6). */
+    @Override
+    public List<GeneratorWorker> workers() {
+        return workers;
     }
 
     /** Where the planner tries it among patterns for the same output; read live by the next plan. */

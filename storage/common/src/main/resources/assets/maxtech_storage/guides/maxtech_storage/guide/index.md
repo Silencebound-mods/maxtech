@@ -17,7 +17,7 @@ Hold <KeyBind id="key.guideme.guide" /> over an item to open its page. This book
 - Build: [cables](cables.md), [parts](parts.md), [hubs](hubs.md), [controller](controller.md), [energy](energy.md).
 - Store: [drives and cells](cells.md), [IO port](io_port.md), [terminals](terminals.md), [ports](ports.md), [interface](interface.md).
 - Craft: [patterns](patterns.md), [pattern providers](pattern_providers.md), [Recipe Library](recipe_library.md),
-  [crafting CPU](crafting_cpu.md), [stock keeping](stock_keeping.md).
+  [Crafter](crafter.md), [crafting CPU](crafting_cpu.md), [stock keeping](stock_keeping.md).
 - Automate: [Logic Controller](logic_controller.md), [P2P links](p2p.md), [antennas](signal.md).
 - Manage: [research](research.md), [security](security.md), [network devices](network_devices.md),
   [subnets](subnets.md), [services](network_services.md), [server tools](server_tools.md).

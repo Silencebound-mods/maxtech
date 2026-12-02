@@ -25,6 +25,9 @@ network and library shelves against it, in any shape; shelves touching shelves j
 - One library per network: a second core does nothing. Two cores touching the same shelves both stop.
 - Breaking the core keeps the book: the core's item brings it back.
 
+Workers run the book's recipes: an [interface](interface.md) facing a machine, a [Crafter](crafter.md) for
+crafting-table recipes, and a [generator provider](pattern_providers.md) for recipes without inputs.
+
 <RecipeFor id="maxtech_storage:recipe_library_core" />
 
 <RecipeFor id="maxtech_storage:recipe_library_shelf" />

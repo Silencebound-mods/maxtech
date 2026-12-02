@@ -284,7 +284,7 @@ public final class KeptComponentsGameTests {
     private static void patternNeverCrafts(GameTestHelper helper) {
         RegistryOps<Tag> ops = CellGameTests.ops(helper);
         ItemStack kept = unknownPattern(helper, ops);
-        helper.assertTrue(!ProviderLogic.accepts(kept, false), "a pattern slot takes an unreadable pattern");
+        helper.assertTrue(!ProviderLogic.accepts(kept), "a pattern slot takes an unreadable pattern");
         BlockPos core = NetworkGameTests.controller(helper, 1);
         NetworkGameTests.power(helper, core, 1_000_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));

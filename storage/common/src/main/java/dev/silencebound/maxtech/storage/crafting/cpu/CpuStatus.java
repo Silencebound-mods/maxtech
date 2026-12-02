@@ -1,16 +1,21 @@
 package dev.silencebound.maxtech.storage.crafting.cpu;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
 import dev.silencebound.maxtech.storage.crafting.request.PlanView;
+import dev.silencebound.maxtech.storage.crafting.worker.WorkerCounts;
 import io.netty.buffer.ByteBuf;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Server to client: what a crafting CPU's progress view shows beside the job payloads of its {@code CraftingSession}:
@@ -34,9 +39,13 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  *            the job waits for power
  * @param inFlight
  *            steps with crafts in machines now; the others have none
+ * @param workers
+ *            for each Recipe Book step, how its worker group is doing (recipe book PR 13); sent again when a worker's
+ *            status changes, never on a timer
  */
 public record CpuStatus(int containerId, int tier, CpuStats stats, boolean conflict, Optional<UUID> job, long startedAt,
-        long crafts, long remaining, boolean stalled, List<Flight> inFlight) implements CustomPacketPayload {
+        long crafts, long remaining, boolean stalled, List<Flight> inFlight,
+        List<Workers> workers) implements CustomPacketPayload {
     public static final Type<CpuStatus> TYPE = new Type<>(MaxtechStorage.id("cpu_status"));
     /** Steps in flight a status names at most; a bound on the payload, as many as a job view has nodes. */
     public static final int MAX_FLIGHTS = PlanView.MAX_NODES;
@@ -47,6 +56,37 @@ public record CpuStatus(int containerId, int tier, CpuStats stats, boolean confl
                 ByteBufCodecs.VAR_LONG, Flight::count, Flight::new);
     }
 
+    /** One stuck worker of a step's group: where it is and why. */
+    public record Stuck(BlockPos pos, StuckReason reason) {
+        static final StreamCodec<ByteBuf, Stuck> CODEC = StreamCodec.composite(BlockPos.STREAM_CODEC, Stuck::pos,
+                StuckReason.STREAM_CODEC, Stuck::reason, Stuck::new);
+    }
+
+    /**
+     * The worker group of step {@code step}: {@code busy} of {@code total} workers have crafts in flight, and the first
+     * stuck ones with their reason.
+     */
+    public record Workers(int step, int busy, int total, List<Stuck> stuck) {
+        static final StreamCodec<ByteBuf, Workers> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, Workers::step,
+                ByteBufCodecs.VAR_INT, Workers::busy, ByteBufCodecs.VAR_INT, Workers::total,
+                Stuck.CODEC.apply(ByteBufCodecs.list(WorkerCounts.MAX_STUCK)), Workers::stuck, Workers::new);
+
+        public Workers {
+            stuck = List.copyOf(stuck);
+        }
+
+        /** The step's group as {@link WorkerCounts} counted it. */
+        public static Workers of(int step, WorkerCounts counts) {
+            List<Stuck> stuck = new ArrayList<>(counts.stuck().size());
+            for (WorkerCounts.Stuck one : counts.stuck()) {
+                stuck.add(new Stuck(one.pos(), one.reason()));
+            }
+            return new Workers(step, counts.busy(), counts.total(), stuck);
+        }
+    }
+
+    private static final StreamCodec<ByteBuf, List<Workers>> WORKERS_CODEC = Workers.CODEC
+            .apply(ByteBufCodecs.list(MAX_FLIGHTS));
     private static final StreamCodec<ByteBuf, CpuStats> STATS_CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT,
             CpuStats::steps, ByteBufCodecs.VAR_INT, CpuStats::lanes, ByteBufCodecs.VAR_INT, CpuStats::batch,
             ByteBufCodecs.VAR_LONG, CpuStats::muPerLane, ByteBufCodecs.VAR_INT, CpuStats::coLanes, CpuStats::new);
@@ -60,7 +100,7 @@ public record CpuStatus(int containerId, int tier, CpuStats stats, boolean confl
                     STATS_CODEC.decode(buffer), ByteBufCodecs.BOOL.decode(buffer),
                     ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC).decode(buffer), buffer.readLong(),
                     ByteBufCodecs.VAR_LONG.decode(buffer), ByteBufCodecs.VAR_LONG.decode(buffer),
-                    ByteBufCodecs.BOOL.decode(buffer), FLIGHTS_CODEC.decode(buffer));
+                    ByteBufCodecs.BOOL.decode(buffer), FLIGHTS_CODEC.decode(buffer), WORKERS_CODEC.decode(buffer));
         }
 
         @Override
@@ -75,11 +115,23 @@ public record CpuStatus(int containerId, int tier, CpuStats stats, boolean confl
             ByteBufCodecs.VAR_LONG.encode(buffer, status.remaining);
             ByteBufCodecs.BOOL.encode(buffer, status.stalled);
             FLIGHTS_CODEC.encode(buffer, status.inFlight);
+            WORKERS_CODEC.encode(buffer, status.workers);
         }
     };
 
     public CpuStatus {
         inFlight = List.copyOf(inFlight);
+        workers = List.copyOf(workers);
+    }
+
+    /** The worker group of step {@code step}, or null for a step without one (a pattern or a stored input). */
+    public @Nullable Workers workers(int step) {
+        for (int i = 0; i < workers.size(); i++) {
+            if (workers.get(i).step() == step) {
+                return workers.get(i);
+            }
+        }
+        return null;
     }
 
     /** Crafts in flight for step {@code step}; 0 when none. */

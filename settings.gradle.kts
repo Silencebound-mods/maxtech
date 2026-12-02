@@ -16,12 +16,14 @@ dependencyResolutionManagement {
     repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
     repositories {
         mavenCentral()
-        // JEI, limited to its groups so nothing else resolves from here (its runtime jar depends on mezz_config).
+        // JEI and Ars Nouveau, limited to their groups so nothing else resolves from here (JEI's runtime jar depends on
+        // mezz_config).
         exclusiveContent {
             forRepository { maven("https://maven.blamejared.com") { name = "BlameJared" } }
             filter {
                 includeGroup("mezz.jei")
                 includeGroup("net.mezzdev.config")
+                includeGroup("com.hollingsworth.ars_nouveau")
             }
         }
         // Roughly Enough Items and Cloth Config, from shedaniel's maven; Architectury from its own.
@@ -46,7 +48,7 @@ dependencyResolutionManagement {
             forRepository { maven("https://maven.squiddev.cc") { name = "SquidDev" } }
             filter { includeGroup("cc.tweaked") }
         }
-        // CurseForge files through CurseMaven (Building Gadgets 2, published on CurseForge only); limited to its group.
+        // CurseForge files through CurseMaven (Building Gadgets 2 and Thaumaturge, published on CurseForge only); limited to its group.
         exclusiveContent {
             forRepository { maven("https://www.cursemaven.com") { name = "CurseMaven" } }
             filter { includeGroup("curse.maven") }

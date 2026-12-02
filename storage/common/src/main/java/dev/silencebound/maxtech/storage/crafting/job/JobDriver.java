@@ -356,20 +356,19 @@ public final class JobDriver {
             // providers holding it; either way the network's own first, then the linked ones.
             Recipe recipe = job.recipeOf(step.pattern());
             int done = recipe != null
-                    ? WorkerDispatch.dispatch(network, recipe, pattern, batch, inputs)
+                    ? WorkerDispatch.dispatch(network, recipe, pattern, batch, inputs, job.id(), i)
                     : CraftingDispatcher.dispatch(network, pattern, batch, inputs);
             List<NetworkState> linked = done > 0 ? List.of() : network.linkedNetworks();
             for (int l = 0; l < linked.size() && done == 0; l++) {
                 done = recipe != null
-                        ? WorkerDispatch.dispatch(linked.get(l), recipe, pattern, batch, inputs)
+                        ? WorkerDispatch.dispatch(linked.get(l), recipe, pattern, batch, inputs, job.id(), i)
                         : CraftingDispatcher.dispatch(linked.get(l), pattern, batch, inputs);
             }
             if (done <= 0) {
                 // Held by a provider's lock, or by workers that run the recipe but are busy, blocked or stuck: the job
-                // waits for one to free up, which wakes it.
-                lockHeld |= recipe != null
-                        ? WorkerDispatch.held(network, recipe)
-                        : CraftingDispatcher.locked(network, pattern);
+                // waits for one to free up, which wakes it. A book step with no worker left (its machines broke) waits
+                // too, for a worker to join (owner decision 2026-12-02).
+                lockHeld |= recipe != null || CraftingDispatcher.locked(network, pattern);
                 continue;
             }
             // What the providers took leaves the CPU's buffer; the rest stays for a later run.

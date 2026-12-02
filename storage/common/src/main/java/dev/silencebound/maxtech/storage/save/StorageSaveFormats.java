@@ -194,6 +194,12 @@ public final class StorageSaveFormats {
         return tag;
     }
 
+    /**
+     * {@code placed_at} of a beta controller that never saved one: later than every real placement, so it never wins a
+     * merge by age (Lib keeps the oldest core); 0 would have won every one.
+     */
+    static final long UNPLACED = Long.MAX_VALUE;
+
     private static CompoundTag controllerToLibMultiblock(ResourceLocation kind, CompoundTag tag) {
         if (!kind.equals(CONTROLLER) || tag.contains(MULTIBLOCK)) {
             return tag;
@@ -213,11 +219,12 @@ public final class StorageSaveFormats {
         long[] members = new long[active.length + 1];
         members[0] = core;
         System.arraycopy(active, 0, members, 1, active.length);
-        // Lib's record (lib.multiblock.SavedMultiblock): a cap of 0 (saved before caps) is 1 until the first settle.
-        int limit = Math.max(1, cap);
+        // Lib's record (lib.multiblock.SavedMultiblock). A cap of 0 (saved before caps) keeps every saved block active
+        // until the first settle reads the research cap; a limit of 1 would darken all but the core until then.
+        int limit = cap > 0 ? cap : members.length;
         CompoundTag record = new CompoundTag();
         record.putLong("core", core);
-        record.putLong("placed_at", Nbt.getLongOr(tag, "placed_at", 0L));
+        record.putLong("placed_at", Nbt.getLongOr(tag, "placed_at", UNPLACED));
         record.putLongArray("members", members);
         record.putLongArray("dark", dark);
         record.putInt("limit", limit);

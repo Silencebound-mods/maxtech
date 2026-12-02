@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.neoforge.compat.ae2.Ae2Compat;
 import dev.silencebound.maxtech.storage.neoforge.compat.ae2.Ae2Lang;
+import dev.silencebound.maxtech.storage.neoforge.compat.arsnouveau.SourceCellContent;
 import dev.silencebound.maxtech.storage.neoforge.compat.computercraft.CcStorage;
 import dev.silencebound.maxtech.storage.neoforge.compat.computercraft.ComputerCraftCompat;
 import dev.silencebound.maxtech.storage.neoforge.compat.create.CreateCompat;
@@ -14,6 +15,7 @@ import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.ChemicalCellCon
 import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.MekanismDetect;
 import dev.silencebound.maxtech.storage.neoforge.compat.polymorph.PolymorphCompat;
 import dev.silencebound.maxtech.storage.neoforge.compat.refinedstorage.RefinedStorageCompat;
+import dev.silencebound.maxtech.storage.neoforge.compat.thaumaturge.EssentiaCellContent;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
@@ -24,6 +26,8 @@ public final class MaxtechStorageNeoForge {
         MaxtechStorage.init();
         StockLinkContent.init();
         ChemicalCellContent.init();
+        SourceCellContent.init();
+        EssentiaCellContent.init();
         WorldDeviceEvents.install();
         if (ModList.get().isLoaded(CuriosSlots.MOD_ID)) {
             CuriosCarriedSource.install();

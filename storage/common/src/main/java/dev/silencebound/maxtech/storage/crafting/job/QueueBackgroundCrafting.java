@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.job;
 
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.stock.BackgroundCrafting;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
@@ -25,6 +26,11 @@ public final class QueueBackgroundCrafting implements BackgroundCrafting {
     private QueueBackgroundCrafting() {
     }
 
+    /** Whether a pattern or a Recipe Book recipe with a worker on the network makes {@code key}. */
+    private static boolean craftable(NetworkState network, StoredKey<?> key) {
+        return network.patterns().isCraftable(key) || !network.recipes().snapshot().recipesFor(key).isEmpty();
+    }
+
     @Override
     public boolean submit(NetworkState network, Request request, Consumer<Outcome> done) {
         return submit(network, request, done, id -> {
@@ -33,8 +39,7 @@ public final class QueueBackgroundCrafting implements BackgroundCrafting {
 
     @Override
     public boolean submit(NetworkState network, Request request, Consumer<Outcome> done, Consumer<UUID> queued) {
-        if (!CraftingMode.current().extended() || request.amount() <= 0
-                || !network.patterns().isCraftable(request.key())) {
+        if (!CraftingMode.current().extended() || request.amount() <= 0 || !craftable(network, request.key())) {
             return false;
         }
         long origin = origin(network);

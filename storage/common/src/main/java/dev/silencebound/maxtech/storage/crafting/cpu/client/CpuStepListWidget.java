@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.storage.crafting.cpu.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
+import dev.silencebound.maxtech.storage.crafting.cpu.CpuStatus;
+import dev.silencebound.maxtech.storage.palette.StatusPalette;
 import dev.silencebound.maxtech.lib.api.text.TextFit;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractWidget;
@@ -90,7 +92,12 @@ final class CpuStepListWidget extends ExtractWidget {
                     TextFit.fit(KeyDisplay.name(view.nodeKey(node)).getString(), room, font::width), textX, y + 2,
                     AccentFrame.TEXT, false);
             int provider = view.nodes().get(node).provider();
-            if (provider >= 0 && provider < view.providers().size()) {
+            CpuStatus.Workers group = nodes.workers(node);
+            if (group != null) {
+                // A Recipe Book step names its worker group's load; the stuck ones are in the tooltip.
+                TextScale.text(graphics, font, TextFit.fit(CpuNodes.workersLine(group).getString(), room, font::width),
+                        textX, y + 12, group.stuck().isEmpty() ? AccentFrame.LABEL : StatusPalette.warn(), false);
+            } else if (provider >= 0 && provider < view.providers().size()) {
                 TextScale.text(graphics, font,
                         TextFit.fit(view.providers().get(provider).getString(), room, font::width), textX, y + 12,
                         AccentFrame.LABEL, false);

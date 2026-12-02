@@ -135,6 +135,12 @@ public final class CpuContent {
     public static final String VIEW_MISSING_INPUT = VIEW + "missing_input";
     public static final String VIEW_NO_POWER = VIEW + "no_power";
     public static final String VIEW_PROVIDER_AT = VIEW + "provider_at";
+    /** A Recipe Book step's worker group: "2 of 5 busy". */
+    public static final String VIEW_WORKERS = VIEW + "workers";
+    /** A step whose recipe no worker on the network runs. */
+    public static final String VIEW_NO_WORKERS = VIEW + "no_workers";
+    /** One stuck worker of a step's group, on expand: "Stuck at 10 64 -3: the machine is full". */
+    public static final String VIEW_WORKER_STUCK = VIEW + "worker_stuck";
     public static final String VIEW_FOLDED = VIEW + "folded";
 
     static {
@@ -158,6 +164,9 @@ public final class CpuContent {
         ModContent.CONTENT.translation(VIEW_MISSING_INPUT, "missing input");
         ModContent.CONTENT.translation(VIEW_NO_POWER, "no power");
         ModContent.CONTENT.translation(VIEW_PROVIDER_AT, "Provider at %s %s %s");
+        ModContent.CONTENT.translation(VIEW_WORKERS, "%s of %s busy");
+        ModContent.CONTENT.translation(VIEW_NO_WORKERS, "No worker");
+        ModContent.CONTENT.translation(VIEW_WORKER_STUCK, "Stuck at %s %s %s: %s");
         ModContent.CONTENT.translation(VIEW_FOLDED, "Folded: shows the worst state below it");
         for (CpuNodeState state : CpuNodeState.values()) {
             ModContent.CONTENT.translation(state.translationKey(), state.english());

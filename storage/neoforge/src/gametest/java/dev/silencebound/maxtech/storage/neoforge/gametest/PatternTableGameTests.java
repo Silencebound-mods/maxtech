@@ -12,8 +12,6 @@ import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
-import dev.silencebound.maxtech.storage.crafting.assembler.AssemblerContent;
-import dev.silencebound.maxtech.storage.crafting.assembler.CraftingAssemblerBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
@@ -22,11 +20,10 @@ import dev.silencebound.maxtech.storage.crafting.pattern.PatternCodecs;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternContent;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
-import dev.silencebound.maxtech.storage.crafting.provider.CraftingDispatcher;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
 import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.crafting.worker.WorkerDispatch;
+import dev.silencebound.maxtech.storage.crafting.crafter.CrafterBlockEntity;
+import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternDraft;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternEncoder;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternPanel;
@@ -61,9 +58,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * Pattern amounts and table patterns (B09 item 16): x2 / /2 (x8 / /8 with shift) on a processing draft and the refused
- * cases, stonecutting and smithing drafts filled from a recipe viewer and encoded, and both kinds crafted by the
- * assembler through a job. Jobs run on a controller at x = 1, a storage device at x = 2 with a CPU above it, a provider
- * at x = 3 facing east and its assembler at x = 4.
+ * cases, stonecutting and smithing drafts filled from a recipe viewer and encoded, and both kinds crafted by a Crafter
+ * from the Recipe Book through a job. Jobs run on a controller at x = 1, a storage device at x = 2 with a CPU above it,
+ * the Crafter at x = 3 and the library at x = 4.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class PatternTableGameTests {
@@ -328,7 +325,7 @@ public final class PatternTableGameTests {
     }
 
     /**
-     * A job for {@code count} of {@code output} with {@code pattern} on the provider: the assembler crafts it from
+     * A job for {@code count} of {@code output} from {@code pattern} as a Recipe Book recipe: a Crafter crafts it from
      * exactly the {@code crafts} sets of {@code inputs} in storage, and the job ends with the outputs stored and the
      * inputs used up.
      */
@@ -338,87 +335,77 @@ public final class PatternTableGameTests {
         NetworkGameTests.power(helper, core, 1_000_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         helper.setBlock(NetworkGameTests.at(2).above(), CpuContent.CORE_1.get());
-        helper.setBlock(NetworkGameTests.at(4), AssemblerContent.ASSEMBLER.get());
-        helper.setBlock(NetworkGameTests.at(3), ProviderContent.PROVIDER.get().defaultBlockState()
-                .setValue(PatternProviderBlock.FACING, Direction.EAST));
-        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
-                PatternProviderBlockEntity.class);
-        provider.logic().slots().setItem(0, PatternItem.encode(pattern));
+        BookCrafting.crafter(helper, NetworkGameTests.at(3));
+        BookCrafting.library(helper, NetworkGameTests.at(4));
+        Recipe recipe = BookCrafting.recipe(pattern);
         UUID[] id = new UUID[1];
-        helper.startSequence().thenWaitUntil(() -> network(provider, output)).thenExecute(() -> {
-            NetworkState network = network(provider, output);
-            for (StoredKey<?> input : inputs) {
-                NetworkGameTests.insert(network, input, crafts);
-            }
-            CraftingPlanner.Result plan = CraftingPlanner.planNow(network, output, count);
-            helper.assertTrue(plan.plan().complete(), "the plan is complete");
-            JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
-                    JobQueue.Request.player(UUID.randomUUID()));
-            id[0] = submission.job()
-                    .orElseThrow(() -> new GameTestAssertException(("refused: " + submission.refusal()))).id();
-        }).thenWaitUntil(() -> {
-            NetworkState network = network(provider, output);
-            CraftingJob job = CraftingJobs.get(helper.getLevel()).get(id[0]);
-            helper.assertTrue(job == null, "the job finished");
-            helper.assertValueEqual(network.contents().amount(output), count, "the outputs stored");
-            for (StoredKey<?> input : inputs) {
-                helper.assertValueEqual(network.contents().amount(input), 0L, input + " used up");
-            }
-        }).thenSucceed();
+        NetworkState[] at = new NetworkState[1];
+        helper.startSequence()
+                .thenWaitUntil(() -> at[0] = BookCrafting.book(helper, NetworkGameTests.at(4), List.of(recipe)))
+                .thenExecute(() -> {
+                    NetworkState network = at[0];
+                    for (StoredKey<?> input : inputs) {
+                        NetworkGameTests.insert(network, input, crafts);
+                    }
+                    CraftingPlanner.Result plan = CraftingPlanner.planNow(network, output, count);
+                    helper.assertTrue(plan.plan().complete(), "the plan is complete");
+                    JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(),
+                            plan, JobQueue.Request.player(UUID.randomUUID()));
+                    id[0] = submission.job()
+                            .orElseThrow(() -> new GameTestAssertException(("refused: " + submission.refusal()))).id();
+                }).thenWaitUntil(() -> {
+                    NetworkState network = at[0];
+                    CraftingJob job = CraftingJobs.get(helper.getLevel()).get(id[0]);
+                    helper.assertTrue(job == null, "the job finished");
+                    helper.assertValueEqual(network.contents().amount(output), count, "the outputs stored");
+                    for (StoredKey<?> input : inputs) {
+                        helper.assertValueEqual(network.contents().amount(input), 0L, input + " used up");
+                    }
+                }).thenSucceed();
     }
 
     /**
-     * A table pattern whose recipe no longer gives its output (as after a datapack change) is refused whole: a smithing
-     * pattern promising another item than every matching recipe makes, and a stonecutting pattern promising another
-     * count. Nothing is crafted or taken, and the provider names the reason; the real pattern still runs.
+     * A table recipe whose game recipe no longer gives its output (as after a datapack change) is refused whole: a
+     * smithing recipe promising another item than every matching recipe makes, and a stonecutting recipe promising
+     * another count, each on its own Crafter. Nothing is crafted or taken, and the Crafter names the reason.
      */
     private static void recipeChanged(GameTestHelper helper) {
         BlockPos core = NetworkGameTests.controller(helper, 1);
         NetworkGameTests.power(helper, core, 1_000_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
-        helper.setBlock(NetworkGameTests.at(4), AssemblerContent.ASSEMBLER.get());
-        helper.setBlock(NetworkGameTests.at(3), ProviderContent.PROVIDER.get().defaultBlockState()
-                .setValue(PatternProviderBlock.FACING, Direction.EAST));
-        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
-                PatternProviderBlockEntity.class);
+        CrafterBlockEntity smith = BookCrafting.crafter(helper, NetworkGameTests.at(3));
         CraftingPattern smithing = smithingPattern();
         CraftingPattern wrongItem = new CraftingPattern(CraftingPattern.Kind.CRAFTING, smithing.inputs(),
                 List.of(new PatternOutput(StorageKeys.of(ItemKey.of(Items.NETHERITE_AXE)), 1, 1f)),
                 smithing.recipeType(), smithing.recipe());
         CraftingPattern wrongCount = new CraftingPattern(CraftingPattern.Kind.CRAFTING, stonecuttingPattern().inputs(),
                 List.of(new PatternOutput(SLAB, 3, 1f)), Optional.of(STONECUTTING), Optional.of(SLAB_RECIPE));
-        provider.logic().slots().setItem(0, PatternItem.encode(wrongItem));
-        provider.logic().slots().setItem(1, PatternItem.encode(wrongCount));
-        provider.logic().slots().setItem(2, PatternItem.encode(stonecuttingPattern()));
-        helper.startSequence().thenWaitUntil(() -> network(provider, SLAB)).thenExecute(() -> {
-            NetworkState network = network(provider, SLAB);
-            CraftingAssemblerBlockEntity assembler = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4),
-                    CraftingAssemblerBlockEntity.class);
+        helper.startSequence().thenWaitUntil(() -> BookCrafting.network(smith)).thenExecute(() -> {
+            NetworkState network = BookCrafting.network(smith);
             Object2LongOpenHashMap<StoredKey<?>> swordInputs = new Object2LongOpenHashMap<>();
             swordInputs.put(TEMPLATE, 1);
             swordInputs.put(DIAMOND_SWORD, 1);
             swordInputs.put(NETHERITE, 1);
-            helper.assertValueEqual(CraftingDispatcher.dispatch(network, wrongItem, 1, swordInputs), 0,
-                    "a smithing pattern whose recipe makes another item");
-            helper.assertTrue(provider.logic().stuck() == StuckReason.RECIPE_CHANGED, "the reason is named");
-            helper.assertTrue(assembler.contents().isEmpty(), "no sword crafted");
-            Object2LongOpenHashMap<StoredKey<?>> stone = new Object2LongOpenHashMap<>();
-            stone.put(STONE, 1);
-            helper.assertValueEqual(CraftingDispatcher.dispatch(network, wrongCount, 1, stone), 0,
-                    "a stonecutting pattern whose recipe makes another count");
-            helper.assertTrue(provider.logic().stuck() == StuckReason.RECIPE_CHANGED, "the reason again");
-            helper.assertTrue(assembler.contents().isEmpty(), "no slabs crafted");
-            helper.assertValueEqual(CraftingDispatcher.dispatch(network, stonecuttingPattern(), 1, stone), 1,
-                    "the real pattern runs");
-            helper.assertTrue(provider.logic().stuck() == null, "no longer stuck");
-        }).thenSucceed();
-    }
-
-    private static NetworkState network(PatternProviderBlockEntity provider, StoredKey<?> output) {
-        NetworkState network = provider.network();
-        if (network == null || !network.patterns().isCraftable(output)) {
-            throw new GameTestAssertException("the pattern is not on the network");
-        }
-        return network;
+            helper.assertValueEqual(
+                    WorkerDispatch.dispatch(network, BookCrafting.recipe(wrongItem), wrongItem, 1, swordInputs), 0,
+                    "a smithing recipe whose game recipe makes another item");
+            helper.assertTrue(smith.worker().stuck() == StuckReason.RECIPE_CHANGED, "the reason is named");
+            helper.assertTrue(smith.core().contents().isEmpty(), "no sword crafted");
+            helper.assertValueEqual(swordInputs.size(), 3, "the inputs stay with the job");
+            BookCrafting.crafter(helper, NetworkGameTests.at(3).north());
+        }).thenWaitUntil(() -> helper.assertValueEqual(BookCrafting.network(smith).recipes().workers().size(), 2,
+                "a second Crafter")).thenExecute(() -> {
+                    NetworkState network = BookCrafting.network(smith);
+                    CrafterBlockEntity cutter = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3).north(),
+                            CrafterBlockEntity.class);
+                    Object2LongOpenHashMap<StoredKey<?>> stone = new Object2LongOpenHashMap<>();
+                    stone.put(STONE, 1);
+                    helper.assertValueEqual(
+                            WorkerDispatch.dispatch(network, BookCrafting.recipe(wrongCount), wrongCount, 1, stone), 0,
+                            "a stonecutting recipe whose game recipe makes another count");
+                    helper.assertTrue(cutter.worker().stuck() == StuckReason.RECIPE_CHANGED, "the reason again");
+                    helper.assertTrue(cutter.core().contents().isEmpty(), "no slabs crafted");
+                    helper.assertValueEqual(stone.getLong(STONE), 1L, "the stone stays with the job");
+                }).thenSucceed();
     }
 }

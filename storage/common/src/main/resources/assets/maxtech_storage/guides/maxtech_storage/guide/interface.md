@@ -35,7 +35,9 @@ inserts or pulls.
 
 **Machines:** an interface also works machines for the network's Recipe Book: it puts a recipe's inputs in and takes
 the outputs back. The part works the block it faces; the block works every machine beside it. Interfaces with the same
-label form a group that shares a recipe's crafts, idle ones first.
+label form a group that shares a recipe's crafts, idle ones first. A batch lost with its machine (broken, or nothing
+came back) is sent to the group again, its inputs taken from storage again; a machine that loses three in a row is
+stuck with "machine lost" until another machine takes its place. With no machine left, the job waits.
 
 **Detected recipes:** the Recipe Book lists the recipes of the machines interfaces face (furnaces, campfires, the
 brewing stand, Storage's machines; Mekanism and Create machines when installed), greyed until you enable each one. A

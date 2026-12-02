@@ -45,10 +45,9 @@ public final class ProviderMenu extends AbstractContainerMenu implements LabelMe
     private static final int DATA_BLOCKING = 1;
     private static final int DATA_IN_FLIGHT = 2;
     private static final int DATA_CLAIM = 3;
-    private static final int DATA_CRAFTER = 4;
     /** The lock mode's id in the low four bits, {@link #LOCK_HOLDS} while it holds batches. */
-    private static final int DATA_LOCK = 5;
-    private static final int DATA_COUNT = 6;
+    private static final int DATA_LOCK = 4;
+    private static final int DATA_COUNT = 5;
     private static final int LOCK_ID_MASK = 0xF;
     private static final int LOCK_HOLDS = 1 << 4;
 
@@ -99,7 +98,6 @@ public final class ProviderMenu extends AbstractContainerMenu implements LabelMe
                     case DATA_USABLE -> logic.usableSlots();
                     case DATA_BLOCKING -> logic.blocking() ? 1 : 0;
                     case DATA_CLAIM -> logic.claimBlocked() ? 1 : 0;
-                    case DATA_CRAFTER -> logic.crafter() ? 1 : 0;
                     case DATA_LOCK -> logic.lockMode().id() | (logic.locked() != null ? LOCK_HOLDS : 0);
                     default -> Math.min(Short.MAX_VALUE, logic.inFlight());
                 };
@@ -157,14 +155,6 @@ public final class ProviderMenu extends AbstractContainerMenu implements LabelMe
         return data.get(DATA_IN_FLIGHT);
     }
 
-    /**
-     * Whether the menu is a crafter's (B09 item 29): crafting patterns only, no blocking mode, no research slots; as
-     * synced.
-     */
-    public boolean crafter() {
-        return data.get(DATA_CRAFTER) != 0;
-    }
-
     /** The lock mode, as synced. */
     public LockMode lockMode() {
         return LockMode.byId(data.get(DATA_LOCK) & LOCK_ID_MASK);
@@ -194,9 +184,6 @@ public final class ProviderMenu extends AbstractContainerMenu implements LabelMe
         ProviderLogic logic = current.logic();
         switch (id) {
             case TOGGLE_BLOCKING -> {
-                if (logic.crafter()) {
-                    return false;
-                }
                 logic.setBlocking(!logic.blocking());
             }
             case LOCK_NEXT -> logic.setLockMode(logic.lockMode().next());
@@ -221,7 +208,7 @@ public final class ProviderMenu extends AbstractContainerMenu implements LabelMe
             if (!moveItemStackTo(stack, inventoryStart, slots.size(), true)) {
                 return ItemStack.EMPTY;
             }
-        } else if (!ProviderLogic.accepts(stack, crafter()) || !moveItemStackTo(stack, 0, usableSlots(), false)) {
+        } else if (!ProviderLogic.accepts(stack) || !moveItemStackTo(stack, 0, usableSlots(), false)) {
             return ItemStack.EMPTY;
         }
         if (stack.isEmpty()) {
@@ -255,7 +242,7 @@ public final class ProviderMenu extends AbstractContainerMenu implements LabelMe
 
         @Override
         public boolean mayPlace(ItemStack stack) {
-            return getContainerSlot() < usableSlots() && ProviderLogic.accepts(stack, crafter());
+            return getContainerSlot() < usableSlots() && ProviderLogic.accepts(stack);
         }
 
         @Override

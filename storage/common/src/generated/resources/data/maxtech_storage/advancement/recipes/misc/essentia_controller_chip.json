@@ -1,11 +1,17 @@
 {
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "thaumaturge"
+    }
+  ],
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_basic_memory_processor": {
+    "has_io_processor": {
       "conditions": {
         "items": [
           {
-            "items": "#maxtech_storage:basic_memory_processor"
+            "items": "#maxtech_storage:basic_io_processor"
           }
         ]
       },
@@ -13,7 +19,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "maxtech_storage:crafting_assembler"
+        "recipe": "maxtech_storage:essentia_controller_chip"
       },
       "trigger": "minecraft:recipe_unlocked"
     }
@@ -21,12 +27,12 @@
   "requirements": [
     [
       "has_the_recipe",
-      "has_basic_memory_processor"
+      "has_io_processor"
     ]
   ],
   "rewards": {
     "recipes": [
-      "maxtech_storage:crafting_assembler"
+      "maxtech_storage:essentia_controller_chip"
     ]
   }
 }

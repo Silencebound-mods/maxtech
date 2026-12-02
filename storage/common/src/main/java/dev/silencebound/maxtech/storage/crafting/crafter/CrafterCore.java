@@ -1,4 +1,4 @@
-package dev.silencebound.maxtech.storage.crafting.assembler;
+package dev.silencebound.maxtech.storage.crafting.crafter;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
@@ -46,18 +46,18 @@ import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext
 import org.jspecify.annotations.Nullable;
 
 /**
- * The crafting part shared by the crafting assembler (M7 C1) and the crafter (B09 item 29): it crafts a whole batch of
- * a crafting, stonecutting or smithing pattern at once ({@link PatternTable}) into a nine-slot result buffer: the
- * results, every crafting remainder (the buckets of a cake) and, after the last craft, the returned inputs (a tool, as
- * worn as the crafts left it). The ingredients are the batch's inputs handed over by the job; they are used up by the
- * craft and never stored. A batch whose results do not all fit is refused whole.
+ * The Crafter's crafting part (B09 item 29; recipe book PR 6 dropped the crafting assembler that shared it): it crafts
+ * a whole batch of a crafting, stonecutting or smithing pattern at once ({@link PatternTable}) into a nine-slot result
+ * buffer: the results, every crafting remainder (the buckets of a cake) and, after the last craft, the returned inputs
+ * (a tool, as worn as the crafts left it). The ingredients are the batch's inputs handed over by the job; they are used
+ * up by the craft and never stored. A batch whose results do not all fit is refused whole.
  *
  * <p>
  * It also remembers what it crafted last for the item display ({@link #craftingItem(long)}): the batch's main output
  * until {@link #DISPLAY_TICKS} after the batch, so the display clears by itself once crafting stops, without a ticker.
  * Never ticks; server thread, except the display fields, which the holder's client copy reads.
  */
-public final class AssemblerCore {
+public final class CrafterCore {
     public static final int BUFFER_SLOTS = 9;
     /** How long the item display shows a batch's output after the batch. */
     public static final int DISPLAY_TICKS = 40;
@@ -85,7 +85,7 @@ public final class AssemblerCore {
      * @param energyPerCraft
      *            MU the network pays per craft
      */
-    public AssemblerCore(Runnable changed, Runnable displayChanged, LongSupplier energyPerCraft) {
+    public CrafterCore(Runnable changed, Runnable displayChanged, LongSupplier energyPerCraft) {
         this.changed = changed;
         this.displayChanged = displayChanged;
         this.energyPerCraft = energyPerCraft;
@@ -156,7 +156,7 @@ public final class AssemblerCore {
             crafted = craft != null && runSimple(pattern, craft, crafts, network, payer);
         } else {
             CraftingRecipe recipe = recipe(level, pattern);
-            for (AssemblerGrid.Layout layout : AssemblerGrid.layouts(recipe, pattern, keys)) {
+            for (CrafterGrid.Layout layout : CrafterGrid.layouts(recipe, pattern, keys)) {
                 CraftingInput.Positioned first = CraftingInput.ofPositioned(layout.width(), layout.height(),
                         Arrays.asList(layout.cells()));
                 CraftingRecipe matched = recipe != null && recipe.matches(first.input(), level)
@@ -179,7 +179,7 @@ public final class AssemblerCore {
         ItemStack next = pattern.mainOutput().key().key() instanceof ItemKey item ? item.toStack(1) : ItemStack.EMPTY;
         boolean same = now < craftingUntil && ItemStack.isSameItemSameComponents(crafting, next);
         // A batch while the same item shows only refreshes the time; clients are told when half of it has passed, so
-        // a busy assembler sends at most one update per DISPLAY_TICKS / 2.
+        // a busy Crafter sends at most one update per DISPLAY_TICKS / 2.
         boolean tell = !same || craftingUntil - now < DISPLAY_TICKS / 2;
         crafting = next;
         craftingUntil = now + DISPLAY_TICKS;
@@ -201,7 +201,7 @@ public final class AssemblerCore {
                 .orElse(null);
     }
 
-    private boolean run(ServerLevel level, CraftingRecipe recipe, AssemblerGrid.Layout layout, int crafts,
+    private boolean run(ServerLevel level, CraftingRecipe recipe, CrafterGrid.Layout layout, int crafts,
             NetworkState network, DeviceLink payer) {
         ItemStack[] base = layout.cells();
         ItemStack[] cells = new ItemStack[base.length];

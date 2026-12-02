@@ -9,7 +9,6 @@ import dev.silencebound.maxtech.storage.cell.CellCasing;
 import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.condition.ConditionContent;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
-import dev.silencebound.maxtech.storage.crafting.assembler.AssemblerContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.crafter.CrafterContent;
 import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
@@ -226,13 +225,12 @@ public final class GuideScenes {
         }
     }
 
-    /** A pattern provider on a crafting assembler, a provider part on a furnace, and a crafter. */
+    /** A pattern provider, a provider part on a furnace, and a Crafter. */
     private static void providers(Showcase.Pad pad) {
         for (int x = 1; x <= 3; x++) {
             cable(pad, x, 0, 2, 1);
         }
         pad.place(1, 0, 1, ProviderContent.PROVIDER.get(), Direction.NORTH);
-        pad.place(1, 0, 0, AssemblerContent.ASSEMBLER.get(), null);
         pad.part(2, 0, 2, Direction.NORTH, ProviderContent.PROVIDER_PART,
                 new ItemStack(ProviderContent.PROVIDER_PART_ITEM.get()));
         pad.set(2, 0, 1, Blocks.FURNACE.defaultBlockState());

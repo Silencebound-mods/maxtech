@@ -15,8 +15,6 @@ import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
-import dev.silencebound.maxtech.storage.crafting.assembler.AssemblerContent;
-import dev.silencebound.maxtech.storage.crafting.assembler.CraftingAssemblerBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.provider.CraftingDeliveries;
 import dev.silencebound.maxtech.storage.crafting.provider.CraftingDispatcher;
@@ -55,19 +53,17 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
- * The pattern provider and the crafting assembler (M7c area B) against real machines, driven through
- * {@link CraftingDispatcher} as the executor will: furnace faces and the pull from its bottom, brewing stand faces, a
- * fluid machine's tanks, assembler crafting with remainders, blocking mode, the strategy split, a machine emptied
- * behind the network's back, and interface deliveries. A powered controller at x = 1, a test storage device at x = 2,
- * the provider at x = 3 facing east and its machine at x = 4.
+ * The pattern provider (M7c area B) against real machines, driven through {@link CraftingDispatcher} as the executor
+ * will: furnace faces and the pull from its bottom, brewing stand faces, a fluid machine's tanks, blocking mode, the
+ * strategy split, a machine emptied behind the network's back, and interface deliveries. A powered controller at x = 1,
+ * a test storage device at x = 2, the provider at x = 3 facing east and its machine at x = 4.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class ProviderGameTests {
     private static final String[] NAMES = {"provider_furnace_faces_and_pull", "provider_brewing_stand_faces",
-            "provider_fluid_machine", "provider_assembler_remainders", "provider_blocking_mode",
-            "provider_strategy_split", "provider_no_dupe_emptied_machine", "provider_interface_delivery",
-            "provider_item_keeps_patterns", "provider_assembler_energy", "provider_switched_off_by_logic",
-            "provider_outputs_one_operation"};
+            "provider_fluid_machine", "provider_blocking_mode", "provider_strategy_split",
+            "provider_no_dupe_emptied_machine", "provider_interface_delivery", "provider_item_keeps_patterns",
+            "provider_switched_off_by_logic", "provider_outputs_one_operation"};
     private static final StoredKey<ItemKey> RAW_IRON = StorageKeys.of(ItemKey.of(Items.RAW_IRON));
     private static final StoredKey<ItemKey> COAL = StorageKeys.of(ItemKey.of(Items.COAL));
     private static final StoredKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
@@ -79,15 +75,13 @@ public final class ProviderGameTests {
         StorageTests.function(NAMES[0], StorageTestEnvironment.clearing(ProviderGameTests::furnace));
         StorageTests.function(NAMES[1], StorageTestEnvironment.clearing(ProviderGameTests::brewing));
         StorageTests.function(NAMES[2], StorageTestEnvironment.clearing(ProviderGameTests::fluidMachine));
-        StorageTests.function(NAMES[3], StorageTestEnvironment.clearing(ProviderGameTests::assembler));
-        StorageTests.function(NAMES[4], StorageTestEnvironment.clearing(ProviderGameTests::blocking));
-        StorageTests.function(NAMES[5], StorageTestEnvironment.clearing(ProviderGameTests::strategySplit));
-        StorageTests.function(NAMES[6], StorageTestEnvironment.clearing(ProviderGameTests::noDupe));
-        StorageTests.function(NAMES[7], StorageTestEnvironment.clearing(ProviderGameTests::interfaceDelivery));
-        StorageTests.function(NAMES[8], StorageTestEnvironment.clearing(ProviderGameTests::itemKeepsPatterns));
-        StorageTests.function(NAMES[9], StorageTestEnvironment.clearing(ProviderGameTests::assemblerEnergy));
-        StorageTests.function(NAMES[10], StorageTestEnvironment.clearing(ProviderGameTests::switchedOff));
-        StorageTests.function(NAMES[11], StorageTestEnvironment.clearing(ProviderGameTests::outputsOneOperation));
+        StorageTests.function(NAMES[3], StorageTestEnvironment.clearing(ProviderGameTests::blocking));
+        StorageTests.function(NAMES[4], StorageTestEnvironment.clearing(ProviderGameTests::strategySplit));
+        StorageTests.function(NAMES[5], StorageTestEnvironment.clearing(ProviderGameTests::noDupe));
+        StorageTests.function(NAMES[6], StorageTestEnvironment.clearing(ProviderGameTests::interfaceDelivery));
+        StorageTests.function(NAMES[7], StorageTestEnvironment.clearing(ProviderGameTests::itemKeepsPatterns));
+        StorageTests.function(NAMES[8], StorageTestEnvironment.clearing(ProviderGameTests::switchedOff));
+        StorageTests.function(NAMES[9], StorageTestEnvironment.clearing(ProviderGameTests::outputsOneOperation));
     }
 
     private ProviderGameTests() {
@@ -240,97 +234,6 @@ public final class ProviderGameTests {
             machine.process();
         }).thenWaitUntil(() -> helper.assertValueEqual(network(helper, provider).contents().amount(lava), 2000L,
                 "the lava pulled into the network")).thenSucceed();
-    }
-
-    /** A cake from its recipe id: the grid is laid out from the recipe, and the three buckets come back. */
-    private static void assembler(GameTestHelper helper) {
-        StoredKey<ItemKey> milk = StorageKeys.of(ItemKey.of(Items.MILK_BUCKET));
-        StoredKey<ItemKey> sugar = StorageKeys.of(ItemKey.of(Items.SUGAR));
-        StoredKey<ItemKey> egg = StorageKeys.of(ItemKey.of(Items.EGG));
-        StoredKey<ItemKey> wheat = StorageKeys.of(ItemKey.of(Items.WHEAT));
-        List<PatternInput> cells = new ArrayList<>();
-        for (StoredKey<?> key : List.of(milk, milk, milk, sugar, egg, sugar, wheat, wheat, wheat)) {
-            cells.add(in(key, 1));
-        }
-        CraftingPattern cake = new CraftingPattern(CraftingPattern.Kind.CRAFTING, cells,
-                List.of(new PatternOutput(StorageKeys.of(ItemKey.of(Items.CAKE)), 1, 1f)),
-                Optional.of(ResourceLocation.withDefaultNamespace("crafting")),
-                Optional.of(ResourceLocation.withDefaultNamespace("cake")));
-        helper.setBlock(NetworkGameTests.at(4), AssemblerContent.ASSEMBLER.get());
-        PatternProviderBlockEntity provider = setUp(helper, List.of(cake));
-        helper.startSequence().thenWaitUntil(() -> network(helper, provider)).thenExecute(() -> {
-            NetworkState network = network(helper, provider);
-            helper.assertTrue(provider.logic().canAccept(cake), "the assembler takes crafting patterns");
-            helper.assertValueEqual(CraftingDispatcher.dispatch(network, cake, 1,
-                    inputs(milk, 2, sugar, 2, egg, 1, wheat, 3), DispatchStrategy.FASTEST), 0,
-                    "short of milk: nothing handed over");
-            helper.assertValueEqual(CraftingDispatcher.dispatch(network, cake, 2,
-                    inputs(milk, 6, sugar, 4, egg, 2, wheat, 6), DispatchStrategy.FASTEST), 2, "two cakes");
-        }).thenWaitUntil(() -> {
-            NetworkState network = network(helper, provider);
-            helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(Items.CAKE))), 2L,
-                    "two cakes stored");
-            helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(Items.BUCKET))), 6L,
-                    "six buckets back");
-        }).thenSucceed();
-    }
-
-    /**
-     * Each craft costs {@code crafting.assemblerEnergyPerCraft} FE from the network in the batch's transaction; a
-     * network that cannot pay for the whole batch gets a smaller one (the dispatcher halves a refused share), and with
-     * no FE left nothing is taken or crafted.
-     */
-    private static void assemblerEnergy(GameTestHelper helper) {
-        StoredKey<ItemKey> log = StorageKeys.of(ItemKey.of(Items.OAK_LOG));
-        CraftingPattern planks = new CraftingPattern(CraftingPattern.Kind.CRAFTING, List.of(in(log, 1)),
-                List.of(new PatternOutput(StorageKeys.of(ItemKey.of(Items.OAK_PLANKS)), 4, 1f)),
-                Optional.of(ResourceLocation.withDefaultNamespace("crafting")),
-                Optional.of(ResourceLocation.withDefaultNamespace("oak_planks")));
-        long cost = StorageServerConfig.CRAFTING_ASSEMBLER_ENERGY_PER_CRAFT.getAsLong();
-        helper.assertTrue(cost > 0, "the default costs FE");
-        BlockPos core = NetworkGameTests.controller(helper, 1);
-        NetworkGameTests.power(helper, core, 3 * cost + cost / 2);
-        NetworkGameTests.device(helper, NetworkGameTests.at(2));
-        PatternProviderBlockEntity provider = provider(helper, NetworkGameTests.at(3), Direction.EAST, List.of(planks));
-        helper.setBlock(NetworkGameTests.at(4), AssemblerContent.ASSEMBLER.get());
-        helper.startSequence().thenWaitUntil(() -> network(helper, provider)).thenExecute(() -> {
-            NetworkState network = network(helper, provider);
-            CraftingAssemblerBlockEntity assembler = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4),
-                    CraftingAssemblerBlockEntity.class);
-            long before = network.storedEnergy();
-            Object2LongOpenHashMap<StoredKey<?>> logs = inputs(log, 8);
-            int sent = CraftingDispatcher.dispatch(network, planks, 8, logs, DispatchStrategy.FASTEST);
-            helper.assertTrue(sent >= 1 && sent < 8, "a smaller batch than asked, got " + sent);
-            helper.assertValueEqual(before - network.storedEnergy(), sent * cost, "FE drops by crafts x cost");
-            helper.assertValueEqual(logs.getLong(log), (long) (8 - sent), "only crafted inputs taken");
-            helper.assertValueEqual(planksIn(assembler), 4 * sent, "one result per paid craft");
-            int total = sent;
-            long left = network.storedEnergy();
-            while (left >= cost) {
-                int more = CraftingDispatcher.dispatch(network, planks, 1, inputs(log, 1), DispatchStrategy.FASTEST);
-                helper.assertValueEqual(more, 1, "one craft is paid for while the FE lasts");
-                total += more;
-                left -= cost;
-            }
-            helper.assertValueEqual(network.storedEnergy(), left, "exactly the crafts were paid");
-            Object2LongOpenHashMap<StoredKey<?>> unchanged = inputs(log, 4);
-            helper.assertValueEqual(
-                    CraftingDispatcher.dispatch(network, planks, 4, unchanged, DispatchStrategy.FASTEST), 0,
-                    "no FE for one craft: nothing handed over");
-            helper.assertValueEqual(unchanged.getLong(log), 4L, "no input taken without FE");
-            helper.assertValueEqual(planksIn(assembler), 4 * total, "nothing crafted without FE");
-            helper.assertValueEqual(network.storedEnergy(), left, "nothing paid for a refusal");
-        }).thenSucceed();
-    }
-
-    private static int planksIn(CraftingAssemblerBlockEntity assembler) {
-        int count = 0;
-        for (ItemStack stack : assembler.contents()) {
-            if (stack.is(Items.OAK_PLANKS)) {
-                count += stack.getCount();
-            }
-        }
-        return count;
     }
 
     /**

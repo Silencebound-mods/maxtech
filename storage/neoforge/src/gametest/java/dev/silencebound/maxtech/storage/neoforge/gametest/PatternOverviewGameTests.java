@@ -89,13 +89,13 @@ public final class PatternOverviewGameTests {
     }
 
     private static CraftingPattern sticks(StoredKey<?> planks) {
-        return new CraftingPattern(CraftingPattern.Kind.CRAFTING,
+        return new CraftingPattern(CraftingPattern.Kind.PROCESSING,
                 List.of(new PatternInput(new PatternIngredient.Exact(planks), 2, Optional.empty(), false)),
                 List.of(new PatternOutput(STICK, 4, 1f)), Optional.empty(), Optional.empty());
     }
 
     private static CraftingPattern torch() {
-        return new CraftingPattern(CraftingPattern.Kind.CRAFTING,
+        return new CraftingPattern(CraftingPattern.Kind.PROCESSING,
                 List.of(new PatternInput(new PatternIngredient.Exact(StorageKeys.of(ItemKey.of(Items.COAL))), 1,
                         Optional.empty(), false),
                         new PatternInput(new PatternIngredient.Exact(STICK), 1, Optional.empty(), false)),

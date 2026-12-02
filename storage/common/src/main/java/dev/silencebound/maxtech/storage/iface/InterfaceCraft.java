@@ -10,9 +10,10 @@ import dev.silencebound.maxtech.storage.crafting.worker.BlockingMode;
 import dev.silencebound.maxtech.storage.crafting.worker.MachineWorker;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
+import dev.silencebound.maxtech.storage.research.ResearchGates;
+import dev.silencebound.maxtech.storage.world.WorldGate;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.List;
-import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -36,7 +37,9 @@ public final class InterfaceCraft {
 
     private final NetworkDevice device;
     private final Runnable saved;
-    private final BooleanSupplier unlocked;
+    private final WorldGate gate;
+    /** Whether the last answer to {@link #researched()} was yes, so a later no tells the network. */
+    private boolean researched;
     private final MachineWorker[] sides;
     private BlockingMode blocking = BlockingMode.OFF;
     private @Nullable ServerLevel level;
@@ -46,18 +49,32 @@ public final class InterfaceCraft {
      *            the interface's block position (a part's cable)
      * @param faces
      *            the sides it works: one for the part, all six for the block
-     * @param unlocked
-     *            whether the owner's team has the Interface research; without it no worker is registered
      */
-    public InterfaceCraft(NetworkDevice device, Supplier<BlockPos> pos, Direction[] faces, Runnable saved,
-            BooleanSupplier unlocked) {
+    public InterfaceCraft(NetworkDevice device, Supplier<BlockPos> pos, Direction[] faces, Runnable saved) {
         this.device = device;
         this.saved = saved;
-        this.unlocked = unlocked;
+        this.gate = new WorldGate(ResearchGates.INTERFACE, device, device.deviceLink()::workersChanged);
         this.sides = new MachineWorker[faces.length];
         for (int i = 0; i < faces.length; i++) {
-            sides[i] = new MachineWorker(device, pos, faces[i], this::blocking, saved);
+            sides[i] = new MachineWorker(device, pos, faces[i], this::blocking, saved, this::researched);
         }
+    }
+
+    /**
+     * Whether the owner's team has the Interface research, which the craft role needs like the stock role. Asked when
+     * the network registers the workers and on every dispatch, from a cache that follows research changes; one that
+     * lost it (the research was revoked) tells the network, which drops the workers. Without it the role waits for the
+     * research, which registers the workers again.
+     */
+    boolean researched() {
+        ServerLevel current = level;
+        boolean now = current != null && gate.open(current);
+        if (researched && !now) {
+            researched = false;
+            device.deviceLink().workersChanged();
+        }
+        researched = now;
+        return now;
     }
 
     /** Starts every side's worker; each looks at its machine on its first run. */
@@ -112,7 +129,7 @@ public final class InterfaceCraft {
 
     /** The workers of the sides that face a machine now; none while the Interface research is missing. */
     public List<MachineWorker> workers() {
-        if (!unlocked.getAsBoolean()) {
+        if (!researched()) {
             return List.of();
         }
         ObjectArrayList<MachineWorker> active = new ObjectArrayList<>(sides.length);
@@ -158,8 +175,16 @@ public final class InterfaceCraft {
 
     /** The interface is gone: its workers let go of what they wait for. */
     public void removed() {
+        gate.removed();
         for (MachineWorker side : sides) {
             side.stopped();
+        }
+    }
+
+    /** The interface joined a network: result holds restored from a save count there now, not after a task run. */
+    public void joined() {
+        for (MachineWorker side : sides) {
+            side.joined();
         }
     }
 

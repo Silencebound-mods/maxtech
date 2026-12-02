@@ -32,7 +32,7 @@ public final class InterfacePart extends CablePart implements InterfaceDevice, W
 
     public InterfacePart(PartType type, CableParts host, Direction face) {
         super(type, host, face);
-        craft = new InterfaceCraft(this, this::pos, new Direction[]{face}, host()::changed, worker::unlockedQuietly);
+        craft = new InterfaceCraft(this, this::pos, new Direction[]{face}, host()::changed);
     }
 
     @Override
@@ -65,6 +65,11 @@ public final class InterfacePart extends CablePart implements InterfaceDevice, W
     @Override
     public List<MachineWorker> workers() {
         return craft.workers();
+    }
+
+    @Override
+    public void joined() {
+        craft.joined();
     }
 
     @Override

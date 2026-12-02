@@ -431,18 +431,20 @@ public final class ResearchGameTests {
             if (root == null || recipe == null) {
                 throw new GameTestAssertException("Vanilla advancements missing");
             }
+            ResearchState team = team(level, player);
+            // Other mods' advancements (Ars Nouveau grants one at login) may already have given points.
+            long base = team.points();
             for (String criterion : recipe.value().criteria().keySet()) {
                 player.getAdvancements().award(recipe, criterion);
             }
             helper.assertTrue(player.getAdvancements().getOrStartProgress(recipe).isDone(), "recipe unlocked");
-            ResearchState team = team(level, player);
-            helper.assertValueEqual(team.points(), 0L, "a recipe unlock has no display and gives nothing");
+            helper.assertValueEqual(team.points(), base, "a recipe unlock has no display and gives nothing");
             player.getAdvancements().award(root, "crafting_table");
-            helper.assertValueEqual(team.points(), 5L, "the first displayed advancement gives the points");
+            helper.assertValueEqual(team.points(), base + 5L, "the first displayed advancement gives the points");
             helper.assertTrue(team.seen(Research.SEEN_ADVANCEMENTS).contains(root.id()), "credited");
             player.getAdvancements().revoke(root, "crafting_table");
             player.getAdvancements().award(root, "crafting_table");
-            helper.assertValueEqual(team.points(), 5L, "once per team");
+            helper.assertValueEqual(team.points(), base + 5L, "once per team");
         } finally {
             server.getPlayerList().remove(player);
         }

@@ -9,6 +9,8 @@ item_ids:
   - maxtech_storage:item_controller_chip
   - maxtech_storage:fluid_controller_chip
   - maxtech_storage:chemical_controller_chip
+  - maxtech_storage:source_controller_chip
+  - maxtech_storage:essentia_controller_chip
   - maxtech_storage:memory_module_1
 ---
 
@@ -54,3 +56,15 @@ chemical cell: gases, infusion types, pigments and slurries, 1 byte per
 <Config key="cells.chemicalMbPerByte" unit="mB" />. Radioactive chemicals stay in Mekanism's own storage.
 Storage blocks take chemicals too, under the same rules; item and fluid cells take none. Without Mekanism the cell
 keeps its chemicals until Mekanism is back.
+
+## Source cells
+
+With Ars Nouveau, a <ItemLink id="maxtech_storage:source_controller_chip" /> (crafted with a Source gem) makes a Source
+cell, 1 byte per <Config key="cells.sourcePerByte" /> Source. Storage blocks take Source too. Ports and storage buses
+reach Source jars and anything else that offers Ars' Source capability, Source-using machines included.
+
+## Essentia cells
+
+With Thaumaturge, an <ItemLink id="maxtech_storage:essentia_controller_chip" /> (crafted with amber) makes an essentia
+cell for any aspect, 1 byte per <Config key="cells.essentiaPerByte" /> essentia. Storage blocks take essentia too.
+Ports and storage buses reach a jar through its top. They never store into a void jar or a jar holding another aspect.

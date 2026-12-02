@@ -169,6 +169,16 @@ class StorageSaveFormatsTest {
         assertEquals(core, migratedMember.getLong("primary"));
         assertTrue(migratedMember.getBoolean("dark_part"));
 
+        CompoundTag unplaced = tag.copy();
+        unplaced.remove("placed_at");
+        unplaced.remove("cap");
+        CompoundTag unplacedRecord = StorageSaveFormats.BLOCK_ENTITIES.migrate(StorageSaveFormats.CONTROLLER, unplaced)
+                .tag().getCompound("multiblock");
+        assertEquals(StorageSaveFormats.UNPLACED, unplacedRecord.getLong("placed_at"),
+                "a controller saved without a placed time wins no merge by age");
+        assertEquals(3, unplacedRecord.getInt("limit"), "without a cap every saved block stays active");
+        assertEquals(3, unplacedRecord.getCompound("state").getInt("cap"), "the state's cap too");
+
         CompoundTag copied = tag.copy();
         copied.remove("x");
         CompoundTag migratedCopy = StorageSaveFormats.BLOCK_ENTITIES.migrate(StorageSaveFormats.CONTROLLER, copied)

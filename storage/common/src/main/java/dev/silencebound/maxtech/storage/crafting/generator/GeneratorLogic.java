@@ -21,12 +21,16 @@ import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.state.BlockState;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 // PLATFORM-LEAK: the generator pulls its machine's output through NeoForge transfer handlers in transactions
@@ -78,6 +82,10 @@ public final class GeneratorLogic implements PatternProvider, GeneratorSource {
     private final Signal signal;
     private final FacingAccess access = new FacingAccess();
     private final Task task = new Task();
+    private final GeneratorWorker worker;
+    /** The faced block's id as last seen, or null for air or before the first look. */
+    private @Nullable ResourceLocation facedId;
+    private boolean facedKnown;
     /** Units still owed per job, oldest order first. */
     private final GeneratorOrders orders = new GeneratorOrders();
     private @Nullable CachedBlockLookup<ResourceHandler<ItemResource>> items;
@@ -100,6 +108,31 @@ public final class GeneratorLogic implements PatternProvider, GeneratorSource {
         this.facing = facing;
         this.saved = saved;
         this.signal = signal;
+        this.worker = new GeneratorWorker(this, link);
+    }
+
+    /** The generator as a Recipe Book worker (recipe book PR 6). */
+    public GeneratorWorker worker() {
+        return worker;
+    }
+
+    /** The id of the block it faces, or null for air or an unloaded block; looked up again after a change. */
+    @Nullable
+    ResourceLocation facedId() {
+        if (!facedKnown) {
+            facedId = lookFaced();
+            facedKnown = facedId != null;
+        }
+        return facedId;
+    }
+
+    private @Nullable ResourceLocation lookFaced() {
+        ServerLevel current = level;
+        if (current == null || !current.isLoaded(target())) {
+            return null;
+        }
+        BlockState state = current.getBlockState(target());
+        return state.isAir() ? null : BuiltInRegistries.BLOCK.getKey(state.getBlock());
     }
 
     /**
@@ -197,6 +230,12 @@ public final class GeneratorLogic implements PatternProvider, GeneratorSource {
     /** The machine changed: look again soon while an order is open. */
     public void targetChanged() {
         access.targetChanged();
+        ResourceLocation before = facedId;
+        facedKnown = false;
+        if (!Objects.equals(before, facedId())) {
+            // Another block: the generator recipes it runs changed.
+            link.workersChanged();
+        }
         if (!orders.isEmpty()) {
             link.wake(task);
         }
@@ -256,6 +295,7 @@ public final class GeneratorLogic implements PatternProvider, GeneratorSource {
         orders.add(job, amount);
         saved.run();
         link.wake(task);
+        worker.statusUpdate();
         return amount;
     }
 
@@ -268,6 +308,7 @@ public final class GeneratorLogic implements PatternProvider, GeneratorSource {
             signal.apply(false);
         }
         saved.run();
+        worker.statusUpdate();
     }
 
     @Override
@@ -471,7 +512,9 @@ public final class GeneratorLogic implements PatternProvider, GeneratorSource {
     private final class Task implements StorageTask {
         @Override
         public int run(StorageTransfer transfer, long gameTime) {
-            return pull(transfer, gameTime);
+            int next = pull(transfer, gameTime);
+            worker.statusUpdate();
+            return next;
         }
     }
 }

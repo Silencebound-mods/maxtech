@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.storage.crafting.client.PlanLayout;
 import dev.silencebound.maxtech.storage.crafting.job.JobEstimate;
 import dev.silencebound.maxtech.storage.display.ScreenRows;
 import java.util.ArrayList;
+import dev.silencebound.maxtech.storage.crafting.worker.WorkerCounts;
 import java.util.List;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
@@ -47,11 +48,19 @@ public final class CpuRows {
      *            crafts in machines now
      * @param order
      *            the step's place in reading order (CPU, then step), the last tie-break
+     * @param workers
+     *            how the worker group of a Recipe Book step is doing, null for a pattern step
      */
-    public record Step(Component name, @Nullable Item icon, long crafts, long remaining, long inFlight, int order) {
-        /** Whether the step is under way: crafts in machines and some still to run. */
+    public record Step(Component name, @Nullable Item icon, long crafts, long remaining, long inFlight, int order,
+            @Nullable WorkerCounts workers) {
+        /** A pattern step, without a worker group. */
+        public Step(Component name, @Nullable Item icon, long crafts, long remaining, long inFlight, int order) {
+            this(name, icon, crafts, remaining, inFlight, order, null);
+        }
+
+        /** Whether the step is under way: crafts in machines, or its worker group stuck, and some still to run. */
         boolean active() {
-            return inFlight > 0 && remaining > 0;
+            return remaining > 0 && (inFlight > 0 || (workers != null && workers.holding()));
         }
     }
 
@@ -101,6 +110,25 @@ public final class CpuRows {
         return cpu.icon() == null ? row : row.withIcon(cpu.icon());
     }
 
+    private static int tone(Step step) {
+        WorkerCounts workers = step.workers();
+        return workers != null && workers.holding() ? ScreenRows.WARN : ScreenRows.GOOD;
+    }
+
+    /** "3/8, 2 running", or with a worker group "3/8, 2 of 5 busy", and its first stuck reason while it holds. */
+    static Component note(Step step, long done) {
+        WorkerCounts workers = step.workers();
+        if (workers == null) {
+            return Component.translatable(CraftingTexts.CPU_STEP, done, step.crafts(), step.inFlight());
+        }
+        if (workers.holding()) {
+            return Component.translatable(CraftingTexts.CPU_STEP_STUCK, done, step.crafts(),
+                    Component.translatable(workers.stuck().getFirst().reason().translationKey()));
+        }
+        return Component.translatable(CraftingTexts.CPU_STEP_WORKERS, done, step.crafts(), workers.busy(),
+                workers.total());
+    }
+
     /**
      * The list mode: the active steps of {@code steps}, most crafts in flight first, then most crafts still to run,
      * then in reading order; the first {@link #LIST_ROWS} become rows.
@@ -130,9 +158,7 @@ public final class CpuRows {
         for (int i = 0; i < shown; i++) {
             Step step = active.get(i);
             long done = Math.max(0, step.crafts() - step.remaining());
-            ScreenRows.Row row = ScreenRows.Row
-                    .of(ScreenRows.GOOD, step.name(),
-                            Component.translatable(CraftingTexts.CPU_STEP, done, step.crafts(), step.inFlight()))
+            ScreenRows.Row row = ScreenRows.Row.of(tone(step), step.name(), note(step, done))
                     .withFill(ScreenRows.perMille(done, step.crafts()));
             rows.add(step.icon() == null ? row : row.withIcon(step.icon()));
         }

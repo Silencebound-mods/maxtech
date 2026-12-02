@@ -1,4 +1,4 @@
-package dev.silencebound.maxtech.storage.crafting.assembler;
+package dev.silencebound.maxtech.storage.crafting.crafter;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -23,7 +23,7 @@ class CraftingDisplayTest {
         assertFalse(CraftingDisplay.seenThroughWindow(north, 0, 0, -0.5), "in the window's plane");
     }
 
-    /** The assembler's four windows are seen from every side but straight above or below. */
+    /** Four windows are seen from every side but straight above or below. */
     @Test
     void fourWindowsAreSeenFromEverySideButAboveAndBelow() {
         int mask = CraftingDisplay.HORIZONTAL;

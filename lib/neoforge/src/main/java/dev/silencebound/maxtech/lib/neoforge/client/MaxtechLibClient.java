@@ -12,7 +12,9 @@ import dev.silencebound.maxtech.lib.conduit.ContentsPacking;
 import dev.silencebound.maxtech.lib.config.ClientConfig;
 import dev.silencebound.maxtech.lib.menu.LibMenus;
 import dev.silencebound.maxtech.lib.neoforge.MaxtechLibNeoForge;
+import dev.silencebound.maxtech.lib.neoforge.compat.arsnouveau.ArsSourceLook;
 import dev.silencebound.maxtech.lib.neoforge.compat.mekanism.MekanismChemicalLook;
+import dev.silencebound.maxtech.lib.neoforge.compat.thaumaturge.ThaumaturgeEssentiaLook;
 import dev.silencebound.maxtech.lib.neoforge.guide.LibGuides;
 import java.util.List;
 import net.neoforged.api.distmarker.Dist;
@@ -36,6 +38,12 @@ public final class MaxtechLibClient {
         ResourceLooks.register(ResourceTypes.FLUID, new NeoForgeFluidLook());
         if (ModList.get().isLoaded(MaxtechLibNeoForge.MEKANISM)) {
             MekanismChemicalLook.register();
+        }
+        if (ModList.get().isLoaded(MaxtechLibNeoForge.ARS_NOUVEAU)) {
+            ArsSourceLook.register();
+        }
+        if (ModList.get().isLoaded(MaxtechLibNeoForge.THAUMATURGE)) {
+            ThaumaturgeEssentiaLook.register();
         }
         ContentsPacking.install(ConduitLooks::pack);
         // Before any addon's construction, where toolkit menus register.

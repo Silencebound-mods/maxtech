@@ -91,9 +91,8 @@ public final class ProviderContent {
     public static final String LOCKED_NOW_KEY = key("lock.locked");
     /** The lock mode in Jade's details and the item tooltip. */
     public static final String LOCK_MODE_KEY = key("lock.mode");
-    /** The blueprint card's kind for providers (block and part) and for the crafter. */
+    /** The blueprint card's kind for providers (block and part). */
     public static final ResourceLocation SETTINGS_KIND = DeviceSettings.kind("pattern_provider");
-    public static final ResourceLocation CRAFTER_SETTINGS_KIND = DeviceSettings.kind("crafter");
 
     static {
         LockMode.values();
@@ -102,7 +101,6 @@ public final class ProviderContent {
         ModContent.CONTENT.translation(LOCKED_NOW_KEY, "Locked: %s");
         ModContent.CONTENT.translation(LOCK_MODE_KEY, "Lock: %s");
         ModContent.CONTENT.translation(DeviceSettings.storedKey(SETTINGS_KIND), "Pattern Provider");
-        ModContent.CONTENT.translation(DeviceSettings.storedKey(CRAFTER_SETTINGS_KIND), "Crafter");
         ModContent.CONTENT.translation(PATTERNS_KEY, "Patterns");
         ModContent.CONTENT.translation(BLOCKING_ON_KEY, "Blocking: on");
         ModContent.CONTENT.translation(BLOCKING_OFF_KEY, "Blocking: off");

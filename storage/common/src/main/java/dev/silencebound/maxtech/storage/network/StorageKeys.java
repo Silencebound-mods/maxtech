@@ -15,11 +15,13 @@ import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
 import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 import dev.silencebound.maxtech.lib.shim.transfer.resource.Resource;
+import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -27,6 +29,9 @@ import org.jspecify.annotations.Nullable;
  * inside them and NeoForge's transfer resources. Pure; any thread.
  */
 public final class StorageKeys {
+    private static final ResourceLocation SOURCE_ID = ResourceLocation.fromNamespaceAndPath("maxtech_lib",
+            "ars_source");
+
     /**
      * {@link StoredKey#CODEC} for Storage's saves, reading keys saved before they were stored keys too: a
      * {@code StackKey.CODEC} tag (its {@code kind} is {@code item} or {@code fluid}) reads as its stored key, which a
@@ -254,6 +259,24 @@ public final class StorageKeys {
      */
     public static boolean countsLikeFluid(ResourceType<?> kind) {
         return kind == ResourceTypes.FLUID || (kind != ResourceTypes.ITEM && kind.unit().perBucket() > 1);
+    }
+
+    /**
+     * Units of {@code kind} that count as one item for energy, batches and port rates when it does not count like a
+     * fluid: {@code network.energy.sourcePerUnit} for Ars Nouveau's Source, 1 for every other kind.
+     */
+    public static int itemScale(ResourceType<?> kind) {
+        return kind.id().equals(SOURCE_ID) ? StorageServerConfig.ENERGY_SOURCE_PER_UNIT.getAsInt() : 1;
+    }
+
+    /** Whether energy for {@code kind} counts in portions ({@link #energyPortion}) rather than in single units. */
+    public static boolean portioned(ResourceType<?> kind) {
+        return countsLikeFluid(kind) || itemScale(kind) > 1;
+    }
+
+    /** Units of {@code kind} one energy unit pays for: {@code fluidMbPerUnit} for fluids, {@link #itemScale} else. */
+    public static int energyPortion(ResourceType<?> kind) {
+        return countsLikeFluid(kind) ? StorageServerConfig.ENERGY_FLUID_MB_PER_UNIT.getAsInt() : itemScale(kind);
     }
 
     /** Whether {@code key} is a fluid: moves of it count in mB for energy, rates and batches. */
