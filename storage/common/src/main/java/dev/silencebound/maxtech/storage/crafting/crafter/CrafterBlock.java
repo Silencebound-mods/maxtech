@@ -8,7 +8,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -65,6 +67,24 @@ public final class CrafterBlock extends StorageDeviceBlock {
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new CrafterBlockEntity(pos, state);
+    }
+
+    /**
+     * A creative player gets no drops, so a Crafter holding results or cards drops itself with them here, like a
+     * shulker box.
+     */
+    @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide() && player.getAbilities().instabuild
+                && level.getBlockEntity(pos) instanceof CrafterBlockEntity crafter
+                && (!crafter.core().isEmpty() || crafter.worker().cards().held() > 0)) {
+            ItemStack stack = new ItemStack(this);
+            stack.applyComponents(crafter.collectComponents());
+            ItemEntity entity = new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, stack);
+            entity.setDefaultPickUpDelay();
+            level.addFreshEntity(entity);
+        }
+        return super.playerWillDestroy(level, pos, state, player);
     }
 
     /** Opens the Crafter's screen (status and label) for players its owner lets in. */

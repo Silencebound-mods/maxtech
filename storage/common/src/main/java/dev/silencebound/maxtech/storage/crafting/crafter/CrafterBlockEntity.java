@@ -35,8 +35,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * The Crafter's block entity (recipe book PR 6): one {@link CrafterWorker} for the network's Recipe Book, with no
  * pattern slots. Jobs hand it batches of crafting-table, smithing and stonecutting recipes, which its
- * {@link CrafterCore} crafts on the spot; the results still in its buffer drop with the block, in its item. Its device
- * label is its group label. Never ticks.
+ * {@link CrafterCore} crafts on the spot; the results still in its buffer and its speed cards drop with the block, in
+ * its item, and the jobs whose batches were in it send them again. Its device label is its group label. Never ticks.
  */
 public final class CrafterBlockEntity extends StorageDeviceBlockEntity implements WorkerHost, CraftingDisplay {
     /** How far beyond block reach the menu stays usable, as for vanilla containers. */
@@ -48,6 +48,7 @@ public final class CrafterBlockEntity extends StorageDeviceBlockEntity implement
     private final CrafterWorker worker = new CrafterWorker(this, this::getBlockPos, this::facing, core,
             this::setChanged);
     private final List<CrafterWorker> self = List.of(worker);
+    private boolean unloading;
 
     public CrafterBlockEntity(BlockPos pos, BlockState state) {
         super(CrafterContent.BLOCK_ENTITY.get(), pos, state);
@@ -152,8 +153,20 @@ public final class CrafterBlockEntity extends StorageDeviceBlockEntity implement
         }
     }
 
+    // PLATFORM-LEAK: NeoForge's IBlockEntityExtension hook; it runs before setRemoved when the chunk unloads, never
+    // when the block is broken.
+    @Override
+    public void onChunkUnloaded() {
+        unloading = true;
+        super.onChunkUnloaded();
+    }
+
     @Override
     public void setRemoved() {
+        if (!unloading && !isRemoved() && !PortSaving.skippingSideEffects() && level instanceof ServerLevel) {
+            // Broken or replaced: the batches in flight drop with the block, so their jobs send them again.
+            worker.broken();
+        }
         super.setRemoved();
         worker.removed();
     }
@@ -162,6 +175,9 @@ public final class CrafterBlockEntity extends StorageDeviceBlockEntity implement
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
         core.write(components, ModDataComponents.CRAFTER_BUFFER.get());
+        if (worker.cards().held() > 0) {
+            components.set(ModDataComponents.CRAFTER_SPEED_CARDS.get(), worker.cards().held());
+        }
     }
 
     @Override
@@ -169,6 +185,7 @@ public final class CrafterBlockEntity extends StorageDeviceBlockEntity implement
         DataComponentHolder components = ComponentInputs.holder(portInput::get);
         super.applyImplicitComponents(portInput);
         core.read(components, ModDataComponents.CRAFTER_BUFFER.get());
+        worker.cards().fill(components.getOrDefault(ModDataComponents.CRAFTER_SPEED_CARDS.get(), 0));
     }
 
     @Override

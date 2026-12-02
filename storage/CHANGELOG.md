@@ -115,15 +115,17 @@ Api changes are marked **Api**.
   amount in the target per slot (regulator) and can take their filter's kinds in turn (round robin). New option
   `ports.filter.exportKeysPerOperation`.
 
+- Crafter speed cards: the ports' speed card goes into a Crafter's upgrades tab (`crafting.crafterSpeedCards.slots`, 4), and each multiplies its crafts at once by `crafting.crafterSpeedCards.multiplier` (2). The cards drop with the Crafter.
+
 ### Removed
-- The crafting assembler, and the Crafter's pattern slots: crafting-table, stonecutter and smithing recipes run on Crafters from the Recipe Book. Pattern providers run processing patterns only; a crafting pattern in a provider is ignored and a new one is refused. Placed assemblers are gone from worlds; nothing was released with them. `crafting.assemblerEnergyPerCraft` is gone.
+- The crafting assembler, and the Crafter's pattern slots: crafting-table, stonecutter and smithing recipes run on Crafters from the Recipe Book. Pattern providers run processing patterns only; a crafting pattern in a provider is ignored and a new one is refused. Placed assemblers are gone from worlds with whatever their buffers held, and patterns in a Crafter placed before are deleted; nothing was released with them. `crafting.assemblerEnergyPerCraft` is gone.
 - The status crown and light strip (owner decision 2026-10-18). A placed one turns into air when its chunk loads, and
   a controller that still lists one as a module drops it.
 
 ### Changed
 - The Crafter is a Recipe Book worker: it crafts the book's crafting-table, stonecutter and smithing recipes, `crafting.crafterCraftsAtOnce` crafts at once (1 by default), so more Crafters craft more in parallel. Its label is its group. It needs the Interface research, its screen shows its status and label, and it drops with the results it still holds.
 - An interface working machines, and a Crafter, drop their workers when the Interface research is revoked; a result hold read from a save counts in its network as soon as the interface joins it.
-- A Recipe Book batch lost with its machine (broken mid-batch, or nothing came back in time) is sent to the group again; the job takes its inputs from storage again and waits while they are short. A machine that loses three batches in a row is stuck with "machine lost" until another machine takes its place, and a step with no worker left waits instead of ending the job.
+- A Recipe Book batch lost with its machine (broken mid-batch, a Crafter too, or nothing came back in time) is sent to the group again; the job takes its inputs from storage again and waits while they are short. A machine that loses three batches in a row is stuck with "machine lost" until another machine takes its place, and a step with no worker left waits instead of ending the job.
 - The crafting CPU view and the crafting CPUs display show how a Recipe Book step's workers are doing ("2 of 5 busy"); the view lists the stuck ones with their place and reason on hover, and the display turns the step amber with the reason while only stuck workers are left. Worker status is pushed when it changes, never polled.
 - Generator providers also run the Recipe Book's generator recipes (no inputs) for the block they face or their label.
 - **Api** (0.15.0): `WorkerType.Crafter` gains an optional group label; a recipe with one runs only on Crafters with that label. `WorkerType.crafter()` and `new WorkerType.Crafter()` stay any Crafter, and recipes saved without a label load as before.

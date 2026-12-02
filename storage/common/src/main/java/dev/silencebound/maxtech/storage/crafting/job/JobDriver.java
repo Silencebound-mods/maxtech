@@ -14,6 +14,7 @@ import dev.silencebound.maxtech.storage.crafting.provider.CraftingDispatcher;
 import dev.silencebound.maxtech.storage.crafting.worker.WorkerDispatch;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.shim.Remainders;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
@@ -380,7 +381,7 @@ public final class JobDriver {
             }
             run.sent[i] += done;
             run.inflight[i] += saturated(done, pattern.mainOutput().amount());
-            expectExtras(network, run, pattern, wanted, done);
+            expectExtras(job, run, i, pattern, done);
             if (!active) {
                 lanes++;
             }
@@ -477,32 +478,46 @@ public final class JobDriver {
         }
     }
 
-    /** Returned inputs and crafting remainders come back with the outputs; the job expects them. */
-    private static void expectExtras(NetworkState network, JobRun run, CraftingPattern pattern,
-            Object2LongMap<StoredKey<?>> sent, int crafts) {
+    /**
+     * Returned inputs and crafting remainders come back with the outputs; the job expects them: a returned input once,
+     * and per other input its remainder (the bucket of a milk bucket) times the input amount and {@code crafts}. Keys
+     * are the step's own input keys (its child steps, as {@link #fillInputs} hands them over), so a lost batch takes
+     * back exactly these ({@link LostBatches}).
+     */
+    private static void expectExtras(CraftingJob job, JobRun run, int index, CraftingPattern pattern, long crafts) {
+        int child = index + 1;
         for (int n = 0; n < pattern.inputs().size(); n++) {
             PatternInput input = pattern.inputs().get(n);
+            StoredKey<?> key = job.steps().get(child).key();
             if (PatternReturns.returned(pattern, n)) {
-                for (Object2LongMap.Entry<StoredKey<?>> entry : sent.object2LongEntrySet()) {
-                    if (input.ingredient().matches(entry.getKey())) {
-                        run.extras.addTo(entry.getKey(), input.amount());
-                        break;
-                    }
-                }
-            } else if (PatternTable.hasRemainders(pattern)) {
-                for (Object2LongMap.Entry<StoredKey<?>> entry : sent.object2LongEntrySet()) {
-                    if (entry.getKey().key() instanceof ItemKey item && input.ingredient().matches(entry.getKey())) {
-                        ItemStackTemplate remainder = Remainders.of(item.toStack(1));
-                        if (remainder != null) {
-                            run.extras.addTo(
-                                    network.storedKey(ItemKey.of(remainder.item().value(), remainder.components())),
-                                    saturated(remainder.count(), saturated(input.amount(), crafts)));
-                        }
-                        break;
-                    }
+                run.extras.addTo(key, input.amount());
+            } else {
+                StoredKey<?> remainder = remainderKey(pattern, key);
+                if (remainder != null) {
+                    run.extras.addTo(remainder, remainderAmount(pattern, key, input.amount(), crafts));
                 }
             }
+            child += job.steps().get(child).size();
         }
+    }
+
+    /** The key of the crafting remainder {@code key} leaves in a craft of {@code pattern}, or null for none. */
+    static @Nullable StoredKey<?> remainderKey(CraftingPattern pattern, StoredKey<?> key) {
+        ItemStackTemplate remainder = remainder(pattern, key);
+        return remainder == null ? null : StorageKeys.of(ItemKey.of(remainder.item().value(), remainder.components()));
+    }
+
+    /** How much remainder {@code crafts} crafts leave of input {@code key}, {@code amount} each; 0 for none. */
+    static long remainderAmount(CraftingPattern pattern, StoredKey<?> key, long amount, long crafts) {
+        ItemStackTemplate remainder = remainder(pattern, key);
+        return remainder == null ? 0 : saturated(remainder.count(), saturated(amount, crafts));
+    }
+
+    private static @Nullable ItemStackTemplate remainder(CraftingPattern pattern, StoredKey<?> key) {
+        if (!PatternTable.hasRemainders(pattern) || !(key.key() instanceof ItemKey item)) {
+            return null;
+        }
+        return Remainders.of(item.toStack(1));
     }
 
     /** Whether every crafting step got its output back. */

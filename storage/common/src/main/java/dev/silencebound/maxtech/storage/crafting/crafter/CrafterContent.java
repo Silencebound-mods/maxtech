@@ -20,6 +20,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.material.PushReaction;
 
 /**
  * The Crafter (B09 item 29; a Recipe Book worker since recipe book PR 6): block, block entity type, texts and recipe.
@@ -33,7 +34,8 @@ public final class CrafterContent {
     public static final BlockEntry<CrafterBlock, BlockItem> CRAFTER = ModContent.CONTENT
             .block("crafter", CrafterBlock::new)
             // Glass in front: neighbours keep their faces, and light reaches the item inside.
-            .properties(p -> p.mapColor(MapColor.COLOR_CYAN).strength(3.0F, 6.0F).sound(SoundType.METAL).noOcclusion())
+            .properties(p -> p.mapColor(MapColor.COLOR_CYAN).strength(3.0F, 6.0F).sound(SoundType.METAL).noOcclusion()
+                    .pushReaction(PushReaction.BLOCK))
             .simpleItem().lang("Crafter").loot(BlockLoot.SELF).tag(BlockTags.MINEABLE_WITH_PICKAXE)
             // A crafting table behind glass, a memory processor, an I/O processor for the network.
             .recipe((recipes, item) -> recipes.shaped(RecipeCategory.MISC, item).pattern("PGP").pattern("MCO")

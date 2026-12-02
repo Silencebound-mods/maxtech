@@ -47,11 +47,21 @@ public final class LostBatches {
             }
             StoredKey<?> key = craftingJob.steps().get(child).key();
             if (PatternReturns.returned(pattern, n)) {
-                // The tool went with the machine: it no longer comes back, and the retry needs it again.
-                JobRun.subtract(run.extras, key, input.amount());
-                run.pull.addTo(key, input.amount());
+                // The tool went with the machine unless it came back already (then the CPU holds it): what no longer
+                // comes back, the retry takes from storage again.
+                long owed = Math.min(run.extras.getLong(key), input.amount());
+                if (owed > 0) {
+                    JobRun.subtract(run.extras, key, owed);
+                    run.pull.addTo(key, owed);
+                }
             } else {
                 run.pull.addTo(key, JobDriver.saturated(input.amount(), lost));
+                // Its remainders went too; the retry expects them again, so they must not count twice.
+                StoredKey<?> remainder = JobDriver.remainderKey(pattern, key);
+                if (remainder != null) {
+                    JobRun.subtract(run.extras, remainder,
+                            JobDriver.remainderAmount(pattern, key, input.amount(), lost));
+                }
             }
             child += craftingJob.steps().get(child).size();
         }
