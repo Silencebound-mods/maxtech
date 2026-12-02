@@ -1,5 +1,8 @@
 package dev.silencebound.maxtech.storage.crafting.crafter;
 
+import java.util.Optional;
+import java.util.List;
+import java.util.ArrayList;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
@@ -113,6 +116,15 @@ public final class CrafterWorker implements BoundedWorker, WorkerPlace {
         }
         String label = link.label().text();
         return !label.isEmpty() && label.equalsIgnoreCase(crafter.label().get());
+    }
+
+    @Override
+    public List<WorkerType> offers() {
+        List<WorkerType> types = new ArrayList<>(2);
+        types.add(WorkerType.crafter());
+        WorkerPlace.groupLabel(link.label().text())
+                .ifPresent(label -> types.add(new WorkerType.Crafter(Optional.of(label))));
+        return types;
     }
 
     @Override

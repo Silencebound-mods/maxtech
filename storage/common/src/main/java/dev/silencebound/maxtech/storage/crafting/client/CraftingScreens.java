@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.client;
 
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.crafting.book.client.RecipeBookScreen;
 import dev.silencebound.maxtech.storage.crafting.cpu.client.JobToasts;
 import dev.silencebound.maxtech.storage.crafting.order.OrderList;
 import dev.silencebound.maxtech.storage.crafting.order.client.OrderScreen;
@@ -23,7 +24,9 @@ public final class CraftingScreens {
     private CraftingScreens() {
     }
 
-    /** Registers the crafting jobs, pattern overview and order list tabs; called once from client setup. */
+    /**
+     * Registers the crafting jobs, pattern overview, order list and Recipe Book tabs; called once from client setup.
+     */
     public static void init() {
         TerminalTabs.register(new TerminalTab(MaxtechStorage.id("crafting_jobs"), TerminalTab.sprite("tab_jobs"),
                 Component.translatable(RequestContent.JOBS_TITLE_KEY), TerminalMenu::networked,
@@ -31,6 +34,7 @@ public final class CraftingScreens {
                 JobToasts::jobsBadge).inGroup(TerminalTabs.CRAFTING, 0));
         PatternOverviewScreen.registerTab();
         OrderScreen.registerTab();
+        RecipeBookScreen.registerTab();
     }
 
     /**

@@ -84,7 +84,8 @@ public final class TerminalContent {
     private static final String RAIL_LABEL_EXPORT = key("rail.label.export");
     public static final java.util.Map<String, String> RAIL_LABELS = java.util.Map.of("crafting_jobs", RAIL_LABEL_JOBS,
             "pattern_overview", RAIL_LABEL_PATTERNS, "order_list", RAIL_LABEL_ORDERS, "stock_keepers", RAIL_LABEL_STOCK,
-            "network_log", RAIL_LABEL_LOG, "network_history", RAIL_LABEL_HISTORY, "export", RAIL_LABEL_EXPORT);
+            "network_log", RAIL_LABEL_LOG, "network_history", RAIL_LABEL_HISTORY, "export", RAIL_LABEL_EXPORT,
+            "recipe_book", dev.silencebound.maxtech.storage.crafting.book.BookContent.RAIL_LABEL);
     public static final String SIZE_KEY = key("size");
     public static final String SIZE_SMALL_KEY = key("size.small");
     public static final String SIZE_MEDIUM_KEY = key("size.medium");

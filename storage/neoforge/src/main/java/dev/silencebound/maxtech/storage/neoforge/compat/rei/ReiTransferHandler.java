@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.compat.rei;
 
+import dev.silencebound.maxtech.storage.crafting.book.client.RecipeDrafts;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridMenus;
 import dev.silencebound.maxtech.lib.platform.Platform;
@@ -72,6 +73,20 @@ final class ReiTransferHandler implements TransferHandler {
             }
             return Result.createSuccessful().blocksFurtherHandling(true);
         }
+        if (menu instanceof TerminalMenu terminal && RecipeDrafts.open(terminal.containerId)) {
+            // The Recipe Book editor has an open draft: the recipe fills it (batch C, commit 2).
+            if (context.isActuallyCrafting()) {
+                if (display instanceof DefaultCraftingDisplay<?> crafting) {
+                    RecipeDrafts.fillCrafting(terminal,
+                            ReiRecipeInputs.gridCells(crafting.getOrganisedInputEntries(3, 3)));
+                } else {
+                    RecipeDrafts.fill(terminal, draftType(display), draftId(display),
+                            ReiRecipeInputs.patternEntries(display.getInputEntries(), PatternTransfer.MAX_INPUTS),
+                            ReiRecipeInputs.patternEntries(display.getOutputEntries(), PatternTransfer.MAX_ENTRIES));
+                }
+            }
+            return Result.createSuccessful().blocksFurtherHandling(true);
+        }
         if (menu instanceof TerminalMenu terminal) {
             return terminal(context, terminal, display);
         }
@@ -138,6 +153,25 @@ final class ReiTransferHandler implements TransferHandler {
         return Result.createFailed(Component.translatable(RequestContent.JEI_MISSING_KEY)).tooltipMissing(missing);
     }
 
+    /** The recipe type of a display: a Storage machine recipe's, else the one REI's category maps to. */
+    private static Optional<ResourceLocation> draftType(Display display) {
+        if (display instanceof StorageMachineDisplay machine) {
+            return Optional.ofNullable(BuiltInRegistries.RECIPE_TYPE.getKey(machine.holder().value().getType()));
+        }
+        return ReiRecipeInputs.patternType(display);
+    }
+
+    /** The recipe id of a display: a Storage machine recipe's, or REI's for a mapped type other than brewing. */
+    private static Optional<ResourceLocation> draftId(Display display) {
+        if (display instanceof StorageMachineDisplay machine) {
+            return Optional.of(machine.holder().id());
+        }
+        Optional<ResourceLocation> type = ReiRecipeInputs.patternType(display);
+        return type.isPresent() && !type.get().equals(PatternFaces.BREWING)
+                ? display.getDisplayLocation()
+                : Optional.empty();
+    }
+
     private static boolean isGridMenu(AbstractContainerMenu menu) {
         for (CraftingGridMenus.Entry<?> entry : CraftingGridMenus.menus()) {
             if (entry.menuClass().isInstance(menu)) {
@@ -157,17 +191,8 @@ final class ReiTransferHandler implements TransferHandler {
      * type and id go along for Storage's own recipes and for the vanilla types REI shows from a recipe.
      */
     private static void sendPattern(TerminalMenu menu, Display display) {
-        Optional<ResourceLocation> type = Optional.empty();
-        Optional<ResourceLocation> id = Optional.empty();
-        if (display instanceof StorageMachineDisplay machine) {
-            type = Optional.ofNullable(BuiltInRegistries.RECIPE_TYPE.getKey(machine.holder().value().getType()));
-            id = Optional.of(machine.holder().id());
-        } else {
-            type = ReiRecipeInputs.patternType(display);
-            if (type.isPresent() && !type.get().equals(PatternFaces.BREWING)) {
-                id = display.getDisplayLocation();
-            }
-        }
+        Optional<ResourceLocation> type = draftType(display);
+        Optional<ResourceLocation> id = draftId(display);
         Platform.get().network()
                 .sendToServer(new PatternTransfer(menu.containerId, type, id,
                         ReiRecipeInputs.patternEntries(display.getInputEntries(), PatternTransfer.MAX_INPUTS),

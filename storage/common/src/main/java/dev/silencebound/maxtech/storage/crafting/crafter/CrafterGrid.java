@@ -20,9 +20,9 @@ import org.jspecify.annotations.Nullable;
  * grid, which is all a shapeless recipe needs. An input of amount n fills n cells. The Crafter uses the first layout
  * the recipe matches. Server thread.
  */
-final class CrafterGrid {
+public final class CrafterGrid {
     /** One layout: {@code width} x {@code height} cells, row by row, and which cells hold a returned input. */
-    static final class Layout {
+    public static final class Layout {
         private final int width;
         private final int height;
         private final ItemStack[] cells;
@@ -35,20 +35,20 @@ final class CrafterGrid {
             this.returned = returned;
         }
 
-        int width() {
+        public int width() {
             return width;
         }
 
-        int height() {
+        public int height() {
             return height;
         }
 
         /** The cells, shared: copy before changing them. */
-        ItemStack[] cells() {
+        public ItemStack[] cells() {
             return cells;
         }
 
-        boolean[] returned() {
+        public boolean[] returned() {
             return returned;
         }
     }
@@ -57,7 +57,7 @@ final class CrafterGrid {
     }
 
     /** The layouts to try for {@code pattern} with {@code keys} as its inputs; empty when nothing fits a 3 x 3 grid. */
-    static List<Layout> layouts(@Nullable CraftingRecipe recipe, CraftingPattern pattern, StoredKey<?>[] keys) {
+    public static List<Layout> layouts(@Nullable CraftingRecipe recipe, CraftingPattern pattern, StoredKey<?>[] keys) {
         List<ItemStack> stacks = new ArrayList<>(9);
         List<Boolean> returned = new ArrayList<>(9);
         for (int i = 0; i < keys.length; i++) {

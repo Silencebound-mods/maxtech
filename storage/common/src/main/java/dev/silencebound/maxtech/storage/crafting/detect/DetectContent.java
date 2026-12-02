@@ -14,7 +14,10 @@ public final class DetectContent {
         Platform.get().lifecycle().onServerStarting(WorkerRecipeIndex::of);
         // Recipes and tags are bound anew together; the index reads its types again then.
         Platform.get().lifecycle().onServerTagsReloaded(WorkerRecipeIndex::reloaded);
-        Platform.get().lifecycle().onServerStopped(server -> WorkerRecipeIndex.stopped());
+        Platform.get().lifecycle().onServerStopped(server -> {
+            WorkerRecipeIndex.stopped();
+            DetectedRecipes.clearCache();
+        });
         DetectPayloads.init();
         ModContent.CONTENT.translation(DetectReason.NO_WORKER.key(), "No worker on the network runs it");
         ModContent.CONTENT.translation(DetectReason.NEEDS_CHEMICALS.key(), "Needs Storage's chemical type");

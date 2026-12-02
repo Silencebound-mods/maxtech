@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.compat.rei;
 
+import dev.silencebound.maxtech.storage.crafting.book.client.RecipeEditorScreen;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
@@ -58,6 +59,18 @@ final class ReiGhostTargets {
                         }
                     }));
                 }
+            }
+            return targets;
+        }));
+        registry.registerDraggableStackVisitor(new Visitor<>(RecipeEditorScreen.class, screen -> {
+            List<Target> targets = new ArrayList<>();
+            for (RecipeEditorScreen.DropTarget slot : screen.dropTargets()) {
+                targets.add(new Target(slot.area(), v -> key(v) != null, v -> {
+                    StoredKey<?> key = key(v);
+                    if (key != null) {
+                        screen.drop(slot.slot(), key);
+                    }
+                }));
             }
             return targets;
         }));
