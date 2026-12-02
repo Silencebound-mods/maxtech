@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.book.client;
 
+import dev.silencebound.maxtech.lib.client.gui.OverItems;
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.ScrollBar;
@@ -1179,7 +1180,9 @@ public final class RecipeEditorScreen extends TerminalSubScreen {
             if (output.isPresent()) {
                 drawKey(graphics, output.get().key(), output.get().amount(), x, y, true);
                 if (!output.get().guaranteed()) {
+                    OverItems.push(graphics);
                     graphics.text(font, "%", x + 1, y + 1, Accent.GOLD, true);
+                    OverItems.pop(graphics);
                 }
             }
             if (OUTPUT + slot == selected) {
@@ -1197,11 +1200,13 @@ public final class RecipeEditorScreen extends TerminalSubScreen {
         KeyDisplay.draw(graphics, key, x + 1, y + 1);
         if (showAmount && (amount > 1 || key.type() != ResourceTypes.ITEM)) {
             String text = KeyDisplay.amount(key, amount);
+            OverItems.push(graphics);
             graphics.pose().pushMatrix();
             graphics.pose().translate(x + 17 - font.width(text) * 0.5f, y + 13);
             graphics.pose().scale(0.5f, 0.5f);
             graphics.text(font, text, 0, 0, Accent.BRIGHT, true);
             graphics.pose().popMatrix();
+            OverItems.pop(graphics);
         }
     }
 

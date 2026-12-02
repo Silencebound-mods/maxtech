@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.terminal.client;
 
+import dev.silencebound.maxtech.lib.client.gui.OverItems;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentToast;
 import dev.silencebound.maxtech.lib.api.client.gui.IconButton;
@@ -660,6 +661,12 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         } else {
             graphics.item(icon.stack(), x + 1, y + 1);
         }
+        OverItems.push(graphics);
+        renderCellOverlay(graphics, icon, id, x, y);
+        OverItems.pop(graphics);
+    }
+
+    private void renderCellOverlay(GuiGraphicsExtractor graphics, Icon icon, int id, int x, int y) {
         if (id <= CRAFT_ONLY) {
             // Not stored, only craftable: a greyed icon with the craftable mark and "craftable" under it.
             graphics.fill(x + 1, y + 1, x + 17, y + 17, 0x90101215);

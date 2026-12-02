@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.tool.belt.client;
 
+import dev.silencebound.maxtech.lib.client.gui.OverItems;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
@@ -58,11 +59,13 @@ public final class BeltScreen extends ExtractContainerScreen<BeltMenu> {
             BeltMarks.Mark mark = marks.at(slot.getContainerSlot());
             if (mark != null) {
                 String label = Integer.toString(mark.count());
+                OverItems.push(graphics);
                 graphics.pose().pushMatrix();
                 graphics.pose().translate(slot.x, slot.y - 1);
                 graphics.pose().scale(0.5F, 0.5F);
                 TextScale.text(graphics, font, label, 0, 0, AccentFrame.TEXT, true);
                 graphics.pose().popMatrix();
+                OverItems.pop(graphics);
             }
         }
     }
