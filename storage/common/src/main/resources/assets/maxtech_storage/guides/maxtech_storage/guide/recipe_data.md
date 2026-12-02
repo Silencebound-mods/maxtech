@@ -21,7 +21,7 @@ item_ids:
 The item keeps its recipes after an import, so one copy serves any number of libraries.
 
 The recipes are kept in the world's save, not in the item, so the item works only in the world it was written in. A
-world keeps the recipes of up to 256 items (config `crafting.recipeLibrary.recipeDataEntries`); past that, the item
+world keeps the recipes of up to 64 items (config `crafting.recipeLibrary.recipeDataEntries`); past that, the item
 written or imported from longest ago loses its recipes and shows **No data** at a library core.
 
 <RecipeFor id="maxtech_storage:recipe_data" />
