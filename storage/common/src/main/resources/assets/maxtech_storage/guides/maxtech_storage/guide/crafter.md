@@ -16,11 +16,12 @@ recipe, and the item it crafts turns behind its glass.
 <RecipeFor id="maxtech_storage:crafter" />
 
 - Each Crafter runs <Config key="crafting.crafterCraftsAtOnce" /> crafts at once; more Crafters craft more in
-  parallel. A step's crafts go to idle Crafters first, then the least busy.
+  parallel. Each speed card in its upgrades tab multiplies that by
+  <Config key="crafting.crafterSpeedCards.multiplier" />. A step's crafts go to idle Crafters first, then the least busy.
 - Each craft costs <Config key="crafting.crafterEnergyPerCraft" unit="MU" />.
 - Its label is its group: a recipe meant for a labelled group runs only on Crafters with that label. Recipes for any
   Crafter run on every one.
 - Its screen shows whether it is idle, busy or stuck, and why. A recipe the game no longer makes the same way (a
   datapack changed it) is refused and tried again a few seconds later.
 - Needs the Interface [research](research.md), like an interface working machines.
-- Broken, it drops with the results it still holds.
+- Broken, it drops with its cards and the results it still holds; the job crafts those again.

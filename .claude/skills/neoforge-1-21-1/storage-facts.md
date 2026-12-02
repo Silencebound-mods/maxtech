@@ -1992,6 +1992,8 @@ The 26.1 sections below hold for 1.21.1 except for these points.
   callback). Storage's `WorldGate` wraps it with `Waiters` for the completion wake.
 - `StuckReason` cannot be loaded in Storage's JUnit tests: its constructor queues translations through `ModContent`,
   which throws outside the game. Cover rows that name a reason in a GameTest.
+- Vanilla 1.21.1 `minecraft:sugar_from_honey_bottle` (verified in the 1.21.1 server jar) is shapeless: one honey bottle
+  to three sugar, the glass bottle as crafting remainder; a small crafting recipe with a remainder for Crafter tests.
 - REI 16.0.799 (1.21.1): a plain `Screen` (no container) gets REI's overlay beside it through
   `ScreenRegistry.registerDecider(DisplayBoundsProvider<T>)`: `getScreenBounds(T)` returns the panel as a
   `me.shedaniel.math.Rectangle`, `isHandingScreen(Class<R>)` picks the class, `shouldScreenBeOverlaid(R)` returns

@@ -12,6 +12,7 @@ import dev.silencebound.maxtech.storage.condition.ConditionSettings;
 import dev.silencebound.maxtech.storage.controller.module.AlarmSettings;
 import dev.silencebound.maxtech.storage.controller.module.SecuritySettings;
 import dev.silencebound.maxtech.storage.controller.recorder.ControllerRecorders;
+import dev.silencebound.maxtech.storage.crafting.crafter.CrafterCards;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorSettings;
 import dev.silencebound.maxtech.storage.crafting.job.CraftLimits;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternCodecs;
@@ -107,6 +108,12 @@ public final class ModDataComponents {
     public static final RegistryEntry<DataComponentType<?>, DataComponentType<Integer>> PORT_SPEED_CARDS = COMPONENTS
             .register("port_speed_cards",
                     () -> DataComponentType.<Integer>builder().persistent(Codec.intRange(1, PortCards.MAX_SLOTS))
+                            .networkSynchronized(ByteBufCodecs.VAR_INT).build());
+
+    /** The speed cards in a Crafter's item (recipe book follow-up of PR 6). */
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<Integer>> CRAFTER_SPEED_CARDS = COMPONENTS
+            .register("crafter_speed_cards",
+                    () -> DataComponentType.<Integer>builder().persistent(Codec.intRange(1, CrafterCards.MAX_SLOTS))
                             .networkSynchronized(ByteBufCodecs.VAR_INT).build());
 
     /** A condition switch item's settings, block and part alike; only when they differ from a new switch's. */
