@@ -37,6 +37,8 @@ import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.part.CableParts;
+import dev.silencebound.maxtech.storage.research.Research;
+import dev.silencebound.maxtech.storage.research.ResearchTeam;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import java.util.ArrayList;
@@ -52,11 +54,13 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 
@@ -70,7 +74,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class WorkerGameTests {
     private static final String[] NAMES = {"worker_furnace_end_to_end", "worker_block_sides", "worker_group_label",
             "worker_group_dispatch", "worker_until_empty", "worker_full_sets", "worker_until_result",
-            "worker_status_pushed", "worker_leaves_with_interface", "worker_part_faces_one"};
+            "worker_status_pushed", "worker_leaves_with_interface", "worker_part_faces_one", "worker_research_gate",
+            "worker_stuck_delay", "worker_result_count", "worker_machine_breaks"};
     private static final KindKey<ItemKey> RAW = item(Items.RAW_IRON);
     private static final KindKey<ItemKey> INGOT = item(Items.IRON_INGOT);
     private static final KindKey<ItemKey> COAL = item(Items.COAL);
@@ -94,6 +99,10 @@ public final class WorkerGameTests {
         register(NAMES[7], WorkerGameTests::statusPushed);
         register(NAMES[8], WorkerGameTests::leavesWithInterface);
         register(NAMES[9], WorkerGameTests::partFacesOne);
+        register(NAMES[10], WorkerGameTests::researchGate);
+        register(NAMES[11], WorkerGameTests::stuckDelay);
+        register(NAMES[12], WorkerGameTests::resultCount);
+        register(NAMES[13], WorkerGameTests::machineBreaks);
     }
 
     private WorkerGameTests() {
@@ -490,5 +499,126 @@ public final class WorkerGameTests {
             again.remove(Direction.EAST);
             helper.assertValueEqual(network.recipes().workers().size(), 0, "gone with the part");
         }).thenSucceed();
+    }
+
+    /**
+     * The craft role needs the Interface research like the stock role: an owned interface whose team lacks it registers
+     * no worker beside a furnace; completing the research registers it without any polling.
+     */
+    private static void researchGate(GameTestHelper helper) {
+        ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "worker_research");
+        ResearchTeam team = Research.team(owner, true);
+        InterfaceBlockEntity iface = setUp(helper);
+        helper.setBlock(FURNACE, Blocks.FURNACE);
+        BlockState state = helper.getBlockState(IFACE);
+        state.getBlock().setPlacedBy(helper.getLevel(), helper.absolutePos(IFACE), state, owner, ItemStack.EMPTY);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(
+                        iface.deviceLink().network() != null && side(iface, Direction.EAST).active(),
+                        "joined, sees furnace"))
+                .thenIdle(20).thenExecute(() -> {
+                    workers(helper, iface, 0);
+                    helper.assertTrue(iface.workers().isEmpty(), "no worker offered without the research");
+                    Research.addPoints(helper.getLevel().getServer(), team, 1000);
+                    helper.assertValueEqual(
+                            Research.spendPoints(helper.getLevel().getServer(), team, MaxtechStorage.id("port_tier_2")),
+                            Research.Result.DONE, "Port Tier 2");
+                    helper.assertValueEqual(
+                            Research.spendPoints(helper.getLevel().getServer(), team, MaxtechStorage.id("interface")),
+                            Research.Result.DONE, "Interface");
+                }).thenWaitUntil(() -> workers(helper, iface, 1)).thenSucceed();
+    }
+
+    /**
+     * A full machine's retry wait is set once when the worker turns stuck: asking again, as the dispatch does several
+     * times, leaves it; it doubles only on the next transition into stuck.
+     */
+    private static void stuckDelay(GameTestHelper helper) {
+        InterfaceBlockEntity iface = setUp(helper);
+        helper.setBlock(FURNACE, Blocks.FURNACE);
+        Recipe smelt = recipe(FURNACES, INGOT, List.of(in(RAW, 1)));
+        helper.startSequence().thenWaitUntil(() -> workers(helper, iface, 1)).thenExecute(() -> {
+            MachineWorker worker = side(iface, Direction.EAST);
+            furnace(helper, FURNACE).setItem(0, new ItemStack(Items.RAW_IRON, 3));
+            iface.craft().setBlocking(BlockingMode.UNTIL_EMPTY);
+            helper.assertValueEqual(worker.stuckDelay(), 0, "not stuck yet");
+            helper.assertTrue(!worker.canAccept(smelt), "refused");
+            int first = worker.stuckDelay();
+            helper.assertTrue(first > 0, "a wait is set");
+            for (int i = 0; i < 4; i++) {
+                helper.assertTrue(!worker.canAccept(smelt), "still refused");
+                helper.assertTrue(!worker.push(smelt, 1, inputs(RAW, 1)), "push refused");
+            }
+            helper.assertValueEqual(worker.stuckDelay(), first, "asking again does not double the wait");
+        }).thenSucceed();
+    }
+
+    /**
+     * The count of result holds is per network: a hold counts in its network, and a stopped worker takes it back, so a
+     * missed count cannot keep another network's deliveries looking at workers.
+     */
+    private static void resultCount(GameTestHelper helper) {
+        InterfaceBlockEntity iface = setUp(helper);
+        helper.setBlock(FURNACE, Blocks.FURNACE);
+        Recipe smelt = recipe(FURNACES, INGOT, List.of(in(RAW, 1)));
+        NetworkState[] network = new NetworkState[1];
+        helper.startSequence().thenWaitUntil(() -> workers(helper, iface, 1)).thenExecute(() -> {
+            network[0] = network(iface);
+            helper.assertTrue(!network[0].recipes().anyResultWaiting(), "no hold yet");
+            furnace(helper, FURNACE).setItem(1, new ItemStack(Items.COAL, 1));
+            iface.craft().setBlocking(BlockingMode.UNTIL_RESULT);
+            helper.assertTrue(side(iface, Direction.EAST).push(smelt, 1, inputs(RAW, 1)), "pushed");
+            helper.assertTrue(network[0].recipes().anyResultWaiting(), "the hold counts in its network");
+            helper.destroyBlock(IFACE);
+            helper.assertTrue(!network[0].recipes().anyResultWaiting(), "the broken interface took its hold back");
+        }).thenSucceed();
+    }
+
+    /**
+     * A furnace destroyed in the middle of a batch: its worker leaves the network, is idle, the job's step keeps
+     * waiting (the batch is not retried here) and nothing is credited.
+     */
+    private static void machineBreaks(GameTestHelper helper) {
+        BlockPos controller = NetworkGameTests.controller(helper, 1);
+        NetworkGameTests.power(helper, controller, 1_000_000);
+        NetworkGameTests.device(helper, NetworkGameTests.at(2));
+        helper.setBlock(CORE, LibraryContent.CORE.get());
+        helper.setBlock(CORE.south(), LibraryContent.SHELF.get());
+        helper.setBlock(IFACE, InterfaceContent.INTERFACE.get());
+        helper.setBlock(FURNACE, Blocks.FURNACE);
+        BlockPos cpu = NetworkGameTests.at(2).above();
+        helper.setBlock(cpu, CpuContent.CORE_1.get());
+        InterfaceBlockEntity iface = GameTestHelpers.getBlockEntity(helper, IFACE, InterfaceBlockEntity.class);
+        Recipe smelt = recipe(FURNACES, INGOT, List.of(in(RAW, 1), in(COAL, 1)));
+        UUID[] id = new UUID[1];
+        MachineWorker[] worker = new MachineWorker[1];
+        helper.startSequence().thenWaitUntil(() -> {
+            LibraryCoreBlockEntity core = GameTestHelpers.getBlockEntity(helper, CORE, LibraryCoreBlockEntity.class);
+            helper.assertTrue(core.formed() && core.inCharge(), "the library serves the network");
+            if (core.capacity() == 0) {
+                GameTestHelpers.getBlockEntity(helper, CORE.south(), LibraryShelfBlockEntity.class)
+                        .insert(new ItemStack(LibraryContent.MEMORY_4.get()));
+            }
+            workers(helper, iface, 1);
+        }).thenExecute(() -> {
+            LibraryCoreBlockEntity core = GameTestHelpers.getBlockEntity(helper, CORE, LibraryCoreBlockEntity.class);
+            helper.assertValueEqual(core.add(smelt), RecipeBook.AddResult.ADDED, "recipe added");
+            NetworkState network = network(iface);
+            NetworkGameTests.insert(network, RAW, 2);
+            NetworkGameTests.insert(network, COAL, 2);
+            CraftingPlanner.Result plan = CraftingPlanner.planNow(network, INGOT, 2);
+            helper.assertTrue(plan.plan().complete(), "planned: " + plan.plan().missing());
+            JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
+                    JobQueue.Request.player(UUID.randomUUID()));
+            id[0] = submission.job().orElseThrow(() -> new GameTestAssertException("refused")).id();
+            worker[0] = side(iface, Direction.EAST);
+        }).thenWaitUntil(() -> helper.assertTrue(worker[0].inFlight() > 0, "a batch is in the furnace"))
+                .thenExecute(() -> helper.destroyBlock(FURNACE)).thenWaitUntil(() -> workers(helper, iface, 0))
+                .thenIdle(40).thenExecute(() -> {
+                    helper.assertValueEqual(worker[0].status(), Worker.Status.IDLE, "idle");
+                    CraftingJob job = CraftingJobs.get(helper.getLevel()).get(id[0]);
+                    helper.assertTrue(job != null && job.state() != JobState.DONE, "the step still waits");
+                    helper.assertValueEqual(network(iface).contents().amount(INGOT), 0L, "nothing credited");
+                }).thenSucceed();
     }
 }

@@ -44,6 +44,8 @@ public final class NetworkRecipes {
     private final Reference2ObjectOpenHashMap<Object, List<? extends Worker>> hosted = new Reference2ObjectOpenHashMap<>();
     private final ObjectArrayList<StatusListener> listeners = new ObjectArrayList<>(0);
     private long workerGeneration;
+    /** How many workers of this network wait for a result; lets deliveries skip the workers while none do. */
+    private int resultWaiters;
     private Supplier<List<NetworkRecipes>> links = List::of;
 
     private RecipeIndex index = RecipeIndex.EMPTY;
@@ -139,6 +141,16 @@ public final class NetworkRecipes {
         for (int i = 0; i < listeners.size(); i++) {
             listeners.get(i).statusChanged(worker, from, to);
         }
+    }
+
+    /** A worker started ({@code +1}) or stopped ({@code -1}) waiting for a result. */
+    public void resultWaiting(int delta) {
+        resultWaiters = Math.max(0, resultWaiters + delta);
+    }
+
+    /** Whether some worker of this network waits for a result. */
+    public boolean anyResultWaiting() {
+        return resultWaiters > 0;
     }
 
     /** This network's own workers, in registration order; read-only. */

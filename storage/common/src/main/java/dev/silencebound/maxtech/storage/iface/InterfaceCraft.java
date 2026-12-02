@@ -10,6 +10,7 @@ import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -29,6 +30,7 @@ public final class InterfaceCraft {
 
     private final NetworkDevice device;
     private final Runnable saved;
+    private final BooleanSupplier unlocked;
     private final MachineWorker[] sides;
     private BlockingMode blocking = BlockingMode.OFF;
 
@@ -37,10 +39,14 @@ public final class InterfaceCraft {
      *            the interface's block position (a part's cable)
      * @param faces
      *            the sides it works: one for the part, all six for the block
+     * @param unlocked
+     *            whether the owner's team has the Interface research; without it no worker is registered
      */
-    public InterfaceCraft(NetworkDevice device, Supplier<BlockPos> pos, Direction[] faces, Runnable saved) {
+    public InterfaceCraft(NetworkDevice device, Supplier<BlockPos> pos, Direction[] faces, Runnable saved,
+            BooleanSupplier unlocked) {
         this.device = device;
         this.saved = saved;
+        this.unlocked = unlocked;
         this.sides = new MachineWorker[faces.length];
         for (int i = 0; i < faces.length; i++) {
             sides[i] = new MachineWorker(device, pos, faces[i], this::blocking, saved);
@@ -65,8 +71,11 @@ public final class InterfaceCraft {
         }
     }
 
-    /** The workers of the sides that face a machine now. */
+    /** The workers of the sides that face a machine now; none while the Interface research is missing. */
     public List<MachineWorker> workers() {
+        if (!unlocked.getAsBoolean()) {
+            return List.of();
+        }
         ObjectArrayList<MachineWorker> active = new ObjectArrayList<>(sides.length);
         for (MachineWorker side : sides) {
             if (side.active()) {

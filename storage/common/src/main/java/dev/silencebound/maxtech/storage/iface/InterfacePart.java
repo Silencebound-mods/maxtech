@@ -31,7 +31,7 @@ public final class InterfacePart extends CablePart implements InterfaceDevice, W
 
     public InterfacePart(PartType type, CableParts host, Direction face) {
         super(type, host, face);
-        craft = new InterfaceCraft(this, this::pos, new Direction[]{face}, host()::changed);
+        craft = new InterfaceCraft(this, this::pos, new Direction[]{face}, host()::changed, worker::unlockedQuietly);
     }
 
     @Override

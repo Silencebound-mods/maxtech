@@ -20,7 +20,7 @@ public final class WorkerResults implements CraftingDeliveries.Listener {
 
     @Override
     public boolean expects(NetworkState network, KindKey<?> key) {
-        if (!MachineWorker.anyAwaiting()) {
+        if (!network.recipes().anyResultWaiting()) {
             return false;
         }
         List<Worker> workers = network.recipes().workers();
@@ -34,7 +34,7 @@ public final class WorkerResults implements CraftingDeliveries.Listener {
 
     @Override
     public void delivered(NetworkState network, KindKey<?> key, long amount) {
-        if (!MachineWorker.anyAwaiting()) {
+        if (!network.recipes().anyResultWaiting()) {
             return;
         }
         List<Worker> workers = network.recipes().workers();

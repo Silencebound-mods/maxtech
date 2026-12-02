@@ -12,6 +12,7 @@ import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingRuns;
 import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.crafting.recipe.NetworkRecipes;
 import dev.silencebound.maxtech.storage.crafting.recipe.RecipePatterns;
 import dev.silencebound.maxtech.storage.network.DeviceLink;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
@@ -48,11 +49,6 @@ import org.jspecify.annotations.Nullable;
  * next accepted batch. Never ticks; server thread.
  */
 public final class MachineWorker implements Worker {
-    /**
-     * Workers that wait for a result in {@link BlockingMode#UNTIL_RESULT}; deliveries are checked only while some do.
-     */
-    private static int awaiting;
-
     private final NetworkDevice device;
     private final DeviceLink link;
     private final Direction side;
@@ -72,6 +68,8 @@ public final class MachineWorker implements Worker {
     /** {@link BlockingMode#UNTIL_RESULT}: the main output the last batch owes, or null. */
     private @Nullable KindKey<?> resultKey;
     private long resultOwed;
+    /** The network's recipes this worker's result hold is counted in (deliveries look only while one is), or null. */
+    private @Nullable NetworkRecipes counted;
     /** Game time a dispatch stuck reason is checked again, and the wait before the next such check. */
     private long retryAt = -1;
     private int stuckDelay;
@@ -237,6 +235,11 @@ public final class MachineWorker implements Worker {
         return run.inFlight();
     }
 
+    /** The wait in ticks before a full machine is checked again; 0 while not stuck as full. Tests read it. */
+    public int stuckDelay() {
+        return stuckDelay;
+    }
+
     /** The interface's blocking mode. */
     public BlockingMode blocking() {
         return mode.get();
@@ -272,6 +275,10 @@ public final class MachineWorker implements Worker {
     }
 
     private void stuckFull() {
+        if (run.dispatchStuck() != null) {
+            // Already stuck: the wait doubles once per transition into stuck, not on every look.
+            return;
+        }
         run.setDispatchStuck(StuckReason.MACHINE_FULL);
         ServerLevel current = level;
         int base = Math.max(1, StorageServerConfig.CRAFTING_PROVIDER_PULL_TICKS.getAsInt());
@@ -328,16 +335,28 @@ public final class MachineWorker implements Worker {
     }
 
     private void setResult(@Nullable KindKey<?> key, long owed) {
-        if ((resultKey == null) != (key == null)) {
-            awaiting += key == null ? -1 : 1;
-        }
         resultKey = key;
         resultOwed = owed;
+        recount();
     }
 
-    /** Whether some worker waits for a result; deliveries are looked at only then. */
-    static boolean anyAwaiting() {
-        return awaiting > 0;
+    /** Keeps the network's count of result holds right: counted in the network it is in while it holds. */
+    private void recount() {
+        NetworkRecipes now = null;
+        if (resultKey != null) {
+            NetworkState network = link.network();
+            now = network == null ? null : network.recipes();
+        }
+        if (now == counted) {
+            return;
+        }
+        if (counted != null) {
+            counted.resultWaiting(-1);
+        }
+        if (now != null) {
+            now.resultWaiting(1);
+        }
+        counted = now;
     }
 
     /** Whether this worker's {@link BlockingMode#UNTIL_RESULT} hold waits for {@code key}. */
@@ -423,6 +442,8 @@ public final class MachineWorker implements Worker {
     /** A delay in ticks or a task code, whichever wants the task back sooner than {@code ticks} from now. */
     private static int sooner(int next, long ticks) {
         int wait = (int) Math.max(2, Math.min(Integer.MAX_VALUE, ticks));
+        // IDLE already comes back on Lib's own backoff timer, so it stays; WAIT and DONE have no timer and would
+        // never run the retry, so they become the retry wait.
         if (next == StorageTask.WAIT || next == StorageTask.IDLE || next == StorageTask.DONE) {
             return next == StorageTask.IDLE ? next : wait;
         }
@@ -460,6 +481,7 @@ public final class MachineWorker implements Worker {
                 relook = false;
                 seen = null;
             }
+            recount();
             if (look()) {
                 // The first run, or one after the machine came or went: the interface registers its workers again.
                 link.workersChanged();
