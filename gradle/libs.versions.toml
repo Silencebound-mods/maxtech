@@ -45,6 +45,19 @@ cc-tweaked = "1.122.0"
 # Mekanism for 1.21.1 (optional chemical kind in Lib, chemical cells in Storage; MIT). From ModMaven: Lib compiles against
 # the api classifier only, never bundled; the full mod joins Storage's dev runs only with -PwithMekanism=true.
 mekanism = "1.21.1-10.7.19.85"
+# Ars Nouveau 5.14 for 1.21.1 (optional Source resource type in Lib, Source cells in Storage; GPL): from BlameJared's
+# maven, compiled against only, never bundled. The mod, with GeckoLib and Curios which it requires, joins the dev runs
+# only with -PwithArs=true.
+ars-nouveau = "5.14.0.1468"
+# GeckoLib 4.9.6 for 1.21.1 NeoForge (Modrinth version id), Ars Nouveau's required library; dev runtime only.
+geckolib = "k7D9pAsm"
+# Thaumaturge 1.1.1 for 1.21.1 (optional essentia resource type in Lib, essentia cells in Storage). All Rights Reserved:
+# compiled against only, never bundled or copied. Published on CurseForge only (project 1628024; its own maven stops at
+# 0.1.x), so from CurseMaven by file id (9815157 = thaumaturge-1.21.1-NeoForge-1.1.1.jar). With Lithostitched and
+# Curios, which it requires, it joins the dev runs only with -PwithThaumaturge=true.
+thaumaturge = "9815157"
+# Lithostitched 1.8.1 for 1.21.1 NeoForge (Modrinth version id), Thaumaturge's required library; dev runtime only.
+lithostitched = "cZu4cHY3"
 
 [libraries]
 errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }
@@ -69,6 +82,10 @@ ftb-teams-neoforge = { module = "dev.ftb.mods:ftb-teams-neoforge", version.ref =
 cc-tweaked-api = { module = "cc.tweaked:cc-tweaked-1.21.1-forge-api", version.ref = "cc-tweaked" }
 cc-tweaked = { module = "cc.tweaked:cc-tweaked-1.21.1-forge", version.ref = "cc-tweaked" }
 mekanism = { module = "mekanism:Mekanism", version.ref = "mekanism" }
+ars-nouveau = { module = "com.hollingsworth.ars_nouveau:ars_nouveau-1.21.1", version.ref = "ars-nouveau" }
+geckolib = { module = "maven.modrinth:geckolib", version.ref = "geckolib" }
+thaumaturge = { module = "curse.maven:thaumaturge-1628024", version.ref = "thaumaturge" }
+lithostitched = { module = "maven.modrinth:lithostitched", version.ref = "lithostitched" }
 
 # Plugin artifacts, consumed by build-logic.
 moddev-gradle = { module = "net.neoforged:moddev-gradle", version.ref = "moddev" }

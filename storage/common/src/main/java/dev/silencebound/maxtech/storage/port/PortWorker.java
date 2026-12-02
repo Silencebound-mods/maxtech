@@ -820,7 +820,10 @@ public final class PortWorker {
 
     /** The rate per second of a lane's kind: the fluid rate for a kind counted like fluids, else the item rate. */
     private long perSecond(ResourceType<?> kind) {
-        return StorageKeys.countsLikeFluid(kind) ? fluidMbPerSecond() : itemsPerSecond();
+        if (StorageKeys.countsLikeFluid(kind)) {
+            return fluidMbPerSecond();
+        }
+        return itemsPerSecond() * StorageKeys.itemScale(kind);
     }
 
     /**

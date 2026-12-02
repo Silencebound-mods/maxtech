@@ -51,6 +51,29 @@ dependencies {
     if (withMekanism) {
         runtimeOnly(libs.mekanism)
     }
+    // Ars Nouveau (GPL) is optional (compat.arsnouveau, the Source resource type); compiled against only, never bundled.
+    // With withArs=true it joins the dev runs with GeckoLib and Curios, which it requires (the Source bridge's
+    // conformance GameTest); never datagen or the jar.
+    compileOnly(libs.ars.nouveau) { isTransitive = false }
+    val withArs = providers.gradleProperty("withArs").map { it.trim().toBoolean() }.getOrElse(false) &&
+        gradle.startParameter.taskNames.none { it.contains("runData") }
+    if (withArs) {
+        runtimeOnly(libs.ars.nouveau) { isTransitive = false }
+        runtimeOnly(libs.geckolib)
+        runtimeOnly(libs.curios)
+    }
+    // Thaumaturge (All Rights Reserved) is optional (compat.thaumaturge, the essentia resource type); compiled against
+    // only (the full jar: there is no api jar, and the void jar check names a content class), never bundled or copied.
+    // With withThaumaturge=true it joins the dev runs with Lithostitched and Curios, which it requires (the essentia
+    // bridge's conformance GameTests); never datagen or the jar.
+    compileOnly(libs.thaumaturge) { isTransitive = false }
+    val withThaumaturge = providers.gradleProperty("withThaumaturge").map { it.trim().toBoolean() }.getOrElse(false) &&
+        gradle.startParameter.taskNames.none { it.contains("runData") }
+    if (withThaumaturge) {
+        runtimeOnly(libs.thaumaturge) { isTransitive = false }
+        runtimeOnly(libs.lithostitched)
+        runtimeOnly(libs.curios)
+    }
     // main sees common only as compileOnly (it loads through fml.modFolders); unit tests need it on their classpath.
     testImplementation(project(common.path))
 }

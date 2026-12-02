@@ -68,6 +68,11 @@ public final class StorageServerConfig {
     public static final LongSupplier ENERGY_PER_UNIT;
     /** mB of fluid that count as one unit for {@link #ENERGY_PER_UNIT} ({@code network.energy.fluidMbPerUnit}). */
     public static final IntSupplier ENERGY_FLUID_MB_PER_UNIT;
+    /**
+     * Source (Ars Nouveau compat) that count as one unit of an item: for {@link #ENERGY_PER_UNIT}, a batch and a port
+     * rate ({@code network.energy.sourcePerUnit}).
+     */
+    public static final IntSupplier ENERGY_SOURCE_PER_UNIT;
     /** Most nodes in one zone ({@code network.zoneSize}). */
     public static final IntSupplier ZONE_SIZE;
     /**
@@ -112,6 +117,10 @@ public final class StorageServerConfig {
                 .defineInRange("perUnit", CONFIG.longDefault("network.energy.perUnit"), 0L, 1_000_000L);
         ENERGY_FLUID_MB_PER_UNIT = BUILDER.comment("mB of fluid that cost as much as one item.")
                 .defineInRange("fluidMbPerUnit", CONFIG.intDefault("network.energy.fluidMbPerUnit"), 1, 1_000_000);
+        ENERGY_SOURCE_PER_UNIT = BUILDER
+                .comment("Source that cost as much as one item, and that a batch or a port's",
+                        "item rate counts as one item.")
+                .defineInRange("sourcePerUnit", CONFIG.intDefault("network.energy.sourcePerUnit"), 1, 1_000_000);
         BUILDER.pop();
         ZONE_SIZE = BUILDER
                 .comment("Most nodes (cables and devices) in one zone. A larger network is split into",
@@ -205,6 +214,10 @@ public final class StorageServerConfig {
     public static final LongSupplier CELL_FLUID_MB_PER_BYTE;
     /** mB of chemical (Mekanism compat) one byte of a chemical cell holds ({@code cells.chemicalMbPerByte}). */
     public static final LongSupplier CELL_CHEMICAL_MB_PER_BYTE;
+    /** Source (Ars Nouveau compat) one byte of a Source cell holds ({@code cells.sourcePerByte}). */
+    public static final LongSupplier CELL_SOURCE_PER_BYTE;
+    /** Essentia (Thaumaturge compat) one byte of an essentia cell holds ({@code cells.essentiaPerByte}). */
+    public static final LongSupplier CELL_ESSENTIA_PER_BYTE;
     /** Bytes every kind a cell holds costs on top of its amount ({@code cells.kindBytes}). */
     public static final LongSupplier CELL_KIND_BYTES;
     /** Bytes a kind with data components costs instead ({@code cells.componentKindBytes}). */
@@ -243,6 +256,10 @@ public final class StorageServerConfig {
                 .defineInRange("fluidMbPerByte", CONFIG.longDefault("cells.fluidMbPerByte"), 1L, 1_000_000_000L);
         CELL_CHEMICAL_MB_PER_BYTE = builder.comment("mB of chemical one byte of a chemical cell holds (with Mekanism).")
                 .defineInRange("chemicalMbPerByte", CONFIG.longDefault("cells.chemicalMbPerByte"), 1L, 1_000_000_000L);
+        CELL_SOURCE_PER_BYTE = builder.comment("Source one byte of a Source cell holds (with Ars Nouveau).")
+                .defineInRange("sourcePerByte", CONFIG.longDefault("cells.sourcePerByte"), 1L, 1_000_000_000L);
+        CELL_ESSENTIA_PER_BYTE = builder.comment("Essentia one byte of an essentia cell holds (with Thaumaturge).")
+                .defineInRange("essentiaPerByte", CONFIG.longDefault("cells.essentiaPerByte"), 1L, 1_000_000_000L);
         CELL_KIND_BYTES = builder
                 .comment("Bytes every type of item or fluid in a cell costs, whatever its amount.",
                         "Changes apply to cells inserted into a drive afterwards.")

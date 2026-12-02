@@ -34,7 +34,9 @@ final class FaceConfigLang {
         lang.accept(FaceTexts.storedKey(ResourceTypes.ITEM), "Items");
         lang.accept(FaceTexts.storedKey(ResourceTypes.FLUID), "Fluids");
         lang.accept(FaceTexts.storedKey(ResourceTypes.ENERGY), "Energy");
-        // Registered only with Mekanism, so named by its id here.
+        // Registered only with their mods, so named by their ids here.
         lang.accept("kind.maxtech_lib.mekanism_chemical", "Chemicals");
+        lang.accept("kind.maxtech_lib.ars_source", "Source");
+        lang.accept("kind.maxtech_lib.thaumaturge_essentia", "Essentia");
     }
 }

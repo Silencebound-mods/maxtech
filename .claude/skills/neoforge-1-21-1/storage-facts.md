@@ -1926,6 +1926,44 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 - `StorageDeviceBlockEntity.setRemoved()` (what a chunk unload calls) takes the device out of its network in the same call, so a `WorkerHost`'s workers leave `NetworkRecipes` at once; `CableParts.remove(face)` does the same for a part.
 - `DispatchSplit.split(FASTEST, ...)` with ticks `720720 / parallel` levels loads by crafts in flight per parallel craft; leftover crafts of a tie go to the earlier target, so the order given (idle first) breaks ties.
 - Error Prone flags `boolean x = a() | b;` (`ShortCircuitBoolean`) even when `a()` must run for its side effect; call it on its own line.
+## Ars Nouveau Source (2026-12-02; verified against Ars Nouveau 5.14.0.1468 for 1.21.1, its sources jar and the `kind_conformance_ars_source_jar` and `ars_*` GameTests)
+
+- Maven: `com.hollingsworth.ars_nouveau:ars_nouveau-1.21.1:5.14.0.1468` on `maven.blamejared.com`; its POM names deps
+  that resolve nowhere we look (GeckoLib's own group, TerraBlender), so take it with `isTransitive = false`. At runtime it
+  requires Curios and GeckoLib (`maven.modrinth:geckolib:k7D9pAsm` = 4.9.6) and jar-in-jars Nuggets, Infiniverse and
+  LambDynamicLights' api. Licence in its mods.toml: GPL.
+- The Source capability is `CapabilityRegistry.SOURCE_CAPABILITY`, `BlockCapability.createSided("ars_nouveau:source",
+  ISourceCap.class)`, registered for the Source jar and creative jar, the four sourcelinks, the relays (collector,
+  deposit, warp, arcane) and the imbuement chamber; every provider ignores the side. `ISourceCap` amounts are `int`,
+  `receiveSource`/`extractSource(amount, simulate)` simulate exactly (`SourceStorage`).
+- Source jar: 10,000 Source, 10,000 in and out per call. Imbuement chamber: capacity 10,000,000, takes any amount and
+  gives none (`maxExtract` 0, `canProvideSource` false). Creative jar: takes and gives anything, always reports
+  1,000,000.
+- Ars sends payloads to every player on login, dimension change and datapack sync without asking whether the client
+  listens (`ars_nouveau:sync_player_cap`, `init_docs`...); NeoForge throws on a GameTest mock connection, and a later
+  tick crashes the server. `GameTestHelpers.allowModPayloads` lists Ars' clientbound payload ids for that.
+- Its Source liquid sprite is `ars_nouveau:block/mana16` (on the block atlas, like every `textures/block` sprite).
+## Thaumaturge essentia (2026-12-02; verified against Thaumaturge 1.1.1 for 1.21.1, its `1.21.1` branch sources and the `kind_conformance_thaumaturge_*` and `thaumaturge_*` GameTests)
+
+- Thaumaturge is All Rights Reserved and on CurseForge only for 1.1.x (project 1628024); its own maven
+  (`maven.leclowndu93150.dev/releases`, `com.leclowndu93150:thaumaturge`) stops at 0.1.6. CurseMaven:
+  `curse.maven:thaumaturge-1628024:9815157` (= `thaumaturge-1.21.1-NeoForge-1.1.1.jar`). No api jar; the main jar has
+  `api/` and `content/`. It requires Lithostitched (`maven.modrinth:lithostitched:cZu4cHY3` = 1.8.1) and Curios.
+- `EssentiaCapabilities.STORAGE` (`thaumaturge:essentia_storage`, sided `IEssentiaStorage`): jars and the alembic
+  register it only for a non-null side they `connectsOn`, which for jars is `UP` alone, so a bus or port reaches a jar
+  from above. `contents()` is an immutable `AspectList` snapshot (one allocation per call; jars build it from their
+  aspect key each time); `contentRevision()` advances on every committed change.
+- Its `insert`/`extract(Holder<IAspect>, int, boolean simulate)` overloads each run their own Thaumaturge root
+  transaction (`thaumaturge.api.transaction`, which cannot join ours) and throw `IllegalStateException` when one is open
+  on the thread. A jar's view refuses an aspect other than the one it holds or is labelled with.
+- Void jar (`content.essentia.jar.BlockEntityJarVoid`, block `thaumaturge:jar_void`): `storageInsertLimit` is the whole
+  request, so `insert` reports everything accepted and voids what does not fit, rolling a flux leak. Creative jar:
+  takes anything, gives anything, refills itself.
+- Aspects are a synced datapack registry (`IAspect.REGISTRY_KEY` = `thaumaturge:aspect`); keys are `Holder<IAspect>`
+  (identity per server or client), saved with `RegistryFixedCodec` (needs registry ops) and sent with
+  `ByteBufCodecs.holderRegistry`. Names: `aspect.<namespace>.<path>` (`aspect.thaumaturge.aer` = "Aer"). Jars draw
+  essentia with `thaumaturge:block/animatedglow` tinted by `IAspect.color()`. Amber is `c:gems/amber`.
+
 
 ## Recipe Book auto-detect (2026-12-02; verified in the 1.21.1 `sourcesAndCompiledWithNeoForge` sources, the Mekanism 10.7.19.85 api and Create 6.0.10 jars with javap, and the `detect_*`, `mekanism_detect_*`, `create_detect_*` GameTests)
 

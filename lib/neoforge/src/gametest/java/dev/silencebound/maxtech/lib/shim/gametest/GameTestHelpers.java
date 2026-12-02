@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.lib.shim.gametest;
 
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestAssertPosException;
@@ -25,7 +27,9 @@ public final class GameTestHelpers {
      */
     private static final ResourceLocation[] LOGIN_PAYLOADS = {
             // Jade's CommonProxy.playerJoin (PlayerLoggedInEvent)
-            ResourceLocation.fromNamespaceAndPath("jade", "server_ping_v1"),};
+            ResourceLocation.fromNamespaceAndPath("jade", "server_ping_v1"),
+            // NeoForge's sync of mods' synced data attachments (Thaumaturge's player knowledge, on login)
+            ResourceLocation.fromNamespaceAndPath("neoforge", "sync_attachments"),};
     /**
      * Mekanism's clientbound payloads (10.7.19, {@code mekanism.common.network.to_client}), which it sends from player
      * events (log out, start tracking, dimension change, radiation) when it is loaded (-PwithMekanism).
@@ -40,6 +44,23 @@ public final class GameTestHelpers {
      */
     private static final String[] CURIOS_PAYLOADS = {"break", "grabbed_item", "quick_move", "server_page", "set_icons",
             "sync_active", "sync_curios", "sync_data", "sync_modifiers", "sync_render", "sync_stack"};
+    /**
+     * Ars Nouveau's clientbound payloads (5.14, {@code arsnouveau.common.network.Networking}), which it sends on login,
+     * dimension change and datapack sync when it is loaded (-PwithArs).
+     */
+    private static final String[] ARS_PAYLOADS = {"add_fading_light", "anim_entity", "change_biome",
+            "client_delay_effect", "effect", "export_docs", "get_persistent_data", "glow_sync", "highlight_area",
+            "init_docs", "joined_server", "no_spam_chat_message", "not_enough_mana", "one_shot_animation",
+            "open_glyph_craft", "open_spell_book", "potion_sync", "prestidigitation", "rewind_effect",
+            "server_to_client_storage", "set_camera_view", "sync_lit_entities", "sync_player_cap", "sync_tag",
+            "terminal_settings", "tick_emitter", "timed_event", "toggle_debug", "toggle_light", "update_book_gui",
+            "update_flight", "update_mana", "update_planarium", "update_storage_packet", "warp_position"};
+    /**
+     * Mods whose every payload is allowed: Thaumaturge (1.1.1, {@code thaumaturge.network.TTPayloads}, more than twenty
+     * clientbound payloads) sends its aspect index and more on login and datapack sync when it is loaded
+     * (-PwithThaumaturge).
+     */
+    private static final Set<String> WHOLE_NAMESPACES = Set.of("thaumaturge");
 
     private GameTestHelpers() {
     }
@@ -93,7 +114,8 @@ public final class GameTestHelpers {
 
     /**
      * Lets the mock {@code connection} receive the payloads mods send to players without asking
-     * ({@link #LOGIN_PAYLOADS}, Mekanism's, Curios'), as a real client with those mods would.
+     * ({@link #LOGIN_PAYLOADS}, Mekanism's, Curios', Ars Nouveau's, Thaumaturge's), as a real client with those mods
+     * would.
      */
     public static void allowModPayloads(Connection connection) {
         for (ResourceLocation id : LOGIN_PAYLOADS) {
@@ -106,6 +128,24 @@ public final class GameTestHelpers {
         for (String path : CURIOS_PAYLOADS) {
             ChannelAttributes.getOrCreateAdHocChannels(connection)
                     .add(ResourceLocation.fromNamespaceAndPath("curios", path));
+        }
+        for (String path : ARS_PAYLOADS) {
+            ChannelAttributes.getOrCreateAdHocChannels(connection)
+                    .add(ResourceLocation.fromNamespaceAndPath("ars_nouveau", path));
+        }
+        AllowedChannels allowed = new AllowedChannels();
+        allowed.addAll(ChannelAttributes.getOrCreateAdHocChannels(connection));
+        connection.channel().attr(ChannelAttributes.ADHOC_CHANNELS).set(allowed);
+    }
+
+    /** The listed channels, and every channel of {@link #WHOLE_NAMESPACES}. */
+    private static final class AllowedChannels extends HashSet<ResourceLocation> {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public boolean contains(Object o) {
+            return super.contains(o)
+                    || o instanceof ResourceLocation id && WHOLE_NAMESPACES.contains(id.getNamespace());
         }
     }
 }

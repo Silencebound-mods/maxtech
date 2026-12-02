@@ -3352,12 +3352,13 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
             }
             limit = Math.min(amount, batchLimit(key.type()));
         }
-        boolean fluid = StorageKeys.countsLikeFluid(key.type());
+        boolean fluid = StorageKeys.portioned(key.type());
+        int portion = StorageKeys.energyPortion(key.type());
         int energyPercent = energyPercent();
         // A low buffer shrinks the operation to what it can pay rather than refusing it whole.
         long affordable = OperationCost.affordable(fluid, buffer.stored(),
                 StorageServerConfig.ENERGY_PER_OPERATION.getAsLong(), StorageServerConfig.ENERGY_PER_UNIT.getAsLong(),
-                StorageServerConfig.ENERGY_FLUID_MB_PER_UNIT.getAsInt(), energyPercent);
+                portion, energyPercent);
         if (affordable <= 0) {
             if (transfer != null) {
                 transfer.energyShort = true;
@@ -3371,8 +3372,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
                 return 0;
             }
             long raw = OperationCost.energyCost(fluid, moved, StorageServerConfig.ENERGY_PER_OPERATION.getAsLong(),
-                    StorageServerConfig.ENERGY_PER_UNIT.getAsLong(),
-                    StorageServerConfig.ENERGY_FLUID_MB_PER_UNIT.getAsInt());
+                    StorageServerConfig.ENERGY_PER_UNIT.getAsLong(), portion);
             if (!pay(buffer, raw, energyPercent, nested)) {
                 if (transfer != null) {
                     // A brown-out: the task waits like an unpowered one instead of retrying every tick.
@@ -3442,9 +3442,9 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
             throttle(transfer.link());
             return 0;
         }
-        long affordable = OperationCost.affordable(StorageKeys.countsLikeFluid(kind), buffer.stored(),
+        long affordable = OperationCost.affordable(StorageKeys.portioned(kind), buffer.stored(),
                 StorageServerConfig.ENERGY_PER_OPERATION.getAsLong(), StorageServerConfig.ENERGY_PER_UNIT.getAsLong(),
-                StorageServerConfig.ENERGY_FLUID_MB_PER_UNIT.getAsInt(), energyPercent());
+                StorageKeys.energyPortion(kind), energyPercent());
         if (affordable <= 0) {
             transfer.energyShort = true;
             return 0;
@@ -3466,9 +3466,9 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         if (moved <= 0 || buffer == null) {
             return false;
         }
-        long raw = OperationCost.energyCost(StorageKeys.countsLikeFluid(kind), moved,
+        long raw = OperationCost.energyCost(StorageKeys.portioned(kind), moved,
                 StorageServerConfig.ENERGY_PER_OPERATION.getAsLong(), StorageServerConfig.ENERGY_PER_UNIT.getAsLong(),
-                StorageServerConfig.ENERGY_FLUID_MB_PER_UNIT.getAsInt());
+                StorageKeys.energyPortion(kind));
         try (Transaction nested = Transaction.open(transaction)) {
             if (!pay(buffer, raw, energyPercent(), nested)) {
                 transfer.energyShort = true;
@@ -3610,7 +3610,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
     long batchLimit(ResourceType<?> kind) {
         long base = StorageKeys.countsLikeFluid(kind)
                 ? StorageServerConfig.BATCH_FLUID_MB.getAsInt()
-                : StorageServerConfig.BATCH_ITEMS.getAsInt();
+                : (long) StorageServerConfig.BATCH_ITEMS.getAsInt() * StorageKeys.itemScale(kind);
         return base * batchPercent() / 100;
     }
 
@@ -3700,18 +3700,18 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
             throttle(from.deviceLink());
             return 0;
         }
-        boolean fluid = kind == ResourceTypes.FLUID;
+        boolean fluid = StorageKeys.portioned(kind);
+        int portion = StorageKeys.energyPortion(kind);
         int energyPercent = energyPercent();
         long affordable = OperationCost.affordable(fluid, buffer.stored(),
                 StorageServerConfig.ENERGY_PER_OPERATION.getAsLong(), StorageServerConfig.ENERGY_PER_UNIT.getAsLong(),
-                StorageServerConfig.ENERGY_FLUID_MB_PER_UNIT.getAsInt(), energyPercent);
+                portion, energyPercent);
         long limit = Math.min(Math.min(amount, batchLimit(kind)), affordable);
         if (limit <= 0) {
             return 0;
         }
         long raw = OperationCost.energyCost(fluid, limit, StorageServerConfig.ENERGY_PER_OPERATION.getAsLong(),
-                StorageServerConfig.ENERGY_PER_UNIT.getAsLong(),
-                StorageServerConfig.ENERGY_FLUID_MB_PER_UNIT.getAsInt());
+                StorageServerConfig.ENERGY_PER_UNIT.getAsLong(), portion);
         try (Transaction nested = Transaction.open(transaction)) {
             if (!pay(buffer, raw, energyPercent, nested)) {
                 return 0;

@@ -10,6 +10,7 @@
   "network.energy.perOperation": 4,
   "network.energy.perUnit": 0,
   "network.energy.fluidMbPerUnit": 250,
+  "network.energy.sourcePerUnit": 100,
   "worldgen.lumenQuartz.veinsPerChunk": 6,
   "worldgen.lumenQuartz.veinSize": 8,
   "worldgen.lumenQuartz.minY": -32,
