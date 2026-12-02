@@ -1,4 +1,4 @@
-package dev.silencebound.maxtech.storage.crafting.provider;
+package dev.silencebound.maxtech.storage.crafting.worker;
 
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
@@ -25,10 +25,10 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 /**
- * A provider's view of its machine for every stored kind other than items and fluids (Mekanism's chemicals, say),
- * through each kind's transfer bridge: one cached handler lookup per face and kind, made on first use. Pushes and pulls
- * follow the ports' rules (ADR-0017, ADR-0018): a handler with transactions moves inside the provider's transaction; a
- * handler without goes last, and only if it simulates.
+ * A worker's (or provider's) view of its machine for every stored kind other than items and fluids (Mekanism's
+ * chemicals, say), through each kind's transfer bridge: one cached handler lookup per face and kind, made on first use.
+ * Pushes and pulls follow the ports' rules (ADR-0017, ADR-0018): a handler with transactions moves inside the
+ * provider's transaction; a handler without goes last, and only if it simulates.
  *
  * <ul>
  * <li>Push: a batch's foreign inputs must all simulate in full before any is carried out. If a carried-out insert still
@@ -39,7 +39,7 @@ import org.slf4j.Logger;
  * </ul>
  * Server thread only.
  */
-final class ProviderKinds {
+final class MachineKinds {
     private static final Logger LOGGER = LogUtils.getLogger();
     /** A face and kind looked up once that has no bridge. */
     private static final Object NO_BRIDGE = new Object();
@@ -54,7 +54,7 @@ final class ProviderKinds {
     private final BooleanSupplier valid;
     private final Runnable changed;
 
-    ProviderKinds(BooleanSupplier valid, Runnable changed) {
+    MachineKinds(BooleanSupplier valid, Runnable changed) {
         this.valid = valid;
         this.changed = changed;
     }
@@ -95,6 +95,17 @@ final class ProviderKinds {
             }
         }
         return false;
+    }
+
+    /** How much of {@code key} {@code storage} holds over all its slots. */
+    static long amount(KindStorage<?> storage, KindKey<?> key) {
+        long total = 0;
+        for (int i = 0; i < storage.size(); i++) {
+            if (key.key().equals(storage.resourceAt(i))) {
+                total += Math.max(0, storage.amountAt(i));
+            }
+        }
+        return total;
     }
 
     /**

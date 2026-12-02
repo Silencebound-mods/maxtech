@@ -350,11 +350,25 @@ public final class InterfaceWorker {
         }
     }
 
-    /** Whether the owner's team may use the interface; cached once true. */
+    /** Whether the owner's team may use the interface; cached once true. The network hears when it turns true. */
     boolean unlocked() {
         if (unlocked) {
             return true;
         }
+        if (!check()) {
+            return false;
+        }
+        // The craft role registers its workers only once unlocked.
+        link.workersChanged();
+        return true;
+    }
+
+    /** {@link #unlocked()} without telling the network: for the network's own look at the workers. */
+    boolean unlockedQuietly() {
+        return unlocked || check();
+    }
+
+    private boolean check() {
         ServerLevel current = level;
         if (current == null) {
             return false;

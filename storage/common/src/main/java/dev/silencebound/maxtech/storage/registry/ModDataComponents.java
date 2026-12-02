@@ -19,6 +19,7 @@ import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.provider.LockMode;
 import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperWorker;
 import dev.silencebound.maxtech.storage.crafting.stock.StockRule;
+import dev.silencebound.maxtech.storage.crafting.worker.BlockingMode;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.iface.FluidStock;
 import dev.silencebound.maxtech.storage.iface.InterfaceItems;
@@ -253,6 +254,12 @@ public final class ModDataComponents {
     public static final RegistryEntry<DataComponentType<?>, DataComponentType<LockMode>> PATTERN_PROVIDER_LOCK = COMPONENTS
             .register("pattern_provider_lock", () -> DataComponentType.<LockMode>builder().persistent(LockMode.CODEC)
                     .networkSynchronized(LockMode.STREAM_CODEC).build());
+    /** An interface's blocking mode for its craft role (recipe book PR 5); only when it is not the default. */
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<BlockingMode>> INTERFACE_BLOCKING = COMPONENTS
+            .register("interface_blocking",
+                    () -> DataComponentType.<BlockingMode>builder().persistent(BlockingMode.CODEC)
+                            .networkSynchronized(ByteBufCodecs.VAR_INT.map(BlockingMode::byId, BlockingMode::id))
+                            .build());
     /** A generator provider's output and signal settings (M7C item 11); only when they differ from the default. */
     public static final RegistryEntry<DataComponentType<?>, DataComponentType<GeneratorSettings>> GENERATOR_SETTINGS = COMPONENTS
             .register("generator_settings", () -> DataComponentType.<GeneratorSettings>builder()

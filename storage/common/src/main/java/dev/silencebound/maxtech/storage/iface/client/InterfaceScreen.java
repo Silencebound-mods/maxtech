@@ -1,15 +1,20 @@
 package dev.silencebound.maxtech.storage.iface.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.storage.crafting.worker.BlockingMode;
+import dev.silencebound.maxtech.storage.crafting.worker.WorkerContent;
 import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
 import dev.silencebound.maxtech.storage.iface.InterfaceContent;
 import dev.silencebound.maxtech.storage.iface.InterfaceMenu;
 import dev.silencebound.maxtech.storage.iface.InterfaceWorker;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.storage.machine.client.MenuClick;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -17,7 +22,8 @@ import net.minecraft.world.inventory.Slot;
 /**
  * The interface's GUI in the Accent Frame style: the item stock row with the held row under it, the three fluid stock
  * slots with their tank amounts, and a hint over the ghost slots; side tabs for the redstone mode, the crafting card
- * and the label (B09 item 21b). Everything it shows comes from the menu. Client only.
+ * and the label (B09 item 21b), and the mode tab with the craft role's blocking mode (recipe book PR 5). Everything it
+ * shows comes from the menu. Client only.
  */
 public final class InterfaceScreen extends DeviceScreen<InterfaceMenu> {
     public InterfaceScreen(InterfaceMenu menu, Inventory inventory, Component title) {
@@ -27,6 +33,18 @@ public final class InterfaceScreen extends DeviceScreen<InterfaceMenu> {
         tabs.redstone(menu::redstone, InterfaceMenu.CYCLE_REDSTONE, InterfaceMenu.REDSTONE_BACK);
         tabs.upgrades(menu.slots.subList(InterfaceMenu.CARD_SLOT, InterfaceMenu.CARD_SLOT + 1), menu.cardShown(), null,
                 () -> AccentFrame.LABEL);
+        // The craft role (recipe book PR 5): its blocking mode and how many machines it works; the group label is the
+        // label tab's.
+        tabs.mode()
+                .setting(Component.translatable(WorkerContent.BLOCKING_CAPTION_KEY),
+                        () -> Component.translatable(menu.blocking().translationKey()),
+                        () -> MenuClick.send(menu, InterfaceMenu.BLOCKING_NEXT),
+                        () -> MenuClick.send(menu, InterfaceMenu.BLOCKING_BACK), () -> menu.blocking().id(),
+                        id -> CommonComponents.joinLines(Component.translatable(BlockingMode.byId(id).translationKey()),
+                                Component.translatable(BlockingMode.byId(id).hintKey()).withColor(Accent.LABEL)))
+                .line(() -> Component.translatable(WorkerContent.MACHINES_KEY, menu.machines()),
+                        () -> AccentFrame.LABEL, () -> true);
+        tabs.modeChanged(() -> menu.blocking() != BlockingMode.OFF);
     }
 
     @Override

@@ -1,4 +1,4 @@
-package dev.silencebound.maxtech.storage.crafting.provider;
+package dev.silencebound.maxtech.storage.crafting.worker;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
@@ -61,9 +61,15 @@ public final class InputAssignment {
     /** The share of {@code inputs} that {@code crafts} crafts of {@code pattern} take, given {@code keys}. */
     public static Object2LongOpenHashMap<KindKey<?>> share(CraftingPattern pattern, int crafts, KindKey<?>[] keys) {
         Object2LongOpenHashMap<KindKey<?>> share = new Object2LongOpenHashMap<>(keys.length);
-        for (int i = 0; i < keys.length; i++) {
-            share.addTo(keys[i], need(pattern, i, crafts));
-        }
+        share(pattern, crafts, keys, share);
         return share;
+    }
+
+    /** {@link #share(CraftingPattern, int, KindKey[])} added into {@code into}. */
+    public static void share(CraftingPattern pattern, int crafts, KindKey<?>[] keys,
+            Object2LongOpenHashMap<KindKey<?>> into) {
+        for (int i = 0; i < keys.length; i++) {
+            into.addTo(keys[i], need(pattern, i, crafts));
+        }
     }
 }
