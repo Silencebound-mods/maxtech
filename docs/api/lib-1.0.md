@@ -50,6 +50,7 @@ packages don't edit the same file. A new package gets its own page and one line 
 - [`lib.neoforge.api.perf`](lib/perf.md)
 - [`lib.api.recipe`](lib/recipe.md)
 - [`lib.api.registry`](lib/registry.md)
+- [`lib.api.research`, `lib.neoforge.api.research`](lib/research.md)
 - [`lib.api.resource`](lib/resource.md)
 - [`lib.api.save`](lib/save.md)
 - [`lib.api.schedule`](lib/schedule.md)
@@ -75,6 +76,7 @@ comments, which had counted the stable `conduit`, `network` and `save` types as 
 | `lib.api.client.gui.input` | 1 | 0 | 1 | 0 |
 | `lib.api.client.resource` | 2 | 0 | 2 | 0 |
 | `lib.api.conduit` | 17 | 4 | 13 | 0 |
+| `lib.api.conduit.layer` | 4 | 0 | 4 | 0 |
 | `lib.api.conduit.model` | 6 | 0 | 6 | 0 |
 | `lib.api.config` | 5 | 0 | 5 | 0 |
 | `lib.api.energy` | 11 | 0 | 11 | 0 |
@@ -84,10 +86,12 @@ comments, which had counted the stable `conduit`, `network` and `save` types as 
 | `lib.api.inventory` | 5 | 0 | 4 | 1 |
 | `lib.api.machine` | 5 | 0 | 4 | 1 |
 | `lib.api.menu` | 21 | 0 | 21 | 0 |
+| `lib.api.multiblock` | 18 | 0 | 18 | 0 |
 | `lib.api.net` | 1 | 0 | 1 | 0 |
 | `lib.api.network` | 8 | 1 | 7 | 0 |
 | `lib.api.recipe` | 12 | 1 | 11 | 0 |
 | `lib.api.registry` | 3 | 0 | 3 | 0 |
+| `lib.api.research` | 24 | 0 | 24 | 0 |
 | `lib.api.resource` | 10 | 3 | 7 | 0 |
 | `lib.api.save` | 5 | 2 | 3 | 0 |
 | `lib.api.schedule` | 5 | 0 | 5 | 0 |
@@ -100,30 +104,32 @@ comments, which had counted the stable `conduit`, `network` and `save` types as 
 | `lib.neoforge.api.client.conduit` | 3 | 0 | 3 | 0 |
 | `lib.neoforge.api.guide` | 1 | 0 | 1 | 0 |
 | `lib.neoforge.api.inventory` | 1 | 0 | 1 | 0 |
+| `lib.neoforge.api.multiblock` | 1 | 0 | 1 | 0 |
 | `lib.neoforge.api.perf` | 1 | 0 | 1 | 0 |
+| `lib.neoforge.api.research` | 1 | 0 | 1 | 0 |
 | `lib.neoforge.api.transfer` | 5 | 0 | 5 | 0 |
-| **32 packages** | **190** | **20** | **166** | **4** |
+| **37 packages** | **238** | **20** | **214** | **4** |
 
 | Internal package | Imports in `storage/` and `farms/` |
 |---|---|
-| `lib.shim` | 2170 |
-| `lib.platform` | 203 |
-| `lib.content` | 176 |
-| `lib.conduit` | 95 |
-| `lib.client` | 52 |
+| `lib.shim` | 2248 |
+| `lib.platform` | 221 |
+| `lib.content` | 183 |
+| `lib.conduit` | 98 |
+| `lib.client` | 58 |
 | `lib.energy` | 48 |
-| `lib.sync` | 39 |
+| `lib.sync` | 43 |
 | `lib.resource` | 34 |
-| `lib.save` | 26 |
+| `lib.save` | 30 |
 | `lib.gui` | 25 |
 | `lib.config` | 20 |
-| `lib.highlight` | 16 |
+| `lib.highlight` | 19 |
 | `lib.info` | 16 |
+| `lib.tool` | 14 |
 | `lib.text` | 12 |
 | `lib.schedule` | 9 |
 | `lib.facade` | 5 |
 | `lib.neoforge.compat` | 5 |
-| `lib.tool` | 5 |
 | `lib.neoforge.datagen` | 4 |
 | `lib.neoforge.platform` | 4 |
 | `lib.registry` | 4 |
