@@ -12,6 +12,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
+import java.util.function.Supplier;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -110,11 +111,15 @@ public final class ResearchTrees {
     /** Reads {@code tree}'s legacy progress into {@code data}, new for a world without a save of the tree. */
     private static void importLegacy(MinecraftServer server, TreeSpec tree, ResearchData data) {
         LegacyImport legacy = tree.legacyImport().orElse(null);
-        if (legacy == null) {
-            return;
+        if (legacy != null) {
+            importLegacy(tree, data, () -> legacy.load(server));
         }
+    }
+
+    /** Puts the teams {@code load} reads into {@code data}, or marks the import for the next start when it throws. */
+    static void importLegacy(TreeSpec tree, ResearchData data, Supplier<List<LegacyImport.Team>> load) {
         try {
-            List<LegacyImport.Team> teams = legacy.load(server);
+            List<LegacyImport.Team> teams = load.get();
             data.importLegacy(teams);
             data.importFailed(false);
             if (!teams.isEmpty()) {

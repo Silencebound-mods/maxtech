@@ -19,7 +19,10 @@ import org.jetbrains.annotations.ApiStatus;
  * legacy team, so a team mod whose data loads late still gets the right teams. A Lib team takes each legacy team once;
  * two legacy teams reaching one Lib team merge (entries and seen sets united, the highest counters kept, points and
  * tokens added), and members of one legacy team who are now on different Lib teams each bring its progress to theirs.
- * The tree's renames and gated entries apply as on any load. The mod's old files are only read, never changed.
+ * The tree's renames and gated entries apply as on any load. The mod's old files are only read, never changed. When
+ * {@link #load} throws, Lib starts the tree without the legacy progress and calls it again on the next start. A Lib
+ * save of the tree that cannot be read falls back to fresh data, so the old progress is imported again from the old
+ * files: a recovery that brings back the progress as it was before the move to Lib, not what was earned since.
  * <p>
  * Threading: {@link #load} runs on the server thread, while the tree's data loads.
  */

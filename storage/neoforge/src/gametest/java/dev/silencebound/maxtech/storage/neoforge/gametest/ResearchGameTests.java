@@ -10,6 +10,7 @@ import dev.silencebound.maxtech.lib.api.research.ResearchOption;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.research.ResearchTree;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.save.SavedDataFiles;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -109,6 +110,7 @@ public final class ResearchGameTests {
         plain("research_unlock_checks", ResearchGameTests::unlockChecks);
         plain("research_puzzle_completes_node", ResearchGameTests::puzzle);
         plain("research_legacy_save_imports", ResearchGameTests::legacyImport);
+        plain("research_legacy_save_backup", ResearchGameTests::legacyBackup);
         function("research_off_by_config_wakes_machine", ResearchGameTests::offWakesMachine);
         function("research_preset_expert", ResearchGameTests::expert);
         function("research_preset_off", ResearchGameTests::off);
@@ -536,6 +538,36 @@ public final class ResearchGameTests {
             FakeTeams.leave(anchor);
             FakeTeams.leave(member);
         }
+        helper.succeed();
+    }
+
+    /**
+     * The old research file is read from its backup when it is missing or broken; a broken file without a backup
+     * throws, so Lib tries the import again on the next start rather than starting without the progress.
+     */
+    private static void legacyBackup(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        Path folder = fixture();
+        Path file = folder.resolve(LegacyResearchImport.RESEARCH_FILE + ".dat");
+        Path backup = SavedDataFiles.backupOf(file);
+        try {
+            Files.move(file, backup);
+            helper.assertValueEqual(LegacyResearchImport.read(folder, server.registryAccess()).size(), 2,
+                    "both teams from the backup of a missing file");
+            Files.write(file, "broken".getBytes(StandardCharsets.UTF_8));
+            helper.assertValueEqual(LegacyResearchImport.read(folder, server.registryAccess()).size(), 2,
+                    "both teams from the backup of a broken file");
+            Files.delete(backup);
+        } catch (IOException e) {
+            throw new GameTestAssertException("fixture: " + e);
+        }
+        boolean threw = false;
+        try {
+            LegacyResearchImport.read(folder, server.registryAccess());
+        } catch (IllegalStateException e) {
+            threw = true;
+        }
+        helper.assertTrue(threw, "a broken file without a backup throws");
         helper.succeed();
     }
 

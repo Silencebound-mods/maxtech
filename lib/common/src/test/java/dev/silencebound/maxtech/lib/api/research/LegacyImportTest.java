@@ -138,6 +138,44 @@ class LegacyImportTest {
     }
 
     @Test
+    void aSharedTeamTakesItOnceAcrossASave() {
+        ResearchTestTree tree = new ResearchTestTree();
+        fakeTeams.put(ANCHOR, SHARED);
+        fakeTeams.put(MEMBER, SHARED);
+        tree.data.importLegacy(List.of(team(ANCHOR, 0, Set.of(ANCHOR, MEMBER), List.of(A), 30, 2)));
+        assertEquals(30, tree.data.stateOf(ANCHOR).points());
+        ResearchData loaded = load(tree.spec, save(tree.spec, tree.data));
+        loaded.index(tree.index);
+        assertEquals(1, loaded.legacyWaiting(), "the member still waits");
+        ResearchState team = loaded.stateOf(MEMBER);
+        assertEquals(30, team.points(), "the shared team took it before the save");
+        assertEquals(2, team.tokens());
+        assertEquals(0, loaded.legacyWaiting());
+    }
+
+    @Test
+    void aFailedImportIsTriedAgainOnTheNextLoad() {
+        ResearchTestTree tree = new ResearchTestTree();
+        ResearchData fresh = ResearchData.fresh(tree.spec);
+        assertTrue(fresh.takeImport());
+        ResearchTrees.importLegacy(tree.spec, fresh, () -> {
+            throw new IllegalStateException("broken old save");
+        });
+        assertEquals(0, fresh.legacyWaiting(), "nothing imported");
+        assertTrue(fresh.isDirty(), "the pending import is saved");
+
+        ResearchData second = load(tree.spec, save(tree.spec, fresh));
+        assertTrue(second.takeImport(), "the next load tries again");
+        ResearchTrees.importLegacy(tree.spec, second,
+                () -> List.of(team(ANCHOR, 0, Set.of(ANCHOR), List.of(A), 30, 2)));
+        assertEquals(1, second.legacyWaiting(), "imported this time");
+
+        ResearchData third = load(tree.spec, save(tree.spec, second));
+        assertFalse(third.takeImport(), "done once it worked");
+        assertEquals(1, third.legacyWaiting());
+    }
+
+    @Test
     void renamesAndGatedEntriesApply() {
         ResourceLocation old = id("old_a");
         ResearchTestTree tree = new ResearchTestTree(
