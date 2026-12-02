@@ -802,6 +802,16 @@ Since ADR-0002 only the NeoForge version is in the catalog; bumping it is a one-
 - Scoreboard teams by name: `scoreboard.getPlayersTeam(name)` (nullable), `addPlayerTeam(name)`,
   `addPlayerToTeam(name, team)`, `removePlayerTeam(team)`; `PlayerTeam.isAlliedTo(team)`. `GameProfile` is a record:
   `profile.name()`, `profile.id()`.
+- Scoreboard team changes on 1.21.1 (verified 2026-12-02 in `neoforge-21.1.268-sources.jar` and by the
+  `team_scoreboard_*` GameTests): no NeoForge or vanilla team event; `ServerScoreboard.addDirtyListener(Runnable)` runs
+  after every change, scores included. `addPlayerToTeam` on a player already on a team first calls
+  `removePlayerFromTeam(name, old)` (dirty), then adds (dirty); `removePlayerTeam` drops the members from
+  `teamsByPlayer` without `removePlayerFromTeam`, then `onTeamRemoved` (dirty); a display name change is
+  `onTeamChanged` (dirty). The scoreboard is the server's field from construction and its data loads inside
+  `loadLevel`, after `ServerAboutToStartEvent` and before `ServerStartingEvent`; the player list is set before
+  about-to-start on dedicated and integrated servers. `server.getProfileCache()` is `@Nullable`; its `get(UUID)` is a
+  map read (no web lookup), and the cache keeps the 1000 most recently used profiles without dropping expired ones.
+  `Team.isAlliedTo` is plain `this == other`.
 - `Inventory.add(stack)` shrinks the stack by what it placed and returns whether anything moved; with
   `hasInfiniteMaterials()` (creative) it voids what did not fit. `Inventory.INVENTORY_SIZE` is 36 (main and hotbar).
 - JEI recipe transfer: `IRecipeTransferHandler<C, R>` has `getContainerClass()`, `getMenuType()`

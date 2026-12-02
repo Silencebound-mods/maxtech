@@ -16,10 +16,15 @@ import dev.silencebound.maxtech.lib.neoforge.compat.mekanism.MekanismChemicals;
 import dev.silencebound.maxtech.lib.neoforge.transfer.ResourceHandlerBridge;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.save.SavedDataFiles;
+import dev.silencebound.maxtech.lib.team.ScoreboardTeamSource;
+import dev.silencebound.maxtech.lib.team.TeamSources;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.IOUtilities;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -57,8 +62,12 @@ public final class MaxtechLibNeoForge {
                 MenuValuesPayload::receive);
         Platform.get().network().registerToServer(MaxtechLib.MOD_ID, FilterDropPayload.TYPE, FilterDropPayload.CODEC,
                 FilterDropPayload::receive);
-        if (ModList.get().isLoaded(FTB_TEAMS)) {
-            FtbTeamsCompat.init();
+        // FTB's classes load only inside the lambda, when FTB Teams is installed.
+        if (TeamSources.install(ModList.get().isLoaded(FTB_TEAMS), () -> FtbTeamsCompat.init())) {
+            // Before the levels load, so lookups while they load already see the scoreboard's teams.
+            NeoForge.EVENT_BUS.addListener(ServerAboutToStartEvent.class,
+                    event -> ScoreboardTeamSource.INSTANCE.start(event.getServer()));
+            NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> ScoreboardTeamSource.INSTANCE.stop());
         }
         // Resource kinds register during construction only (ResourceKinds); Storage's chemical cells look it up later.
         if (ModList.get().isLoaded(MEKANISM)) {
