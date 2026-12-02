@@ -6,6 +6,8 @@ import dev.silencebound.maxtech.storage.devicetab.UpgradeSlot;
 import dev.silencebound.maxtech.storage.label.LabelMenu;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
+import dev.silencebound.maxtech.storage.crafting.worker.BlockingMode;
+import java.util.function.ToIntFunction;
 import dev.silencebound.maxtech.storage.redstone.RedstoneSync;
 import dev.silencebound.maxtech.storage.registry.ModMenus;
 import java.util.function.BooleanSupplier;
@@ -55,11 +57,17 @@ public final class InterfaceMenu extends AbstractContainerMenu implements LabelM
     public static final int CYCLE_REDSTONE = 0;
     /** The button id {@link #clickMenuButton} takes for the previous redstone mode. */
     public static final int REDSTONE_BACK = 1;
+    /** The button id {@link #clickMenuButton} takes for the next blocking mode of the craft role. */
+    public static final int BLOCKING_NEXT = 2;
+    /** The button id {@link #clickMenuButton} takes for the previous blocking mode. */
+    public static final int BLOCKING_BACK = 3;
 
     private final @Nullable InterfaceDevice device;
     private final Container config;
     private final DataSlot[] fluidAmounts = new DataSlot[InterfaceWorker.FLUID_SLOTS];
     private final DataSlot redstone;
+    private final DataSlot blocking;
+    private final DataSlot machines;
     private final UpgradeSlot.Shown cardShown = new UpgradeSlot.Shown();
 
     private InterfaceMenu(int containerId, Inventory inventory, @Nullable InterfaceDevice device, Container config,
@@ -97,6 +105,8 @@ public final class InterfaceMenu extends AbstractContainerMenu implements LabelM
             addDataSlot(amounts[i]);
         }
         redstone = addDataSlot(RedstoneSync.slot(device));
+        blocking = addDataSlot(craftSlot(device, craft -> craft.blocking().id()));
+        machines = addDataSlot(craftSlot(device, InterfaceCraft::activeCount));
     }
 
     /** The server's menu over {@code device}'s own ghost slots and stock. */
@@ -148,11 +158,50 @@ public final class InterfaceMenu extends AbstractContainerMenu implements LabelM
         return RedstoneSync.read(redstone);
     }
 
-    /** The redstone button: steps the mode forward ({@link #CYCLE_REDSTONE}) or back ({@link #REDSTONE_BACK}). */
+    /** A server data slot reading {@code device}'s craft role, or a plain one on the client. */
+    private static DataSlot craftSlot(@Nullable InterfaceDevice device, ToIntFunction<InterfaceCraft> read) {
+        if (device == null) {
+            return DataSlot.standalone();
+        }
+        InterfaceCraft craft = device.craft();
+        return new DataSlot() {
+            @Override
+            public int get() {
+                return read.applyAsInt(craft);
+            }
+
+            @Override
+            public void set(int value) {
+            }
+        };
+    }
+
+    /** The craft role's blocking mode, as synced. */
+    public BlockingMode blocking() {
+        return BlockingMode.byId(blocking.get());
+    }
+
+    /** How many machines the interface works, as synced. */
+    public int machines() {
+        return machines.get();
+    }
+
+    /**
+     * The redstone button steps the mode forward ({@link #CYCLE_REDSTONE}) or back ({@link #REDSTONE_BACK}); the
+     * blocking button the craft role's blocking mode ({@link #BLOCKING_NEXT}, {@link #BLOCKING_BACK}).
+     */
     @Override
     public boolean clickMenuButton(Player player, int id) {
         InterfaceDevice current = device;
-        if (current == null || !canChange(player) || (id != CYCLE_REDSTONE && id != REDSTONE_BACK)) {
+        if (current == null || !canChange(player)) {
+            return false;
+        }
+        if (id == BLOCKING_NEXT || id == BLOCKING_BACK) {
+            BlockingMode mode = current.craft().blocking();
+            current.craft().setBlocking(id == BLOCKING_NEXT ? mode.next() : mode.previous());
+            return true;
+        }
+        if (id != CYCLE_REDSTONE && id != REDSTONE_BACK) {
             return false;
         }
         RedstoneSync.step(current.redstone(), id == CYCLE_REDSTONE);

@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.api.crafting.Worker;
 import dev.silencebound.maxtech.storage.crafting.library.RecipeBook;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -23,12 +24,28 @@ import org.jspecify.annotations.Nullable;
  * workers, one level deep, as {@code NetworkPatterns} does for patterns.
  *
  * <p>
+ * Devices register their workers as a group under the device ({@link #registerHost}): the network does so when a worker
+ * host joins and drops them when it leaves (recipe book PR 5). Workers push their status here when it changes
+ * ({@link #statusChanged}); the CPU view and displays (PR 13) {@link #listen} instead of polling.
+ *
+ * <p>
  * Server thread only; the planner gets the immutable {@link #snapshot()}.
  */
 public final class NetworkRecipes {
+    /** Told when a worker of this network changes its status; server thread. */
+    public interface StatusListener {
+        /** {@code worker} went from {@code from} to {@code to}; never called for a status that stayed. */
+        void statusChanged(Worker worker, Worker.Status from, Worker.Status to);
+    }
+
     private final Supplier<@Nullable RecipeBook> book;
     private final ObjectArrayList<Worker> workers = new ObjectArrayList<>(0);
+    /** The workers each host registered, to drop them together. */
+    private final Reference2ObjectOpenHashMap<Object, List<? extends Worker>> hosted = new Reference2ObjectOpenHashMap<>();
+    private final ObjectArrayList<StatusListener> listeners = new ObjectArrayList<>(0);
     private long workerGeneration;
+    /** How many workers of this network wait for a result; lets deliveries skip the workers while none do. */
+    private int resultWaiters;
     private Supplier<List<NetworkRecipes>> links = List::of;
 
     private RecipeIndex index = RecipeIndex.EMPTY;
@@ -70,6 +87,70 @@ public final class NetworkRecipes {
         if (workers.remove(worker)) {
             workerGeneration++;
         }
+    }
+
+    /**
+     * Registers {@code hostWorkers} for {@code host}, replacing what it registered before; an empty list drops them.
+     * Their recipes plan from the next snapshot.
+     */
+    public void registerHost(Object host, List<? extends Worker> hostWorkers) {
+        List<? extends Worker> old = hosted.remove(host);
+        if (old != null) {
+            for (int i = 0; i < old.size(); i++) {
+                workers.remove(old.get(i));
+            }
+        }
+        if (!hostWorkers.isEmpty()) {
+            List<? extends Worker> copy = List.copyOf(hostWorkers);
+            hosted.put(host, copy);
+            for (int i = 0; i < copy.size(); i++) {
+                if (!workers.contains(copy.get(i))) {
+                    workers.add(copy.get(i));
+                }
+            }
+        }
+        if (old != null || !hostWorkers.isEmpty()) {
+            workerGeneration++;
+        }
+    }
+
+    /** Drops every worker {@code host} registered; nothing happens for a host that registered none. */
+    public void unregisterHost(Object host) {
+        registerHost(host, List.of());
+    }
+
+    /** What a worker matches changed (its device's group label): recipes plan against it again. */
+    public void workersChanged() {
+        workerGeneration++;
+    }
+
+    /** Adds {@code listener} for status changes of this network's workers; adding one twice adds it once. */
+    public void listen(StatusListener listener) {
+        if (!listeners.contains(listener)) {
+            listeners.add(listener);
+        }
+    }
+
+    /** Removes {@code listener}; nothing happens for one never added. */
+    public void unlisten(StatusListener listener) {
+        listeners.remove(listener);
+    }
+
+    /** A worker of this network reports that its status went from {@code from} to {@code to}. */
+    public void statusChanged(Worker worker, Worker.Status from, Worker.Status to) {
+        for (int i = 0; i < listeners.size(); i++) {
+            listeners.get(i).statusChanged(worker, from, to);
+        }
+    }
+
+    /** A worker started ({@code +1}) or stopped ({@code -1}) waiting for a result. */
+    public void resultWaiting(int delta) {
+        resultWaiters = Math.max(0, resultWaiters + delta);
+    }
+
+    /** Whether some worker of this network waits for a result. */
+    public boolean anyResultWaiting() {
+        return resultWaiters > 0;
     }
 
     /** This network's own workers, in registration order; read-only. */

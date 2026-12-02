@@ -1,0 +1,158 @@
+package dev.silencebound.maxtech.storage.iface;
+
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
+import dev.silencebound.maxtech.storage.api.crafting.Worker;
+import dev.silencebound.maxtech.storage.crafting.worker.BlockingMode;
+import dev.silencebound.maxtech.storage.crafting.worker.MachineWorker;
+import dev.silencebound.maxtech.storage.network.NetworkDevice;
+import dev.silencebound.maxtech.storage.registry.ModDataComponents;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponentHolder;
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.server.level.ServerLevel;
+
+/**
+ * An interface's craft role (recipe book PR 5): the interface is a worker for every machine it faces. The part faces
+ * one block; the block, which has no facing, works each neighbour that is a machine, one {@link MachineWorker} per
+ * side. Only sides facing a machine are registered with the network; a neighbour change looks at the sides again. The
+ * blocking mode is the interface's, for all its sides; the group label is its device label. Never ticks; server thread.
+ */
+public final class InterfaceCraft {
+    private static final String BLOCKING = "craft_blocking";
+    private static final String SIDE = "craft_";
+
+    private final NetworkDevice device;
+    private final Runnable saved;
+    private final BooleanSupplier unlocked;
+    private final MachineWorker[] sides;
+    private BlockingMode blocking = BlockingMode.OFF;
+
+    /**
+     * @param pos
+     *            the interface's block position (a part's cable)
+     * @param faces
+     *            the sides it works: one for the part, all six for the block
+     * @param unlocked
+     *            whether the owner's team has the Interface research; without it no worker is registered
+     */
+    public InterfaceCraft(NetworkDevice device, Supplier<BlockPos> pos, Direction[] faces, Runnable saved,
+            BooleanSupplier unlocked) {
+        this.device = device;
+        this.saved = saved;
+        this.unlocked = unlocked;
+        this.sides = new MachineWorker[faces.length];
+        for (int i = 0; i < faces.length; i++) {
+            sides[i] = new MachineWorker(device, pos, faces[i], this::blocking, saved);
+        }
+    }
+
+    /** Starts every side's worker; each looks at its machine on its first run. */
+    public void start(ServerLevel level) {
+        for (MachineWorker side : sides) {
+            side.start(level);
+        }
+    }
+
+    /** A neighbour changed: the sides look again, and the network learns of a machine that came or went. */
+    public void neighbourChanged() {
+        boolean changed = false;
+        for (MachineWorker side : sides) {
+            changed |= side.look();
+        }
+        if (changed) {
+            device.deviceLink().workersChanged();
+        }
+    }
+
+    /** The workers of the sides that face a machine now; none while the Interface research is missing. */
+    public List<MachineWorker> workers() {
+        if (!unlocked.getAsBoolean()) {
+            return List.of();
+        }
+        ObjectArrayList<MachineWorker> active = new ObjectArrayList<>(sides.length);
+        for (MachineWorker side : sides) {
+            if (side.active()) {
+                active.add(side);
+            }
+        }
+        return active;
+    }
+
+    /** How many sides face a machine now. */
+    public int activeCount() {
+        int count = 0;
+        for (MachineWorker side : sides) {
+            if (side.active()) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /** Every side's worker, active or not; tests read them. */
+    public List<MachineWorker> sides() {
+        return List.of(sides);
+    }
+
+    public BlockingMode blocking() {
+        return blocking;
+    }
+
+    /** Sets the blocking mode for every side; saved with the interface and kept in its item. */
+    public void setBlocking(BlockingMode mode) {
+        if (blocking == mode) {
+            return;
+        }
+        blocking = mode;
+        saved.run();
+        for (MachineWorker side : sides) {
+            side.modeChanged();
+        }
+    }
+
+    /** The interface is gone: its workers let go of what they wait for. */
+    public void removed() {
+        for (MachineWorker side : sides) {
+            side.stopped();
+        }
+    }
+
+    /** Writes the blocking mode and what each side has in flight. */
+    public void save(ValueOutput output) {
+        if (blocking != BlockingMode.OFF) {
+            output.putInt(BLOCKING, blocking.id());
+        }
+        for (MachineWorker side : sides) {
+            if (side.active() || !side.run().idle() || side.status() != Worker.Status.IDLE) {
+                side.save(output.child(SIDE + side.side().getSerializedName()));
+            }
+        }
+    }
+
+    /** Reads what {@link #save} wrote. */
+    public void load(ValueInput input) {
+        blocking = BlockingMode.byId(Nbt.getIntOr(input, BLOCKING, BlockingMode.OFF.id()));
+        for (MachineWorker side : sides) {
+            input.child(SIDE + side.side().getSerializedName()).ifPresent(side::load);
+        }
+    }
+
+    /** Writes a blocking mode other than off into an item; batches in flight stay in the machine. */
+    public void write(DataComponentMap.Builder components) {
+        if (blocking != BlockingMode.OFF) {
+            components.set(ModDataComponents.INTERFACE_BLOCKING.get(), blocking);
+        }
+    }
+
+    /** Reads {@link #write}'s components (a placed item). */
+    public void read(DataComponentHolder components) {
+        blocking = components.getOrDefault(ModDataComponents.INTERFACE_BLOCKING.get(), BlockingMode.OFF);
+    }
+}

@@ -32,6 +32,7 @@ import dev.silencebound.maxtech.storage.crafting.library.RecipeLibraries;
 import dev.silencebound.maxtech.storage.crafting.pattern.NetworkPatterns;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternHost;
 import dev.silencebound.maxtech.storage.crafting.recipe.NetworkRecipes;
+import dev.silencebound.maxtech.storage.crafting.worker.WorkerHost;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
@@ -1776,6 +1777,9 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         if (device instanceof PatternHost host) {
             patterns.register(host.patternProvider());
         }
+        if (device instanceof WorkerHost host) {
+            recipes.registerHost(host, host.workers());
+        }
         link.network = this;
         labels.add(device, link.label());
         shedding.add(link);
@@ -1848,6 +1852,9 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         if (device instanceof PatternHost host) {
             patterns.unregister(host.patternProvider());
         }
+        if (device instanceof WorkerHost host) {
+            recipes.unregisterHost(host);
+        }
         if (controllers.remove(device)) {
             pickActive();
         }
@@ -1890,6 +1897,10 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
             labels.add(device, next);
             // What labels hold changed, as on a join or leave: graphs counting a label's devices look again.
             runDeviceWatchers();
+            if (device instanceof WorkerHost) {
+                // A worker's group label is its device's label: recipes of the group plan against it again.
+                recipes.workersChanged();
+            }
         }
     }
 
@@ -2277,6 +2288,13 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
     void repattern(NetworkDevice device) {
         if (device instanceof PatternHost host && members.containsKey(device)) {
             patterns.register(host.patternProvider());
+        }
+    }
+
+    /** Re-reads the workers of {@code device} after it reported a change (recipe book PR 5). */
+    void reworker(NetworkDevice device) {
+        if (device instanceof WorkerHost host && members.containsKey(device)) {
+            recipes.registerHost(host, host.workers());
         }
     }
 

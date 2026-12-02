@@ -11,8 +11,9 @@ import org.slf4j.Logger;
 
 /**
  * The team of each player, from the registered {@link TeamSource}s. Precedence: sources are asked in order of priority,
- * highest first, and in registration order within one priority; the first that answers wins. Lib's own FTB Teams source
- * has {@link #DEFAULT_PRIORITY}.
+ * highest first, and in registration order within one priority; the first that answers wins. Lib registers one source
+ * of its own: FTB Teams at {@link #DEFAULT_PRIORITY} when FTB Teams is installed, else vanilla scoreboard teams
+ * ({@code /team}, ids {@code UUID.nameUUIDFromBytes("scoreboard:" + name)}) below it, never both.
  * <p>
  * A team id never equals a player's UUID, so a stored team id and a lone player's UUID cannot be mixed up: without a
  * source, or when none answers, a player is a team of their own whose id is {@link #soloTeam}, a version 8 UUID derived

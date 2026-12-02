@@ -4,6 +4,8 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
+import dev.silencebound.maxtech.storage.api.crafting.Recipe;
+import dev.silencebound.maxtech.storage.crafting.recipe.RecipeCodecs;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternCodecs;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.plan.PlanTree;
@@ -13,6 +15,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import net.minecraft.core.UUIDUtil;
 
 /**
@@ -36,11 +39,23 @@ import net.minecraft.core.UUIDUtil;
  *            a single request
  */
 public record CraftingJob(UUID id, Optional<UUID> requester, KindKey<?> key, long amount, List<Step> steps,
-        List<CraftingPattern> patterns, JobState state, long created, List<CraftingPlanner.Root> more) {
+        List<CraftingPattern> patterns, JobState state, long created, List<CraftingPlanner.Root> more,
+        List<BookRecipe> recipes) {
     private static final Codec<CraftingPlanner.Root> ROOT_CODEC = RecordCodecBuilder.create(instance -> instance
             .group(StorageKeys.CODEC.fieldOf("key").forGetter(CraftingPlanner.Root::key),
                     Codec.LONG.fieldOf("amount").forGetter(CraftingPlanner.Root::amount))
             .apply(instance, CraftingPlanner.Root::new));
+
+    /**
+     * The Recipe Book recipe pattern {@code pattern} runs (recipe book PR 5): its steps go to the recipe's workers, not
+     * to pattern providers. Saved with the job, so a job keeps the recipe it was planned with when the book changes.
+     */
+    public record BookRecipe(int pattern, Recipe recipe) {
+        public static final Codec<BookRecipe> CODEC = RecordCodecBuilder.create(instance -> instance
+                .group(Codec.INT.fieldOf("pattern").forGetter(BookRecipe::pattern),
+                        RecipeCodecs.RECIPE.fieldOf("recipe").forGetter(BookRecipe::recipe))
+                .apply(instance, BookRecipe::new));
+    }
 
     /** One saved step; the fields of {@link PlanTree.Step}. */
     public record Step(int parent, int size, KindKey<?> key, long needed, long stored, long toCraft, long missing,
@@ -68,13 +83,21 @@ public record CraftingJob(UUID id, Optional<UUID> requester, KindKey<?> key, lon
                     PatternCodecs.PATTERN.listOf().fieldOf("patterns").forGetter(CraftingJob::patterns),
                     JobState.CODEC.fieldOf("state").forGetter(CraftingJob::state),
                     Codec.LONG.fieldOf("created").forGetter(CraftingJob::created),
-                    ROOT_CODEC.listOf().optionalFieldOf("more", List.of()).forGetter(CraftingJob::more))
+                    ROOT_CODEC.listOf().optionalFieldOf("more", List.of()).forGetter(CraftingJob::more),
+                    BookRecipe.CODEC.listOf().optionalFieldOf("recipes", List.of()).forGetter(CraftingJob::recipes))
             .apply(instance, CraftingJob::new));
 
     public CraftingJob {
         steps = List.copyOf(steps);
         patterns = List.copyOf(patterns);
         more = List.copyOf(more);
+        recipes = List.copyOf(recipes);
+    }
+
+    /** A job without Recipe Book recipes. */
+    public CraftingJob(UUID id, Optional<UUID> requester, KindKey<?> key, long amount, List<Step> steps,
+            List<CraftingPattern> patterns, JobState state, long created, List<CraftingPlanner.Root> more) {
+        this(id, requester, key, amount, steps, patterns, state, created, more, List.of());
     }
 
     /** A job for a single request. */
@@ -100,12 +123,17 @@ public record CraftingJob(UUID id, Optional<UUID> requester, KindKey<?> key, lon
         int[] remap = new int[plan.patterns().size()];
         Arrays.fill(remap, -1);
         List<Step> steps = new ArrayList<>(plan.plan().steps().size());
+        List<BookRecipe> recipes = new ArrayList<>();
         for (PlanTree.Step<KindKey<?>> step : plan.plan().steps()) {
             int pattern = step.pattern();
             if (pattern >= 0) {
                 if (remap[pattern] < 0) {
                     remap[pattern] = used.size();
                     used.add(plan.patterns().get(pattern));
+                    Optional<Recipe> recipe = plan.recipe(pattern);
+                    if (recipe.isPresent()) {
+                        recipes.add(new BookRecipe(remap[pattern], recipe.get()));
+                    }
                 }
                 pattern = remap[pattern];
             }
@@ -113,12 +141,22 @@ public record CraftingJob(UUID id, Optional<UUID> requester, KindKey<?> key, lon
                     step.missing(), step.crafts(), pattern));
         }
         return new CraftingJob(UUID.randomUUID(), requester, plan.key(), plan.amount(), steps, used, JobState.PLANNED,
-                created, plan.more());
+                created, plan.more(), recipes);
     }
 
     /** This job in {@code next} state. */
     public CraftingJob withState(JobState next) {
-        return new CraftingJob(id, requester, key, amount, steps, patterns, next, created, more);
+        return new CraftingJob(id, requester, key, amount, steps, patterns, next, created, more, recipes);
+    }
+
+    /** The Recipe Book recipe pattern {@code pattern} runs, or null for a provider's pattern. Allocation-free. */
+    public @Nullable Recipe recipeOf(int pattern) {
+        for (int i = 0; i < recipes.size(); i++) {
+            if (recipes.get(i).pattern() == pattern) {
+                return recipes.get(i).recipe();
+            }
+        }
+        return null;
     }
 
     /** The pattern step {@code index} runs, or empty for a step that only takes from stock. */

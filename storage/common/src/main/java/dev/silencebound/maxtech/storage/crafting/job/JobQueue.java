@@ -327,7 +327,7 @@ public final class JobQueue {
         }
         CraftingJob fresh = CraftingJob.planned(plan, job.requester(), job.created());
         CraftingJob next = new CraftingJob(id, job.requester(), fresh.key(), fresh.amount(), fresh.steps(),
-                fresh.patterns(), JobState.PLANNED, job.created(), fresh.more());
+                fresh.patterns(), JobState.PLANNED, job.created(), fresh.more(), fresh.recipes());
         JobRun run = new JobRun(id, old.origin(), next.steps().size(), old.priority(), old.cpuTier());
         run.onEnd = old.onEnd;
         run.need.putAll(plan.plan().used());

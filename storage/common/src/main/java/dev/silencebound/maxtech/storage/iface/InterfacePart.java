@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.storage.iface;
 
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
+import dev.silencebound.maxtech.storage.crafting.worker.MachineWorker;
+import dev.silencebound.maxtech.storage.crafting.worker.WorkerHost;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.part.CableParts;
@@ -14,6 +16,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -21,11 +24,14 @@ import org.jspecify.annotations.Nullable;
  * handlers only to the block beyond its face (Storage's NeoForge glue asks the cable's part on the queried side). Its
  * settings and stock stay in the item when it comes off. Never ticks.
  */
-public final class InterfacePart extends CablePart implements InterfaceDevice {
+public final class InterfacePart extends CablePart implements InterfaceDevice, WorkerHost {
     private final InterfaceWorker worker = new InterfaceWorker(this, host()::changed);
+    /** The part faces one block: only it is worked. */
+    private final InterfaceCraft craft;
 
     public InterfacePart(PartType type, CableParts host, Direction face) {
         super(type, host, face);
+        craft = new InterfaceCraft(this, this::pos, new Direction[]{face}, host()::changed, worker::unlockedQuietly);
     }
 
     @Override
@@ -51,6 +57,16 @@ public final class InterfacePart extends CablePart implements InterfaceDevice {
     }
 
     @Override
+    public InterfaceCraft craft() {
+        return craft;
+    }
+
+    @Override
+    public List<MachineWorker> workers() {
+        return craft.workers();
+    }
+
+    @Override
     public boolean stillValid(Player player) {
         return !isRemoved() && player.canInteractWithBlock(pos(), InterfaceBlockEntity.RANGE_BUFFER);
     }
@@ -59,6 +75,7 @@ public final class InterfacePart extends CablePart implements InterfaceDevice {
     @Override
     protected void start(ServerLevel level) {
         worker.start(level);
+        craft.start(level);
         // PLATFORM-LEAK: NeoForge's capability cache; the cable now offers handlers on this face.
         level.invalidateCapabilities(pos());
     }
@@ -69,6 +86,13 @@ public final class InterfacePart extends CablePart implements InterfaceDevice {
         if (from == null) {
             worker.redstoneChanged();
         }
+        craft.neighbourChanged();
+    }
+
+    @Override
+    protected void removed() {
+        super.removed();
+        craft.removed();
     }
 
     /** Opens the interface's GUI for players its owner lets in. */
@@ -86,6 +110,7 @@ public final class InterfacePart extends CablePart implements InterfaceDevice {
         ItemStack stack = super.toItem();
         DataComponentMap.Builder components = DataComponentMap.builder();
         worker.write(components);
+        craft.write(components);
         stack.applyComponents(components.build());
         return stack;
     }
@@ -93,17 +118,20 @@ public final class InterfacePart extends CablePart implements InterfaceDevice {
     @Override
     protected void readItem(ItemStack stack) {
         worker.read(stack);
+        craft.read(stack);
     }
 
     @Override
     protected void save(ValueOutput output) {
         super.save(output);
         worker.save(output);
+        craft.save(output);
     }
 
     @Override
     protected void load(ValueInput input) {
         super.load(input);
         worker.load(input);
+        craft.load(input);
     }
 }
