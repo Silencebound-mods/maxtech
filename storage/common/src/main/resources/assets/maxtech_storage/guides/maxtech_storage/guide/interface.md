@@ -37,5 +37,11 @@ inserts or pulls.
 the outputs back. The part works the block it faces; the block works every machine beside it. Interfaces with the same
 label form a group that shares a recipe's crafts, idle ones first.
 
+**Detected recipes:** the Recipe Book lists the recipes of the machines interfaces face (furnaces, campfires, the
+brewing stand, Storage's machines; Mekanism and Create machines when installed), greyed until you enable each one. A
+stonecutter or smithing table lists its recipes for the Crafter. Fuel is not part of a detected recipe. A greyed line
+says why a recipe cannot run; one that a datapack removed stays, marked missing. Packs add machines in
+`data/<namespace>/maxtech_storage/worker_recipe_types/`.
+
 **Blocking** (mode tab): off, wait until the machine's inputs are empty, full sets only (never next to a broken set), or
 one batch until its result is back.
