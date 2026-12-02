@@ -7,7 +7,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Changed
-- Without FTB Teams, vanilla scoreboard teams (`/team`) are Lib teams: players on one team share research and limits, a player who leaves or whose team is removed is back on their own progress, and a team added again under the same name gets its progress back. With FTB Teams installed, only FTB's teams count, as before.
+- Without FTB Teams, vanilla scoreboard teams (`/team`) are Lib teams: players on one team share research and limits, a player who leaves or whose team is removed is back on their own progress, and a team added again under the same name inherits the progress its earlier members saved. With FTB Teams installed, only FTB's teams count, as before.
 - **Api** `ResearchOption.offered()` (Lib 0.34.0) moved up from `CounterOption`, so player-action options can be shown as not offered too.
 - A shell with frame bars draws its glass in the plane of the bars' outer faces, between the bars, instead of one bar deep; the contents sit `inset` px behind it and the label marks lie on it.
 

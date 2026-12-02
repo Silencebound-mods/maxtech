@@ -159,6 +159,11 @@ public final class CpuMenu extends AbstractContainerMenu implements SyncedListHo
         return network != null && network.canAccess(player) ? network : null;
     }
 
+    /** The core whose job this view shows; null on the client. */
+    public @Nullable CpuCoreBlockEntity core() {
+        return core;
+    }
+
     /** The last status the server sent; null before the first. Client side. */
     public @Nullable CpuStatus status() {
         return status;
