@@ -246,9 +246,10 @@ public final class DetectBookGameTests {
         setUp(helper, Blocks.STONECUTTER);
         helper.startSequence().thenWaitUntil(() -> ready(helper, Blocks.STONECUTTER)).thenExecute(() -> {
             BookList.Page found = BookList.page(network(helper), 0, BookList.View.ALL);
-            List<DetectPayloads.Entry> entries = found.rows().stream().map(DetectPayloads.Entry::of).toList();
+            List<DetectPayloads.Entry> entries = found.rows().stream().map(row -> DetectPayloads.Entry.of(row, false))
+                    .toList();
             DetectPayloads.Page page = new DetectPayloads.Page(7, found.page(), found.pages(), found.total(),
-                    BookList.View.ALL, entries, true, BookList.library(network(helper)));
+                    BookList.View.ALL, entries, true, BookList.library(network(helper)), 3, true);
             RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(),
                     helper.getLevel().registryAccess());
             DetectPayloads.Page.CODEC.encode(buffer, page);

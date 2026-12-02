@@ -3,9 +3,13 @@ package dev.silencebound.maxtech.storage.crafting.library;
 import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.lib.api.multiblock.MultiblockConnections;
 import dev.silencebound.maxtech.lib.api.multiblock.Multiblocks;
+import dev.silencebound.maxtech.storage.crafting.share.LibraryCoreMenu;
+import dev.silencebound.maxtech.storage.network.AccessLevel;
+import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -21,8 +25,8 @@ import net.minecraft.world.phys.BlockHitResult;
 /**
  * The Recipe Library's core: a storage device whose block entity holds the library ({@link LibraryCoreBlockEntity}). It
  * calls Lib's multiblock hooks, keeps its connections in its block state for the connected-texture model, and a click
- * shows what the library holds (its book screen follows with the terminal tab). It drops itself with its library id,
- * creative breaking included while its book holds recipes. No ticker; Lib's block ticks are one-off.
+ * opens its screen (what the library holds, sharing recipes; {@code LibraryCoreMenu}). It drops itself with its library
+ * id, creative breaking included while its book holds recipes. No ticker; Lib's block ticks are one-off.
  */
 public final class LibraryCoreBlock extends StorageDeviceBlock {
     public static final MapCodec<LibraryCoreBlock> CODEC = simpleCodec(LibraryCoreBlock::new);
@@ -66,12 +70,19 @@ public final class LibraryCoreBlock extends StorageDeviceBlock {
         Multiblocks.tick(RecipeLibraries.TYPE, level, pos);
     }
 
-    /** Shows the library's line (its book's size and capacity, or why it does nothing) above the hotbar. */
+    /**
+     * Opens the core's screen (its book's size, its memory and the Share row) for a player who may view the network;
+     * anyone else gets the library's line above the hotbar.
+     */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
             BlockHitResult hit) {
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof LibraryCoreBlockEntity core) {
-            player.displayClientMessage(core.statusLine(), true);
+            if (player instanceof ServerPlayer server && NetworkAccess.level(player, core).atLeast(AccessLevel.VIEW)) {
+                LibraryCoreMenu.open(server, core, getName());
+            } else {
+                player.displayClientMessage(core.statusLine(), true);
+            }
         }
         return InteractionResult.SUCCESS;
     }

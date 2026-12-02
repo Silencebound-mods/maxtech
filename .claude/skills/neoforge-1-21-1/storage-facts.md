@@ -2014,3 +2014,13 @@ The 26.1 sections below hold for 1.21.1 except for these points.
   `displayClientMessage` on it throws, so server code that messages players checks `connection != null`.
 - The interface block hears a machine's contents change through `onNeighborChange` (the comparator update, all six
   sides on NeoForge); the part already gets it through the cable's `onNeighborChange` as `neighbourChanged(from)`.
+
+## Recipe share item (2026-12-02; verified in `neoforge-21.1.268-sources.jar` and the `share_*` GameTests)
+
+- `DataComponentType.Builder.build()` without `networkSynchronized` sends the component through
+  `ByteBufCodecs.fromCodecWithRegistries(codec)`, which reads the whole component as one NBT tag under a 2 MiB
+  `NbtAccounter`. Recipe data (up to 2,048 recipes) therefore has its own stream codec: a count, then each recipe
+  through `RecipeCodecs.STREAM_CODEC`, each with its own accounter.
+- `ServerGamePacketListenerImpl.handleContainerButtonClick` calls `clickMenuButton` only when the packet's container
+  id is the player's open menu, the player is no spectator and `stillValid` holds, then `broadcastChanges()` when it
+  returned true; a menu button needs no own payload or container check, only the access check.

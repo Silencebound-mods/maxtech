@@ -30,6 +30,18 @@ public final class RecipeChecks {
 
     /** Why the book refuses {@code recipe} from the editor, or null when it takes it. */
     public static RecipeDraft.@Nullable Problem problem(Level level, Recipe recipe) {
+        RecipeDraft.Problem ranges = ranges(recipe);
+        if (ranges != null) {
+            return ranges;
+        }
+        if (recipe.mode() == Recipe.Mode.PROCESSING) {
+            return null;
+        }
+        return crafts(level, recipe) ? null : RecipeDraft.Problem.NO_RECIPE;
+    }
+
+    /** Why {@code recipe}'s counts, amounts or priority are out of the editor's ranges, or null when they fit. */
+    public static RecipeDraft.@Nullable Problem ranges(Recipe recipe) {
         if (recipe.inputs().size() > RecipeDraft.MAX_INPUTS) {
             return RecipeDraft.Problem.TOO_MANY_INPUTS;
         }
@@ -47,10 +59,7 @@ public final class RecipeChecks {
                 return RecipeDraft.Problem.INVALID;
             }
         }
-        if (recipe.mode() == Recipe.Mode.PROCESSING) {
-            return null;
-        }
-        return crafts(level, recipe) ? null : RecipeDraft.Problem.NO_RECIPE;
+        return null;
     }
 
     /** Whether a Crafter crafts {@code recipe}'s main output from its picked keys in {@code level}. */

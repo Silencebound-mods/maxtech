@@ -22,6 +22,8 @@ import dev.silencebound.maxtech.storage.crafting.stock.client.StockTab;
 import dev.silencebound.maxtech.storage.display.client.DisplayScreen;
 import dev.silencebound.maxtech.storage.crafting.library.LibraryContent;
 import dev.silencebound.maxtech.storage.crafting.library.client.LibraryShelfScreen;
+import dev.silencebound.maxtech.storage.crafting.share.ShareContent;
+import dev.silencebound.maxtech.storage.crafting.share.client.LibraryCoreScreen;
 import dev.silencebound.maxtech.storage.drive.DriveContent;
 import dev.silencebound.maxtech.storage.drive.client.DriveScreen;
 import dev.silencebound.maxtech.storage.iface.client.InterfaceScreen;
@@ -121,6 +123,7 @@ public final class MaxtechStorageClient {
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, DriveContent.MENU, DriveScreen::new);
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, LibraryContent.SHELF_MENU,
                 LibraryShelfScreen::new);
+        Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ShareContent.MENU, LibraryCoreScreen::new);
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, IoPortContent.MENU, IoPortScreen::new);
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, CraftingTabletContent.MENU,
                 CraftingTabletScreen::new);

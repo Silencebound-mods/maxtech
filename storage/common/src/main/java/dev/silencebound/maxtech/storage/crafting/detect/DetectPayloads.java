@@ -6,11 +6,16 @@ import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
 import dev.silencebound.maxtech.storage.crafting.book.BookList;
+import dev.silencebound.maxtech.storage.crafting.book.RecipeSelection;
 import dev.silencebound.maxtech.storage.crafting.book.TickLimit;
+import dev.silencebound.maxtech.storage.crafting.library.LibraryCoreBlockEntity;
+import dev.silencebound.maxtech.storage.crafting.library.RecipeBook;
+import dev.silencebound.maxtech.storage.crafting.library.RecipeLibraries;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternCodecs;
 import dev.silencebound.maxtech.storage.crafting.recipe.RecipeCodecs;
 import dev.silencebound.maxtech.storage.crafting.request.CraftingSession;
 import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
+import dev.silencebound.maxtech.storage.crafting.share.RecipeData;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
@@ -80,6 +85,7 @@ public final class DetectPayloads {
     private static final TickLimit ASKS = new TickLimit();
     private static final TickLimit TOGGLES = new TickLimit();
     private static final TickLimit PRIORITIES = new TickLimit();
+    private static final TickLimit SELECTS = new TickLimit();
 
     private DetectPayloads() {
     }
@@ -92,7 +98,8 @@ public final class DetectPayloads {
      */
     public record Entry(UUID bookId, Recipe.Mode mode, Optional<ResourceLocation> recipe,
             Optional<ResourceLocation> recipeType, WorkerType worker, List<PatternOutput> outputs, Recipe.Source source,
-            boolean inBook, boolean enabled, int priority, Optional<DetectReason> reason, boolean canEnable) {
+            boolean inBook, boolean enabled, int priority, Optional<DetectReason> reason, boolean canEnable,
+            boolean selected) {
         public static final StreamCodec<RegistryFriendlyByteBuf, Entry> CODEC = StreamCodec.of((buffer, entry) -> {
             UUIDUtil.STREAM_CODEC.encode(buffer, entry.bookId());
             MODE.encode(buffer, entry.mode());
@@ -106,6 +113,7 @@ public final class DetectPayloads {
             buffer.writeVarInt(entry.priority());
             buffer.writeVarInt(entry.reason().map(reason -> reason.id() + 1).orElse(0));
             buffer.writeBoolean(entry.canEnable());
+            buffer.writeBoolean(entry.selected());
         }, buffer -> {
             UUID id = UUIDUtil.STREAM_CODEC.decode(buffer);
             Recipe.Mode mode = MODE.decode(buffer);
@@ -119,18 +127,24 @@ public final class DetectPayloads {
             int priority = buffer.readVarInt();
             int reason = buffer.readVarInt();
             return new Entry(id, mode, recipe, type, worker, outputs, source, inBook, enabled, priority,
-                    reason == 0 ? Optional.empty() : Optional.of(DetectReason.byId(reason - 1)), buffer.readBoolean());
+                    reason == 0 ? Optional.empty() : Optional.of(DetectReason.byId(reason - 1)), buffer.readBoolean(),
+                    buffer.readBoolean());
         });
 
         public Entry {
             outputs = List.copyOf(outputs);
         }
 
-        /** The row as sent. */
-        public static Entry of(BookList.Row row) {
+        /** The row as sent; {@code selected} whether the player selected it to copy. */
+        public static Entry of(BookList.Row row, boolean selected) {
             return new Entry(row.bookId(), row.mode(), row.recipe(), row.recipeType(), row.worker(), row.outputs(),
                     row.source(), row.inBook(), row.enabled(), row.priority(), Optional.ofNullable(row.reason()),
-                    row.canEnable());
+                    row.canEnable(), selected);
+        }
+
+        /** Whether the row can be selected to copy onto recipe data: a manual or recorded recipe of the book. */
+        public boolean selectable() {
+            return inBook && RecipeData.copied(source);
         }
 
         /** The output the row is listed by. */
@@ -153,10 +167,13 @@ public final class DetectPayloads {
 
     /**
      * Server to client: one page of {@code view}; {@code page} is the page shown, clamped to the last. {@code canEdit}
-     * tells whether the player has craft access; {@code library} whether the book takes changes.
+     * tells whether the player has craft access; {@code library} whether the book takes changes. {@code selected}
+     * counts the player's selected recipes in the book; {@code allSelected} tells whether the view shows selectable
+     * recipes and all of them are selected.
      */
     public record Page(int containerId, int page, int pages, int total, BookList.View view, List<Entry> entries,
-            boolean canEdit, BookList.Library library) implements CustomPacketPayload {
+            boolean canEdit, BookList.Library library, int selected,
+            boolean allSelected) implements CustomPacketPayload {
         public static final Type<Page> TYPE = new Type<>(MaxtechStorage.id("detected_page"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Page> CODEC = StreamCodec.of((buffer, page) -> {
             buffer.writeVarInt(page.containerId());
@@ -167,9 +184,11 @@ public final class DetectPayloads {
             Entry.CODEC.apply(ByteBufCodecs.list(BookList.PAGE_SIZE)).encode(buffer, page.entries());
             buffer.writeBoolean(page.canEdit());
             LIBRARY.encode(buffer, page.library());
+            buffer.writeVarInt(page.selected());
+            buffer.writeBoolean(page.allSelected());
         }, buffer -> new Page(buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(),
                 VIEW.decode(buffer), Entry.CODEC.apply(ByteBufCodecs.list(BookList.PAGE_SIZE)).decode(buffer),
-                buffer.readBoolean(), LIBRARY.decode(buffer)));
+                buffer.readBoolean(), LIBRARY.decode(buffer), buffer.readVarInt(), buffer.readBoolean()));
 
         public Page {
             entries = List.copyOf(entries);
@@ -230,6 +249,25 @@ public final class DetectPayloads {
         }
     }
 
+    /**
+     * Client to server: select ({@code select}) or unselect the book's manual or recorded recipe {@code bookId} to copy
+     * onto recipe data, or with no {@code bookId} every such recipe {@code view} shows, on all its pages (batch D); the
+     * answer is page {@code page} of {@code view} again.
+     */
+    public record Select(int containerId, Optional<UUID> bookId, boolean select, int page,
+            BookList.View view) implements CustomPacketPayload {
+        public static final Type<Select> TYPE = new Type<>(MaxtechStorage.id("book_select"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, Select> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Select::containerId, ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC),
+                Select::bookId, ByteBufCodecs.BOOL, Select::select, ByteBufCodecs.VAR_INT, Select::page, VIEW,
+                Select::view, Select::new);
+
+        @Override
+        public Type<Select> type() {
+            return TYPE;
+        }
+    }
+
     /** Registers the payloads; called once during mod construction. */
     static void init() {
         Platform.get().network().registerToServer(MaxtechStorage.MOD_ID, Ask.TYPE, Ask.CODEC, DetectPayloads::ask);
@@ -237,6 +275,8 @@ public final class DetectPayloads {
                 DetectPayloads::toggle);
         Platform.get().network().registerToServer(MaxtechStorage.MOD_ID, Priority.TYPE, Priority.CODEC,
                 DetectPayloads::priority);
+        Platform.get().network().registerToServer(MaxtechStorage.MOD_ID, Select.TYPE, Select.CODEC,
+                DetectPayloads::select);
         Platform.get().network().registerToClient(MaxtechStorage.MOD_ID, Page.TYPE, Page.CODEC, (payload, player) -> {
             if (open(player, payload.containerId())) {
                 received = payload;
@@ -252,6 +292,7 @@ public final class DetectPayloads {
             ASKS.clear();
             TOGGLES.clear();
             PRIORITIES.clear();
+            SELECTS.clear();
             BookList.clear();
         });
     }
@@ -319,13 +360,35 @@ public final class DetectPayloads {
         if (!access.atLeast(AccessLevel.VIEW)) {
             return null;
         }
-        BookList.Page found = BookList.page(network, page, view);
+        List<BookList.Row> shown = BookList.shown(network, view);
+        BookList.Page found = BookList.page(shown, page);
+        UUID player = session.player().getUUID();
+        LibraryCoreBlockEntity core = RecipeLibraries.inCharge(network);
         List<Entry> entries = new ArrayList<>(found.rows().size());
-        for (BookList.Row row : found.rows()) {
-            entries.add(Entry.of(row));
+        boolean any = false;
+        boolean all = core != null;
+        int selected = 0;
+        if (core != null) {
+            UUID library = core.libraryId();
+            for (BookList.Row row : found.rows()) {
+                entries.add(Entry.of(row,
+                        BookList.selectable(row) && RecipeSelection.selected(player, library, row.bookId())));
+            }
+            for (int i = 0; i < shown.size() && all; i++) {
+                BookList.Row row = shown.get(i);
+                if (BookList.selectable(row)) {
+                    any = true;
+                    all = RecipeSelection.selected(player, library, row.bookId());
+                }
+            }
+            selected = RecipeSelection.recipes(player, library, RecipeLibraries.servedBook(network)).size();
+        } else {
+            for (BookList.Row row : found.rows()) {
+                entries.add(Entry.of(row, false));
+            }
         }
         Page answer = new Page(session.containerId(), found.page(), found.pages(), found.total(), view, entries,
-                access.atLeast(AccessLevel.CRAFT), BookList.library(network));
+                access.atLeast(AccessLevel.CRAFT), BookList.library(network), selected, any && all);
         session.send(answer);
         return answer;
     }
@@ -340,5 +403,42 @@ public final class DetectPayloads {
         session.send(new Toggled(session.containerId(), payload.bookId(), result));
         answer(session, payload.page(), payload.view());
         return result;
+    }
+
+    /**
+     * Handles a {@link Select} from {@code player}: how many recipes changed, or -1 (nothing changed or sent) for a
+     * menu that is not the player's open terminal, a second select in one tick, no network, no craft access or no book.
+     * Ids that are no manual or recorded recipe of the network's book are left out. The page goes out again.
+     */
+    public static int select(Select payload, Player player) {
+        CraftingSession session = RequestContent.session(player, payload.containerId());
+        if (session == null || !SELECTS.allowed(player)) {
+            return -1;
+        }
+        NetworkState network = session.network();
+        if (network == null || !network.accessLevel(session.player()).atLeast(AccessLevel.CRAFT)) {
+            return -1;
+        }
+        LibraryCoreBlockEntity core = RecipeLibraries.inCharge(network);
+        RecipeBook book = RecipeLibraries.servedBook(network);
+        if (core == null || book == null) {
+            return -1;
+        }
+        UUID id = session.player().getUUID();
+        int changed = 0;
+        if (payload.bookId().isPresent()) {
+            changed += RecipeSelection.set(id, core.libraryId(), book, payload.bookId().get(), payload.select())
+                    ? 1
+                    : 0;
+        } else {
+            for (BookList.Row row : BookList.shown(network, payload.view())) {
+                if (BookList.selectable(row)
+                        && RecipeSelection.set(id, core.libraryId(), book, row.bookId(), payload.select())) {
+                    changed++;
+                }
+            }
+        }
+        answer(session, payload.page(), payload.view());
+        return changed;
     }
 }

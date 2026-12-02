@@ -24,6 +24,7 @@ network and library shelves against it, in any shape; shelves touching shelves j
   book keeps every recipe; it takes no new ones until there is room again.
 - One library per network: a second core does nothing. Two cores touching the same shelves both stop.
 - Breaking the core keeps the book: the core's item brings it back.
+- Use the core to see the book's size and memory, and to [share recipes](recipe_data.md) with recipe data.
 
 Workers run the book's recipes: an [interface](interface.md) facing a machine, a [Crafter](crafter.md) for
 crafting-table recipes, and a [generator provider](pattern_providers.md) for recipes without inputs.

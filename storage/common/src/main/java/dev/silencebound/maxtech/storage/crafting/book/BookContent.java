@@ -27,6 +27,9 @@ public final class BookContent {
     public static final String WORKER_CLEAR_HINT = key("worker.clear_hint");
     public static final String WORKER_CRAFTER = key("worker.crafter");
     public static final String PRIORITY_HINT = key("priority.hint");
+    public static final String SELECT_HINT = key("select.hint");
+    public static final String SELECT_ALL_HINT = key("select.all_hint");
+    public static final String SELECTED = key("select.count");
     public static final String TOGGLE_ON = key("toggle.on");
     public static final String TOGGLE_OFF = key("toggle.off");
     public static final String TOGGLE_DETECTED = key("toggle.detected");
@@ -118,6 +121,11 @@ public final class BookContent {
     /** Called once during mod construction. */
     public static void init() {
         EditorPayloads.init();
+        RecipeSelection.init();
+        ModContent.CONTENT.translation(SELECT_HINT, "Select to copy onto recipe data at the library core");
+        ModContent.CONTENT.translation(SELECT_ALL_HINT,
+                "Select all shown manual and recorded recipes; click again to clear them");
+        ModContent.CONTENT.translation(SELECTED, "%s selected: copy them at the library core");
         ModContent.CONTENT.translation(TITLE, "Recipe Book");
         ModContent.CONTENT.translation(RAIL_LABEL, "Recipes");
         ModContent.CONTENT.translation(SEARCH, "Search recipes");

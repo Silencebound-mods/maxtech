@@ -38,6 +38,7 @@ import dev.silencebound.maxtech.storage.port.PortMode;
 import dev.silencebound.maxtech.storage.port.PortOrder;
 import dev.silencebound.maxtech.storage.redstone.RedstoneMode;
 import dev.silencebound.maxtech.storage.save.KeptValue;
+import dev.silencebound.maxtech.storage.crafting.share.RecipeData;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import dev.silencebound.maxtech.storage.tool.cartridge.CartridgeData;
 import dev.silencebound.maxtech.storage.world.WorldSettings;
@@ -362,6 +363,11 @@ public final class ModDataComponents {
      */
     public static final RegistryEntry<DataComponentType<?>, DataComponentType<UUID>> RECIPE_LIBRARY = COMPONENTS
             .register("recipe_library", () -> DataComponentType.<UUID>builder().persistent(UUIDUtil.CODEC).build());
+
+    /** The recipes a Recipe data item holds (batch D); both codecs refuse oversize or malformed data. */
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<RecipeData>> RECIPE_DATA = COMPONENTS
+            .register("recipe_data", () -> DataComponentType.<RecipeData>builder().persistent(RecipeData.CODEC)
+                    .networkSynchronized(RecipeData.STREAM_CODEC).build());
 
     private ModDataComponents() {
     }

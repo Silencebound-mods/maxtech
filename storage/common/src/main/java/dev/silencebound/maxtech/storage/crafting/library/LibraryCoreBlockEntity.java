@@ -148,6 +148,12 @@ public final class LibraryCoreBlockEntity extends StorageDeviceBlockEntity imple
         return state == null ? 0 : state.memories();
     }
 
+    /** Recipe memory of {@code tier} (1 to {@link RecipeMemoryItem#TIERS}) on the shelves, as of the last read. */
+    public int memories(int tier) {
+        LibraryState state = state();
+        return state == null ? 0 : state.count(tier);
+    }
+
     /** This library's book. Server only. */
     public RecipeBook book() {
         if (!(level instanceof ServerLevel server)) {
