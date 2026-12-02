@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": {
+      "tag": "c:gems/data_crystal"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "R": {
+      "tag": "c:dusts/redstone"
+    }
+  },
+  "pattern": [
+    "PRP",
+    "PDP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:recipe_data"
+  }
+}

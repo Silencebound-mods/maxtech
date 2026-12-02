@@ -18,6 +18,7 @@ import dev.silencebound.maxtech.storage.crafting.job.CraftLimits;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternCodecs;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.provider.LockMode;
+import dev.silencebound.maxtech.storage.crafting.share.RecipeDataRef;
 import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperWorker;
 import dev.silencebound.maxtech.storage.crafting.stock.StockRule;
 import dev.silencebound.maxtech.storage.crafting.worker.BlockingMode;
@@ -369,6 +370,14 @@ public final class ModDataComponents {
      */
     public static final RegistryEntry<DataComponentType<?>, DataComponentType<UUID>> RECIPE_LIBRARY = COMPONENTS
             .register("recipe_library", () -> DataComponentType.<UUID>builder().persistent(UUIDUtil.CODEC).build());
+
+    /**
+     * What a Recipe Data item carries (batch D): the id of its entry in the world's saved data and a short summary; the
+     * recipes themselves stay in the saved data.
+     */
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<RecipeDataRef>> RECIPE_DATA = COMPONENTS
+            .register("recipe_data", () -> DataComponentType.<RecipeDataRef>builder().persistent(RecipeDataRef.CODEC)
+                    .networkSynchronized(RecipeDataRef.STREAM_CODEC).build());
 
     private ModDataComponents() {
     }

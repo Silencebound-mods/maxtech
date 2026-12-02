@@ -268,6 +268,11 @@ public final class BookList {
 
     /** Page {@code page} of {@code network}'s rows as {@code view} asks; a page past the end gives the last one. */
     public static Page page(NetworkState network, int page, View view) {
+        return page(shown(network, view), page);
+    }
+
+    /** Every row of {@code network} that {@code view} shows, searched, filtered and sorted. */
+    public static List<Row> shown(NetworkState network, View view) {
         String text = view.query().strip().toLowerCase(Locale.ROOT);
         List<Row> found = new ArrayList<>();
         for (Row row : rows(network)) {
@@ -276,12 +281,22 @@ public final class BookList {
             }
         }
         found.sort(order(view.sort()));
+        return found;
+    }
+
+    /** Page {@code page} of {@code found} ({@link #shown}); a page past the end gives the last one. */
+    public static Page page(List<Row> found, int page) {
         int pages = Math.max(1, (found.size() + PAGE_SIZE - 1) / PAGE_SIZE);
         int shown = Math.clamp(page, 0, pages - 1);
         int from = shown * PAGE_SIZE;
         return new Page(
                 List.copyOf(found.subList(Math.min(from, found.size()), Math.min(from + PAGE_SIZE, found.size()))),
                 shown, pages, found.size());
+    }
+
+    /** Whether {@code row} can be selected to copy onto recipe data: a manual or recorded recipe of the book. */
+    public static boolean selectable(Row row) {
+        return row.inBook() && (row.source() == Recipe.Source.MANUAL || row.source() == Recipe.Source.RECORDED);
     }
 
     private static boolean shows(Row row, View view, String text) {

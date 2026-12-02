@@ -7,6 +7,7 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
+import net.minecraft.client.Minecraft;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
@@ -49,9 +50,10 @@ import org.lwjgl.glfw.GLFW;
  * The Recipe Book's editor (batch C, commit 2; mockup "(b) Recipe editor", laid out like AE2's encoding panel): the
  * substitute switches and Clear above the inputs, the inputs (a crafting grid, smithing's three, stonecutting's one, or
  * for processing a three by three window over up to 81 on a scroll bar), the arrow and the outputs (up to six on a
- * scroll bar for processing), mode tabs on the right edge, Save where a blank pattern went with Record (a stub until
- * batch D) and Delete or Copy to manual under it. Below: the selected slot's amount, chance or override (right-click),
- * the worker pick list and the priority; then the player's inventory and the network's items.
+ * scroll bar for processing), mode tabs on the right edge, Save where a blank pattern went with Record (batch D: stops
+ * the player's running recording or loads the kept one) and Delete or Copy to manual under it. Below: the selected
+ * slot's amount, chance or override (right-click), the worker pick list and the priority; then the player's inventory
+ * and the network's items.
  *
  * <p>
  * Slots are ghosts: a click with an item on the cursor sets the slot; an empty-handed click selects it, and a click on
@@ -112,6 +114,8 @@ public final class RecipeEditorScreen extends TerminalSubScreen {
     /** Whether this screen asked for the editor info; the server sends it again after each save. */
     private boolean asked;
     private int deleteArmedUntil = -1;
+    /** Record stopped the running recording: its draft loads when the server's answer comes. */
+    private boolean awaitingRecording;
     private @Nullable Component message;
     private int messageColour = Accent.AMBER;
     private int messageUntil;
@@ -140,6 +144,15 @@ public final class RecipeEditorScreen extends TerminalSubScreen {
             BookList.View view) {
         returnView = view;
         return new RecipeEditorScreen(menu, parent, terminalTitle, RecipeDraft.empty(), null);
+    }
+
+    /** The player's kept recording as a new recorded recipe (batch D); the list goes back to {@code view}. */
+    static RecipeEditorScreen recorded(TerminalMenu menu, @Nullable TerminalScreen parent, Component terminalTitle,
+            BookList.View view, Recipe recorded) {
+        returnView = view;
+        RecipeDrafts.recordingShown(recorded.id());
+        return new RecipeEditorScreen(menu, parent, terminalTitle,
+                RecipeDraft.recorded(recorded, Minecraft.getInstance().level), null);
     }
 
     /** The recipe {@code bookId} of the list, asked from the server; the list goes back to {@code view}. */
@@ -259,9 +272,13 @@ public final class RecipeEditorScreen extends TerminalSubScreen {
                 () -> saveBlocked() == null && sentSave == null, this::save)
                 .tooltip(() -> saveTooltipKey(), key -> saveTooltip()));
         addRenderableWidget(new AccentButton(column, y + 44, 64, 16, Component.translatable(BookContent.RECORD),
-                () -> false, () -> {
-                }).tooltip(Component.translatable(BookContent.RECORD_HINT).append("\n")
-                        .append(Component.translatable(BookContent.RECORD_LATER).withColor(Accent.AMBER))));
+                () -> recordState() != 0 && info() != null && info().canEdit(), this::record)
+                .tooltip(this::recordState, state -> Component.translatable(BookContent.RECORD_HINT).append("\n")
+                        .append(Component.translatable(switch (state) {
+                            case 1 -> BookContent.RECORD_RUNNING;
+                            case 2 -> BookContent.RECORD_KEPT;
+                            default -> BookContent.RECORD_NONE;
+                        }).withColor(state == 0 ? Accent.AMBER : AccentFrame.LABEL))));
         RecipeDraft current = draft;
         if (current != null && current.detected()) {
             addRenderableWidget(new AccentButton(column, y + 64, 64, 16, Component.translatable(BookContent.COPY),
@@ -578,6 +595,36 @@ public final class RecipeEditorScreen extends TerminalSubScreen {
         Platform.get().network().sendToServer(new EditorPayloads.Save(menu.containerId, recipe, !current.editing()));
     }
 
+    /** The player's recording as the server last told: 0 none, 1 running, 2 a kept draft. */
+    private int recordState() {
+        EditorPayloads.Info info = info();
+        if (info == null) {
+            return 0;
+        }
+        return info.recording() ? 1 : info.recorded().isPresent() ? 2 : 0;
+    }
+
+    /** Record (batch D): stops a running recording, whose draft then loads, or loads the kept draft. */
+    private void record() {
+        EditorPayloads.Info info = info();
+        if (info == null) {
+            return;
+        }
+        if (info.recording()) {
+            awaitingRecording = true;
+            Platform.get().network().sendToServer(new EditorPayloads.StopRecording(menu.containerId));
+        } else if (info.recorded().isPresent()) {
+            loadRecording(info.recorded().get());
+        }
+    }
+
+    private void loadRecording(Recipe recorded) {
+        RecipeDrafts.recordingShown(recorded.id());
+        selected = -1;
+        setDraft(RecipeDraft.recorded(recorded, level()));
+        rebuildWidgets();
+    }
+
     private void delete() {
         RecipeDraft current = draft;
         if (current == null || current.id().isEmpty()) {
@@ -608,6 +655,11 @@ public final class RecipeEditorScreen extends TerminalSubScreen {
     // Each payload arrives as a new object; identity is the cheap per-tick check for a new one.
     @SuppressWarnings("ReferenceEquality")
     private void receive() {
+        EditorPayloads.Info info = info();
+        if (awaitingRecording && info != null && !info.recording()) {
+            awaitingRecording = false;
+            info.recorded().ifPresent(this::loadRecording);
+        }
         UUID waiting = loading;
         EditorPayloads.Opened opened = EditorPayloads.opened(menu.containerId);
         if (waiting != null && opened != null && opened.bookId().equals(waiting)) {

@@ -12,6 +12,7 @@ import dev.silencebound.maxtech.storage.crafting.library.LibraryCoreBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.library.RecipeBook;
 import dev.silencebound.maxtech.storage.crafting.library.RecipeLibraries;
 import dev.silencebound.maxtech.storage.crafting.recipe.RecipeCodecs;
+import dev.silencebound.maxtech.storage.crafting.record.Recordings;
 import dev.silencebound.maxtech.storage.crafting.request.CraftingSession;
 import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
 import dev.silencebound.maxtech.storage.crafting.worker.WorkerPlace;
@@ -29,6 +30,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import org.jspecify.annotations.Nullable;
 
@@ -52,6 +54,7 @@ public final class EditorPayloads {
     private static final TickLimit OPENS = new TickLimit();
     private static final TickLimit SAVES = new TickLimit();
     private static final TickLimit DELETES = new TickLimit();
+    private static final TickLimit STOPS = new TickLimit();
 
     /** The last answers the client got; client side only, null before the first. */
     private static volatile @Nullable Info info;
@@ -106,18 +109,26 @@ public final class EditorPayloads {
     }
 
     /**
-     * Server to client: whether the player has craft access, the library's state, and the worker types the network's
-     * workers (and those of linked networks) offer, the Crafter first.
+     * Server to client: whether the player has craft access, the library's state, the worker types the network's
+     * workers (and those of linked networks) offer, the Crafter first, and the player's recording (batch D): the draft
+     * kept from their last one, and whether one runs now.
      */
-    public record Info(int containerId, boolean canEdit, BookList.Library library,
-            List<WorkerType> workers) implements CustomPacketPayload {
+    public record Info(int containerId, boolean canEdit, BookList.Library library, List<WorkerType> workers,
+            Optional<Recipe> recorded, boolean recording) implements CustomPacketPayload {
         public static final Type<Info> TYPE = new Type<>(MaxtechStorage.id("editor_info"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Info> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, Info::containerId, ByteBufCodecs.BOOL, Info::canEdit, DetectPayloads.LIBRARY,
-                Info::library, WORKER.apply(ByteBufCodecs.list(MAX_WORKERS)), Info::workers, Info::new);
+                Info::library, WORKER.apply(ByteBufCodecs.list(MAX_WORKERS)), Info::workers,
+                ByteBufCodecs.optional(RecipeCodecs.STREAM_CODEC), Info::recorded, ByteBufCodecs.BOOL, Info::recording,
+                Info::new);
 
         public Info {
             workers = List.copyOf(workers);
+        }
+
+        /** An answer without a recording. */
+        public Info(int containerId, boolean canEdit, BookList.Library library, List<WorkerType> workers) {
+            this(containerId, canEdit, library, workers, Optional.empty(), false);
         }
 
         @Override
@@ -181,6 +192,20 @@ public final class EditorPayloads {
         }
     }
 
+    /**
+     * Client to server: stop the player's running recording, keeping what it saw (batch D); answered by {@link Info}.
+     */
+    public record StopRecording(int containerId) implements CustomPacketPayload {
+        public static final Type<StopRecording> TYPE = new Type<>(MaxtechStorage.id("editor_stop_recording"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, StopRecording> CODEC = StreamCodec
+                .composite(ByteBufCodecs.VAR_INT, StopRecording::containerId, StopRecording::new);
+
+        @Override
+        public Type<StopRecording> type() {
+            return TYPE;
+        }
+    }
+
     /** Server to client: what a {@link Save} or {@link Delete} of recipe {@code bookId} did. */
     public record Saved(int containerId, UUID bookId, Result result) implements CustomPacketPayload {
         public static final Type<Saved> TYPE = new Type<>(MaxtechStorage.id("editor_saved"));
@@ -202,6 +227,8 @@ public final class EditorPayloads {
         Platform.get().network().registerToServer(MaxtechStorage.MOD_ID, Save.TYPE, Save.CODEC, EditorPayloads::save);
         Platform.get().network().registerToServer(MaxtechStorage.MOD_ID, Delete.TYPE, Delete.CODEC,
                 EditorPayloads::delete);
+        Platform.get().network().registerToServer(MaxtechStorage.MOD_ID, StopRecording.TYPE, StopRecording.CODEC,
+                EditorPayloads::stopRecording);
         Platform.get().network().registerToClient(MaxtechStorage.MOD_ID, Info.TYPE, Info.CODEC, (payload, player) -> {
             if (open(player, payload.containerId())) {
                 info = payload;
@@ -223,7 +250,22 @@ public final class EditorPayloads {
             OPENS.clear();
             SAVES.clear();
             DELETES.clear();
+            STOPS.clear();
         });
+    }
+
+    /**
+     * Handles a {@link StopRecording}: stops the player's recording and sends a new {@link Info}; false (nothing done)
+     * for a menu that is not the player's open terminal, a second stop in one tick or no recording.
+     */
+    public static boolean stopRecording(StopRecording payload, Player player) {
+        CraftingSession session = RequestContent.session(player, payload.containerId());
+        if (session == null || !STOPS.allowed(player) || !(player instanceof ServerPlayer serverPlayer)
+                || !Recordings.stop(serverPlayer)) {
+            return false;
+        }
+        sendInfo(session);
+        return true;
     }
 
     private static boolean open(Player player, int containerId) {
@@ -266,8 +308,9 @@ public final class EditorPayloads {
         if (!access.atLeast(AccessLevel.VIEW)) {
             return null;
         }
+        UUID player = session.player().getUUID();
         Info answer = new Info(session.containerId(), access.atLeast(AccessLevel.CRAFT), BookList.library(network),
-                workers(network));
+                workers(network), Recordings.kept(player), Recordings.recording(player));
         session.send(answer);
         return answer;
     }
@@ -334,8 +377,10 @@ public final class EditorPayloads {
 
     /**
      * Handles a {@link Save}: what it did, or null (nothing changed or sent) for a menu that is not the player's open
-     * terminal, a second save in one tick or no network. A new recipe must be manual and fit the book; an edit must
-     * keep the source of the book's manual or recorded recipe it replaces. The answer goes out with a new {@link Info}.
+     * terminal, a second save in one tick or no network. A new recipe must be manual and fit the book, or recorded
+     * while the player has a kept recording: it stays recorded only when it is that recording with amounts, priority,
+     * worker and such edited ({@link #sameRecording}), else it is saved as manual. An edit must keep the source of the
+     * book's manual or recorded recipe it replaces. The answer goes out with a new {@link Info}.
      */
     public static @Nullable Result save(Save payload, Player player) {
         CraftingSession session = RequestContent.session(player, payload.containerId());
@@ -368,11 +413,21 @@ public final class EditorPayloads {
             return Result.INVALID;
         }
         if (added) {
-            if (recipe.source() != Recipe.Source.MANUAL) {
+            // A recorded recipe comes only from the player's kept recording, which goes once it is saved (batch D).
+            UUID player = session.player().getUUID();
+            Optional<Recipe> kept = Recordings.kept(player);
+            boolean recorded = recipe.source() == Recipe.Source.RECORDED && kept.isPresent();
+            if (recipe.source() != Recipe.Source.MANUAL && !recorded) {
                 return Result.INVALID;
             }
-            return switch (core.add(recipe)) {
-                case ADDED -> Result.SAVED;
+            Recipe adding = recorded && !sameRecording(kept.get(), recipe) ? asManual(recipe) : recipe;
+            return switch (core.add(adding)) {
+                case ADDED -> {
+                    if (recorded) {
+                        Recordings.dropKept(player);
+                    }
+                    yield Result.SAVED;
+                }
                 case DUPLICATE -> Result.DUPLICATE;
                 case FULL -> Result.FULL;
             };
@@ -388,6 +443,37 @@ public final class EditorPayloads {
             return Result.INVALID;
         }
         return held.equals(recipe) || core.update(recipe) ? Result.SAVED : Result.MISSING;
+    }
+
+    /**
+     * Whether {@code saved} is the kept recording {@code kept} with only the edits that keep it a recording: amounts,
+     * chances, faces, returned flags, priority, worker and switch. Anything else (another ingredient or output, one
+     * more or fewer, another mode or substitutes) makes it the player's own recipe, saved as manual.
+     */
+    public static boolean sameRecording(Recipe kept, Recipe saved) {
+        if (kept.mode() != saved.mode() || !kept.picked().equals(saved.picked())
+                || !kept.recipeType().equals(saved.recipeType()) || !kept.recipe().equals(saved.recipe())
+                || !kept.substitutes().equals(saved.substitutes()) || !kept.overrides().equals(saved.overrides())
+                || kept.inputs().size() != saved.inputs().size() || kept.outputs().size() != saved.outputs().size()) {
+            return false;
+        }
+        for (int i = 0; i < kept.inputs().size(); i++) {
+            if (!kept.inputs().get(i).ingredient().equals(saved.inputs().get(i).ingredient())) {
+                return false;
+            }
+        }
+        for (int i = 0; i < kept.outputs().size(); i++) {
+            if (!kept.outputs().get(i).key().equals(saved.outputs().get(i).key())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static Recipe asManual(Recipe recipe) {
+        return new Recipe(recipe.id(), recipe.mode(), recipe.inputs(), recipe.picked(), recipe.outputs(),
+                recipe.recipeType(), recipe.recipe(), recipe.worker(), recipe.priority(), recipe.enabled(),
+                Recipe.Source.MANUAL, recipe.substitutes(), recipe.overrides());
     }
 
     /**

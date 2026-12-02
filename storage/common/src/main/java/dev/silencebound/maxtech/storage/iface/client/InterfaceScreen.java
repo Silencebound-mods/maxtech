@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.storage.crafting.record.RecordContent;
 import dev.silencebound.maxtech.storage.crafting.worker.BlockingMode;
 import dev.silencebound.maxtech.storage.crafting.worker.WorkerContent;
 import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
@@ -43,7 +44,14 @@ public final class InterfaceScreen extends DeviceScreen<InterfaceMenu> {
                         id -> CommonComponents.joinLines(Component.translatable(BlockingMode.byId(id).translationKey()),
                                 Component.translatable(BlockingMode.byId(id).hintKey()).withColor(Accent.LABEL)))
                 .line(() -> Component.translatable(WorkerContent.MACHINES_KEY, menu.machines()),
-                        () -> AccentFrame.LABEL, () -> true);
+                        () -> AccentFrame.LABEL, () -> true)
+                // Record once (batch D): starts or stops the player's recording of the machine.
+                .setting(Component.translatable(RecordContent.CAPTION_KEY),
+                        () -> Component
+                                .translatable(menu.recording() ? RecordContent.STOP_KEY : RecordContent.START_KEY),
+                        () -> MenuClick.send(menu, InterfaceMenu.RECORD), null, () -> 0,
+                        id -> Component.translatable(RecordContent.HINT_KEY),
+                        () -> menu.recording() || menu.machines() > 0, () -> true);
         tabs.modeChanged(() -> menu.blocking() != BlockingMode.OFF);
     }
 

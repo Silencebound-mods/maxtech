@@ -2005,3 +2005,29 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 - 1.21.1's client has the server's recipes (`ClientLevel.getRecipeManager()`), so the editor finds a table recipe's
   output on the client; `TableRecipes` takes a `Level` for that, and the server checks the saved recipe again
   (`RecipeChecks`).
+
+## Record once (2026-12-02; verified in `neoforge-21.1.268-sources.jar` and the `record_*`/`recorder_use` GameTests)
+
+- NeoForge's `SidedInvWrapper.isItemValid(slot, stack)` returns `inv.canPlaceItem(sideSlot, stack)` (false for a slot
+  the face does not show), so the transfer shim's `isValid` tells a furnace's result slot (`canPlaceItem(2, ...)` is
+  false) from its input and fuel slots. A recording reads every face and counts a key with its largest amount on any
+  one face, since sided machines show the same slot on several faces.
+- A GameTest `ServerPlayer` made with `new ServerPlayer(server, level, profile, info)` has a null `connection`;
+  `displayClientMessage` on it throws, so server code that messages players checks `connection != null`.
+- The interface block hears a machine's contents change through `onNeighborChange` (the comparator update, all six
+  sides on NeoForge); the part already gets it through the cable's `onNeighborChange` as `neighbourChanged(from)`.
+
+## Recipe share item (2026-12-02; verified in `neoforge-21.1.268-sources.jar` and the `share_*` GameTests)
+
+- `DataComponentType.Builder.build()` without `networkSynchronized` sends the component through
+  `ByteBufCodecs.fromCodecWithRegistries(codec)`, which reads the whole component as one NBT tag under a 2 MiB
+  `NbtAccounter`. A component is also resent whole on every slot update, container open and dropped-item spawn
+  (NeoForge's `GenericPacketSplitter` splits large packets, so nobody is kicked, but everyone nearby pays). Recipe data
+  therefore keeps its recipes in Overworld saved data (`RecipeDataStore`) and the item only an id and a summary.
+- `AbstractContainerMenu.clearContainer` gives a menu-owned slot's item back through
+  `Inventory.placeItemBackInInventory`, or drops it when the player is dead or `ServerPlayer.hasDisconnected()`
+  (`disconnect()` sets that flag). `ServerPlayer.tick` closes a menu whose `stillValid` fails with `closeContainer()`,
+  which sends a packet and then calls `doCloseContainer()`; tests without a connection call `doCloseContainer()`.
+- `ServerGamePacketListenerImpl.handleContainerButtonClick` calls `clickMenuButton` only when the packet's container
+  id is the player's open menu, the player is no spectator and `stillValid` holds, then `broadcastChanges()` when it
+  returned true; a menu button needs no own payload or container check, only the access check.

@@ -1,16 +1,19 @@
 package dev.silencebound.maxtech.storage.iface;
 
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.storage.crafting.record.RecipeRecorderItem;
+import dev.silencebound.maxtech.storage.crafting.record.Recordings;
+import dev.silencebound.maxtech.storage.crafting.worker.BlockingMode;
 import dev.silencebound.maxtech.storage.devicetab.DeviceTabLayout;
 import dev.silencebound.maxtech.storage.devicetab.UpgradeSlot;
 import dev.silencebound.maxtech.storage.label.LabelMenu;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
-import dev.silencebound.maxtech.storage.crafting.worker.BlockingMode;
-import java.util.function.ToIntFunction;
 import dev.silencebound.maxtech.storage.redstone.RedstoneSync;
 import dev.silencebound.maxtech.storage.registry.ModMenus;
+import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import java.util.function.ToIntFunction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -61,6 +64,8 @@ public final class InterfaceMenu extends AbstractContainerMenu implements LabelM
     public static final int BLOCKING_NEXT = 2;
     /** The button id {@link #clickMenuButton} takes for the previous blocking mode. */
     public static final int BLOCKING_BACK = 3;
+    /** The button id {@link #clickMenuButton} takes to start or stop the player's recording here (batch D). */
+    public static final int RECORD = 4;
 
     private final @Nullable InterfaceDevice device;
     private final Container config;
@@ -68,6 +73,7 @@ public final class InterfaceMenu extends AbstractContainerMenu implements LabelM
     private final DataSlot redstone;
     private final DataSlot blocking;
     private final DataSlot machines;
+    private final DataSlot recording;
     private final UpgradeSlot.Shown cardShown = new UpgradeSlot.Shown();
 
     private InterfaceMenu(int containerId, Inventory inventory, @Nullable InterfaceDevice device, Container config,
@@ -107,6 +113,8 @@ public final class InterfaceMenu extends AbstractContainerMenu implements LabelM
         redstone = addDataSlot(RedstoneSync.slot(device));
         blocking = addDataSlot(craftSlot(device, craft -> craft.blocking().id()));
         machines = addDataSlot(craftSlot(device, InterfaceCraft::activeCount));
+        UUID viewer = inventory.player.getUUID();
+        recording = addDataSlot(craftSlot(device, craft -> Recordings.recordingOn(viewer, craft) ? 1 : 0));
     }
 
     /** The server's menu over {@code device}'s own ghost slots and stock. */
@@ -181,6 +189,11 @@ public final class InterfaceMenu extends AbstractContainerMenu implements LabelM
         return BlockingMode.byId(blocking.get());
     }
 
+    /** Whether the player records on this interface now, as synced. */
+    public boolean recording() {
+        return recording.get() != 0;
+    }
+
     /** How many machines the interface works, as synced. */
     public int machines() {
         return machines.get();
@@ -195,6 +208,12 @@ public final class InterfaceMenu extends AbstractContainerMenu implements LabelM
         InterfaceDevice current = device;
         if (current == null || !canChange(player)) {
             return false;
+        }
+        if (id == RECORD) {
+            if (player instanceof ServerPlayer serverPlayer) {
+                RecipeRecorderItem.use(serverPlayer, current);
+            }
+            return true;
         }
         if (id == BLOCKING_NEXT || id == BLOCKING_BACK) {
             BlockingMode mode = current.craft().blocking();

@@ -27,6 +27,9 @@ public final class BookContent {
     public static final String WORKER_CLEAR_HINT = key("worker.clear_hint");
     public static final String WORKER_CRAFTER = key("worker.crafter");
     public static final String PRIORITY_HINT = key("priority.hint");
+    public static final String SELECT_HINT = key("select.hint");
+    public static final String SELECT_ALL_HINT = key("select.all_hint");
+    public static final String SELECTED = key("select.count");
     public static final String TOGGLE_ON = key("toggle.on");
     public static final String TOGGLE_OFF = key("toggle.off");
     public static final String TOGGLE_DETECTED = key("toggle.detected");
@@ -63,7 +66,9 @@ public final class BookContent {
     public static final String SAVE_EDIT_HINT = key("editor.save.edit_hint");
     public static final String RECORD = key("editor.record");
     public static final String RECORD_HINT = key("editor.record.hint");
-    public static final String RECORD_LATER = key("editor.record.later");
+    public static final String RECORD_NONE = key("editor.record.none");
+    public static final String RECORD_RUNNING = key("editor.record.running");
+    public static final String RECORD_KEPT = key("editor.record.kept");
     public static final String DELETE = key("editor.delete");
     public static final String DELETE_CONFIRM = key("editor.delete.confirm");
     public static final String DELETE_HINT = key("editor.delete.hint");
@@ -116,6 +121,11 @@ public final class BookContent {
     /** Called once during mod construction. */
     public static void init() {
         EditorPayloads.init();
+        RecipeSelection.init();
+        ModContent.CONTENT.translation(SELECT_HINT, "Select to copy onto recipe data at the library core");
+        ModContent.CONTENT.translation(SELECT_ALL_HINT,
+                "Select all shown manual and recorded recipes; click again to clear them");
+        ModContent.CONTENT.translation(SELECTED, "%s selected: copy them at the library core");
         ModContent.CONTENT.translation(TITLE, "Recipe Book");
         ModContent.CONTENT.translation(RAIL_LABEL, "Recipes");
         ModContent.CONTENT.translation(SEARCH, "Search recipes");
@@ -174,7 +184,10 @@ public final class BookContent {
         ModContent.CONTENT.translation(RECORD, "Record");
         ModContent.CONTENT.translation(RECORD_HINT,
                 "Record once: run one craft by hand through an interface; its inputs and outputs fill this editor");
-        ModContent.CONTENT.translation(RECORD_LATER, "Not available yet");
+        ModContent.CONTENT.translation(RECORD_NONE,
+                "Start one with Record once on an interface, or use a Recipe Recorder on it");
+        ModContent.CONTENT.translation(RECORD_RUNNING, "Recording now: click to stop it and load what it saw");
+        ModContent.CONTENT.translation(RECORD_KEPT, "Click to load your last recording");
         ModContent.CONTENT.translation(DELETE, "Delete");
         ModContent.CONTENT.translation(DELETE_CONFIRM, "Confirm?");
         ModContent.CONTENT.translation(DELETE_HINT, "Removes this recipe from the book; click again to confirm");

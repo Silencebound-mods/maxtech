@@ -11,6 +11,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
 import dev.silencebound.maxtech.storage.crafting.book.BookContent;
 import dev.silencebound.maxtech.storage.crafting.book.BookList;
+import dev.silencebound.maxtech.storage.crafting.book.EditorPayloads;
 import dev.silencebound.maxtech.storage.crafting.client.KeyDisplay;
 import dev.silencebound.maxtech.storage.crafting.detect.DetectPayloads;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
@@ -38,7 +39,9 @@ import org.lwjgl.glfw.GLFW;
  * switch on the right adds or removes them, and switches the book's own recipes on and off. A click on a priority edits
  * it. A banner names a missing, conflicting, full or overfull library. The server filters, sorts and pages; the list
  * scrolls over all rows and asks for the pages it shows, one request at a time. Changes need craft access; with less
- * the list is view only. Client only.
+ * the list is view only. A box left of each manual or recorded recipe selects it to copy onto recipe data at the
+ * library core; the box in the column head selects every such recipe the view shows, or clears them (batch D). Client
+ * only.
  */
 public final class RecipeBookScreen extends TerminalSubScreen {
     private static final ResourceLocation TAB = MaxtechStorage.id("recipe_book");
@@ -53,6 +56,10 @@ public final class RecipeBookScreen extends TerminalSubScreen {
     private static final int PRIO_X = 228;
     private static final int ON_X = 266;
     private static final int SWITCH_WIDTH = 16;
+    /** The select box column, left of the output's icon (batch D). */
+    private static final int CHECK = 8;
+    private static final int ICON_X = 12;
+    private static final int NAME_X = ICON_X + 21;
     /** Ticks before a request with no answer is sent again. */
     private static final int RESEND_TICKS = 40;
     private static final int MESSAGE_TICKS = 60;
@@ -64,10 +71,14 @@ public final class RecipeBookScreen extends TerminalSubScreen {
     private int total = -1;
     private boolean canEdit;
     private BookList.Library library = BookList.Library.NONE;
+    private int selected;
+    private boolean allSelected;
     /** The page asked for and not answered yet, or -1; when it was asked. */
     private int asked = -1;
     private int askedAt;
     private int ticks;
+    /** Whether this screen asked for the editor info, which says whether a recording is kept for the player. */
+    private boolean askedInfo;
     /** After an edit the next page replaces every kept one, since rows may have moved. */
     private boolean dropOnNext;
     private DetectPayloads.@Nullable Page lastSeen;
@@ -192,8 +203,23 @@ public final class RecipeBookScreen extends TerminalSubScreen {
     public void tick() {
         super.tick();
         ticks++;
+        if (!askedInfo) {
+            askedInfo = true;
+            Platform.get().network().sendToServer(new EditorPayloads.AskInfo(menu.containerId));
+        }
         receive();
         request();
+        openRecording();
+    }
+
+    /** A recording kept for the player and not opened yet opens in the editor by itself (batch D decision 7). */
+    private void openRecording() {
+        EditorPayloads.Info info = EditorPayloads.info(menu.containerId);
+        if (info == null || !info.canEdit() || info.recorded().isEmpty() || minecraft == null
+                || !RecipeDrafts.recordingNew(info.recorded().get().id())) {
+            return;
+        }
+        minecraft.setScreen(RecipeEditorScreen.recorded(menu, parent(), terminalTitle(), view, info.recorded().get()));
     }
 
     // Each payload arrives as a new object; identity is the cheap per-tick check for a new one.
@@ -229,6 +255,8 @@ public final class RecipeBookScreen extends TerminalSubScreen {
         total = page.total();
         canEdit = page.canEdit();
         library = page.library();
+        selected = page.selected();
+        allSelected = page.allSelected();
         scroll = Math.clamp(scroll, 0, ScrollBar.maxOffset(total, ROWS));
         if (asked == page.page()) {
             asked = -1;
@@ -282,6 +310,19 @@ public final class RecipeBookScreen extends TerminalSubScreen {
         dropOnNext = true;
         int page = scroll / BookList.PAGE_SIZE;
         send(new DetectPayloads.Toggle(menu.containerId, entry.bookId(), !entry.enabled(), page, view), page);
+    }
+
+    private void select(DetectPayloads.Entry entry) {
+        dropOnNext = true;
+        int page = scroll / BookList.PAGE_SIZE;
+        send(new DetectPayloads.Select(menu.containerId, Optional.of(entry.bookId()), !entry.selected(), page, view),
+                page);
+    }
+
+    private void selectAll() {
+        dropOnNext = true;
+        int page = scroll / BookList.PAGE_SIZE;
+        send(new DetectPayloads.Select(menu.containerId, Optional.empty(), !allSelected, page, view), page);
     }
 
     private void startPriority(DetectPayloads.Entry entry, int x, int y) {
@@ -353,6 +394,10 @@ public final class RecipeBookScreen extends TerminalSubScreen {
         }
         int x = (int) event.x() - left - MARGIN;
         int y = (int) event.y() - top;
+        if (event.button() == 0 && canEdit && x >= -1 && x < CHECK + 2 && y >= LIST_TOP - 12 && y < LIST_TOP - 2) {
+            selectAll();
+            return true;
+        }
         if (event.button() == 0 && y >= LIST_TOP - 12 && y < LIST_TOP - 2 && x >= WORKER_X - MARGIN
                 && x < PRIO_X - MARGIN - 4 && view.worker().isPresent()) {
             setView(new BookList.View(view.query(), view.filter(), view.sort(), Optional.empty()));
@@ -363,6 +408,12 @@ public final class RecipeBookScreen extends TerminalSubScreen {
             DetectPayloads.Entry entry = index < Math.max(total, 0) ? entry(index) : null;
             if (entry != null) {
                 int rowTop = top + LIST_TOP + (index - scroll) * ROW;
+                if (x >= -1 && x < CHECK + 2) {
+                    if (canEdit && entry.selectable()) {
+                        select(entry);
+                    }
+                    return true;
+                }
                 if (x >= ON_X - MARGIN - 2 && x < ON_X - MARGIN + SWITCH_WIDTH + 2) {
                     if (switchable(entry)) {
                         toggle(entry);
@@ -393,7 +444,14 @@ public final class RecipeBookScreen extends TerminalSubScreen {
         super.extractRenderState(graphics, mouseX, mouseY, a);
         int x = left + MARGIN;
         int head = top + LIST_TOP - 11;
-        AccentFrame.text(graphics, font, Component.translatable(BookContent.COLUMN_OUTPUT), x + 22, head, 90,
+        if (canEdit) {
+            drawCheck(graphics, x, head, allSelected);
+            if (within(mouseX, mouseY, x - 1, head - 1, CHECK + 2, 10)) {
+                graphics.setTooltipForNextFrame(font, Component.translatable(BookContent.SELECT_ALL_HINT), mouseX,
+                        mouseY);
+            }
+        }
+        AccentFrame.text(graphics, font, Component.translatable(BookContent.COLUMN_OUTPUT), x + NAME_X, head, 90,
                 AccentFrame.LABEL, mouseX, mouseY);
         Optional<WorkerType> only = view.worker();
         Component workerHead = only.isPresent()
@@ -410,8 +468,8 @@ public final class RecipeBookScreen extends TerminalSubScreen {
         AccentFrame.text(graphics, font, Component.translatable(BookContent.COLUMN_ON), left + ON_X + 2, head, 24,
                 AccentFrame.LABEL, mouseX, mouseY);
         if (total == 0) {
-            AccentFrame.text(graphics, font, Component.translatable(BookContent.EMPTY), x + 22, top + LIST_TOP + 6, 200,
-                    AccentFrame.LABEL, mouseX, mouseY);
+            AccentFrame.text(graphics, font, Component.translatable(BookContent.EMPTY), x + NAME_X, top + LIST_TOP + 6,
+                    200, AccentFrame.LABEL, mouseX, mouseY);
         }
         for (int i = 0; i < ROWS; i++) {
             int index = scroll + i;
@@ -421,7 +479,7 @@ public final class RecipeBookScreen extends TerminalSubScreen {
             int y = top + LIST_TOP + i * ROW;
             DetectPayloads.Entry entry = total < 0 ? null : entry(index);
             if (entry == null) {
-                AccentFrame.text(graphics, font, Component.translatable(BookContent.LOADING), x + 22, y + 6, 200,
+                AccentFrame.text(graphics, font, Component.translatable(BookContent.LOADING), x + NAME_X, y + 6, 200,
                         AccentFrame.LABEL, mouseX, mouseY);
                 continue;
             }
@@ -438,23 +496,29 @@ public final class RecipeBookScreen extends TerminalSubScreen {
         } else if (within(mouseX, mouseY, x - 2, y - 1, LIST_WIDTH + 2, ROW)) {
             graphics.fill(x - 2, y - 1, x + LIST_WIDTH, y + ROW - 1, Accent.HOVER_FILL);
         }
-        AccentFrame.slot(graphics, x + 1, y + 1);
-        KeyDisplay.draw(graphics, entry.mainOutput().key(), x + 1, y + 1);
+        if (canEdit && entry.selectable()) {
+            drawCheck(graphics, x, y + 5, entry.selected());
+            if (within(mouseX, mouseY, x - 1, y, CHECK + 2, ROW - 2)) {
+                graphics.setTooltipForNextFrame(font, Component.translatable(BookContent.SELECT_HINT), mouseX, mouseY);
+            }
+        }
+        AccentFrame.slot(graphics, x + ICON_X, y + 1);
+        KeyDisplay.draw(graphics, entry.mainOutput().key(), x + ICON_X, y + 1);
         int main = off ? AccentFrame.LABEL : AccentFrame.TEXT;
         Component name = KeyDisplay.name(entry.mainOutput().key());
         if (entry.mainOutput().amount() > 1) {
             name = Component.literal(KeyDisplay.amount(entry.mainOutput().key(), entry.mainOutput().amount()) + " ")
                     .append(name);
         }
-        int nameWidth = WORKER_X - MARGIN - 26 - (entry.reason().isPresent() ? 8 : 0);
-        AccentFrame.text(graphics, font, name, x + 22, y + 1, nameWidth, main, mouseX, mouseY);
-        if (within(mouseX, mouseY, x, y, WORKER_X - MARGIN - 4, ROW - 2)) {
+        int nameWidth = WORKER_X - MARGIN - 4 - NAME_X - (entry.reason().isPresent() ? 8 : 0);
+        AccentFrame.text(graphics, font, name, x + NAME_X, y + 1, nameWidth, main, mouseX, mouseY);
+        if (within(mouseX, mouseY, x + CHECK + 2, y, WORKER_X - MARGIN - 6 - CHECK, ROW - 2)) {
             graphics.setTooltipForNextFrame(font, Component.translatable(BookContent.OPEN_HINT), mouseX, mouseY);
         }
-        AccentFrame.text(graphics, font, Component.translatable(BookContent.source(entry.source())), x + 22, y + 10,
+        AccentFrame.text(graphics, font, Component.translatable(BookContent.source(entry.source())), x + NAME_X, y + 10,
                 nameWidth, greyed ? Accent.DIM : AccentFrame.LABEL, mouseX, mouseY);
         if (entry.reason().isPresent()) {
-            int mark = x + 22 + nameWidth + 2;
+            int mark = x + NAME_X + nameWidth + 2;
             graphics.text(font, "!", mark, y + 5, Accent.AMBER, false);
             if (within(mouseX, mouseY, mark - 2, y, 8, ROW - 2)) {
                 graphics.setTooltipForNextFrame(font, Component.translatable(entry.reason().get().key()), mouseX,
@@ -475,6 +539,15 @@ public final class RecipeBookScreen extends TerminalSubScreen {
             }
         }
         drawSwitch(graphics, entry, left + ON_X, y + 5, mouseX, mouseY);
+    }
+
+    /** A select box: an outlined square, filled while {@code on}. */
+    private static void drawCheck(GuiGraphicsExtractor graphics, int x, int y, boolean on) {
+        graphics.fill(x, y, x + CHECK, y + CHECK, AccentFrame.OUTLINE);
+        graphics.fill(x + 1, y + 1, x + CHECK - 1, y + CHECK - 1, AccentFrame.SLOT);
+        if (on) {
+            graphics.fill(x + 2, y + 2, x + CHECK - 2, y + CHECK - 2, AccentFrame.BAR_TOP);
+        }
     }
 
     private void drawSwitch(GuiGraphicsExtractor graphics, DetectPayloads.Entry entry, int x, int y, int mouseX,
@@ -544,6 +617,9 @@ public final class RecipeBookScreen extends TerminalSubScreen {
         if (text != null) {
             graphics.fill(x - 2, y - 2, x + room, y + 9, 0x40E0A030);
             AccentFrame.text(graphics, font, text, x, y, room - 2, Accent.AMBER, mouseX, mouseY);
+        } else if (canEdit && selected > 0) {
+            AccentFrame.text(graphics, font, Component.translatable(BookContent.SELECTED, selected), x, y, room,
+                    AccentFrame.ACCENT, mouseX, mouseY);
         } else {
             AccentFrame.text(graphics, font,
                     Component.translatable(canEdit || total < 0 ? BookContent.GREYED : BookContent.VIEW_ONLY), x, y,
