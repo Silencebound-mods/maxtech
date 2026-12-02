@@ -6,11 +6,13 @@ import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlock;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -70,5 +72,15 @@ public final class InterfaceBlock extends StorageDeviceBlock {
             InterfaceMenu.open(serverPlayer, entity, pos, getName());
         }
         return InteractionResult.SUCCESS;
+    }
+
+    // PLATFORM-LEAK: NeoForge's IBlockExtension hook; a machine's container change reaches it through the comparator
+    // update, so a recording on the interface (batch D) looks again without polling.
+    @Override
+    public void onNeighborChange(BlockState state, LevelReader level, BlockPos pos, BlockPos neighbor) {
+        super.onNeighborChange(state, level, pos, neighbor);
+        if (level instanceof ServerLevel && level.getBlockEntity(pos) instanceof InterfaceBlockEntity entity) {
+            entity.craft().contentsChanged();
+        }
     }
 }

@@ -864,6 +864,37 @@ def signal_probe():
     return s
 
 
+def recipe_recorder():
+    """The recipe recorder: the probe's graphite handset with a lens window and a red record light."""
+    s = Sprite()
+    s.body(4, 1, 11, 10, "graphite")
+    s.outline("graphite")
+    s.rect(5, 3, 10, 6, "screen", lambda x, y: 1 if y == 3 else 2)
+    for x, y, v in ((7, 4, 4), (8, 4, 3), (6, 5, 3), (9, 5, 3), (7, 5, 2), (8, 5, 2)):
+        s.set(x, y, "lumen", v)
+    for x, y, v in ((7, 8, 4), (8, 8, 3), (7, 9, 3), (8, 9, 2)):
+        s.set(x, y, "red", v)
+    for y in range(10, 15):
+        s.set(7, y, "steel", 4)
+        s.set(8, y, "steel", 2)
+    s.set(7, 15, "steel", 1)
+    s.set(8, 15, "steel", 1)
+    return s
+
+
+def recipe_data():
+    """Recipe data: the pattern slate in data crystal blue with a lit list of recipe lines."""
+    s = Sprite()
+    s.body(2, 2, 13, 13, "data")
+    s.outline("data")
+    s.rect(4, 4, 11, 11, "screen", lambda x, y: 1 if y == 4 or x in (4, 11) else 2)
+    for y in (6, 8, 10):
+        s.set(5, y, "lumen", 5 if y == 6 else 4)
+        for x in range(7, 11):
+            s.set(x, y, "lumen", 4 if y == 6 else 3)
+    return s
+
+
 def book(cover, emblem):
     """A book seen from the front: a cover in ``cover``'s colours, the spine on the left, pages on the right edge."""
     s = Sprite()
@@ -1049,6 +1080,8 @@ def outputs():
                                    and y < 10 and x < 10] + [(9, 6, 5), (10, 7, 4), (9, 8, 5)])
     o["logic_remote"] = logic_remote()
     o["signal_probe"] = signal_probe()
+    o["recipe_recorder"] = recipe_recorder()
+    o["recipe_data"] = recipe_data()
     o["storage_manual"] = book("data", lambda s: [s.set(x, y, "lumen", v) for x, y, v in
                                                   ((8, 5, 4), (9, 6, 4), (8, 7, 3), (7, 6, 3), (8, 6, 5))])
     o["usage_report_book"] = book("leather", lambda s: [s.set(x, y, "lumen", v) for x, y, v in

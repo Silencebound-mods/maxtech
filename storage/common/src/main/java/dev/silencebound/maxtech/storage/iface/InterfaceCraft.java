@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.api.crafting.Worker;
 import dev.silencebound.maxtech.storage.crafting.detect.WorkerRecipeIndex;
 import dev.silencebound.maxtech.storage.crafting.detect.WorkerRecipeTypes;
+import dev.silencebound.maxtech.storage.crafting.record.Recordings;
 import dev.silencebound.maxtech.storage.crafting.worker.BlockingMode;
 import dev.silencebound.maxtech.storage.crafting.worker.MachineWorker;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
@@ -85,8 +86,22 @@ public final class InterfaceCraft {
         }
     }
 
+    /** The interface this is the craft role of. */
+    public NetworkDevice device() {
+        return device;
+    }
+
+    /**
+     * A neighbour's contents changed (its comparator update): a recording on this interface looks at its machine again.
+     * Nothing else; called for every container change around the block.
+     */
+    public void contentsChanged() {
+        Recordings.wake(this);
+    }
+
     /** A neighbour changed: the sides look again, and the network learns of a machine that came or went. */
     public void neighbourChanged() {
+        Recordings.wake(this);
         boolean changed = false;
         for (MachineWorker side : sides) {
             changed |= side.look();
@@ -176,6 +191,7 @@ public final class InterfaceCraft {
     /** The interface is gone: its workers let go of what they wait for. */
     public void removed() {
         gate.removed();
+        Recordings.interfaceGone(this);
         for (MachineWorker side : sides) {
             side.stopped();
         }

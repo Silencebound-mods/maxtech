@@ -2295,6 +2295,8 @@ public final class StorageServerConfig {
     public static final IntSupplier RECIPE_MEMORY_TIER_2;
     public static final IntSupplier RECIPE_MEMORY_TIER_3;
     public static final IntSupplier RECIPE_MEMORY_TIER_4;
+    /** Seconds a record-once recording runs at most before it ends ({@code crafting.recordTimeoutSeconds}, batch D). */
+    public static final IntSupplier RECORD_TIMEOUT_SECONDS;
 
     static {
         ConfigBuilder builder = BUILDER;
@@ -2311,6 +2313,11 @@ public final class StorageServerConfig {
         RECIPE_MEMORY_TIER_4 = builder.comment("Recipes a recipe memory IV adds to its library's Recipe Book.")
                 .defineInRange("tier4Recipes", CONFIG.intDefault("crafting.recipeLibrary.tier4Recipes"), 1, 1_000_000);
         builder.pop();
+        RECORD_TIMEOUT_SECONDS = builder
+                .comment(
+                        "Seconds a record-once recording on an interface runs at most. It ends sooner once the machine",
+                        "has given outputs and stays still; at the limit it ends with what it saw.")
+                .defineInRange("recordTimeoutSeconds", CONFIG.intDefault("crafting.recordTimeoutSeconds"), 10, 3600);
         builder.pop();
     }
 }

@@ -11,6 +11,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
 import dev.silencebound.maxtech.storage.crafting.book.BookContent;
 import dev.silencebound.maxtech.storage.crafting.book.BookList;
+import dev.silencebound.maxtech.storage.crafting.book.EditorPayloads;
 import dev.silencebound.maxtech.storage.crafting.client.KeyDisplay;
 import dev.silencebound.maxtech.storage.crafting.detect.DetectPayloads;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
@@ -68,6 +69,8 @@ public final class RecipeBookScreen extends TerminalSubScreen {
     private int asked = -1;
     private int askedAt;
     private int ticks;
+    /** Whether this screen asked for the editor info, which says whether a recording is kept for the player. */
+    private boolean askedInfo;
     /** After an edit the next page replaces every kept one, since rows may have moved. */
     private boolean dropOnNext;
     private DetectPayloads.@Nullable Page lastSeen;
@@ -192,8 +195,23 @@ public final class RecipeBookScreen extends TerminalSubScreen {
     public void tick() {
         super.tick();
         ticks++;
+        if (!askedInfo) {
+            askedInfo = true;
+            Platform.get().network().sendToServer(new EditorPayloads.AskInfo(menu.containerId));
+        }
         receive();
         request();
+        openRecording();
+    }
+
+    /** A recording kept for the player and not opened yet opens in the editor by itself (batch D decision 7). */
+    private void openRecording() {
+        EditorPayloads.Info info = EditorPayloads.info(menu.containerId);
+        if (info == null || !info.canEdit() || info.recorded().isEmpty() || minecraft == null
+                || !RecipeDrafts.recordingNew(info.recorded().get().id())) {
+            return;
+        }
+        minecraft.setScreen(RecipeEditorScreen.recorded(menu, parent(), terminalTitle(), view, info.recorded().get()));
     }
 
     // Each payload arrives as a new object; identity is the cheap per-tick check for a new one.

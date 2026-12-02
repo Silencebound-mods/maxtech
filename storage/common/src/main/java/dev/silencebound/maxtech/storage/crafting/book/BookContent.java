@@ -63,7 +63,9 @@ public final class BookContent {
     public static final String SAVE_EDIT_HINT = key("editor.save.edit_hint");
     public static final String RECORD = key("editor.record");
     public static final String RECORD_HINT = key("editor.record.hint");
-    public static final String RECORD_LATER = key("editor.record.later");
+    public static final String RECORD_NONE = key("editor.record.none");
+    public static final String RECORD_RUNNING = key("editor.record.running");
+    public static final String RECORD_KEPT = key("editor.record.kept");
     public static final String DELETE = key("editor.delete");
     public static final String DELETE_CONFIRM = key("editor.delete.confirm");
     public static final String DELETE_HINT = key("editor.delete.hint");
@@ -174,7 +176,10 @@ public final class BookContent {
         ModContent.CONTENT.translation(RECORD, "Record");
         ModContent.CONTENT.translation(RECORD_HINT,
                 "Record once: run one craft by hand through an interface; its inputs and outputs fill this editor");
-        ModContent.CONTENT.translation(RECORD_LATER, "Not available yet");
+        ModContent.CONTENT.translation(RECORD_NONE,
+                "Start one with Record once on an interface, or use a Recipe Recorder on it");
+        ModContent.CONTENT.translation(RECORD_RUNNING, "Recording now: click to stop it and load what it saw");
+        ModContent.CONTENT.translation(RECORD_KEPT, "Click to load your last recording");
         ModContent.CONTENT.translation(DELETE, "Delete");
         ModContent.CONTENT.translation(DELETE_CONFIRM, "Confirm?");
         ModContent.CONTENT.translation(DELETE_HINT, "Removes this recipe from the book; click again to confirm");

@@ -7,6 +7,7 @@ import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalScreen;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -20,6 +21,8 @@ import org.jspecify.annotations.Nullable;
  */
 public final class RecipeDrafts {
     private static @Nullable Held held;
+    /** The kept recording last opened, so the tab opens a new one by itself only once. */
+    private static @Nullable UUID shownRecording;
 
     private record Held(int containerId, RecipeDraft draft) {
     }
@@ -40,6 +43,16 @@ public final class RecipeDrafts {
 
     static void set(int containerId, RecipeDraft draft) {
         held = new Held(containerId, draft);
+    }
+
+    /** The kept recording {@code id} was opened in the editor. */
+    static void recordingShown(UUID id) {
+        shownRecording = id;
+    }
+
+    /** Whether the kept recording {@code id} was not opened yet. */
+    static boolean recordingNew(UUID id) {
+        return !id.equals(shownRecording);
     }
 
     /** Drops the draft; the editor was closed. */

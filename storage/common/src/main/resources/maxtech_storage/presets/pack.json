@@ -284,5 +284,6 @@
   "crafting.recipeLibrary.tier1Recipes": 32,
   "crafting.recipeLibrary.tier2Recipes": 128,
   "crafting.recipeLibrary.tier3Recipes": 512,
-  "crafting.recipeLibrary.tier4Recipes": 2048
+  "crafting.recipeLibrary.tier4Recipes": 2048,
+  "crafting.recordTimeoutSeconds": 300
 }

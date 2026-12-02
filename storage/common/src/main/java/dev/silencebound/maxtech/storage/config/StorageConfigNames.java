@@ -439,6 +439,7 @@ public final class StorageConfigNames {
         names.put("crafting.recipeLibrary.tier2Recipes", "Recipe memory II (recipes)");
         names.put("crafting.recipeLibrary.tier3Recipes", "Recipe memory III (recipes)");
         names.put("crafting.recipeLibrary.tier4Recipes", "Recipe memory IV (recipes)");
+        names.put("crafting.recordTimeoutSeconds", "Record once limit (seconds)");
 
         names.put("bridges", "AE2 and RS bridges");
         names.put("bridges.refreshTicks", "Refresh gap (ticks)");

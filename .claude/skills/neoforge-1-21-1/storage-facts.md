@@ -2003,3 +2003,14 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 - 1.21.1's client has the server's recipes (`ClientLevel.getRecipeManager()`), so the editor finds a table recipe's
   output on the client; `TableRecipes` takes a `Level` for that, and the server checks the saved recipe again
   (`RecipeChecks`).
+
+## Record once (2026-12-02; verified in `neoforge-21.1.268-sources.jar` and the `record_*`/`recorder_use` GameTests)
+
+- NeoForge's `SidedInvWrapper.isItemValid(slot, stack)` returns `inv.canPlaceItem(sideSlot, stack)` (false for a slot
+  the face does not show), so the transfer shim's `isValid` tells a furnace's result slot (`canPlaceItem(2, ...)` is
+  false) from its input and fuel slots. A recording reads every face and counts a key with its largest amount on any
+  one face, since sided machines show the same slot on several faces.
+- A GameTest `ServerPlayer` made with `new ServerPlayer(server, level, profile, info)` has a null `connection`;
+  `displayClientMessage` on it throws, so server code that messages players checks `connection != null`.
+- The interface block hears a machine's contents change through `onNeighborChange` (the comparator update, all six
+  sides on NeoForge); the part already gets it through the cable's `onNeighborChange` as `neighbourChanged(from)`.

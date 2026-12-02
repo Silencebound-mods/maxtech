@@ -204,6 +204,14 @@ public record RecipeDraft(Optional<UUID> id, Recipe.Source source, boolean detec
                 overrides);
     }
 
+    /** A new draft from the player's kept recording (batch D): saved as a new, recorded recipe. */
+    public static RecipeDraft recorded(Recipe recipe, @Nullable Level level) {
+        RecipeDraft draft = of(recipe, false, level);
+        return new RecipeDraft(Optional.empty(), Recipe.Source.RECORDED, false, draft.mode, draft.inputs, draft.outputs,
+                draft.recipeType, draft.recipe, draft.worker, draft.priority, draft.enabled, draft.substitutes,
+                draft.overrides);
+    }
+
     /** Where each input of {@code recipe} goes: grid places for a crafting recipe, else in order. */
     private static int[] places(Recipe recipe, @Nullable Level level) {
         int count = recipe.inputs().size();
