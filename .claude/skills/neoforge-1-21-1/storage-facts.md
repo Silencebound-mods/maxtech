@@ -1926,3 +1926,20 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 - `StorageDeviceBlockEntity.setRemoved()` (what a chunk unload calls) takes the device out of its network in the same call, so a `WorkerHost`'s workers leave `NetworkRecipes` at once; `CableParts.remove(face)` does the same for a part.
 - `DispatchSplit.split(FASTEST, ...)` with ticks `720720 / parallel` levels loads by crafts in flight per parallel craft; leftover crafts of a tie go to the earlier target, so the order given (idle first) breaks ties.
 - Error Prone flags `boolean x = a() | b;` (`ShortCircuitBoolean`) even when `a()` must run for its side effect; call it on its own line.
+## Ars Nouveau Source (2026-12-02; verified against Ars Nouveau 5.14.0.1468 for 1.21.1, its sources jar and the `kind_conformance_ars_source_jar` and `ars_*` GameTests)
+
+- Maven: `com.hollingsworth.ars_nouveau:ars_nouveau-1.21.1:5.14.0.1468` on `maven.blamejared.com`; its POM names deps
+  that resolve nowhere we look (GeckoLib's own group, TerraBlender), so take it with `isTransitive = false`. At runtime it
+  requires Curios and GeckoLib (`maven.modrinth:geckolib:k7D9pAsm` = 4.9.6) and jar-in-jars Nuggets, Infiniverse and
+  LambDynamicLights' api. Licence in its mods.toml: GPL.
+- The Source capability is `CapabilityRegistry.SOURCE_CAPABILITY`, `BlockCapability.createSided("ars_nouveau:source",
+  ISourceCap.class)`, registered for the Source jar and creative jar, the four sourcelinks, the relays (collector,
+  deposit, warp, arcane) and the imbuement chamber; every provider ignores the side. `ISourceCap` amounts are `int`,
+  `receiveSource`/`extractSource(amount, simulate)` simulate exactly (`SourceStorage`).
+- Source jar: 10,000 Source, 10,000 in and out per call. Imbuement chamber: capacity 10,000,000, takes any amount and
+  gives none (`maxExtract` 0, `canProvideSource` false). Creative jar: takes and gives anything, always reports
+  1,000,000.
+- Ars sends payloads to every player on login, dimension change and datapack sync without asking whether the client
+  listens (`ars_nouveau:sync_player_cap`, `init_docs`...); NeoForge throws on a GameTest mock connection, and a later
+  tick crashes the server. `GameTestHelpers.allowModPayloads` lists Ars' clientbound payload ids for that.
+- Its Source liquid sprite is `ars_nouveau:block/mana16` (on the block atlas, like every `textures/block` sprite).

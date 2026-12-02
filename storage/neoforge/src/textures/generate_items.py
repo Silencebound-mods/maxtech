@@ -213,8 +213,8 @@ def processor(family, tier):
 
 
 def controller_chip(kind):
-    """The item, fluid and chemical controller chips: the square chip on a graphite body with a symbol in its die
-    (a box, a drop, a flask)."""
+    """The item, fluid, chemical and Source controller chips: the square chip on a graphite body with a symbol in its
+    die (a box, a drop, a flask, a gem)."""
     s = chip("screen", "lumen", "graphite")
     s.rect(6, 6, 9, 9, "screen", 2)
     if kind == "item":
@@ -222,6 +222,10 @@ def controller_chip(kind):
         s.rect(6, 6, 9, 6, "lumen", 5)
         s.rect(6, 7, 6, 9, "lumen", 4)
         s.rect(9, 7, 9, 9, "lumen", 2)
+    elif kind == "source":
+        for x, y, v in ((7, 6, 5), (8, 6, 4), (6, 7, 4), (7, 7, 4), (8, 7, 3), (9, 7, 3), (6, 8, 3), (7, 8, 3),
+                        (8, 8, 2), (9, 8, 2), (7, 9, 2), (8, 9, 2)):
+            s.set(x, y, "void", v)
     elif kind == "chemical":
         for x, y, v in ((7, 6, 4), (8, 6, 4), (7, 7, 3), (8, 7, 3), (6, 8, 4), (7, 8, 5), (8, 8, 4), (9, 8, 3),
                         (6, 9, 3), (7, 9, 3), (8, 9, 2), (9, 9, 2)):
@@ -1001,6 +1005,7 @@ def outputs():
     o["item_controller_chip"] = controller_chip("item")
     o["fluid_controller_chip"] = controller_chip("fluid")
     o["chemical_controller_chip"] = controller_chip("chemical")
+    o["source_controller_chip"] = controller_chip("source")
     o["partition_addon"] = card("tantalum", "partition", "lumen")
     o["read_only_addon"] = card("tantalum", "read_only", "lumen")
     o["void_overflow_addon"] = card("tantalum", "void", "void")
@@ -1095,7 +1100,7 @@ SYMMETRIC = (
     + [f"memory_module_{n}" for n in range(1, 7)]
     + [f"recipe_memory_{n}" for n in range(1, 5)]
     + ["precision_module", "speed_module", "efficiency_module", "void_module", "item_controller_chip",
-       "fluid_controller_chip", "chemical_controller_chip", "partition_addon", "read_only_addon", "void_overflow_addon", "crafting_card",
+       "fluid_controller_chip", "chemical_controller_chip", "source_controller_chip", "partition_addon", "read_only_addon", "void_overflow_addon", "crafting_card",
        "batch_amplifier_card", "surge_regulator_card", "copper_wire", "insulated_copper_wire", "superconductor_wire",
        "glass_fibre", "tantalum_capacitor", "circuit_board", "casing_plate", "oscillator", "silicon_wafer",
        "data_crystal_wafer", "blank_pattern", "void_lattice", "research_skip_token", "network_goggles", "restock_belt",

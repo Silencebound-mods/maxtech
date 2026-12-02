@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.neoforge.compat.ae2.Ae2Compat;
 import dev.silencebound.maxtech.storage.neoforge.compat.ae2.Ae2Lang;
+import dev.silencebound.maxtech.storage.neoforge.compat.arsnouveau.SourceCellContent;
 import dev.silencebound.maxtech.storage.neoforge.compat.computercraft.CcStorage;
 import dev.silencebound.maxtech.storage.neoforge.compat.computercraft.ComputerCraftCompat;
 import dev.silencebound.maxtech.storage.neoforge.compat.create.CreateCompat;
@@ -22,6 +23,7 @@ public final class MaxtechStorageNeoForge {
         MaxtechStorage.init();
         StockLinkContent.init();
         ChemicalCellContent.init();
+        SourceCellContent.init();
         WorldDeviceEvents.install();
         if (ModList.get().isLoaded(CuriosSlots.MOD_ID)) {
             CuriosCarriedSource.install();

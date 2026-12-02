@@ -40,6 +40,17 @@ public final class GameTestHelpers {
      */
     private static final String[] CURIOS_PAYLOADS = {"break", "grabbed_item", "quick_move", "server_page", "set_icons",
             "sync_active", "sync_curios", "sync_data", "sync_modifiers", "sync_render", "sync_stack"};
+    /**
+     * Ars Nouveau's clientbound payloads (5.14, {@code arsnouveau.common.network.Networking}), which it sends on login,
+     * dimension change and datapack sync when it is loaded (-PwithArs).
+     */
+    private static final String[] ARS_PAYLOADS = {"add_fading_light", "anim_entity", "change_biome",
+            "client_delay_effect", "effect", "export_docs", "get_persistent_data", "glow_sync", "highlight_area",
+            "init_docs", "joined_server", "no_spam_chat_message", "not_enough_mana", "one_shot_animation",
+            "open_glyph_craft", "open_spell_book", "potion_sync", "prestidigitation", "rewind_effect",
+            "server_to_client_storage", "set_camera_view", "sync_lit_entities", "sync_player_cap", "sync_tag",
+            "terminal_settings", "tick_emitter", "timed_event", "toggle_debug", "toggle_light", "update_book_gui",
+            "update_flight", "update_mana", "update_planarium", "update_storage_packet", "warp_position"};
 
     private GameTestHelpers() {
     }
@@ -93,7 +104,7 @@ public final class GameTestHelpers {
 
     /**
      * Lets the mock {@code connection} receive the payloads mods send to players without asking
-     * ({@link #LOGIN_PAYLOADS}, Mekanism's, Curios'), as a real client with those mods would.
+     * ({@link #LOGIN_PAYLOADS}, Mekanism's, Curios', Ars Nouveau's), as a real client with those mods would.
      */
     public static void allowModPayloads(Connection connection) {
         for (ResourceLocation id : LOGIN_PAYLOADS) {
@@ -106,6 +117,10 @@ public final class GameTestHelpers {
         for (String path : CURIOS_PAYLOADS) {
             ChannelAttributes.getOrCreateAdHocChannels(connection)
                     .add(ResourceLocation.fromNamespaceAndPath("curios", path));
+        }
+        for (String path : ARS_PAYLOADS) {
+            ChannelAttributes.getOrCreateAdHocChannels(connection)
+                    .add(ResourceLocation.fromNamespaceAndPath("ars_nouveau", path));
         }
     }
 }

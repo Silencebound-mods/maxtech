@@ -46,7 +46,8 @@ import org.jspecify.annotations.Nullable;
  * {@link ResourceBridgeConformance} for every bridge Lib has: items (a vanilla chest, which cannot roll back on
  * 1.21.1), fluids (a NeoForge tank, which can), two test kinds over a simulate-flag store with {@code int} amounts
  * through {@link SimulatingResourceBridge} (one simulating, one execute-only), and with Mekanism loaded its chemicals
- * (a basic chemical tank; {@code -PwithMekanism=true}).
+ * (a basic chemical tank; {@code -PwithMekanism=true}) and with Ars Nouveau its Source (a Source jar;
+ * {@code -PwithArs=true}).
  */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID)
 public final class ResourceConformanceGameTests {
@@ -73,6 +74,9 @@ public final class ResourceConformanceGameTests {
         if (ModList.get().isLoaded("mekanism")) {
             test("kind_conformance_mekanism_chemicals", helper -> MekanismConformance.chemicals(helper, AT));
             test("kind_conformance_mekanism_wrong_chemical", MekanismWrongChemical::test);
+        }
+        if (ModList.get().isLoaded("ars_nouveau")) {
+            test("kind_conformance_ars_source_jar", helper -> ArsConformance.jar(helper, AT));
         }
     }
 
