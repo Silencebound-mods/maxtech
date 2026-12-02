@@ -18,6 +18,16 @@ import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuCoreBlockEntity;
+import dev.silencebound.maxtech.storage.crafting.cpu.CpuMenu;
+import dev.silencebound.maxtech.storage.crafting.cpu.CpuStatus;
+import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.crafting.worker.WorkerCounts;
+import dev.silencebound.maxtech.storage.display.ScreenRows;
+import dev.silencebound.maxtech.storage.display.crafting.CpuRows;
+import dev.silencebound.maxtech.storage.display.crafting.CraftingTexts;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
@@ -76,7 +86,7 @@ public final class WorkerGameTests {
     private static final String[] NAMES = {"worker_furnace_end_to_end", "worker_block_sides", "worker_group_label",
             "worker_group_dispatch", "worker_until_empty", "worker_full_sets", "worker_until_result",
             "worker_status_pushed", "worker_leaves_with_interface", "worker_part_faces_one", "worker_research_gate",
-            "worker_stuck_delay", "worker_result_count", "worker_machine_breaks"};
+            "worker_stuck_delay", "worker_result_count", "worker_machine_breaks", "worker_counts_shown"};
     private static final StoredKey<ItemKey> RAW = item(Items.RAW_IRON);
     private static final StoredKey<ItemKey> INGOT = item(Items.IRON_INGOT);
     private static final StoredKey<ItemKey> COAL = item(Items.COAL);
@@ -104,6 +114,7 @@ public final class WorkerGameTests {
         register(NAMES[11], WorkerGameTests::stuckDelay);
         register(NAMES[12], WorkerGameTests::resultCount);
         register(NAMES[13], WorkerGameTests::machineBreaks);
+        register(NAMES[14], WorkerGameTests::countsShown);
     }
 
     private WorkerGameTests() {
@@ -236,6 +247,92 @@ public final class WorkerGameTests {
                     "nothing left in the furnace");
             helper.assertValueEqual(side(iface, Direction.EAST).status(), Worker.Status.IDLE, "idle again");
         }).thenSucceed();
+    }
+
+    /**
+     * Worker status in the CPU view and displays (recipe book PR 13): while the furnace smelts the job's ore, the CPU
+     * view's status names the step's group as 1 of 1 busy; a worker's status change sends a new status at once, without
+     * waiting for the progress interval, and nothing is sent while nothing changed. The CPUs display lists the step
+     * with the group's load, and a group that only has stuck workers turns the row amber with the reason.
+     */
+    private static void countsShown(GameTestHelper helper) {
+        BlockPos controller = NetworkGameTests.controller(helper, 1);
+        NetworkGameTests.power(helper, controller, 1_000_000);
+        NetworkGameTests.device(helper, NetworkGameTests.at(2));
+        BookCrafting.library(helper, CORE);
+        helper.setBlock(IFACE, InterfaceContent.INTERFACE.get());
+        helper.setBlock(FURNACE, Blocks.FURNACE);
+        BlockPos cpu = NetworkGameTests.at(2).above();
+        helper.setBlock(cpu, CpuContent.CORE_1.get());
+        InterfaceBlockEntity iface = GameTestHelpers.getBlockEntity(helper, IFACE, InterfaceBlockEntity.class);
+        Recipe smelt = recipe(FURNACES, INGOT, List.of(in(RAW, 1), in(COAL, 1)));
+        ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "worker_counts");
+        player.setPos(helper.absoluteVec(cpu.getCenter()));
+        helper.startSequence().thenWaitUntil(() -> {
+            workers(helper, iface, 1);
+            BookCrafting.book(helper, CORE, List.of(smelt));
+        }).thenExecute(() -> {
+            NetworkState network = network(iface);
+            NetworkGameTests.insert(network, RAW, 1);
+            NetworkGameTests.insert(network, COAL, 1);
+            CraftingPlanner.Result plan = CraftingPlanner.planNow(network, INGOT, 1);
+            helper.assertTrue(plan.plan().complete(), "planned");
+            JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
+                    JobQueue.Request.player(UUID.randomUUID()));
+        }).thenWaitUntil(() -> helper.assertValueEqual(side(iface, Direction.EAST).status(), Worker.Status.BUSY,
+                "the furnace smelts")).thenExecute(() -> {
+                    MachineWorker worker = side(iface, Direction.EAST);
+                    NetworkState network = network(iface);
+                    CpuCoreBlockEntity core = GameTestHelpers.getBlockEntity(helper, cpu, CpuCoreBlockEntity.class);
+                    List<CustomPacketPayload> sent = new ArrayList<>();
+                    CpuMenu menu = CpuMenu.server(7, player, core, sent::add);
+                    helper.assertTrue(menu.clickMenuButton(player, CpuMenu.WATCH), "watch");
+                    menu.broadcastChanges();
+                    CpuStatus status = last(sent);
+                    helper.assertValueEqual(status.workers().size(), 1, "one book step");
+                    CpuStatus.Workers group = status.workers().getFirst();
+                    helper.assertValueEqual(group.busy(), 1, "one busy");
+                    helper.assertValueEqual(group.total(), 1, "of one");
+                    sent.clear();
+                    menu.broadcastChanges();
+                    helper.assertTrue(statuses(sent).isEmpty(), "nothing changed, nothing sent");
+                    network.recipes().statusChanged(worker, Worker.Status.BUSY, Worker.Status.IDLE);
+                    menu.broadcastChanges();
+                    helper.assertValueEqual(statuses(sent).size(), 1, "a status change is sent at once");
+                    menu.removed(player);
+                    WorkerCounts counts = WorkerCounts.of(network, FURNACES);
+                    ScreenRows busy = CpuRows
+                            .list(List.of(new CpuRows.Step(Component.literal("ingot"), null, 1, 1, 1, 0, counts)));
+                    helper.assertValueEqual(
+                            ((TranslatableContents) busy.rows().getFirst().note().getContents()).getKey(),
+                            CraftingTexts.CPU_STEP_WORKERS, "the display names the group's load");
+                    WorkerCounts held = new WorkerCounts(0, 1,
+                            List.of(new WorkerCounts.Stuck(worker.pos(), StuckReason.MACHINE_FULL)));
+                    ScreenRows stuck = CpuRows
+                            .list(List.of(new CpuRows.Step(Component.literal("ingot"), null, 1, 1, 0, 0, held)));
+                    helper.assertValueEqual(stuck.rows().getFirst().tone(), ScreenRows.WARN, "amber while held");
+                    helper.assertValueEqual(
+                            ((TranslatableContents) stuck.rows().getFirst().note().getContents()).getKey(),
+                            CraftingTexts.CPU_STEP_STUCK, "with the reason");
+                }).thenSucceed();
+    }
+
+    private static List<CpuStatus> statuses(List<CustomPacketPayload> sent) {
+        List<CpuStatus> out = new ArrayList<>();
+        for (CustomPacketPayload payload : sent) {
+            if (payload instanceof CpuStatus status) {
+                out.add(status);
+            }
+        }
+        return out;
+    }
+
+    private static CpuStatus last(List<CustomPacketPayload> sent) {
+        List<CpuStatus> all = statuses(sent);
+        if (all.isEmpty()) {
+            throw new GameTestAssertException("no status sent");
+        }
+        return all.getLast();
     }
 
     /**

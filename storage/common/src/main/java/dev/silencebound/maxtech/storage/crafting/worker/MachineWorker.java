@@ -48,7 +48,7 @@ import org.jspecify.annotations.Nullable;
  * up to {@link MachineRun#MAX_LEFTOVER_TICKS}: no event says that a machine used up its inputs. The wait ends with the
  * next accepted batch. Never ticks; server thread.
  */
-public final class MachineWorker implements Worker {
+public final class MachineWorker implements WorkerPlace {
     private final NetworkDevice device;
     private final DeviceLink link;
     private final Direction side;
@@ -213,7 +213,14 @@ public final class MachineWorker implements Worker {
         return run.inFlight() > 0 || resultKey != null ? Status.BUSY : Status.IDLE;
     }
 
+    /** The machine worked. */
+    @Override
+    public BlockPos pos() {
+        return run.target();
+    }
+
     /** Why the worker cannot go on, or null: output blocked, a machine without power, a short or refused batch. */
+    @Override
     public @Nullable StuckReason stuck() {
         StuckReason output = run.outputStuck();
         if (output != null) {

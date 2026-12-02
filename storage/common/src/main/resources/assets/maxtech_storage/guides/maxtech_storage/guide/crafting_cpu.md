@@ -54,7 +54,8 @@ what later steps need; finished outputs go to storage as each batch arrives. Act
 something is missing the job turns partial and resumes when the items arrive.
 
 Right-click the core, or any part of a formed CPU, to watch its job: a tree or list of steps with done/total, what each waits for, the time so far and
-a rough time left. Anyone with access to the network can open it; cancelling follows the crafting terminal's rule.
+a rough time left. A Recipe Book step names how its workers are doing ("2 of 5 busy"); hover it for the stuck ones,
+where they are and why. Anyone with access to the network can open it; cancelling follows the crafting terminal's rule.
 
 A cancelled job's leftovers go back to storage. Items storage has no room for drop; fluids stay in the CPU, which stays
 busy until storage has room. Breaking the core then puts them in the controller's recovery bin.

@@ -12,6 +12,7 @@ import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
 import dev.silencebound.maxtech.storage.crafting.recipe.RecipePatterns;
 import dev.silencebound.maxtech.storage.crafting.worker.BoundedWorker;
 import dev.silencebound.maxtech.storage.crafting.worker.MachineRun;
+import dev.silencebound.maxtech.storage.crafting.worker.WorkerPlace;
 import dev.silencebound.maxtech.storage.network.DeviceLink;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -44,11 +45,12 @@ import org.jspecify.annotations.Nullable;
  * change, never polled. A recipe that no longer gives its output (a datapack changed it) leaves it stuck until a check
  * after {@link MachineRun#MAX_LEFTOVER_TICKS}. Never ticks; server thread.
  */
-public final class CrafterWorker implements BoundedWorker {
+public final class CrafterWorker implements BoundedWorker, WorkerPlace {
     private final DeviceLink link;
     private final CrafterCore core;
     private final MachineRun run;
     private final WorldGate gate;
+    private final Supplier<BlockPos> pos;
     private @Nullable ServerLevel level;
     /** The status last pushed to the network. */
     private Status shown = Status.IDLE;
@@ -69,6 +71,7 @@ public final class CrafterWorker implements BoundedWorker {
             Runnable saved) {
         this.link = device.deviceLink();
         this.core = core;
+        this.pos = pos;
         this.run = new MachineRun(device, pos, facing, new RunHost(saved));
         this.gate = new WorldGate(ResearchGates.INTERFACE, device, link::workersChanged);
     }
@@ -120,7 +123,14 @@ public final class CrafterWorker implements BoundedWorker {
         return run.inFlight() > 0 || !core.isEmpty() ? Status.BUSY : Status.IDLE;
     }
 
+    /** The Crafter's position. */
+    @Override
+    public BlockPos pos() {
+        return pos.get();
+    }
+
     /** Why it cannot go on, or null: storage takes none of its results, or a recipe no longer gives its output. */
+    @Override
     public @Nullable StuckReason stuck() {
         StuckReason output = run.outputStuck();
         return output != null ? output : run.dispatchStuck();

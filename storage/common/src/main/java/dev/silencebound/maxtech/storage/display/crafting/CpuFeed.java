@@ -1,15 +1,19 @@
 package dev.silencebound.maxtech.storage.display.crafting;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuCoreBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingRuns;
+import dev.silencebound.maxtech.storage.crafting.job.JobDriver;
 import dev.silencebound.maxtech.storage.crafting.job.JobEstimate;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.JobRun;
 import dev.silencebound.maxtech.storage.crafting.job.JobToastPayload;
+import dev.silencebound.maxtech.storage.crafting.recipe.NetworkRecipes;
 import dev.silencebound.maxtech.storage.crafting.request.CraftingSession;
+import dev.silencebound.maxtech.storage.crafting.worker.WorkerCounts;
 import dev.silencebound.maxtech.storage.display.RowFeed;
 import dev.silencebound.maxtech.storage.display.ScreenRows;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -24,14 +28,16 @@ import org.jspecify.annotations.Nullable;
 /**
  * The crafting CPUs screen's feed: every CPU on the network or one linked to it (as the job queue assigns jobs), read
  * from the queue's list of loaded cores, so no block entity is looked up. {@code list} picks the mode: false is one row
- * per CPU, true the steps running now. Job changes arrive through {@link CraftingWatch}; progress between them has no
- * event, so while someone sees the screen the rows are read again every {@link CraftingFeed#REFRESH_TICKS} ticks.
- * Server thread.
+ * per CPU, true the steps running now. Job changes arrive through {@link CraftingWatch}, and in list mode the status
+ * changes of the network's workers (recipe book PR 13: each Recipe Book step names its group's load, "2 of 5 busy", and
+ * the stuck reason while the group holds it up); progress between them has no event, so while someone sees the screen
+ * the rows are read again every {@link CraftingFeed#REFRESH_TICKS} ticks. Server thread.
  */
 public final class CpuFeed implements RowFeed {
     private final RowFeed.Screen screen;
     private final boolean list;
     private final Runnable changed = this::changed;
+    private final NetworkRecipes.StatusListener statusChanged = (worker, from, to) -> changed();
     private @Nullable NetworkState bound;
 
     public CpuFeed(RowFeed.Screen screen, boolean list) {
@@ -45,6 +51,9 @@ public final class CpuFeed implements RowFeed {
         bound = network;
         if (network != null) {
             CraftingWatch.listen(network.level(), changed);
+            if (list) {
+                network.recipes().listen(statusChanged);
+            }
             screen.rowsChanged();
         }
     }
@@ -54,6 +63,7 @@ public final class CpuFeed implements RowFeed {
         NetworkState network = bound;
         if (network != null) {
             CraftingWatch.unlisten(network.level(), changed);
+            network.recipes().unlisten(statusChanged);
         }
         bound = null;
     }
@@ -78,7 +88,7 @@ public final class CpuFeed implements RowFeed {
             for (int c = 0; c < cores.size(); c++) {
                 CraftingJob job = job(cores.get(c), jobs);
                 if (job != null) {
-                    addSteps(steps, c, job, runs.get(job.id()));
+                    addSteps(level, steps, c, job, runs.get(job.id()));
                 }
             }
             return CpuRows.list(steps);
@@ -111,7 +121,8 @@ public final class CpuFeed implements RowFeed {
         return core.job() == null ? null : jobs.get(core.job());
     }
 
-    private static void addSteps(List<CpuRows.Step> out, int cpu, CraftingJob job, @Nullable JobRun run) {
+    private static void addSteps(ServerLevel level, List<CpuRows.Step> out, int cpu, CraftingJob job,
+            @Nullable JobRun run) {
         if (run == null) {
             return;
         }
@@ -121,8 +132,11 @@ public final class CpuFeed implements RowFeed {
                 continue;
             }
             Item icon = step.key().key() instanceof ItemKey item ? item.item() : null;
+            Recipe recipe = step.pattern() >= 0 ? job.recipeOf(step.pattern()) : null;
+            NetworkState network = JobDriver.network(level, run.origin());
+            WorkerCounts workers = recipe == null || network == null ? null : WorkerCounts.of(network, recipe.worker());
             out.add(new CpuRows.Step(JobToastPayload.name(step.key()), icon, step.crafts(),
-                    CraftingSession.left(job, run, i), run.inflight(i), cpu * 4096 + i));
+                    CraftingSession.left(job, run, i), run.inflight(i), cpu * 4096 + i, workers));
         }
     }
 

@@ -189,10 +189,33 @@ final class CpuNodes {
         if (flying > 0) {
             lines.add(Component.translatable(CpuContent.VIEW_IN_FLIGHT, flying));
         }
+        CpuStatus.Workers group = workers(node);
+        if (group != null) {
+            lines.add(workersLine(group));
+            for (CpuStatus.Stuck stuck : group.stuck()) {
+                lines.add(Component
+                        .translatable(CpuContent.VIEW_WORKER_STUCK, stuck.pos().getX(), stuck.pos().getY(),
+                                stuck.pos().getZ(), Component.translatable(stuck.reason().translationKey()))
+                        .withColor(StatusPalette.warn()));
+            }
+        }
         if (folded) {
             lines.add(Component.translatable(CpuContent.VIEW_FOLDED).withColor(AccentFrame.LABEL));
         }
         return lines;
+    }
+
+    /** The worker group of node {@code node}'s Recipe Book step, or null for a step without one. */
+    CpuStatus.@Nullable Workers workers(int node) {
+        CpuStatus current = status;
+        return current == null ? null : current.workers(node);
+    }
+
+    /** "2 of 5 busy", or "No worker" while none runs the step's recipe. */
+    static Component workersLine(CpuStatus.Workers group) {
+        return group.total() == 0
+                ? Component.translatable(CpuContent.VIEW_NO_WORKERS)
+                : Component.translatable(CpuContent.VIEW_WORKERS, group.busy(), group.total());
     }
 
     /** The tree's status hook. */

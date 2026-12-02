@@ -3,10 +3,12 @@ package dev.silencebound.maxtech.storage.crafting.generator;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
-import dev.silencebound.maxtech.storage.api.crafting.Worker;
 import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingRuns;
+import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
 import dev.silencebound.maxtech.storage.crafting.worker.WorkerDispatch;
+import dev.silencebound.maxtech.storage.crafting.worker.WorkerPlace;
+import net.minecraft.core.BlockPos;
 import dev.silencebound.maxtech.storage.network.DeviceLink;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
@@ -21,7 +23,7 @@ import org.jspecify.annotations.Nullable;
  * generator step of a pattern plan does, so a job's end or cancel withdraws the order. Busy while an order is open,
  * stuck while the generator names a reason. Its status is pushed on change, never polled. Server thread.
  */
-public final class GeneratorWorker implements Worker {
+public final class GeneratorWorker implements WorkerPlace {
     private final GeneratorLogic logic;
     private final DeviceLink link;
     private Status shown = Status.IDLE;
@@ -52,6 +54,17 @@ public final class GeneratorWorker implements Worker {
             return Status.STUCK;
         }
         return logic.busy() ? Status.BUSY : Status.IDLE;
+    }
+
+    /** The generator provider's position. */
+    @Override
+    public BlockPos pos() {
+        return logic.pos();
+    }
+
+    @Override
+    public @Nullable StuckReason stuck() {
+        return logic.stuck();
     }
 
     @Override
