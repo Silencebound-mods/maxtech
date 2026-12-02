@@ -1,12 +1,9 @@
 package dev.silencebound.maxtech.lib.neoforge;
 
 import dev.silencebound.maxtech.lib.MaxtechLib;
-import dev.silencebound.maxtech.lib.api.research.ResearchTrees;
-import dev.silencebound.maxtech.lib.tool.layer.ConduitLayerContent;
-import dev.silencebound.maxtech.lib.tool.layer.LayerWorld;
-import net.neoforged.neoforge.common.CommonHooks;
 import dev.silencebound.maxtech.lib.api.menu.MenuTesting;
 import dev.silencebound.maxtech.lib.api.menu.Menus;
+import dev.silencebound.maxtech.lib.api.research.ResearchTrees;
 import dev.silencebound.maxtech.lib.menu.FilterDropPayload;
 import dev.silencebound.maxtech.lib.menu.LibMenus;
 import dev.silencebound.maxtech.lib.menu.MenuValuesPayload;
@@ -18,15 +15,18 @@ import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.save.SavedDataFiles;
 import dev.silencebound.maxtech.lib.team.ScoreboardTeamSource;
 import dev.silencebound.maxtech.lib.team.TeamSources;
+import dev.silencebound.maxtech.lib.tool.layer.ConduitLayerContent;
+import dev.silencebound.maxtech.lib.tool.layer.LayerWorld;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.fml.ModList;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.common.IOUtilities;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 @Mod(MaxtechLib.MOD_ID)

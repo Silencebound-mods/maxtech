@@ -3,13 +3,13 @@ package dev.silencebound.maxtech.lib.team;
 import com.mojang.authlib.GameProfile;
 import dev.silencebound.maxtech.lib.api.team.TeamSource;
 import dev.silencebound.maxtech.lib.api.team.Teams;
-import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.GameProfileCache;
@@ -25,10 +25,13 @@ import org.jspecify.annotations.Nullable;
  * same name gets its id, and the progress saved under it, back.
  * <p>
  * Vanilla has no team events, so the server scoreboard's dirty listener, run after every scoreboard change, scores
- * included, stands in: each team or membership change alters the number of teams or members, and only then are the
- * players this source answered for compared with their last answer; each whose team differs is passed on as
- * {@link Teams#changed}. A player is found by name among the online players, else in the server's profile cache; one
- * found in neither is alone until they log in, when research looks them up again.
+ * included, stands in: it compares each player this source answered for with their last answer, one hash lookup each
+ * and no allocation, and passes each whose team differs on as {@link Teams#changed}. A player is found by name among
+ * the online players, else in the server's profile cache; one found in neither is alone until they log in, when
+ * research looks them up again.
+ * <p>
+ * Ids and progress follow the team's name, so a team removed and added again under the same name inherits the progress
+ * its earlier members saved.
  * <p>
  * Threading: server thread only.
  */
@@ -41,17 +44,23 @@ public final class ScoreboardTeamSource implements TeamSource {
 
     /** A player this source answered for: their scoreboard name (null while unknown) and team name ("" for none). */
     private static final class Answer {
+        final UUID player;
         @Nullable
         String name;
         String team = NO_TEAM;
+
+        Answer(UUID player) {
+            this.player = player;
+        }
     }
 
     private final Object2ObjectOpenHashMap<UUID, Answer> answered = new Object2ObjectOpenHashMap<>();
+    /** The same answers, for a walk without an iterator. */
+    private final List<Answer> answers = new ArrayList<>();
     private final Object2ObjectOpenHashMap<String, Optional<UUID>> ids = new Object2ObjectOpenHashMap<>();
     private final List<UUID> moved = new ArrayList<>();
     private @Nullable MinecraftServer server;
-    private int teams = -1;
-    private int members = -1;
+    private @Nullable Function<UUID, Optional<GameProfile>> profiles;
 
     private ScoreboardTeamSource() {
     }
@@ -71,13 +80,20 @@ public final class ScoreboardTeamSource implements TeamSource {
         server.getScoreboard().addDirtyListener(() -> scoreboardChanged(server));
     }
 
+    /**
+     * Answers profile lookups from {@code lookup} instead of the server's profile cache, which a GameTest server does
+     * not have; {@code null} goes back to the cache. For tests.
+     */
+    public void useProfiles(@Nullable Function<UUID, Optional<GameProfile>> lookup) {
+        profiles = lookup;
+    }
+
     /** Forgets the stopped server; every player is alone until the next start. */
     public void stop() {
         server = null;
         answered.clear();
+        answers.clear();
         ids.clear();
-        teams = -1;
-        members = -1;
     }
 
     @Override
@@ -88,10 +104,11 @@ public final class ScoreboardTeamSource implements TeamSource {
         }
         Answer answer = answered.get(player);
         if (answer == null) {
-            answer = new Answer();
+            answer = new Answer(player);
             answered.put(player, answer);
+            answers.add(answer);
         }
-        answer.name = nameOf(current, player, answer.name);
+        answer.name = nameOf(current, player, answer.name, profiles);
         PlayerTeam team = answer.name == null ? null : current.getScoreboard().getPlayersTeam(answer.name);
         if (team == null) {
             answer.team = NO_TEAM;
@@ -106,7 +123,8 @@ public final class ScoreboardTeamSource implements TeamSource {
         return id;
     }
 
-    private static @Nullable String nameOf(MinecraftServer server, UUID player, @Nullable String known) {
+    private static @Nullable String nameOf(MinecraftServer server, UUID player, @Nullable String known,
+            @Nullable Function<UUID, Optional<GameProfile>> override) {
         // Unset on a server that has not created its player list yet.
         PlayerList players = server.getPlayerList();
         ServerPlayer online = players == null ? null : players.getPlayer(player);
@@ -117,7 +135,9 @@ public final class ScoreboardTeamSource implements TeamSource {
             return known;
         }
         GameProfileCache cache = server.getProfileCache();
-        Optional<GameProfile> profile = cache == null ? Optional.empty() : cache.get(player);
+        Optional<GameProfile> profile = override != null
+                ? override.apply(player)
+                : cache == null ? Optional.empty() : cache.get(player);
         return profile.isPresent() ? profile.get().getName() : null;
     }
 
@@ -126,21 +146,9 @@ public final class ScoreboardTeamSource implements TeamSource {
             return;
         }
         Scoreboard scoreboard = from.getScoreboard();
-        int teamCount = 0;
-        int memberCount = 0;
-        for (PlayerTeam team : scoreboard.getPlayerTeams()) {
-            teamCount++;
-            memberCount += team.getPlayers().size();
-        }
-        // A score change leaves both counts alone; every team or membership change moves one of them.
-        if (teamCount == teams && memberCount == members) {
-            return;
-        }
-        teams = teamCount;
-        members = memberCount;
         moved.clear();
-        for (Object2ObjectMap.Entry<UUID, Answer> entry : answered.object2ObjectEntrySet()) {
-            Answer answer = entry.getValue();
+        for (int i = 0, size = answers.size(); i < size; i++) {
+            Answer answer = answers.get(i);
             if (answer.name == null) {
                 continue;
             }
@@ -148,7 +156,7 @@ public final class ScoreboardTeamSource implements TeamSource {
             String now = team == null ? NO_TEAM : team.getName();
             if (!now.equals(answer.team)) {
                 answer.team = now;
-                moved.add(entry.getKey());
+                moved.add(answer.player);
             }
         }
         if (moved.isEmpty()) {
