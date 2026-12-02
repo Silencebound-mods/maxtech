@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.logging.LogUtils;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -56,7 +56,7 @@ public final class PatternInputsPerfGameTests {
 
     private static void push(GameTestHelper helper) {
         CraftingPattern pattern = PatternInputsGameTests.wide(PatternInputsGameTests.DEFAULT_CAP, 27);
-        Object2LongOpenHashMap<KindKey<?>> needs = PatternInputsGameTests.needs(pattern, 1);
+        Object2LongOpenHashMap<StoredKey<?>> needs = PatternInputsGameTests.needs(pattern, 1);
         helper.setBlock(NetworkGameTests.at(4), Blocks.BARREL);
         BlockPos core = NetworkGameTests.controller(helper, 1);
         NetworkGameTests.power(helper, core, 100_000_000);
@@ -94,9 +94,9 @@ public final class PatternInputsPerfGameTests {
 
     /** One timed dispatch; checks the batch went in whole and empties the barrel again. */
     private static long once(GameTestHelper helper, NetworkState network, CraftingPattern pattern,
-            Object2LongOpenHashMap<KindKey<?>> needs, BarrelBlockEntity barrel) {
+            Object2LongOpenHashMap<StoredKey<?>> needs, BarrelBlockEntity barrel) {
         // The dispatch takes what it handed over out of the map.
-        Object2LongOpenHashMap<KindKey<?>> held = new Object2LongOpenHashMap<>(needs);
+        Object2LongOpenHashMap<StoredKey<?>> held = new Object2LongOpenHashMap<>(needs);
         long start = System.nanoTime();
         int pushed = CraftingDispatcher.dispatch(network, pattern, 1, held, DispatchStrategy.FASTEST);
         long took = System.nanoTime() - start;

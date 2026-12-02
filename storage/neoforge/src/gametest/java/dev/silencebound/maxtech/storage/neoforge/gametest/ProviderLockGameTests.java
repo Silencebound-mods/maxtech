@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.storage.network.StorageKeys;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -75,10 +75,10 @@ public final class ProviderLockGameTests {
     private static final String[] NAMES = {"provider_lock_signal", "provider_lock_no_signal", "provider_lock_pulse",
             "provider_lock_result", "provider_lock_result_job", "provider_lock_second_provider",
             "provider_lock_persistence", "provider_lock_busy_frees", "provider_lock_crafter"};
-    private static final KindKey<ItemKey> LOG = StorageKeys.of(ItemKey.of(Items.OAK_LOG));
-    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
-    private static final KindKey<ItemKey> RAW_IRON = StorageKeys.of(ItemKey.of(Items.RAW_IRON));
-    private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
+    private static final StoredKey<ItemKey> LOG = StorageKeys.of(ItemKey.of(Items.OAK_LOG));
+    private static final StoredKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final StoredKey<ItemKey> RAW_IRON = StorageKeys.of(ItemKey.of(Items.RAW_IRON));
+    private static final StoredKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
     private static final BlockPos PROVIDER = NetworkGameTests.at(2).south();
     private static final BlockPos MACHINE = NetworkGameTests.at(2).south(2);
     private static final BlockPos SIGNAL = NetworkGameTests.at(2).south().east();
@@ -150,7 +150,7 @@ public final class ProviderLockGameTests {
         return setUp(helper, planks(), AssemblerContent.ASSEMBLER.get());
     }
 
-    private static NetworkState network(PatternProviderBlockEntity provider, KindKey<?> output) {
+    private static NetworkState network(PatternProviderBlockEntity provider, StoredKey<?> output) {
         NetworkState network = provider.network();
         if (network == null || !network.patterns().isCraftable(output)) {
             throw new GameTestAssertException("the provider's pattern is not on the network");
@@ -268,7 +268,7 @@ public final class ProviderLockGameTests {
                     CraftingDispatcher.dispatch(network, smelting(), 1, inputs(RAW_IRON, 1), DispatchStrategy.FASTEST),
                     1, "the first batch");
             helper.assertTrue(provider.logic().stuck() == StuckReason.LOCKED_RESULT, "waits for the result");
-            Object2LongOpenHashMap<KindKey<?>> held = inputs(RAW_IRON, 1);
+            Object2LongOpenHashMap<StoredKey<?>> held = inputs(RAW_IRON, 1);
             helper.assertValueEqual(CraftingDispatcher.dispatch(network, smelting(), 1, held, DispatchStrategy.FASTEST),
                     0, "no second batch before the result");
             helper.assertValueEqual(held.getLong(RAW_IRON), 1L, "the input stays with the caller");
@@ -373,7 +373,7 @@ public final class ProviderLockGameTests {
      * the locked one staying locked and unused.
      */
     private static void busyFrees(GameTestHelper helper) {
-        KindKey<ItemKey> rawGold = StorageKeys.of(ItemKey.of(Items.RAW_GOLD));
+        StoredKey<ItemKey> rawGold = StorageKeys.of(ItemKey.of(Items.RAW_GOLD));
         CraftingPattern gold = new CraftingPattern(CraftingPattern.Kind.PROCESSING,
                 List.of(new PatternInput(new PatternIngredient.Exact(rawGold), 1, Optional.empty(), false)),
                 List.of(new PatternOutput(StorageKeys.of(ItemKey.of(Items.GOLD_INGOT)), 1, 1f)), Optional.empty(),
@@ -471,8 +471,8 @@ public final class ProviderLockGameTests {
         return network;
     }
 
-    private static Object2LongOpenHashMap<KindKey<?>> inputs(KindKey<?> key, long amount) {
-        Object2LongOpenHashMap<KindKey<?>> map = new Object2LongOpenHashMap<>();
+    private static Object2LongOpenHashMap<StoredKey<?>> inputs(StoredKey<?> key, long amount) {
+        Object2LongOpenHashMap<StoredKey<?>> map = new Object2LongOpenHashMap<>();
         map.put(key, amount);
         return map;
     }

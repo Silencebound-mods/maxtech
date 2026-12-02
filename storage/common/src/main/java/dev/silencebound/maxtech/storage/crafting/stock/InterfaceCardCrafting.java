@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.stock;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.iface.InterfaceCrafting;
 import dev.silencebound.maxtech.storage.iface.InterfaceDevice;
@@ -35,7 +35,7 @@ public final class InterfaceCardCrafting implements InterfaceCrafting.Handler {
     }
 
     @Override
-    public void missing(InterfaceDevice device, NetworkState network, ItemStack card, int slot, KindKey<?> key,
+    public void missing(InterfaceDevice device, NetworkState network, ItemStack card, int slot, StoredKey<?> key,
             long missing) {
         if (!card.is(PortContent.CRAFTING_CARD.get()) || !(device instanceof NetworkDevice node) || missing <= 0) {
             return;
@@ -83,7 +83,7 @@ public final class InterfaceCardCrafting implements InterfaceCrafting.Handler {
             this.node = node;
         }
 
-        void request(NetworkState network, KindKey<?> key, long missing) {
+        void request(NetworkState network, StoredKey<?> key, long missing) {
             if (out) {
                 return;
             }

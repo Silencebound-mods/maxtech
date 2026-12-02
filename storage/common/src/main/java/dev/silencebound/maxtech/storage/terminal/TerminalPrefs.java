@@ -9,10 +9,10 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * A player's terminal preferences: pinned entries, saved search tabs, the grid's {@link KindChoice} and the screen's
- * {@link TerminalSize} per {@link TerminalKind}, whether the rail is expanded, and the recently used entries. Pins,
- * tabs, the kind choices, the sizes and the rail are kept by the client between sessions; the recent list lives for the
- * session. Generic over the entry kind so the bookkeeping can be tested without registries. Client thread.
+ * A player's terminal preferences: pinned entries, saved search tabs, the grid's {@link ResourceTypeChoice} and the
+ * screen's {@link TerminalSize} per {@link TerminalKind}, whether the rail is expanded, and the recently used entries.
+ * Pins, tabs, the kind choices, the sizes and the rail are kept by the client between sessions; the recent list lives
+ * for the session. Generic over the entry kind so the bookkeeping can be tested without registries. Client thread.
  *
  * @param <K>
  *            the entry kind (a stack key in the game)
@@ -30,7 +30,7 @@ public final class TerminalPrefs<K> {
     private final LinkedHashSet<K> pins = new LinkedHashSet<>();
     private final List<String> tabs = new ArrayList<>();
     private final List<K> recent = new ArrayList<>(RECENT + 1);
-    private final EnumMap<TerminalKind, KindChoice> choices = new EnumMap<>(TerminalKind.class);
+    private final EnumMap<TerminalKind, ResourceTypeChoice> choices = new EnumMap<>(TerminalKind.class);
     private final EnumMap<TerminalKind, TerminalSize> sizes = new EnumMap<>(TerminalKind.class);
     private final Map<String, String> groupTabs = new java.util.LinkedHashMap<>();
     private final SearchHistory history = new SearchHistory();
@@ -100,13 +100,15 @@ public final class TerminalPrefs<K> {
         }
     }
 
-    /** Which kinds the grid of terminal kind {@code kind} lists; {@link KindChoice#ALL} until the player picks. */
-    public KindChoice choice(TerminalKind kind) {
-        return choices.getOrDefault(kind, KindChoice.ALL);
+    /**
+     * Which kinds the grid of terminal kind {@code kind} lists; {@link ResourceTypeChoice#ALL} until the player picks.
+     */
+    public ResourceTypeChoice choice(TerminalKind kind) {
+        return choices.getOrDefault(kind, ResourceTypeChoice.ALL);
     }
 
     /** Sets which kinds the grid of terminal kind {@code kind} lists; saved with the pins and tabs. */
-    public void setChoice(TerminalKind kind, KindChoice choice) {
+    public void setChoice(TerminalKind kind, ResourceTypeChoice choice) {
         if (!choice(kind).equals(choice)) {
             choices.put(kind, choice);
             changed(true);
@@ -150,7 +152,7 @@ public final class TerminalPrefs<K> {
     }
 
     /** The kind choices the player made, by terminal kind; read-only. */
-    public Map<TerminalKind, KindChoice> choices() {
+    public Map<TerminalKind, ResourceTypeChoice> choices() {
         return Collections.unmodifiableMap(choices);
     }
 
@@ -208,13 +210,13 @@ public final class TerminalPrefs<K> {
      * Replaces pins, tabs, the kind choices and the sizes with loaded ones (capped and de-duplicated like edits); keeps
      * the recent list.
      */
-    public void load(List<K> loadedPins, List<String> loadedTabs, Map<TerminalKind, KindChoice> loadedChoices,
+    public void load(List<K> loadedPins, List<String> loadedTabs, Map<TerminalKind, ResourceTypeChoice> loadedChoices,
             Map<TerminalKind, TerminalSize> loadedSizes) {
         load(loadedPins, loadedTabs, loadedChoices, loadedSizes, true);
     }
 
     /** As the four-argument {@link #load}, with the rail's state too. */
-    public void load(List<K> loadedPins, List<String> loadedTabs, Map<TerminalKind, KindChoice> loadedChoices,
+    public void load(List<K> loadedPins, List<String> loadedTabs, Map<TerminalKind, ResourceTypeChoice> loadedChoices,
             Map<TerminalKind, TerminalSize> loadedSizes, boolean loadedRailExpanded) {
         railExpanded = loadedRailExpanded;
         choices.clear();

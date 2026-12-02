@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.lib.api.network.NetworkManager;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.schedule.LevelTasks;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
@@ -65,8 +65,8 @@ public final class DisplayPerfGameTests {
      * device budget, since unseen screens must add next to nothing.
      */
     private static final long BUDGET_NANOS = 30_000;
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
-    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
 
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
             GameTestRegistries.TEST_FUNCTION);

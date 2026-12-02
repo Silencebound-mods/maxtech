@@ -126,7 +126,7 @@ public final class NetworkChestMenu extends ChestMenu {
         }
         long taken;
         try (Transaction transaction = Transaction.openRoot()) {
-            taken = network.extract(network.kindKey(key), wanted, transaction, player);
+            taken = network.extract(network.storedKey(key), wanted, transaction, player);
             transaction.commit();
         }
         if (taken <= 0) {
@@ -149,7 +149,7 @@ public final class NetworkChestMenu extends ChestMenu {
         }
         long stored;
         try (Transaction transaction = Transaction.openRoot()) {
-            stored = network.insert(network.kindKey(key), count, transaction, player);
+            stored = network.insert(network.storedKey(key), count, transaction, player);
             transaction.commit();
         }
         stack.shrink((int) stored);

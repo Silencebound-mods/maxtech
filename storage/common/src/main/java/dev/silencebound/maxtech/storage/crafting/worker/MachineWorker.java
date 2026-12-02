@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.worker;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
@@ -66,7 +66,7 @@ public final class MachineWorker implements Worker {
     /** The status last pushed to the network. */
     private Status shown = Status.IDLE;
     /** {@link BlockingMode#UNTIL_RESULT}: the main output the last batch owes, or null. */
-    private @Nullable KindKey<?> resultKey;
+    private @Nullable StoredKey<?> resultKey;
     private long resultOwed;
     /** The network's recipes this worker's result hold is counted in (deliveries look only while one is), or null. */
     private @Nullable NetworkRecipes counted;
@@ -289,13 +289,13 @@ public final class MachineWorker implements Worker {
     }
 
     @Override
-    public boolean push(Recipe recipe, int crafts, Object2LongMap<KindKey<?>> inputs) {
+    public boolean push(Recipe recipe, int crafts, Object2LongMap<StoredKey<?>> inputs) {
         ServerLevel current = level;
         if (crafts < 1 || current == null || !canAccept(recipe)) {
             return false;
         }
         CraftingPattern filled = filled(recipe);
-        KindKey<?>[] keys = run.insertAll(filled, crafts, inputs);
+        StoredKey<?>[] keys = run.insertAll(filled, crafts, inputs);
         if (keys == null) {
             // Every input had somewhere to go, yet the machine refused some of the batch.
             stuckFull();
@@ -334,7 +334,7 @@ public final class MachineWorker implements Worker {
         return filled != null ? filled : pattern(recipe);
     }
 
-    private void setResult(@Nullable KindKey<?> key, long owed) {
+    private void setResult(@Nullable StoredKey<?> key, long owed) {
         resultKey = key;
         resultOwed = owed;
         recount();
@@ -360,13 +360,13 @@ public final class MachineWorker implements Worker {
     }
 
     /** Whether this worker's {@link BlockingMode#UNTIL_RESULT} hold waits for {@code key}. */
-    public boolean awaitsResult(KindKey<?> key) {
-        KindKey<?> waiting = resultKey;
+    public boolean awaitsResult(StoredKey<?> key) {
+        StoredKey<?> waiting = resultKey;
         return waiting != null && waiting.equals(key);
     }
 
     /** {@code amount} of {@code key} entered the network: counts against the result the worker waits for. */
-    void resultDelivered(KindKey<?> key, long amount) {
+    void resultDelivered(StoredKey<?> key, long amount) {
         if (amount <= 0 || !awaitsResult(key)) {
             return;
         }
@@ -426,7 +426,7 @@ public final class MachineWorker implements Worker {
     /** Writes the batches in flight and the result it waits for. */
     public void save(ValueOutput output) {
         run.save(output);
-        KindKey<?> waiting = resultKey;
+        StoredKey<?> waiting = resultKey;
         if (waiting != null) {
             output.store("lock_result", MachineRun.Expected.CODEC, new MachineRun.Expected(waiting, resultOwed));
         }

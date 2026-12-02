@@ -4,8 +4,8 @@ import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -102,8 +102,8 @@ public final class LogicCostBenchGameTests {
     private static final boolean ENABLED = "1".equals(System.getenv("MAXTECH_BENCH"));
     private static final String NAME = "bench_logic_actions";
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
-    private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
     private static final int WARM = 500;
     private static final int ITERS = 3000;
     private static final int MOVE_WARM_TICKS = 3000;
@@ -145,7 +145,7 @@ public final class LogicCostBenchGameTests {
     /** The sensor ignores the transfer it is handed; anything else would be a bug in this bench. */
     private record NoTransfer(NetworkState network) implements StorageTransfer {
         @Override
-        public long batchLimit(ResourceKind<?> kind) {
+        public long batchLimit(ResourceType<?> kind) {
             throw new UnsupportedOperationException();
         }
 
@@ -155,22 +155,22 @@ public final class LogicCostBenchGameTests {
         }
 
         @Override
-        public long insert(KindKey<?> key, long amount, TransactionContext transaction) {
+        public long insert(StoredKey<?> key, long amount, TransactionContext transaction) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public long extract(KindKey<?> key, long amount, TransactionContext transaction) {
+        public long extract(StoredKey<?> key, long amount, TransactionContext transaction) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public long beginOperation(ResourceKind<?> kind) {
+        public long beginOperation(ResourceType<?> kind) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public boolean finishOperation(ResourceKind<?> kind, long moved, TransactionContext transaction) {
+        public boolean finishOperation(ResourceType<?> kind, long moved, TransactionContext transaction) {
             throw new UnsupportedOperationException();
         }
 

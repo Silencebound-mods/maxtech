@@ -4,7 +4,7 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cell.CellContent;
@@ -58,7 +58,7 @@ import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class RecoveryGameTests {
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     /** A small item cell with one memory module I holds this much of one kind: (1 KB - 8 bytes) * 8 items. */
     private static final long SMALL_CELL_ITEMS = (1024 - 8) * 8;
     private static final String[] NAMES = {"recovery_void_to_bin", "recovery_recover_fits", "recovery_expiry",
@@ -132,7 +132,7 @@ public final class RecoveryGameTests {
         return network;
     }
 
-    private static long binned(ControllerBlockEntity core, KindKey<?> key, long now) {
+    private static long binned(ControllerBlockEntity core, StoredKey<?> key, long now) {
         long sum = 0;
         for (RecoveryBin.Row row : core.recovery().rows(now)) {
             if (row.key().equals(key)) {
@@ -244,7 +244,7 @@ public final class RecoveryGameTests {
     /** More rows than {@code recovery.maxEntries}: the oldest are dropped. */
     private static void cap(GameTestHelper helper) {
         int cap = StorageServerConfig.RECOVERY_MAX_ENTRIES.getAsInt();
-        List<KindKey<?>> keys = new ArrayList<>();
+        List<StoredKey<?>> keys = new ArrayList<>();
         for (Item item : BuiltInRegistries.ITEM) {
             if (!item.equals(Items.AIR) && keys.size() < cap + 5) {
                 keys.add(StorageKeys.of(ItemKey.of(item)));

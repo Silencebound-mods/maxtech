@@ -8,8 +8,8 @@ import com.mojang.serialization.JsonOps;
 import dev.silencebound.maxtech.lib.api.resource.EnergyKey;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
@@ -51,11 +51,11 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class RecipeGameTests {
     private static final String[] NAMES = {"recipe_codec_round_trip", "recipe_overrides_survive_save",
             "recipe_codec_refusals"};
-    private static final KindKey<ItemKey> IRON_ORE = StorageKeys.of(ItemKey.of(Items.IRON_ORE));
-    private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
-    private static final KindKey<ItemKey> COAL = StorageKeys.of(ItemKey.of(Items.COAL));
-    private static final KindKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
+    private static final StoredKey<ItemKey> IRON_ORE = StorageKeys.of(ItemKey.of(Items.IRON_ORE));
+    private static final StoredKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> COAL = StorageKeys.of(ItemKey.of(Items.COAL));
+    private static final StoredKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
 
     static {
         register(NAMES[0], RecipeGameTests::codecRoundTrip);
@@ -198,20 +198,20 @@ public final class RecipeGameTests {
                 json -> override(json, 0).getAsJsonObject("override").addProperty("type", "block_tag"));
         refuse(ops, accepted, processing, "a Crafter running a processing recipe", json -> crafter(json));
         refuse(ops, accepted, processing, "no outputs", json -> json.add("outputs", new JsonArray()));
-        refuse(ops, accepted, processing, "an energy pin", json -> override(json, 0).getAsJsonObject("override").add(
-                "key",
-                KindKey.CODEC.encodeStart(ops, new KindKey<>(ResourceKinds.ENERGY, EnergyKey.INSTANCE)).getOrThrow()));
+        refuse(ops, accepted, processing, "an energy pin",
+                json -> override(json, 0).getAsJsonObject("override").add("key", StoredKey.CODEC
+                        .encodeStart(ops, new StoredKey<>(ResourceTypes.ENERGY, EnergyKey.INSTANCE)).getOrThrow()));
         refuse(ops, accepted, processing, "a fluid pin on an item slot", json -> override(json, 0)
-                .getAsJsonObject("override").add("key", KindKey.CODEC.encodeStart(ops, WATER).getOrThrow()));
+                .getAsJsonObject("override").add("key", StoredKey.CODEC.encodeStart(ops, WATER).getOrThrow()));
         refuse(ops, accepted, processing, "an item tag opened on a fluid slot", json -> {
             JsonObject open = override(json, 1).getAsJsonObject("override");
             open.addProperty("type", "item_tag");
             open.addProperty("tag", "minecraft:logs");
         });
         refuse(ops, accepted, processing, "a picked key other than the exact input's",
-                json -> json.getAsJsonArray("picked").set(2, KindKey.CODEC.encodeStart(ops, IRON).getOrThrow()));
+                json -> json.getAsJsonArray("picked").set(2, StoredKey.CODEC.encodeStart(ops, IRON).getOrThrow()));
         refuse(ops, accepted, processing, "a fluid picked for an item tag",
-                json -> json.getAsJsonArray("picked").set(0, KindKey.CODEC.encodeStart(ops, WATER).getOrThrow()));
+                json -> json.getAsJsonArray("picked").set(0, StoredKey.CODEC.encodeStart(ops, WATER).getOrThrow()));
         refuse(ops, accepted, processing, "a picked key missing", json -> json.getAsJsonArray("picked").remove(2));
         refuse(ops, accepted, crafting, "ten crafting inputs", json -> inputs(json, 10));
         refuse(ops, accepted, crafting, "a crafting recipe without inputs", json -> inputs(json, 0));
@@ -221,7 +221,7 @@ public final class RecipeGameTests {
         refuse(ops, accepted, smithing, "a smithing recipe for a machine", json -> machine(json));
 
         refuseNew(accepted, "an energy pin (api)",
-                () -> new Recipe.SlotOverride.PinExact(new KindKey<>(ResourceKinds.ENERGY, EnergyKey.INSTANCE)));
+                () -> new Recipe.SlotOverride.PinExact(new StoredKey<>(ResourceTypes.ENERGY, EnergyKey.INSTANCE)));
         refuseNew(accepted, "a block tag override (api)", () -> new Recipe.SlotOverride.OpenTag(
                 TagKey.create(Registries.BLOCK, ResourceLocation.withDefaultNamespace("logs"))));
         refuseNew(accepted, "a 65 character group label (api)",

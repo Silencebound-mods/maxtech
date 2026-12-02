@@ -4,7 +4,7 @@ import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternProvider;
@@ -68,7 +68,7 @@ final class CraftingTestContent {
         /** Crafts pushed so far. */
         int pushed;
         /** Inputs handed over so far, per key; only while {@link #countInputs} is set. */
-        final Object2LongOpenHashMap<KindKey<?>> inputs = new Object2LongOpenHashMap<>();
+        final Object2LongOpenHashMap<StoredKey<?>> inputs = new Object2LongOpenHashMap<>();
         /** Whether pushes add their inputs to {@link #inputs}. */
         boolean countInputs;
 
@@ -102,10 +102,10 @@ final class CraftingTestContent {
         }
 
         @Override
-        public boolean pushKinds(CraftingPattern pattern, int crafts, Object2LongMap<KindKey<?>> inputs) {
+        public boolean pushKinds(CraftingPattern pattern, int crafts, Object2LongMap<StoredKey<?>> inputs) {
             pushed += crafts;
             if (countInputs) {
-                for (Object2LongMap.Entry<KindKey<?>> entry : inputs.object2LongEntrySet()) {
+                for (Object2LongMap.Entry<StoredKey<?>> entry : inputs.object2LongEntrySet()) {
                     this.inputs.addTo(entry.getKey(), entry.getLongValue());
                 }
             }

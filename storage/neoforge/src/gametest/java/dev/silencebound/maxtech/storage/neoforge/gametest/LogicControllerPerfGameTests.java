@@ -4,7 +4,7 @@ import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
@@ -68,7 +68,7 @@ public final class LogicControllerPerfGameTests {
     /** Graphs of the 20-graph idle test; the controller holds 8 by default, so its batch raises the limit. */
     private static final int IDLE_GRAPHS = 20;
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     /** Logic controllers in the stress test; eight graphs each. */
     private static final int CONTROLLERS = 13;
     private static final int STRESS_TICKS = 100;
@@ -373,7 +373,7 @@ public final class LogicControllerPerfGameTests {
                 }), mean -> "the network's scheduler pass takes " + mean + " ns under 104 busy graphs")).thenSucceed();
     }
 
-    private static long extract(NetworkState network, KindKey<?> key, long amount) {
+    private static long extract(NetworkState network, StoredKey<?> key, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = network.extract(key, amount, transaction);
             transaction.commit();

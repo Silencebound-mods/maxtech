@@ -4,7 +4,7 @@ import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -65,16 +65,16 @@ public final class CanisterGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
     private static final BlockPos CORE = new BlockPos(5, 1, 2);
-    private static final KindKey<?> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
-    private static final KindKey<?> LAVA = StorageKeys.of(FluidKey.of(Fluids.LAVA));
-    private static final KindKey<?> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<?> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
+    private static final StoredKey<?> LAVA = StorageKeys.of(FluidKey.of(Fluids.LAVA));
+    private static final StoredKey<?> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     private static final long BUCKET = 1000;
     private static final String TIERS = "canister_tier_counts";
 
     static {
         TestStorage.init();
         StorageTestEnvironment.init();
-        KindTestContent.init();
+        ResourceTestContent.init();
         register("canister_slot_upgrade", CanisterGameTests::slotUpgrade);
         register("canister_refuses_mixing", CanisterGameTests::refusesMixing);
         register("canister_world_place_pickup", CanisterGameTests::worldPlacePickup);
@@ -189,9 +189,9 @@ public final class CanisterGameTests {
         ServerPlayer player = NetworkGameTests.player(level, "canister_mixing");
         ItemStack canister = kept(new ItemStack(CanisterContent.NETWORK_CANISTER.get()), WATER, 2 * BUCKET);
         BlockPos storePos = new BlockPos(2, 1, 2);
-        helper.setBlock(storePos, KindTestContent.STORE.get());
-        KindTestContent.StoreEntity store = GameTestHelpers.getBlockEntity(helper, storePos,
-                KindTestContent.StoreEntity.class);
+        helper.setBlock(storePos, ResourceTestContent.STORE.get());
+        ResourceTestContent.StoreEntity store = GameTestHelpers.getBlockEntity(helper, storePos,
+                ResourceTestContent.StoreEntity.class);
         store.txSide = true;
         store.tx.key = 7;
         store.tx.amount = 3000;
@@ -294,26 +294,26 @@ public final class CanisterGameTests {
     private static void partialHandler(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos txPos = new BlockPos(2, 1, 2);
-        helper.setBlock(txPos, KindTestContent.STORE.get());
-        KindTestContent.StoreEntity tx = GameTestHelpers.getBlockEntity(helper, txPos,
-                KindTestContent.StoreEntity.class);
+        helper.setBlock(txPos, ResourceTestContent.STORE.get());
+        ResourceTestContent.StoreEntity tx = GameTestHelpers.getBlockEntity(helper, txPos,
+                ResourceTestContent.StoreEntity.class);
         tx.txSide = true;
         tx.tx.key = 7;
-        tx.tx.amount = KindTestContent.CAPACITY - 3000;
-        KindKey<Integer> txKey = new KindKey<>(KindTestContent.TRANSACTIONAL, 7);
+        tx.tx.amount = ResourceTestContent.CAPACITY - 3000;
+        StoredKey<Integer> txKey = new StoredKey<>(ResourceTestContent.TRANSACTIONAL, 7);
         ItemStack canister = kept(new ItemStack(CanisterContent.NETWORK_CANISTER.get()), txKey, 9000);
         BlockPos txAbs = helper.absolutePos(txPos);
         helper.assertValueEqual(CanisterMoves.emptyIntoBlock(level, txAbs, Direction.UP, canister), 3000L,
                 "into a nearly full store");
         helper.assertValueEqual(active(canister).amount(), 6000L, "kept by the canister");
-        helper.assertValueEqual(tx.tx.amount, KindTestContent.CAPACITY, "store full");
+        helper.assertValueEqual(tx.tx.amount, ResourceTestContent.CAPACITY, "store full");
 
         BlockPos shortPos = new BlockPos(4, 1, 2);
-        helper.setBlock(shortPos, KindTestContent.STORE.get());
-        KindTestContent.StoreEntity shortStore = GameTestHelpers.getBlockEntity(helper, shortPos,
-                KindTestContent.StoreEntity.class);
+        helper.setBlock(shortPos, ResourceTestContent.STORE.get());
+        ResourceTestContent.StoreEntity shortStore = GameTestHelpers.getBlockEntity(helper, shortPos,
+                ResourceTestContent.StoreEntity.class);
         shortStore.store.shortInserts = true;
-        KindKey<Integer> simKey = new KindKey<>(KindTestContent.SIMULATING, 3);
+        StoredKey<Integer> simKey = new StoredKey<>(ResourceTestContent.SIMULATING, 3);
         ItemStack sim = kept(new ItemStack(CanisterContent.NETWORK_CANISTER.get()), simKey, 4000);
         BlockPos shortAbs = helper.absolutePos(shortPos);
         helper.assertValueEqual(CanisterMoves.emptyIntoBlock(level, shortAbs, Direction.UP, sim), 2000L,
@@ -356,7 +356,7 @@ public final class CanisterGameTests {
         slots.add(slot);
         tag.put("slots", slots);
         CanisterContents unknown = CanisterContents.CODEC.parse(ops, tag).getOrThrow();
-        KindKey<?> key = unknown.activeSlot().key();
+        StoredKey<?> key = unknown.activeSlot().key();
         helper.assertTrue(key != null && key.isUnknown(), "removed kind loads as unknown");
         helper.assertValueEqual(unknown.activeSlot().amount(), 500L, "unknown amount");
         helper.assertValueEqual(CanisterContents.CODEC.encodeStart(ops, unknown).getOrThrow(), tag, "saved back");
@@ -434,7 +434,7 @@ public final class CanisterGameTests {
     }
 
     /** {@code canister} with its active slot holding {@code amount} of {@code key}. */
-    private static ItemStack kept(ItemStack canister, KindKey<?> key, long amount) {
+    private static ItemStack kept(ItemStack canister, StoredKey<?> key, long amount) {
         canister.set(CanisterContent.CONTENTS.get(),
                 NetworkCanisterItem.contents(canister).with(0, new CanisterContents.Slot(key, amount)));
         return canister;
@@ -446,7 +446,7 @@ public final class CanisterGameTests {
         return new BlockHitResult(Vec3.atCenterOf(abs).add(0, 0.5, 0), Direction.UP, abs, false);
     }
 
-    private static void put(NetworkState network, KindKey<?> key, long amount) {
+    private static void put(NetworkState network, StoredKey<?> key, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = network.insert(key, amount, transaction);
             if (moved != amount) {
@@ -456,7 +456,7 @@ public final class CanisterGameTests {
         }
     }
 
-    private static void take(NetworkState network, KindKey<?> key, long amount) {
+    private static void take(NetworkState network, StoredKey<?> key, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
             network.extract(key, amount, transaction);
             transaction.commit();

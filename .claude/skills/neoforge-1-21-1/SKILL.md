@@ -1098,7 +1098,7 @@ Facts found while working on the guide that are not about GuideME:
 - Lib's `MachineProcess` needs a `CONSUMER` endpoint, so a mixer beside a lab tube adds that endpoint to the lab's energy network (`LabNetwork.energy().add`), like the hub's buffer; recipe `energy_per_tick` is MU per tick of the consumer's demand.
 - Element item model with its own inventory icon (Farms' sampler, `SamplerModels`; datagen and a screenshot run, seen in a client): `ExtendedModelTemplateBuilder` (as Storage's `CableItemModels`) writes elements, face uvs and `.transform(ItemDisplayContext, t -> ...)` display transforms. The item definition is `ItemModelUtils.select(new DisplayContext(), plainModel(default), ItemModelUtils.when(List.of(ItemDisplayContext.GUI), plainModel(flat)))` (`minecraft:select` on `minecraft:display_context`, `when: "gui"`). A translucent pane needs no render type: the item layer takes the sprite's transparency, so alpha pixels in the texture draw blended (seen). The screenshot harness kills every non-display entity before each shot; show items with `summon item_display` (`item_display: gui|ground|fixed|firstperson_righthand|...` picks the context, gui included).
 
-## Mekanism on 1.21.1 (from a probe of the Mekanism maven and api jar, 2026-11-30; compiled against and run in the `mekanism_*` GameTests since the chemical kind PR, 2026-11-30)
+## Mekanism on 1.21.1 (from a probe of the Mekanism maven and api jar, 2026-11-30; compiled against and run in the `mekanism_*` GameTests since the chemical type PR, 2026-11-30)
 
 - Coordinates: `mekanism:Mekanism:1.21.1-10.7.19.85` on `https://modmaven.dev/`, with an `api` classifier for the api jar.
 - Gas, infusion types, pigments and slurries are one type in 10.7: `mekanism.api.chemical.Chemical`, held as a `ChemicalStack` (`CODEC`, `STREAM_CODEC`, `long` amounts). The registry is `MekanismAPI.CHEMICAL_REGISTRY_NAME`.
@@ -1109,7 +1109,7 @@ Facts found while working on the guide that are not about GuideME:
 - `Chemical.isRadioactive()` (since 10.5.15, not deprecated) reads the radioactivity Mekanism fills from its data
   map; in a GameTest server `mekanism:nuclear_waste`, `spent_nuclear_waste`, `polonium` and `plutonium` are radioactive
   and hydrogen is not (`mekanism_cell_refuses_radioactive`). A class naming `Chemical` loads lazily, so code without
-  Mekanism is safe as long as the call is only reached for keys of the chemical kind.
+  Mekanism is safe as long as the call is only reached for keys of the chemical type.
 - Chemical items (tanks) expose `IChemicalHandler` through an `ItemCapability<IChemicalHandler, Void>` named
   `mekanism:chemical_handler`, the same name as the block capability (`MultiTypeCapability` creates block, item and
   entity capabilities by one name; read from the main jar's bytecode, 2026-11-30), so `ItemCapability.createVoid` by

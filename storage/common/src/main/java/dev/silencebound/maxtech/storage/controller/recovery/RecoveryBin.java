@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.controller.recovery;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
@@ -36,28 +36,28 @@ import org.jspecify.annotations.Nullable;
 public final class RecoveryBin {
     /**
      * One row as saved and sent: {@code id} names it in this session only (it is not saved), {@code created} is the
-     * game time of its first loss. A key saved before kind keys loads as its kind key; one of a kind no loaded mod
+     * game time of its first loss. A key saved before stored keys loads as its stored key; one of a kind no loaded mod
      * registers loads as an unknown resource, which recovers nothing and saves back unchanged until it expires.
      */
-    public record Row(int id, KindKey<?> key, long amount, long created) {
+    public record Row(int id, StoredKey<?> key, long amount, long created) {
         public static final Codec<Row> CODEC = RecordCodecBuilder.create(instance -> instance
                 .group(StorageKeys.CODEC.fieldOf("key").forGetter(Row::key),
                         Codec.LONG.fieldOf("amount").forGetter(Row::amount),
                         Codec.LONG.fieldOf("created").forGetter(Row::created))
                 .apply(instance, (key, amount, created) -> new Row(0, key, amount, created)));
         public static final StreamCodec<RegistryFriendlyByteBuf, Row> STREAM_CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, Row::id, KindKey.CLIENTBOUND_STREAM_CODEC, Row::key, ByteBufCodecs.VAR_LONG,
+                ByteBufCodecs.VAR_INT, Row::id, StoredKey.CLIENTBOUND_STREAM_CODEC, Row::key, ByteBufCodecs.VAR_LONG,
                 Row::amount, ByteBufCodecs.VAR_LONG, Row::created, Row::new);
     }
 
     private static final class Batch {
         final int id;
-        final KindKey<?> key;
+        final StoredKey<?> key;
         final long created;
         long amount;
         boolean gone;
 
-        Batch(int id, KindKey<?> key, long amount, long created) {
+        Batch(int id, StoredKey<?> key, long amount, long created) {
             this.id = id;
             this.key = key;
             this.amount = amount;
@@ -68,7 +68,7 @@ public final class RecoveryBin {
     /** Oldest first. */
     private final ObjectArrayList<Batch> batches = new ObjectArrayList<>();
     /** The newest row of each key, which a loss of that key within its quarter adds to. */
-    private final Object2ObjectOpenHashMap<KindKey<?>, Batch> newest = new Object2ObjectOpenHashMap<>();
+    private final Object2ObjectOpenHashMap<StoredKey<?>, Batch> newest = new Object2ObjectOpenHashMap<>();
     private int nextId = 1;
     private int version;
     /** Whether the controller was told of a change since the last {@link #saved()}. */
@@ -80,7 +80,7 @@ public final class RecoveryBin {
      * entity changed once per save rather than once per loss. Does nothing (false) while {@code recovery.keepTicks} is
      * 0. A map lookup and, for a new row, one small object.
      */
-    public boolean add(KindKey<?> key, long amount, long now) {
+    public boolean add(StoredKey<?> key, long amount, long now) {
         int keep = StorageServerConfig.RECOVERY_KEEP_TICKS.getAsInt();
         if (keep <= 0 || amount <= 0) {
             return false;

@@ -297,7 +297,7 @@ public final class NetworkChestView implements WorldDevice {
         if (network != null) {
             StorageContents contents = network.contents();
             for (ItemKey key : filter.exactKeys()) {
-                show(key, contents.amount(network.kindKey(key)));
+                show(key, contents.amount(network.storedKey(key)));
             }
             if (tags) {
                 scannedAt = now;
@@ -320,7 +320,8 @@ public final class NetworkChestView implements WorldDevice {
             if (filled >= size()) {
                 return;
             }
-            if (!(StorageKeys.inner(network.kindKey(entry.getIntKey())) instanceof ItemKey key) || named(exact, key)) {
+            if (!(StorageKeys.inner(network.storedKey(entry.getIntKey())) instanceof ItemKey key)
+                    || named(exact, key)) {
                 continue;
             }
             var holder = key.item().builtInRegistryHolder();
@@ -473,7 +474,7 @@ public final class NetworkChestView implements WorldDevice {
                 return 0;
             }
             StorageTransfer transfer = link.transfer();
-            return transfer == null ? 0 : (int) transfer.insert(transfer.kindKey(key), amount, transaction);
+            return transfer == null ? 0 : (int) transfer.insert(transfer.storedKey(key), amount, transaction);
         }
 
         @Override
@@ -513,7 +514,7 @@ public final class NetworkChestView implements WorldDevice {
                 return 0;
             }
             StorageTransfer transfer = link.transfer();
-            return transfer == null ? 0 : (int) transfer.extract(transfer.kindKey(key), amount, transaction);
+            return transfer == null ? 0 : (int) transfer.extract(transfer.storedKey(key), amount, transaction);
         }
     }
 }

@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.crafting.stock;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.label.LabelMenu;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
@@ -215,7 +215,7 @@ public final class StockKeeperMenu extends AbstractContainerMenu implements Labe
     public void broadcastChanges() {
         StockKeeperBlockEntity current = keeper;
         if (current != null) {
-            KindKey<?> key = current.worker().rule(selected).key().orElse(null);
+            StoredKey<?> key = current.worker().rule(selected).key().orElse(null);
             ItemStack shown = key != null && key.key() instanceof ItemKey item ? item.toStack(1) : ItemStack.EMPTY;
             if (!ItemStack.isSameItemSameComponents(shown, ghost.getItem(0))) {
                 ghost.setItem(0, shown);

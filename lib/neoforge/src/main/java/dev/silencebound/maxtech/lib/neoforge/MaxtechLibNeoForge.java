@@ -69,7 +69,7 @@ public final class MaxtechLibNeoForge {
                     event -> ScoreboardTeamSource.INSTANCE.start(event.getServer()));
             NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> ScoreboardTeamSource.INSTANCE.stop());
         }
-        // Resource kinds register during construction only (ResourceKinds); Storage's chemical cells look it up later.
+        // Resource types register during construction only (ResourceTypes); Storage's chemical cells look it up later.
         if (ModList.get().isLoaded(MEKANISM)) {
             MekanismChemicals.register();
         }

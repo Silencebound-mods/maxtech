@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.lib.api.client.resource;
 
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -9,7 +9,7 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The client's {@link ResourceLook} per {@link ResourceKind}. Register a kind's look on the client during mod
+ * The client's {@link ResourceLook} per {@link ResourceType}. Register a kind's look on the client during mod
  * construction or client setup, before a world is joined; Lib registers the fluid kind's. A kind without a look is
  * drawn as nothing in conduits (Lib logs one warning per kind). Safe from any thread.
  *
@@ -19,7 +19,7 @@ import org.jspecify.annotations.Nullable;
  */
 @ApiStatus.Experimental
 public final class ResourceLooks {
-    private static final Map<ResourceKind<?>, ResourceLook<?>> LOOKS = new ConcurrentHashMap<>();
+    private static final Map<ResourceType<?>, ResourceLook<?>> LOOKS = new ConcurrentHashMap<>();
 
     private ResourceLooks() {
     }
@@ -30,10 +30,10 @@ public final class ResourceLooks {
      * @throws IllegalStateException
      *             if the kind already has a look; one mod owns a kind's look, and a second must not replace it
      */
-    public static <K> void register(ResourceKind<K> kind, ResourceLook<K> look) {
+    public static <K> void register(ResourceType<K> kind, ResourceLook<K> look) {
         Objects.requireNonNull(look, "look");
         if (LOOKS.putIfAbsent(Objects.requireNonNull(kind, "kind"), look) != null) {
-            throw new IllegalStateException("Resource kind " + kind.id() + " already has a look");
+            throw new IllegalStateException("Resource type " + kind.id() + " already has a look");
         }
     }
 
@@ -42,12 +42,12 @@ public final class ResourceLooks {
      * every frame.
      */
     @SuppressWarnings("unchecked") // register only pairs a kind with a look of its own key type
-    public static <K> @Nullable ResourceLook<K> getOrNull(ResourceKind<K> kind) {
+    public static <K> @Nullable ResourceLook<K> getOrNull(ResourceType<K> kind) {
         return (ResourceLook<K>) LOOKS.get(kind);
     }
 
     /** The look registered for {@code kind}, or empty when it has none; allocates, see {@link #getOrNull}. */
-    public static <K> Optional<ResourceLook<K>> get(ResourceKind<K> kind) {
+    public static <K> Optional<ResourceLook<K>> get(ResourceType<K> kind) {
         return Optional.ofNullable(getOrNull(kind));
     }
 }

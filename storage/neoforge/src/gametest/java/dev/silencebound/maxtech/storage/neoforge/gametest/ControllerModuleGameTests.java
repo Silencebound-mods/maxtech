@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
@@ -58,7 +58,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class ControllerModuleGameTests {
     private static final String EFFICIENCY = "controller_efficiency_core_saves_fe";
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     private static final List<String> NAMES = new ArrayList<>();
 
     static {

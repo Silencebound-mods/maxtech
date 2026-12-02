@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.provider;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternProvider;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
@@ -34,7 +34,7 @@ public final class CraftingDispatcher {
      * strategy.
      */
     public static int dispatch(NetworkState network, CraftingPattern pattern, int crafts,
-            Object2LongMap<KindKey<?>> inputs) {
+            Object2LongMap<StoredKey<?>> inputs) {
         return dispatch(network, pattern, crafts, inputs, StorageServerConfig.CRAFTING_DISPATCH_STRATEGY.get());
     }
 
@@ -47,7 +47,7 @@ public final class CraftingDispatcher {
      * @return crafts handed over, 0 when no provider took any
      */
     public static int dispatch(NetworkState network, CraftingPattern pattern, int crafts,
-            Object2LongMap<KindKey<?>> inputs, DispatchStrategy strategy) {
+            Object2LongMap<StoredKey<?>> inputs, DispatchStrategy strategy) {
         if (crafts < 1) {
             return 0;
         }
@@ -162,16 +162,16 @@ public final class CraftingDispatcher {
 
     /** Pushes {@code crafts} crafts with their share of {@code inputs}, taking the share out on success. */
     private static boolean push(PatternDispatch target, CraftingPattern pattern, int crafts,
-            Object2LongMap<KindKey<?>> inputs) {
-        KindKey<?>[] keys = InputAssignment.assign(pattern, crafts, inputs);
+            Object2LongMap<StoredKey<?>> inputs) {
+        StoredKey<?>[] keys = InputAssignment.assign(pattern, crafts, inputs);
         if (keys == null) {
             return false;
         }
-        Object2LongOpenHashMap<KindKey<?>> share = InputAssignment.share(pattern, crafts, keys);
+        Object2LongOpenHashMap<StoredKey<?>> share = InputAssignment.share(pattern, crafts, keys);
         if (!target.dispatch(pattern, crafts, share)) {
             return false;
         }
-        for (Object2LongMap.Entry<KindKey<?>> entry : share.object2LongEntrySet()) {
+        for (Object2LongMap.Entry<StoredKey<?>> entry : share.object2LongEntrySet()) {
             long left = inputs.getLong(entry.getKey()) - entry.getLongValue();
             if (left > 0) {
                 inputs.put(entry.getKey(), left);

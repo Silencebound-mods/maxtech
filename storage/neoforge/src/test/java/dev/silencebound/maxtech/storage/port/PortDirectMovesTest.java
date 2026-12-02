@@ -5,9 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 import dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirect;
 import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
@@ -35,7 +35,7 @@ class PortDirectMovesTest {
 
     private static long pull(Inventory handler, Network network) {
         return PortDirectMoves.pullSlots(handler, handler, 0, new PortFilter(() -> {
-        }), 1000, ResourceKinds.ITEM, network, new OperationMoves<>());
+        }), 1000, ResourceTypes.ITEM, network, new OperationMoves<>());
     }
 
     @Test
@@ -71,7 +71,7 @@ class PortDirectMovesTest {
         });
         filter.setItem(0, new ItemStack(Items.DIRT));
         var network = new Network();
-        assertEquals(20, PortDirectMoves.pullSlots(handler, handler, 0, filter, 1000, ResourceKinds.ITEM, network,
+        assertEquals(20, PortDirectMoves.pullSlots(handler, handler, 0, filter, 1000, ResourceTypes.ITEM, network,
                 new OperationMoves<>()));
         assertEquals(20, network.count, "the network got the dirt");
         assertArrayEquals(new int[]{64, 64, 64, 0}, handler.count, "the stone stays, the dirt left");
@@ -95,12 +95,12 @@ class PortDirectMovesTest {
         }
 
         @Override
-        public long batchLimit(ResourceKind<?> kind) {
+        public long batchLimit(ResourceType<?> kind) {
             return Long.MAX_VALUE;
         }
 
         @Override
-        public KindKey<?> kindKey(Resource resource) {
+        public StoredKey<?> storedKey(Resource resource) {
             return StorageKeys.of(resource);
         }
 
@@ -110,7 +110,7 @@ class PortDirectMovesTest {
         }
 
         @Override
-        public long insert(KindKey<?> key, long amount, TransactionContext transaction) {
+        public long insert(StoredKey<?> key, long amount, TransactionContext transaction) {
             if (failOn != null && key.key() instanceof ItemKey item && item.item().equals(failOn)) {
                 throw new IllegalStateException("broken network");
             }
@@ -120,17 +120,17 @@ class PortDirectMovesTest {
         }
 
         @Override
-        public long extract(KindKey<?> key, long amount, TransactionContext transaction) {
+        public long extract(StoredKey<?> key, long amount, TransactionContext transaction) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public long beginOperation(ResourceKind<?> kind) {
+        public long beginOperation(ResourceType<?> kind) {
             return Long.MAX_VALUE;
         }
 
         @Override
-        public boolean finishOperation(ResourceKind<?> kind, long moved, TransactionContext transaction) {
+        public boolean finishOperation(ResourceType<?> kind, long moved, TransactionContext transaction) {
             paid++;
             paidFor += moved;
             return true;

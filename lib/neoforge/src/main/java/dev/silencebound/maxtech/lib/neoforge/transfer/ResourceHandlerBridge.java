@@ -3,14 +3,14 @@ package dev.silencebound.maxtech.lib.neoforge.transfer;
 import com.google.common.primitives.Ints;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
-import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindBridge;
-import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindBridges;
-import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindHandler;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
+import dev.silencebound.maxtech.lib.neoforge.api.transfer.ResourceBridge;
+import dev.silencebound.maxtech.lib.neoforge.api.transfer.ResourceBridges;
+import dev.silencebound.maxtech.lib.neoforge.api.transfer.TypeHandler;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
-import dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.ForeignKinds;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.ForeignResources;
 import dev.silencebound.maxtech.lib.shim.transfer.resource.Resource;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import java.util.Optional;
@@ -24,12 +24,12 @@ import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The item and fluid {@link KindBridge}s: thin wrappers over NeoForge's {@code ResourceHandler} capabilities, which
- * take part in transactions, except 1.21.1 handlers ({@code ForeignKinds}). Amounts saturate to {@code int}. A handler
- * wrapper keeps the last resource it read and the last key it converted (by equality), so reading an unchanged handler
- * or moving the same resource again allocates nothing.
+ * The item and fluid {@link ResourceBridge}s: thin wrappers over NeoForge's {@code ResourceHandler} capabilities, which
+ * take part in transactions, except 1.21.1 handlers ({@code ForeignResources}). Amounts saturate to {@code int}. A
+ * handler wrapper keeps the last resource it read and the last key it converted (by equality), so reading an unchanged
+ * handler or moving the same resource again allocates nothing.
  */
-public final class ResourceHandlerBridge<K, R extends Resource> implements KindBridge<K> {
+public final class ResourceHandlerBridge<K, R extends Resource> implements ResourceBridge<K> {
     private final BlockCapability<ResourceHandler<R>, @Nullable Direction> capability;
     private final Function<R, K> toKey;
     private final Function<K, R> toResource;
@@ -43,10 +43,10 @@ public final class ResourceHandlerBridge<K, R extends Resource> implements KindB
 
     /** Registers the item and fluid bridges; Lib calls it once during its construction. */
     public static void register() {
-        KindBridges.register(ResourceKinds.ITEM, new ResourceHandlerBridge<>(Capabilities.Item.BLOCK, StackKeys::of,
+        ResourceBridges.register(ResourceTypes.ITEM, new ResourceHandlerBridge<>(Capabilities.Item.BLOCK, StackKeys::of,
                 (ItemKey key) -> StackKeys.toResource(key)));
-        KindBridges.register(ResourceKinds.FLUID, new ResourceHandlerBridge<>(Capabilities.Fluid.BLOCK, StackKeys::of,
-                (FluidKey key) -> StackKeys.toResource(key)));
+        ResourceBridges.register(ResourceTypes.FLUID, new ResourceHandlerBridge<>(Capabilities.Fluid.BLOCK,
+                StackKeys::of, (FluidKey key) -> StackKeys.toResource(key)));
     }
 
     @Override
@@ -56,24 +56,24 @@ public final class ResourceHandlerBridge<K, R extends Resource> implements KindB
                 level, pos, side, isValid, onInvalidate);
         return new Cache<>() {
             private @Nullable ResourceHandler<R> last;
-            private Optional<KindHandler<K>> wrapped = Optional.empty();
+            private Optional<TypeHandler<K>> wrapped = Optional.empty();
 
             @Override
             @SuppressWarnings("ReferenceEquality") // the same handler instance keeps its wrapper
-            public Optional<KindHandler<K>> handler() {
+            public Optional<TypeHandler<K>> handler() {
                 ResourceHandler<R> current = cache.getCapability();
                 if (current != last) {
                     last = current;
                     wrapped = current == null
                             ? Optional.empty()
-                            : Optional.of(ForeignKinds.wrap(current, new Wrapped(current), toResource));
+                            : Optional.of(ForeignResources.wrap(current, new Wrapped(current), toResource));
                 }
                 return wrapped;
             }
         };
     }
 
-    private final class Wrapped implements KindHandler<K> {
+    private final class Wrapped implements TypeHandler<K> {
         private final ResourceHandler<R> handler;
         private @Nullable R lastRead;
         private Optional<K> lastReadKey = Optional.empty();

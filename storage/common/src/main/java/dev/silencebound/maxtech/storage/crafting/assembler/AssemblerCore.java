@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.crafting.assembler;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternTable;
@@ -139,9 +139,9 @@ public final class AssemblerCore {
      * paid in the same transaction as the craft, which opens and commits its own, so no outcome crafts without paying
      * or pays without crafting.
      */
-    public boolean craft(ServerLevel level, CraftingPattern pattern, int crafts, Object2LongMap<KindKey<?>> inputs,
+    public boolean craft(ServerLevel level, CraftingPattern pattern, int crafts, Object2LongMap<StoredKey<?>> inputs,
             NetworkState network, DeviceLink payer) {
-        KindKey<?>[] keys = InputAssignment.assign(pattern, crafts, inputs);
+        StoredKey<?>[] keys = InputAssignment.assign(pattern, crafts, inputs);
         recipeChanged = false;
         if (keys == null || crafts < 1) {
             return false;

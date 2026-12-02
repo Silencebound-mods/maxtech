@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.lib.api.network.NetworkManager;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.config.ServerConfig;
@@ -281,7 +281,7 @@ public final class PortPerfGameTests {
         for (int i = 0; i < DRIVES; i++) {
             drives.add(NetworkGameTests.device(helper, NetworkGameTests.at(2 + i)));
         }
-        KindKey<?>[] keys = new KindKey<?>[KINDS];
+        StoredKey<?>[] keys = new StoredKey<?>[KINDS];
         int found = 0;
         for (Item item : BuiltInRegistries.ITEM) {
             if (found == KINDS) {
@@ -303,7 +303,7 @@ public final class PortPerfGameTests {
 
     /** One timed burst; empties the drives again afterwards, untimed, so a retry starts from the same state. */
     private static long burst(GameTestHelper helper, BlockPos controller, List<TestStorage.TestDevice> drives,
-            KindKey<?>[] keys) {
+            StoredKey<?>[] keys) {
         NetworkState network = NetworkGameTests.state(helper, controller);
         FeBuffer buffer = NetworkGameTests.controllerEntity(helper, controller).buffer();
         long nanos = 0;
@@ -311,7 +311,7 @@ public final class PortPerfGameTests {
         int operations = 0;
         while (stored < BURST_ITEMS) {
             buffer.load(buffer.capacity());
-            KindKey<?> key = keys[operations % KINDS];
+            StoredKey<?> key = keys[operations % KINDS];
             long start = System.nanoTime();
             long moved;
             try (Transaction transaction = Transaction.openRoot()) {
@@ -324,20 +324,20 @@ public final class PortPerfGameTests {
             operations++;
         }
         long indexed = 0;
-        for (KindKey<?> key : keys) {
+        for (StoredKey<?> key : keys) {
             indexed += network.contents().amount(key);
         }
         helper.assertValueEqual(indexed, BURST_ITEMS, "indexed items");
         long held = 0;
         for (TestStorage.TestDevice drive : drives) {
-            for (KindKey<?> key : keys) {
+            for (StoredKey<?> key : keys) {
                 held += drive.provider.amount(key);
             }
         }
         helper.assertValueEqual(held, BURST_ITEMS, "items in the drives");
         LOGGER.info("{}: {} items in {} inserts took {} ms (budget {} ms).", BURST, stored, operations, millis(nanos),
                 millis(BURST_BUDGET_NANOS));
-        for (KindKey<?> key : keys) {
+        for (StoredKey<?> key : keys) {
             long left = network.contents().amount(key);
             while (left > 0) {
                 buffer.load(buffer.capacity());

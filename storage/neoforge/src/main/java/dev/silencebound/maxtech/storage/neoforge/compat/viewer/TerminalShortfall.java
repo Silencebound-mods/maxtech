@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.compat.viewer;
 
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.sync.ClientSyncedList;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
@@ -29,38 +29,38 @@ public final class TerminalShortfall {
     /**
      * One recipe input: the item or fluid keys that satisfy it (any one of them) and how many of one are needed.
      */
-    public record Input(List<KindKey<?>> candidates, long need) {
+    public record Input(List<StoredKey<?>> candidates, long need) {
     }
 
     /**
      * The missing inputs by their index in the list given to {@link #compute}, the first missing input the network can
      * craft with its amount, and every missing craftable input as one order list.
      */
-    public record Result(List<Integer> missing, @Nullable KindKey<?> craftable, long amount,
+    public record Result(List<Integer> missing, @Nullable StoredKey<?> craftable, long amount,
             List<CraftingPlanner.Root> craftables) {
     }
 
-    private @Nullable ClientSyncedList<KindKey<?>> cachedList;
+    private @Nullable ClientSyncedList<StoredKey<?>> cachedList;
     private int cachedVersion = -1;
-    private final Object2LongOpenHashMap<KindKey<?>> stored = new Object2LongOpenHashMap<>();
+    private final Object2LongOpenHashMap<StoredKey<?>> stored = new Object2LongOpenHashMap<>();
 
     /** Inputs with no candidates count as satisfied. */
     @SuppressWarnings("ReferenceEquality") // one client list object per open menu
     public Result compute(TerminalMenu menu, Player player, List<Input> inputs) {
-        ClientSyncedList<KindKey<?>> list = menu.clientList();
+        ClientSyncedList<StoredKey<?>> list = menu.clientList();
         if (list != cachedList || list.version() != cachedVersion) {
             cachedList = list;
             cachedVersion = list.version();
             stored.clear();
             for (IntIterator it = list.ids().iterator(); it.hasNext();) {
                 int id = it.nextInt();
-                KindKey<?> key = list.entry(id);
+                StoredKey<?> key = list.entry(id);
                 if (key != null) {
                     stored.addTo(key, list.count(id));
                 }
             }
         }
-        Object2LongOpenHashMap<KindKey<?>> available = new Object2LongOpenHashMap<>(stored);
+        Object2LongOpenHashMap<StoredKey<?>> available = new Object2LongOpenHashMap<>(stored);
         Inventory inventory = player.getInventory();
         for (int i = 0; i < Inventory.INVENTORY_SIZE; i++) {
             ItemStack stack = inventory.getItem(i);
@@ -79,8 +79,8 @@ public final class TerminalShortfall {
             }
         }
         List<Integer> missing = new ArrayList<>();
-        KindKey<?> craftable = null;
-        Object2LongLinkedOpenHashMap<KindKey<?>> craftables = new Object2LongLinkedOpenHashMap<>();
+        StoredKey<?> craftable = null;
+        Object2LongLinkedOpenHashMap<StoredKey<?>> craftables = new Object2LongLinkedOpenHashMap<>();
         for (int index = 0; index < inputs.size(); index++) {
             Input input = inputs.get(index);
             if (input.candidates().isEmpty()) {
@@ -88,7 +88,7 @@ public final class TerminalShortfall {
             }
             long need = input.need();
             boolean found = false;
-            for (KindKey<?> candidate : input.candidates()) {
+            for (StoredKey<?> candidate : input.candidates()) {
                 if (available.getLong(candidate) >= need) {
                     available.addTo(candidate, -need);
                     found = true;
@@ -99,7 +99,7 @@ public final class TerminalShortfall {
                 continue;
             }
             missing.add(index);
-            for (KindKey<?> candidate : input.candidates()) {
+            for (StoredKey<?> candidate : input.candidates()) {
                 if (menu.craftingData().isCraftable(candidate)) {
                     if (craftable == null) {
                         craftable = candidate;
@@ -110,7 +110,7 @@ public final class TerminalShortfall {
             }
         }
         List<CraftingPlanner.Root> roots = new ArrayList<>(craftables.size());
-        for (Object2LongMap.Entry<KindKey<?>> entry : craftables.object2LongEntrySet()) {
+        for (Object2LongMap.Entry<StoredKey<?>> entry : craftables.object2LongEntrySet()) {
             roots.add(new CraftingPlanner.Root(entry.getKey(), entry.getLongValue()));
         }
         return new Result(missing, craftable, craftable == null ? 0 : craftables.getLong(craftable), roots);

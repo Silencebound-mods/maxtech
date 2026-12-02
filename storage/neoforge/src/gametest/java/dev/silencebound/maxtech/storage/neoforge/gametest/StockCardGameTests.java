@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -74,8 +74,8 @@ public final class StockCardGameTests {
     private static final List<String> NAMES = new ArrayList<>();
     private static final String CLASSIC = "crafting_stock_classic_does_nothing";
     private static final String REAL = "crafting_stock_real_queue_furnace";
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
-    private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
     /** {@code crafting.cardIntervalTicks} in both presets. */
     private static final int INTERVAL = 100;
     /** Slack for the network scheduler's pass and the request's own tick. */
@@ -126,7 +126,7 @@ public final class StockCardGameTests {
         return state;
     }
 
-    private static StockRule rule(KindKey<?> key, long keep, long restart, long batch) {
+    private static StockRule rule(StoredKey<?> key, long keep, long restart, long batch) {
         return StockRule.EMPTY.withKey(Optional.of(key)).withKeep(keep).withRestart(restart).withBatch(batch);
     }
 

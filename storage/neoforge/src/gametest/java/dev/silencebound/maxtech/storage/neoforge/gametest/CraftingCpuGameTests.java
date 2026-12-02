@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.multiblock.Multiblocks;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
@@ -85,10 +85,10 @@ public final class CraftingCpuGameTests {
             "cpu_job_through_controller_join", "cpu_cluster_changes_keep_job", "cpu_reload_keeps_job"};
     /** One run of a CPU working a job, mean. */
     private static final long RUN_BUDGET_NANOS = 200_000;
-    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
-    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
-    private static final KindKey<ItemKey> COAL = StorageKeys.of(ItemKey.of(Items.COAL));
-    private static final KindKey<ItemKey> TORCH = StorageKeys.of(ItemKey.of(Items.TORCH));
+    private static final StoredKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final StoredKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
+    private static final StoredKey<ItemKey> COAL = StorageKeys.of(ItemKey.of(Items.COAL));
+    private static final StoredKey<ItemKey> TORCH = StorageKeys.of(ItemKey.of(Items.TORCH));
     private static final CraftingPattern STICKS = crafting(Items.STICK, 4, List.of(in(Items.OAK_PLANKS, 2)));
     private static final CraftingPattern TORCHES = crafting(Items.TORCH, 4,
             List.of(in(Items.COAL, 1), in(Items.STICK, 1)));
@@ -185,7 +185,7 @@ public final class CraftingCpuGameTests {
     }
 
     /** Plans {@code amount} of {@code key} now and queues it for a player; fails the test on a refusal. */
-    private static CraftingJob submit(NetworkState network, KindKey<?> key, long amount, JobQueue.Request request) {
+    private static CraftingJob submit(NetworkState network, StoredKey<?> key, long amount, JobQueue.Request request) {
         CraftingPlanner.Result plan = CraftingPlanner.planNow(network, key, amount);
         JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan, request);
         return submission.job().orElseThrow(() -> new GameTestAssertException(("refused: " + submission.refusal())));
@@ -204,7 +204,7 @@ public final class CraftingCpuGameTests {
      * Stores {@code amount} of {@code key} as if a provider pulled it out of a machine and reports it to
      * {@link CraftingDeliveries}; returns how much running jobs counted (their main outputs received).
      */
-    private static long offer(NetworkState network, KindKey<?> key, long amount, boolean unused) {
+    private static long offer(NetworkState network, StoredKey<?> key, long amount, boolean unused) {
         long before = received(network);
         NetworkGameTests.insert(network, key, amount);
         CraftingDeliveries.delivered(network, key, amount);
@@ -661,8 +661,8 @@ public final class CraftingCpuGameTests {
      * reports them, the CPU counts and takes them, and the job ends done with both ingots in storage.
      */
     private static void furnaceEndToEnd(GameTestHelper helper) {
-        KindKey<ItemKey> rawIron = StorageKeys.of(ItemKey.of(Items.RAW_IRON));
-        KindKey<ItemKey> iron = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
+        StoredKey<ItemKey> rawIron = StorageKeys.of(ItemKey.of(Items.RAW_IRON));
+        StoredKey<ItemKey> iron = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
         CraftingPattern smelt = new CraftingPattern(CraftingPattern.Kind.PROCESSING,
                 List.of(in(Items.RAW_IRON, 1), in(Items.COAL, 1)), List.of(new PatternOutput(iron, 1, 1f)),
                 Optional.empty(), Optional.empty());

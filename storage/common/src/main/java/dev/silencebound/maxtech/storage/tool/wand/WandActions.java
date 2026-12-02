@@ -341,7 +341,7 @@ public final class WandActions {
             BlockPos pos, BlockState state, Item item) {
         boolean crossing = UplinkReach.crossing(player, wand);
         try (Transaction transaction = Transaction.openRoot()) {
-            long stored = network.insert(network.kindKey(ItemKey.of(item)), 1, transaction, player);
+            long stored = network.insert(network.storedKey(ItemKey.of(item)), 1, transaction, player);
             if (stored < 1 || (crossing && !DimensionBridge.pay(network, transaction))) {
                 return Removal.FULL;
             }
@@ -448,7 +448,7 @@ public final class WandActions {
         }
         long stored;
         try (Transaction transaction = Transaction.openRoot()) {
-            stored = network.insert(network.kindKey(ItemKey.of(stack)), stack.getCount(), transaction, player);
+            stored = network.insert(network.storedKey(ItemKey.of(stack)), stack.getCount(), transaction, player);
             transaction.commit();
         }
         ItemStack rest = stack.copyWithCount(stack.getCount() - (int) stored);

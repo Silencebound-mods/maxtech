@@ -53,7 +53,7 @@ public final class ResearchTexts {
         ModContent.CONTENT.translation(WAITING, "Reading research...");
         for (TaskType type : TaskType.values()) {
             ModContent.CONTENT.translation(task(type), switch (type) {
-                case STORE_KINDS -> "Store %s kinds in one network";
+                case STORE_KINDS -> "Store %s types in one network";
                 case STORE_ITEMS -> "Store %s items in one network";
                 case CELL_FILL -> "Fill a cell to %s%%";
                 case MACHINE_RUNS -> "Finish %s machine runs";

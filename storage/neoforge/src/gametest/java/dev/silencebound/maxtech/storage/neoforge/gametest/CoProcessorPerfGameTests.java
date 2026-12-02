@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -78,7 +78,7 @@ public final class CoProcessorPerfGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(cpu(helper, core).stats().lanes() > LEAVES, "lanes for all"))
                 .thenExecute(() -> {
                     NetworkState network = CoProcessorGameTests.network(host);
-                    for (KindKey<ItemKey> source : wide.sources()) {
+                    for (StoredKey<ItemKey> source : wide.sources()) {
                         NetworkGameTests.insert(network, source, CRAFTS);
                     }
                     CoProcessorGameTests.submit(network, wide);

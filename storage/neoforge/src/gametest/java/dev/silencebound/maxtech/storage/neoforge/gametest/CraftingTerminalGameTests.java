@@ -5,7 +5,7 @@ import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridMenus;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -80,7 +80,7 @@ public final class CraftingTerminalGameTests {
             "crafting_terminal_remainder_network_full", "crafting_terminal_remainder_without_deposit",
             "crafting_terminal_worn_tool_stays", "crafting_terminal_two_menus",
             "crafting_terminal_shift_keeps_remainder_room", "crafting_terminal_recipe_choice"};
-    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final StoredKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
     private static final int TERMINAL_X = 3;
     private static final Registrar<Item> ITEMS = Registrars.create(MaxtechStorage.MOD_ID, Registries.ITEM);
     /**

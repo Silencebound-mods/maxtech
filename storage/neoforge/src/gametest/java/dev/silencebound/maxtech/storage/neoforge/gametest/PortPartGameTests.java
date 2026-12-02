@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
@@ -77,7 +77,7 @@ public final class PortPartGameTests {
     private static final String[] NAMES = {"part_port_moves_at_tier_rate", "part_port_wakes_on_inventory_change",
             "part_port_keeps_filter_in_item", "part_research_terminal_opens", "part_port_settings_round_trip",
             "redstone_port_part_signal", "redstone_port_part_pulse"};
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     private static final long POWER = 10_000;
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
             GameTestRegistries.TEST_FUNCTION);

@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.lib.transfer;
 import dev.silencebound.maxtech.lib.api.energy.EnergyEndpoint;
 import dev.silencebound.maxtech.lib.api.energy.FeRate;
 import dev.silencebound.maxtech.lib.api.resource.EnergyKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaces;
 import dev.silencebound.maxtech.lib.api.transfer.PortFilter;
@@ -75,7 +75,7 @@ final class EnergyChannel extends PortChannel {
 
     EnergyChannel(EnergyEndpoint[] endpoints, Runnable[] onChange, boolean[] pushes, boolean[] pulls,
             Set<PortFaceMode> allowedModes, long ownerCap) {
-        super(ResourceKinds.ENERGY, allowedModes, ownerCap);
+        super(ResourceTypes.ENERGY, allowedModes, ownerCap);
         this.endpoints = endpoints.clone();
         this.onChange = onChange.clone();
         this.pushes = pushes;
@@ -96,7 +96,7 @@ final class EnergyChannel extends PortChannel {
     /** Energy has one key: a filter either lets it move or keeps it in. */
     @Override
     void settingsChanged(PortSettings settings) {
-        PortFilter<EnergyKey> filter = settings.filter(ResourceKinds.ENERGY).orElse(null);
+        PortFilter<EnergyKey> filter = settings.filter(ResourceTypes.ENERGY).orElse(null);
         filterAllows = filter == null || filter.test(EnergyKey.INSTANCE);
     }
 
@@ -165,10 +165,10 @@ final class EnergyChannel extends PortChannel {
                 face = renewFace(faces, LOOKUP, port, i, face);
             }
             LibTransferPort neighbour = port.neighbour(i);
-            EnergyChannel other = neighbour == null ? null : sameKind(neighbour.channel(ResourceKinds.ENERGY));
+            EnergyChannel other = neighbour == null ? null : sameKind(neighbour.channel(ResourceTypes.ENERGY));
             PortFaceMode facing = other == null || neighbour == null
                     ? PortFaceMode.OFF
-                    : neighbour.settings().mode(ResourceKinds.ENERGY, FACES[i].getOpposite());
+                    : neighbour.settings().mode(ResourceTypes.ENERGY, FACES[i].getOpposite());
             if (!mode.movesAgainst(facing)) {
                 continue;
             }

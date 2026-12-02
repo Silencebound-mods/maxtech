@@ -2,8 +2,8 @@ package dev.silencebound.maxtech.storage.crafting.plan;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
@@ -51,21 +51,21 @@ import org.jspecify.annotations.Nullable;
  * are kept for the result. A generator recipe plans as a {@link PlanTree#GENERATOR generator} step. Not thread-safe:
  * one instance serves one plan on its worker thread.
  */
-final class BookRoutes implements Function<KindKey<?>, List<Planner.Pattern<KindKey<?>>>> {
+final class BookRoutes implements Function<StoredKey<?>, List<Planner.Pattern<StoredKey<?>>>> {
     private final RecipeIndex index;
-    private final Object2LongMap<KindKey<?>> stock;
-    private final Map<KindKey<?>, List<Planner.Pattern<KindKey<?>>>> providers;
-    private final ToIntFunction<Planner.Pattern<KindKey<?>>> providerPriority;
+    private final Object2LongMap<StoredKey<?>> stock;
+    private final Map<StoredKey<?>, List<Planner.Pattern<StoredKey<?>>>> providers;
+    private final ToIntFunction<Planner.Pattern<StoredKey<?>>> providerPriority;
     private final int firstId;
-    private final Object2ObjectOpenHashMap<KindKey<?>, List<Planner.Pattern<KindKey<?>>>> routes = new Object2ObjectOpenHashMap<>();
+    private final Object2ObjectOpenHashMap<StoredKey<?>, List<Planner.Pattern<StoredKey<?>>>> routes = new Object2ObjectOpenHashMap<>();
     private final ObjectArrayList<CraftingPattern> patterns = new ObjectArrayList<>();
     private final ObjectArrayList<Recipe> recipes = new ObjectArrayList<>();
     /** Stored keys per tag, worked out once per plan. */
-    private final Object2ObjectOpenHashMap<TagKey<?>, List<KindKey<?>>> tagged = new Object2ObjectOpenHashMap<>();
+    private final Object2ObjectOpenHashMap<TagKey<?>, List<StoredKey<?>>> tagged = new Object2ObjectOpenHashMap<>();
 
-    BookRoutes(RecipeIndex index, Object2LongMap<KindKey<?>> stock,
-            Map<KindKey<?>, List<Planner.Pattern<KindKey<?>>>> providers,
-            ToIntFunction<Planner.Pattern<KindKey<?>>> providerPriority, int firstId) {
+    BookRoutes(RecipeIndex index, Object2LongMap<StoredKey<?>> stock,
+            Map<StoredKey<?>, List<Planner.Pattern<StoredKey<?>>>> providers,
+            ToIntFunction<Planner.Pattern<StoredKey<?>>> providerPriority, int firstId) {
         this.index = index;
         this.stock = stock;
         this.providers = providers;
@@ -74,8 +74,8 @@ final class BookRoutes implements Function<KindKey<?>, List<Planner.Pattern<Kind
     }
 
     @Override
-    public List<Planner.Pattern<KindKey<?>>> apply(KindKey<?> key) {
-        List<Planner.Pattern<KindKey<?>>> known = routes.get(key);
+    public List<Planner.Pattern<StoredKey<?>>> apply(StoredKey<?> key) {
+        List<Planner.Pattern<StoredKey<?>>> known = routes.get(key);
         if (known == null) {
             known = merge(key);
             routes.put(key, known);
@@ -93,13 +93,13 @@ final class BookRoutes implements Function<KindKey<?>, List<Planner.Pattern<Kind
         return patterns;
     }
 
-    private List<Planner.Pattern<KindKey<?>>> merge(KindKey<?> key) {
-        List<Planner.Pattern<KindKey<?>>> theirs = providers.getOrDefault(key, List.of());
+    private List<Planner.Pattern<StoredKey<?>>> merge(StoredKey<?> key) {
+        List<Planner.Pattern<StoredKey<?>>> theirs = providers.getOrDefault(key, List.of());
         List<Recipe> book = index.recipesFor(key);
         if (book.isEmpty()) {
             return theirs;
         }
-        List<Planner.Pattern<KindKey<?>>> merged = new ArrayList<>(book.size() + theirs.size());
+        List<Planner.Pattern<StoredKey<?>>> merged = new ArrayList<>(book.size() + theirs.size());
         int p = 0;
         for (int b = 0; b < book.size(); b++) {
             Recipe recipe = book.get(b);
@@ -114,7 +114,7 @@ final class BookRoutes implements Function<KindKey<?>, List<Planner.Pattern<Kind
         return merged;
     }
 
-    private Planner.Pattern<KindKey<?>> convert(Recipe recipe) {
+    private Planner.Pattern<StoredKey<?>> convert(Recipe recipe) {
         PatternOutput main = recipe.mainOutput();
         if (recipe.worker() instanceof WorkerType.Generator) {
             // Generator steps make one unit per craft, as generator providers' do.
@@ -124,10 +124,10 @@ final class BookRoutes implements Function<KindKey<?>, List<Planner.Pattern<Kind
         int id = firstId + patterns.size();
         patterns.add(pattern);
         recipes.add(recipe);
-        List<Planner.Input<KindKey<?>>> inputs = new ArrayList<>(recipe.inputs().size());
+        List<Planner.Input<StoredKey<?>>> inputs = new ArrayList<>(recipe.inputs().size());
         boolean leaves = PatternTable.hasRemainders(pattern);
         for (int i = 0; i < recipe.inputs().size(); i++) {
-            List<KindKey<?>> candidates = candidates(recipe, i);
+            List<StoredKey<?>> candidates = candidates(recipe, i);
             boolean returned = PatternReturns.returned(pattern, i);
             long amount = recipe.inputs().get(i).amount();
             inputs.add(new Planner.Input<>(candidates, amount, returned,
@@ -140,11 +140,11 @@ final class BookRoutes implements Function<KindKey<?>, List<Planner.Pattern<Kind
      * What each candidate leaves per craft (a bucket from a water bucket), at the candidate's index, amount 0 for
      * nothing; empty when none leaves anything.
      */
-    private static List<Planner.Remainder<KindKey<?>>> remainders(List<KindKey<?>> candidates, long amount) {
+    private static List<Planner.Remainder<StoredKey<?>>> remainders(List<StoredKey<?>> candidates, long amount) {
         @Nullable
-        List<Planner.Remainder<KindKey<?>>> out = null;
+        List<Planner.Remainder<StoredKey<?>>> out = null;
         for (int c = 0; c < candidates.size(); c++) {
-            Planner.Remainder<KindKey<?>> remainder = CraftingPlanner.remainder(candidates.get(c), amount);
+            Planner.Remainder<StoredKey<?>> remainder = CraftingPlanner.remainder(candidates.get(c), amount);
             if (remainder != null && out == null) {
                 out = new ArrayList<>(candidates.size());
                 for (int k = 0; k < c; k++) {
@@ -164,8 +164,8 @@ final class BookRoutes implements Function<KindKey<?>, List<Planner.Pattern<Kind
     }
 
     /** The keys input {@code slot} of {@code recipe} may take, its picked key first. */
-    List<KindKey<?>> candidates(Recipe recipe, int slot) {
-        KindKey<?> picked = recipe.picked().get(slot);
+    List<StoredKey<?>> candidates(Recipe recipe, int slot) {
+        StoredKey<?> picked = recipe.picked().get(slot);
         Recipe.SlotOverride override = recipe.overrides().get(slot);
         if (override instanceof Recipe.SlotOverride.PinExact pin) {
             return List.of(pin.key());
@@ -174,13 +174,13 @@ final class BookRoutes implements Function<KindKey<?>, List<Planner.Pattern<Kind
             if (inTag(picked, open.tag())) {
                 return withPicked(picked, tagged(open.tag()));
             }
-            List<KindKey<?>> stored = tagged(open.tag());
+            List<StoredKey<?>> stored = tagged(open.tag());
             // The picked key is not in the tag: a shortfall names the tag's first entry instead.
             return stored.isEmpty() ? List.of(firstOf(open.tag()).orElse(picked)) : stored;
         }
-        boolean open = picked.kind() == ResourceKinds.ITEM
+        boolean open = picked.type() == ResourceTypes.ITEM
                 ? recipe.substitutes().items()
-                : picked.kind() == ResourceKinds.FLUID && recipe.substitutes().fluids();
+                : picked.type() == ResourceTypes.FLUID && recipe.substitutes().fluids();
         if (!open || recipe.recipe().isEmpty()) {
             return List.of(picked);
         }
@@ -195,8 +195,8 @@ final class BookRoutes implements Function<KindKey<?>, List<Planner.Pattern<Kind
     }
 
     /** {@code picked} followed by {@code others} without it. */
-    private static List<KindKey<?>> withPicked(KindKey<?> picked, List<KindKey<?>> others) {
-        List<KindKey<?>> out = new ArrayList<>(others.size() + 1);
+    private static List<StoredKey<?>> withPicked(StoredKey<?> picked, List<StoredKey<?>> others) {
+        List<StoredKey<?>> out = new ArrayList<>(others.size() + 1);
         out.add(picked);
         for (int i = 0; i < others.size(); i++) {
             if (!others.get(i).equals(picked)) {
@@ -206,11 +206,11 @@ final class BookRoutes implements Function<KindKey<?>, List<Planner.Pattern<Kind
         return out;
     }
 
-    private List<KindKey<?>> tagged(TagKey<?> tag) {
-        List<KindKey<?>> known = tagged.get(tag);
+    private List<StoredKey<?>> tagged(TagKey<?> tag) {
+        List<StoredKey<?>> known = tagged.get(tag);
         if (known == null) {
             known = new ArrayList<>();
-            for (KindKey<?> stored : stock.keySet()) {
+            for (StoredKey<?> stored : stock.keySet()) {
                 if (inTag(stored, tag)) {
                     known.add(stored);
                 }
@@ -221,14 +221,14 @@ final class BookRoutes implements Function<KindKey<?>, List<Planner.Pattern<Kind
     }
 
     /** The first entry of an item or fluid tag, if it has one. */
-    private static Optional<KindKey<?>> firstOf(TagKey<?> tag) {
+    private static Optional<StoredKey<?>> firstOf(TagKey<?> tag) {
         if (tag.isFor(Registries.ITEM)) {
             for (Holder<Item> holder : BuiltInRegistries.ITEM.getTagOrEmpty(itemTag(tag))) {
-                return Optional.of(new KindKey<>(ResourceKinds.ITEM, ItemKey.of(holder.value())));
+                return Optional.of(new StoredKey<>(ResourceTypes.ITEM, ItemKey.of(holder.value())));
             }
         } else if (tag.isFor(Registries.FLUID)) {
             for (Holder<Fluid> holder : BuiltInRegistries.FLUID.getTagOrEmpty(fluidTag(tag))) {
-                return Optional.of(new KindKey<>(ResourceKinds.FLUID, FluidKey.of(holder.value())));
+                return Optional.of(new StoredKey<>(ResourceTypes.FLUID, FluidKey.of(holder.value())));
             }
         }
         return Optional.empty();
@@ -247,7 +247,7 @@ final class BookRoutes implements Function<KindKey<?>, List<Planner.Pattern<Kind
     }
 
     /** Whether the item or fluid {@code key} is in {@code tag}; false for a tag of the other registry. */
-    static boolean inTag(KindKey<?> key, TagKey<?> tag) {
+    static boolean inTag(StoredKey<?> key, TagKey<?> tag) {
         if (key.key() instanceof ItemKey item) {
             return tag.isFor(Registries.ITEM) && item.item().builtInRegistryHolder().is(itemTag(tag));
         }

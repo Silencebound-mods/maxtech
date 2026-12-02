@@ -6,8 +6,8 @@ import com.refinedmods.refinedstorage.common.support.resource.FluidResource;
 import com.refinedmods.refinedstorage.common.support.resource.ItemResource;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -24,7 +24,7 @@ final class RsKeys {
     }
 
     /** RS's resource for {@code key}; null for kinds other than items and fluids. */
-    static @Nullable ResourceKey resource(KindKey<?> key) {
+    static @Nullable ResourceKey resource(StoredKey<?> key) {
         return switch (key.key()) {
             case FluidKey fluid -> new FluidResource(fluid.fluid(), fluid.components());
             case ItemKey item -> new ItemResource(item.item(), item.components());
@@ -33,12 +33,12 @@ final class RsKeys {
     }
 
     /** Storage's key for {@code resource}, or null for resources other than items and fluids (from RS addons). */
-    static @Nullable KindKey<?> key(ResourceKey resource) {
+    static @Nullable StoredKey<?> key(ResourceKey resource) {
         if (resource instanceof ItemResource item) {
-            return new KindKey<>(ResourceKinds.ITEM, ItemKey.of(item.item(), item.components()));
+            return new StoredKey<>(ResourceTypes.ITEM, ItemKey.of(item.item(), item.components()));
         }
         if (resource instanceof FluidResource fluid) {
-            return new KindKey<>(ResourceKinds.FLUID, FluidKey.of(fluid.fluid(), fluid.components()));
+            return new StoredKey<>(ResourceTypes.FLUID, FluidKey.of(fluid.fluid(), fluid.components()));
         }
         return null;
     }

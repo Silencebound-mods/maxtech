@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import com.mojang.authlib.GameProfile;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -24,7 +24,7 @@ import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import dev.silencebound.maxtech.storage.terminal.TerminalLayout;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import dev.silencebound.maxtech.storage.terminal.TerminalSource;
-import dev.silencebound.maxtech.storage.terminal.KindChoice;
+import dev.silencebound.maxtech.storage.terminal.ResourceTypeChoice;
 import dev.silencebound.maxtech.storage.terminal.TerminalView;
 import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalBlock;
 import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalContent;
@@ -76,14 +76,14 @@ public final class ViewFilterGameTests {
     private static final String[] NAMES = {"view_filter_matching", "view_filter_menu_edits",
             "view_filter_slots_persist_and_drop", "view_filter_crafting_slots_persist_and_drop",
             "view_filter_pattern_slots_persist_and_drop", "terminal_relayout_keeps_slots"};
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
-    private static final KindKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
-    private static final KindKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
-    private static final KindKey<ItemKey> OAK_LOG = StorageKeys.of(ItemKey.of(Items.OAK_LOG));
-    private static final KindKey<ItemKey> BIRCH_LOG = StorageKeys.of(ItemKey.of(Items.BIRCH_LOG));
-    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
-    private static final KindKey<ItemKey> SWORD = StorageKeys.of(ItemKey.of(Items.DIAMOND_SWORD));
-    private static final KindKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
+    private static final StoredKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
+    private static final StoredKey<ItemKey> OAK_LOG = StorageKeys.of(ItemKey.of(Items.OAK_LOG));
+    private static final StoredKey<ItemKey> BIRCH_LOG = StorageKeys.of(ItemKey.of(Items.BIRCH_LOG));
+    private static final StoredKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final StoredKey<ItemKey> SWORD = StorageKeys.of(ItemKey.of(Items.DIAMOND_SWORD));
+    private static final StoredKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
 
     static {
         TestStorage.init();
@@ -128,11 +128,11 @@ public final class ViewFilterGameTests {
         return new CellFilter(List.of(entries), fuzzy, deny);
     }
 
-    private static boolean shows(@Nullable Predicate<KindKey<?>> filter, KindKey<?> key) {
+    private static boolean shows(@Nullable Predicate<StoredKey<?>> filter, StoredKey<?> key) {
         return filter == null || filter.test(key);
     }
 
-    private static void check(GameTestHelper helper, @Nullable Predicate<KindKey<?>> filter, KindKey<?> key,
+    private static void check(GameTestHelper helper, @Nullable Predicate<StoredKey<?>> filter, StoredKey<?> key,
             boolean expected, String what) {
         helper.assertValueEqual(shows(filter, key), expected, what);
     }
@@ -141,49 +141,49 @@ public final class ViewFilterGameTests {
     private static void matching(GameTestHelper helper) {
         ItemStack worn = new ItemStack(Items.DIAMOND_SWORD);
         worn.setDamageValue(10);
-        KindKey<ItemKey> wornSword = StorageKeys.of(ItemKey.of(worn));
-        KindChoice all = KindChoice.ALL;
+        StoredKey<ItemKey> wornSword = StorageKeys.of(ItemKey.of(worn));
+        ResourceTypeChoice all = ResourceTypeChoice.ALL;
 
-        Predicate<KindKey<?>> exact = ViewFilters.of(all, List.of(filter(false, false, CellFilter.Entry.of(SWORD))));
+        Predicate<StoredKey<?>> exact = ViewFilters.of(all, List.of(filter(false, false, CellFilter.Entry.of(SWORD))));
         check(helper, exact, SWORD, true, "exact: the sword itself");
         check(helper, exact, wornSword, false, "exact: not a worn sword");
         check(helper, exact, COBBLE, false, "exact: nothing else");
 
-        Predicate<KindKey<?>> fuzzy = ViewFilters.of(all, List.of(filter(true, false, CellFilter.Entry.of(SWORD))));
+        Predicate<StoredKey<?>> fuzzy = ViewFilters.of(all, List.of(filter(true, false, CellFilter.Entry.of(SWORD))));
         check(helper, fuzzy, wornSword, true, "fuzzy: a worn sword too");
         check(helper, fuzzy, COBBLE, false, "fuzzy: nothing else");
 
         CellFilter.Entry logs = new CellFilter.Entry(OAK_LOG,
                 Optional.of(ResourceLocation.withDefaultNamespace("logs")));
-        Predicate<KindKey<?>> tag = ViewFilters.of(all, List.of(filter(false, false, logs)));
+        Predicate<StoredKey<?>> tag = ViewFilters.of(all, List.of(filter(false, false, logs)));
         check(helper, tag, BIRCH_LOG, true, "tag: another log");
         check(helper, tag, PLANKS, false, "tag: not planks");
 
-        Predicate<KindKey<?>> hide = ViewFilters.of(all, List.of(filter(false, true, CellFilter.Entry.of(COBBLE))));
+        Predicate<StoredKey<?>> hide = ViewFilters.of(all, List.of(filter(false, true, CellFilter.Entry.of(COBBLE))));
         check(helper, hide, COBBLE, false, "hide: the listed item");
         check(helper, hide, DIRT, true, "hide: everything else");
         check(helper, hide, WATER, true, "hide: fluids too");
 
         CellFilter cobble = filter(false, false, CellFilter.Entry.of(COBBLE));
         CellFilter dirt = filter(false, false, CellFilter.Entry.of(DIRT));
-        Predicate<KindKey<?>> union = ViewFilters.of(all, List.of(cobble, dirt));
+        Predicate<StoredKey<?>> union = ViewFilters.of(all, List.of(cobble, dirt));
         check(helper, union, COBBLE, true, "union: the first filter's item");
         check(helper, union, DIRT, true, "union: the second filter's item");
         check(helper, union, STONE, false, "union: neither filter's");
 
-        Predicate<KindKey<?>> showAndHide = ViewFilters.of(all,
+        Predicate<StoredKey<?>> showAndHide = ViewFilters.of(all,
                 List.of(cobble, filter(false, true, CellFilter.Entry.of(COBBLE))));
         check(helper, showAndHide, COBBLE, true, "show cobble or hide cobble: cobble shows");
         check(helper, showAndHide, STONE, true, "show cobble or hide cobble: so does the rest");
 
         helper.assertTrue(ViewFilters.of(all, List.of(CellFilter.EMPTY, CellFilter.EMPTY)) == null,
                 "blank filters limit nothing");
-        Predicate<KindKey<?>> blankAndCobble = ViewFilters.of(all, List.of(CellFilter.EMPTY, cobble));
+        Predicate<StoredKey<?>> blankAndCobble = ViewFilters.of(all, List.of(CellFilter.EMPTY, cobble));
         check(helper, blankAndCobble, DIRT, false, "a blank filter beside another adds nothing");
 
-        Predicate<KindKey<?>> fluids = ViewFilters.of(all, List.of(filter(false, false, CellFilter.Entry.of(WATER))));
+        Predicate<StoredKey<?>> fluids = ViewFilters.of(all, List.of(filter(false, false, CellFilter.Entry.of(WATER))));
         check(helper, fluids, WATER, true, "a fluid entry");
-        Predicate<KindKey<?>> itemsOnly = ViewFilters.of(KindChoice.of(TerminalView.ITEMS),
+        Predicate<StoredKey<?>> itemsOnly = ViewFilters.of(ResourceTypeChoice.of(TerminalView.ITEMS),
                 List.of(filter(false, false, CellFilter.Entry.of(WATER), CellFilter.Entry.of(COBBLE))));
         check(helper, itemsOnly, WATER, false, "the items view hides fluids a filter shows");
         check(helper, itemsOnly, COBBLE, true, "the items view with a filter");

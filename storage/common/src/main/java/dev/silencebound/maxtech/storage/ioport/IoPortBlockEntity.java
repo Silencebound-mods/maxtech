@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.ioport;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
@@ -441,7 +441,7 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
 
     /** One input slot's pass: the keys it goes over, where it is, and whether anything moved since it started. */
     private static final class Pass {
-        final ObjectArrayList<KindKey<?>> keys = new ObjectArrayList<>();
+        final ObjectArrayList<StoredKey<?>> keys = new ObjectArrayList<>();
         int cursor;
         boolean started;
         boolean moved;
@@ -473,7 +473,7 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
     }
 
     private final class Task implements StorageTask, StorageProvider.Visitor {
-        private ObjectArrayList<KindKey<?>> collecting = new ObjectArrayList<>();
+        private ObjectArrayList<StoredKey<?>> collecting = new ObjectArrayList<>();
         private int budget;
         private int scans;
 
@@ -490,7 +490,7 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
         }
 
         @Override
-        public void visit(KindKey<?> key, long amount) {
+        public void visit(StoredKey<?> key, long amount) {
             collecting.add(key);
         }
 
@@ -595,7 +595,7 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
                 if (budget <= 0 || scans <= 0) {
                     return Turn.SPENT;
                 }
-                KindKey<?> key = pass.keys.get(pass.cursor);
+                StoredKey<?> key = pass.keys.get(pass.cursor);
                 long count = mode == IoPortMode.UNLOAD ? unloadOne(cell, key, transfer) : loadOne(cell, key, transfer);
                 if (count > 0) {
                     budget--;
@@ -635,7 +635,7 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
             }
             IntIterator ids = network.contents().snapshot().totals().keySet().iterator();
             while (ids.hasNext()) {
-                KindKey<?> key = network.kindKey(ids.nextInt());
+                StoredKey<?> key = network.storedKey(ids.nextInt());
                 if (key != null) {
                     pass.keys.add(key);
                 }
@@ -648,11 +648,11 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
      * gives exactly that, in one root transaction. Returns what moved; 0 when the network took nothing, -1 when the
      * cell holds none.
      */
-    static long unloadOne(CellInventory cell, KindKey<?> key, StorageTransfer transfer) {
+    static long unloadOne(CellInventory cell, StoredKey<?> key, StorageTransfer transfer) {
         if (!StorageKeys.movable(key)) {
             return -1;
         }
-        long want = Math.min(cell.amount(key), transfer.batchLimit(key.kind()));
+        long want = Math.min(cell.amount(key), transfer.batchLimit(key.type()));
         if (want <= 0) {
             return -1;
         }
@@ -672,11 +672,11 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
      * Measured by the cell's count, so a void-overflow cell never takes from the network what it would destroy. Returns
      * what moved; -1 when the cell takes none of {@code key}, 0 when the network gave none.
      */
-    static long loadOne(CellInventory cell, KindKey<?> key, StorageTransfer transfer) {
+    static long loadOne(CellInventory cell, StoredKey<?> key, StorageTransfer transfer) {
         if (!StorageKeys.movable(key)) {
             return -1;
         }
-        long want = transfer.batchLimit(key.kind());
+        long want = transfer.batchLimit(key.type());
         try (Transaction root = Transaction.openRoot()) {
             long room = room(cell, key, want, root);
             if (room <= 0) {
@@ -696,7 +696,7 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
         }
     }
 
-    private static long room(CellInventory cell, KindKey<?> key, long want, TransactionContext root) {
+    private static long room(CellInventory cell, StoredKey<?> key, long want, TransactionContext root) {
         try (Transaction simulation = Transaction.open(root)) {
             long before = cell.amount(key);
             cell.insert(key, want, simulation);

@@ -105,7 +105,7 @@ public final class NetworkInfo {
         ModContent.CONTENT.translation(NO_POWER_KEY, "Not enough power for an operation");
         ModContent.CONTENT.translation(NETWORK_KEY, "Network: %s nodes, %s devices, %s zones");
         ModContent.CONTENT.translation(AD_HOC_KEY, "No controller: %s of %s channels in use");
-        ModContent.CONTENT.translation(CONTENTS_KEY, "Stored: %s kinds, %s operations so far");
+        ModContent.CONTENT.translation(CONTENTS_KEY, "Stored: %s types, %s operations so far");
         ModContent.CONTENT.translation(OWNER_KEY, "Owner: %s");
         ModContent.CONTENT.translation(NO_NETWORK_KEY, "Not in a storage network");
         ModContent.CONTENT.translation(PART_KEY, "Part: %s");

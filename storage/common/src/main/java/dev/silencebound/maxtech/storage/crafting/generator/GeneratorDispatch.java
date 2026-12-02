@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.generator;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.crafting.pattern.GeneratorSource;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -75,7 +75,7 @@ public final class GeneratorDispatch {
     }
 
     /** Orders {@code amount} of {@code key} for job {@code job}; returns what a generator took on, 0 when none. */
-    public static long order(NetworkState network, KindKey<?> key, UUID job, long amount) {
+    public static long order(NetworkState network, StoredKey<?> key, UUID job, long amount) {
         if (amount <= 0) {
             return 0;
         }
@@ -87,7 +87,7 @@ public final class GeneratorDispatch {
         return taken;
     }
 
-    private static long orderOn(NetworkState network, KindKey<?> key, UUID job, long amount) {
+    private static long orderOn(NetworkState network, StoredKey<?> key, UUID job, long amount) {
         GeneratorSource pick = pick(network.patterns().generatorsFor(key));
         return pick == null ? 0 : pick.order(job, amount);
     }
@@ -111,7 +111,7 @@ public final class GeneratorDispatch {
     }
 
     /** What the generators for {@code key} on the network and linked ones still owe job {@code job}. */
-    public static long owed(NetworkState network, KindKey<?> key, UUID job) {
+    public static long owed(NetworkState network, StoredKey<?> key, UUID job) {
         long total = owed(network.patterns().generatorsFor(key), job);
         List<NetworkState> linked = network.linkedNetworks();
         for (int i = 0; i < linked.size(); i++) {
@@ -132,7 +132,7 @@ public final class GeneratorDispatch {
      * Tells the generators for {@code key} on {@code network} that jobs counted {@code amount} of it arriving there and
      * left it in storage as finished outputs ({@link GeneratorSource#stayed}).
      */
-    public static void stayed(NetworkState network, KindKey<?> key, long amount) {
+    public static void stayed(NetworkState network, StoredKey<?> key, long amount) {
         List<GeneratorSource> generators = network.patterns().generatorsFor(key);
         for (int i = 0; i < generators.size(); i++) {
             generators.get(i).stayed(network, amount);
@@ -140,7 +140,7 @@ public final class GeneratorDispatch {
     }
 
     /** Whether some generator for {@code key} is on the network or a linked one, whether or not it can work now. */
-    public static boolean present(NetworkState network, KindKey<?> key) {
+    public static boolean present(NetworkState network, StoredKey<?> key) {
         if (!network.patterns().generatorsFor(key).isEmpty()) {
             return true;
         }
@@ -157,7 +157,7 @@ public final class GeneratorDispatch {
      * The fastest measured rate of the network's own generators for {@code key}, as ticks per 1,000 units, or 0 when
      * none has measured one yet.
      */
-    public static long ticksPerThousand(NetworkState network, KindKey<?> key) {
+    public static long ticksPerThousand(NetworkState network, StoredKey<?> key) {
         List<GeneratorSource> generators = network.patterns().generatorsFor(key);
         long best = 0;
         for (int i = 0; i < generators.size(); i++) {

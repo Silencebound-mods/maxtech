@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.neoforge.client;
 
 import dev.silencebound.maxtech.storage.network.StorageKeys;
-import dev.silencebound.maxtech.storage.display.client.KindSprite;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.storage.display.client.ResourceSprite;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.silencebound.maxtech.storage.display.DisplayWalls;
@@ -99,7 +99,7 @@ final class SmartLabelRenderer implements BlockEntityRenderer<SmartLabelBlockEnt
         boolean other;
         boolean otherFluid;
         final ItemStackRenderState icon = new ItemStackRenderState();
-        final KindSprite sprite = new KindSprite();
+        final ResourceSprite sprite = new ResourceSprite();
         final Bar bar = new Bar();
     }
 
@@ -121,9 +121,9 @@ final class SmartLabelRenderer implements BlockEntityRenderer<SmartLabelBlockEnt
         state.value = view.value();
         state.max = view.max();
         Optional<Item> item = settings.item();
-        Optional<KindKey<?>> other = settings.other();
+        Optional<StoredKey<?>> other = settings.other();
         state.other = settings.mode() == LabelMode.ITEM && item.isEmpty() && other.isPresent();
-        state.otherFluid = state.other && StorageKeys.countsLikeFluid(other.get().kind());
+        state.otherFluid = state.other && StorageKeys.countsLikeFluid(other.get().type());
         state.hasIcon = settings.mode() == LabelMode.ITEM && (item.isPresent() || state.other);
         if (state.other && other.isPresent()) {
             state.sprite.set(other.get());

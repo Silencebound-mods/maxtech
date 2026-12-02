@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
@@ -58,8 +58,8 @@ import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class SubnetGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
-    private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
     private static final String SETTINGS = "subnet_settings_saved";
     private static final String PARENT_FE = "subnet_draws_parent_fe";
     private static final String TOO_LITTLE = "subnet_parent_too_little_fe";
@@ -371,7 +371,7 @@ public final class SubnetGameTests {
         }).thenSucceed();
     }
 
-    private static long extract(NetworkState network, KindKey<?> key, long amount) {
+    private static long extract(NetworkState network, StoredKey<?> key, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = network.extract(key, amount, transaction);
             transaction.commit();

@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.terminal.client;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.terminal.TerminalAction;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import java.util.ArrayList;
@@ -20,7 +20,7 @@ import net.minecraft.resources.ResourceLocation;
 public final class EntryMenu {
     /** What a row acts on: the entry the menu was opened for, and the screen's means to act on it. */
     public interface Target {
-        KindKey<?> key();
+        StoredKey<?> key();
 
         /** The id of the entry in the terminal's list, as the server knows it. */
         int entryId();

@@ -4,9 +4,9 @@ import dev.silencebound.maxtech.lib.api.client.resource.ResourceLook;
 import dev.silencebound.maxtech.lib.api.client.resource.ResourceLooks;
 import dev.silencebound.maxtech.lib.api.resource.AmountUnit;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.RenderPipelines;
@@ -23,9 +23,9 @@ import org.jspecify.annotations.Nullable;
  * A tank in the Accent look: an outlined well that fills from the bottom with the resource's own sprite, tiled and
  * tinted by its kind's {@link ResourceLook} ({@link FluidLook} for fluids), with tick marks at each quarter on the
  * left. The tooltip and narration give the resource's name and "1,250 / 8,000 mB", or "Empty" and "0 / 8,000 mB"; the
- * amount is in the resource's {@linkplain ResourceKind#unit() unit} ("1,250 / 8,000" for kinds counted one by one). A
+ * amount is in the resource's {@linkplain ResourceType#unit() unit} ("1,250 / 8,000" for kinds counted one by one). A
  * kind without a registered look draws only the well, named by its kind id; unknown contents
- * ({@link KindKey#isUnknown()}) draw the same and read "Unknown", never "Empty". The values are read every frame from
+ * ({@link StoredKey#isUnknown()}) draw the same and read "Unknown", never "Empty". The values are read every frame from
  * the suppliers. The size includes the one-pixel outline; {@link #WIDTH} fits one 16 pixel sprite column. Client thread
  * only.
  */
@@ -46,7 +46,7 @@ public final class AccentTank extends AccentBar {
     private static final int QUARTER_TICK = 2;
     private static final int HALF_TICK = 4;
 
-    private final Supplier<Optional<KindKey<?>>> resource;
+    private final Supplier<Optional<StoredKey<?>>> resource;
     private final AmountUnit emptyUnit;
     private final LongSupplier amount;
     private final LongSupplier capacity;
@@ -54,13 +54,13 @@ public final class AccentTank extends AccentBar {
     private int[] ticks = new int[0];
     private int ticksHeight = -1;
     /** The unknown key whose kind's unit {@link #unknownUnit} holds, so hovering looks the kind up once. */
-    private @Nullable KindKey<?> unknownFor;
+    private @Nullable StoredKey<?> unknownFor;
     private AmountUnit unknownUnit;
 
     /** A fluid tank showing {@code fluid}, {@code amount} and {@code capacity} in mB, read every frame. */
     public AccentTank(int x, int y, int width, int height, AccentTheme theme, Supplier<Optional<FluidKey>> fluid,
             LongSupplier amount, LongSupplier capacity) {
-        this(x, y, width, height, theme, AmountUnit.MILLIBUCKETS, new FluidAsKind(fluid), amount, capacity);
+        this(x, y, width, height, theme, AmountUnit.MILLIBUCKETS, new FluidAsResource(fluid), amount, capacity);
     }
 
     /**
@@ -69,7 +69,7 @@ public final class AccentTank extends AccentBar {
      * that is not loaded. {@code resource} should return a kept {@code Optional}, as menu values do.
      */
     public AccentTank(int x, int y, int width, int height, AccentTheme theme, AmountUnit emptyUnit,
-            Supplier<Optional<KindKey<?>>> resource, LongSupplier amount, LongSupplier capacity) {
+            Supplier<Optional<StoredKey<?>>> resource, LongSupplier amount, LongSupplier capacity) {
         super(x, y, width, height, theme);
         this.resource = resource;
         this.emptyUnit = emptyUnit;
@@ -80,24 +80,24 @@ public final class AccentTank extends AccentBar {
 
     @Override
     public List<Component> tooltip() {
-        Optional<KindKey<?>> key = resource.get();
+        Optional<StoredKey<?>> key = resource.get();
         long held = amount.getAsLong();
         long total = capacity.getAsLong();
         if (key.isEmpty()) {
             return tooltip(null, held, total, emptyUnit);
         }
-        KindKey<?> present = key.get();
+        StoredKey<?> present = key.get();
         if (present.isUnknown()) {
             return unknownTooltip(held, total, unknownUnit(present));
         }
-        return tooltip(name(present), held, total, present.kind().unit());
+        return tooltip(name(present), held, total, present.type().unit());
     }
 
     /** The unit of unknown contents' kind when it is loaded, else {@code emptyUnit}; looked up when the key changes. */
-    private AmountUnit unknownUnit(KindKey<?> key) {
+    private AmountUnit unknownUnit(StoredKey<?> key) {
         if (!key.equals(unknownFor)) {
             unknownFor = key;
-            unknownUnit = ResourceKinds.byId(key.kindId()).map(ResourceKind::unit).orElse(emptyUnit);
+            unknownUnit = ResourceTypes.byId(key.typeId()).map(ResourceType::unit).orElse(emptyUnit);
         }
         return unknownUnit;
     }
@@ -140,9 +140,9 @@ public final class AccentTank extends AccentBar {
     }
 
     /** The resource's name from its kind's look, or its kind id when the kind has no look. */
-    private static <K> Component name(KindKey<K> key) {
-        ResourceLook<K> look = ResourceLooks.getOrNull(key.kind());
-        return look != null ? look.name(key.key()) : Component.literal(key.kindId().toString());
+    private static <K> Component name(StoredKey<K> key) {
+        ResourceLook<K> look = ResourceLooks.getOrNull(key.type());
+        return look != null ? look.name(key.key()) : Component.literal(key.typeId().toString());
     }
 
     /**
@@ -170,7 +170,7 @@ public final class AccentTank extends AccentBar {
         int right = x + width - 1;
         int bottom = y + height - 1;
         graphics.fill(left, top, right, bottom, Accent.SLOT);
-        Optional<KindKey<?>> key = resource.get();
+        Optional<StoredKey<?>> key = resource.get();
         int filled = fill(amount.getAsLong(), capacity.getAsLong(), bottom - top);
         if (key.isPresent() && filled > 0) {
             drawFill(graphics, key.get(), left, right, bottom, filled);
@@ -187,9 +187,9 @@ public final class AccentTank extends AccentBar {
     }
 
     /** Tiles the resource's sprite over the filled part; nothing for a kind without a look (unknown ones included). */
-    private static <K> void drawFill(GuiGraphicsExtractor graphics, KindKey<K> key, int left, int right, int bottom,
+    private static <K> void drawFill(GuiGraphicsExtractor graphics, StoredKey<K> key, int left, int right, int bottom,
             int filled) {
-        ResourceLook<K> look = ResourceLooks.getOrNull(key.kind());
+        ResourceLook<K> look = ResourceLooks.getOrNull(key.type());
         if (look == null) {
             return;
         }
@@ -208,24 +208,24 @@ public final class AccentTank extends AccentBar {
     }
 
     /**
-     * A fluid supplier read as a supplier of kind keys; wraps a fluid only when it changed, so a supplier returning a
+     * A fluid supplier read as a supplier of stored keys; wraps a fluid only when it changed, so a supplier returning a
      * kept {@code Optional} costs nothing per frame.
      */
-    private static final class FluidAsKind implements Supplier<Optional<KindKey<?>>> {
+    private static final class FluidAsResource implements Supplier<Optional<StoredKey<?>>> {
         private final Supplier<Optional<FluidKey>> fluid;
         private Optional<FluidKey> last = Optional.empty();
-        private Optional<KindKey<?>> wrapped = Optional.empty();
+        private Optional<StoredKey<?>> wrapped = Optional.empty();
 
-        FluidAsKind(Supplier<Optional<FluidKey>> fluid) {
+        FluidAsResource(Supplier<Optional<FluidKey>> fluid) {
             this.fluid = fluid;
         }
 
         @Override
-        public Optional<KindKey<?>> get() {
+        public Optional<StoredKey<?>> get() {
             Optional<FluidKey> current = fluid.get();
             if (!current.equals(last)) {
                 last = current;
-                wrapped = current.map(key -> new KindKey<>(ResourceKinds.FLUID, key));
+                wrapped = current.map(key -> new StoredKey<>(ResourceTypes.FLUID, key));
             }
             return wrapped;
         }

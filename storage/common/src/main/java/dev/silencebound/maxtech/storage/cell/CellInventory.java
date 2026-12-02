@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.cell;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.resource.KeyCounts;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.network.ByteCapacity;
@@ -37,7 +37,7 @@ import org.jspecify.annotations.Nullable;
 public final class CellInventory extends SnapshotJournal<CellInventory.Mark> implements StorageProvider, ByteCapacity {
     private final CellStorage storage;
     private final CellStorage.StoredCell cell;
-    private final KeyCounts<KindKey<?>> counts;
+    private final KeyCounts<StoredKey<?>> counts;
     private final CellKeys keys;
     private final CellType type;
     private int priority;
@@ -52,7 +52,7 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
     private final long ownUnits;
     /**
      * Units per byte of other kinds a type holding several takes (the universal cell's chemicals), by
-     * {@link ResourceKind#index()}, asked of the type once per kind; 0 until asked.
+     * {@link ResourceType#index()}, asked of the type once per kind; 0 until asked.
      */
     private long[] otherUnits = new long[0];
     private final boolean bulk;
@@ -77,7 +77,7 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
     private final LongArrayList logDeltas = new LongArrayList();
     private final ObjectArrayList<Mark> marks = new ObjectArrayList<>();
     /** What void overflow destroyed in the open transaction (key, amount); told to the listener on commit. */
-    private final ObjectArrayList<KindKey<?>> voidKeys = new ObjectArrayList<>();
+    private final ObjectArrayList<StoredKey<?>> voidKeys = new ObjectArrayList<>();
     private final LongArrayList voidAmounts = new LongArrayList();
     /** Per key id, the deltas of the transaction being committed; empty between commits. */
     private final Int2LongOpenHashMap committed = new Int2LongOpenHashMap();
@@ -102,8 +102,8 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
         this.filter = data.filter().matcher();
         this.kindBytes = StorageServerConfig.CELL_KIND_BYTES.getAsLong();
         this.componentKindBytes = StorageServerConfig.CELL_COMPONENT_KIND_BYTES.getAsLong();
-        this.itemUnits = type.unitsPerByte(ResourceKinds.ITEM);
-        this.fluidUnits = type.unitsPerByte(ResourceKinds.FLUID);
+        this.itemUnits = type.unitsPerByte(ResourceTypes.ITEM);
+        this.fluidUnits = type.unitsPerByte(ResourceTypes.FLUID);
         this.ownUnits = type.unitsPerByte(type.kind());
         // Kept entries (keys of a removed mod) keep taking their bytes, so the cell cannot be overfilled meanwhile.
         KeptKeys kept = cell.kept;
@@ -116,7 +116,7 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
         ObjectIterator<Int2LongMap.Entry> it = Int2LongMaps.fastIterator(counts.view());
         while (it.hasNext()) {
             Int2LongMap.Entry entry = it.next();
-            KindKey<?> key = keys.storedKey(entry.getIntKey());
+            StoredKey<?> key = keys.storedKey(entry.getIntKey());
             if (key != null) {
                 // Saturates: kept entries of a kind the type refuses count as Long.MAX_VALUE (the cell is full).
                 long own = bytes(key, entry.getLongValue());
@@ -147,52 +147,52 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
      * network's recovery bin, M7C item 20).
      */
     @Override
-    public long insert(KindKey<?> kindKey, long amount, TransactionContext transaction) {
+    public long insert(StoredKey<?> storedKey, long amount, TransactionContext transaction) {
         checkAmount(amount);
-        if (amount == 0 || !CellKeys.storable(kindKey) || closed || draining || readOnly || !type.accepts(kindKey)
-                || (partition && !filter.accepts(kindKey))) {
+        if (amount == 0 || !CellKeys.storable(storedKey) || closed || draining || readOnly || !type.accepts(storedKey)
+                || (partition && !filter.accepts(storedKey))) {
             return 0;
         }
-        int id = keys.id(kindKey);
+        int id = keys.id(storedKey);
         long count = id < 0 ? 0 : counts.count(id);
         long room = bulk && count == 0 && kinds() > 0
                 ? 0
-                : CellBytes.room(count, overhead(kindKey), usedBytes, totalBytes, unitsPerByte(kindKey));
+                : CellBytes.room(count, overhead(storedKey), usedBytes, totalBytes, unitsPerByte(storedKey));
         long moved = Math.min(amount, room);
-        long voided = voidOverflow && filter.voids(kindKey) ? amount - Math.max(0, moved) : 0;
+        long voided = voidOverflow && filter.voids(storedKey) ? amount - Math.max(0, moved) : 0;
         if (moved > 0 || voided > 0) {
             updateSnapshots(transaction);
         }
         if (moved > 0) {
             if (id < 0) {
-                id = keys.intern(kindKey);
+                id = keys.intern(storedKey);
             }
-            apply(id, kindKey, moved);
+            apply(id, storedKey, moved);
         }
         if (voided > 0) {
-            voidKeys.add(kindKey);
+            voidKeys.add(storedKey);
             voidAmounts.add(voided);
         }
         return Math.max(0, moved) + voided;
     }
 
     @Override
-    public long extract(KindKey<?> kindKey, long amount, TransactionContext transaction) {
+    public long extract(StoredKey<?> storedKey, long amount, TransactionContext transaction) {
         checkAmount(amount);
-        if (amount == 0 || !CellKeys.storable(kindKey) || closed || extractsHeld) {
+        if (amount == 0 || !CellKeys.storable(storedKey) || closed || extractsHeld) {
             return 0;
         }
-        int id = keys.id(kindKey);
+        int id = keys.id(storedKey);
         long moved = id < 0 ? 0 : Math.min(amount, counts.count(id));
         if (moved <= 0) {
             return 0;
         }
         updateSnapshots(transaction);
-        apply(id, kindKey, -moved);
+        apply(id, storedKey, -moved);
         return moved;
     }
 
-    private void apply(int id, KindKey<?> key, long delta) {
+    private void apply(int id, StoredKey<?> key, long delta) {
         long before = counts.count(id);
         long after = counts.add(id, delta);
         long change = bytes(key, after) - bytes(key, before);
@@ -210,7 +210,7 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
         }
     }
 
-    private long bytes(KindKey<?> key, long count) {
+    private long bytes(StoredKey<?> key, long count) {
         return CellBytes.bytes(count, overhead(key), unitsPerByte(key));
     }
 
@@ -218,20 +218,20 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
      * Bytes {@code count} of {@code key} takes in this cell, saved with the entry ({@link KeptKeys}); -1 for a key the
      * cell cannot hold.
      */
-    long savedBytes(KindKey<?> key, long count) {
+    long savedBytes(StoredKey<?> key, long count) {
         return CellKeys.storable(key) ? bytes(key, count) : -1;
     }
 
-    private long overhead(KindKey<?> key) {
+    private long overhead(StoredKey<?> key) {
         return StorageKeys.hasComponents(key) ? componentKindBytes : kindBytes;
     }
 
-    private long unitsPerByte(KindKey<?> key) {
-        ResourceKind<?> kind = key.kind();
-        if (kind == ResourceKinds.FLUID) {
+    private long unitsPerByte(StoredKey<?> key) {
+        ResourceType<?> kind = key.type();
+        if (kind == ResourceTypes.FLUID) {
             return fluidUnits;
         }
-        if (kind == ResourceKinds.ITEM) {
+        if (kind == ResourceTypes.ITEM) {
             return itemUnits;
         }
         int index = kind.index();
@@ -250,7 +250,7 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
     }
 
     @Override
-    public long amount(KindKey<?> key) {
+    public long amount(StoredKey<?> key) {
         int id = keys.id(key);
         return id < 0 ? 0 : counts.count(id);
     }
@@ -260,7 +260,7 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
         ObjectIterator<Int2LongMap.Entry> it = Int2LongMaps.fastIterator(counts.view());
         while (it.hasNext()) {
             Int2LongMap.Entry entry = it.next();
-            KindKey<?> key = keys.key(entry.getIntKey());
+            StoredKey<?> key = keys.key(entry.getIntKey());
             if (key != null) {
                 visitor.visit(key, entry.getLongValue());
             }
@@ -312,18 +312,18 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
         this.extractsHeld = held;
     }
 
-    /** The counts by key id (ids of {@link #kindKey(int)}); a read-only live view, not to be kept. */
+    /** The counts by key id (ids of {@link #storedKey(int)}); a read-only live view, not to be kept. */
     public Int2LongMap contents() {
         return counts.view();
     }
 
-    /** The kind key with id {@code id} in the cells' shared key registry; {@code null} for an id not in use. */
-    public @Nullable KindKey<?> kindKey(int id) {
+    /** The stored key with id {@code id} in the cells' shared key registry; {@code null} for an id not in use. */
+    public @Nullable StoredKey<?> storedKey(int id) {
         return keys.key(id);
     }
 
     /** The id of {@code key} in the cells' shared key registry; -1 for a key never interned. */
-    public int keyId(KindKey<?> key) {
+    public int keyId(StoredKey<?> key) {
         return keys.id(key);
     }
 
@@ -418,7 +418,7 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
     protected void revertToSnapshot(Mark snapshot) {
         for (int i = logIds.size() - 1; i >= snapshot.position; i--) {
             int id = logIds.getInt(i);
-            KindKey<?> key = keys.storedKey(id);
+            StoredKey<?> key = keys.storedKey(id);
             long before = counts.count(id);
             long after = counts.add(id, -logDeltas.getLong(i));
             if (key != null) {
@@ -451,7 +451,7 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
             int id = logIds.getInt(i);
             // remove returns 0 for an id already reported, so each key is reported once with its sum.
             long delta = committed.remove(id);
-            KindKey<?> key = keys.key(id);
+            StoredKey<?> key = keys.key(id);
             if (delta != 0 && current != null && key != null) {
                 current.changed(key, delta);
             }

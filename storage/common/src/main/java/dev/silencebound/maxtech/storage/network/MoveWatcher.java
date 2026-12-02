@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.network;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
@@ -14,5 +14,5 @@ public interface MoveWatcher {
      * {@code amount} of {@code key} went in (positive) or came out (negative) at game time {@code gameTime}, for
      * {@code player}, or for automation when null.
      */
-    void moved(KindKey<?> key, long amount, @Nullable UUID player, long gameTime);
+    void moved(StoredKey<?> key, long amount, @Nullable UUID player, long gameTime);
 }

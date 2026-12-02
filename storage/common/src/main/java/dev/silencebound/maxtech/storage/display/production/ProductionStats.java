@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.display.production;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.iface.InterfaceDevice;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.ItemMoveListener;
@@ -133,13 +133,13 @@ public final class ProductionStats implements ItemMoveListener {
         if (stats == null) {
             stats = new ProductionStats(network.level());
             ALL.put(network, stats);
-            network.listenItemMoves((KindKey<?>) null, stats);
+            network.listenItemMoves((StoredKey<?>) null, stats);
         }
         return stats;
     }
 
     @Override
-    public void itemsMoved(KindKey<?> key, long amount, @Nullable NetworkDevice device) {
+    public void itemsMoved(StoredKey<?> key, long amount, @Nullable NetworkDevice device) {
         if (amount == 0 || !(key.key() instanceof ItemKey item)) {
             return;
         }

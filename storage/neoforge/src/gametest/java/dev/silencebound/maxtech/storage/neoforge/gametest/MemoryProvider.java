@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.SnapshotJournal;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import dev.silencebound.maxtech.storage.network.ByteCapacity;
@@ -16,11 +16,11 @@ import org.jspecify.annotations.Nullable;
  * reporting committed changes to the network's listener as the contract asks. {@link #setDirect} changes it behind the
  * network's back, the way an external inventory can. Holds items and fluids only; keys of other kinds move nothing.
  */
-final class MemoryProvider extends SnapshotJournal<Object2LongOpenHashMap<KindKey<?>>>
+final class MemoryProvider extends SnapshotJournal<Object2LongOpenHashMap<StoredKey<?>>>
         implements
             StorageProvider,
             ByteCapacity {
-    private final Object2LongOpenHashMap<KindKey<?>> amounts = new Object2LongOpenHashMap<>();
+    private final Object2LongOpenHashMap<StoredKey<?>> amounts = new Object2LongOpenHashMap<>();
     private final long capacity;
     private boolean countBytes;
     private final int priority;
@@ -42,7 +42,7 @@ final class MemoryProvider extends SnapshotJournal<Object2LongOpenHashMap<KindKe
     }
 
     @Override
-    public long insert(KindKey<?> key, long amount, TransactionContext transaction) {
+    public long insert(StoredKey<?> key, long amount, TransactionContext transaction) {
         checkAmount(amount);
         long moved = refuseInserts || !StorageKeys.storable(key) ? 0 : Math.min(amount, capacity - total());
         if (moved <= 0) {
@@ -54,7 +54,7 @@ final class MemoryProvider extends SnapshotJournal<Object2LongOpenHashMap<KindKe
     }
 
     @Override
-    public long extract(KindKey<?> key, long amount, TransactionContext transaction) {
+    public long extract(StoredKey<?> key, long amount, TransactionContext transaction) {
         checkAmount(amount);
         long moved = Math.min(amount, amounts.getLong(key));
         if (moved <= 0) {
@@ -74,7 +74,7 @@ final class MemoryProvider extends SnapshotJournal<Object2LongOpenHashMap<KindKe
     }
 
     @Override
-    public long amount(KindKey<?> key) {
+    public long amount(StoredKey<?> key) {
         return amounts.getLong(key);
     }
 
@@ -98,7 +98,7 @@ final class MemoryProvider extends SnapshotJournal<Object2LongOpenHashMap<KindKe
 
     @Override
     public void forEachStored(Visitor visitor) {
-        for (Object2LongMap.Entry<KindKey<?>> entry : amounts.object2LongEntrySet()) {
+        for (Object2LongMap.Entry<StoredKey<?>> entry : amounts.object2LongEntrySet()) {
             visitor.visit(entry.getKey(), entry.getLongValue());
         }
     }
@@ -114,7 +114,7 @@ final class MemoryProvider extends SnapshotJournal<Object2LongOpenHashMap<KindKe
     }
 
     /** Sets an amount without a transaction and tells the network, like an inventory changed by hand. */
-    void setDirect(KindKey<?> key, long amount) {
+    void setDirect(StoredKey<?> key, long amount) {
         long before = amounts.getLong(key);
         if (amount <= 0) {
             amounts.removeLong(key);
@@ -128,25 +128,25 @@ final class MemoryProvider extends SnapshotJournal<Object2LongOpenHashMap<KindKe
     }
 
     @Override
-    protected Object2LongOpenHashMap<KindKey<?>> createSnapshot() {
+    protected Object2LongOpenHashMap<StoredKey<?>> createSnapshot() {
         return new Object2LongOpenHashMap<>(amounts);
     }
 
     @Override
-    protected void revertToSnapshot(Object2LongOpenHashMap<KindKey<?>> snapshot) {
+    protected void revertToSnapshot(Object2LongOpenHashMap<StoredKey<?>> snapshot) {
         amounts.clear();
         amounts.putAll(snapshot);
     }
 
     @Override
-    protected void onRootCommit(Object2LongOpenHashMap<KindKey<?>> original) {
+    protected void onRootCommit(Object2LongOpenHashMap<StoredKey<?>> original) {
         Listener current = listener;
         if (current == null) {
             return;
         }
-        ObjectOpenHashSet<KindKey<?>> keys = new ObjectOpenHashSet<>(original.keySet());
+        ObjectOpenHashSet<StoredKey<?>> keys = new ObjectOpenHashSet<>(original.keySet());
         keys.addAll(amounts.keySet());
-        for (KindKey<?> key : keys) {
+        for (StoredKey<?> key : keys) {
             long delta = amounts.getLong(key) - original.getLong(key);
             if (delta != 0) {
                 current.changed(key, delta);

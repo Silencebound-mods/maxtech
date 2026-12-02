@@ -7,8 +7,8 @@ import dev.silencebound.maxtech.lib.api.research.ResearchOption;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.research.ResearchTree;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.storage.api.StorageDevice;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
@@ -102,7 +102,7 @@ final class NetworkResearch implements NetworkObserver {
     }
 
     @Override
-    public void keyChanged(KindKey<?> key, long total, long delta) {
+    public void keyChanged(StoredKey<?> key, long total, long delta) {
         if (key.key() instanceof ItemKey item) {
             items += delta;
             for (int i = 0; i < filterCounters.length; i++) {
@@ -163,8 +163,8 @@ final class NetworkResearch implements NetworkObserver {
     }
 
     @Override
-    public void transferred(KindKey<?> key, long amount) {
-        if (!portsThroughput || key.kind() != ResourceKinds.ITEM || !StorageResearch.active()) {
+    public void transferred(StoredKey<?> key, long amount) {
+        if (!portsThroughput || key.type() != ResourceTypes.ITEM || !StorageResearch.active()) {
             return;
         }
         ResearchState current = team();

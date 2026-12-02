@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.silencebound.maxtech.lib.api.resource.TestKinds;
+import dev.silencebound.maxtech.lib.api.resource.TestResourceTypes;
 import dev.silencebound.maxtech.lib.api.transfer.PortFilter.Mode;
 import java.util.List;
 import java.util.Locale;
@@ -25,35 +25,37 @@ class PortFilterTest {
 
     static {
         // Text kind tag test:shouts holds the upper-case strings.
-        PortFilter.registerTags(TestKinds.TEXT,
+        PortFilter.registerTags(TestResourceTypes.TEXT,
                 id -> id.equals(SHOUTS) ? key -> key.equals(key.toUpperCase(Locale.ROOT)) : key -> false);
     }
 
     @Test
     void allowListMovesOnlyListedKeysAndTagMembers() {
-        PortFilter<String> filter = PortFilter.of(TestKinds.TEXT, Mode.ALLOW, List.of("apple"), List.of(SHOUTS));
+        PortFilter<String> filter = PortFilter.of(TestResourceTypes.TEXT, Mode.ALLOW, List.of("apple"),
+                List.of(SHOUTS));
         assertTrue(filter.test("apple"));
         assertTrue(filter.test("PEAR"));
         assertFalse(filter.test("pear"));
-        assertFalse(PortFilter.of(TestKinds.TEXT, Mode.ALLOW, List.of(), List.of()).test("apple"));
+        assertFalse(PortFilter.of(TestResourceTypes.TEXT, Mode.ALLOW, List.of(), List.of()).test("apple"));
     }
 
     @Test
     void denyListMovesEverythingElse() {
-        PortFilter<String> filter = PortFilter.of(TestKinds.TEXT, Mode.DENY, List.of("apple"), List.of(SHOUTS));
+        PortFilter<String> filter = PortFilter.of(TestResourceTypes.TEXT, Mode.DENY, List.of("apple"), List.of(SHOUTS));
         assertFalse(filter.test("apple"));
         assertFalse(filter.test("PEAR"));
         assertTrue(filter.test("pear"));
         assertTrue(filter.withMode(Mode.ALLOW).test("apple"));
-        assertTrue(PortFilter.of(TestKinds.TEXT, Mode.DENY, List.of(), List.of()).test("apple"));
+        assertTrue(PortFilter.of(TestResourceTypes.TEXT, Mode.DENY, List.of(), List.of()).test("apple"));
     }
 
     @Test
     void tagsOfAKindWithoutTagSupportMatchNothing() {
-        PortFilter<Integer> filter = PortFilter.of(TestKinds.NUMBER, Mode.ALLOW, List.of(1), List.of(SHOUTS));
+        PortFilter<Integer> filter = PortFilter.of(TestResourceTypes.NUMBER, Mode.ALLOW, List.of(1), List.of(SHOUTS));
         assertTrue(filter.test(1));
         assertFalse(filter.test(2));
-        assertThrows(IllegalArgumentException.class, () -> PortFilter.registerTags(TestKinds.TEXT, id -> key -> true));
+        assertThrows(IllegalArgumentException.class,
+                () -> PortFilter.registerTags(TestResourceTypes.TEXT, id -> key -> true));
     }
 
     @Test
@@ -65,12 +67,14 @@ class PortFilterTest {
         tags.add(StringTag.valueOf("test:shouts"));
         saved.put("tags", tags);
 
-        PortFilter<Integer> filter = PortFilter.codec(TestKinds.NUMBER).parse(NbtOps.INSTANCE, saved).getOrThrow();
+        PortFilter<Integer> filter = PortFilter.codec(TestResourceTypes.NUMBER).parse(NbtOps.INSTANCE, saved)
+                .getOrThrow();
         assertEquals(List.of(7), filter.keys());
         assertEquals(List.<Tag>of(StringTag.valueOf("not a number")), filter.unknownKeys());
         assertEquals(List.of(SHOUTS), filter.tags());
         assertEquals(3, filter.size());
         assertTrue(filter.test(7));
-        assertEquals(saved, PortFilter.codec(TestKinds.NUMBER).encodeStart(NbtOps.INSTANCE, filter).getOrThrow());
+        assertEquals(saved,
+                PortFilter.codec(TestResourceTypes.NUMBER).encodeStart(NbtOps.INSTANCE, filter).getOrThrow());
     }
 }

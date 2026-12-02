@@ -1,9 +1,9 @@
 package dev.silencebound.maxtech.lib.api.conduit;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.resource.UnknownResource;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,7 +18,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * What a conduit shows inside it, in a meaning shared by every addon: the resource it carries (a fluid, or any other
- * {@link ResourceKind}), how full it looks, the side its flow comes from and whether a second lane flows the other way.
+ * {@link ResourceType}), how full it looks, the side its flow comes from and whether a second lane flows the other way.
  * The addon sets it on the server with {@link ConduitHost#setContents}; Lib saves it (by the resource's kind and names,
  * so it survives registry id changes between sessions), syncs it on change and hands it to the client model. It says
  * only what to draw; it holds no amount and moves nothing. The client draws a resource with its kind's
@@ -30,11 +30,11 @@ import org.jspecify.annotations.Nullable;
  * Experimental (for Farms, FM1) until Farms, its first addon user, settles it.
  *
  * @param resource
- *            the resource shown, as its {@linkplain KindKey#drawBase() draw base}: components are ignored by design, so
- *            a resource whose look depends on them draws its default look. Empty for none. A fluid must be registered,
- *            and a flowing fluid is stored as its source fluid, so {@code FLOWING_WATER} and {@code WATER} give equal
- *            contents; see {@link #ofFluid}. Never an {@link UnknownResource}: contents of a kind no loaded mod
- *            registers load as {@link #EMPTY}
+ *            the resource shown, as its {@linkplain StoredKey#drawBase() draw base}: components are ignored by design,
+ *            so a resource whose look depends on them draws its default look. Empty for none. A fluid must be
+ *            registered, and a flowing fluid is stored as its source fluid, so {@code FLOWING_WATER} and {@code WATER}
+ *            give equal contents; see {@link #ofFluid}. Never an {@link UnknownResource}: contents of a kind no loaded
+ *            mod registers load as {@link #EMPTY}
  * @param fill
  *            how full the conduit looks, from {@code 0} (empty) over quarter steps to {@link #FULL}; {@code 0} without
  *            a resource
@@ -44,7 +44,7 @@ import org.jspecify.annotations.Nullable;
  *            whether a second lane is drawn, flowing opposite to the main one
  */
 @ApiStatus.Experimental
-public record ConduitContents(Optional<KindKey<?>> resource, int fill, Optional<Direction> upstream, boolean lane) {
+public record ConduitContents(Optional<StoredKey<?>> resource, int fill, Optional<Direction> upstream, boolean lane) {
     /** The highest fill step: full. */
     public static final int FULL = 4;
     /** Nothing inside: no resource, fill 0, no upstream side, no second lane. What every conduit has until set. */
@@ -99,8 +99,8 @@ public record ConduitContents(Optional<KindKey<?>> resource, int fill, Optional<
         if (fluid.isPresent() && fluid.get().defaultFluidState().isEmpty()) {
             throw new IllegalArgumentException("the empty fluid is Optional.empty()");
         }
-        Optional<KindKey<?>> resource = fluid.isPresent()
-                ? Optional.of(new KindKey<>(ResourceKinds.FLUID, FluidKey.of(fluid.get())))
+        Optional<StoredKey<?>> resource = fluid.isPresent()
+                ? Optional.of(new StoredKey<>(ResourceTypes.FLUID, FluidKey.of(fluid.get())))
                 : Optional.empty();
         return new ConduitContents(resource, fill, upstream, lane);
     }
@@ -108,7 +108,7 @@ public record ConduitContents(Optional<KindKey<?>> resource, int fill, Optional<
     /** The fluid shown, or empty when there is none or the resource is of another kind. Allocates. */
     public Optional<Fluid> fluid() {
         if (resource.isPresent()) {
-            Optional<FluidKey> key = resource.get().as(ResourceKinds.FLUID);
+            Optional<FluidKey> key = resource.get().as(ResourceTypes.FLUID);
             if (key.isPresent()) {
                 return Optional.of(key.get().fluid());
             }
@@ -116,12 +116,12 @@ public record ConduitContents(Optional<KindKey<?>> resource, int fill, Optional<
         return Optional.empty();
     }
 
-    private static KindKey<?> normalised(KindKey<?> resource) {
+    private static StoredKey<?> normalised(StoredKey<?> resource) {
         if (resource.isUnknown()) {
             throw new IllegalArgumentException("conduit contents never hold an unknown resource: " + resource);
         }
-        KindKey<?> base = resource.drawBase();
-        Optional<FluidKey> key = base.as(ResourceKinds.FLUID);
+        StoredKey<?> base = resource.drawBase();
+        Optional<FluidKey> key = base.as(ResourceTypes.FLUID);
         if (key.isEmpty()) {
             return base;
         }
@@ -130,7 +130,7 @@ public record ConduitContents(Optional<KindKey<?>> resource, int fill, Optional<
             throw new IllegalArgumentException("fluid is not registered: " + fluid);
         }
         return fluid instanceof FlowingFluid flowing
-                ? new KindKey<>(ResourceKinds.FLUID, FluidKey.of(flowing.getSource()))
+                ? new StoredKey<>(ResourceTypes.FLUID, FluidKey.of(flowing.getSource()))
                 : base;
     }
 

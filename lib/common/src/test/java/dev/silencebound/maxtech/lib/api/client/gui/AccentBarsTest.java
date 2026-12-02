@@ -8,9 +8,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.lib.api.energy.FeRate;
 import dev.silencebound.maxtech.lib.api.resource.AmountUnit;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.TestKindTable;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.api.resource.TestResourceTypeTable;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import java.util.Arrays;
 import java.util.List;
@@ -82,10 +82,10 @@ class AccentBarsTest {
     /** A kind without a look: named by its kind id, amounts in its unit, and the empty unit while empty. */
     @Test
     void kindTankWithoutLookShowsKindIdAndUnit() {
-        ResourceKind<Integer> spark = new TestKindTable().register(
+        ResourceType<Integer> spark = new TestResourceTypeTable().register(
                 ResourceLocation.fromNamespaceAndPath("test", "spark"), Codec.INT, ByteBufCodecs.VAR_INT.cast(),
                 AmountUnit.ITEMS);
-        AtomicReference<Optional<KindKey<?>>> held = new AtomicReference<>(Optional.of(new KindKey<>(spark, 3)));
+        AtomicReference<Optional<StoredKey<?>>> held = new AtomicReference<>(Optional.of(new StoredKey<>(spark, 3)));
         AccentTank tank = new AccentTank(0, 0, AccentTank.WIDTH, 40, AccentTheme.LIB, AmountUnit.MILLIBUCKETS,
                 held::get, () -> 2500, () -> 8000);
         List<Component> lines = tank.tooltip();

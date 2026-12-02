@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.display.client;
 
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.silencebound.maxtech.lib.text.RichText;
@@ -152,21 +152,21 @@ public final class ScreenPainter {
      * chemical) is in its kind's unit, everything else in the source's.
      */
     static String unitKey(DisplaySettings settings) {
-        ResourceKind<?> kind = countedKind(settings);
+        ResourceType<?> kind = countedKind(settings);
         return kind == null ? settings.source().unitKey() : kind.unit().langKey();
     }
 
     /** What tells {@link #unitKey}'s answers apart in a text cache's tag: 0 for the source's own unit. */
     static int unitTag(DisplaySettings settings) {
-        ResourceKind<?> kind = countedKind(settings);
+        ResourceType<?> kind = countedKind(settings);
         return kind == null ? 0 : (kind.index() + 1) << 16;
     }
 
-    private static @Nullable ResourceKind<?> countedKind(DisplaySettings settings) {
+    private static @Nullable ResourceType<?> countedKind(DisplaySettings settings) {
         DisplaySourceKind source = settings.source();
         if ((source == DisplaySourceKind.ITEM_COUNT || source == DisplaySourceKind.TAG_COUNT)
-                && settings.item().isPresent() && settings.item().get().kind() != ResourceKinds.ITEM) {
-            return settings.item().get().kind();
+                && settings.item().isPresent() && settings.item().get().type() != ResourceTypes.ITEM) {
+            return settings.item().get().type();
         }
         return null;
     }
@@ -757,7 +757,7 @@ public final class ScreenPainter {
                 }
                 case DisplayTemplate.Icon icon -> {
                     ItemStackRenderState model = piece.model;
-                    KindSprite sprite = piece.sprite;
+                    ResourceSprite sprite = piece.sprite;
                     if (sprite != null) {
                         sprite.submit(pose, collector, x, top - TemplateLayout.ICON * pixel,
                                 TemplateLayout.ICON * pixel, 0.01F, LightTexture.FULL_BRIGHT);

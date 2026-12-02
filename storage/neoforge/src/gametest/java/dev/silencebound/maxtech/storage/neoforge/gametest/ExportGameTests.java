@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
@@ -213,7 +213,7 @@ public final class ExportGameTests {
                     ExportOutputs.resetCooldowns();
                     owner.getInventory().add(new ItemStack(Items.WRITABLE_BOOK));
                     owner.getInventory().removeItem(written(owner));
-                    List<KindKey<?>> shown = List.of(StorageKeys.of(ItemKey.of(Items.BARRIER)),
+                    List<StoredKey<?>> shown = List.of(StorageKeys.of(ItemKey.of(Items.BARRIER)),
                             StorageKeys.of(FluidKey.of(Fluids.WATER)), StorageKeys.of(FluidKey.of(Fluids.WATER)));
                     outcome = ExportOutputs.writeBook(owner, 6, false, shown);
                     helper.assertValueEqual(1, outcome.count(), "only the water the network holds, once");

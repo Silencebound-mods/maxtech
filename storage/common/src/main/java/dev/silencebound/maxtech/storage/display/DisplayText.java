@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.display;
 
-import dev.silencebound.maxtech.storage.network.KindPicks;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.storage.network.ResourcePicks;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.text.RichText;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
@@ -59,7 +59,7 @@ public final class DisplayText {
      * What a {@code count} placeholder counts: one item, the items of a tag, or one resource of another kind named by
      * its id ({@code mekanism:hydrogen}, when no item has it). Exactly one is set.
      */
-    public record CountTarget(@Nullable Item item, @Nullable TagKey<Item> tag, @Nullable KindKey<?> other) {
+    public record CountTarget(@Nullable Item item, @Nullable TagKey<Item> tag, @Nullable StoredKey<?> other) {
         public CountTarget(@Nullable Item item, @Nullable TagKey<Item> tag) {
             this(item, tag, null);
         }
@@ -83,7 +83,9 @@ public final class DisplayText {
             return Optional.of(new CountTarget(item, null));
         }
         ResourceLocation id = ResourceLocation.tryParse(text);
-        return id == null ? Optional.empty() : KindPicks.otherById(id).map(other -> new CountTarget(null, null, other));
+        return id == null
+                ? Optional.empty()
+                : ResourcePicks.otherById(id).map(other -> new CountTarget(null, null, other));
     }
 
     /** The target of a {@code sensor} placeholder's argument; empty without a label or with an unknown value id. */

@@ -7,8 +7,8 @@ import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.inventory.ResourceTank;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import dev.silencebound.maxtech.lib.api.transfer.PortFilter;
@@ -150,7 +150,7 @@ public final class MenuDefinition<H> {
         for (Layout.Faces node : nodes) {
             int index = node.port().index();
             if (index < ports.size() && ports.get(index).value() == node.port()) {
-                for (ResourceKind<?> kind : node.kinds()) {
+                for (ResourceType<?> kind : node.kinds()) {
                     int at = node.port().kindIndex(kind);
                     if (at >= 0) {
                         masks[index] |= 1 << at;
@@ -323,7 +323,7 @@ public final class MenuDefinition<H> {
      * @param value
      *            the synced value
      * @param kind
-     *            the tank's resource kind
+     *            the tank's resource type
      * @param tank
      *            the host's tank
      * @param buckets
@@ -331,7 +331,7 @@ public final class MenuDefinition<H> {
      *            {@link Builder#tank(Function)}, whose getter returns a {@link FluidTank}
      */
     @ApiStatus.Internal
-    public record Tank<H, K>(TankValue value, ResourceKind<K> kind, Function<? super H, ? extends ResourceTank<K>> tank,
+    public record Tank<H, K>(TankValue value, ResourceType<K> kind, Function<? super H, ? extends ResourceTank<K>> tank,
             boolean buckets) {
     }
 
@@ -380,14 +380,14 @@ public final class MenuDefinition<H> {
          * the face already had that mode (nothing changes then). Server thread.
          */
         public boolean apply(H host, int kind, int face, int mode) {
-            List<ResourceKind<?>> kinds = value.kinds();
+            List<ResourceType<?>> kinds = value.kinds();
             Optional<PortFaceMode> asked = PortFaceMode.byId(mode);
             if (kind < 0 || kind >= kinds.size() || (shown & (1 << kind)) == 0 || face < 0 || face > 5
                     || asked.isEmpty()) {
                 return false;
             }
             TransferPort target = port.apply(host);
-            ResourceKind<?> resource = kinds.get(kind);
+            ResourceType<?> resource = kinds.get(kind);
             if (!target.allowed(resource).contains(asked.get())) {
                 return false;
             }
@@ -607,7 +607,7 @@ public final class MenuDefinition<H> {
          * tank or empties it into the tank. A fluid that no longer loads shows as unknown with its amount.
          */
         public TankValue tank(Function<? super H, FluidTank> getter) {
-            return addTank(ResourceKinds.FLUID, getter, true);
+            return addTank(ResourceTypes.FLUID, getter, true);
         }
 
         /**
@@ -615,11 +615,11 @@ public final class MenuDefinition<H> {
          * amount. Clicks on it do nothing (only fluid tanks take container clicks); the host's tank must be of
          * {@code kind}, checked when the menu first reads it.
          */
-        public <K> TankValue tank(ResourceKind<K> kind, Function<? super H, ? extends ResourceTank<K>> getter) {
+        public <K> TankValue tank(ResourceType<K> kind, Function<? super H, ? extends ResourceTank<K>> getter) {
             return addTank(Objects.requireNonNull(kind, "kind"), getter, false);
         }
 
-        private <K> TankValue addTank(ResourceKind<K> kind, Function<? super H, ? extends ResourceTank<K>> getter,
+        private <K> TankValue addTank(ResourceType<K> kind, Function<? super H, ? extends ResourceTank<K>> getter,
                 boolean buckets) {
             checkOpen();
             TankValue handle = values.tank(kind, getter);
@@ -690,7 +690,7 @@ public final class MenuDefinition<H> {
          * for the preview. The facing is the block state's vanilla {@code BlockStateProperties.HORIZONTAL_FACING} or
          * {@code FACING} property when the host is a block entity whose block has one (other facing properties are not
          * detected), and none otherwise (faces are then named absolutely);
-         * {@link #port(Function, Function, ResourceKind...)} takes it from the host instead.
+         * {@link #port(Function, Function, ResourceType...)} takes it from the host instead.
          * <p>
          * A click on a face names the mode it asks for, so a click the server sees twice sets the same mode twice. The
          * server sets it through {@link TransferPort#setSettings} only when the port allows that mode for the kind
@@ -702,17 +702,17 @@ public final class MenuDefinition<H> {
          *             for no kinds, a kind twice or more than {@link PortValue#MAX_KINDS} kinds
          */
         @ApiStatus.Experimental
-        public PortValue port(Function<? super H, ? extends TransferPort> port, ResourceKind<?>... kinds) {
+        public PortValue port(Function<? super H, ? extends TransferPort> port, ResourceType<?>... kinds) {
             return addPort(port, Builder::facingOf, kinds);
         }
 
         /**
-         * Like {@link #port(Function, ResourceKind...)}, with the facing from {@code facing} (empty for none; must not
+         * Like {@link #port(Function, ResourceType...)}, with the facing from {@code facing} (empty for none; must not
          * return null, and should return a kept {@code Optional}: it is read every tick).
          */
         @ApiStatus.Experimental
         public PortValue port(Function<? super H, ? extends TransferPort> port,
-                Function<? super H, Optional<Direction>> facing, ResourceKind<?>... kinds) {
+                Function<? super H, Optional<Direction>> facing, ResourceType<?>... kinds) {
             Objects.requireNonNull(facing, "facing");
             return addPort(port, host -> {
                 Optional<Direction> direction = facing.apply(host);
@@ -721,10 +721,10 @@ public final class MenuDefinition<H> {
         }
 
         private PortValue addPort(Function<? super H, ? extends TransferPort> port, ToIntFunction<? super H> facing,
-                ResourceKind<?>[] kinds) {
+                ResourceType<?>[] kinds) {
             checkOpen();
             Objects.requireNonNull(port, "port");
-            List<ResourceKind<?>> list = List.of(kinds);
+            List<ResourceType<?>> list = List.of(kinds);
             if (list.isEmpty() || list.size() > PortValue.MAX_KINDS || Set.copyOf(list).size() != list.size()) {
                 throw new IllegalArgumentException(
                         "A port value needs 1 to " + PortValue.MAX_KINDS + " distinct kinds, got " + list);
@@ -734,7 +734,7 @@ public final class MenuDefinition<H> {
             IntValue[] faces = new IntValue[list.size()];
             IntValue[] allowed = new IntValue[list.size()];
             for (int i = 0; i < faces.length; i++) {
-                ResourceKind<?> kind = list.get(i);
+                ResourceType<?> kind = list.get(i);
                 faces[i] = values.intValue(host -> port.apply(host).settings().faces(kind));
                 allowed[i] = values.intValue(host -> allowedMask(port.apply(host).allowed(kind)));
             }
@@ -749,7 +749,7 @@ public final class MenuDefinition<H> {
          * handle shows its {@code slots} ghost slots and {@code tags} tag slots with an allow/deny and a components
          * toggle. {@code getter} returns the host's {@link SlotFilter} of exactly that shape (kept in a field; it is
          * read every tick, and a filter of another shape throws {@link IllegalStateException} there);
-         * {@link SlotFilter#codec SlotFilter.codec(ResourceKinds.ITEM, slots, tags)} saves it.
+         * {@link SlotFilter#codec SlotFilter.codec(ResourceTypes.ITEM, slots, tags)} saves it.
          * <p>
          * No real item ever moves. A click on a ghost slot with an item on the cursor names that item in the slot (with
          * its components only while the filter matches them, and only up to {@link FilterValue#MAX_COMPONENT_BYTES}); a
@@ -799,7 +799,7 @@ public final class MenuDefinition<H> {
          *             when called twice
          */
         @ApiStatus.Experimental
-        public void sideConfig(PortValue port, ResourceKind<?>... kinds) {
+        public void sideConfig(PortValue port, ResourceType<?>... kinds) {
             checkOpen();
             if (!handles.contains(port)) {
                 throw new IllegalArgumentException("Port value from another menu definition");
@@ -886,7 +886,7 @@ public final class MenuDefinition<H> {
         /** A faces node's kinds must all be its port's. */
         private static List<String> checkFaces(Layout.Faces node) {
             List<String> problems = new ArrayList<>();
-            for (ResourceKind<?> kind : node.kinds()) {
+            for (ResourceType<?> kind : node.kinds()) {
                 if (node.port().kindIndex(kind) < 0) {
                     problems.add("Faces of port " + node.port().index() + " show kind " + kind.id()
                             + ", which the port value does not declare");

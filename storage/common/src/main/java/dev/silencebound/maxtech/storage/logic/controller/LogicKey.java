@@ -4,7 +4,8 @@ import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.UnknownResource;
 import dev.silencebound.maxtech.storage.logic.LogicGraph;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import net.minecraft.core.registries.Registries;
@@ -19,17 +20,17 @@ import net.minecraft.world.level.material.Fluid;
  * request or a job event for one does nothing. Immutable.
  *
  * <p>
- * Saved as the kind key itself (ADR-0017), as {@code {"tag": "c:ingots/iron"}} or as {@code {"fluid_tag": "c:water"}}.
- * Graphs saved before kind keys hold stack keys ({@code {"kind": "item", "id": ...}}); {@link StorageKeys#CODEC} reads
- * them as their kind keys. A key of a kind no loaded mod registers loads as an unknown resource, counts 0, is never
- * moved and saves back unchanged.
+ * Saved as the stored key itself (ADR-0017), as {@code {"tag": "c:ingots/iron"}} or as
+ * {@code {"fluid_tag": "c:water"}}. Graphs saved before stored keys hold stack keys
+ * ({@code {"kind": "item", "id": ...}}); {@link StorageKeys#CODEC} reads them as their stored keys. A key of a kind no
+ * loaded mod registers loads as an unknown resource, counts 0, is never moved and saves back unchanged.
  */
 public sealed interface LogicKey {
     /**
      * One resource, components included: an item, a fluid or a resource of another stored kind (a Mekanism chemical),
      * which logic counts and moves through ports; energy and unknown kinds count 0 and are never moved.
      */
-    record Stack(KindKey<?> key) implements LogicKey {
+    record Stack(StoredKey<?> key) implements LogicKey {
     }
 
     /** Every item in an item tag. */
@@ -44,8 +45,8 @@ public sealed interface LogicKey {
     Codec<FluidTag> FLUID_TAG_CODEC = TagKey.codec(Registries.FLUID).fieldOf("fluid_tag")
             .xmap(FluidTag::new, FluidTag::tag).codec();
     /**
-     * Tags first: a kind key's codec needs its {@code kind} field, which a tag does not have, and each tag has its own
-     * field name.
+     * Tags first: a stored key's codec needs its {@code kind} field, which a tag does not have, and each tag has its
+     * own field name.
      */
     Codec<LogicKey> CODEC = Codec.either(TAG_CODEC, Codec.either(FLUID_TAG_CODEC, StorageKeys.CODEC))
             .xmap(either -> either.map(tag -> (LogicKey) tag,
@@ -57,7 +58,7 @@ public sealed interface LogicKey {
     /** The codec of graphs as the controller saves them. */
     Codec<LogicGraph<LogicKey>> GRAPH_CODEC = LogicGraph.codec(CODEC);
 
-    static LogicKey of(KindKey<?> key) {
+    static LogicKey of(StoredKey<?> key) {
         return new Stack(key);
     }
 
@@ -77,5 +78,19 @@ public sealed interface LogicKey {
 
     static LogicKey fluidTag(TagKey<Fluid> tag) {
         return new FluidTag(tag);
+    }
+
+    /**
+     * This key as the controller's saved remote values name it: the record text from before Lib 0.36.0 renamed kind
+     * keys to stored keys, kept so values saved before still match. Allocates; for saving and loading only.
+     */
+    static String savedText(LogicKey key) {
+        if (key instanceof Stack(StoredKey<?> stored)) {
+            Object inner = stored.key() instanceof UnknownResource unknown
+                    ? "UnknownResource[kind=" + unknown.typeId() + ", raw=" + unknown.raw() + "]"
+                    : stored.key();
+            return "Stack[key=KindKey[kind=ResourceKind[" + stored.type().id() + "], key=" + inner + "]]";
+        }
+        return key.toString();
     }
 }

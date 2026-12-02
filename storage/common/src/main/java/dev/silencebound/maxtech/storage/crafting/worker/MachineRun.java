@@ -4,11 +4,11 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.platform.CachedBlockLookup;
-import dev.silencebound.maxtech.lib.platform.KindStorage;
+import dev.silencebound.maxtech.lib.platform.ResourceStorage;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
@@ -160,10 +160,10 @@ public final class MachineRun {
     }
 
     /**
-     * One output key still expected, for saving. Keys saved before they were kind keys load through
+     * One output key still expected, for saving. Keys saved before they were stored keys load through
      * {@link StorageKeys#CODEC}.
      */
-    public record Expected(KindKey<?> key, long amount) {
+    public record Expected(StoredKey<?> key, long amount) {
         public static final Codec<Expected> CODEC = RecordCodecBuilder
                 .create(instance -> instance
                         .group(StorageKeys.CODEC.fieldOf("key").forGetter(Expected::key),
@@ -175,7 +175,7 @@ public final class MachineRun {
      * A returned input of a processing batch (M7C item 3) to take back once the batch's outputs are in: from the
      * machine's output face, else from the face it went into.
      */
-    record Returned(KindKey<?> key, long amount, Direction face) {
+    record Returned(StoredKey<?> key, long amount, Direction face) {
         static final Codec<Returned> CODEC = RecordCodecBuilder
                 .create(instance -> instance
                         .group(StorageKeys.CODEC.fieldOf("key").forGetter(Returned::key),
@@ -205,9 +205,9 @@ public final class MachineRun {
      * Guaranteed outputs still due from the batches pushed, by key; never more than they declared. Kept in insertion
      * order: a hash order varies between runs and made saves differ.
      */
-    private final Object2LongLinkedOpenHashMap<KindKey<?>> expected = new Object2LongLinkedOpenHashMap<>();
+    private final Object2LongLinkedOpenHashMap<StoredKey<?>> expected = new Object2LongLinkedOpenHashMap<>();
     /** Chance outputs that may still come while a batch is in flight; dropped once none is. */
-    private final Object2LongLinkedOpenHashMap<KindKey<?>> chanceExpected = new Object2LongLinkedOpenHashMap<>();
+    private final Object2LongLinkedOpenHashMap<StoredKey<?>> chanceExpected = new Object2LongLinkedOpenHashMap<>();
     /**
      * Game time until which guaranteed byproducts are still pulled after the last batch's main output came (M7C item
      * 3), -1 while a batch is in flight or before the first pull after it.
@@ -221,15 +221,15 @@ public final class MachineRun {
     @SuppressWarnings("unchecked")
     private final @Nullable CachedBlockLookup<ResourceHandler<FluidResource>>[] fluidFaces = new CachedBlockLookup[6];
     /** The machine's handlers of every other stored kind (Mekanism's chemicals, say), per face. */
-    private final MachineKinds kinds;
+    private final MachineResources kinds;
     /** Whether an expected output is of a kind {@link #kinds} pulls; only then does a pull look at those handlers. */
     private boolean kindOutputsDue;
     /** The expected keys of {@link #kinds}' kinds a pull goes through; reused. */
-    private final ObjectArrayList<KindKey<?>> kindPulls = new ObjectArrayList<>();
+    private final ObjectArrayList<StoredKey<?>> kindPulls = new ObjectArrayList<>();
     /** Set by an output pass when the network could operate but took nothing. */
     private boolean refused;
     /** What the last item output operation moved, credited once it committed; reused by every pass. */
-    private final OperationMoves<KindKey<?>> outputMoves = new OperationMoves<>();
+    private final OperationMoves<StoredKey<?>> outputMoves = new OperationMoves<>();
     private int inFlight;
     private long lastProgress;
     private long lastDispatch;
@@ -259,7 +259,7 @@ public final class MachineRun {
         this.pos = pos;
         this.facing = facing;
         this.host = host;
-        this.kinds = new MachineKinds(() -> !device.isRemoved(), this::targetChanged);
+        this.kinds = new MachineResources(() -> !device.isRemoved(), this::targetChanged);
         ticks.defaultReturnValue(-1);
     }
 
@@ -381,7 +381,7 @@ public final class MachineRun {
         return cache.find();
     }
 
-    private @Nullable KindStorage<?> kindStorage(Direction face, ResourceKind<?> kind) {
+    private @Nullable ResourceStorage<?> kindStorage(Direction face, ResourceType<?> kind) {
         ServerLevel current = level;
         if (current == null) {
             return null;
@@ -390,10 +390,10 @@ public final class MachineRun {
     }
 
     /** The other-kind handler input {@code input} would go into, or null when it is an item or fluid input. */
-    private @Nullable KindStorage<?> otherStorage(PatternInput input, Direction face) {
-        KindKey<?> key = input.ingredient() instanceof PatternIngredient.Exact exact
-                && MachineKinds.handles(exact.key()) ? exact.key() : null;
-        return key == null ? null : kindStorage(face, key.kind());
+    private @Nullable ResourceStorage<?> otherStorage(PatternInput input, Direction face) {
+        StoredKey<?> key = input.ingredient() instanceof PatternIngredient.Exact exact
+                && MachineResources.handles(exact.key()) ? exact.key() : null;
+        return key == null ? null : kindStorage(face, key.type());
     }
 
     /** Whether some input of {@code filled} (faces filled) has a handler to go into. */
@@ -411,11 +411,11 @@ public final class MachineRun {
     public boolean holdsInput(CraftingPattern filled) {
         for (PatternInput input : filled.inputs()) {
             Direction face = input.face().orElse(deviceFace());
-            KindKey<?> otherKey = input.ingredient() instanceof PatternIngredient.Exact exact
-                    && MachineKinds.handles(exact.key()) ? exact.key() : null;
-            KindStorage<?> other = otherKey == null ? null : kindStorage(face, otherKey.kind());
+            StoredKey<?> otherKey = input.ingredient() instanceof PatternIngredient.Exact exact
+                    && MachineResources.handles(exact.key()) ? exact.key() : null;
+            ResourceStorage<?> other = otherKey == null ? null : kindStorage(face, otherKey.type());
             if (holdsInput(items(face), filled) || holdsInput(fluids(face), filled)
-                    || (other != null && otherKey != null && MachineKinds.holds(other, otherKey))) {
+                    || (other != null && otherKey != null && MachineResources.holds(other, otherKey))) {
                 return true;
             }
         }
@@ -432,7 +432,7 @@ public final class MachineRun {
             if (resource.isEmpty() || handler.getAmountAsLong(i) <= 0) {
                 continue;
             }
-            KindKey<?> key = StorageKeys.of(resource);
+            StoredKey<?> key = StorageKeys.of(resource);
             for (PatternInput input : pattern.inputs()) {
                 if (input.ingredient().matches(key)) {
                     return true;
@@ -456,9 +456,9 @@ public final class MachineRun {
             }
             Direction face = input.face().orElse(deviceFace());
             long held = held(items(face), input) + held(fluids(face), input);
-            KindStorage<?> other = otherStorage(input, face);
+            ResourceStorage<?> other = otherStorage(input, face);
             if (other != null && input.ingredient() instanceof PatternIngredient.Exact exact) {
-                held += MachineKinds.amount(other, exact.key());
+                held += MachineResources.amount(other, exact.key());
             }
             if (held % input.amount() != 0) {
                 return false;
@@ -491,14 +491,15 @@ public final class MachineRun {
      * Puts the batch's inputs into their faces in one transaction; the key used for each input, or null for none. Must
      * be called outside any open transaction: it commits its own.
      */
-    public KindKey<?> @Nullable [] insertAll(CraftingPattern filled, int crafts, Object2LongMap<KindKey<?>> inputs) {
-        KindKey<?>[] keys = InputAssignment.assign(filled, crafts, inputs);
+    public StoredKey<?> @Nullable [] insertAll(CraftingPattern filled, int crafts,
+            Object2LongMap<StoredKey<?>> inputs) {
+        StoredKey<?>[] keys = InputAssignment.assign(filled, crafts, inputs);
         if (keys == null) {
             return null;
         }
         // Inputs into handlers without transactions, by input; made only for a batch that has one.
         @Nullable
-        KindStorage<?>[] foreign = null;
+        ResourceStorage<?>[] foreign = null;
         long[] needs = NO_NEEDS;
         try (Transaction root = Transaction.openRoot()) {
             for (int i = 0; i < keys.length; i++) {
@@ -520,17 +521,17 @@ public final class MachineRun {
                     }
                     default -> {
                         // Energy, an unknown resource or a kind the machine has no handler of refuses the batch whole.
-                        KindStorage<?> handler = MachineKinds.handles(keys[i])
-                                ? kindStorage(face, keys[i].kind())
+                        ResourceStorage<?> handler = MachineResources.handles(keys[i])
+                                ? kindStorage(face, keys[i].type())
                                 : null;
                         if (handler == null) {
                             put = -1;
                         } else if (handler.transactional()) {
-                            put = MachineKinds.insertTransactional(handler, keys[i], need, root) ? need : -1;
-                        } else if (MachineKinds.promises(handler, keys[i], need, root)) {
+                            put = MachineResources.insertTransactional(handler, keys[i], need, root) ? need : -1;
+                        } else if (MachineResources.promises(handler, keys[i], need, root)) {
                             // Goes last, after everything that rolls back went in.
                             if (foreign == null) {
-                                foreign = new KindStorage<?>[keys.length];
+                                foreign = new ResourceStorage<?>[keys.length];
                                 needs = new long[keys.length];
                             }
                             foreign[i] = handler;
@@ -546,13 +547,13 @@ public final class MachineRun {
                 }
             }
             int foreignMoves = foreign == null
-                    ? MachineKinds.WHOLE
-                    : MachineKinds.insertForeign(foreign, keys, needs, link.network(), root);
-            if (foreignMoves == MachineKinds.REFUSED) {
+                    ? MachineResources.WHOLE
+                    : MachineResources.insertForeign(foreign, keys, needs, link.network(), root);
+            if (foreignMoves == MachineResources.REFUSED) {
                 return null;
             }
             root.commit();
-            shortBatch = foreignMoves == MachineKinds.SHORT;
+            shortBatch = foreignMoves == MachineResources.SHORT;
             return keys;
         }
     }
@@ -562,7 +563,7 @@ public final class MachineRun {
      * pattern lists as an output too is taken back the same way and no longer expected as an output, so the run never
      * pulls it out of the machine while the craft still needs it.
      */
-    public void expectReturns(CraftingPattern filled, int crafts, KindKey<?>[] keys) {
+    public void expectReturns(CraftingPattern filled, int crafts, StoredKey<?>[] keys) {
         for (int i = 0; i < keys.length; i++) {
             if (!PatternReturns.returned(filled, i)) {
                 continue;
@@ -570,7 +571,7 @@ public final class MachineRun {
             long amount = InputAssignment.need(filled, i, crafts);
             int catalyst = PatternReturns.catalystOutput(filled, i);
             if (catalyst >= 0) {
-                KindKey<?> output = filled.outputs().get(catalyst).key();
+                StoredKey<?> output = filled.outputs().get(catalyst).key();
                 long left = expected.getLong(output) - amount;
                 if (left > 0) {
                     expected.put(output, left);
@@ -595,7 +596,7 @@ public final class MachineRun {
         for (PatternOutput output : pattern.outputs()) {
             // Chance outputs are pulled only while a batch is in flight; they never linger after it.
             (output.guaranteed() ? expected : chanceExpected).addTo(output.key(), output.amount() * crafts);
-            kindOutputsDue |= MachineKinds.handles(output.key());
+            kindOutputsDue |= MachineResources.handles(output.key());
         }
         lingerUntil = -1;
         leftoverDelay = 0;
@@ -721,7 +722,7 @@ public final class MachineRun {
     }
 
     /** How much of {@code key} the run still means to take back as a returned input; for tests. */
-    public long returnOwed(KindKey<?> key) {
+    public long returnOwed(StoredKey<?> key) {
         long total = 0;
         for (int i = 0; i < returns.size(); i++) {
             if (returns.get(i).key().equals(key)) {
@@ -754,16 +755,16 @@ public final class MachineRun {
     }
 
     /** Moves up to {@code amount} of {@code key} from {@code face} of the machine into the network; returns it. */
-    private long pullKey(KindKey<?> key, long amount, Direction face, StorageTransfer transfer) {
+    private long pullKey(StoredKey<?> key, long amount, Direction face, StorageTransfer transfer) {
         return switch (key.key()) {
             case ItemKey item -> pullKey(items(face), key, amount, transfer);
             case FluidKey fluid -> pullKey(fluids(face), key, amount, transfer);
             default -> {
-                KindStorage<?> handler = MachineKinds.handles(key) ? kindStorage(face, key.kind()) : null;
+                ResourceStorage<?> handler = MachineResources.handles(key) ? kindStorage(face, key.type()) : null;
                 yield handler == null
                         ? 0
-                        : Math.max(0, MachineKinds.pull(handler, key, Math.min(amount, transfer.batchLimit(key.kind())),
-                                transfer));
+                        : Math.max(0, MachineResources.pull(handler, key,
+                                Math.min(amount, transfer.batchLimit(key.type())), transfer));
             }
         };
     }
@@ -774,21 +775,21 @@ public final class MachineRun {
      */
     private boolean pullKinds(Direction face, StorageTransfer transfer) {
         kindPulls.clear();
-        addKindKeys(expected, kindPulls);
-        addKindKeys(chanceExpected, kindPulls);
+        addStoredKeys(expected, kindPulls);
+        addStoredKeys(chanceExpected, kindPulls);
         if (kindPulls.isEmpty()) {
             kindOutputsDue = false;
             return false;
         }
         boolean moved = false;
         for (int i = 0; i < kindPulls.size() && transfer.canOperate(); i++) {
-            KindKey<?> key = kindPulls.get(i);
-            long want = Math.min(expected.getLong(key) + chanceExpected.getLong(key), transfer.batchLimit(key.kind()));
-            KindStorage<?> handler = want <= 0 ? null : kindStorage(face, key.kind());
+            StoredKey<?> key = kindPulls.get(i);
+            long want = Math.min(expected.getLong(key) + chanceExpected.getLong(key), transfer.batchLimit(key.type()));
+            ResourceStorage<?> handler = want <= 0 ? null : kindStorage(face, key.type());
             if (handler == null) {
                 continue;
             }
-            long got = MachineKinds.pull(handler, key, want, transfer);
+            long got = MachineResources.pull(handler, key, want, transfer);
             if (got > 0) {
                 moved = true;
                 credit(key, got);
@@ -802,16 +803,16 @@ public final class MachineRun {
         return moved;
     }
 
-    private static void addKindKeys(Object2LongMap<KindKey<?>> map, ObjectArrayList<KindKey<?>> into) {
-        for (KindKey<?> key : map.keySet()) {
-            if (MachineKinds.handles(key) && !into.contains(key)) {
+    private static void addStoredKeys(Object2LongMap<StoredKey<?>> map, ObjectArrayList<StoredKey<?>> into) {
+        for (StoredKey<?> key : map.keySet()) {
+            if (MachineResources.handles(key) && !into.contains(key)) {
                 into.add(key);
             }
         }
     }
 
-    private static <T extends Resource> long pullKey(@Nullable ResourceHandler<T> handler, KindKey<?> key, long amount,
-            StorageTransfer transfer) {
+    private static <T extends Resource> long pullKey(@Nullable ResourceHandler<T> handler, StoredKey<?> key,
+            long amount, StorageTransfer transfer) {
         if (handler == null) {
             return 0;
         }
@@ -822,7 +823,7 @@ public final class MachineRun {
                 continue;
             }
             long want = Math.min(Math.min(handler.getAmountAsLong(i), amount - total),
-                    Math.min(transfer.batchLimit(key.kind()), Integer.MAX_VALUE));
+                    Math.min(transfer.batchLimit(key.type()), Integer.MAX_VALUE));
             if (want <= 0) {
                 break;
             }
@@ -919,10 +920,10 @@ public final class MachineRun {
             if (resource.isEmpty() || amount <= 0) {
                 continue;
             }
-            // The network's interned key: no kind key per slot for what the network holds.
-            KindKey<?> key = transfer.kindKey(resource);
+            // The network's interned key: no stored key per slot for what the network holds.
+            StoredKey<?> key = transfer.storedKey(resource);
             long want = everything ? amount : Math.min(amount, expected.getLong(key) + chanceExpected.getLong(key));
-            want = Math.min(Math.min(want, transfer.batchLimit(key.kind())), Integer.MAX_VALUE);
+            want = Math.min(Math.min(want, transfer.batchLimit(key.type())), Integer.MAX_VALUE);
             if (want <= 0) {
                 continue;
             }
@@ -954,7 +955,7 @@ public final class MachineRun {
         boolean missed = false;
         for (int run = 0; run < handler.size(); run++) {
             outputMoves.clear();
-            long budget = transfer.beginOperation(ResourceKinds.ITEM);
+            long budget = transfer.beginOperation(ResourceTypes.ITEM);
             if (budget <= 0) {
                 break;
             }
@@ -968,7 +969,7 @@ public final class MachineRun {
                         if (resource.isEmpty() || amount <= 0) {
                             continue;
                         }
-                        KindKey<?> key = transfer.kindKey(resource);
+                        StoredKey<?> key = transfer.storedKey(resource);
                         // What this operation took of the key already counts against what is expected of it.
                         long want = everything
                                 ? amount
@@ -987,7 +988,7 @@ public final class MachineRun {
                         }
                     }
                 } finally {
-                    paid = transfer.finishOperation(ResourceKinds.ITEM, moved, root);
+                    paid = transfer.finishOperation(ResourceTypes.ITEM, moved, root);
                 }
                 if (paid) {
                     root.commit();
@@ -1013,8 +1014,8 @@ public final class MachineRun {
     }
 
     /** One slot's share of {@link #pullItems} in a transaction nested in {@code root}; what it moved. */
-    private static <T extends Resource> long movePart(ResourceHandler<T> handler, int index, T resource, KindKey<?> key,
-            int amount, StorageTransfer transfer, Transaction root) {
+    private static <T extends Resource> long movePart(ResourceHandler<T> handler, int index, T resource,
+            StoredKey<?> key, int amount, StorageTransfer transfer, Transaction root) {
         try (Transaction part = Transaction.open(root)) {
             long stored = transfer.insert(key, amount, part);
             if (stored <= 0) {
@@ -1030,7 +1031,7 @@ public final class MachineRun {
     }
 
     /** One operation: into the network first, then exactly that much out of the machine, or nothing. */
-    private static <T extends Resource> long move(ResourceHandler<T> handler, int index, T resource, KindKey<?> key,
+    private static <T extends Resource> long move(ResourceHandler<T> handler, int index, T resource, StoredKey<?> key,
             int amount, StorageTransfer transfer) {
         try (Transaction root = Transaction.openRoot()) {
             long stored = transfer.insert(key, amount, root);
@@ -1049,7 +1050,7 @@ public final class MachineRun {
     /**
      * Counts {@code amount} of {@code key} against the expected outputs and the batches' main outputs, oldest first.
      */
-    private void credit(KindKey<?> key, long amount) {
+    private void credit(StoredKey<?> key, long amount) {
         long fromGuaranteed = Math.min(amount, expected.getLong(key));
         reduce(expected, key, fromGuaranteed);
         reduce(chanceExpected, key, amount - fromGuaranteed);
@@ -1080,7 +1081,7 @@ public final class MachineRun {
         }
     }
 
-    private static void reduce(Object2LongMap<KindKey<?>> map, KindKey<?> key, long amount) {
+    private static void reduce(Object2LongMap<StoredKey<?>> map, StoredKey<?> key, long amount) {
         if (amount <= 0) {
             return;
         }
@@ -1105,10 +1106,10 @@ public final class MachineRun {
         }
     }
 
-    private static void store(ValueOutput output, String name, Object2LongMap<KindKey<?>> map, List<Tag> kept) {
+    private static void store(ValueOutput output, String name, Object2LongMap<StoredKey<?>> map, List<Tag> kept) {
         if (!map.isEmpty() || !kept.isEmpty()) {
             List<Expected> keys = new ArrayList<>(map.size());
-            for (Object2LongMap.Entry<KindKey<?>> entry : map.object2LongEntrySet()) {
+            for (Object2LongMap.Entry<StoredKey<?>> entry : map.object2LongEntrySet()) {
                 keys.add(new Expected(entry.getKey(), entry.getLongValue()));
             }
             output.store(name, EXPECTED_CODEC, KeptList.of(keys, kept));
@@ -1132,14 +1133,14 @@ public final class MachineRun {
         keptExpected = savedExpected.kept();
         for (Expected entry : savedExpected.known()) {
             expected.put(entry.key(), entry.amount());
-            kindOutputsDue |= MachineKinds.handles(entry.key());
+            kindOutputsDue |= MachineResources.handles(entry.key());
         }
         chanceExpected.clear();
         KeptList<Expected> savedChance = input.read(CHANCE_EXPECTED, EXPECTED_CODEC).orElse(KeptList.of(List.of()));
         keptChanceExpected = savedChance.kept();
         for (Expected entry : savedChance.known()) {
             chanceExpected.put(entry.key(), entry.amount());
-            kindOutputsDue |= MachineKinds.handles(entry.key());
+            kindOutputsDue |= MachineResources.handles(entry.key());
         }
         lingerUntil = -1;
         returns.clear();

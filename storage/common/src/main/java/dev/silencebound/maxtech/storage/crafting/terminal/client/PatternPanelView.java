@@ -7,7 +7,7 @@ import dev.silencebound.maxtech.lib.api.client.gui.ScrollBar;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
@@ -482,10 +482,10 @@ public final class PatternPanelView {
     }
 
     /**
-     * Sets the selected slot to {@code key} ({@link #ghost(int, KindKey)}) and moves the selection to the next slot of
-     * the same kind the mode uses, so a few clicks on the grid fill a row of inputs.
+     * Sets the selected slot to {@code key} ({@link #ghost(int, StoredKey)}) and moves the selection to the next slot
+     * of the same kind the mode uses, so a few clicks on the grid fill a row of inputs.
      */
-    public void ghostSelected(KindKey<?> key) {
+    public void ghostSelected(StoredKey<?> key) {
         int slot = selected;
         if (slot < 0) {
             return;
@@ -499,7 +499,7 @@ public final class PatternPanelView {
     }
 
     /** Sets draft slot {@code slot} to one of {@code key} on the server; no item moves. */
-    public void ghost(int slot, KindKey<?> key) {
+    public void ghost(int slot, StoredKey<?> key) {
         Platform.get().network().sendToServer(new PatternPanel.Ghost(menu.containerId, slot, key));
     }
 
@@ -570,13 +570,13 @@ public final class PatternPanelView {
      * An item with its count, a fluid as its bucket with its amount, or another stored kind (a chemical) as its look's
      * sprite with its amount.
      */
-    private void drawKey(GuiGraphicsExtractor graphics, KindKey<?> key, long amount, int x, int y) {
+    private void drawKey(GuiGraphicsExtractor graphics, StoredKey<?> key, long amount, int x, int y) {
         switch (key.key()) {
             case ItemKey item -> graphics.item(item.toStack(1), x, y);
             case FluidKey fluid -> graphics.item(new ItemStack(fluid.fluid().getBucket()), x, y);
             default -> KeyDisplay.draw(graphics, key, x, y);
         }
-        boolean fluid = StorageKeys.countsLikeFluid(key.kind());
+        boolean fluid = StorageKeys.countsLikeFluid(key.type());
         if (amount > 1 || fluid) {
             String label = fluid ? AmountFormat.fluid(amount) : AmountFormat.compact(amount);
             TextScale.text(graphics, font, label, x + 17 - font.width(label), y + 9, 0xFFFFFFFF, true);

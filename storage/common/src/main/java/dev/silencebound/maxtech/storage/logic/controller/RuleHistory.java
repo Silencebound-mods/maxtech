@@ -1,10 +1,10 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
-import dev.silencebound.maxtech.storage.terminal.KindDescriptions;
-import dev.silencebound.maxtech.storage.network.KindPicks;
+import dev.silencebound.maxtech.storage.terminal.ResourceDescriptions;
+import dev.silencebound.maxtech.storage.network.ResourcePicks;
 import java.util.Objects;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.logic.GraphChange;
@@ -112,10 +112,10 @@ public final class RuleHistory {
     /** An item setting as the history shows it: an item by its lang key, anything else as its id or tag. */
     static GraphChange.Arg item(LogicKey key) {
         return switch (key) {
-            case LogicKey.Stack(KindKey<?> stack) -> stack.key() instanceof ItemKey item
+            case LogicKey.Stack(StoredKey<?> stack) -> stack.key() instanceof ItemKey item
                     ? GraphChange.Arg.key(item.item().getDescriptionId())
-                    : GraphChange.Arg.text(KindPicks.other(stack.kind())
-                            ? Objects.toString(KindDescriptions.id(stack), stack.kindId().toString())
+                    : GraphChange.Arg.text(ResourcePicks.other(stack.type())
+                            ? Objects.toString(ResourceDescriptions.id(stack), stack.typeId().toString())
                             : stack.key().toString());
             case LogicKey.Tag(var tag) -> GraphChange.Arg.text("#" + tag.location());
             case LogicKey.FluidTag(var tag) -> GraphChange.Arg.text("#" + tag.location());

@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import com.google.gson.JsonElement;
 import com.mojang.logging.LogUtils;
@@ -60,8 +60,8 @@ public final class PlannerGameTests {
      * step fewer than items.
      */
     private static final int PERF_ITEMS = 1023;
-    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
-    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
+    private static final StoredKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final StoredKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
 
     static {
         TestStorage.init();
@@ -142,7 +142,7 @@ public final class PlannerGameTests {
             NetworkGameTests.insert(network, PLANKS, 1);
             helper.assertTrue(CraftingPlanner.submit(network, STICK, 16, result::set), "submitted");
         }).thenWaitUntil(() -> helper.assertTrue(result.get() != null, "plan arrived")).thenExecute(() -> {
-            PlanTree<KindKey<?>> tree = result.get().plan();
+            PlanTree<StoredKey<?>> tree = result.get().plan();
             helper.assertTrue(tree.complete(), "complete: " + tree.missing());
             helper.assertValueEqual(tree.steps().getFirst().crafts(), 4L, "four stick crafts");
             helper.assertValueEqual(tree.steps().get(1).stored(), 1L, "the stored plank");
@@ -164,10 +164,10 @@ public final class PlannerGameTests {
             NetworkState network = network(host);
             NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.WATER_BUCKET)), 1);
             NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.DIRT)), 1);
-            PlanTree<KindKey<?>> mud = CraftingPlanner.planNow(network, StorageKeys.of(ItemKey.of(Items.PACKED_MUD)), 1)
-                    .plan();
+            PlanTree<StoredKey<?>> mud = CraftingPlanner
+                    .planNow(network, StorageKeys.of(ItemKey.of(Items.PACKED_MUD)), 1).plan();
             helper.assertTrue(mud.complete(), "the bucket comes back: " + mud.missing());
-            PlanTree<KindKey<?>> sticks = CraftingPlanner.planNow(network, STICK, 8).plan();
+            PlanTree<StoredKey<?>> sticks = CraftingPlanner.planNow(network, STICK, 8).plan();
             helper.assertTrue(!sticks.complete() && sticks.failure().isEmpty(), "partial");
             helper.assertValueEqual(sticks.missing().getLong(PLANKS), 4L, "four planks missing");
         }).thenSucceed();
@@ -250,7 +250,7 @@ public final class PlannerGameTests {
             for (int i = inner; i < items.size(); i++) {
                 NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(items.get(i))), 64);
             }
-            KindKey<ItemKey> root = StorageKeys.of(ItemKey.of(items.getFirst()));
+            StoredKey<ItemKey> root = StorageKeys.of(ItemKey.of(items.getFirst()));
             CraftingPlanner.planNow(network, root, 1);
             PerfBudget.measureUnder(helper, PERF, BUDGET_NANOS, () -> {
                 long start = System.nanoTime();

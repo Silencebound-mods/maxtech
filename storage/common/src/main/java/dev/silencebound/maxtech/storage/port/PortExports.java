@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.port;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
@@ -25,24 +25,24 @@ import org.jspecify.annotations.Nullable;
  * port and kind, reused.
  */
 final class PortExports {
-    private final ResourceKind<?> kind;
+    private final ResourceType<?> kind;
     /** The ordered list: key, its resource, and the index of its entry in the filter's entries of this kind. */
-    private KindKey<?>[] keys = new KindKey<?>[0];
+    private StoredKey<?>[] keys = new StoredKey<?>[0];
     private Resource[] resources = new Resource[0];
     private int[] entries = new int[0];
     private int count;
     private int filterVersion = Integer.MIN_VALUE;
     private PortFilter.Entry[] filterEntries = new PortFilter.Entry[0];
     /** Network keys a fuzzy, tag or mod entry matches, with their resources and entries, in the order found. */
-    private final ObjectArrayList<KindKey<?>> found = new ObjectArrayList<>();
+    private final ObjectArrayList<StoredKey<?>> found = new ObjectArrayList<>();
     private final ObjectArrayList<Resource> foundResources = new ObjectArrayList<>();
     private final IntArrayList foundEntries = new IntArrayList();
-    private final ObjectOpenHashSet<KindKey<?>> known = new ObjectOpenHashSet<>();
+    private final ObjectOpenHashSet<StoredKey<?>> known = new ObjectOpenHashSet<>();
     private @Nullable NetworkState network;
     private long position;
     private boolean dirty = true;
 
-    PortExports(ResourceKind<?> kind) {
+    PortExports(ResourceType<?> kind) {
         this.kind = kind;
     }
 
@@ -90,7 +90,7 @@ final class PortExports {
         // The ids alone: the entry set of the read-only totals makes an entry object per key.
         IntIterator ids = current.contents().snapshot().totals().keySet().iterator();
         while (ids.hasNext()) {
-            KindKey<?> key = current.kindKey(ids.nextInt());
+            StoredKey<?> key = current.storedKey(ids.nextInt());
             if (key != null) {
                 consider(key);
             }
@@ -106,8 +106,8 @@ final class PortExports {
     }
 
     /** Adds {@code key} if a fuzzy, tag or mod entry matches it and it is not listed yet. */
-    private void consider(KindKey<?> key) {
-        if (key.kind() != kind || known.contains(key)) {
+    private void consider(StoredKey<?> key) {
+        if (key.type() != kind || known.contains(key)) {
             return;
         }
         Resource resource = StorageKeys.movable(key) ? StorageKeys.resource(key) : ItemResource.EMPTY;
@@ -129,8 +129,8 @@ final class PortExports {
 
     /** Lays the list out in entry order, each key once (the first entry naming it counts). */
     private void build() {
-        ObjectOpenHashSet<KindKey<?>> listed = new ObjectOpenHashSet<>();
-        ObjectArrayList<KindKey<?>> outKeys = new ObjectArrayList<>();
+        ObjectOpenHashSet<StoredKey<?>> listed = new ObjectOpenHashSet<>();
+        ObjectArrayList<StoredKey<?>> outKeys = new ObjectArrayList<>();
         ObjectArrayList<Resource> outResources = new ObjectArrayList<>();
         IntArrayList outEntries = new IntArrayList();
         for (int e = 0; e < filterEntries.length; e++) {
@@ -151,7 +151,7 @@ final class PortExports {
                 }
             }
         }
-        keys = outKeys.toArray(new KindKey<?>[0]);
+        keys = outKeys.toArray(new StoredKey<?>[0]);
         resources = outResources.toArray(new Resource[0]);
         entries = outEntries.toIntArray();
         count = keys.length;
@@ -163,7 +163,7 @@ final class PortExports {
     }
 
     /** Key {@code i}: the network's interned key for one it found, the entry's own for an exact entry. */
-    KindKey<?> key(int i) {
+    StoredKey<?> key(int i) {
         return keys[i];
     }
 

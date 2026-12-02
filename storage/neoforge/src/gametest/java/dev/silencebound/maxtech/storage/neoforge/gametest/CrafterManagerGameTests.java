@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import com.mojang.authlib.GameProfile;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
@@ -91,7 +91,7 @@ public final class CrafterManagerGameTests {
             "crafter_manager_move_between", "crafter_manager_unloaded", "crafter_manager_wireless_jobs",
             "crafter_manager_tablet_jobs", "crafter_manager_closes_with_terminal", "crafter_manager_wireless_bound",
             "crafter_manager_wireless_cost"};
-    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
+    private static final StoredKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
     private static final BlockPos CORE = new BlockPos(5, 1, 2);
 
     static {

@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.terminal.client;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.terminal.TerminalAction;
 import java.util.ArrayList;
@@ -23,7 +23,7 @@ class EntryMenuTest {
         }
 
         @Override
-        public KindKey<?> key() {
+        public StoredKey<?> key() {
             throw new UnsupportedOperationException();
         }
 

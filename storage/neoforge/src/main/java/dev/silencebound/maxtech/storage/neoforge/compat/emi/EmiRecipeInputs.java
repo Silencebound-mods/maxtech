@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.compat.emi;
 
 import dev.silencebound.maxtech.storage.network.StorageKeys;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.emi.emi.api.recipe.EmiRecipe;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
@@ -36,7 +36,7 @@ final class EmiRecipeInputs {
     }
 
     /** The key a stack stands for, one of it: an item or a fluid; null for an empty stack or any other kind. */
-    static @Nullable KindKey<?> key(EmiStack stack) {
+    static @Nullable StoredKey<?> key(EmiStack stack) {
         if (stack.isEmpty()) {
             return null;
         }
@@ -55,10 +55,10 @@ final class EmiRecipeInputs {
         List<EmiIngredient> ingredients = recipe.getInputs();
         List<TerminalShortfall.Input> inputs = new ArrayList<>(ingredients.size());
         for (EmiIngredient ingredient : ingredients) {
-            List<KindKey<?>> candidates = new ArrayList<>();
+            List<StoredKey<?>> candidates = new ArrayList<>();
             long need = 0;
             for (EmiStack stack : ingredient.getEmiStacks()) {
-                KindKey<?> key = key(stack);
+                StoredKey<?> key = key(stack);
                 if (key != null) {
                     candidates.add(key);
                     need = Math.max(need, Math.max(stack.getAmount(), ingredient.getAmount()));
@@ -121,7 +121,7 @@ final class EmiRecipeInputs {
                 break;
             }
             for (EmiStack stack : ingredient.getEmiStacks()) {
-                KindKey<?> key = key(stack);
+                StoredKey<?> key = key(stack);
                 if (key != null) {
                     long amount = Math.max(1, Math.max(stack.getAmount(), ingredient.getAmount()));
                     entries.add(new PatternTransfer.Entry(key, amount, tag(ingredient), 1f));
@@ -135,7 +135,7 @@ final class EmiRecipeInputs {
     private static List<PatternTransfer.Entry> outputs(List<EmiStack> stacks) {
         List<PatternTransfer.Entry> entries = new ArrayList<>();
         for (EmiStack stack : stacks) {
-            KindKey<?> key = key(stack);
+            StoredKey<?> key = key(stack);
             if (key != null && entries.size() < PatternTransfer.MAX_ENTRIES) {
                 entries.add(new PatternTransfer.Entry(key, Math.max(1, stack.getAmount()), Optional.empty(),
                         stack.getChance()));

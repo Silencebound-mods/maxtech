@@ -46,12 +46,12 @@ public final class MachineRecipeType {
         this.codec = RecordCodecBuilder.<MachineRecipe>mapCodec(i -> i
                 .group(Codec.STRING.optionalFieldOf("mode").forGetter(MachineRecipe::mode),
                         ItemInput.CODEC.listOf().optionalFieldOf("inputs", List.of()).forGetter(MachineRecipe::inputs),
-                        KindInput.CODEC
+                        ResourceInput.CODEC
                                 .listOf().optionalFieldOf("tank_inputs", List.of())
                                 .forGetter(MachineRecipe::tankInputs),
                         ItemOutput.CODEC.listOf().optionalFieldOf("outputs", List.of())
                                 .forGetter(MachineRecipe::outputs),
-                        KindOutput.CODEC.listOf().optionalFieldOf("tank_outputs", List.of())
+                        ResourceOutput.CODEC.listOf().optionalFieldOf("tank_outputs", List.of())
                                 .forGetter(MachineRecipe::tankOutputs),
                         ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("energy_per_tick", 0)
                                 .forGetter(MachineRecipe::energyPerTick),
@@ -63,10 +63,10 @@ public final class MachineRecipeType {
         StreamCodec<RegistryFriendlyByteBuf, MachineRecipe> fields = StreamCodecs.composite(
                 ByteBufCodecs.optional(ByteBufCodecs.STRING_UTF8), MachineRecipe::mode,
                 ItemInput.STREAM_CODEC.apply(ByteBufCodecs.list()), MachineRecipe::inputs,
-                KindInput.STREAM_CODEC.apply(ByteBufCodecs.list()), MachineRecipe::tankInputs,
+                ResourceInput.STREAM_CODEC.apply(ByteBufCodecs.list()), MachineRecipe::tankInputs,
                 ItemOutput.STREAM_CODEC.apply(ByteBufCodecs.list()), MachineRecipe::outputs,
-                KindOutput.STREAM_CODEC.apply(ByteBufCodecs.list()), MachineRecipe::tankOutputs, ByteBufCodecs.VAR_INT,
-                MachineRecipe::energyPerTick, ByteBufCodecs.VAR_INT, MachineRecipe::duration,
+                ResourceOutput.STREAM_CODEC.apply(ByteBufCodecs.list()), MachineRecipe::tankOutputs,
+                ByteBufCodecs.VAR_INT, MachineRecipe::energyPerTick, ByteBufCodecs.VAR_INT, MachineRecipe::duration,
                 (mode, inputs, tankInputs, outputs, tankOutputs, energy, duration) -> new MachineRecipe(this, mode,
                         inputs, tankInputs, outputs, tankOutputs, energy, duration));
         this.streamCodec = StreamCodec.of(fields, buffer -> {

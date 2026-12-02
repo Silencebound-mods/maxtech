@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.worker;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
@@ -31,18 +31,18 @@ public final class InputAssignment {
      * The key for each input of {@code pattern} for {@code crafts} crafts, or null when {@code inputs} cannot cover
      * them all.
      */
-    public static KindKey<?> @Nullable [] assign(CraftingPattern pattern, int crafts,
-            Object2LongMap<KindKey<?>> inputs) {
-        Object2LongOpenHashMap<KindKey<?>> left = new Object2LongOpenHashMap<>(inputs);
-        KindKey<?>[] keys = new KindKey<?>[pattern.inputs().size()];
+    public static StoredKey<?> @Nullable [] assign(CraftingPattern pattern, int crafts,
+            Object2LongMap<StoredKey<?>> inputs) {
+        Object2LongOpenHashMap<StoredKey<?>> left = new Object2LongOpenHashMap<>(inputs);
+        StoredKey<?>[] keys = new StoredKey<?>[pattern.inputs().size()];
         for (int i = 0; i < keys.length; i++) {
             PatternInput input = pattern.inputs().get(i);
             long need = need(pattern, i, crafts);
-            KindKey<?> found = null;
-            if (input.ingredient() instanceof PatternIngredient.Exact(KindKey<?> key)) {
+            StoredKey<?> found = null;
+            if (input.ingredient() instanceof PatternIngredient.Exact(StoredKey<?> key)) {
                 found = left.getLong(key) >= need ? key : null;
             } else {
-                for (Object2LongMap.Entry<KindKey<?>> entry : left.object2LongEntrySet()) {
+                for (Object2LongMap.Entry<StoredKey<?>> entry : left.object2LongEntrySet()) {
                     if (entry.getLongValue() >= need && input.ingredient().matches(entry.getKey())) {
                         found = entry.getKey();
                         break;
@@ -59,15 +59,15 @@ public final class InputAssignment {
     }
 
     /** The share of {@code inputs} that {@code crafts} crafts of {@code pattern} take, given {@code keys}. */
-    public static Object2LongOpenHashMap<KindKey<?>> share(CraftingPattern pattern, int crafts, KindKey<?>[] keys) {
-        Object2LongOpenHashMap<KindKey<?>> share = new Object2LongOpenHashMap<>(keys.length);
+    public static Object2LongOpenHashMap<StoredKey<?>> share(CraftingPattern pattern, int crafts, StoredKey<?>[] keys) {
+        Object2LongOpenHashMap<StoredKey<?>> share = new Object2LongOpenHashMap<>(keys.length);
         share(pattern, crafts, keys, share);
         return share;
     }
 
-    /** {@link #share(CraftingPattern, int, KindKey[])} added into {@code into}. */
-    public static void share(CraftingPattern pattern, int crafts, KindKey<?>[] keys,
-            Object2LongOpenHashMap<KindKey<?>> into) {
+    /** {@link #share(CraftingPattern, int, StoredKey[])} added into {@code into}. */
+    public static void share(CraftingPattern pattern, int crafts, StoredKey<?>[] keys,
+            Object2LongOpenHashMap<StoredKey<?>> into) {
         for (int i = 0; i < keys.length; i++) {
             into.addTo(keys[i], need(pattern, i, crafts));
         }

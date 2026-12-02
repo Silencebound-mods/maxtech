@@ -19,9 +19,9 @@ import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.AmountUnit;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.resource.UnknownResource;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
@@ -135,7 +135,7 @@ public final class ConduitApiGameTests {
      * tens, so contents must store the base. Its client look ({@link GlowLookDemoClient}) lets the demo tube show a
      * kind that is not a fluid.
      */
-    static final ResourceKind<Integer> TEST_KIND = ResourceKinds.register(
+    static final ResourceType<Integer> TEST_KIND = ResourceTypes.register(
             ResourceLocation.fromNamespaceAndPath(MOD_ID, "test_glow"), Codec.INT, ByteBufCodecs.VAR_INT.cast(),
             glow -> glow / 10 * 10, AmountUnit.ITEMS);
 
@@ -509,11 +509,11 @@ public final class ConduitApiGameTests {
         ConduitContents water = ConduitContents.ofFluid(Optional.of(Fluids.WATER), 2, Optional.of(Direction.EAST),
                 true);
         ConduitContents item = new ConduitContents(
-                Optional.of(new KindKey<>(ResourceKinds.ITEM, ItemKey.of(Items.DIAMOND))), ConduitContents.FULL,
+                Optional.of(new StoredKey<>(ResourceTypes.ITEM, ItemKey.of(Items.DIAMOND))), ConduitContents.FULL,
                 Optional.empty(), false);
-        ConduitContents glow = new ConduitContents(Optional.of(new KindKey<>(TEST_KIND, 47)), 1,
+        ConduitContents glow = new ConduitContents(Optional.of(new StoredKey<>(TEST_KIND, 47)), 1,
                 Optional.of(Direction.UP), false);
-        helper.assertValueEqual(Optional.of(new KindKey<>(TEST_KIND, 40)), glow.resource(), "stored draw base");
+        helper.assertValueEqual(Optional.of(new StoredKey<>(TEST_KIND, 40)), glow.resource(), "stored draw base");
         for (ConduitContents contents : List.of(water, item, glow)) {
             host(helper, pos).setContents(contents);
             CompoundTag saved = blockEntity(helper, abs).saveWithFullMetadata(helper.getLevel().registryAccess());
@@ -542,7 +542,7 @@ public final class ConduitApiGameTests {
         boolean refused = false;
         try {
             new ConduitContents(
-                    Optional.of(new KindKey<>(UnknownResource.KIND, new UnknownResource(
+                    Optional.of(new StoredKey<>(UnknownResource.TYPE, new UnknownResource(
                             ResourceLocation.fromNamespaceAndPath("removed_mod", "chemical"), unknownTag))),
                     0, Optional.empty(), false);
         } catch (IllegalArgumentException expected) {
@@ -550,12 +550,12 @@ public final class ConduitApiGameTests {
         }
         helper.assertTrue(refused, "contents took an unknown resource");
         ConduitContents flowing = new ConduitContents(
-                Optional.of(new KindKey<>(ResourceKinds.FLUID, FluidKey.of(Fluids.FLOWING_WATER))), 0, Optional.empty(),
-                false);
-        helper.assertValueEqual(Optional.of(new KindKey<>(ResourceKinds.FLUID, FluidKey.of(Fluids.WATER))),
+                Optional.of(new StoredKey<>(ResourceTypes.FLUID, FluidKey.of(Fluids.FLOWING_WATER))), 0,
+                Optional.empty(), false);
+        helper.assertValueEqual(Optional.of(new StoredKey<>(ResourceTypes.FLUID, FluidKey.of(Fluids.WATER))),
                 flowing.resource(), "flowing fluid key becomes its source");
         ConduitContents named = new ConduitContents(
-                Optional.of(new KindKey<>(ResourceKinds.FLUID,
+                Optional.of(new StoredKey<>(ResourceTypes.FLUID,
                         FluidKey.of(Fluids.WATER, DataComponentPatch.builder()
                                 .set(DataComponents.CUSTOM_NAME, Component.literal("x")).build()))),
                 0, Optional.empty(), false);
@@ -597,7 +597,7 @@ public final class ConduitApiGameTests {
         BlockPos abs = helper.absolutePos(pos);
         helper.assertTrue(Conduits.place(helper.getLevel(), abs, CONDUIT.type().get()), "conduit not placed");
         host(helper, pos).setContents(
-                new ConduitContents(Optional.of(new KindKey<>(TEST_KIND, 20)), 2, Optional.of(Direction.UP), true));
+                new ConduitContents(Optional.of(new StoredKey<>(TEST_KIND, 20)), 2, Optional.of(Direction.UP), true));
         CompoundTag saved = blockEntity(helper, abs).saveWithFullMetadata(helper.getLevel().registryAccess());
         helper.assertTrue(loaded(helper, abs, saved).contents().resource().isPresent(), "the test kind did not load");
         CompoundTag removed = saved.copy();

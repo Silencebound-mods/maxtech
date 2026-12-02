@@ -4,7 +4,7 @@ import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
@@ -85,7 +85,7 @@ public final class PartGameTests {
     private static final String[] NAMES = {"part_place_on_each_face", "part_cuts_cable_link",
             "part_terminal_lists_network", "part_break_keeps_cable", "part_save_and_sync_round_trip",
             "part_conversion_recipes"};
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
             GameTestRegistries.TEST_FUNCTION);
 
@@ -276,7 +276,7 @@ public final class PartGameTests {
         NetworkGameTests.cables(helper, 2, 2, tier1());
         TestStorage.TestDevice drive = NetworkGameTests.device(helper, NetworkGameTests.at(3));
         ServerPlayer player = player(helper, "part_viewer");
-        List<SyncedListUpdate<KindKey<?>>> sent = new ArrayList<>();
+        List<SyncedListUpdate<StoredKey<?>>> sent = new ArrayList<>();
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(
                         drive.network() == NetworkGameTests.state(helper, NetworkGameTests.at(1)), "not formed"))
@@ -293,7 +293,7 @@ public final class PartGameTests {
                     helper.assertTrue(TerminalGameTests.click(menu, player, TerminalAction.Kind.REFRESH, -1),
                             "refresh");
                     menu.broadcastChanges();
-                    ClientSyncedList<KindKey<?>> client = TerminalGameTests.replay(helper, sent);
+                    ClientSyncedList<StoredKey<?>> client = TerminalGameTests.replay(helper, sent);
                     NetworkState network = NetworkGameTests.state(helper, NetworkGameTests.at(1));
                     int id = network.contents().keyId(COBBLE);
                     helper.assertValueEqual(client.count(id), 100L, "the dump shows the drive's cobblestone");

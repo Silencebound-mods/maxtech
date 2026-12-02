@@ -7,6 +7,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Changed
+- **Api** "Kind" is now "resource type" throughout the api (Lib 0.36.0, breaking): `KindKey` is `StoredKey` (its `kind()` and `kindId()` are `type()` and `typeId()`, `KIND_FIELD` is `TYPE_FIELD`), `ResourceKind`/`ResourceKinds` are `ResourceType`/`ResourceTypes`, `UnknownResource.KIND` is `TYPE` and its `kind()` is `typeId()`, `KindHandler`/`SimulatingKindHandler` are `TypeHandler`/`SimulatingTypeHandler`, and `KindBridge(s)`, `SimulatingKindBridge`, `KindTags`, `KindInput` and `KindOutput` are `ResourceBridge(s)`, `SimulatingResourceBridge`, `ResourceTags`, `ResourceInput` and `ResourceOutput`; `MenuValues.kindTank` is `resourceTank`, `PortSettings.unknownKinds` is `unknownTypes`. Saved data, recipe JSON, KubeJS components and lang keys keep their names, so worlds and packs load as before.
 - Without FTB Teams, vanilla scoreboard teams (`/team`) are Lib teams: players on one team share research and limits, a player who leaves or whose team is removed is back on their own progress, and a team added again under the same name gets its progress back. With FTB Teams installed, only FTB's teams count, as before.
 - **Api** `ResearchOption.offered()` (Lib 0.34.0) moved up from `CounterOption`, so player-action options can be shown as not offered too.
 - A shell with frame bars draws its glass in the plane of the bars' outer faces, between the bars, instead of one bar deep; the contents sit `inset` px behind it and the label marks lie on it.
@@ -145,7 +146,7 @@ Api changes are marked **Api**.
   fluid contents with `ConduitContents.ofFluid`, read them with `fluid()`. Fluid contents save as before; contents of
   other kinds save their kind and key, are not drawn yet, and load empty when their kind's mod is gone.
   `KindKey.STREAM_CODEC` is now `CLIENTBOUND_STREAM_CODEC`.
-- **Api** Tank menu values and `AccentTank` take any resource kind: `MenuValues.Builder.kindTank` (a `KindKey` of any
+- **Api** Tank menu values and `AccentTank` take any resource kind: `MenuValues.Builder.resourceTank` (a `KindKey` of any
   kind) and `tank(kind, ...)` (one kind, by getters or over a Lib `ResourceTank`) next to the fluid `tank`;
   `MenuValueView.resource` reads any tank, `fluid` only fluid tanks. Unknown contents arrive as `UnknownResource` and
   the gauge shows them as "Unknown" with the saved amount. `AccentTank`'s new constructor takes kind keys and draws
@@ -243,7 +244,7 @@ Api changes are marked **Api**.
   fluid contents with `ConduitContents.ofFluid`, read them with `fluid()`. Fluid contents save as before; contents of
   other kinds save their kind and key, are not drawn yet, and load empty when their kind's mod is gone.
   `KindKey.STREAM_CODEC` is now `CLIENTBOUND_STREAM_CODEC`.
-- **Api** Tank menu values and `AccentTank` take any resource kind: `MenuValues.Builder.kindTank` (a `KindKey` of any
+- **Api** Tank menu values and `AccentTank` take any resource kind: `MenuValues.Builder.resourceTank` (a `KindKey` of any
   kind) and `tank(kind, ...)` (one kind, by getters or over a Lib `ResourceTank`) next to the fluid `tank`;
   `MenuValueView.resource` reads any tank, `fluid` only fluid tanks. Unknown contents arrive as `UnknownResource` and
   the gauge shows them as "Unknown" with the saved amount. `AccentTank`'s new constructor takes kind keys and draws

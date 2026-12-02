@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.lib.neoforge.datagen.lang;
 
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import dev.silencebound.maxtech.lib.api.transfer.RelativeFace;
 import dev.silencebound.maxtech.lib.client.menu.FaceTexts;
@@ -31,9 +31,9 @@ final class FaceConfigLang {
         lang.accept(FaceTexts.modeKey(PortFaceMode.OFF), "Off");
         lang.accept(FaceTexts.modeKey(PortFaceMode.PUSH), "Push");
         lang.accept(FaceTexts.modeKey(PortFaceMode.PULL), "Pull");
-        lang.accept(FaceTexts.kindKey(ResourceKinds.ITEM), "Items");
-        lang.accept(FaceTexts.kindKey(ResourceKinds.FLUID), "Fluids");
-        lang.accept(FaceTexts.kindKey(ResourceKinds.ENERGY), "Energy");
+        lang.accept(FaceTexts.storedKey(ResourceTypes.ITEM), "Items");
+        lang.accept(FaceTexts.storedKey(ResourceTypes.FLUID), "Fluids");
+        lang.accept(FaceTexts.storedKey(ResourceTypes.ENERGY), "Energy");
         // Registered only with Mekanism, so named by its id here.
         lang.accept("kind.maxtech_lib.mekanism_chemical", "Chemicals");
     }

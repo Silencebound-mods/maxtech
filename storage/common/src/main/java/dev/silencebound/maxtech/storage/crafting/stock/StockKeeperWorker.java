@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.stock;
 
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.research.ResearchTree;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
@@ -242,7 +242,7 @@ public final class StockKeeperWorker implements StorageTask, KeyListener {
 
     private void unlisten(int index, StockRule rule) {
         if (rule.key().isPresent()) {
-            KindKey<?> key = rule.key().get();
+            StoredKey<?> key = rule.key().get();
             for (int i = 0; i < MAX_RULES; i++) {
                 if (i != index && rules[i].key().isPresent() && rules[i].key().get().equals(key)) {
                     return; // another rule still listens to it
@@ -260,7 +260,7 @@ public final class StockKeeperWorker implements StorageTask, KeyListener {
     }
 
     @Override
-    public void keyChanged(KindKey<?> changedKey, long total) {
+    public void keyChanged(StoredKey<?> changedKey, long total) {
         boolean changed = false;
         for (int i = 0; i < MAX_RULES; i++) {
             StockRule rule = rules[i];
@@ -506,7 +506,7 @@ public final class StockKeeperWorker implements StorageTask, KeyListener {
     }
 
     /** The key rule {@code index} keeps, for the GUI. */
-    public Optional<KindKey<?>> key(int index) {
+    public Optional<StoredKey<?>> key(int index) {
         return rules[index].key();
     }
 }

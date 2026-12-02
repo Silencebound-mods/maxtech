@@ -23,7 +23,7 @@ public final class StorageBlockTexts {
         return Component.translatable(BYTES, InfoFormat.number(used), total > 0 ? InfoFormat.number(total) : "?");
     }
 
-    /** "12 kinds". */
+    /** "12 types". */
     public static MutableComponent kinds(int kinds) {
         return Component.translatable(KINDS, InfoFormat.number(kinds));
     }

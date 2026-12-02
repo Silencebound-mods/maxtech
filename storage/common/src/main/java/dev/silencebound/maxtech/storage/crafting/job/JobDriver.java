@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.crafting.job;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.energy.FeBuffer;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
@@ -63,9 +63,9 @@ public final class JobDriver {
     public record Limits(int lanes, int batch, long muPerLane) {
     }
 
-    private final Object2LongOpenHashMap<KindKey<?>> inputs = new Object2LongOpenHashMap<>();
+    private final Object2LongOpenHashMap<StoredKey<?>> inputs = new Object2LongOpenHashMap<>();
     /** What one dispatch offered, kept to count what the providers took; reused, as a run may dispatch per lane. */
-    private final Object2LongOpenHashMap<KindKey<?>> wanted = new Object2LongOpenHashMap<>();
+    private final Object2LongOpenHashMap<StoredKey<?>> wanted = new Object2LongOpenHashMap<>();
     private long seenVersion = -1;
     /** Set by a dispatch pass when a step had inputs but its providers were locked (B09 item 26). */
     private boolean lockHeld;
@@ -181,10 +181,10 @@ public final class JobDriver {
         boolean whole = true;
         boolean energyShort = false;
         // Applied after the commit only, so a refused classic run leaves buffer and need as they were.
-        Object2LongOpenHashMap<KindKey<?>> took = new Object2LongOpenHashMap<>();
-        Object2LongOpenHashMap<KindKey<?>> lacking = new Object2LongOpenHashMap<>();
+        Object2LongOpenHashMap<StoredKey<?>> took = new Object2LongOpenHashMap<>();
+        Object2LongOpenHashMap<StoredKey<?>> lacking = new Object2LongOpenHashMap<>();
         try (Transaction transaction = Transaction.openRoot()) {
-            for (Object2LongMap.Entry<KindKey<?>> entry : run.need.object2LongEntrySet()) {
+            for (Object2LongMap.Entry<StoredKey<?>> entry : run.need.object2LongEntrySet()) {
                 // An extraction short of FE either takes nothing or leaves less than the smallest operation costs.
                 if (!network.isPowered()) {
                     energyShort = true;
@@ -209,11 +209,11 @@ public final class JobDriver {
             }
             transaction.commit();
         }
-        for (Object2LongMap.Entry<KindKey<?>> entry : took.object2LongEntrySet()) {
+        for (Object2LongMap.Entry<StoredKey<?>> entry : took.object2LongEntrySet()) {
             run.buffer.addTo(entry.getKey(), entry.getLongValue());
             JobRun.subtract(run.need, entry.getKey(), entry.getLongValue());
         }
-        for (Object2LongMap.Entry<KindKey<?>> entry : lacking.object2LongEntrySet()) {
+        for (Object2LongMap.Entry<StoredKey<?>> entry : lacking.object2LongEntrySet()) {
             run.missing.addTo(entry.getKey(), entry.getLongValue());
             run.need.removeLong(entry.getKey());
         }
@@ -277,7 +277,7 @@ public final class JobDriver {
         try (Transaction transaction = Transaction.openRoot()) {
             var iterator = run.pull.object2LongEntrySet().iterator();
             while (iterator.hasNext()) {
-                Object2LongMap.Entry<KindKey<?>> entry = iterator.next();
+                Object2LongMap.Entry<StoredKey<?>> entry = iterator.next();
                 long got = network.extract(entry.getKey(), entry.getLongValue(), transaction);
                 if (got > 0) {
                     run.buffer.addTo(entry.getKey(), got);
@@ -373,7 +373,7 @@ public final class JobDriver {
                 continue;
             }
             // What the providers took leaves the CPU's buffer; the rest stays for a later run.
-            for (Object2LongMap.Entry<KindKey<?>> entry : wanted.object2LongEntrySet()) {
+            for (Object2LongMap.Entry<StoredKey<?>> entry : wanted.object2LongEntrySet()) {
                 long handed = entry.getLongValue() - inputs.getLong(entry.getKey());
                 if (handed > 0) {
                     JobRun.subtract(run.buffer, entry.getKey(), handed);
@@ -433,7 +433,7 @@ public final class JobDriver {
 
     /** Whether no generator step after {@code index} makes the same key, so re-orders for it run once per pass. */
     private static boolean lastGeneratorStep(CraftingJob job, int index) {
-        KindKey<?> key = job.steps().get(index).key();
+        StoredKey<?> key = job.steps().get(index).key();
         for (int i = index + 1; i < job.steps().size(); i++) {
             CraftingJob.Step other = job.steps().get(i);
             if (other.pattern() == PlanTree.GENERATOR && other.key().equals(key)) {
@@ -452,7 +452,7 @@ public final class JobDriver {
             if (child >= index + job.steps().get(index).size()) {
                 return 0;
             }
-            KindKey<?> key = job.steps().get(child).key();
+            StoredKey<?> key = job.steps().get(child).key();
             long held = run.buffer.getLong(key);
             if (PatternReturns.returned(pattern, n)) {
                 if (active || held < input.amount()) {
@@ -472,7 +472,7 @@ public final class JobDriver {
         int child = index + 1;
         for (int n = 0; n < pattern.inputs().size(); n++) {
             PatternInput input = pattern.inputs().get(n);
-            KindKey<?> key = job.steps().get(child).key();
+            StoredKey<?> key = job.steps().get(child).key();
             inputs.addTo(key, PatternReturns.returned(pattern, n) ? input.amount() : saturated(input.amount(), crafts));
             child += job.steps().get(child).size();
         }
@@ -480,23 +480,23 @@ public final class JobDriver {
 
     /** Returned inputs and crafting remainders come back with the outputs; the job expects them. */
     private static void expectExtras(NetworkState network, JobRun run, CraftingPattern pattern,
-            Object2LongMap<KindKey<?>> sent, int crafts) {
+            Object2LongMap<StoredKey<?>> sent, int crafts) {
         for (int n = 0; n < pattern.inputs().size(); n++) {
             PatternInput input = pattern.inputs().get(n);
             if (PatternReturns.returned(pattern, n)) {
-                for (Object2LongMap.Entry<KindKey<?>> entry : sent.object2LongEntrySet()) {
+                for (Object2LongMap.Entry<StoredKey<?>> entry : sent.object2LongEntrySet()) {
                     if (input.ingredient().matches(entry.getKey())) {
                         run.extras.addTo(entry.getKey(), input.amount());
                         break;
                     }
                 }
             } else if (PatternTable.hasRemainders(pattern)) {
-                for (Object2LongMap.Entry<KindKey<?>> entry : sent.object2LongEntrySet()) {
+                for (Object2LongMap.Entry<StoredKey<?>> entry : sent.object2LongEntrySet()) {
                     if (entry.getKey().key() instanceof ItemKey item && input.ingredient().matches(entry.getKey())) {
                         ItemStackTemplate remainder = Remainders.of(item.toStack(1));
                         if (remainder != null) {
                             run.extras.addTo(
-                                    network.kindKey(ItemKey.of(remainder.item().value(), remainder.components())),
+                                    network.storedKey(ItemKey.of(remainder.item().value(), remainder.components())),
                                     saturated(remainder.count(), saturated(input.amount(), crafts)));
                         }
                         break;
@@ -559,7 +559,7 @@ public final class JobDriver {
         try (Transaction transaction = Transaction.openRoot()) {
             var iterator = run.buffer.object2LongEntrySet().iterator();
             while (iterator.hasNext()) {
-                Object2LongMap.Entry<KindKey<?>> entry = iterator.next();
+                Object2LongMap.Entry<StoredKey<?>> entry = iterator.next();
                 long moved = network.insert(entry.getKey(), entry.getLongValue(), transaction);
                 if (moved >= entry.getLongValue()) {
                     iterator.remove();
@@ -582,12 +582,12 @@ public final class JobDriver {
      * Takes the items out of the CPU's buffer and returns them, for dropping what storage would not take; other kinds
      * (fluids) stay for a later {@link #flushTo}.
      */
-    public static Object2LongMap<KindKey<?>> drainItems(JobRun run) {
-        Object2LongOpenHashMap<KindKey<?>> out = new Object2LongOpenHashMap<>();
+    public static Object2LongMap<StoredKey<?>> drainItems(JobRun run) {
+        Object2LongOpenHashMap<StoredKey<?>> out = new Object2LongOpenHashMap<>();
         var iterator = run.buffer.object2LongEntrySet().iterator();
         while (iterator.hasNext()) {
-            Object2LongMap.Entry<KindKey<?>> entry = iterator.next();
-            if (entry.getKey().kind() == ResourceKinds.ITEM) {
+            Object2LongMap.Entry<StoredKey<?>> entry = iterator.next();
+            if (entry.getKey().type() == ResourceTypes.ITEM) {
                 out.put(entry.getKey(), entry.getLongValue());
                 iterator.remove();
             }
@@ -599,8 +599,8 @@ public final class JobDriver {
     }
 
     /** Empties the CPU's buffer and returns what it held, for what storage would not take when the CPU is broken. */
-    public static Object2LongMap<KindKey<?>> drain(JobRun run) {
-        Object2LongOpenHashMap<KindKey<?>> out = new Object2LongOpenHashMap<>(run.buffer);
+    public static Object2LongMap<StoredKey<?>> drain(JobRun run) {
+        Object2LongOpenHashMap<StoredKey<?>> out = new Object2LongOpenHashMap<>(run.buffer);
         run.buffer.clear();
         run.changed();
         return out;

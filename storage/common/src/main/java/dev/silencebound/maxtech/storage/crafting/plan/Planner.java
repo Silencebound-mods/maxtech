@@ -12,7 +12,7 @@ import java.util.function.LongSupplier;
 /**
  * The crafting planner (M7 C7, C8, C24 to C27): turns a request for {@code amount} of {@code key} into a job tree, from
  * a stock snapshot and the network's patterns. Generic over the key type so it is unit-tested without a game; in game
- * {@code K} is a {@code KindKey} ({@link CraftingPlanner}).
+ * {@code K} is a {@code StoredKey} ({@link CraftingPlanner}).
  *
  * <p>
  * Each node first takes what the (virtual) stock holds, then crafts the rest with the first pattern that plans without

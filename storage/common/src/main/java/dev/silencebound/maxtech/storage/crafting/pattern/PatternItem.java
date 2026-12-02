@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.pattern;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
@@ -10,7 +10,7 @@ import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.controller.recorder.RecordTexts;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
-import dev.silencebound.maxtech.storage.terminal.KindDescriptions;
+import dev.silencebound.maxtech.storage.terminal.ResourceDescriptions;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.save.KeptValue;
 import java.util.List;
@@ -172,24 +172,24 @@ public final class PatternItem extends Item {
 
     private static String amount(PatternIngredient ingredient, long amount) {
         return ingredient instanceof PatternIngredient.FluidTag || (ingredient instanceof PatternIngredient.Exact exact
-                && StorageKeys.countsLikeFluid(exact.key().kind())) ? amount + " mB" : amount + "x";
+                && StorageKeys.countsLikeFluid(exact.key().type())) ? amount + " mB" : amount + "x";
     }
 
-    private static String amount(KindKey<?> key, long amount) {
-        return StorageKeys.countsLikeFluid(key.kind()) ? amount + " mB" : amount + "x";
+    private static String amount(StoredKey<?> key, long amount) {
+        return StorageKeys.countsLikeFluid(key.type()) ? amount + " mB" : amount + "x";
     }
 
     /**
      * The display name of a pattern's key: an item's hover name, a fluid's name, another stored kind's name by its
-     * registry ({@link KindDescriptions#name}), else unknown with the kind id.
+     * registry ({@link ResourceDescriptions#name}), else unknown with the kind id.
      */
-    public static Component name(KindKey<?> key) {
+    public static Component name(StoredKey<?> key) {
         return switch (key.key()) {
             case ItemKey item -> item.toStack(1).getHoverName();
             case FluidKey fluid -> StackKeys.toResource(fluid).getHoverName();
             default -> StorageKeys.storable(key)
-                    ? KindDescriptions.name(key)
-                    : Component.translatable(RecordTexts.UNKNOWN_KEY, key.kindId().toString());
+                    ? ResourceDescriptions.name(key)
+                    : Component.translatable(RecordTexts.UNKNOWN_KEY, key.typeId().toString());
         };
     }
 

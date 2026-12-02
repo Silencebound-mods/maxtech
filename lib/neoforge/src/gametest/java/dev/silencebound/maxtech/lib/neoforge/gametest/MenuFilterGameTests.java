@@ -11,7 +11,7 @@ import dev.silencebound.maxtech.lib.api.menu.Menus;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.transfer.PortFilter;
 import dev.silencebound.maxtech.lib.menu.ToolkitMenu;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
@@ -222,7 +222,7 @@ public final class MenuFilterGameTests {
         helper.assertTrue(filter.test(ItemKey.of(Items.OAK_LOG)), "an oak log passes by its tag");
         helper.assertFalse(filter.test(ItemKey.of(Items.APPLE)), "an apple is not listed");
 
-        Codec<SlotFilter<ItemKey>> codec = SlotFilter.codec(ResourceKinds.ITEM, SLOTS, TAGS);
+        Codec<SlotFilter<ItemKey>> codec = SlotFilter.codec(ResourceTypes.ITEM, SLOTS, TAGS);
         RegistryOps<Tag> ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
         Tag saved = codec.encodeStart(ops, filter).getOrThrow();
         helper.assertValueEqual(codec.parse(ops, saved).getOrThrow(), filter, "filter loaded from its save");

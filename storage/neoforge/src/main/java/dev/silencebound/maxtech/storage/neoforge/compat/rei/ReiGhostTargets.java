@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.compat.rei;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.board.client.BoardScreen;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternPanel;
@@ -52,7 +52,7 @@ final class ReiGhostTargets {
                 if (area != null) {
                     int target = slot;
                     targets.add(new Target(area, v -> key(v) != null, v -> {
-                        KindKey<?> key = key(v);
+                        StoredKey<?> key = key(v);
                         if (key != null) {
                             screen.dropOnPattern(target, key);
                         }
@@ -72,7 +72,7 @@ final class ReiGhostTargets {
             for (int index = 0; index < CellFilter.SIZE; index++) {
                 int target = index;
                 targets.add(new Target(screen.entryArea(index), v -> key(v) != null, v -> {
-                    KindKey<?> key = key(v);
+                    StoredKey<?> key = key(v);
                     if (key != null) {
                         screen.dropOnEntry(target, key);
                     }
@@ -92,7 +92,7 @@ final class ReiGhostTargets {
     }
 
     /** The key an entry stands for: an item or a fluid, one of it; null for anything else. */
-    private static @Nullable KindKey<?> key(Object value) {
+    private static @Nullable StoredKey<?> key(Object value) {
         if (value instanceof ItemStack stack && !stack.isEmpty()) {
             return StorageKeys.of(ItemKey.of(stack.copyWithCount(1)));
         }

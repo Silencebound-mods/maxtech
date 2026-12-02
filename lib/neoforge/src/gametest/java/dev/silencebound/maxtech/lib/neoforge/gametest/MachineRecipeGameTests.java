@@ -7,8 +7,8 @@ import com.mojang.serialization.JsonOps;
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.recipe.ItemInput;
 import dev.silencebound.maxtech.lib.api.recipe.ItemOutput;
-import dev.silencebound.maxtech.lib.api.recipe.KindInput;
-import dev.silencebound.maxtech.lib.api.recipe.KindOutput;
+import dev.silencebound.maxtech.lib.api.recipe.ResourceInput;
+import dev.silencebound.maxtech.lib.api.recipe.ResourceOutput;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipe;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeBuilder;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeInput;
@@ -17,8 +17,8 @@ import dev.silencebound.maxtech.lib.api.recipe.MachineRecipePlan;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeShape;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeType;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.resource.UnknownResource;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
@@ -119,8 +119,8 @@ public final class MachineRecipeGameTests {
     }
 
     /** Water named "Holy", an exact resource with components. */
-    private static KindKey<FluidKey> holyWater() {
-        return new KindKey<>(ResourceKinds.FLUID, FluidKey.of(Fluids.WATER,
+    private static StoredKey<FluidKey> holyWater() {
+        return new StoredKey<>(ResourceTypes.FLUID, FluidKey.of(Fluids.WATER,
                 DataComponentPatch.builder().set(DataComponents.CUSTOM_NAME, Component.literal("Holy")).build()));
     }
 
@@ -132,10 +132,11 @@ public final class MachineRecipeGameTests {
         return new MachineRecipe(TEST_MACHINE, Optional.of("fine"),
                 List.of(new ItemInput(Ingredient.of(Tags.Items.INGOTS_IRON), 2),
                         new ItemInput(Ingredient.of(Tags.Items.GEMS_DIAMOND), 1, false)),
-                List.of(KindInput.tag(ResourceKinds.FLUID, Tags.Fluids.WATER.location(), 1000),
-                        KindInput.of(holyWater(), 100)),
+                List.of(ResourceInput.tag(ResourceTypes.FLUID, Tags.Fluids.WATER.location(), 1000),
+                        ResourceInput.of(holyWater(), 100)),
                 List.of(new ItemOutput(new ItemStackTemplate(Items.GOLD_INGOT), 5000)),
-                List.of(new KindOutput(new KindKey<>(ResourceKinds.FLUID, FluidKey.of(Fluids.LAVA)), 250)), 20, 100);
+                List.of(new ResourceOutput(new StoredKey<>(ResourceTypes.FLUID, FluidKey.of(Fluids.LAVA)), 250)), 20,
+                100);
     }
 
     private static RegistryOps<JsonElement> json(ServerLevel level) {
@@ -189,9 +190,9 @@ public final class MachineRecipeGameTests {
         gas.writeBoolean(true);
         ResourceLocation.STREAM_CODEC.encode(gas, ResourceLocation.fromNamespaceAndPath("c", "water"));
         gas.writeVarLong(500);
-        KindInput unknown = KindInput.STREAM_CODEC.decode(gas);
-        helper.assertTrue(unknown.kind() == UnknownResource.KIND, "unknown kind on the client");
-        helper.assertFalse(unknown.test(new KindKey<>(ResourceKinds.FLUID, FluidKey.of(Fluids.WATER))),
+        ResourceInput unknown = ResourceInput.STREAM_CODEC.decode(gas);
+        helper.assertTrue(unknown.kind() == UnknownResource.TYPE, "unknown kind on the client");
+        helper.assertFalse(unknown.test(new StoredKey<>(ResourceTypes.FLUID, FluidKey.of(Fluids.WATER))),
                 "unknown kind matches no water");
         helper.assertValueEqual(unknown.amount(), 500L, "amount kept");
         helper.succeed();
@@ -256,8 +257,8 @@ public final class MachineRecipeGameTests {
     private static void matching(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         MachineRecipe recipe = demo();
-        KindKey<FluidKey> water = new KindKey<>(ResourceKinds.FLUID, FluidKey.of(Fluids.WATER));
-        KindKey<FluidKey> lava = new KindKey<>(ResourceKinds.FLUID, FluidKey.of(Fluids.LAVA));
+        StoredKey<FluidKey> water = new StoredKey<>(ResourceTypes.FLUID, FluidKey.of(Fluids.WATER));
+        StoredKey<FluidKey> lava = new StoredKey<>(ResourceTypes.FLUID, FluidKey.of(Fluids.LAVA));
 
         TestInput input = full(water);
         helper.assertTrue(recipe.matches(input, level), "everything present");
@@ -331,13 +332,13 @@ public final class MachineRecipeGameTests {
     /** Empty item slots and 500 mB of water in coarse mode: what the tank-only recipe takes. */
     static TestInput tankOnlyInput() {
         TestInput input = new TestInput("coarse", ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY);
-        input.tanks[0] = Optional.of(new KindKey<>(ResourceKinds.FLUID, FluidKey.of(Fluids.WATER)));
+        input.tanks[0] = Optional.of(new StoredKey<>(ResourceTypes.FLUID, FluidKey.of(Fluids.WATER)));
         input.amounts[0] = 500;
         return input;
     }
 
     /** Every input of the demo recipe: 2 iron, a diamond catalyst, 1000 mB of {@code fluid} and 100 mB holy water. */
-    private static TestInput full(KindKey<?> fluid) {
+    private static TestInput full(StoredKey<?> fluid) {
         TestInput input = new TestInput("fine", new ItemStack(Items.IRON_INGOT, 2), ItemStack.EMPTY,
                 new ItemStack(Items.DIAMOND));
         input.tanks[0] = Optional.of(fluid);
@@ -360,13 +361,13 @@ public final class MachineRecipeGameTests {
         List<Recipe<?>> written = new ArrayList<>();
         MachineRecipeBuilder.of(TEST_MACHINE, level.registryAccess().lookupOrThrow(Registries.ITEM)).mode("fine")
                 .input(Tags.Items.INGOTS_IRON, 2).catalyst(Tags.Items.GEMS_DIAMOND).tankInput(Tags.Fluids.WATER, 1000)
-                .tankInput(KindInput.of(holyWater(), 100)).output(Items.GOLD_INGOT, 1, 5000)
+                .tankInput(ResourceInput.of(holyWater(), 100)).output(Items.GOLD_INGOT, 1, 5000)
                 .tankOutput(Fluids.LAVA, 250).energyPerTick(20).duration(100).save(new Capture(written), DEMO);
         helper.assertValueEqual(written.size(), 1, "builder saved one recipe");
         helper.assertValueEqual(encode(level, written.getFirst()), file, "datagen output matches the file");
 
         MachineRecipeLookup lookup = new MachineRecipeLookup(TEST_MACHINE);
-        TestInput input = full(new KindKey<>(ResourceKinds.FLUID, FluidKey.of(Fluids.WATER)));
+        TestInput input = full(new StoredKey<>(ResourceTypes.FLUID, FluidKey.of(Fluids.WATER)));
         Optional<RecipeHolder<MachineRecipe>> found = lookup.find(level, input);
         helper.assertTrue(found.isPresent() && found.get().id().equals(DEMO), "found the demo");
         helper.assertTrue(same(lookup.find(level, input), found), "remembered recipe returns the same Optional");
@@ -418,7 +419,7 @@ public final class MachineRecipeGameTests {
         MachineRecipeLookup lookup = new MachineRecipeLookup(TEST_MACHINE,
                 recipe -> new MachineRecipe(recipe.type(), recipe.mode(), recipe.inputs(), recipe.tankInputs(),
                         recipe.outputs(), recipe.tankOutputs(), 7, duration[0]));
-        TestInput input = full(new KindKey<>(ResourceKinds.FLUID, FluidKey.of(Fluids.WATER)));
+        TestInput input = full(new StoredKey<>(ResourceTypes.FLUID, FluidKey.of(Fluids.WATER)));
         Optional<RecipeHolder<MachineRecipe>> first = lookup.find(level, input);
         helper.assertTrue(first.isPresent() && first.get().id().equals(DEMO), "found the demo");
         helper.assertValueEqual(first.get().value().duration(), 40, "adjusted duration");
@@ -475,7 +476,7 @@ public final class MachineRecipeGameTests {
     static final class TestInput implements MachineRecipeInput {
         final ItemStack[] slots;
         @SuppressWarnings("unchecked") // an array of one generic type
-        final Optional<KindKey<?>>[] tanks = new Optional[]{Optional.empty(), Optional.empty()};
+        final Optional<StoredKey<?>>[] tanks = new Optional[]{Optional.empty(), Optional.empty()};
         final long[] amounts = new long[2];
         final MachineRecipePlan plan = new MachineRecipePlan(3, 2);
         String mode;
@@ -511,7 +512,7 @@ public final class MachineRecipeGameTests {
         }
 
         @Override
-        public Optional<KindKey<?>> tankResource(int tank) {
+        public Optional<StoredKey<?>> tankResource(int tank) {
             return amounts[tank] > 0 ? tanks[tank] : Optional.empty();
         }
 

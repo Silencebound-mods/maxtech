@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.resource.KeyPalette;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
@@ -88,9 +88,9 @@ import org.jspecify.annotations.Nullable;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class CellGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
-    private static final KindKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
-    private static final KindKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
+    private static final StoredKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
     private static final long KB = 1024;
 
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
@@ -346,7 +346,7 @@ public final class CellGameTests {
         CellStorage storage = new CellStorage();
         CellData data = CellData.of(CellContent.ITEM_TYPE.id(),
                 Collections.nCopies(4, CellContent.MEMORY_MODULE_1.get()));
-        KindKey<?> named = StorageKeys.of(named("shared"));
+        StoredKey<?> named = StorageKeys.of(named("shared"));
         long[] ids = new long[3];
         for (int i = 0; i < ids.length; i++) {
             CellInventory cell = storage.mount(storage.newId(), CellContent.ITEM_TYPE.get(), CellCasing.SMALL, data,
@@ -413,7 +413,7 @@ public final class CellGameTests {
         BlockPos controller = NetworkGameTests.controller(helper, 1);
         DriveBlockEntity drive = drive(helper, NetworkGameTests.at(2));
         drive.insertCell(cell(CellContent.ITEM_TYPE.id(), 32));
-        List<KindKey<?>> keys = new ArrayList<>();
+        List<StoredKey<?>> keys = new ArrayList<>();
         for (Item item : BuiltInRegistries.ITEM) {
             if (!new ItemStack(item).isEmpty() && keys.size() < 1500) {
                 keys.add(StorageKeys.of(ItemKey.of(item)));
@@ -428,7 +428,7 @@ public final class CellGameTests {
         }).thenExecute(() -> {
             NetworkGameTests.power(helper, controller, 10_000);
             NetworkState network = NetworkGameTests.state(helper, controller);
-            for (KindKey<?> key : keys) {
+            for (StoredKey<?> key : keys) {
                 helper.assertValueEqual(NetworkGameTests.insert(network, key, 1), 1L, "inserted " + key);
             }
             CellInventory cell = mounted(helper, drive, 0);
@@ -693,7 +693,7 @@ public final class CellGameTests {
         return ItemKey.of(stack);
     }
 
-    static long insert(StorageProvider provider, KindKey<?> key, long amount) {
+    static long insert(StorageProvider provider, StoredKey<?> key, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = provider.insert(key, amount, transaction);
             transaction.commit();
@@ -701,7 +701,7 @@ public final class CellGameTests {
         }
     }
 
-    static long extract(StorageProvider provider, KindKey<?> key, long amount) {
+    static long extract(StorageProvider provider, StoredKey<?> key, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = provider.extract(key, amount, transaction);
             transaction.commit();

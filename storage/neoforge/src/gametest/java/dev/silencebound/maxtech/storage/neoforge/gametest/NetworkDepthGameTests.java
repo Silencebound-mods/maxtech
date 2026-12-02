@@ -9,7 +9,7 @@ import dev.silencebound.maxtech.lib.api.network.UnloadedChunkMode;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.api.team.Teams;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
@@ -69,7 +69,7 @@ import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class NetworkDepthGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     private static final String PATCH = "network_patch_cable_removal";
     private static final String TRUNCATE = "network_patch_unloaded_truncate";
     private static final String PAUSE = "network_patch_unloaded_pause";

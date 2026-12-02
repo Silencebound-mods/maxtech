@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -74,22 +74,22 @@ public final class NetworkRecipeGameTests {
     private static final int PERF_TREE = 511;
     private static final int PERF_RECIPES = 2000;
 
-    private static final KindKey<ItemKey> INGOT = item(Items.IRON_INGOT);
-    private static final KindKey<ItemKey> ORE = item(Items.IRON_ORE);
-    private static final KindKey<ItemKey> RAW = item(Items.RAW_IRON);
-    private static final KindKey<ItemKey> DEEP_ORE = item(Items.DEEPSLATE_IRON_ORE);
-    private static final KindKey<ItemKey> OAK_LOG = item(Items.OAK_LOG);
-    private static final KindKey<ItemKey> BIRCH_LOG = item(Items.BIRCH_LOG);
-    private static final KindKey<ItemKey> OAK_PLANKS = item(Items.OAK_PLANKS);
-    private static final KindKey<ItemKey> BIRCH_PLANKS = item(Items.BIRCH_PLANKS);
-    private static final KindKey<ItemKey> STICK = item(Items.STICK);
-    private static final KindKey<ItemKey> DIRT = item(Items.DIRT);
-    private static final KindKey<ItemKey> MUD = item(Items.MUD);
-    private static final KindKey<ItemKey> GOLD = item(Items.GOLD_INGOT);
-    private static final KindKey<ItemKey> IRON_BLOCK = item(Items.IRON_BLOCK);
-    private static final KindKey<ItemKey> CHARCOAL = item(Items.CHARCOAL);
-    private static final KindKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
-    private static final KindKey<FluidKey> FLOWING_WATER = StorageKeys.of(FluidKey.of(Fluids.FLOWING_WATER));
+    private static final StoredKey<ItemKey> INGOT = item(Items.IRON_INGOT);
+    private static final StoredKey<ItemKey> ORE = item(Items.IRON_ORE);
+    private static final StoredKey<ItemKey> RAW = item(Items.RAW_IRON);
+    private static final StoredKey<ItemKey> DEEP_ORE = item(Items.DEEPSLATE_IRON_ORE);
+    private static final StoredKey<ItemKey> OAK_LOG = item(Items.OAK_LOG);
+    private static final StoredKey<ItemKey> BIRCH_LOG = item(Items.BIRCH_LOG);
+    private static final StoredKey<ItemKey> OAK_PLANKS = item(Items.OAK_PLANKS);
+    private static final StoredKey<ItemKey> BIRCH_PLANKS = item(Items.BIRCH_PLANKS);
+    private static final StoredKey<ItemKey> STICK = item(Items.STICK);
+    private static final StoredKey<ItemKey> DIRT = item(Items.DIRT);
+    private static final StoredKey<ItemKey> MUD = item(Items.MUD);
+    private static final StoredKey<ItemKey> GOLD = item(Items.GOLD_INGOT);
+    private static final StoredKey<ItemKey> IRON_BLOCK = item(Items.IRON_BLOCK);
+    private static final StoredKey<ItemKey> CHARCOAL = item(Items.CHARCOAL);
+    private static final StoredKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
+    private static final StoredKey<FluidKey> FLOWING_WATER = StorageKeys.of(FluidKey.of(Fluids.FLOWING_WATER));
     private static final WorkerType SMELTERS = new WorkerType.Machine(new WorkerType.Target.Group("smelters"));
     private static final BlockPos CORE = NetworkGameTests.at(3);
     private static final BlockPos HOST = NetworkGameTests.at(2).north();
@@ -132,7 +132,7 @@ public final class NetworkRecipeGameTests {
                 PERF, MaxtechStorage.id("empty_16x12x16"), 400);
     }
 
-    private static KindKey<ItemKey> item(Item item) {
+    private static StoredKey<ItemKey> item(Item item) {
         return StorageKeys.of(ItemKey.of(item));
     }
 
@@ -164,21 +164,21 @@ public final class NetworkRecipeGameTests {
         }
 
         @Override
-        public boolean push(Recipe recipe, int crafts, Object2LongMap<KindKey<?>> inputs) {
+        public boolean push(Recipe recipe, int crafts, Object2LongMap<StoredKey<?>> inputs) {
             return false;
         }
     }
 
     /** One input slot: what it accepts, the key the player placed and the amount per craft. */
-    private record Slot(PatternIngredient ingredient, KindKey<?> picked, long amount) {
-        static Slot exact(KindKey<?> key, long amount) {
+    private record Slot(PatternIngredient ingredient, StoredKey<?> picked, long amount) {
+        static Slot exact(StoredKey<?> key, long amount) {
             return new Slot(new PatternIngredient.Exact(key), key, amount);
         }
     }
 
     /** A recipe builder with the defaults most tests use: a smelter machine recipe, enabled, priority 0. */
     private static final class Builder {
-        private final KindKey<?> output;
+        private final StoredKey<?> output;
         private final long count;
         private final List<Slot> slots = new ArrayList<>();
         private Recipe.Mode mode = Recipe.Mode.PROCESSING;
@@ -189,7 +189,7 @@ public final class NetworkRecipeGameTests {
         private Optional<ResourceLocation> source = Optional.empty();
         private final Map<Integer, Recipe.SlotOverride> overrides = new HashMap<>();
 
-        Builder(KindKey<?> output, long count) {
+        Builder(StoredKey<?> output, long count) {
             this.output = output;
             this.count = count;
         }
@@ -233,7 +233,7 @@ public final class NetworkRecipeGameTests {
 
         Recipe build() {
             List<PatternInput> inputs = new ArrayList<>();
-            List<KindKey<?>> picked = new ArrayList<>();
+            List<StoredKey<?>> picked = new ArrayList<>();
             for (Slot slot : slots) {
                 inputs.add(new PatternInput(slot.ingredient(), slot.amount(), Optional.empty(), false));
                 picked.add(slot.picked());
@@ -243,7 +243,7 @@ public final class NetworkRecipeGameTests {
         }
     }
 
-    private static Builder recipe(KindKey<?> output, long count) {
+    private static Builder recipe(StoredKey<?> output, long count) {
         return new Builder(output, count);
     }
 
@@ -300,7 +300,7 @@ public final class NetworkRecipeGameTests {
                 .orElseThrow(() -> new GameTestAssertException("the root ran no book recipe: " + pattern));
     }
 
-    private static long used(CraftingPlanner.Result result, KindKey<?> key) {
+    private static long used(CraftingPlanner.Result result, StoredKey<?> key) {
         return result.plan().used().getLong(key);
     }
 
@@ -652,8 +652,8 @@ public final class NetworkRecipeGameTests {
                 NetworkGameTests.insert(network, item(plank), 1000);
             }
             helper.assertValueEqual(network.recipes().snapshot().size(), PERF_RECIPES, "every recipe indexed");
-            KindKey<ItemKey> offRoot = item(off.getFirst());
-            KindKey<ItemKey> onRoot = item(on.getFirst());
+            StoredKey<ItemKey> offRoot = item(off.getFirst());
+            StoredKey<ItemKey> onRoot = item(on.getFirst());
             CraftingPlanner.planNow(network, offRoot, 1);
             CraftingPlanner.planNow(network, onRoot, 1);
             PerfBudget.measureUnder(helper, PERF, BUDGET_NANOS, () -> {

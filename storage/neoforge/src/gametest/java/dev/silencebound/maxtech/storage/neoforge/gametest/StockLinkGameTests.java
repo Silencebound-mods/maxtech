@@ -11,7 +11,7 @@ import com.simibubi.create.content.logistics.packagerLink.LogisticallyLinkedBeha
 import com.simibubi.create.content.logistics.packagerLink.LogisticsManager;
 import com.simibubi.create.content.logistics.packagerLink.PackagerLinkBlockEntity;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
@@ -62,9 +62,9 @@ import org.apache.commons.lang3.mutable.MutableBoolean;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class StockLinkGameTests {
     private static final List<String> NAMES = new ArrayList<>();
-    private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
-    private static final KindKey<ItemKey> GOLD = StorageKeys.of(ItemKey.of(Items.GOLD_INGOT));
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
+    private static final StoredKey<ItemKey> GOLD = StorageKeys.of(ItemKey.of(Items.GOLD_INGOT));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     private static final long POWER = 100_000;
     /** FE of one operation at the default config: 4 per operation, nothing per item. */
     private static final long ONE_OPERATION_FE = 4;
@@ -117,7 +117,7 @@ public final class StockLinkGameTests {
         return GameTestHelpers.getBlockEntity(helper, LINK, StockLinkBlockEntity.class);
     }
 
-    private static long amount(GameTestHelper helper, KindKey<?> key) {
+    private static long amount(GameTestHelper helper, StoredKey<?> key) {
         return NetworkGameTests.state(helper, NetworkGameTests.at(1)).contents().amount(key);
     }
 

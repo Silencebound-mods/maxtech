@@ -4,8 +4,8 @@ import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.resource.EnergyKey;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.resource.UnknownResource;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -86,12 +86,12 @@ import org.slf4j.Logger;
 public final class BridgeGameTests {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
-    private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
-    private static final KindKey<ItemKey> DIAMOND = StorageKeys.of(ItemKey.of(Items.DIAMOND));
-    private static final KindKey<ItemKey> GOLD = StorageKeys.of(ItemKey.of(Items.GOLD_INGOT));
-    private static final KindKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
-    private static final KindKey<FluidKey> LAVA = StorageKeys.of(FluidKey.of(Fluids.LAVA));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
+    private static final StoredKey<ItemKey> DIAMOND = StorageKeys.of(ItemKey.of(Items.DIAMOND));
+    private static final StoredKey<ItemKey> GOLD = StorageKeys.of(ItemKey.of(Items.GOLD_INGOT));
+    private static final StoredKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
+    private static final StoredKey<FluidKey> LAVA = StorageKeys.of(FluidKey.of(Fluids.LAVA));
     private static final String PERF = "perf_bridge_moves";
     /** Moves of 1 mB in the perf test's transaction, half takes, half stores; within a tier-3 bridge's fluid rate. */
     private static final int PERF_MOVES = 8_000;
@@ -130,7 +130,7 @@ public final class BridgeGameTests {
         StorageTests.function(NAMES[11], StorageTestEnvironment.clearing(BridgeGameTests::breakInTransaction));
         StorageTests.function(NAMES[12], StorageTestEnvironment.clearing(BridgeGameTests::breakRefusedFluid));
         StorageTests.function(NAMES[13], StorageTestEnvironment.clearing(BridgeGameTests::breakDropsCopied));
-        StorageTests.function(NAMES[14], StorageTestEnvironment.clearing(BridgeGameTests::kindKeyIndexCounts));
+        StorageTests.function(NAMES[14], StorageTestEnvironment.clearing(BridgeGameTests::storedKeyIndexCounts));
         StorageTests.function(NAMES[15], StorageTestEnvironment.clearing(BridgeGameTests::unknownNotIndexed));
         StorageTests.function(PERF, StorageTestEnvironment.clearing(BridgeGameTests::perf));
     }
@@ -185,7 +185,7 @@ public final class BridgeGameTests {
         return network;
     }
 
-    private static long extract(NetworkState network, KindKey<?> key, long amount) {
+    private static long extract(NetworkState network, StoredKey<?> key, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = network.extract(key, amount, transaction);
             transaction.commit();
@@ -197,7 +197,7 @@ public final class BridgeGameTests {
     private static final int RELEASE_WAIT = 201;
 
     /** Inserts into or extracts from one provider in a committed transaction; what moved. */
-    private static long move(StorageProvider provider, KindKey<?> key, long amount, boolean in) {
+    private static long move(StorageProvider provider, StoredKey<?> key, long amount, boolean in) {
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = in ? provider.insert(key, amount, transaction) : provider.extract(key, amount, transaction);
             transaction.commit();
@@ -208,11 +208,11 @@ public final class BridgeGameTests {
     // --- Tests ---------------------------------------------------------------------------------------------------
 
     /**
-     * KindKey part b1: the network's index counts every provider by kind key, a drive's cell, a storage block, a bulk
-     * drive and a bridge alike, after inserts and extracts through each provider and through the network; the stack key
-     * adapters read the same totals.
+     * StoredKey part b1: the network's index counts every provider by stored key, a drive's cell, a storage block, a
+     * bulk drive and a bridge alike, after inserts and extracts through each provider and through the network; the
+     * stack key adapters read the same totals.
      */
-    private static void kindKeyIndexCounts(GameTestHelper helper) {
+    private static void storedKeyIndexCounts(GameTestHelper helper) {
         FakeForeignNetwork fake = new FakeForeignNetwork();
         fake.own.put(COBBLE, 40);
         BlockPos controller = network(helper);
@@ -221,14 +221,14 @@ public final class BridgeGameTests {
         drive.insertCell(CellGameTests.cell(CellContent.ITEM_TYPE.id(), 1));
         StorageBlockEntity block = StorageBlockGameTests.block(helper, new BlockPos(2, 1, 0), StorageBlockTier.ONE);
         BulkDriveBlockEntity bulk = BulkDriveGameTests.drive(helper, new BlockPos(3, 1, 0));
-        KindKey<?> cobble = COBBLE;
-        KindKey<?> water = WATER;
+        StoredKey<?> cobble = COBBLE;
+        StoredKey<?> water = WATER;
         helper.startSequence().thenWaitUntil(() -> {
             NetworkState network = mounted(helper, controller, bridge);
             CellGameTests.mounted(helper, drive, 0);
             helper.assertTrue(block.cell() != null && block.network() == network, "storage block in the network");
             helper.assertTrue(bulk.network() == network && drive.network() == network, "drives in the network");
-            helper.assertValueEqual(network.amount(cobble), 40L, "foreign cobble by kind key");
+            helper.assertValueEqual(network.amount(cobble), 40L, "foreign cobble by stored key");
         }).thenExecute(() -> {
             NetworkGameTests.power(helper, controller, 100_000);
             NetworkState network = NetworkGameTests.state(helper, controller);
@@ -246,7 +246,7 @@ public final class BridgeGameTests {
             helper.assertValueEqual(network.contents().amount(COBBLE), 105L, "the api reads the same");
             helper.assertValueEqual(network.nativeAmount(cobble), 60L, "native storage leaves the bridge out");
             int id = network.contents().keyId(COBBLE);
-            helper.assertTrue(id >= 0 && network.contents().kindKey(id).equals(Optional.of(COBBLE)), "the key by id");
+            helper.assertTrue(id >= 0 && network.contents().storedKey(id).equals(Optional.of(COBBLE)), "the key by id");
             deprecatedContents(helper, network, COBBLE, id, 105L);
 
             helper.assertValueEqual(move(cell, cobble, 4, false), 4L, "out of the drive's cell");
@@ -271,17 +271,17 @@ public final class BridgeGameTests {
     }
 
     /**
-     * KindKey part b1: a foreign network listing an unknown resource and an energy key next to cobblestone leaves both
-     * out of the index (energy is for gauges and menu values only), and neither the network nor the bridge moves the
-     * unknown resource. Once cobblestone is gone its id is released, and the next key reads right through the stack key
-     * adapters.
+     * StoredKey part b1: a foreign network listing an unknown resource and an energy key next to cobblestone leaves
+     * both out of the index (energy is for gauges and menu values only), and neither the network nor the bridge moves
+     * the unknown resource. Once cobblestone is gone its id is released, and the next key reads right through the stack
+     * key adapters.
      */
     private static void unknownNotIndexed(GameTestHelper helper) {
         FakeForeignNetwork fake = new FakeForeignNetwork();
         CompoundTag raw = new CompoundTag();
-        raw.putString(KindKey.KIND_FIELD, "maxtech_missing:essence");
-        KindKey<?> unknown = UnknownResource.key(ResourceLocation.parse("maxtech_missing:essence"), raw);
-        KindKey<?> energy = new KindKey<>(ResourceKinds.ENERGY, EnergyKey.INSTANCE);
+        raw.putString(StoredKey.TYPE_FIELD, "maxtech_missing:essence");
+        StoredKey<?> unknown = UnknownResource.key(ResourceLocation.parse("maxtech_missing:essence"), raw);
+        StoredKey<?> energy = new StoredKey<>(ResourceTypes.ENERGY, EnergyKey.INSTANCE);
         fake.other.put(energy, 50);
         fake.other.put(unknown, 30);
         fake.own.put(COBBLE, 5);
@@ -313,7 +313,7 @@ public final class BridgeGameTests {
                     helper.assertValueEqual(network.contents().amount(IRON), 7L, "iron after the release");
                     helper.assertValueEqual(network.contents().amount(COBBLE), 0L, "cobblestone does not read iron");
                     int id = network.contents().keyId(IRON);
-                    helper.assertTrue(id >= 0 && network.contents().kindKey(id).equals(Optional.of(IRON)),
+                    helper.assertTrue(id >= 0 && network.contents().storedKey(id).equals(Optional.of(IRON)),
                             "iron by id");
                     helper.assertValueEqual(network.contents().size(), 1, "only iron listed");
                 }).thenExecute(() -> FAKES.values().remove(fake)).thenSucceed();
@@ -839,7 +839,7 @@ public final class BridgeGameTests {
     }
 
     /** How much of {@code key} the bridge item {@code stack} carries in its held store, read as placing would. */
-    private static long heldIn(GameTestHelper helper, ItemStack stack, KindKey<?> key) {
+    private static long heldIn(GameTestHelper helper, ItemStack stack, StoredKey<?> key) {
         CustomData data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
         if (data == null) {
             return 0;
@@ -924,11 +924,11 @@ public final class BridgeGameTests {
     }
 
     /**
-     * The deprecated item and fluid methods of {@code StorageContents} still read what the kind key ones read: the
+     * The deprecated item and fluid methods of {@code StorageContents} still read what the stored key ones read: the
      * amount, the id and the key by id.
      */
     @SuppressWarnings("deprecation") // the deprecated api is what this checks
-    private static void deprecatedContents(GameTestHelper helper, NetworkState network, KindKey<ItemKey> key, int id,
+    private static void deprecatedContents(GameTestHelper helper, NetworkState network, StoredKey<ItemKey> key, int id,
             long amount) {
         helper.assertValueEqual(network.contents().amount(key.key()), amount, "deprecated amount");
         helper.assertValueEqual(network.contents().keyId(key.key()), id, "deprecated id");

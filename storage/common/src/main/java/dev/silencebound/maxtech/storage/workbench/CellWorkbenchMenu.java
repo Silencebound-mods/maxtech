@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.workbench;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.cell.CellAddon;
 import dev.silencebound.maxtech.storage.cell.CellAddonItem;
@@ -14,7 +14,7 @@ import dev.silencebound.maxtech.storage.cell.CellFilter;
 import dev.silencebound.maxtech.storage.cell.CellStorage;
 import dev.silencebound.maxtech.storage.cell.ControllerChipItem;
 import dev.silencebound.maxtech.storage.cell.FilterKeys;
-import dev.silencebound.maxtech.storage.cell.KindGhostItem;
+import dev.silencebound.maxtech.storage.cell.ResourceGhostItem;
 import dev.silencebound.maxtech.storage.cell.MemoryModuleItem;
 import dev.silencebound.maxtech.storage.cell.StorageCellItem;
 import dev.silencebound.maxtech.storage.registry.ModMenus;
@@ -356,7 +356,7 @@ public final class CellWorkbenchMenu extends AbstractContainerMenu {
      * What a carried stack names in a filter: a filled bucket its fluid, a container of another kind what it holds (a
      * filled Mekanism chemical tank its chemical), anything else itself ({@link FilterKeys#keyOf}).
      */
-    public static KindKey<?> keyOf(ItemStack stack) {
+    public static StoredKey<?> keyOf(ItemStack stack) {
         return FilterKeys.keyOf(stack);
     }
 
@@ -403,7 +403,7 @@ public final class CellWorkbenchMenu extends AbstractContainerMenu {
                 Item bucket = fluid.fluid().getBucket();
                 yield new ItemStack(new ItemStack(bucket).isEmpty() ? Items.BUCKET : bucket);
             }
-            default -> KindGhostItem.of(data.filter().entries().get(i).key());
+            default -> ResourceGhostItem.of(data.filter().entries().get(i).key());
         };
     }
 

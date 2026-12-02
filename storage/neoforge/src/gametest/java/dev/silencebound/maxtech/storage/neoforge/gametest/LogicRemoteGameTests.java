@@ -5,7 +5,7 @@ import com.mojang.authlib.GameProfile;
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.content.ContentToggle;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -78,7 +78,7 @@ import net.neoforged.neoforge.common.util.FakePlayer;
 public final class LogicRemoteGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     /** The standalone preset's cost of one pause or resume. */
     private static final int COST = 50;
     /** Far beyond any wireless range: the remote reaches anyway (owner decision 2026-10-09). */

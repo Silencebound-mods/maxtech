@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.storage.network.StorageKeys;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -64,9 +64,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class StuckCraftGameTests {
     private static final String[] NAMES = {"stuck_machine_full_in_job_view", "stuck_output_blocked",
             "stuck_machine_without_energy", "stuck_network_without_power"};
-    private static final KindKey<ItemKey> RAW_IRON = StorageKeys.of(ItemKey.of(Items.RAW_IRON));
-    private static final KindKey<ItemKey> COAL = StorageKeys.of(ItemKey.of(Items.COAL));
-    private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
+    private static final StoredKey<ItemKey> RAW_IRON = StorageKeys.of(ItemKey.of(Items.RAW_IRON));
+    private static final StoredKey<ItemKey> COAL = StorageKeys.of(ItemKey.of(Items.COAL));
+    private static final StoredKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
 
     static {
         TestStorage.init();
@@ -93,11 +93,11 @@ public final class StuckCraftGameTests {
         }
     }
 
-    private static PatternInput in(KindKey<?> key) {
+    private static PatternInput in(StoredKey<?> key) {
         return new PatternInput(new PatternIngredient.Exact(key), 1, Optional.empty(), false);
     }
 
-    private static CraftingPattern processing(List<PatternInput> inputs, KindKey<?> output) {
+    private static CraftingPattern processing(List<PatternInput> inputs, StoredKey<?> output) {
         return new CraftingPattern(CraftingPattern.Kind.PROCESSING, inputs, List.of(new PatternOutput(output, 1, 1f)),
                 Optional.empty(), Optional.empty());
     }
@@ -130,8 +130,8 @@ public final class StuckCraftGameTests {
         return network;
     }
 
-    private static Object2LongOpenHashMap<KindKey<?>> inputs(KindKey<?> key, long amount) {
-        Object2LongOpenHashMap<KindKey<?>> map = new Object2LongOpenHashMap<>();
+    private static Object2LongOpenHashMap<StoredKey<?>> inputs(StoredKey<?> key, long amount) {
+        Object2LongOpenHashMap<StoredKey<?>> map = new Object2LongOpenHashMap<>();
         map.put(key, amount);
         return map;
     }
@@ -192,7 +192,7 @@ public final class StuckCraftGameTests {
         PatternProviderBlockEntity provider = setUp(helper, 1_000_000, false,
                 processing(List.of(in(RAW_IRON), in(COAL)), IRON));
         helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
-            Object2LongOpenHashMap<KindKey<?>> given = inputs(RAW_IRON, 1);
+            Object2LongOpenHashMap<StoredKey<?>> given = inputs(RAW_IRON, 1);
             given.put(COAL, 1);
             helper.assertValueEqual(CraftingDispatcher.dispatch(network(provider),
                     provider.logic().patterns().getFirst(), 1, given, DispatchStrategy.FASTEST), 1, "one craft in");
@@ -206,7 +206,7 @@ public final class StuckCraftGameTests {
     /** Silicon in a lithograph without FE: once the provider looks for the output, it says there is no power. */
     private static void machineWithoutEnergy(GameTestHelper helper) {
         helper.setBlock(NetworkGameTests.at(4), MachineContent.block(MachineKind.LITHOGRAPH));
-        KindKey<ItemKey> silicon = StorageKeys.of(ItemKey.of(MaterialContent.SILICON.get()));
+        StoredKey<ItemKey> silicon = StorageKeys.of(ItemKey.of(MaterialContent.SILICON.get()));
         PatternProviderBlockEntity provider = setUp(helper, 1_000_000, true,
                 processing(List.of(in(silicon)), StorageKeys.of(ItemKey.of(Items.STONE))));
         helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {

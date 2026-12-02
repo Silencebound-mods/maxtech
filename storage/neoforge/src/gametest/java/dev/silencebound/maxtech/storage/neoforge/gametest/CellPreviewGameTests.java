@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.text.TooltipBuilder;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
@@ -105,7 +105,7 @@ public final class CellPreviewGameTests {
             CellContents contents = contents(out);
             helper.assertValueEqual(contents.kinds(), 14, "kinds counted");
             helper.assertValueEqual(contents.top().size(), TooltipBuilder.PREVIEW_MAX, "kinds kept");
-            KindKey<?> first = contents.top().getFirst().key();
+            StoredKey<?> first = contents.top().getFirst().key();
             helper.assertValueEqual(first, StorageKeys.of(ItemKey.of(Items.DIAMOND)),
                     "the biggest, without its components");
             helper.assertValueEqual(contents.top().getFirst().amount(), 500L, "its amount");
@@ -140,7 +140,7 @@ public final class CellPreviewGameTests {
     private static void followsChanges(GameTestHelper helper) {
         DriveBlockEntity drive = CellGameTests.drive(helper, new BlockPos(1, 1, 1));
         drive.insertCell(CellGameTests.cell(CellContent.ITEM_TYPE.id(), 1));
-        KindKey<ItemKey> cobble = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+        StoredKey<ItemKey> cobble = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
         helper.startSequence().thenWaitUntil(() -> CellGameTests.mounted(helper, drive, 0)).thenExecute(() -> {
             CellInventory cell = CellGameTests.mounted(helper, drive, 0);
             CellGameTests.insert(cell, cobble, 9);

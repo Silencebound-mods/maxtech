@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.stock;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import java.util.UUID;
@@ -28,7 +28,7 @@ public interface BackgroundCrafting {
      * @param owner
      *            whose device asks, for research and security
      */
-    record Request(KindKey<?> key, long amount, int priority, int cpuTier, OwnerRecord owner) {
+    record Request(StoredKey<?> key, long amount, int priority, int cpuTier, OwnerRecord owner) {
 
     }
 

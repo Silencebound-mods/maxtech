@@ -5,7 +5,7 @@ import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -80,9 +80,9 @@ public final class NetworkChestGameTests {
     private static final String[] NAMES = {"world_chest_view_and_filter", "world_chest_hoppers_conserve",
             "world_chest_part_round_trip", "world_chest_player_menus", "world_chest_access_and_research",
             "world_chest_off_thread_moves_nothing"};
-    private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
-    private static final KindKey<ItemKey> GOLD = StorageKeys.of(ItemKey.of(Items.GOLD_INGOT));
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
+    private static final StoredKey<ItemKey> GOLD = StorageKeys.of(ItemKey.of(Items.GOLD_INGOT));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     private static final TagKey<Item> INGOTS = TagKey.create(Registries.ITEM,
             ResourceLocation.fromNamespaceAndPath("c", "ingots"));
     private static final long POWER = 10_000;
@@ -137,7 +137,7 @@ public final class NetworkChestGameTests {
         return GameTestHelpers.getBlockEntity(helper, pos, NetworkChestBlockEntity.class);
     }
 
-    private static long amount(GameTestHelper helper, KindKey<?> key) {
+    private static long amount(GameTestHelper helper, StoredKey<?> key) {
         return NetworkGameTests.state(helper, NetworkGameTests.at(1)).contents().amount(key);
     }
 

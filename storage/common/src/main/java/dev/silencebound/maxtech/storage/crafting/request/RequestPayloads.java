@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.request;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.job.JobState;
@@ -103,14 +103,15 @@ public final class RequestPayloads {
      * @param request
      *            the client's number for a plan request; the answer carries it back
      * @param key
-     *            the key to plan, in {@link KindKey#SERVERBOUND_STREAM_CODEC}: a client cannot send an unknown resource
+     *            the key to plan, in {@link StoredKey#SERVERBOUND_STREAM_CODEC}: a client cannot send an unknown
+     *            resource
      */
-    public record Request(int containerId, Action action, int request, Optional<KindKey<?>> key, long amount,
+    public record Request(int containerId, Action action, int request, Optional<StoredKey<?>> key, long amount,
             Optional<UUID> job) implements CustomPacketPayload {
         public static final Type<Request> TYPE = new Type<>(MaxtechStorage.id("craft_request"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Request> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, Request::containerId, Action.STREAM_CODEC, Request::action,
-                ByteBufCodecs.VAR_INT, Request::request, ByteBufCodecs.optional(KindKey.SERVERBOUND_STREAM_CODEC),
+                ByteBufCodecs.VAR_INT, Request::request, ByteBufCodecs.optional(StoredKey.SERVERBOUND_STREAM_CODEC),
                 Request::key, ByteBufCodecs.VAR_LONG, Request::amount, ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC),
                 Request::job, Request::new);
 
@@ -152,12 +153,12 @@ public final class RequestPayloads {
      * @param cpuTier
      *            that CPU's tier, 0 when it has none or the core is not loaded
      */
-    public record JobSummary(UUID id, KindKey<?> key, long amount, JobState state, long crafts, long remaining,
+    public record JobSummary(UUID id, StoredKey<?> key, long amount, JobState state, long crafts, long remaining,
             boolean mine, long cpu, int cpuTier) {
         /** {@link #cpu} of a job no CPU runs. */
         public static final long NO_CPU = Long.MIN_VALUE;
         public static final StreamCodec<RegistryFriendlyByteBuf, JobSummary> CODEC = StreamCodecs.composite(
-                UUIDUtil.STREAM_CODEC, JobSummary::id, KindKey.CLIENTBOUND_STREAM_CODEC, JobSummary::key,
+                UUIDUtil.STREAM_CODEC, JobSummary::id, StoredKey.CLIENTBOUND_STREAM_CODEC, JobSummary::key,
                 ByteBufCodecs.VAR_LONG, JobSummary::amount, STATE_CODEC, JobSummary::state, ByteBufCodecs.VAR_LONG,
                 JobSummary::crafts, ByteBufCodecs.VAR_LONG, JobSummary::remaining, ByteBufCodecs.BOOL, JobSummary::mine,
                 ByteBufCodecs.VAR_LONG, JobSummary::cpu, ByteBufCodecs.VAR_INT, JobSummary::cpuTier, JobSummary::new);
@@ -249,9 +250,9 @@ public final class RequestPayloads {
      * @param key
      *            what the held-up step makes
      */
-    public record Stuck(BlockPos pos, KindKey<?> key, StuckReason reason) {
+    public record Stuck(BlockPos pos, StoredKey<?> key, StuckReason reason) {
         static final StreamCodec<RegistryFriendlyByteBuf, Stuck> CODEC = StreamCodec.composite(BlockPos.STREAM_CODEC,
-                Stuck::pos, KindKey.CLIENTBOUND_STREAM_CODEC, Stuck::key, StuckReason.STREAM_CODEC.cast(),
+                Stuck::pos, StoredKey.CLIENTBOUND_STREAM_CODEC, Stuck::key, StuckReason.STREAM_CODEC.cast(),
                 Stuck::reason, Stuck::new);
     }
 

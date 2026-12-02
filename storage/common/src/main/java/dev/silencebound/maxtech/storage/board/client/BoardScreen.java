@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.board.client;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.client.gui.VirtualGrid;
 import dev.silencebound.maxtech.lib.platform.Platform;
@@ -64,7 +64,7 @@ public final class BoardScreen extends DeviceScreen<BoardMenu> {
     /** Each visible row's Fulfil and Cancel buttons, shown while the row has an entry (Cancel: one of yours). */
     private final AccentButton[] fulfil = new AccentButton[VISIBLE];
     private final AccentButton[] cancel = new AccentButton[VISIBLE];
-    private final SyncedListIndex<KindKey<?>> index;
+    private final SyncedListIndex<StoredKey<?>> index;
     private @Nullable VirtualGrid grid;
     private @Nullable EditBox search;
     /** The item the Post buttons ask for; null for the held item. */
@@ -117,7 +117,7 @@ public final class BoardScreen extends DeviceScreen<BoardMenu> {
             held.clear();
             for (IntIterator it = menu.clientList().ids().iterator(); it.hasNext();) {
                 int id = it.nextInt();
-                KindKey<?> entry = menu.clientList().entry(id);
+                StoredKey<?> entry = menu.clientList().entry(id);
                 if (entry != null && entry.key() instanceof ItemKey item) {
                     held.put(item, menu.clientList().count(id));
                 }
@@ -229,7 +229,7 @@ public final class BoardScreen extends DeviceScreen<BoardMenu> {
         }
         VirtualGrid current = grid;
         int id = current == null ? -1 : current.entryAt(mouseX, mouseY);
-        KindKey<?> key = id < 0 ? null : menu.clientList().entry(id);
+        StoredKey<?> key = id < 0 ? null : menu.clientList().entry(id);
         if (key != null && key.key() instanceof ItemKey item) {
             List<Component> lines = new ArrayList<>(Screen.getTooltipFromItem(minecraft, item.toStack(1)));
             lines.add(Component.translatable(TerminalContent.STORED_KEY,

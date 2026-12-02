@@ -3,10 +3,10 @@ package dev.silencebound.maxtech.storage.dev;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.platform.KindLookup;
-import dev.silencebound.maxtech.lib.platform.KindStorage;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.platform.ResourceLookup;
+import dev.silencebound.maxtech.lib.platform.ResourceStorage;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
@@ -18,7 +18,7 @@ import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cable.StorageCableBlock;
 import dev.silencebound.maxtech.storage.cell.CellCasing;
 import dev.silencebound.maxtech.storage.cell.CellContent;
-import dev.silencebound.maxtech.storage.cell.KindGhostItem;
+import dev.silencebound.maxtech.storage.cell.ResourceGhostItem;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
@@ -34,7 +34,7 @@ import dev.silencebound.maxtech.storage.drive.DriveContent;
 import dev.silencebound.maxtech.storage.logic.controller.LogicContent;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
-import dev.silencebound.maxtech.storage.network.KindPicks;
+import dev.silencebound.maxtech.storage.network.ResourcePicks;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
@@ -134,8 +134,8 @@ final class ShowcaseMekanism {
     }
 
     /** Mekanism's chemical {@code path} as a storable key; empty without Mekanism. */
-    static Optional<KindKey<?>> chemical(String path) {
-        return ShowcaseMods.loaded(MOD) ? KindPicks.otherById(id(path)) : Optional.empty();
+    static Optional<StoredKey<?>> chemical(String path) {
+        return ShowcaseMods.loaded(MOD) ? ResourcePicks.otherById(id(path)) : Optional.empty();
     }
 
     static Optional<Block> block(String path) {
@@ -146,7 +146,7 @@ final class ShowcaseMekanism {
         return BuiltInRegistries.ITEM.getOptional(id(path));
     }
 
-    private static KindKey<?> item(Item item) {
+    private static StoredKey<?> item(Item item) {
         return StorageKeys.of(ItemKey.of(item));
     }
 
@@ -180,7 +180,7 @@ final class ShowcaseMekanism {
 
     /** Stocks {@code amount} mB of the chemical {@code path}. */
     private static void stock(Showcase.Pad pad, BlockPos controller, String path, long amount) {
-        Optional<KindKey<?>> key = chemical(path);
+        Optional<StoredKey<?>> key = chemical(path);
         if (key.isPresent()) {
             pad.stock(controller, key.get(), amount);
         } else {
@@ -276,7 +276,7 @@ final class ShowcaseMekanism {
                 Showcase.cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
         pad.label(3, 2, "Drive", "chemicals and items");
         pad.place(6, 0, Showcase.DEVICES, TerminalContent.TERMINAL.get(), Direction.NORTH);
-        pad.label(6, 2, "Terminal", "kinds tab: Chemicals");
+        pad.label(6, 2, "Terminal", "types tab: Chemicals");
         pad.place(9, 0, Showcase.DEVICES, PatternTerminalContent.TERMINAL.get(), Direction.NORTH);
         pad.label(9, 2, "Pattern terminal", "shift-click a tank");
         tanks(pad, 12, Showcase.DEVICES, 3, filledTank(pad, "brine", 8_000));
@@ -302,9 +302,9 @@ final class ShowcaseMekanism {
         pad.label(6, 2, "CPU", "runs the job");
         BlockPos infuser = machine(pad, 10, 0, 5, "chemical_infuser", Direction.SOUTH);
         power(pad, 10, 1, 5);
-        Optional<KindKey<?>> hydrogen = chemical("hydrogen");
-        Optional<KindKey<?>> chlorine = chemical("chlorine");
-        Optional<KindKey<?>> product = chemical("hydrogen_chloride");
+        Optional<StoredKey<?>> hydrogen = chemical("hydrogen");
+        Optional<StoredKey<?>> chlorine = chemical("chlorine");
+        Optional<StoredKey<?>> product = chemical("hydrogen_chloride");
         List<Direction> faces = faces(pad, infuser, hydrogen.orElse(null));
         if (hydrogen.isEmpty() || chlorine.isEmpty() || product.isEmpty() || faces.size() < 2) {
             pad.warnings.add("the infuser takes chemicals on " + faces.size() + " face(s)");
@@ -313,7 +313,7 @@ final class ShowcaseMekanism {
                     List.of(input(hydrogen.get(), faces.get(0)), input(chlorine.get(), faces.get(1))),
                     List.of(new PatternOutput(product.get(), 100, 1f)), Optional.empty(), Optional.empty());
             pad.provider(10, Showcase.DEVICES, Direction.NORTH, PatternItem.encode(pattern));
-            KindKey<?> wanted = product.get();
+            StoredKey<?> wanted = product.get();
             Showcase.later(pad.level, pad.pos(10, 0, Showcase.DEVICES), () -> request(pad, controller, wanted));
         }
         pad.label(10, 2, "Pattern provider", "feeds the infuser");
@@ -323,12 +323,12 @@ final class ShowcaseMekanism {
         stock(pad, controller, "chlorine", 20_000);
     }
 
-    private static PatternInput input(KindKey<?> key, Direction face) {
+    private static PatternInput input(StoredKey<?> key, Direction face) {
         return new PatternInput(new PatternIngredient.Exact(key), 100, Optional.of(face), false);
     }
 
     /** Asks for {@link #JOB} mB of {@code key} once the network is up and stocked; true once asked or refused. */
-    private static boolean request(Showcase.Pad pad, BlockPos controller, KindKey<?> key) {
+    private static boolean request(Showcase.Pad pad, BlockPos controller, StoredKey<?> key) {
         NetworkState network = StorageNetworks.network(pad.level, StorageNetworks.ID, controller);
         if (network == null || !network.isPowered() || Showcase.stockPending(pad.level, network)
                 || network.patterns().providerCount() == 0) {
@@ -350,7 +350,7 @@ final class ShowcaseMekanism {
     private static void display(Showcase.Pad pad, BlockPos controller) {
         pad.drive(3, Showcase.DEVICES, chemicalCell(CellCasing.BULK));
         pad.label(3, 2, "Drive", "holds the hydrogen");
-        Optional<KindKey<?>> hydrogen = chemical("hydrogen");
+        Optional<StoredKey<?>> hydrogen = chemical("hydrogen");
         for (int x = 6; x <= 7; x++) {
             pad.place(x, 0, Showcase.DEVICES, DisplayContent.PANEL.get(), Direction.NORTH);
         }
@@ -420,9 +420,9 @@ final class ShowcaseMekanism {
         stage(pad, 3, "purification_chamber", Items.RAW_IRON);
         cable(pad, 3, 6);
         PortDevice oxygen = port(pad, 3, 0, 6, Direction.NORTH, PortMode.EXPORT);
-        Optional<KindKey<?>> oxygenKey = chemical("oxygen");
+        Optional<StoredKey<?>> oxygenKey = chemical("oxygen");
         if (oxygen != null && oxygenKey.isPresent()) {
-            oxygen.filter().setItem(0, KindGhostItem.of(oxygenKey.get()));
+            oxygen.filter().setItem(0, ResourceGhostItem.of(oxygenKey.get()));
         }
         pad.label(2, 2, "Purification chamber", "raw iron + oxygen");
         Optional<Item> clump = item("clump_iron");
@@ -467,18 +467,18 @@ final class ShowcaseMekanism {
         cable(pad, 8, 5);
         cable(pad, 8, 6);
         PortDevice in = port(pad, 7, 0, 6, Direction.NORTH, PortMode.EXPORT);
-        Optional<KindKey<?>> hexafluoride = chemical("uranium_hexafluoride");
+        Optional<StoredKey<?>> hexafluoride = chemical("uranium_hexafluoride");
         if (in != null && hexafluoride.isPresent()) {
-            in.filter().setItem(0, KindGhostItem.of(hexafluoride.get()));
+            in.filter().setItem(0, ResourceGhostItem.of(hexafluoride.get()));
         }
         port(pad, 8, 0, 5, Direction.WEST, PortMode.IMPORT);
         pad.label(6, 3, "Isotopic centrifuge", "makes fissile fuel");
         machine(pad, 11, 0, 5, "basic_chemical_tank", Direction.NORTH);
         cable(pad, 11, 6);
         PortDevice keeper = port(pad, 11, 0, 6, Direction.NORTH, PortMode.EXPORT);
-        Optional<KindKey<?>> fuel = chemical("fissile_fuel");
+        Optional<StoredKey<?>> fuel = chemical("fissile_fuel");
         if (keeper != null && fuel.isPresent()) {
-            keeper.filter().setItem(0, KindGhostItem.of(fuel.get()));
+            keeper.filter().setItem(0, ResourceGhostItem.of(fuel.get()));
             keeper.filter().setKeep(0, FUEL_KEPT);
         }
         pad.label(11, 2, "Reactor fuel tank", "kept at 4,000 mB");
@@ -593,7 +593,7 @@ final class ShowcaseMekanism {
 
     /** Puts {@code amount} mB of the chemical {@code path} into the block at {@code pos} through its {@code side}. */
     private static void fill(Showcase.Pad pad, BlockPos pos, Direction side, String path, long amount) {
-        Optional<KindKey<?>> key = chemical(path);
+        Optional<StoredKey<?>> key = chemical(path);
         if (key.isEmpty()) {
             pad.warnings.add("no chemical mekanism:" + path);
             return;
@@ -605,12 +605,12 @@ final class ShowcaseMekanism {
     }
 
     @SuppressWarnings("unchecked") // the key is of the kind its storage is looked up for
-    private static <K> long insert(Showcase.Pad pad, BlockPos pos, Direction side, KindKey<?> key, long amount) {
-        Optional<KindLookup<K>> lookup = Platform.get().transfer().kind((ResourceKind<K>) key.kind());
+    private static <K> long insert(Showcase.Pad pad, BlockPos pos, Direction side, StoredKey<?> key, long amount) {
+        Optional<ResourceLookup<K>> lookup = Platform.get().transfer().kind((ResourceType<K>) key.type());
         if (lookup.isEmpty()) {
             return 0;
         }
-        KindStorage<K> storage = lookup.get().cache(pad.level, pos, side, () -> true, () -> {
+        ResourceStorage<K> storage = lookup.get().cache(pad.level, pos, side, () -> true, () -> {
         }).find();
         if (storage == null) {
             return 0;
@@ -625,7 +625,7 @@ final class ShowcaseMekanism {
     /** A basic chemical tank item holding {@code amount} mB of {@code path}; an empty stack without the tank. */
     private static ItemStack filledTank(Showcase.Pad pad, String path, long amount) {
         Optional<Item> tank = item("basic_chemical_tank");
-        Optional<KindKey<?>> key = chemical(path);
+        Optional<StoredKey<?>> key = chemical(path);
         if (tank.isEmpty() || key.isEmpty()) {
             return ItemStack.EMPTY;
         }
@@ -646,9 +646,9 @@ final class ShowcaseMekanism {
     }
 
     @SuppressWarnings("unchecked") // as above
-    private static <K> long fillItem(ItemStack stack, KindKey<?> key, long amount) {
-        Optional<KindLookup<K>> lookup = Platform.get().transfer().kind((ResourceKind<K>) key.kind());
-        Optional<KindStorage<K>> storage = lookup.flatMap(found -> found.item(stack));
+    private static <K> long fillItem(ItemStack stack, StoredKey<?> key, long amount) {
+        Optional<ResourceLookup<K>> lookup = Platform.get().transfer().kind((ResourceType<K>) key.type());
+        Optional<ResourceStorage<K>> storage = lookup.flatMap(found -> found.item(stack));
         if (storage.isEmpty()) {
             return 0;
         }
@@ -661,12 +661,12 @@ final class ShowcaseMekanism {
 
     /** The faces of the block at {@code pos} that let {@code key}'s kind in, in {@link Direction} order. */
     @SuppressWarnings("unchecked") // as above
-    private static <K> List<Direction> faces(Showcase.Pad pad, BlockPos pos, @Nullable KindKey<?> key) {
+    private static <K> List<Direction> faces(Showcase.Pad pad, BlockPos pos, @Nullable StoredKey<?> key) {
         List<Direction> out = new ArrayList<>();
         if (key == null) {
             return out;
         }
-        Optional<KindLookup<K>> lookup = Platform.get().transfer().kind((ResourceKind<K>) key.kind());
+        Optional<ResourceLookup<K>> lookup = Platform.get().transfer().kind((ResourceType<K>) key.type());
         int mask = lookup.map(found -> found.faces(pad.level, pos, true)).orElse(0);
         for (Direction side : Direction.values()) {
             if (mask != -1 && (mask & 1 << side.get3DDataValue()) != 0) {
@@ -680,12 +680,12 @@ final class ShowcaseMekanism {
 
     /** The steps of {@code station}'s wall; without Mekanism only the network and the flag. */
     static List<Step> steps(ShowcaseStation station) {
-        Optional<KindKey<?>> hydrogen = chemical("hydrogen");
+        Optional<StoredKey<?>> hydrogen = chemical("hydrogen");
         if (hydrogen.isEmpty()) {
             return List.of(ShowcaseSteps.online(),
                     ShowcaseSteps.manual("Run the game with " + FLAG, "the stations of this group need Mekanism"));
         }
-        KindKey<?> h = hydrogen.get();
+        StoredKey<?> h = hydrogen.get();
         String tank = icon("basic_chemical_tank");
         String terminal = ShowcaseSteps.icon(TerminalContent.TERMINAL.get());
         return switch (station) {
@@ -709,7 +709,7 @@ final class ShowcaseMekanism {
                             drops("ethene", 16_000)),
                     ShowcaseSteps.manual("Point Jade at the tank block", "less ethene than before"));
             case MEKANISM_TERMINAL -> List.of(ShowcaseSteps.online(),
-                    ShowcaseSteps.manual("Open the " + terminal + " terminal's kinds tab",
+                    ShowcaseSteps.manual("Open the " + terminal + " terminal's types tab",
                             "tick Chemicals only: only chemicals listed"),
                     ShowcaseSteps.auto("Click the terminal with the full brine " + tank + " tank",
                             "brine shows up in the network", ShowcaseSteps.rises(chemical("brine").orElse(h), 0)),
@@ -750,7 +750,7 @@ final class ShowcaseMekanism {
                     ShowcaseSteps.auto("Click the terminal with the full oxygen " + tank + " tank",
                             "the same cell takes the oxygen", rises("oxygen", 8_000)),
                     ShowcaseSteps.manual("Point Jade at the " + ShowcaseSteps.icon(DriveContent.DRIVE.get()) + " drive",
-                            "one cell, three kinds"));
+                            "one cell, three types"));
             default -> throw new IllegalArgumentException("not a Mekanism station: " + station);
         };
     }
@@ -759,7 +759,7 @@ final class ShowcaseMekanism {
      * The network holds less than the {@code stocked} amount of {@code key} it was given, once that stock is in (a port
      * may take it before a check ever sees all of it).
      */
-    private static ShowcaseSteps.Detector fedFrom(KindKey<?> key, long stocked) {
+    private static ShowcaseSteps.Detector fedFrom(StoredKey<?> key, long stocked) {
         return spot -> {
             NetworkState network = spot.network();
             return network != null && network.isPowered() && !Showcase.stockPending(spot.level, network)
@@ -772,17 +772,17 @@ final class ShowcaseMekanism {
     }
 
     private static ShowcaseSteps.Detector reaches(String path, long amount) {
-        Optional<KindKey<?>> key = chemical(path);
+        Optional<StoredKey<?>> key = chemical(path);
         return key.isEmpty() ? spot -> Check.OPEN : ShowcaseSteps.reaches(key.get(), amount);
     }
 
     private static ShowcaseSteps.Detector drops(String path, long from) {
-        Optional<KindKey<?>> key = chemical(path);
+        Optional<StoredKey<?>> key = chemical(path);
         return key.isEmpty() ? spot -> Check.OPEN : ShowcaseSteps.drops(key.get(), from);
     }
 
     private static ShowcaseSteps.Detector rises(String path, long base) {
-        Optional<KindKey<?>> key = chemical(path);
+        Optional<StoredKey<?>> key = chemical(path);
         return key.isEmpty() ? spot -> Check.OPEN : ShowcaseSteps.rises(key.get(), base);
     }
 }

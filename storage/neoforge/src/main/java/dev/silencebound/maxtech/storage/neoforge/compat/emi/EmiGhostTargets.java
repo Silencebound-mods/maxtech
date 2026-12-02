@@ -6,7 +6,7 @@ import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.board.client.BoardScreen;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
 import dev.silencebound.maxtech.storage.cell.FilterKeys;
@@ -45,7 +45,7 @@ final class EmiGhostTargets {
             @Override
             List<Drop> drops(TerminalScreen screen, EmiIngredient dragged) {
                 List<Drop> drops = new ArrayList<>();
-                KindKey<?> key = key(dragged);
+                StoredKey<?> key = key(dragged);
                 for (int slot = 0; key != null && slot < PatternPanel.SLOTS; slot++) {
                     Rect2i area = screen.patternSlotArea(slot);
                     if (area != null) {
@@ -69,7 +69,7 @@ final class EmiGhostTargets {
             @Override
             List<Drop> drops(ViewFilterScreen screen, EmiIngredient dragged) {
                 List<Drop> drops = new ArrayList<>();
-                KindKey<?> key = key(dragged);
+                StoredKey<?> key = key(dragged);
                 for (int index = 0; key != null && index < CellFilter.SIZE; index++) {
                     int target = index;
                     drops.add(new Drop(screen.entryArea(index), () -> screen.dropOnEntry(target, key)));
@@ -92,9 +92,9 @@ final class EmiGhostTargets {
     }
 
     /** The key an ingredient stands for: the first item, fluid or chemical it shows; null for anything else. */
-    static @Nullable KindKey<?> key(EmiIngredient ingredient) {
+    static @Nullable StoredKey<?> key(EmiIngredient ingredient) {
         for (EmiStack stack : ingredient.getEmiStacks()) {
-            KindKey<?> key = EmiRecipeInputs.key(stack);
+            StoredKey<?> key = EmiRecipeInputs.key(stack);
             if (key == null && MEKANISM && !stack.isEmpty()) {
                 key = ChemicalIngredients.key(stack.getKey());
             }
@@ -110,7 +110,7 @@ final class EmiGhostTargets {
      * ({@link FilterKeys#slotStack}); empty for the rest.
      */
     static ItemStack ghost(EmiIngredient ingredient) {
-        KindKey<?> key = key(ingredient);
+        StoredKey<?> key = key(ingredient);
         return key == null ? ItemStack.EMPTY : FilterKeys.slotStack(key);
     }
 

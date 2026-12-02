@@ -8,7 +8,7 @@ import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.inventory.ResourceTank;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.neoforge.api.inventory.Handlers;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryEntry;
@@ -290,7 +290,7 @@ public final class InventoryGameTests {
         helper.assertTrue(handler.getResource(0).equals(water), "resource");
         helper.assertValueEqual(handler.getAmountAsLong(0), 700L, "handler amount");
         helper.assertValueEqual(tank.insert(FluidKey.of(Fluids.WATER), 500, false), 300L, "machine fill");
-        ResourceTank<FluidKey> generic = ResourceTank.create(ResourceKinds.FLUID, 10, () -> {
+        ResourceTank<FluidKey> generic = ResourceTank.create(ResourceTypes.FLUID, 10, () -> {
         });
         helper.assertTrue(generic instanceof FluidTank, "a fluid-kind tank is not a FluidTank");
         helper.succeed();

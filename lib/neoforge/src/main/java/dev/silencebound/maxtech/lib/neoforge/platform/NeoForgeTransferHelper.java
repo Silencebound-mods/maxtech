@@ -1,10 +1,10 @@
 package dev.silencebound.maxtech.lib.neoforge.platform;
 
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindBridges;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.neoforge.api.transfer.ResourceBridges;
 import dev.silencebound.maxtech.lib.neoforge.transfer.BridgeLookup;
 import dev.silencebound.maxtech.lib.platform.BlockLookup;
-import dev.silencebound.maxtech.lib.platform.KindLookup;
+import dev.silencebound.maxtech.lib.platform.ResourceLookup;
 import dev.silencebound.maxtech.lib.platform.TransferHelper;
 import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
@@ -28,7 +28,7 @@ final class NeoForgeTransferHelper implements TransferHelper {
     }
 
     @Override
-    public <K> Optional<KindLookup<K>> kind(ResourceKind<K> kind) {
-        return KindBridges.get(kind).map(BridgeLookup::new);
+    public <K> Optional<ResourceLookup<K>> kind(ResourceType<K> kind) {
+        return ResourceBridges.get(kind).map(BridgeLookup::new);
     }
 }

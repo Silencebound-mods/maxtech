@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.display.crafting;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.display.RowFeed;
 import dev.silencebound.maxtech.storage.display.ScreenRows;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -15,12 +15,12 @@ import org.jspecify.annotations.Nullable;
 public final class CraftingDetailFeed implements RowFeed {
     private final RowFeed.Screen screen;
     private final CraftingDetail.View view;
-    private final @Nullable KindKey<?> wanted;
+    private final @Nullable StoredKey<?> wanted;
     private final Runnable changed = this::changed;
     private @Nullable NetworkState bound;
 
     /** A feed of {@code view} for the job making {@code wanted}, or without one the newest running job. */
-    public CraftingDetailFeed(RowFeed.Screen screen, CraftingDetail.View view, @Nullable KindKey<?> wanted) {
+    public CraftingDetailFeed(RowFeed.Screen screen, CraftingDetail.View view, @Nullable StoredKey<?> wanted) {
         this.screen = screen;
         this.view = view;
         this.wanted = wanted;

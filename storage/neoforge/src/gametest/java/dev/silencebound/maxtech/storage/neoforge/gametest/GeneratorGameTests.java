@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -66,9 +66,9 @@ public final class GeneratorGameTests {
             "generator_save_load_order", "generator_mixed_plan", "generator_drops_ended_orders",
             "generator_priority_pattern_wins", "generator_priority_generator_wins", "generator_priority_tie",
             "generator_priority_saved"};
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
-    private static final KindKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
-    private static final KindKey<ItemKey> COAL = StorageKeys.of(ItemKey.of(Items.COAL));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
+    private static final StoredKey<ItemKey> COAL = StorageKeys.of(ItemKey.of(Items.COAL));
 
     static {
         TestStorage.init();
@@ -155,7 +155,7 @@ public final class GeneratorGameTests {
         return submit(network, COBBLE, amount);
     }
 
-    private static UUID submit(NetworkState network, KindKey<?> key, long amount) {
+    private static UUID submit(NetworkState network, StoredKey<?> key, long amount) {
         CraftingPlanner.Result plan = CraftingPlanner.planNow(network, key, amount);
         return JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
                 JobQueue.Request.player(UUID.randomUUID())).job().orElseThrow().id();
@@ -173,7 +173,7 @@ public final class GeneratorGameTests {
             NetworkState network = network(generator);
             CraftingPlanner.Result plan = CraftingPlanner.planNow(network, COBBLE, 10);
             helper.assertTrue(plan.plan().complete(), "nothing missing: " + plan.plan().missing());
-            PlanTree.Step<KindKey<?>> root = plan.plan().steps().getFirst();
+            PlanTree.Step<StoredKey<?>> root = plan.plan().steps().getFirst();
             helper.assertValueEqual(root.pattern(), PlanTree.GENERATOR, "made by the generator");
             helper.assertValueEqual(root.crafts(), 10L, "ten units");
             helper.assertFalse(signal(helper), "signal off before the job");
@@ -348,7 +348,7 @@ public final class GeneratorGameTests {
             helper.assertTrue(plan.plan().complete(), "nothing missing: " + plan.plan().missing());
             boolean generated = false;
             boolean patterned = false;
-            for (PlanTree.Step<KindKey<?>> step : plan.plan().steps()) {
+            for (PlanTree.Step<StoredKey<?>> step : plan.plan().steps()) {
                 generated |= step.pattern() == PlanTree.GENERATOR && step.key().equals(COBBLE);
                 patterned |= step.pattern() >= 0 && step.key().equals(STONE);
             }
@@ -438,12 +438,12 @@ public final class GeneratorGameTests {
         helper.succeed();
     }
 
-    private static CraftingPattern cobbleFrom(KindKey<?> input) {
+    private static CraftingPattern cobbleFrom(StoredKey<?> input) {
         return new CraftingPattern(CraftingPattern.Kind.PROCESSING, List.of(in(input)),
                 List.of(new PatternOutput(COBBLE, 1, 1f)), Optional.empty(), Optional.empty());
     }
 
-    private static PatternInput in(KindKey<?> key) {
+    private static PatternInput in(StoredKey<?> key) {
         return new PatternInput(new PatternIngredient.Exact(key), 1, Optional.empty(), false);
     }
 }

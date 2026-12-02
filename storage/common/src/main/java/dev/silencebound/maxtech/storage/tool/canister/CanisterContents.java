@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.tool.canister;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -86,10 +86,10 @@ public record CanisterContents(List<Slot> slots, int active, int upgrades) {
      * @param amount
      *            how much it holds, in the kind's units; 0 for a free slot
      */
-    public record Slot(@Nullable KindKey<?> key, long amount) {
+    public record Slot(@Nullable StoredKey<?> key, long amount) {
         public static final Slot EMPTY = new Slot(null, 0);
         public static final Codec<Slot> CODEC = RecordCodecBuilder.create(instance -> instance
-                .group(KindKey.CODEC.optionalFieldOf("resource").forGetter(slot -> Optional.ofNullable(slot.key())),
+                .group(StoredKey.CODEC.optionalFieldOf("resource").forGetter(slot -> Optional.ofNullable(slot.key())),
                         Codec.LONG.optionalFieldOf("amount", 0L).forGetter(Slot::amount))
                 .apply(instance, (key, amount) -> new Slot(key.orElse(null), amount)));
 

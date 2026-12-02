@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -40,7 +40,7 @@ public final class IoPortPerfGameTests {
     private static final int PORTS = 16;
     private static final int STORES = 4;
     private static final long PER_KIND = 4_000;
-    private static final List<KindKey<?>> KINDS = List.of(StorageKeys.of(ItemKey.of(Items.COBBLESTONE)),
+    private static final List<StoredKey<?>> KINDS = List.of(StorageKeys.of(ItemKey.of(Items.COBBLESTONE)),
             StorageKeys.of(ItemKey.of(Items.STONE)), StorageKeys.of(ItemKey.of(Items.DIRT)),
             StorageKeys.of(ItemKey.of(Items.SAND)));
     private static final int TICKS = 10;
@@ -140,7 +140,7 @@ public final class IoPortPerfGameTests {
                 if (cell == null) {
                     throw new GameTestAssertException("no cell mounted in an IO port");
                 }
-                for (KindKey<?> kind : KINDS) {
+                for (StoredKey<?> kind : KINDS) {
                     helper.assertValueEqual(CellGameTests.insert(cell, kind, PER_KIND), PER_KIND, "filled " + kind);
                 }
             }
@@ -166,7 +166,7 @@ public final class IoPortPerfGameTests {
     private static void assertAccounted(GameTestHelper helper, List<TestStorage.TestDevice> stores,
             List<IoPortBlockEntity> ports, long total) {
         long sum = 0;
-        for (KindKey<?> kind : KINDS) {
+        for (StoredKey<?> kind : KINDS) {
             for (TestStorage.TestDevice store : stores) {
                 sum += store.provider.amount(kind);
             }

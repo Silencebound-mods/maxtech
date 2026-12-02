@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.job;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.crafting.recipe.RecipeCodecs;
@@ -23,7 +23,7 @@ import net.minecraft.core.UUIDUtil;
  * state. The steps keep the planner's pre-order with parent links and sub-tree sizes ({@link PlanTree}), so a v2 split
  * of sub-trees across CPUs hands out step ranges without a format change. Immutable; a state change makes a new job.
  * The executor's progress (what each step has made so far) is area A's and lives beside this, keyed by {@link #id()}.
- * Keys are {@link KindKey}s (ADR-0017) and read through {@link StorageKeys#CODEC}, so jobs saved with stack keys load
+ * Keys are {@link StoredKey}s (ADR-0017) and read through {@link StorageKeys#CODEC}, so jobs saved with stack keys load
  * unchanged; a key of a kind no loaded mod registers loads as an unknown resource and saves back as it was.
  *
  * @param requester
@@ -38,7 +38,7 @@ import net.minecraft.core.UUIDUtil;
  *            an order list's further requests (M7C item 6), one more root of {@link #steps()} each, in order; empty for
  *            a single request
  */
-public record CraftingJob(UUID id, Optional<UUID> requester, KindKey<?> key, long amount, List<Step> steps,
+public record CraftingJob(UUID id, Optional<UUID> requester, StoredKey<?> key, long amount, List<Step> steps,
         List<CraftingPattern> patterns, JobState state, long created, List<CraftingPlanner.Root> more,
         List<BookRecipe> recipes) {
     private static final Codec<CraftingPlanner.Root> ROOT_CODEC = RecordCodecBuilder.create(instance -> instance
@@ -58,7 +58,7 @@ public record CraftingJob(UUID id, Optional<UUID> requester, KindKey<?> key, lon
     }
 
     /** One saved step; the fields of {@link PlanTree.Step}. */
-    public record Step(int parent, int size, KindKey<?> key, long needed, long stored, long toCraft, long missing,
+    public record Step(int parent, int size, StoredKey<?> key, long needed, long stored, long toCraft, long missing,
             long crafts, int pattern) {
         public static final Codec<Step> CODEC = RecordCodecBuilder
                 .create(instance -> instance
@@ -95,13 +95,13 @@ public record CraftingJob(UUID id, Optional<UUID> requester, KindKey<?> key, lon
     }
 
     /** A job without Recipe Book recipes. */
-    public CraftingJob(UUID id, Optional<UUID> requester, KindKey<?> key, long amount, List<Step> steps,
+    public CraftingJob(UUID id, Optional<UUID> requester, StoredKey<?> key, long amount, List<Step> steps,
             List<CraftingPattern> patterns, JobState state, long created, List<CraftingPlanner.Root> more) {
         this(id, requester, key, amount, steps, patterns, state, created, more, List.of());
     }
 
     /** A job for a single request. */
-    public CraftingJob(UUID id, Optional<UUID> requester, KindKey<?> key, long amount, List<Step> steps,
+    public CraftingJob(UUID id, Optional<UUID> requester, StoredKey<?> key, long amount, List<Step> steps,
             List<CraftingPattern> patterns, JobState state, long created) {
         this(id, requester, key, amount, steps, patterns, state, created, List.of());
     }
@@ -124,7 +124,7 @@ public record CraftingJob(UUID id, Optional<UUID> requester, KindKey<?> key, lon
         Arrays.fill(remap, -1);
         List<Step> steps = new ArrayList<>(plan.plan().steps().size());
         List<BookRecipe> recipes = new ArrayList<>();
-        for (PlanTree.Step<KindKey<?>> step : plan.plan().steps()) {
+        for (PlanTree.Step<StoredKey<?>> step : plan.plan().steps()) {
             int pattern = step.pattern();
             if (pattern >= 0) {
                 if (remap[pattern] < 0) {

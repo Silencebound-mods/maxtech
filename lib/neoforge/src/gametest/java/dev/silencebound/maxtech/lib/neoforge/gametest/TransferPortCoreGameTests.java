@@ -8,7 +8,7 @@ import static dev.silencebound.maxtech.lib.api.transfer.PortFaceMode.PUSH;
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import dev.silencebound.maxtech.lib.api.transfer.PortFilter;
@@ -126,7 +126,7 @@ public final class TransferPortCoreGameTests {
     }
 
     private static PortSettings faces(Direction face, PortFaceMode mode) {
-        return PortSettings.EMPTY.withMode(ResourceKinds.ITEM, face, mode);
+        return PortSettings.EMPTY.withMode(ResourceTypes.ITEM, face, mode);
     }
 
     private static PortEntity port(GameTestHelper helper, BlockPos pos, TaskGroup group) {
@@ -139,8 +139,8 @@ public final class TransferPortCoreGameTests {
     }
 
     private static PortSettings denyStone(PortSettings settings) {
-        return settings.withFilter(ResourceKinds.ITEM, Optional.of(
-                PortFilter.of(ResourceKinds.ITEM, PortFilter.Mode.DENY, List.of(ItemKey.of(Items.STONE)), List.of())));
+        return settings.withFilter(ResourceTypes.ITEM, Optional.of(
+                PortFilter.of(ResourceTypes.ITEM, PortFilter.Mode.DENY, List.of(ItemKey.of(Items.STONE)), List.of())));
     }
 
     private static ChestBlockEntity chest(GameTestHelper helper, BlockPos pos) {
@@ -188,7 +188,7 @@ public final class TransferPortCoreGameTests {
         helper.succeedWhen(() -> {
             helper.assertValueEqual(TestPorts.count(port.input, Items.COAL), 70, "coal pulled");
             helper.assertValueEqual(count(chest, Items.COAL), 0, "coal left in the chest");
-            helper.assertValueEqual(port.port.status(ResourceKinds.ITEM), PortStatus.IDLE, "status once empty");
+            helper.assertValueEqual(port.port.status(ResourceTypes.ITEM), PortStatus.IDLE, "status once empty");
         });
     }
 
@@ -199,7 +199,7 @@ public final class TransferPortCoreGameTests {
         ChestBlockEntity west = chest(helper, PORT.west());
         port.output.set(0, new ItemStack(Items.STONE, 64));
         port.output.set(1, new ItemStack(Items.STONE, 64));
-        port.port.setSettings(faces(Direction.EAST, PUSH).withMode(ResourceKinds.ITEM, Direction.WEST, PUSH));
+        port.port.setSettings(faces(Direction.EAST, PUSH).withMode(ResourceTypes.ITEM, Direction.WEST, PUSH));
         helper.succeedWhen(() -> {
             helper.assertValueEqual(TestPorts.count(port.output, Items.STONE), 0, "stone left");
             helper.assertValueEqual(count(east, Items.STONE), 64, "stone east");
@@ -213,8 +213,8 @@ public final class TransferPortCoreGameTests {
         ChestBlockEntity chest = chest(helper, PORT.east());
         port.output.set(0, new ItemStack(Items.STONE, 32));
         port.output.set(1, new ItemStack(Items.DIRT, 32));
-        port.port.setSettings(faces(Direction.EAST, PUSH).withFilter(ResourceKinds.ITEM, Optional.of(
-                PortFilter.of(ResourceKinds.ITEM, PortFilter.Mode.DENY, List.of(ItemKey.of(Items.STONE)), List.of()))));
+        port.port.setSettings(faces(Direction.EAST, PUSH).withFilter(ResourceTypes.ITEM, Optional.of(
+                PortFilter.of(ResourceTypes.ITEM, PortFilter.Mode.DENY, List.of(ItemKey.of(Items.STONE)), List.of()))));
         helper.startSequence().thenExecuteAfter(40, () -> {
             helper.assertValueEqual(count(chest, Items.DIRT), 32, "dirt moved");
             helper.assertValueEqual(count(chest, Items.STONE), 0, "denied stone moved");
@@ -237,7 +237,7 @@ public final class TransferPortCoreGameTests {
         port.input.set(1, new ItemStack(Items.DIRT, 64));
         port.input.set(2, new ItemStack(Items.GOLD_INGOT, 8));
         port.output.set(0, new ItemStack(Items.IRON_INGOT, 8));
-        port.port.setSettings(faces(Direction.WEST, PULL).withMode(ResourceKinds.ITEM, Direction.EAST, PUSH));
+        port.port.setSettings(faces(Direction.WEST, PULL).withMode(ResourceTypes.ITEM, Direction.EAST, PUSH));
         helper.startSequence().thenExecuteAfter(40, () -> {
             helper.assertValueEqual(count(target, Items.IRON_INGOT), 8, "iron pushed");
             helper.assertValueEqual(count(target, Items.GOLD_INGOT), 0, "gold pushed from the pulling buffer");
@@ -314,7 +314,7 @@ public final class TransferPortCoreGameTests {
             helper.assertValueEqual(count(chest, Items.COBBLESTONE), 27 * 64, "cobblestone in the chest");
             helper.assertValueEqual(count(chest, Items.STONE), 0, "stone in the chest");
             helper.assertValueEqual(TestPorts.count(port.output, Items.STONE), 64, "stone in the port");
-            helper.assertValueEqual(port.port.status(ResourceKinds.ITEM), PortStatus.BLOCKED, "status");
+            helper.assertValueEqual(port.port.status(ResourceTypes.ITEM), PortStatus.BLOCKED, "status");
         }).thenSucceed();
     }
 
@@ -357,15 +357,15 @@ public final class TransferPortCoreGameTests {
         HolderLookup.Provider registries = helper.getLevel().registryAccess();
         ItemSlots slots = ItemSlots.builder(1).input(0, 1).build(slot -> {
         });
-        PortSettings defaults = faces(Direction.WEST, PULL).withMode(ResourceKinds.ITEM, Direction.UP, PUSH);
+        PortSettings defaults = faces(Direction.WEST, PULL).withMode(ResourceTypes.ITEM, Direction.UP, PUSH);
         PortSettings pullOnly = faces(Direction.WEST, PULL);
         int[] changes = new int[1];
         TransferPort port = TransferPorts.builder().items(slots, Set.of(PULL)).defaults(defaults)
                 .onSettingsChanged(() -> changes[0]++).build();
         helper.assertValueEqual(port.settings(), pullOnly, "defaults within the allowed modes");
-        helper.assertValueEqual(port.allowed(ResourceKinds.ITEM), Set.of(OFF, PULL), "allowed modes");
-        helper.assertValueEqual(port.kinds(), List.of(ResourceKinds.ITEM), "kinds");
-        helper.assertValueEqual(port.status(ResourceKinds.ITEM), PortStatus.OFF, "status while stopped");
+        helper.assertValueEqual(port.allowed(ResourceTypes.ITEM), Set.of(OFF, PULL), "allowed modes");
+        helper.assertValueEqual(port.kinds(), List.of(ResourceTypes.ITEM), "kinds");
+        helper.assertValueEqual(port.status(ResourceTypes.ITEM), PortStatus.OFF, "status while stopped");
 
         TagValueOutput unchanged = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
         port.save(SaveViews.output(unchanged));
@@ -375,9 +375,9 @@ public final class TransferPortCoreGameTests {
         otherDefaults.load(SaveViews.input(TagValueInput.create(ProblemReporter.DISCARDING, registries, unchangedTag)));
         helper.assertValueEqual(otherDefaults.settings(), pullOnly, "saved defaults under changed builder defaults");
 
-        helper.assertValueEqual(port.cycleFace(ResourceKinds.ITEM, Direction.WEST), OFF, "pull to off");
-        helper.assertValueEqual(port.cycleFace(ResourceKinds.ITEM, Direction.EAST), PULL, "off to pull");
-        helper.assertValueEqual(port.cycleFace(ResourceKinds.FLUID, Direction.EAST), OFF, "a kind without buffer");
+        helper.assertValueEqual(port.cycleFace(ResourceTypes.ITEM, Direction.WEST), OFF, "pull to off");
+        helper.assertValueEqual(port.cycleFace(ResourceTypes.ITEM, Direction.EAST), PULL, "off to pull");
+        helper.assertValueEqual(port.cycleFace(ResourceTypes.FLUID, Direction.EAST), OFF, "a kind without buffer");
         helper.assertValueEqual(changes[0], 2, "settings listener runs");
         PortSettings changed = faces(Direction.EAST, PULL);
         helper.assertValueEqual(port.settings(), changed, "after two clicks");
@@ -427,7 +427,7 @@ public final class TransferPortCoreGameTests {
         helper.startSequence().thenExecuteAfter(2 * maxBackoff + 100, () -> {
             runs[0] = blockedGroup.runs();
             runs[1] = emptyGroup.runs();
-            helper.assertValueEqual(blocked.port.status(ResourceKinds.ITEM), PortStatus.BLOCKED, "blocked status");
+            helper.assertValueEqual(blocked.port.status(ResourceTypes.ITEM), PortStatus.BLOCKED, "blocked status");
         }).thenExecuteAfter(window, () -> {
             long blockedRuns = blockedGroup.runs() - runs[0];
             long allowed = window / (maxBackoff - maxBackoff / 8) + 1L;
@@ -480,7 +480,7 @@ public final class TransferPortCoreGameTests {
                     helper.assertTrue(level.getChunkSource().getChunkNow(chestChunkX, chunkZ) == null,
                             "the port loaded the chest's chunk");
                     helper.assertValueEqual(TestPorts.count(port[0].output, Items.STONE), 64, "stone moved");
-                    helper.assertValueEqual(port[0].port.status(ResourceKinds.ITEM), PortStatus.IDLE, "status");
+                    helper.assertValueEqual(port[0].port.status(ResourceTypes.ITEM), PortStatus.IDLE, "status");
                     level.setChunkForced(chestChunkX, chunkZ, true);
                     level.getChunk(chestChunkX, chunkZ);
                 }).thenWaitUntil(() -> helper.assertValueEqual(TestPorts.count(port[0].output, Items.STONE), 0,
@@ -538,7 +538,7 @@ public final class TransferPortCoreGameTests {
             port[0] = TestPorts.place(level, portPos, LevelTasks.newGroup(level), QUIET);
             port[0].output.set(0, new ItemStack(Items.STONE, 64));
             port[0].port.setSettings(faces(Direction.EAST, PUSH));
-        }).thenWaitUntil(() -> helper.assertValueEqual(port[0].port.status(ResourceKinds.ITEM), PortStatus.BLOCKED,
+        }).thenWaitUntil(() -> helper.assertValueEqual(port[0].port.status(ResourceTypes.ITEM), PortStatus.BLOCKED,
                 "status beside the full chest")).thenExecute(() -> level.setChunkForced(chestChunkX, chunkZ, false))
                 .thenWaitUntil(() -> helper.assertTrue(level.getChunkSource().getChunkNow(chestChunkX, chunkZ) == null,
                         "the chest's chunk is still at full status"))
@@ -581,7 +581,7 @@ public final class TransferPortCoreGameTests {
         BlockPos portPos = new BlockPos(chunkX * 16 + 5, y, chunkZ * 16 + 8);
         BlockPos chestPos = portPos.east();
         TaskGroup group = LevelTasks.newGroup(level);
-        PortSettings slow = faces(Direction.EAST, PUSH).withRate(ResourceKinds.ITEM, 1);
+        PortSettings slow = faces(Direction.EAST, PUSH).withRate(ResourceTypes.ITEM, 1);
         PortEntity[] port = new PortEntity[1];
         int[] before = new int[1];
         helper.startSequence().thenExecute(() -> {
@@ -657,7 +657,7 @@ public final class TransferPortCoreGameTests {
             helper.assertValueEqual(TestPorts.count(b.output, Items.STONE), 0, "stone in B's pushing buffer");
             helper.assertValueEqual(TestPorts.count(b.plain, Items.STONE), 0, "stone at B's capability");
             helper.assertValueEqual(TestPorts.count(b.input, Items.DIRT), 128, "dirt in B");
-            helper.assertValueEqual(a.port.status(ResourceKinds.ITEM), PortStatus.BLOCKED, "status");
+            helper.assertValueEqual(a.port.status(ResourceTypes.ITEM), PortStatus.BLOCKED, "status");
             b.input.set(1, ItemStack.EMPTY);
         }).thenWaitUntil(() -> {
             helper.assertValueEqual(TestPorts.count(b.input, Items.STONE), 10, "stone in B once there is room");
@@ -679,8 +679,8 @@ public final class TransferPortCoreGameTests {
         helper.startSequence().thenExecuteAfter(30, () -> {
             helper.assertValueEqual(TestPorts.count(port.input, Items.COAL), 0, "coal in the port");
             helper.assertValueEqual(TestPorts.count(source.handler, Items.COAL), 20, "coal at the source");
-            helper.assertValueEqual(port.port.status(ResourceKinds.ITEM), PortStatus.BLOCKED, "status");
-            port.port.setSettings(faces(Direction.WEST, PULL).withRate(ResourceKinds.ITEM, 3));
+            helper.assertValueEqual(port.port.status(ResourceTypes.ITEM), PortStatus.BLOCKED, "status");
+            port.port.setSettings(faces(Direction.WEST, PULL).withRate(ResourceTypes.ITEM, 3));
         }).thenWaitUntil(() -> helper.assertValueEqual(TestPorts.count(port.input, Items.COAL), 20, "coal pulled"))
                 .thenExecute(() -> helper.assertValueEqual(TestPorts.count(source.handler, Items.COAL), 0,
                         "coal left at the source"))
@@ -693,8 +693,8 @@ public final class TransferPortCoreGameTests {
         ChestBlockEntity chest = chest(helper, PORT.west());
         chest.setItem(0, new ItemStack(Items.DIRT, 20));
         chest.setItem(1, new ItemStack(Items.COAL, 20));
-        port.port.setSettings(faces(Direction.WEST, PULL).withFilter(ResourceKinds.ITEM, Optional.of(
-                PortFilter.of(ResourceKinds.ITEM, PortFilter.Mode.ALLOW, List.of(ItemKey.of(Items.COAL)), List.of()))));
+        port.port.setSettings(faces(Direction.WEST, PULL).withFilter(ResourceTypes.ITEM, Optional.of(
+                PortFilter.of(ResourceTypes.ITEM, PortFilter.Mode.ALLOW, List.of(ItemKey.of(Items.COAL)), List.of()))));
         helper.startSequence().thenExecuteAfter(40, () -> {
             helper.assertValueEqual(TestPorts.count(port.input, Items.COAL), 20, "coal pulled");
             helper.assertValueEqual(TestPorts.count(port.input, Items.DIRT), 0, "dirt pulled");

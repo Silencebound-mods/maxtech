@@ -15,7 +15,7 @@ import appeng.core.definitions.AEBlocks;
 import appeng.core.definitions.AEItems;
 import appeng.me.storage.NetworkStorage;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
@@ -74,10 +74,10 @@ public final class Ae2BridgeGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
     private static final List<Integer> TICKS = new ArrayList<>();
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
-    private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
-    private static final KindKey<ItemKey> DIAMOND = StorageKeys.of(ItemKey.of(Items.DIAMOND));
-    private static final KindKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
+    private static final StoredKey<ItemKey> DIAMOND = StorageKeys.of(ItemKey.of(Items.DIAMOND));
+    private static final StoredKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
 
     static {
         if (ModList.get().isLoaded(Ae2Lang.MOD_ID)) {
@@ -206,7 +206,7 @@ public final class Ae2BridgeGameTests {
         }
 
         /** AE2's key for the test's plain keys (no components), built by hand rather than with the code under test. */
-        private static AEKey ae(KindKey<?> key) {
+        private static AEKey ae(StoredKey<?> key) {
             return switch (key.key()) {
                 case ItemKey item -> AEItemKey.of(item.item());
                 case FluidKey fluid -> AEFluidKey.of(fluid.fluid());
@@ -214,11 +214,11 @@ public final class Ae2BridgeGameTests {
             };
         }
 
-        private static long amount(MEStorage grid, KindKey<?> key) {
+        private static long amount(MEStorage grid, StoredKey<?> key) {
             return grid.getAvailableStacks().get(ae(key));
         }
 
-        private static long take(NetworkState network, KindKey<?> key, long amount) {
+        private static long take(NetworkState network, StoredKey<?> key, long amount) {
             try (Transaction transaction = Transaction.openRoot()) {
                 long moved = network.extract(key, amount, transaction);
                 transaction.commit();

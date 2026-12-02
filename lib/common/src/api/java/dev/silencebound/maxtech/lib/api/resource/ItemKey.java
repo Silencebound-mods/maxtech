@@ -15,7 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * An item with its component patch: the key of {@link ResourceKinds#ITEM}. Never air. Immutable; any thread.
+ * An item with its component patch: the key of {@link ResourceTypes#ITEM}. Never air. Immutable; any thread.
  */
 @SuppressWarnings("ReferenceEquality") // items are registry singletons and do not override equals
 public final class ItemKey implements StackKey {

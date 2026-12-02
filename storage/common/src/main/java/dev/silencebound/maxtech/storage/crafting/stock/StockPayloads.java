@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.stock;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
@@ -57,7 +57,7 @@ public final class StockPayloads {
      * {@link #edit} keeps it on the server, so the tab never changes a key it cannot show: such a rule can only be
      * cleared from the stock keeper's own screen.
      */
-    private static Optional<KindKey<?>> wireKey(Optional<KindKey<?>> key) {
+    private static Optional<StoredKey<?>> wireKey(Optional<StoredKey<?>> key) {
         return key.isPresent() && StorageKeys.movable(key.get()) ? key : Optional.empty();
     }
 
@@ -230,7 +230,7 @@ public final class StockPayloads {
     }
 
     /** The rule with {@code key}; a new key on a rule that keeps nothing starts at {@code defaultKeep}. */
-    public static StockRule withKey(StockRule rule, Optional<KindKey<?>> key, long defaultKeep) {
+    public static StockRule withKey(StockRule rule, Optional<StoredKey<?>> key, long defaultKeep) {
         StockRule changed = rule.withKey(key);
         return key.isPresent() && changed.keep() == 0 ? changed.withKeep(defaultKeep) : changed;
     }

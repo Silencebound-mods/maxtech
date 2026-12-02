@@ -4,7 +4,7 @@ import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternReturns;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -27,7 +27,7 @@ import org.jspecify.annotations.Nullable;
  * intermediates), what it still needs from storage and what is missing. Finished outputs stay in network storage as
  * they arrive; the CPU keeps only what its own unsent crafts still take. Created when a job is queued; dropped when it
  * finishes. Mutable, server thread only; {@link #version()} changes with every visible change, so screens send deltas
- * only when it moved. Its keys are the job's {@link KindKey}s; saves read through {@link StorageKeys#CODEC}, so runs
+ * only when it moved. Its keys are the job's {@link StoredKey}s; saves read through {@link StorageKeys#CODEC}, so runs
  * saved with stack keys load unchanged, and a key of a kind no loaded mod registers stays and saves back unchanged.
  */
 public final class JobRun {
@@ -36,7 +36,7 @@ public final class JobRun {
     /** {@link #startedAt()} of a job no CPU took yet, or of one saved before start times were kept. */
     public static final long NO_TIME = Long.MIN_VALUE;
 
-    private record Amount(KindKey<?> key, long amount) {
+    private record Amount(StoredKey<?> key, long amount) {
         static final Codec<Amount> CODEC = RecordCodecBuilder
                 .create(i -> i.group(StorageKeys.CODEC.fieldOf("key").forGetter(Amount::key),
                         Codec.LONG.fieldOf("amount").forGetter(Amount::amount)).apply(i, Amount::new));
@@ -87,18 +87,18 @@ public final class JobRun {
     long[] sent;
     long[] received;
     long[] inflight;
-    final Object2LongLinkedOpenHashMap<KindKey<?>> buffer = new Object2LongLinkedOpenHashMap<>();
+    final Object2LongLinkedOpenHashMap<StoredKey<?>> buffer = new Object2LongLinkedOpenHashMap<>();
     /** Returned inputs and crafting remainders on their way back from machines. */
-    final Object2LongLinkedOpenHashMap<KindKey<?>> extras = new Object2LongLinkedOpenHashMap<>();
+    final Object2LongLinkedOpenHashMap<StoredKey<?>> extras = new Object2LongLinkedOpenHashMap<>();
     /** What the job start still takes from storage (the plan's peak use). */
-    final Object2LongLinkedOpenHashMap<KindKey<?>> need = new Object2LongLinkedOpenHashMap<>();
-    final Object2LongLinkedOpenHashMap<KindKey<?>> missing = new Object2LongLinkedOpenHashMap<>();
+    final Object2LongLinkedOpenHashMap<StoredKey<?>> need = new Object2LongLinkedOpenHashMap<>();
+    final Object2LongLinkedOpenHashMap<StoredKey<?>> missing = new Object2LongLinkedOpenHashMap<>();
     /**
      * Outputs counted for the job that its unsent crafts still need, and returned inputs and remainders; they went into
      * storage and the CPU's next run takes them into its buffer. A run saved before outputs stayed in storage may owe
      * finished outputs here too; they reach the buffer and go back to storage when the job ends.
      */
-    final Object2LongLinkedOpenHashMap<KindKey<?>> pull = new Object2LongLinkedOpenHashMap<>();
+    final Object2LongLinkedOpenHashMap<StoredKey<?>> pull = new Object2LongLinkedOpenHashMap<>();
     /** What the job's first request delivered so far, for a partial job's resume ({@link JobQueue}). */
     long delivered;
     /**
@@ -174,7 +174,7 @@ public final class JobRun {
         startedAt = more.startedAt();
     }
 
-    private static void load(Object2LongMap<KindKey<?>> map, List<Amount> amounts) {
+    private static void load(Object2LongMap<StoredKey<?>> map, List<Amount> amounts) {
         for (Amount amount : amounts) {
             map.put(amount.key(), amount.amount());
         }
@@ -190,9 +190,9 @@ public final class JobRun {
         return new LongArrayList(values);
     }
 
-    private static List<Amount> amounts(Object2LongMap<KindKey<?>> map) {
+    private static List<Amount> amounts(Object2LongMap<StoredKey<?>> map) {
         List<Amount> out = new ArrayList<>(map.size());
-        for (Object2LongMap.Entry<KindKey<?>> entry : map.object2LongEntrySet()) {
+        for (Object2LongMap.Entry<StoredKey<?>> entry : map.object2LongEntrySet()) {
             out.add(new Amount(entry.getKey(), entry.getLongValue()));
         }
         return out;
@@ -246,7 +246,7 @@ public final class JobRun {
     }
 
     /** What the CPU holds now; read-only. */
-    public Object2LongMap<KindKey<?>> buffer() {
+    public Object2LongMap<StoredKey<?>> buffer() {
         return Object2LongMaps.unmodifiable(buffer);
     }
 
@@ -254,7 +254,7 @@ public final class JobRun {
      * What the job lacks: the plan's shortfall plus anything the start could not take or a chance step did not yield.
      * Read-only. The extended report; classic mode shows only the state.
      */
-    public Object2LongMap<KindKey<?>> missing() {
+    public Object2LongMap<StoredKey<?>> missing() {
         return Object2LongMaps.unmodifiable(missing);
     }
 
@@ -262,7 +262,7 @@ public final class JobRun {
      * What the job start still has to take from storage; read-only. Empty once the job started. Inputs the network's FE
      * could not pay for yet stay here until a later run takes them (M7E).
      */
-    public Object2LongMap<KindKey<?>> need() {
+    public Object2LongMap<StoredKey<?>> need() {
         return Object2LongMaps.unmodifiable(need);
     }
 
@@ -306,7 +306,7 @@ public final class JobRun {
      * into its buffer on its next run. The rest is a finished output and stays in storage; of the job's own key it is
      * offered to the requester when the job delivers to the player ({@link #handPending}).
      */
-    long count(KindKey<?> key, long amount, CraftingJob job) {
+    long count(StoredKey<?> key, long amount, CraftingJob job) {
         List<CraftingJob.Step> steps = job.steps();
         long left = amount;
         for (int i = 0; i < steps.size() && left > 0; i++) {
@@ -351,7 +351,7 @@ public final class JobRun {
      * send, its input amount times the crafts left, or the amount once for a returned input. An upper bound for chance
      * steps, so the CPU never lets go of an intermediate a later step needs.
      */
-    long demand(KindKey<?> key, CraftingJob job) {
+    long demand(StoredKey<?> key, CraftingJob job) {
         List<CraftingJob.Step> steps = job.steps();
         long total = 0;
         for (int p = 0; p < steps.size(); p++) {
@@ -375,7 +375,7 @@ public final class JobRun {
     }
 
     /** Whether the job waits for {@code key}: a step's main output or a returned input or remainder. */
-    boolean expects(KindKey<?> key, List<CraftingJob.Step> steps) {
+    boolean expects(StoredKey<?> key, List<CraftingJob.Step> steps) {
         if (extras.getLong(key) > 0) {
             return true;
         }
@@ -387,7 +387,7 @@ public final class JobRun {
         return false;
     }
 
-    static void subtract(Object2LongMap<KindKey<?>> map, KindKey<?> key, long amount) {
+    static void subtract(Object2LongMap<StoredKey<?>> map, StoredKey<?> key, long amount) {
         long next = map.getLong(key) - amount;
         if (next <= 0) {
             map.removeLong(key);

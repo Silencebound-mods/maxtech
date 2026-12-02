@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
@@ -53,12 +53,12 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class CpuCancelFluidGameTests {
     private static final String[] NAMES = {"cpu_cancel_keeps_fluid", "cpu_break_bins_fluid", "cpu_cancel_backoff_retry",
             "cpu_cancel_partial_fit", "cpu_cancel_survives_reload", "cpu_partial_holds_fluid"};
-    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
-    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
-    private static final KindKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
-    private static final KindKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
-    private static final KindKey<ItemKey> COAL = StorageKeys.of(ItemKey.of(Items.COAL));
-    private static final KindKey<ItemKey> TORCH = StorageKeys.of(ItemKey.of(Items.TORCH));
+    private static final StoredKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final StoredKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
+    private static final StoredKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
+    private static final StoredKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
+    private static final StoredKey<ItemKey> COAL = StorageKeys.of(ItemKey.of(Items.COAL));
+    private static final StoredKey<ItemKey> TORCH = StorageKeys.of(ItemKey.of(Items.TORCH));
     private static final CraftingPattern STICKS = new CraftingPattern(CraftingPattern.Kind.PROCESSING,
             List.of(in(PLANKS, 2)), List.of(new PatternOutput(STICK, 4, 1f)), Optional.empty(), Optional.empty());
     /** Four torches from coal, a stick and 100 mB of water. */
@@ -99,7 +99,7 @@ public final class CpuCancelFluidGameTests {
     }
 
     @SuppressWarnings("deprecation") // the stack-key constructor keeps the test short
-    private static PatternInput in(KindKey<?> key, long amount) {
+    private static PatternInput in(StoredKey<?> key, long amount) {
         return new PatternInput(new PatternIngredient.Exact(key), amount, Optional.empty(), false);
     }
 

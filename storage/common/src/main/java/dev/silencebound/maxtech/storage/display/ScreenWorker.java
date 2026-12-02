@@ -2,11 +2,11 @@ package dev.silencebound.maxtech.storage.display;
 
 import net.minecraft.resources.ResourceLocation;
 import java.util.function.Predicate;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.KindTags;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTags;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.text.RichText;
 import dev.silencebound.maxtech.storage.api.StorageContents;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
@@ -107,7 +107,7 @@ public final class ScreenWorker
     }
 
     /** What one placeholder of a text screen reads. */
-    private record TextSlot(int kind, @Nullable KindKey<?> key, int tag, String label, @Nullable SensorRef ref) {
+    private record TextSlot(int kind, @Nullable StoredKey<?> key, int tag, String label, @Nullable SensorRef ref) {
         static final int NONE = 0;
         static final int ITEM = 1;
         static final int TAG = 2;
@@ -122,7 +122,7 @@ public final class ScreenWorker
     private long chunk;
     /** The players who see the chunk, kept up to date by {@link DisplayViewers} while started; empty otherwise. */
     private List<ServerPlayer> viewers = List.of();
-    private final ObjectArrayList<KindKey<?>> listened = new ObjectArrayList<>();
+    private final ObjectArrayList<StoredKey<?>> listened = new ObjectArrayList<>();
     private @Nullable NetworkState watched;
     /** The tags summed: the tag count's one tag, or a text's tag placeholders. */
     private final ObjectArrayList<TagKey<Item>> tags = new ObjectArrayList<>();
@@ -134,7 +134,7 @@ public final class ScreenWorker
      * A tag count of another kind than items (a fluid's or a chemical's tag, by the kind of the counted key): the kind
      * and its test of the one tag; null for item tags.
      */
-    private @Nullable ResourceKind<?> tagKind;
+    private @Nullable ResourceType<?> tagKind;
     private @Nullable Predicate<Object> tagTest;
     /** A tag count's held members changed (one went to or from zero) since they were last read for sending. */
     private boolean heldDirty = true;
@@ -188,7 +188,7 @@ public final class ScreenWorker
     private int templateSends;
     private final TemplateReader.Wiring templateWiring = new TemplateReader.Wiring() {
         @Override
-        public void listen(KindKey<?> key) {
+        public void listen(StoredKey<?> key) {
             ScreenWorker.this.listen(key);
         }
 
@@ -387,8 +387,8 @@ public final class ScreenWorker
         }
         if (settings.source() == DisplaySourceKind.TAG_COUNT && settings.tag().isPresent()) {
             tags.add(settings.tag().get());
-            ResourceKind<?> kind = settings.item().isPresent() ? settings.item().get().kind() : ResourceKinds.ITEM;
-            if (kind != ResourceKinds.ITEM) {
+            ResourceType<?> kind = settings.item().isPresent() ? settings.item().get().type() : ResourceTypes.ITEM;
+            if (kind != ResourceTypes.ITEM) {
                 tagKind = kind;
                 tagTest = kindTag(kind, settings.tag().get().location());
             }
@@ -419,13 +419,13 @@ public final class ScreenWorker
         if (widget == null) {
             return null;
         }
-        KindKey<?> wanted = Templates.key(widget.item());
+        StoredKey<?> wanted = Templates.key(widget.item());
         return new CraftingDetailFeed(this,
                 widget.kind() == LayoutScript.Kind.BLOCKERS ? CraftingDetail.View.BLOCKERS : CraftingDetail.View.STEPS,
                 wanted);
     }
 
-    private void listen(KindKey<?> key) {
+    private void listen(StoredKey<?> key) {
         if (!listened.contains(key)) {
             listened.add(key);
             host.deviceLink().listen(key, this);
@@ -442,8 +442,8 @@ public final class ScreenWorker
                 Optional<DisplayText.CountTarget> target = DisplayText.count(value.argument());
                 Item item = target.isPresent() ? target.get().item() : null;
                 TagKey<Item> tag = target.isPresent() ? target.get().tag() : null;
-                KindKey<?> other = target.isPresent() ? target.get().other() : null;
-                KindKey<?> key = item != null ? StorageKeys.of(ItemKey.of(item)) : other;
+                StoredKey<?> other = target.isPresent() ? target.get().other() : null;
+                StoredKey<?> key = item != null ? StorageKeys.of(ItemKey.of(item)) : other;
                 if (key != null) {
                     listen(key);
                     slot = new TextSlot(TextSlot.ITEM, key, -1, "", null);
@@ -528,10 +528,12 @@ public final class ScreenWorker
         }
     }
 
-    /** The test of {@code kind}'s tag {@code tag} (Lib's {@link KindTags}); one that matches nothing without tags. */
+    /**
+     * The test of {@code kind}'s tag {@code tag} (Lib's {@link ResourceTags}); one that matches nothing without tags.
+     */
     @SuppressWarnings("unchecked") // the test only ever sees keys of its own kind (count checks the kind first)
-    private static Predicate<Object> kindTag(ResourceKind<?> kind, ResourceLocation tag) {
-        Optional<? extends Predicate<?>> test = KindTags.test(kind, tag);
+    private static Predicate<Object> kindTag(ResourceType<?> kind, ResourceLocation tag) {
+        Optional<? extends Predicate<?>> test = ResourceTags.test(kind, tag);
         return test.isPresent() ? (Predicate<Object>) test.get() : key -> false;
     }
 
@@ -564,10 +566,10 @@ public final class ScreenWorker
         int member = tagMembers.get(id);
         if (member == 0) {
             member = KNOWN;
-            KindKey<?> key = network.kindKey(id);
+            StoredKey<?> key = network.storedKey(id);
             Predicate<Object> test = tagTest;
             if (test != null) {
-                if (key != null && key.kind() == tagKind && test.test(key.key())) {
+                if (key != null && key.type() == tagKind && test.test(key.key())) {
                     member |= 1;
                 }
             } else if (StorageKeys.inner(key) instanceof ItemKey item) {
@@ -614,7 +616,7 @@ public final class ScreenWorker
     }
 
     @Override
-    public void keyChanged(KindKey<?> key, long total) {
+    public void keyChanged(StoredKey<?> key, long total) {
         if (hasViewers()) {
             host.deviceLink().wake(this);
         }
@@ -878,7 +880,7 @@ public final class ScreenWorker
         heldIds.sort(null);
         ObjectArrayList<Item> items = new ObjectArrayList<>();
         for (int i = 0; i < heldIds.size() && items.size() < DisplayHeldUpdate.MAX; i++) {
-            if (StorageKeys.inner(network.kindKey(heldIds.getInt(i))) instanceof ItemKey key
+            if (StorageKeys.inner(network.storedKey(heldIds.getInt(i))) instanceof ItemKey key
                     && !items.contains(key.item())) {
                 items.add(key.item());
             }
@@ -992,7 +994,7 @@ public final class ScreenWorker
     private long value(NetworkState network, DisplaySettings settings) {
         return switch (settings.source()) {
             case ITEM_COUNT -> {
-                Optional<KindKey<?>> item = settings.item();
+                Optional<StoredKey<?>> item = settings.item();
                 yield item.isPresent() ? network.amount(item.get()) : 0;
             }
             case TAG_COUNT -> tagTotals.length > 0 ? tagTotals[0] : 0;
@@ -1045,7 +1047,7 @@ public final class ScreenWorker
     private void readText(NetworkState network) {
         for (int i = 0; i < textSlots.size(); i++) {
             TextSlot slot = textSlots.get(i);
-            KindKey<?> key = slot.key();
+            StoredKey<?> key = slot.key();
             textValues[i] = switch (slot.kind()) {
                 case TextSlot.ITEM -> key == null ? 0 : network.amount(key);
                 case TextSlot.TAG -> slot.tag() < tagTotals.length ? tagTotals[slot.tag()] : 0;

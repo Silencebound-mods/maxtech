@@ -132,8 +132,8 @@ public final class StorageConfigNames {
         names.put("cells.itemsPerByte", "Items per byte");
         names.put("cells.fluidMbPerByte", "Fluid per byte (mB)");
         names.put("cells.chemicalMbPerByte", "Chemical per byte (mB)");
-        names.put("cells.kindBytes", "Bytes per kind");
-        names.put("cells.componentKindBytes", "Bytes per kind with data");
+        names.put("cells.kindBytes", "Bytes per type");
+        names.put("cells.componentKindBytes", "Bytes per type with data");
         names.put("cells.memoryBytes", "Memory modules (bytes)");
         String[] numerals = {"I", "II", "III", "IV", "V", "VI"};
         for (int tier = 1; tier <= numerals.length; tier++) {
@@ -172,7 +172,7 @@ public final class StorageConfigNames {
         names.put("ports.storageBus.minScanTicks", "Fastest rescan (ticks)");
         names.put("ports.storageBus.maxScanTicks", "Slowest rescan (ticks)");
         names.put("ports.filter", "Filter");
-        names.put("ports.filter.exportKeysPerOperation", "Kinds tried per export");
+        names.put("ports.filter.exportKeysPerOperation", "Types tried per export");
 
         names.put("research", "Research");
         names.put("research.preset", "Difficulty");

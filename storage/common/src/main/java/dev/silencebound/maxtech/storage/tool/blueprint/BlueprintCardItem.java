@@ -55,7 +55,7 @@ public final class BlueprintCardItem extends Item {
         boolean fits = held != null && Blueprints.fits(device, held);
         if (held != null && !fits && player.isSecondaryUseActive()) {
             player.displayClientMessage(Component.translatable(BlueprintContent.WRONG_KIND_KEY, kindName(held),
-                    Component.translatable(DeviceSettings.kindKey(device.copyableSettings().kind()))), true);
+                    Component.translatable(DeviceSettings.storedKey(device.copyableSettings().kind()))), true);
             return InteractionResult.SUCCESS;
         }
         if (held == null || !fits) {
@@ -117,6 +117,6 @@ public final class BlueprintCardItem extends Item {
     }
 
     private static Component kindName(Blueprint blueprint) {
-        return Component.translatable(DeviceSettings.kindKey(blueprint.kind()));
+        return Component.translatable(DeviceSettings.storedKey(blueprint.kind()));
     }
 }

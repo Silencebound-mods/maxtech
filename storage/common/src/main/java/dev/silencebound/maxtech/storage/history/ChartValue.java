@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.history;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.display.DisplayText;
 import dev.silencebound.maxtech.storage.logic.LogicCompiler;
 import dev.silencebound.maxtech.storage.logic.RuleCalls;
@@ -52,7 +52,7 @@ public final class ChartValue {
     }
 
     private final Kind kind;
-    private final @Nullable KindKey<?> key;
+    private final @Nullable StoredKey<?> key;
     private final String label;
     private final String name;
     private final @Nullable SensorRef ref;
@@ -63,7 +63,7 @@ public final class ChartValue {
     private long cachedRevision = Long.MIN_VALUE;
     private int cachedGraph = -1;
 
-    private ChartValue(Kind kind, @Nullable KindKey<?> key, String label, String name, @Nullable SensorRef ref,
+    private ChartValue(Kind kind, @Nullable StoredKey<?> key, String label, String name, @Nullable SensorRef ref,
             int pin) {
         this.kind = kind;
         this.key = key;

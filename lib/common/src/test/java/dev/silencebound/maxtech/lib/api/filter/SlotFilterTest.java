@@ -6,8 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.silencebound.maxtech.lib.api.resource.KindTags;
-import dev.silencebound.maxtech.lib.api.resource.TestKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTags;
+import dev.silencebound.maxtech.lib.api.resource.TestResourceTypes;
 import dev.silencebound.maxtech.lib.api.transfer.PortFilter.Mode;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import io.netty.buffer.Unpooled;
@@ -33,11 +33,11 @@ class SlotFilterTest {
 
     static {
         // Word tag test:long holds the words of more than five letters.
-        KindTags.register(TestKinds.WORD, id -> id.equals(LONG) ? key -> key.length() > 5 : key -> false);
+        ResourceTags.register(TestResourceTypes.WORD, id -> id.equals(LONG) ? key -> key.length() > 5 : key -> false);
     }
 
     private static SlotFilter<String> words() {
-        return SlotFilter.empty(TestKinds.WORD, 3, 2);
+        return SlotFilter.empty(TestResourceTypes.WORD, 3, 2);
     }
 
     @Test
@@ -72,7 +72,8 @@ class SlotFilterTest {
 
     @Test
     void tagsOfAKindWithoutTagsAndEmptySlotsMatchNothing() {
-        SlotFilter<Integer> numbers = SlotFilter.empty(TestKinds.NUMBER, 1, 1).withMode(Mode.ALLOW).withTag(0, LONG);
+        SlotFilter<Integer> numbers = SlotFilter.empty(TestResourceTypes.NUMBER, 1, 1).withMode(Mode.ALLOW).withTag(0,
+                LONG);
         assertFalse(numbers.test(1234567));
         assertFalse(words().withMode(Mode.ALLOW).withTag(1, ResourceLocation.fromNamespaceAndPath("test", "none"))
                 .test("banana"));
@@ -97,20 +98,20 @@ class SlotFilterTest {
     @Test
     void shapesAreBounded() {
         assertThrows(IllegalArgumentException.class,
-                () -> SlotFilter.empty(TestKinds.WORD, SlotFilter.MAX_SLOTS + 1, 0));
+                () -> SlotFilter.empty(TestResourceTypes.WORD, SlotFilter.MAX_SLOTS + 1, 0));
         assertThrows(IllegalArgumentException.class,
-                () -> SlotFilter.empty(TestKinds.WORD, 0, SlotFilter.MAX_TAGS + 1));
-        assertThrows(IllegalArgumentException.class, () -> SlotFilter.codec(TestKinds.WORD, -1, 0));
+                () -> SlotFilter.empty(TestResourceTypes.WORD, 0, SlotFilter.MAX_TAGS + 1));
+        assertThrows(IllegalArgumentException.class, () -> SlotFilter.codec(TestResourceTypes.WORD, -1, 0));
     }
 
     @Test
     void savesAndLoadsEverySetting() {
         SlotFilter<String> filter = words().withMode(Mode.ALLOW).withMatchComponents(true).withKey(2, "Pear").withTag(1,
                 LONG);
-        Tag saved = SlotFilter.codec(TestKinds.WORD, 3, 2).encodeStart(NbtOps.INSTANCE, filter).getOrThrow();
-        assertEquals(filter, SlotFilter.codec(TestKinds.WORD, 3, 2).parse(NbtOps.INSTANCE, saved).getOrThrow());
+        Tag saved = SlotFilter.codec(TestResourceTypes.WORD, 3, 2).encodeStart(NbtOps.INSTANCE, filter).getOrThrow();
+        assertEquals(filter, SlotFilter.codec(TestResourceTypes.WORD, 3, 2).parse(NbtOps.INSTANCE, saved).getOrThrow());
         assertEquals(words(),
-                SlotFilter.codec(TestKinds.WORD, 3, 2).parse(NbtOps.INSTANCE, new CompoundTag()).getOrThrow());
+                SlotFilter.codec(TestResourceTypes.WORD, 3, 2).parse(NbtOps.INSTANCE, new CompoundTag()).getOrThrow());
     }
 
     @Test
@@ -129,7 +130,8 @@ class SlotFilterTest {
         tags.add(entry(1, "tag", StringTag.valueOf("Not An Id")));
         saved.put("tags", tags);
 
-        SlotFilter<String> filter = SlotFilter.codec(TestKinds.WORD, 3, 2).parse(NbtOps.INSTANCE, saved).getOrThrow();
+        SlotFilter<String> filter = SlotFilter.codec(TestResourceTypes.WORD, 3, 2).parse(NbtOps.INSTANCE, saved)
+                .getOrThrow();
         assertEquals(3, filter.slots());
         assertEquals(2, filter.tagSlots());
         assertEquals(Optional.of("apple"), filter.key(0));
@@ -139,8 +141,8 @@ class SlotFilterTest {
         assertEquals(Optional.of(LONG), filter.tag(0));
         assertEquals(Optional.empty(), filter.tag(1));
 
-        CompoundTag back = (CompoundTag) SlotFilter.codec(TestKinds.WORD, 3, 2).encodeStart(NbtOps.INSTANCE, filter)
-                .getOrThrow();
+        CompoundTag back = (CompoundTag) SlotFilter.codec(TestResourceTypes.WORD, 3, 2)
+                .encodeStart(NbtOps.INSTANCE, filter).getOrThrow();
         ListTag savedKeys = Nbt.getListOrEmpty(back, "keys");
         assertEquals(2, savedKeys.size());
         assertEquals(entry(1, "key", IntTag.valueOf(7)), savedKeys.get(1));
@@ -154,9 +156,10 @@ class SlotFilterTest {
         ListTag keys = new ListTag();
         keys.add(entry(2, "key", IntTag.valueOf(7)));
         saved.put("keys", keys);
-        SlotFilter<String> filter = SlotFilter.codec(TestKinds.WORD, 3, 2).parse(NbtOps.INSTANCE, saved).getOrThrow()
-                .withMode(Mode.ALLOW).withKey(0, "apple").withTag(1, LONG);
-        StreamCodec<RegistryFriendlyByteBuf, SlotFilter<String>> codec = SlotFilter.streamCodec(TestKinds.WORD, 3, 2);
+        SlotFilter<String> filter = SlotFilter.codec(TestResourceTypes.WORD, 3, 2).parse(NbtOps.INSTANCE, saved)
+                .getOrThrow().withMode(Mode.ALLOW).withKey(0, "apple").withTag(1, LONG);
+        StreamCodec<RegistryFriendlyByteBuf, SlotFilter<String>> codec = SlotFilter.streamCodec(TestResourceTypes.WORD,
+                3, 2);
         RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
         codec.encode(buf, filter);
         SlotFilter<String> seen = codec.decode(buf);
@@ -165,7 +168,7 @@ class SlotFilterTest {
         assertEquals(Optional.of("apple"), seen.key(0));
         assertTrue(seen.isUnknown(2));
         assertEquals(Optional.of(LONG), seen.tag(1));
-        assertThrows(IllegalArgumentException.class, () -> SlotFilter.streamCodec(TestKinds.WORD, 2, 2)
+        assertThrows(IllegalArgumentException.class, () -> SlotFilter.streamCodec(TestResourceTypes.WORD, 2, 2)
                 .encode(new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY), filter));
     }
 

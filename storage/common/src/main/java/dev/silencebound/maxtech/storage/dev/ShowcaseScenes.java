@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.dev;
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.board.BoardContent;
@@ -104,7 +104,7 @@ public final class ShowcaseScenes {
     /** Ticks the monitoring scene's cobblestone count moves, inside the task patience of {@link Showcase}. */
     private static final int FEED_TICKS = 580;
     private static final int FEED_EVERY = 10;
-    private static final KindKey<?> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<?> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     /** The last origin of each scene per level, so {@code scene save} knows the region. */
     private static final Map<ServerLevel, Map<ShowcaseScene, BlockPos>> PLACED = Collections
             .synchronizedMap(new WeakHashMap<>());
@@ -435,7 +435,7 @@ public final class ShowcaseScenes {
         return new ItemStack[0];
     }
 
-    private record Stock(KindKey<?> key, long amount) {
+    private record Stock(StoredKey<?> key, long amount) {
     }
 
     private static Stock items(Item item, long amount) {
@@ -486,7 +486,7 @@ public final class ShowcaseScenes {
             return true;
         }
 
-        private void submit(NetworkState network, KindKey<?> key, long amount) {
+        private void submit(NetworkState network, StoredKey<?> key, long amount) {
             CraftingPlanner.Result plan = CraftingPlanner.planNow(network, key, amount);
             JobQueue.Submission submission = JobQueue.submit(network, controller.asLong(), plan,
                     JobQueue.Request.player(requester));

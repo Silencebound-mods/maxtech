@@ -30,7 +30,7 @@ import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.schedule.ScheduledTask;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import dev.silencebound.maxtech.lib.api.schedule.TaskPriority;
@@ -93,7 +93,7 @@ public final class ToolkitDemo {
     /** The demo filter's shape: one row of ghost slots and three tag slots. */
     static final int FILTER_SLOTS = 9;
     static final int FILTER_TAGS = 3;
-    private static final Codec<SlotFilter<ItemKey>> FILTER_CODEC = SlotFilter.codec(ResourceKinds.ITEM, FILTER_SLOTS,
+    private static final Codec<SlotFilter<ItemKey>> FILTER_CODEC = SlotFilter.codec(ResourceTypes.ITEM, FILTER_SLOTS,
             FILTER_TAGS);
     static final int ARROW_TICKS = 100;
     static final int BURN_TICKS = 200;
@@ -196,7 +196,7 @@ public final class ToolkitDemo {
                 IntValue ran = m.intValue(host -> host.cycles > 0 ? 1 : 0);
                 EnumValue<RedstoneMode> mode = m.enumValue(RedstoneMode.class, host -> host.redstone.mode());
                 CycleAction<RedstoneMode> redstone = m.cycle(mode, (host, next) -> host.redstone.setMode(next));
-                PortValue port = m.port(host -> host.port, ResourceKinds.ITEM, ResourceKinds.FLUID);
+                PortValue port = m.port(host -> host.port, ResourceTypes.ITEM, ResourceTypes.FLUID);
                 FilterValue filter = m.filter(FILTER_SLOTS, FILTER_TAGS, host -> host.filter, MachineEntity::setFilter);
                 m.sideConfig(port);
                 handles = new Handles(input, fuel, output, tank, energy, arrow, flame, status, cycles, mode, redstone,

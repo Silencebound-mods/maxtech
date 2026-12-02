@@ -10,7 +10,7 @@ import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.config.ServerConfig;
@@ -90,7 +90,7 @@ public final class NetworkGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final int Y = 1;
     private static final int Z = 1;
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
 
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
             GameTestRegistries.TEST_FUNCTION);
@@ -381,7 +381,7 @@ public final class NetworkGameTests {
     private static void energyPerOperation(GameTestHelper helper) {
         BlockPos controller = controller(helper, 1);
         TestStorage.TestDevice drive = device(helper, at(2));
-        KindKey<FluidKey> water = StorageKeys.of(FluidKey.of(Fluids.WATER));
+        StoredKey<FluidKey> water = StorageKeys.of(FluidKey.of(Fluids.WATER));
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(drive.network() != null, "no network"))
                 .thenExecute(() -> {
                     power(helper, controller, 1000);
@@ -731,7 +731,7 @@ public final class NetworkGameTests {
     }
 
     /** A player insert of {@code amount}, committed. */
-    static long insert(@Nullable NetworkState network, KindKey<?> key, long amount) {
+    static long insert(@Nullable NetworkState network, StoredKey<?> key, long amount) {
         if (network == null) {
             return -1;
         }

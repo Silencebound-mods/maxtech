@@ -6,8 +6,8 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.ListBuilder;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.silencebound.maxtech.lib.api.resource.KindTags;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTags;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -39,14 +39,14 @@ import org.jetbrains.annotations.ApiStatus;
  */
 @ApiStatus.Experimental
 public final class PortFilter<K> {
-    private final ResourceKind<K> kind;
+    private final ResourceType<K> kind;
     private final Mode mode;
     private final List<K> keys;
     private final List<Tag> unknownKeys;
     private final List<ResourceLocation> tags;
     private final List<Predicate<K>> tagTests;
 
-    private PortFilter(ResourceKind<K> kind, Mode mode, List<K> keys, List<Tag> unknownKeys,
+    private PortFilter(ResourceType<K> kind, Mode mode, List<K> keys, List<Tag> unknownKeys,
             List<ResourceLocation> tags) {
         this.kind = Objects.requireNonNull(kind, "kind");
         this.mode = Objects.requireNonNull(mode, "mode");
@@ -55,25 +55,25 @@ public final class PortFilter<K> {
         this.tags = List.copyOf(tags);
         List<Predicate<K>> tests = new ArrayList<>(this.tags.size());
         for (ResourceLocation tag : this.tags) {
-            tests.add(KindTags.test(kind, tag).orElse(key -> false));
+            tests.add(ResourceTags.test(kind, tag).orElse(key -> false));
         }
         this.tagTests = List.copyOf(tests);
     }
 
     /** A filter of {@code kind} that allows or denies {@code keys} and members of {@code tags}. */
-    public static <K> PortFilter<K> of(ResourceKind<K> kind, Mode mode, List<K> keys, List<ResourceLocation> tags) {
+    public static <K> PortFilter<K> of(ResourceType<K> kind, Mode mode, List<K> keys, List<ResourceLocation> tags) {
         return new PortFilter<>(kind, mode, keys, List.of(), tags);
     }
 
     /**
      * Gives {@code kind} tags in filters: {@code resolver} turns a tag id into a test of keys, called once per tag when
      * a filter is made. Lib registers item and fluid tags; a compat module registers its kind's during mod
-     * construction. The same as {@link KindTags#register}, which recipe inputs share. Throws
+     * construction. The same as {@link ResourceTags#register}, which recipe inputs share. Throws
      * {@link IllegalArgumentException} if {@code kind} already has one. Any thread.
      */
-    public static <K> void registerTags(ResourceKind<K> kind,
+    public static <K> void registerTags(ResourceType<K> kind,
             Function<ResourceLocation, ? extends Predicate<K>> resolver) {
-        KindTags.register(kind, resolver);
+        ResourceTags.register(kind, resolver);
     }
 
     /** Whether the port may move {@code key}: listed or in a listed tag for an allow list, neither for a deny list. */
@@ -89,7 +89,7 @@ public final class PortFilter<K> {
     }
 
     /** The filter's kind. */
-    public ResourceKind<K> kind() {
+    public ResourceType<K> kind() {
         return kind;
     }
 
@@ -125,9 +125,9 @@ public final class PortFilter<K> {
 
     /**
      * Saves {@code {"mode": "allow" | "deny", "keys": [...], "tags": [...]}}, keys in the kind's own
-     * {@link ResourceKind#codec()}; give registry-aware ops for kinds whose keys carry components.
+     * {@link ResourceType#codec()}; give registry-aware ops for kinds whose keys carry components.
      */
-    public static <K> Codec<PortFilter<K>> codec(ResourceKind<K> kind) {
+    public static <K> Codec<PortFilter<K>> codec(ResourceType<K> kind) {
         return RecordCodecBuilder.create(filter -> filter
                 .group(Mode.CODEC.fieldOf("mode").forGetter(PortFilter::mode),
                         keysCodec(kind.codec()).optionalFieldOf("keys", Pair.of(List.of(), List.of())).forGetter(

@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.api.crafting;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -65,7 +65,7 @@ import org.jetbrains.annotations.ApiStatus;
  *            for none
  */
 @ApiStatus.Experimental
-public record Recipe(UUID id, Mode mode, List<PatternInput> inputs, List<KindKey<?>> picked,
+public record Recipe(UUID id, Mode mode, List<PatternInput> inputs, List<StoredKey<?>> picked,
         List<PatternOutput> outputs, Optional<ResourceLocation> recipeType, Optional<ResourceLocation> recipe,
         WorkerType worker, int priority, boolean enabled, Source source, Substitutes substitutes,
         Map<Integer, SlotOverride> overrides) {
@@ -92,7 +92,7 @@ public record Recipe(UUID id, Mode mode, List<PatternInput> inputs, List<KindKey
     }
 
     /**
-     * Recipe-wide substitutes, per resource kind: whether a slot of that kind without an override may use what the
+     * Recipe-wide substitutes, per resource type: whether a slot of that kind without an override may use what the
      * source recipe's ingredient allows (true: its tag's keys for a tag input of a recipe with a
      * {@linkplain Recipe#recipe() source recipe}) or only its {@linkplain Recipe#picked() picked} key (false). Exact
      * inputs, recipes without a source recipe and kinds other than items and fluids always take their picked key.
@@ -123,11 +123,11 @@ public record Recipe(UUID id, Mode mode, List<PatternInput> inputs, List<KindKey
          * @param key
          *            the one key; never energy or an unknown resource
          */
-        record PinExact(KindKey<?> key) implements SlotOverride {
+        record PinExact(StoredKey<?> key) implements SlotOverride {
             /** Throws {@link IllegalArgumentException} for energy or an unknown resource. */
             public PinExact {
-                if (key.kind() == ResourceKinds.ENERGY || key.isUnknown()) {
-                    throw new IllegalArgumentException("a recipe cannot pin a key of kind " + key.kindId());
+                if (key.type() == ResourceTypes.ENERGY || key.isUnknown()) {
+                    throw new IllegalArgumentException("a recipe cannot pin a key of kind " + key.typeId());
                 }
             }
         }
@@ -198,14 +198,14 @@ public record Recipe(UUID id, Mode mode, List<PatternInput> inputs, List<KindKey
         }
     }
 
-    private static void checkPicked(PatternIngredient ingredient, KindKey<?> key, int slot) {
-        if (key.kind() == ResourceKinds.ENERGY || key.isUnknown()) {
-            throw new IllegalArgumentException("slot " + slot + " cannot hold a key of kind " + key.kindId());
+    private static void checkPicked(PatternIngredient ingredient, StoredKey<?> key, int slot) {
+        if (key.type() == ResourceTypes.ENERGY || key.isUnknown()) {
+            throw new IllegalArgumentException("slot " + slot + " cannot hold a key of kind " + key.typeId());
         }
         boolean fits = switch (ingredient) {
             case PatternIngredient.Exact exact -> exact.key().equals(key);
-            case PatternIngredient.ItemTag tag -> key.kind() == ResourceKinds.ITEM;
-            case PatternIngredient.FluidTag tag -> key.kind() == ResourceKinds.FLUID;
+            case PatternIngredient.ItemTag tag -> key.type() == ResourceTypes.ITEM;
+            case PatternIngredient.FluidTag tag -> key.type() == ResourceTypes.FLUID;
         };
         if (!fits) {
             throw new IllegalArgumentException("slot " + slot + "'s picked key does not fit its input");
@@ -213,12 +213,12 @@ public record Recipe(UUID id, Mode mode, List<PatternInput> inputs, List<KindKey
     }
 
     /** A pin's kind must be the slot's, an open tag's registry the slot's kind (items or fluids). */
-    private static void checkOverride(SlotOverride override, KindKey<?> slotKey, int slot) {
+    private static void checkOverride(SlotOverride override, StoredKey<?> slotKey, int slot) {
         boolean fits = switch (override) {
-            case SlotOverride.PinExact pin -> pin.key().kind() == slotKey.kind();
+            case SlotOverride.PinExact pin -> pin.key().type() == slotKey.type();
             case SlotOverride.OpenTag open -> open.tag().isFor(Registries.ITEM)
-                    ? slotKey.kind() == ResourceKinds.ITEM
-                    : slotKey.kind() == ResourceKinds.FLUID;
+                    ? slotKey.type() == ResourceTypes.ITEM
+                    : slotKey.type() == ResourceTypes.FLUID;
         };
         if (!fits) {
             throw new IllegalArgumentException("slot " + slot + "'s override is of another kind than its input");

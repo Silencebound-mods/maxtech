@@ -2,10 +2,10 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindBridges;
-import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindHandler;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.neoforge.api.transfer.ResourceBridges;
+import dev.silencebound.maxtech.lib.neoforge.api.transfer.TypeHandler;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalContent;
@@ -15,7 +15,7 @@ import dev.silencebound.maxtech.storage.dev.ShowcaseMods;
 import dev.silencebound.maxtech.storage.dev.ShowcaseStation;
 import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
 import dev.silencebound.maxtech.storage.logic.controller.LogicContent;
-import dev.silencebound.maxtech.storage.network.KindPicks;
+import dev.silencebound.maxtech.storage.network.ResourcePicks;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -123,7 +123,7 @@ public final class MekanismShowcaseGameTests {
                 Container chest = (Container) Objects
                         .requireNonNull(helper.getLevel().getBlockEntity(pad.offset(12, 0, 6)));
                 helper.assertTrue(
-                        KindPicks.contained(chest.getItem(0), false)
+                        ResourcePicks.contained(chest.getItem(0), false)
                                 .equals(java.util.Optional.of(chemical(helper, "brine"))),
                         "the chest's first tank holds brine");
             }
@@ -231,7 +231,7 @@ public final class MekanismShowcaseGameTests {
         }
     }
 
-    private static long amount(NetworkState network, KindKey<?> key) {
+    private static long amount(NetworkState network, StoredKey<?> key) {
         return network.contents().amount(key);
     }
 
@@ -251,15 +251,15 @@ public final class MekanismShowcaseGameTests {
         return BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("mekanism", path));
     }
 
-    private static KindKey<?> chemical(GameTestHelper helper, String path) {
-        return PortKindGameTests.chemical(helper, "mekanism:" + path);
+    private static StoredKey<?> chemical(GameTestHelper helper, String path) {
+        return PortResourceGameTests.chemical(helper, "mekanism:" + path);
     }
 
     /** How much of {@code key} the block at {@code pos} holds, read through its top face. */
     @SuppressWarnings("unchecked") // the key is of the kind the handler is looked up for
-    private static <K> long inTank(GameTestHelper helper, BlockPos pos, KindKey<?> key) {
-        ResourceKind<K> kind = (ResourceKind<K>) key.kind();
-        KindHandler<K> handler = KindBridges.get(kind).orElseThrow()
+    private static <K> long inTank(GameTestHelper helper, BlockPos pos, StoredKey<?> key) {
+        ResourceType<K> kind = (ResourceType<K>) key.type();
+        TypeHandler<K> handler = ResourceBridges.get(kind).orElseThrow()
                 .cache(helper.getLevel(), pos, Direction.UP, () -> true, () -> {
                 }).handler().orElseThrow(() -> new GameTestAssertException("no handler at " + pos.toShortString()));
         long total = 0;

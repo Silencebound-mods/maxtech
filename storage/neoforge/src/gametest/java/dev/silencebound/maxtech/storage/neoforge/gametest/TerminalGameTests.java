@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.config.ServerConfig;
@@ -79,9 +79,9 @@ public final class TerminalGameTests {
     private static final String[] NAMES = {"terminal_sync_dump_and_deltas", "terminal_withdraw_and_deposit",
             "terminal_access_refused", "terminal_dump_batched_by_bytes", "terminal_recipe", "terminal_with_drive",
             "terminal_links_except_front"};
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
-    private static final KindKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
-    private static final KindKey<ItemKey> EMERALD = StorageKeys.of(ItemKey.of(Items.EMERALD));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
+    private static final StoredKey<ItemKey> EMERALD = StorageKeys.of(ItemKey.of(Items.EMERALD));
     private static final FluidKey WATER = FluidKey.of(Fluids.WATER);
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
             GameTestRegistries.TEST_FUNCTION);
@@ -159,15 +159,15 @@ public final class TerminalGameTests {
     }
 
     /** Applies every recorded batch to a client list through the payload codec, as a client would get them. */
-    static ClientSyncedList<KindKey<?>> replay(GameTestHelper helper, List<SyncedListUpdate<KindKey<?>>> sent) {
-        ClientSyncedList<KindKey<?>> client = new ClientSyncedList<>();
-        for (SyncedListUpdate<KindKey<?>> update : sent) {
+    static ClientSyncedList<StoredKey<?>> replay(GameTestHelper helper, List<SyncedListUpdate<StoredKey<?>>> sent) {
+        ClientSyncedList<StoredKey<?>> client = new ClientSyncedList<>();
+        for (SyncedListUpdate<StoredKey<?>> update : sent) {
             client.apply(decode(helper, update));
         }
         return client;
     }
 
-    private static SyncedListUpdate<KindKey<?>> decode(GameTestHelper helper, SyncedListUpdate<KindKey<?>> update) {
+    private static SyncedListUpdate<StoredKey<?>> decode(GameTestHelper helper, SyncedListUpdate<StoredKey<?>> update) {
         RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(),
                 helper.getLevel().registryAccess());
         TerminalContent.LIST.codec().encode(buf, update);
@@ -183,7 +183,7 @@ public final class TerminalGameTests {
     private static void syncDumpAndDeltas(GameTestHelper helper) {
         TerminalBlockEntity terminal = network(helper);
         ServerPlayer player = player(helper, "terminal_viewer");
-        List<SyncedListUpdate<KindKey<?>>> sent = new ArrayList<>();
+        List<SyncedListUpdate<StoredKey<?>>> sent = new ArrayList<>();
         int[] ticks = new int[1];
         int[] batchesBefore = new int[1];
         NetworkState[] before = new NetworkState[1];
@@ -209,13 +209,13 @@ public final class TerminalGameTests {
                 menu.broadcastChanges();
             });
         }).thenIdle(25).thenExecute(() -> {
-            SyncedListUpdate<KindKey<?>> delta = decode(helper, sent.get(1));
+            SyncedListUpdate<StoredKey<?>> delta = decode(helper, sent.get(1));
             helper.assertValueEqual(delta.countCount(), 2, "counts in the first delta, one per key");
             helper.assertValueEqual(delta.definitionCount(), 1, "only stone is new to the client");
             // Rates that divide 20 evenly (the presets use 4) send exactly that often in 20 ticks of changes.
             int perSecond = ServerConfig.LIST_UPDATES_PER_SECOND.getAsInt();
             helper.assertValueEqual(sent.size() - 1, perSecond, "deltas sent in 20 ticks of changes");
-            ClientSyncedList<KindKey<?>> client = replay(helper, sent);
+            ClientSyncedList<StoredKey<?>> client = replay(helper, sent);
             NetworkState network = net(terminal);
             helper.assertValueEqual(client.count(network.contents().keyId(COBBLE)), 65L, "the last cobblestone count");
             helper.assertValueEqual(client.count(network.contents().keyId(STONE)), 7L, "stone");
@@ -235,7 +235,7 @@ public final class TerminalGameTests {
                         dumped |= sent.get(i).reset();
                     }
                     helper.assertValueEqual(dumped, net(terminal) != before[0], "a dump exactly on a move");
-                    ClientSyncedList<KindKey<?>> client = replay(helper, sent);
+                    ClientSyncedList<StoredKey<?>> client = replay(helper, sent);
                     NetworkState network = net(terminal);
                     helper.assertValueEqual(client.size(), 1, "keys on the client after the split");
                     int diamond = network.contents().keyId(StorageKeys.of(ItemKey.of(Items.DIAMOND)));
@@ -261,7 +261,7 @@ public final class TerminalGameTests {
                         dumped |= sent.get(i).reset();
                     }
                     helper.assertTrue(dumped, "the move sent a new dump");
-                    ClientSyncedList<KindKey<?>> client = replay(helper, sent);
+                    ClientSyncedList<StoredKey<?>> client = replay(helper, sent);
                     NetworkState network = net(terminal);
                     helper.assertValueEqual(client.size(), 2, "keys on the client after the merge");
                     helper.assertValueEqual(client.count(network.contents().keyId(EMERALD)), 2L, "the emeralds");
@@ -414,7 +414,7 @@ public final class TerminalGameTests {
     private static void dumpBatchedByBytes(GameTestHelper helper) {
         TerminalBlockEntity terminal = network(helper);
         ServerPlayer player = player(helper, "terminal_heavy");
-        List<SyncedListUpdate<KindKey<?>>> sent = new ArrayList<>();
+        List<SyncedListUpdate<StoredKey<?>>> sent = new ArrayList<>();
         int keys = 300;
         helper.startSequence().thenWaitUntil(() -> net(terminal)).thenExecute(() -> {
             String filler = "x".repeat(400);
@@ -431,16 +431,16 @@ public final class TerminalGameTests {
             click(menu, player, TerminalAction.Kind.REFRESH, -1);
             menu.broadcastChanges();
             helper.assertTrue(sent.size() > 1, "the dump was split, " + sent.size() + " batch(es)");
-            for (SyncedListUpdate<KindKey<?>> update : sent) {
+            for (SyncedListUpdate<StoredKey<?>> update : sent) {
                 RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(),
                         helper.getLevel().registryAccess());
                 TerminalContent.LIST.codec().encode(buf, update);
                 helper.assertTrue(buf.writerIndex() <= SyncedListUpdate.MAX_BYTES,
                         "a batch of " + update.countCount() + " keys is " + buf.writerIndex() + " bytes");
             }
-            ClientSyncedList<KindKey<?>> client = replay(helper, sent);
+            ClientSyncedList<StoredKey<?>> client = replay(helper, sent);
             helper.assertValueEqual(client.size(), keys, "keys on the client");
-            KindKey<?> any = client.entry(client.ids().iterator().nextInt());
+            StoredKey<?> any = client.entry(client.ids().iterator().nextInt());
             helper.assertTrue(any != null && any.key() instanceof ItemKey item
                     && item.toStack(1).get(DataComponents.LORE) != null, "lore arrived");
         }).thenSucceed();
@@ -458,7 +458,7 @@ public final class TerminalGameTests {
         TerminalBlockEntity terminal = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
                 TerminalBlockEntity.class);
         ServerPlayer player = player(helper, "terminal_drive_user");
-        List<SyncedListUpdate<KindKey<?>>> sent = new ArrayList<>();
+        List<SyncedListUpdate<StoredKey<?>>> sent = new ArrayList<>();
         TerminalMenu[] menu = new TerminalMenu[1];
         helper.startSequence().thenWaitUntil(() -> {
             CellGameTests.mounted(helper, drive, 0);
@@ -474,7 +474,7 @@ public final class TerminalGameTests {
             helper.assertValueEqual(CellGameTests.mounted(helper, drive, 0).amount(COBBLE), 64L, "in the cell");
         }).thenIdle(6).thenExecute(() -> {
             menu[0].broadcastChanges();
-            ClientSyncedList<KindKey<?>> client = replay(helper, sent);
+            ClientSyncedList<StoredKey<?>> client = replay(helper, sent);
             int id = net(terminal).contents().keyId(COBBLE);
             helper.assertValueEqual(client.count(id), 64L, "the GUI saw the cell's cobblestone");
             helper.assertTrue(click(menu[0], player, TerminalAction.Kind.TAKE_STACK, id), "take it back");

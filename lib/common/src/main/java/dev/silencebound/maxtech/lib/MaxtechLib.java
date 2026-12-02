@@ -12,7 +12,7 @@ import dev.silencebound.maxtech.lib.api.net.Payloads;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.research.ResearchTrees;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.security.OwnerSecurity;
 import dev.silencebound.maxtech.lib.api.transfer.TransferPortFactory;
 import dev.silencebound.maxtech.lib.client.conduit.LibConduitParts;
@@ -38,7 +38,7 @@ import dev.silencebound.maxtech.lib.platform.PlatformPayloads;
 import dev.silencebound.maxtech.lib.profile.LibProfiler;
 import dev.silencebound.maxtech.lib.registry.ModContent;
 import dev.silencebound.maxtech.lib.research.ResearchPayloads;
-import dev.silencebound.maxtech.lib.resource.LibKindTags;
+import dev.silencebound.maxtech.lib.resource.LibResourceTags;
 import dev.silencebound.maxtech.lib.save.LegacySavedData;
 import dev.silencebound.maxtech.lib.save.SavedDataFiles;
 import dev.silencebound.maxtech.lib.schedule.LevelTasks;
@@ -79,7 +79,7 @@ public final class MaxtechLib {
         Conduits.setFactory(new LibConduits());
         ConduitParts.setFactory(new LibConduitParts());
         InventoryFactory.install(new LibInventoryFactory());
-        LibKindTags.register();
+        LibResourceTags.register();
         TransferPortFactory.install(new LibTransferPorts());
         MachineProcessFactory.install(LibMachineProcess.FACTORY);
         Multiblocks.setBackend(new LibMultiblocks());
@@ -105,7 +105,7 @@ public final class MaxtechLib {
         GuideConfigValues.register(MOD_ID, ServerConfig.guideSource());
         // Other mods register conduit types too, so check them all once registration is over.
         Platform.get().lifecycle().onCommonSetup(MOD_ID, ConduitFaceModes::validateRegistered);
-        // Mods register resource kinds during construction, which is over for every mod by common setup.
-        Platform.get().lifecycle().onCommonSetup(MOD_ID, ResourceKinds::freeze);
+        // Mods register resource types during construction, which is over for every mod by common setup.
+        Platform.get().lifecycle().onCommonSetup(MOD_ID, ResourceTypes::freeze);
     }
 }

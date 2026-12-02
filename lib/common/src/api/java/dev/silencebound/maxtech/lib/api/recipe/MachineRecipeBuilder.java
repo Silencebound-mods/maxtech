@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.lib.api.recipe;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,9 +30,9 @@ import org.jspecify.annotations.Nullable;
 public final class MachineRecipeBuilder {
     private final MachineRecipeType type;
     private final List<ItemInput> inputs = new ArrayList<>();
-    private final List<KindInput> tankInputs = new ArrayList<>();
+    private final List<ResourceInput> tankInputs = new ArrayList<>();
     private final List<ItemOutput> outputs = new ArrayList<>();
-    private final List<KindOutput> tankOutputs = new ArrayList<>();
+    private final List<ResourceOutput> tankOutputs = new ArrayList<>();
     private @Nullable String mode;
     private int energyPerTick;
     private int duration;
@@ -89,11 +89,11 @@ public final class MachineRecipeBuilder {
 
     /** {@code amount} mB of any fluid in {@code tag}, drained by each run. */
     public MachineRecipeBuilder tankInput(TagKey<Fluid> tag, long amount) {
-        return tankInput(KindInput.tag(ResourceKinds.FLUID, tag.location(), amount));
+        return tankInput(ResourceInput.tag(ResourceTypes.FLUID, tag.location(), amount));
     }
 
     /** A tank input of any kind, by tag or exact resource. */
-    public MachineRecipeBuilder tankInput(KindInput input) {
+    public MachineRecipeBuilder tankInput(ResourceInput input) {
         tankInputs.add(input);
         return this;
     }
@@ -114,12 +114,12 @@ public final class MachineRecipeBuilder {
 
     /** {@code amount} mB of {@code fluid}, without components. */
     public MachineRecipeBuilder tankOutput(Fluid fluid, long amount) {
-        return tankOutput(new KindKey<>(ResourceKinds.FLUID, FluidKey.of(fluid)), amount);
+        return tankOutput(new StoredKey<>(ResourceTypes.FLUID, FluidKey.of(fluid)), amount);
     }
 
     /** {@code amount} of exactly {@code resource}, of any kind. */
-    public MachineRecipeBuilder tankOutput(KindKey<?> resource, long amount) {
-        tankOutputs.add(new KindOutput(resource, amount));
+    public MachineRecipeBuilder tankOutput(StoredKey<?> resource, long amount) {
+        tankOutputs.add(new ResourceOutput(resource, amount));
         return this;
     }
 

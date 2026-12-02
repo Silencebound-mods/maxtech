@@ -16,9 +16,9 @@ import org.jetbrains.annotations.ApiStatus;
  * @param itemOutputs
  *            output slots, so at most this many item outputs
  * @param tankInputs
- *            input tanks, so at most this many {@link KindInput}s
+ *            input tanks, so at most this many {@link ResourceInput}s
  * @param tankOutputs
- *            output tanks, so at most this many {@link KindOutput}s
+ *            output tanks, so at most this many {@link ResourceOutput}s
  * @param modes
  *            the machine's mode ids; empty for a machine without modes, whose recipes have none, while a machine with
  *            modes needs one of these on every recipe

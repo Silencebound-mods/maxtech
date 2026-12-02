@@ -2,8 +2,8 @@ package dev.silencebound.maxtech.storage.crafting.terminal;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
@@ -14,7 +14,7 @@ import dev.silencebound.maxtech.storage.crafting.pattern.PatternContent;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternTable;
 import dev.silencebound.maxtech.storage.crafting.pattern.TableRecipes;
-import dev.silencebound.maxtech.storage.network.KindPicks;
+import dev.silencebound.maxtech.storage.network.ResourcePicks;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.shim.SmithingParts;
 import java.util.ArrayList;
@@ -116,15 +116,15 @@ public final class PatternEncoder {
      * carried filled bucket or other container (a chemical tank) sets a bucket of what it holds instead.
      */
     public void set(int slot, ItemStack carried, boolean fluid) {
-        KindKey<?> key = carried.isEmpty() ? null : keyOf(carried, fluid);
-        put(slot, key, key == null || key.kind() == ResourceKinds.ITEM ? carried.getCount() : bucket(key));
+        StoredKey<?> key = carried.isEmpty() ? null : keyOf(carried, fluid);
+        put(slot, key, key == null || key.type() == ResourceTypes.ITEM ? carried.getCount() : bucket(key));
     }
 
     /**
      * Sets slot {@code slot} to one of {@code key} (a bucket of a fluid), as a click with one carried item would: the
      * ghost entry a terminal's item grid or a recipe viewer's drag sets. No item is involved.
      */
-    public void setKey(int slot, KindKey<?> key) {
+    public void setKey(int slot, StoredKey<?> key) {
         put(slot, key, bucket(key));
     }
 
@@ -132,11 +132,11 @@ public final class PatternEncoder {
      * Units in one bucket of {@code key}'s kind (1000 mB for fluids and chemicals), the amount a click sets and an
      * adjustment steps by; 1 for items and kinds without buckets.
      */
-    private static long bucket(KindKey<?> key) {
-        return key.kind() == ResourceKinds.ITEM ? 1 : key.kind().unit().perBucket();
+    private static long bucket(StoredKey<?> key) {
+        return key.type() == ResourceTypes.ITEM ? 1 : key.type().unit().perBucket();
     }
 
-    private void put(int slot, @Nullable KindKey<?> key, long amount) {
+    private void put(int slot, @Nullable StoredKey<?> key, long amount) {
         if (slot < PatternDraft.INPUTS) {
             setDraft(draft.withInput(slot, key == null ? null : PatternDraft.Input.of(key, amount)));
         } else {
@@ -168,7 +168,7 @@ public final class PatternEncoder {
         }
     }
 
-    private static long step(KindKey<?> key, long amount, boolean up) {
+    private static long step(StoredKey<?> key, long amount, boolean up) {
         long bucket = bucket(key);
         long step = bucket > 1 && (up || amount > bucket) ? bucket : 1;
         return up ? step : -step;
@@ -283,7 +283,7 @@ public final class PatternEncoder {
             inputs.add(Optional.empty());
         }
         for (PatternInput input : pattern.inputs()) {
-            KindKey<?> shown = shownKey(input.ingredient());
+            StoredKey<?> shown = shownKey(input.ingredient());
             if (shown != null && inputs.size() < PatternDraft.INPUTS) {
                 Optional<PatternIngredient> tag = input.ingredient() instanceof PatternIngredient.Exact
                         ? Optional.empty()
@@ -630,15 +630,15 @@ public final class PatternEncoder {
      * The key a click with {@code stack} sets: the item itself, or with {@code contents} what it holds (a filled
      * bucket's fluid, a chemical tank's chemical), null when it holds nothing.
      */
-    private static @Nullable KindKey<?> keyOf(ItemStack stack, boolean contents) {
+    private static @Nullable StoredKey<?> keyOf(ItemStack stack, boolean contents) {
         if (contents) {
-            return KindPicks.contained(stack, true).orElse(null);
+            return ResourcePicks.contained(stack, true).orElse(null);
         }
         return StorageKeys.of(ItemKey.of(stack.copyWithCount(1)));
     }
 
     /** A key to show for {@code ingredient}: the exact key, or the first item or fluid of the tag. */
-    private static @Nullable KindKey<?> shownKey(PatternIngredient ingredient) {
+    private static @Nullable StoredKey<?> shownKey(PatternIngredient ingredient) {
         return switch (ingredient) {
             case PatternIngredient.Exact exact -> StorageKeys.storable(exact.key()) ? exact.key() : null;
             case PatternIngredient.ItemTag tag -> {

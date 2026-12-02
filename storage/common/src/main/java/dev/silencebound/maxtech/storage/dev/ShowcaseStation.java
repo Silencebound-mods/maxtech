@@ -149,7 +149,7 @@ public enum ShowcaseStation {
             case MEKANISM_CELLS -> List.of("Chemical cells of", "four tiers; fill a", "tank in the terminal");
             case MEKANISM_SEPARATOR -> List.of("Export port: water", "in; import ports", "pull the two gases");
             case MEKANISM_BUS -> List.of("Port in storage", "mode mounts the", "chemical tank");
-            case MEKANISM_TERMINAL -> List.of("Kinds tab: tick", "Chemicals; tanks", "fill and empty");
+            case MEKANISM_TERMINAL -> List.of("Types tab: tick", "Chemicals; tanks", "fill and empty");
             case MEKANISM_CRAFTING -> List.of("Provider feeds the", "infuser: hydrogen", "and chlorine");
             case MEKANISM_DISPLAY -> List.of("Wall graphs", "hydrogen; lamp lit", "over 10,000 mB");
             case MEKANISM_RADIOACTIVE -> List.of("Cells refuse", "radioactive", "chemicals");
@@ -168,7 +168,7 @@ public enum ShowcaseStation {
                     + " which keeps its own items, with a drive and a terminal.";
             case PRIORITY -> "An import port fed by a hopper and a chest, a drive at priority 2147483647, a bulk drive"
                     + " at 0 and a drive at -100: new items go to the highest priority with room, and at equal priority"
-                    + " a kind already stored goes where it is first.";
+                    + " a type already stored goes where it is first.";
             case PORTS -> "A block port and a port part importing from chests, and an interface stocking cobblestone,"
                     + " with a drive.";
             case P2P -> "An item P2P pair: a hopper under a chest feeds the input, the output fills the chest in front"
@@ -232,7 +232,7 @@ public enum ShowcaseStation {
             case MEKANISM_BUS -> "Needs Mekanism. A port in storage mode on a chemical tank of ethene: the network"
                     + " lists the tank's ethene and takes from it directly.";
             case MEKANISM_TERMINAL -> "Needs Mekanism. A terminal and a pattern terminal on a network of chemicals:"
-                    + " the kinds tab filters them, a click with an empty tank fills it, a full brine tank empties"
+                    + " the types tab filters them, a click with an empty tank fills it, a full brine tank empties"
                     + " into the network.";
             case MEKANISM_CRAFTING -> "Needs Mekanism. A pattern provider feeding a chemical infuser hydrogen and"
                     + " chlorine for hydrogen chloride, with a CPU; a job for 500 mB starts once the network is"

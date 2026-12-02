@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.generator;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
@@ -291,7 +291,7 @@ public final class GeneratorMenu extends AbstractContainerMenu implements LabelM
 
     private static void set(GeneratorProviderBlockEntity current, int slot, ItemStack carried) {
         GeneratorSettings settings = current.logic().settings();
-        Optional<KindKey<?>> shown = settings.output();
+        Optional<StoredKey<?>> shown = settings.output();
         boolean fluidShown = shown.isPresent() && StorageKeys.fluid(shown.get());
         if (carried.isEmpty()) {
             if (shown.isPresent() && fluidShown == (slot == FLUID_SLOT)) {
@@ -299,7 +299,7 @@ public final class GeneratorMenu extends AbstractContainerMenu implements LabelM
             }
             return;
         }
-        Optional<KindKey<?>> next = slot == FLUID_SLOT
+        Optional<StoredKey<?>> next = slot == FLUID_SLOT
                 ? fluidOf(carried)
                 : Optional.of(StorageKeys.of(ItemKey.of(carried)));
         if (next.isPresent()) {
@@ -307,7 +307,7 @@ public final class GeneratorMenu extends AbstractContainerMenu implements LabelM
         }
     }
 
-    private static Optional<KindKey<?>> fluidOf(ItemStack stack) {
+    private static Optional<StoredKey<?>> fluidOf(ItemStack stack) {
         if (stack.getItem() instanceof BucketItem bucket && !bucket.content.isSame(Fluids.EMPTY)) {
             return Optional.of(StorageKeys.of(FluidKey.of(bucket.content)));
         }

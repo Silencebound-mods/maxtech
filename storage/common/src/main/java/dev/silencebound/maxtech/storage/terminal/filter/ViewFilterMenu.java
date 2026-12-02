@@ -2,12 +2,12 @@ package dev.silencebound.maxtech.storage.terminal.filter;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
-import dev.silencebound.maxtech.storage.cell.KindGhostItem;
+import dev.silencebound.maxtech.storage.cell.ResourceGhostItem;
 import dev.silencebound.maxtech.storage.workbench.CellWorkbenchMenu;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -121,7 +121,7 @@ public final class ViewFilterMenu extends AbstractContainerMenu {
      * Sets entry {@code index} to {@code key}, as a recipe viewer's drop does; false when there is no such entry or the
      * key cannot be stored (energy, or a kind the server lacks, which arrives as an unknown resource).
      */
-    public boolean setEntry(int index, KindKey<?> key) {
+    public boolean setEntry(int index, StoredKey<?> key) {
         if (index < 0 || index >= CellFilter.SIZE || !StorageKeys.storable(key)) {
             return false;
         }
@@ -187,7 +187,7 @@ public final class ViewFilterMenu extends AbstractContainerMenu {
                 Item bucket = fluid.fluid().getBucket();
                 yield new ItemStack(new ItemStack(bucket).isEmpty() ? Items.BUCKET : bucket);
             }
-            default -> KindGhostItem.of(filter.entries().get(index).key());
+            default -> ResourceGhostItem.of(filter.entries().get(index).key());
         };
     }
 
@@ -204,14 +204,14 @@ public final class ViewFilterMenu extends AbstractContainerMenu {
 
     /**
      * Client to server: set entry {@code index} of the open view filter GUI {@code containerId} to {@code key} (a
-     * recipe viewer's ingredient), sent in {@link KindKey#SERVERBOUND_STREAM_CODEC}. Only the filter changes; no item
+     * recipe viewer's ingredient), sent in {@link StoredKey#SERVERBOUND_STREAM_CODEC}. Only the filter changes; no item
      * moves.
      */
-    public record Ghost(int containerId, int index, KindKey<?> key) implements CustomPacketPayload {
+    public record Ghost(int containerId, int index, StoredKey<?> key) implements CustomPacketPayload {
         public static final Type<Ghost> TYPE = new Type<>(MaxtechStorage.id("view_filter_ghost"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Ghost> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, Ghost::containerId, ByteBufCodecs.VAR_INT, Ghost::index,
-                KindKey.SERVERBOUND_STREAM_CODEC, Ghost::key, Ghost::new);
+                StoredKey.SERVERBOUND_STREAM_CODEC, Ghost::key, Ghost::new);
 
         @Override
         public Type<Ghost> type() {

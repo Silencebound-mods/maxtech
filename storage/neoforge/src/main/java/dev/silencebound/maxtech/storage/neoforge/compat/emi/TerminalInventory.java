@@ -5,7 +5,7 @@ import dev.emi.emi.api.recipe.EmiPlayerInventory;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.sync.ClientSyncedList;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import it.unimi.dsi.fastutil.ints.IntIterator;
@@ -23,14 +23,14 @@ import org.jspecify.annotations.Nullable;
  * per handler.
  */
 final class TerminalInventory {
-    private @Nullable ClientSyncedList<KindKey<?>> list;
+    private @Nullable ClientSyncedList<StoredKey<?>> list;
     private int version = -1;
     private int inventoryChanges = -1;
     private @Nullable EmiPlayerInventory cached;
 
     @SuppressWarnings("ReferenceEquality") // one client list object per open menu
     EmiPlayerInventory of(TerminalMenu menu, Player player) {
-        ClientSyncedList<KindKey<?>> current = menu.clientList();
+        ClientSyncedList<StoredKey<?>> current = menu.clientList();
         Inventory inventory = player.getInventory();
         EmiPlayerInventory built = cached;
         if (built == null || current != list || current.version() != version
@@ -44,7 +44,7 @@ final class TerminalInventory {
         return built;
     }
 
-    private static List<EmiStack> stacks(ClientSyncedList<KindKey<?>> list, Inventory inventory) {
+    private static List<EmiStack> stacks(ClientSyncedList<StoredKey<?>> list, Inventory inventory) {
         List<EmiStack> stacks = new ArrayList<>();
         for (IntIterator it = list.ids().iterator(); it.hasNext();) {
             int id = it.nextInt();

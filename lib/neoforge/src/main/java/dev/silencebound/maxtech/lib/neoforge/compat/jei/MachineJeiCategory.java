@@ -3,11 +3,11 @@ package dev.silencebound.maxtech.lib.neoforge.compat.jei;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.recipe.ItemInput;
 import dev.silencebound.maxtech.lib.api.recipe.ItemOutput;
-import dev.silencebound.maxtech.lib.api.recipe.KindInput;
-import dev.silencebound.maxtech.lib.api.recipe.KindOutput;
+import dev.silencebound.maxtech.lib.api.recipe.ResourceInput;
+import dev.silencebound.maxtech.lib.api.recipe.ResourceOutput;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeShape;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.viewer.MachineRecipeView;
 import dev.silencebound.maxtech.lib.viewer.RecipePageLayout;
 import dev.silencebound.maxtech.lib.viewer.RecipeViewText;
@@ -130,9 +130,9 @@ public final class MachineJeiCategory<R extends Recipe<?>> implements IRecipeCat
                     (slotView, tooltip) -> tooltip.add(line.copy().withStyle(ChatFormatting.GRAY))));
             slot++;
         }
-        for (KindInput input : recipe.tankInputs()) {
+        for (ResourceInput input : recipe.tankInputs()) {
             List<Fluid> fluids = ViewerFluids.candidates(input);
-            if (input.kind() != ResourceKinds.FLUID || fluids.isEmpty()) {
+            if (input.kind() != ResourceTypes.FLUID || fluids.isEmpty()) {
                 continue;
             }
             IRecipeSlotBuilder tankSlot = builder.addInputSlot(layout.inputX(slot), layout.inputY(slot))
@@ -150,7 +150,7 @@ public final class MachineJeiCategory<R extends Recipe<?>> implements IRecipeCat
                     (slotView, tooltip) -> tooltip.add(line.copy().withStyle(ChatFormatting.GRAY))));
             slot++;
         }
-        for (KindOutput output : recipe.tankOutputs()) {
+        for (ResourceOutput output : recipe.tankOutputs()) {
             if (output.resource().key() instanceof FluidKey fluid) {
                 IRecipeSlotBuilder tankSlot = builder.addOutputSlot(layout.outputX(slot), layout.outputY(slot))
                         .setStandardSlotBackground().setFluidRenderer(output.amount(), false, 16, 16);

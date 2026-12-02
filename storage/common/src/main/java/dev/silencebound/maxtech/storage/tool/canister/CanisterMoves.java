@@ -1,12 +1,12 @@
 package dev.silencebound.maxtech.storage.tool.canister;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.platform.CachedBlockLookup;
-import dev.silencebound.maxtech.lib.platform.KindLookup;
-import dev.silencebound.maxtech.lib.platform.KindStorage;
+import dev.silencebound.maxtech.lib.platform.ResourceLookup;
+import dev.silencebound.maxtech.lib.platform.ResourceStorage;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.controller.module.DimensionBridge;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
@@ -49,28 +49,28 @@ public final class CanisterMoves {
     }
 
     /** Whether the canister may hold {@code key} at all: every stored kind but items, never energy or unknown. */
-    public static boolean holdable(KindKey<?> key) {
-        return key.kind() != ResourceKinds.ITEM && StorageKeys.storable(key);
+    public static boolean holdable(StoredKey<?> key) {
+        return key.type() != ResourceTypes.ITEM && StorageKeys.storable(key);
     }
 
     /** Units of {@code kind} one slot of {@code canister} holds: its tier's buckets times the kind's bucket. */
-    public static long capacity(ItemStack canister, ResourceKind<?> kind) {
+    public static long capacity(ItemStack canister, ResourceType<?> kind) {
         return canister.getItem() instanceof NetworkCanisterItem item
                 ? item.bucketsPerSlot() * kind.unit().perBucket()
                 : 0;
     }
 
     /** Room for {@code key} in {@code slot} of {@code canister}: 0 when the slot is kept for something else. */
-    public static long room(ItemStack canister, CanisterContents.Slot slot, KindKey<?> key) {
-        KindKey<?> held = slot.key();
+    public static long room(ItemStack canister, CanisterContents.Slot slot, StoredKey<?> key) {
+        StoredKey<?> held = slot.key();
         if (!holdable(key) || (held != null && !held.equals(key))) {
             return 0;
         }
-        return Math.max(0, capacity(canister, key.kind()) - slot.amount());
+        return Math.max(0, capacity(canister, key.type()) - slot.amount());
     }
 
     /** Adds {@code amount} of {@code key} to the active slot, which {@link #room} said takes it. */
-    private static void add(ItemStack canister, CanisterContents contents, KindKey<?> key, long amount) {
+    private static void add(ItemStack canister, CanisterContents contents, StoredKey<?> key, long amount) {
         CanisterContents.Slot slot = contents.activeSlot();
         canister.set(CanisterContent.CONTENTS.get(),
                 contents.with(contents.active(), new CanisterContents.Slot(key, slot.amount() + amount)));
@@ -91,7 +91,7 @@ public final class CanisterMoves {
      */
     public static long fillFromNetwork(ServerPlayer player, ItemStack canister) {
         CanisterContents contents = NetworkCanisterItem.contents(canister);
-        KindKey<?> key = contents.activeSlot().key();
+        StoredKey<?> key = contents.activeSlot().key();
         if (key == null) {
             PocketUplinkItem.tell(player, Component.translatable(CanisterContent.NO_RESOURCE_KEY));
             return 0;
@@ -121,7 +121,7 @@ public final class CanisterMoves {
     public static long emptyIntoNetwork(ServerPlayer player, ItemStack canister) {
         CanisterContents contents = NetworkCanisterItem.contents(canister);
         CanisterContents.Slot slot = contents.activeSlot();
-        KindKey<?> key = slot.key();
+        StoredKey<?> key = slot.key();
         if (key == null || slot.amount() <= 0 || !holdable(key)) {
             return 0;
         }
@@ -148,9 +148,9 @@ public final class CanisterMoves {
     public static boolean hasStorage(ServerLevel level, BlockPos pos, Direction side) {
         Look look = new Look();
         try {
-            for (int i = 0; i < ResourceKinds.count(); i++) {
-                ResourceKind<?> kind = ResourceKinds.byIndex(i);
-                if (kind != ResourceKinds.ITEM && kind != ResourceKinds.ENERGY
+            for (int i = 0; i < ResourceTypes.count(); i++) {
+                ResourceType<?> kind = ResourceTypes.byIndex(i);
+                if (kind != ResourceTypes.ITEM && kind != ResourceTypes.ENERGY
                         && look.storage(level, pos, side, kind) != null) {
                     return true;
                 }
@@ -165,13 +165,13 @@ public final class CanisterMoves {
     public static long emptyIntoBlock(ServerLevel level, BlockPos pos, Direction side, ItemStack canister) {
         CanisterContents contents = NetworkCanisterItem.contents(canister);
         CanisterContents.Slot slot = contents.activeSlot();
-        KindKey<?> key = slot.key();
+        StoredKey<?> key = slot.key();
         if (key == null || slot.amount() <= 0 || !holdable(key)) {
             return 0;
         }
         Look look = new Look();
         try {
-            long put = insert(look.storage(level, pos, side, key.kind()), key, slot.amount());
+            long put = insert(look.storage(level, pos, side, key.type()), key, slot.amount());
             if (put > 0) {
                 remove(canister, contents, put);
             }
@@ -190,13 +190,13 @@ public final class CanisterMoves {
         CanisterContents.Slot slot = contents.activeSlot();
         Look look = new Look();
         try {
-            KindKey<?> held = slot.key();
+            StoredKey<?> held = slot.key();
             if (held != null) {
-                return fillWith(canister, contents, look.storage(level, pos, side, held.kind()), held);
+                return fillWith(canister, contents, look.storage(level, pos, side, held.type()), held);
             }
-            for (int i = 0; i < ResourceKinds.count(); i++) {
-                ResourceKind<?> kind = ResourceKinds.byIndex(i);
-                if (kind == ResourceKinds.ITEM || kind == ResourceKinds.ENERGY) {
+            for (int i = 0; i < ResourceTypes.count(); i++) {
+                ResourceType<?> kind = ResourceTypes.byIndex(i);
+                if (kind == ResourceTypes.ITEM || kind == ResourceTypes.ENERGY) {
                     continue;
                 }
                 long moved = fillAny(canister, contents, look, level, pos, side, kind);
@@ -211,16 +211,16 @@ public final class CanisterMoves {
     }
 
     private static <K> long fillAny(ItemStack canister, CanisterContents contents, Look look, ServerLevel level,
-            BlockPos pos, Direction side, ResourceKind<K> kind) {
+            BlockPos pos, Direction side, ResourceType<K> kind) {
         @Nullable
-        KindStorage<K> storage = look.storage(level, pos, side, kind);
+        ResourceStorage<K> storage = look.storage(level, pos, side, kind);
         if (storage == null) {
             return 0;
         }
         for (int index = 0; index < storage.size(); index++) {
             K resource = storage.resourceAt(index);
             if (resource != null && storage.amountAt(index) > 0) {
-                long moved = fillWith(canister, contents, storage, new KindKey<>(kind, resource));
+                long moved = fillWith(canister, contents, storage, new StoredKey<>(kind, resource));
                 if (moved > 0) {
                     return moved;
                 }
@@ -229,8 +229,8 @@ public final class CanisterMoves {
         return 0;
     }
 
-    private static long fillWith(ItemStack canister, CanisterContents contents, @Nullable KindStorage<?> storage,
-            KindKey<?> key) {
+    private static long fillWith(ItemStack canister, CanisterContents contents, @Nullable ResourceStorage<?> storage,
+            StoredKey<?> key) {
         long room = room(canister, contents.activeSlot(), key);
         if (storage == null || room <= 0) {
             return 0;
@@ -244,7 +244,7 @@ public final class CanisterMoves {
 
     /** One root transaction: the handler takes up to {@code amount} of {@code key}; returns what it took. */
     @SuppressWarnings("unchecked") // the storage was looked up for the key's kind
-    private static <K> long insert(@Nullable KindStorage<K> storage, KindKey<?> key, long amount) {
+    private static <K> long insert(@Nullable ResourceStorage<K> storage, StoredKey<?> key, long amount) {
         if (storage == null) {
             return 0;
         }
@@ -257,7 +257,7 @@ public final class CanisterMoves {
 
     /** One root transaction: the handler gives up to {@code amount} of {@code key}; returns what it gave. */
     @SuppressWarnings("unchecked") // the storage was looked up for the key's kind
-    private static <K> long extract(KindStorage<K> storage, KindKey<?> key, long amount) {
+    private static <K> long extract(ResourceStorage<K> storage, StoredKey<?> key, long amount) {
         try (Transaction root = Transaction.openRoot()) {
             long taken = Math.clamp(storage.extract((K) key.key(), amount, root), 0, amount);
             root.commit();
@@ -272,12 +272,13 @@ public final class CanisterMoves {
     private static final class Look implements BooleanSupplier {
         private boolean alive = true;
 
-        <K> @Nullable KindStorage<K> storage(ServerLevel level, BlockPos pos, Direction side, ResourceKind<K> kind) {
-            Optional<KindLookup<K>> lookup = Platform.get().transfer().kind(kind);
+        <K> @Nullable ResourceStorage<K> storage(ServerLevel level, BlockPos pos, Direction side,
+                ResourceType<K> kind) {
+            Optional<ResourceLookup<K>> lookup = Platform.get().transfer().kind(kind);
             if (lookup.isEmpty()) {
                 return null;
             }
-            CachedBlockLookup<KindStorage<K>> cache = lookup.get().cache(level, pos, side, this, Look::nothing);
+            CachedBlockLookup<ResourceStorage<K>> cache = lookup.get().cache(level, pos, side, this, Look::nothing);
             return cache.find();
         }
 
@@ -313,8 +314,8 @@ public final class CanisterMoves {
             return 0;
         }
         CanisterContents contents = NetworkCanisterItem.contents(canister);
-        KindKey<?> key = StorageKeys.of(FluidKey.of(fluid.getType()));
-        long bucket = ResourceKinds.FLUID.unit().perBucket();
+        StoredKey<?> key = StorageKeys.of(FluidKey.of(fluid.getType()));
+        long bucket = ResourceTypes.FLUID.unit().perBucket();
         if (room(canister, contents.activeSlot(), key) < bucket) {
             return 0;
         }
@@ -359,15 +360,15 @@ public final class CanisterMoves {
         if (!bucketItem.emptyContents(null, level, target, hit, new ItemStack(bucketItem))) {
             return 0;
         }
-        long bucket = ResourceKinds.FLUID.unit().perBucket();
+        long bucket = ResourceTypes.FLUID.unit().perBucket();
         remove(canister, contents, bucket);
         return bucket;
     }
 
     /** The fluid of {@code slot} when it holds at least a bucket of a fluid without components; else null. */
     static @Nullable Fluid placeable(CanisterContents.Slot slot) {
-        KindKey<?> key = slot.key();
-        if (key == null || slot.amount() < ResourceKinds.FLUID.unit().perBucket()
+        StoredKey<?> key = slot.key();
+        if (key == null || slot.amount() < ResourceTypes.FLUID.unit().perBucket()
                 || !(key.key() instanceof FluidKey fluid) || !fluid.components().isEmpty()) {
             return null;
         }

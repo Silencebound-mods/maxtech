@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
@@ -78,12 +78,12 @@ public final class PortMatchGameTests {
     private static final BlockPos DRIVE = new BlockPos(1, 1, 2);
     private static final BlockPos PORT = new BlockPos(3, 1, 1);
     private static final BlockPos INVENTORY = new BlockPos(4, 1, 1);
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
-    private static final KindKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
-    private static final KindKey<ItemKey> OAK = StorageKeys.of(ItemKey.of(Items.OAK_LOG));
-    private static final KindKey<ItemKey> BIRCH = StorageKeys.of(ItemKey.of(Items.BIRCH_LOG));
-    private static final KindKey<ItemKey> SPRUCE = StorageKeys.of(ItemKey.of(Items.SPRUCE_LOG));
-    private static final KindKey<ItemKey> COAL = StorageKeys.of(ItemKey.of(Items.COAL));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
+    private static final StoredKey<ItemKey> OAK = StorageKeys.of(ItemKey.of(Items.OAK_LOG));
+    private static final StoredKey<ItemKey> BIRCH = StorageKeys.of(ItemKey.of(Items.BIRCH_LOG));
+    private static final StoredKey<ItemKey> SPRUCE = StorageKeys.of(ItemKey.of(Items.SPRUCE_LOG));
+    private static final StoredKey<ItemKey> COAL = StorageKeys.of(ItemKey.of(Items.COAL));
     private static final ResourceLocation LOGS = ResourceLocation.withDefaultNamespace("logs");
     private static final long POWER = 100_000;
     /** A test with {@code ports.filter.exportKeysPerOperation} at 2, in its own environment. */
@@ -270,7 +270,7 @@ public final class PortMatchGameTests {
     /** A mod entry for Minecraft exports Minecraft's items and leaves Storage's. */
     private static void modExport(GameTestHelper helper) {
         TestStorage.TestDevice drive = network(helper);
-        KindKey<ItemKey> card = StorageKeys.of(ItemKey.of(PortContent.SPEED_CARD.get()));
+        StoredKey<ItemKey> card = StorageKeys.of(ItemKey.of(PortContent.SPEED_CARD.get()));
         drive.provider.setDirect(card, 4);
         drive.provider.setDirect(DIRT, 9);
         drive.provider.setDirect(COBBLE, 6);

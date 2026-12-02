@@ -19,8 +19,8 @@ import dev.silencebound.maxtech.lib.api.menu.TankValue;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.menu.DefinedMenu;
 import dev.silencebound.maxtech.lib.menu.ToolkitMenu;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
@@ -266,12 +266,12 @@ public final class MenuDefinitionGameTests {
         DefinedMenu<Host> menu = serverMenu(player, host);
         menu.broadcastChanges();
         MenuValueView view = menu.values();
-        KindKey<?> unknown = view.resource(TANK.get()).orElseThrow();
+        StoredKey<?> unknown = view.resource(TANK.get()).orElseThrow();
         helper.assertTrue(unknown.isUnknown(), "unloaded fluid not unknown: " + unknown);
-        helper.assertValueEqual(unknown.kindId(), ResourceKinds.FLUID.id(), "unknown contents' kind");
+        helper.assertValueEqual(unknown.typeId(), ResourceTypes.FLUID.id(), "unknown contents' kind");
         helper.assertValueEqual(view.amount(TANK.get()), 2500L, "unknown contents' amount");
         helper.assertValueEqual(view.resource(GLOW.get()),
-                Optional.of(new KindKey<>(ConduitApiGameTests.TEST_KIND, 40)), "glow tank");
+                Optional.of(new StoredKey<>(ConduitApiGameTests.TEST_KIND, 40)), "glow tank");
         helper.assertValueEqual(view.amount(GLOW.get()), 1500L, "glow amount");
         helper.assertValueEqual(menu.tankButton(GLOW.get()), -1, "glow tank button");
         helper.assertTrue(menu.tankButton(TANK.get()) >= 0, "fluid tank button");

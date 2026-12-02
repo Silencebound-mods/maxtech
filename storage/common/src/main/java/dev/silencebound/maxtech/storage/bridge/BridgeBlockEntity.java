@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
 import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
 import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
@@ -159,7 +159,7 @@ public final class BridgeBlockEntity extends StorageDeviceBlockEntity implements
     }
 
     @Override
-    public long allowance(KindKey<?> key) {
+    public long allowance(StoredKey<?> key) {
         Level current = level;
         if (current == null) {
             return 0;
@@ -169,7 +169,7 @@ public final class BridgeBlockEntity extends StorageDeviceBlockEntity implements
     }
 
     @Override
-    public void spend(KindKey<?> key, long amount) {
+    public void spend(StoredKey<?> key, long amount) {
         allowance(key);
         (StorageKeys.fluid(key) ? fluidRate : itemRate).spend(amount);
     }

@@ -19,9 +19,9 @@ import dev.silencebound.maxtech.lib.api.client.gui.ScrollBar;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.resource.AmountUnit;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.resource.UnknownResource;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen;
@@ -212,7 +212,7 @@ public final class AccentDemoScreen extends ExtractScreen {
         bars.add(new AccentProgress(x + AccentProgress.Shape.ARROW.width() + 6, progressY, AccentProgress.Shape.FLAME,
                 theme, () -> Util.getMillis() / 50 % (FLAME_TICKS + 1), () -> FLAME_TICKS));
         int kindsY = progressY + AccentProgress.Shape.ARROW.height() + 8;
-        Optional<KindKey<?>> unknown = Optional.of(unknown());
+        Optional<StoredKey<?>> unknown = Optional.of(unknown());
         bars.add(new AccentTank(x, kindsY, AccentTank.WIDTH, BAR_HEIGHT, theme, AmountUnit.ITEMS, () -> unknown,
                 () -> 3_000, () -> TANK));
         bars.add(new AccentTank(x + AccentTank.WIDTH + 4, kindsY, AccentTank.WIDTH, BAR_HEIGHT, theme, AmountUnit.ITEMS,
@@ -222,20 +222,20 @@ public final class AccentDemoScreen extends ExtractScreen {
 
     /** Glow 25 of the GameTest kind, looked up when first drawn; empty without the GameTest source set. */
     private static final class Glow {
-        static final Optional<KindKey<?>> KEY = ResourceKinds.byId(GLOW).map(AccentDemoScreen::glow);
+        static final Optional<StoredKey<?>> KEY = ResourceTypes.byId(GLOW).map(AccentDemoScreen::glow);
     }
 
     /** Glow 25 of the GameTest kind, whose keys are integers. */
     @SuppressWarnings("unchecked") // the GameTest source set registers test_glow with Integer keys
-    private static KindKey<?> glow(ResourceKind<?> kind) {
-        return new KindKey<>((ResourceKind<Integer>) kind, 25);
+    private static StoredKey<?> glow(ResourceType<?> kind) {
+        return new StoredKey<>((ResourceType<Integer>) kind, 25);
     }
 
     /** Contents of a kind no mod registers, as a tank of a removed mod would hold them. */
-    private static KindKey<?> unknown() {
+    private static StoredKey<?> unknown() {
         ResourceLocation gone = ResourceLocation.fromNamespaceAndPath("removed_mod", "essence");
         CompoundTag raw = new CompoundTag();
-        raw.putString(KindKey.KIND_FIELD, gone.toString());
+        raw.putString(StoredKey.TYPE_FIELD, gone.toString());
         return UnknownResource.key(gone, raw);
     }
 

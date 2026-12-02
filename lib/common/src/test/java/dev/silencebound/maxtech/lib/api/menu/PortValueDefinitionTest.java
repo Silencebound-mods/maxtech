@@ -6,8 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.lib.api.resource.AmountUnit;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.TestKindTable;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.api.resource.TestResourceTypeTable;
 import dev.silencebound.maxtech.lib.api.transfer.TransferPort;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
@@ -17,13 +17,13 @@ import org.junit.jupiter.api.Test;
 
 /** The checks a definition runs on port values, faces nodes and its side config tab. */
 class PortValueDefinitionTest {
-    private static final TestKindTable KINDS = new TestKindTable();
-    private static final ResourceKind<Integer> A = kind("port_a");
-    private static final ResourceKind<Integer> B = kind("port_b");
-    private static final ResourceKind<Integer> C = kind("port_c");
-    private static final ResourceKind<Integer> D = kind("port_d");
+    private static final TestResourceTypeTable KINDS = new TestResourceTypeTable();
+    private static final ResourceType<Integer> A = kind("port_a");
+    private static final ResourceType<Integer> B = kind("port_b");
+    private static final ResourceType<Integer> C = kind("port_c");
+    private static final ResourceType<Integer> D = kind("port_d");
 
-    private static ResourceKind<Integer> kind(String path) {
+    private static ResourceType<Integer> kind(String path) {
         return KINDS.register(ResourceLocation.fromNamespaceAndPath("test", path), Codec.INT,
                 ByteBufCodecs.VAR_INT.cast(), AmountUnit.ITEMS);
     }

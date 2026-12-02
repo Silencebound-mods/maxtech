@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.terminal;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
@@ -91,9 +91,9 @@ public final class NetworkTerminal implements TerminalSource {
     }
 
     @Override
-    public @Nullable KindKey<?> key(int id) {
+    public @Nullable StoredKey<?> key(int id) {
         NetworkState network = network();
-        return network == null ? null : network.kindKey(id);
+        return network == null ? null : network.storedKey(id);
     }
 
     @Override
@@ -103,13 +103,13 @@ public final class NetworkTerminal implements TerminalSource {
     }
 
     @Override
-    public long insert(KindKey<?> key, long amount, TransactionContext transaction) {
+    public long insert(StoredKey<?> key, long amount, TransactionContext transaction) {
         NetworkState network = network();
         return network == null ? 0 : network.insert(key, amount, transaction);
     }
 
     @Override
-    public long extract(KindKey<?> key, long amount, TransactionContext transaction) {
+    public long extract(StoredKey<?> key, long amount, TransactionContext transaction) {
         NetworkState network = network();
         return network == null ? 0 : network.extract(key, amount, transaction);
     }

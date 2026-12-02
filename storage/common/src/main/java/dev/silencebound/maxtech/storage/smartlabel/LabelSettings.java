@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.smartlabel;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.Optional;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -25,7 +25,7 @@ import net.minecraft.world.item.Item;
  *            the resource of another kind than items (a chemical) whose count {@link LabelMode#ITEM} shows instead;
  *            saved as {@code other} with {@link StorageKeys#CODEC}, absent in labels saved before it
  */
-public record LabelSettings(LabelMode mode, Optional<Item> item, Optional<KindKey<?>> other) {
+public record LabelSettings(LabelMode mode, Optional<Item> item, Optional<StoredKey<?>> other) {
     public static final LabelSettings DEFAULT = new LabelSettings(LabelMode.ITEM, Optional.empty());
     public static final Codec<LabelSettings> CODEC = RecordCodecBuilder.create(instance -> instance
             .group(LabelMode.CODEC.optionalFieldOf("mode", LabelMode.ITEM).forGetter(LabelSettings::mode),
@@ -35,7 +35,7 @@ public record LabelSettings(LabelMode mode, Optional<Item> item, Optional<KindKe
     public static final StreamCodec<RegistryFriendlyByteBuf, LabelSettings> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT.map(LabelMode::byId, LabelMode::id), LabelSettings::mode,
             ByteBufCodecs.optional(ByteBufCodecs.registry(Registries.ITEM)), LabelSettings::item,
-            ByteBufCodecs.optional(KindKey.CLIENTBOUND_STREAM_CODEC), LabelSettings::other, LabelSettings::new);
+            ByteBufCodecs.optional(StoredKey.CLIENTBOUND_STREAM_CODEC), LabelSettings::other, LabelSettings::new);
 
     public LabelSettings(LabelMode mode, Optional<Item> item) {
         this(mode, item, Optional.empty());
@@ -51,7 +51,7 @@ public record LabelSettings(LabelMode mode, Optional<Item> item, Optional<KindKe
     }
 
     /** Shows the count of {@code key}, a resource of another kind than items. */
-    public LabelSettings withOther(KindKey<?> key) {
+    public LabelSettings withOther(StoredKey<?> key) {
         return new LabelSettings(LabelMode.ITEM, Optional.empty(), Optional.of(key));
     }
 

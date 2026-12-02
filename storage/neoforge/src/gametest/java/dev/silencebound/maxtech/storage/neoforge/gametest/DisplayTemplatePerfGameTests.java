@@ -4,7 +4,7 @@ import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
@@ -48,7 +48,7 @@ public final class DisplayTemplatePerfGameTests {
     private static final int ROUNDS = 21;
     /** The median read, including the top list's pass over 20,000 kinds (itself budgeted at 1 ms). */
     private static final long BUDGET_NANOS = 1_000_000;
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     /** 32 placeholders, the default limit. */
     static final String TEMPLATE = """
             {cyan}Stock{/}{right}{bytes percent}%
@@ -97,7 +97,7 @@ public final class DisplayTemplatePerfGameTests {
                     List<TagKey<Item>> tags = new ArrayList<>();
                     TemplateReader reader = new TemplateReader(template, new TemplateReader.Wiring() {
                         @Override
-                        public void listen(KindKey<?> key) {
+                        public void listen(StoredKey<?> key) {
                         }
 
                         @Override

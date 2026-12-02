@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.provider;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
@@ -113,7 +113,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
     /** Pulse mode: a batch went and no rising edge came since. */
     private boolean awaitingPulse;
     /** Result mode: the main output the last batch owes before the next may go, or null while unlocked. */
-    private @Nullable KindKey<?> resultKey;
+    private @Nullable StoredKey<?> resultKey;
     private long resultOwed;
     private int usable = BASE_SLOTS;
     private @Nullable ServerLevel level;
@@ -280,7 +280,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
      * {@code amount} of {@code key} entered the network (a {@link CraftingDeliveries} report): counts against the main
      * output a result lock waits for; every provider that waits for the key counts the whole report, as in AE2.
      */
-    void resultDelivered(KindKey<?> key, long amount) {
+    void resultDelivered(StoredKey<?> key, long amount) {
         if (amount <= 0 || !awaitsResult(key)) {
             return;
         }
@@ -294,8 +294,8 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
     }
 
     /** Whether a result lock waits for {@code key}. */
-    boolean awaitsResult(KindKey<?> key) {
-        KindKey<?> waiting = resultKey;
+    boolean awaitsResult(StoredKey<?> key) {
+        StoredKey<?> waiting = resultKey;
         return waiting != null && waiting.equals(key);
     }
 
@@ -509,7 +509,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
      * any open transaction: it commits its own.
      */
     @Override
-    public boolean pushKinds(CraftingPattern pattern, int crafts, Object2LongMap<KindKey<?>> inputs) {
+    public boolean pushKinds(CraftingPattern pattern, int crafts, Object2LongMap<StoredKey<?>> inputs) {
         if (crafts < 1 || !canAccept(pattern)) {
             return false;
         }
@@ -531,7 +531,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
             return false;
         }
         CraftingPattern filled = run.fill(pattern);
-        KindKey<?>[] keys = run.insertAll(filled, crafts, inputs);
+        StoredKey<?>[] keys = run.insertAll(filled, crafts, inputs);
         if (keys == null) {
             // Every input had somewhere to go, yet the machine refused some of the batch.
             run.setDispatchStuck(StuckReason.MACHINE_FULL);
@@ -570,7 +570,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
     }
 
     /** How much of {@code key} the provider still means to take back as a returned input; for tests. */
-    public long returnOwed(KindKey<?> key) {
+    public long returnOwed(StoredKey<?> key) {
         return run.returnOwed(key);
     }
 
@@ -621,7 +621,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         if (awaitingPulse) {
             output.putBoolean(LOCK_PULSE, true);
         }
-        KindKey<?> waiting = resultKey;
+        StoredKey<?> waiting = resultKey;
         if (waiting != null) {
             output.store(LOCK_RESULT, MachineRun.Expected.CODEC, new MachineRun.Expected(waiting, resultOwed));
         }

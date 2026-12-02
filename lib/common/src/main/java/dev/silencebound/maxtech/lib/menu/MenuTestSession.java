@@ -10,7 +10,7 @@ import dev.silencebound.maxtech.lib.api.menu.MenuValueView;
 import dev.silencebound.maxtech.lib.api.menu.PortValue;
 import dev.silencebound.maxtech.lib.api.menu.TankValue;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import io.netty.channel.Channel;
 import io.netty.channel.embedded.EmbeddedChannel;
@@ -118,7 +118,7 @@ final class MenuTestSession<H> implements MenuTesting.Session<H> {
     }
 
     @Override
-    public boolean pressFace(PortValue port, ResourceKind<?> kind, Direction face, PortFaceMode mode) {
+    public boolean pressFace(PortValue port, ResourceType<?> kind, Direction face, PortFaceMode mode) {
         int button = server.faceButton(port, kind, face, mode);
         if (button < 0) {
             throw new IllegalArgumentException("Port value or kind of another definition than " + definition.name());

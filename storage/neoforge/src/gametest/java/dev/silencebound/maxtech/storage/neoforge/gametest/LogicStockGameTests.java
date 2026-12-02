@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -58,7 +58,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class LogicStockGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     private static final String LABEL = "keeper";
 
     static {
@@ -127,7 +127,7 @@ public final class LogicStockGameTests {
         return i < 0 ? "" : trace.reason(i);
     }
 
-    private static long extract(NetworkState network, KindKey<?> key, long amount) {
+    private static long extract(NetworkState network, StoredKey<?> key, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = network.extract(key, amount, transaction);
             transaction.commit();
@@ -404,7 +404,7 @@ public final class LogicStockGameTests {
     private static void switchOffWhileJobRuns(GameTestHelper helper) {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "lst_running");
         StockKeeperBlockEntity keeper = keeper(helper);
-        KindKey<ItemKey> dirt = StorageKeys.of(ItemKey.of(Items.DIRT));
+        StoredKey<ItemKey> dirt = StorageKeys.of(ItemKey.of(Items.DIRT));
         helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenExecute(() -> {
             keeper.worker().setRule(0, rule(10, 0, 0));
             keeper.worker().setRule(1, rule(10, 0, 0).withKey(Optional.of(dirt)));

@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.compat.jei;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.board.client.BoardScreen;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternPanel;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
@@ -58,7 +58,7 @@ final class GhostTargets {
 
                     @Override
                     public void accept(I dropped) {
-                        KindKey<?> key = key(dropped);
+                        StoredKey<?> key = key(dropped);
                         if (key != null) {
                             gui.dropOnEntry(target, key);
                         }
@@ -74,9 +74,9 @@ final class GhostTargets {
     }
 
     /** The key an ingredient stands for: an item, a fluid or a chemical, one of it; null for anything else. */
-    private static @Nullable KindKey<?> key(Object ingredient) {
+    private static @Nullable StoredKey<?> key(Object ingredient) {
         if (MEKANISM) {
-            KindKey<?> chemical = ChemicalIngredients.key(ingredient);
+            StoredKey<?> chemical = ChemicalIngredients.key(ingredient);
             if (chemical != null) {
                 return chemical;
             }
@@ -144,7 +144,7 @@ final class GhostTargets {
 
                         @Override
                         public void accept(I dropped) {
-                            KindKey<?> key = key(dropped);
+                            StoredKey<?> key = key(dropped);
                             if (key != null) {
                                 gui.dropOnPattern(target, key);
                             }
@@ -227,7 +227,7 @@ final class GhostTargets {
             if (ingredient instanceof FluidStack fluid && !fluid.isEmpty()) {
                 return new ItemStack(fluid.getFluid().getBucket());
             }
-            KindKey<?> key = key(ingredient);
+            StoredKey<?> key = key(ingredient);
             return key == null ? ItemStack.EMPTY : FilterKeys.slotStack(key);
         }
 

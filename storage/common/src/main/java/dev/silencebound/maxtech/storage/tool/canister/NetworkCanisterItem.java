@@ -1,10 +1,10 @@
 package dev.silencebound.maxtech.storage.tool.canister;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
-import dev.silencebound.maxtech.storage.terminal.KindDescriptions;
+import dev.silencebound.maxtech.storage.terminal.ResourceDescriptions;
 import dev.silencebound.maxtech.storage.tool.uplink.PocketUplinkItem;
 import java.util.List;
 import java.util.Locale;
@@ -149,8 +149,8 @@ public final class NetworkCanisterItem extends Item {
     @Override
     public int getBarWidth(ItemStack stack) {
         CanisterContents.Slot slot = contents(stack).activeSlot();
-        KindKey<?> key = slot.key();
-        long capacity = key == null ? 0 : CanisterMoves.capacity(stack, key.kind());
+        StoredKey<?> key = slot.key();
+        long capacity = key == null ? 0 : CanisterMoves.capacity(stack, key.type());
         if (capacity <= 0) {
             return slot.amount() > 0 ? MAX_BAR_WIDTH : 0;
         }
@@ -188,26 +188,26 @@ public final class NetworkCanisterItem extends Item {
 
     /** "Water 12,000 / 16,000 mB", "Water 0 mB (kept)" or "Free". */
     static Component describe(ItemStack stack, CanisterContents.Slot slot) {
-        KindKey<?> key = slot.key();
+        StoredKey<?> key = slot.key();
         if (key == null) {
             return Component.translatable(CanisterContent.FREE_KEY);
         }
-        long capacity = CanisterMoves.capacity(stack, key.kind());
+        long capacity = CanisterMoves.capacity(stack, key.type());
         String amount = String.format(Locale.ROOT, "%,d", slot.amount());
         return capacity > 0
                 ? Component.translatable(CanisterContent.AMOUNT_KEY, name(key), amount,
-                        key.kind().unit().format(capacity))
+                        key.type().unit().format(capacity))
                 : Component.translatable(CanisterContent.AMOUNT_ONLY_KEY, name(key),
-                        key.kind().unit().format(slot.amount()));
+                        key.type().unit().format(slot.amount()));
     }
 
     /** A fluid by its fluid type's name, every other kind as the terminal names it. */
-    static Component name(KindKey<?> key) {
+    static Component name(StoredKey<?> key) {
         @Nullable
         Object inner = key.key();
         if (inner instanceof FluidKey fluid) {
             return fluid.fluid().getFluidType().getDescription();
         }
-        return KindDescriptions.name(key);
+        return ResourceDescriptions.name(key);
     }
 }

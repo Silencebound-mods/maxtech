@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.storage.network.StorageKeys;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -69,15 +69,15 @@ public final class CrafterGameTests {
             "crafter_recipe_changed", "crafter_break_keeps_contents", "crafter_priority", "crafter_display",
             "crafter_priority_remainder", "crafter_priority_tie", "crafter_returns_leftovers",
             "crafter_leftovers_back_off"};
-    private static final KindKey<ItemKey> LOG = StorageKeys.of(ItemKey.of(Items.OAK_LOG));
-    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
-    private static final KindKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
-    private static final KindKey<ItemKey> SLAB = StorageKeys.of(ItemKey.of(Items.STONE_SLAB));
-    private static final KindKey<ItemKey> TEMPLATE = StorageKeys
+    private static final StoredKey<ItemKey> LOG = StorageKeys.of(ItemKey.of(Items.OAK_LOG));
+    private static final StoredKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final StoredKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
+    private static final StoredKey<ItemKey> SLAB = StorageKeys.of(ItemKey.of(Items.STONE_SLAB));
+    private static final StoredKey<ItemKey> TEMPLATE = StorageKeys
             .of(ItemKey.of(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE));
-    private static final KindKey<ItemKey> DIAMOND_SWORD = StorageKeys.of(ItemKey.of(Items.DIAMOND_SWORD));
-    private static final KindKey<ItemKey> NETHERITE = StorageKeys.of(ItemKey.of(Items.NETHERITE_INGOT));
-    private static final KindKey<ItemKey> NETHERITE_SWORD = StorageKeys.of(ItemKey.of(Items.NETHERITE_SWORD));
+    private static final StoredKey<ItemKey> DIAMOND_SWORD = StorageKeys.of(ItemKey.of(Items.DIAMOND_SWORD));
+    private static final StoredKey<ItemKey> NETHERITE = StorageKeys.of(ItemKey.of(Items.NETHERITE_INGOT));
+    private static final StoredKey<ItemKey> NETHERITE_SWORD = StorageKeys.of(ItemKey.of(Items.NETHERITE_SWORD));
     private static final BlockPos CRAFTER = NetworkGameTests.at(3);
     private static final BlockPos PROVIDER = NetworkGameTests.at(2).north();
     private static final BlockPos ASSEMBLER = NetworkGameTests.at(2).north(2);
@@ -142,7 +142,7 @@ public final class CrafterGameTests {
         return crafter;
     }
 
-    private static NetworkState network(CrafterBlockEntity crafter, KindKey<?> output) {
+    private static NetworkState network(CrafterBlockEntity crafter, StoredKey<?> output) {
         NetworkState network = crafter.network();
         if (network == null || !network.patterns().isCraftable(output)) {
             throw new GameTestAssertException("the crafter's pattern is not on the network");
@@ -150,13 +150,13 @@ public final class CrafterGameTests {
         return network;
     }
 
-    private static Object2LongOpenHashMap<KindKey<?>> inputs(KindKey<?> key, long amount) {
-        Object2LongOpenHashMap<KindKey<?>> map = new Object2LongOpenHashMap<>();
+    private static Object2LongOpenHashMap<StoredKey<?>> inputs(StoredKey<?> key, long amount) {
+        Object2LongOpenHashMap<StoredKey<?>> map = new Object2LongOpenHashMap<>();
         map.put(key, amount);
         return map;
     }
 
-    private static int count(List<ItemStack> stacks, KindKey<?> key) {
+    private static int count(List<ItemStack> stacks, StoredKey<?> key) {
         int total = 0;
         for (ItemStack stack : stacks) {
             if (ItemKey.of(stack).equals(key.key())) {
@@ -171,15 +171,15 @@ public final class CrafterGameTests {
      * {@code inputs} in storage with its own pattern, no provider or assembler on the network; the job ends with the
      * outputs stored, the inputs used up once, the buffer empty and the MU paid per craft.
      */
-    private static void job(GameTestHelper helper, CraftingPattern pattern, KindKey<?> output, long count,
-            List<KindKey<?>> inputs, long crafts) {
+    private static void job(GameTestHelper helper, CraftingPattern pattern, StoredKey<?> output, long count,
+            List<StoredKey<?>> inputs, long crafts) {
         CrafterBlockEntity crafter = setUp(helper, List.of(pattern));
         helper.setBlock(NetworkGameTests.at(2).above(), CpuContent.CORE_1.get());
         UUID[] id = new UUID[1];
         long[] energy = new long[1];
         helper.startSequence().thenWaitUntil(() -> network(crafter, output)).thenExecute(() -> {
             NetworkState network = network(crafter, output);
-            for (KindKey<?> input : inputs) {
+            for (StoredKey<?> input : inputs) {
                 NetworkGameTests.insert(network, input, crafts);
             }
             CraftingPlanner.Result plan = CraftingPlanner.planNow(network, output, count);
@@ -193,7 +193,7 @@ public final class CrafterGameTests {
             NetworkState network = network(crafter, output);
             helper.assertTrue(CraftingJobs.get(helper.getLevel()).get(id[0]) == null, "the job finished");
             helper.assertValueEqual(network.contents().amount(output), count, "the outputs stored");
-            for (KindKey<?> input : inputs) {
+            for (StoredKey<?> input : inputs) {
                 helper.assertValueEqual(network.contents().amount(input), 0L, input + " used up");
             }
             helper.assertTrue(crafter.core().contents().isEmpty(), "the buffer emptied into the network");
@@ -218,7 +218,7 @@ public final class CrafterGameTests {
         CrafterBlockEntity crafter = setUp(helper, List.of(wrongCount, real));
         helper.startSequence().thenWaitUntil(() -> network(crafter, SLAB)).thenExecute(() -> {
             NetworkState network = network(crafter, SLAB);
-            Object2LongOpenHashMap<KindKey<?>> stone = inputs(STONE, 1);
+            Object2LongOpenHashMap<StoredKey<?>> stone = inputs(STONE, 1);
             helper.assertValueEqual(CraftingDispatcher.dispatch(network, wrongCount, 1, stone), 0,
                     "a pattern whose recipe makes another count");
             helper.assertValueEqual(stone.getLong(STONE), 1L, "the input stays with the job");
@@ -324,7 +324,7 @@ public final class CrafterGameTests {
             CraftingAssemblerBlockEntity assembler = GameTestHelpers.getBlockEntity(helper, ASSEMBLER,
                     CraftingAssemblerBlockEntity.class);
             // 200 crafts are 800 planks; one nine-slot buffer holds 576, so the crafter takes 100 (halved) at most.
-            Object2LongOpenHashMap<KindKey<?>> logs = inputs(LOG, 200);
+            Object2LongOpenHashMap<StoredKey<?>> logs = inputs(LOG, 200);
             helper.assertValueEqual(
                     CraftingDispatcher.dispatch(network, planks(), 200, logs, DispatchStrategy.ROUND_ROBIN), 200,
                     "the whole step is handed over");

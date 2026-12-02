@@ -4,7 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
@@ -204,7 +204,7 @@ public final class RecipeCodecs {
     }
 
     /** The fields before the api's checks. */
-    private record Raw(UUID id, Recipe.Mode mode, List<PatternInput> inputs, List<KindKey<?>> picked,
+    private record Raw(UUID id, Recipe.Mode mode, List<PatternInput> inputs, List<StoredKey<?>> picked,
             List<PatternOutput> outputs, Optional<ResourceLocation> recipeType, Optional<ResourceLocation> recipe,
             WorkerType worker, int priority, boolean enabled, Recipe.Source source, Recipe.Substitutes substitutes,
             Map<Integer, Recipe.SlotOverride> overrides) {

@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
@@ -521,7 +521,7 @@ public final class SignalGameTests {
         terminal.set(ModDataComponents.WIRELESS_LINK.get(), GlobalPos.of(level.dimension(), helper.absolutePos(core)));
         player.setItemInHand(InteractionHand.MAIN_HAND, terminal);
         player.setPos(helper.absolutePos(core).getCenter());
-        KindKey<ItemKey> cobble = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+        StoredKey<ItemKey> cobble = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
         helper.startSequence().thenWaitUntil(() -> {
             helper.assertValueEqual(coreEntity(helper, core).services(NetworkService.WIRELESS_ACCESS), 1,
                     "mount active");

@@ -9,7 +9,7 @@ import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.KeyCounter;
 import appeng.api.storage.MEStorage;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.bridge.ExportedStorage;
 import dev.silencebound.maxtech.storage.bridge.ForeignNetwork;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
@@ -99,7 +99,7 @@ final class Ae2Network implements ForeignNetwork {
         inventory.getAvailableStacks(counter);
         for (Object2LongMap.Entry<AEKey> entry : counter) {
             long amount = entry.getLongValue();
-            KindKey<?> key = amount > 0 ? Ae2Keys.storage(entry.getKey()) : null;
+            StoredKey<?> key = amount > 0 ? Ae2Keys.storage(entry.getKey()) : null;
             if (key != null) {
                 visitor.visit(key, amount);
             }
@@ -107,16 +107,16 @@ final class Ae2Network implements ForeignNetwork {
     }
 
     @Override
-    public long insert(KindKey<?> key, long amount, boolean simulate) {
+    public long insert(StoredKey<?> key, long amount, boolean simulate) {
         return move(key, amount, simulate, true);
     }
 
     @Override
-    public long extract(KindKey<?> key, long amount, boolean simulate) {
+    public long extract(StoredKey<?> key, long amount, boolean simulate) {
         return move(key, amount, simulate, false);
     }
 
-    private long move(KindKey<?> key, long amount, boolean simulate, boolean in) {
+    private long move(StoredKey<?> key, long amount, boolean simulate, boolean in) {
         MEStorage inventory = amount > 0 ? inventory() : null;
         AEKey what = inventory == null ? null : Ae2Keys.ae(key);
         if (inventory == null || what == null) {

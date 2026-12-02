@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.lib.api.menu;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
@@ -104,7 +104,7 @@ public final class MenuTesting {
          * port value of another definition or a kind it does not show.
          */
         @ApiStatus.Experimental
-        boolean pressFace(PortValue port, ResourceKind<?> kind, Direction face, PortFaceMode mode);
+        boolean pressFace(PortValue port, ResourceType<?> kind, Direction face, PortFaceMode mode);
 
         /**
          * Clicks ghost slot {@code slot} of {@code filter} as the screen does, with the menu's carried stack

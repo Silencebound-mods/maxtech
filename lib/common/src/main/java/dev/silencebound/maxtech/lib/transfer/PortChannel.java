@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.lib.transfer;
 
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaces;
 import dev.silencebound.maxtech.lib.api.transfer.PortSettings;
@@ -16,7 +16,7 @@ import net.minecraft.server.level.ServerLevel;
 import org.jspecify.annotations.Nullable;
 
 /**
- * One resource kind of a {@link LibTransferPort}: its buffers, a neighbour cache per active face, the round-robin
+ * One resource type of a {@link LibTransferPort}: its buffers, a neighbour cache per active face, the round-robin
  * cursor and the status. Server thread only.
  */
 abstract class PortChannel {
@@ -29,7 +29,7 @@ abstract class PortChannel {
     /** {@link #operate}: something moved. */
     static final int MOVED = 2;
 
-    final ResourceKind<?> kind;
+    final ResourceType<?> kind;
     final Set<PortFaceMode> allowed;
     /** The owner's cap per operation ({@code Builder.rate}); {@code Long.MAX_VALUE} without one. */
     final long ownerCap;
@@ -37,7 +37,7 @@ abstract class PortChannel {
     int cursor;
     PortStatus status = PortStatus.OFF;
 
-    PortChannel(ResourceKind<?> kind, Set<PortFaceMode> allowed, long ownerCap) {
+    PortChannel(ResourceType<?> kind, Set<PortFaceMode> allowed, long ownerCap) {
         this.kind = kind;
         this.allowed = Set.copyOf(allowed);
         this.ownerCap = ownerCap;

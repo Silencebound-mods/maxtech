@@ -3,8 +3,8 @@ package dev.silencebound.maxtech.storage.cell;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.content.ContentRecipe;
 import dev.silencebound.maxtech.lib.content.ConventionTags;
 import dev.silencebound.maxtech.lib.content.ItemModel;
@@ -41,9 +41,9 @@ public final class CellContent {
     private static final Registrar<CellType> TYPES = Registrars.create(MaxtechStorage.MOD_ID, CellTypes.REGISTRY_KEY);
 
     public static final RegistryEntry<CellType, CellType> ITEM_TYPE = TYPES.register("item",
-            () -> new CellType(ResourceKinds.ITEM, StorageServerConfig.CELL_ITEMS_PER_BYTE));
+            () -> new CellType(ResourceTypes.ITEM, StorageServerConfig.CELL_ITEMS_PER_BYTE));
     public static final RegistryEntry<CellType, CellType> FLUID_TYPE = TYPES.register("fluid",
-            () -> new CellType(ResourceKinds.FLUID, StorageServerConfig.CELL_FLUID_MB_PER_BYTE));
+            () -> new CellType(ResourceTypes.FLUID, StorageServerConfig.CELL_FLUID_MB_PER_BYTE));
 
     public static final TagKey<Item> ITEM_CONTROLLER_CHIP_TAG = tag("item_controller_chip");
     public static final TagKey<Item> FLUID_CONTROLLER_CHIP_TAG = tag("fluid_controller_chip");
@@ -141,24 +141,24 @@ public final class CellContent {
     public static final RegistryEntry<Item, CellAddonItem> READ_ONLY_ADDON = addon(CellAddon.READ_ONLY,
             "Read-Only Lock Add-on", MaterialTags.IRON_INGOT, OBSIDIANS);
 
-    /** The key a {@link KindGhostItem} stands for; saved through {@code KindKey.CODEC} and synced. */
-    public static final RegistryEntry<DataComponentType<?>, DataComponentType<KindKey<?>>> GHOST_KEY = Registrars
+    /** The key a {@link ResourceGhostItem} stands for; saved through {@code StoredKey.CODEC} and synced. */
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<StoredKey<?>>> GHOST_KEY = Registrars
             .create(MaxtechStorage.MOD_ID, Registries.DATA_COMPONENT_TYPE)
-            .register("ghost_key", () -> DataComponentType.<KindKey<?>>builder().persistent(KindKey.CODEC)
-                    .networkSynchronized(KindKey.CLIENTBOUND_STREAM_CODEC).build());
+            .register("ghost_key", () -> DataComponentType.<StoredKey<?>>builder().persistent(StoredKey.CODEC)
+                    .networkSynchronized(StoredKey.CLIENTBOUND_STREAM_CODEC).build());
     /** A filter slot's stand-in for a key of a kind other than items and fluids; never obtainable. */
-    public static final RegistryEntry<Item, KindGhostItem> KIND_GHOST = ModContent.CONTENT
-            .item("kind_ghost", KindGhostItem::new).model(flat("kind_ghost")).lang("Filter Entry").register();
+    public static final RegistryEntry<Item, ResourceGhostItem> KIND_GHOST = ModContent.CONTENT
+            .item("kind_ghost", ResourceGhostItem::new).model(flat("kind_ghost")).lang("Filter Entry").register();
 
     static {
         ModContent.CONTENT.translation(CellTypes.translationKey(ITEM_TYPE.id()), "Item");
         ModContent.CONTENT.translation(CellTypes.translationKey(FLUID_TYPE.id()), "Fluid");
         ModContent.CONTENT.translation(StorageCellItem.BYTES_KEY, "%s / %s bytes used");
-        ModContent.CONTENT.translation(StorageCellItem.KINDS_KEY, "%s kinds");
+        ModContent.CONTENT.translation(StorageCellItem.KINDS_KEY, "%s types");
         ModContent.CONTENT.translation(StorageCellItem.KEPT_KEY, "%s unknown entries kept (mod missing)");
         ModContent.CONTENT.translation(StorageCellItem.ID_KEY, "Cell id %s");
         ModContent.CONTENT.translation(StorageCellItem.MEMORY_KEY, "Memory modules: %s / %s");
-        ModContent.CONTENT.translation(StorageCellItem.BULK_KEY, "Bulk: one kind only");
+        ModContent.CONTENT.translation(StorageCellItem.BULK_KEY, "Bulk: one type only");
         ModContent.CONTENT.translation(StorageCellItem.ADDONS_KEY, "Add-on: %s");
         ModContent.CONTENT.translation(StorageCellItem.FILTER_KEY, "Filter: %s entries");
         ModContent.CONTENT.translation(StorageCellItem.FUZZY_KEY, "Filter: %s entries, fuzzy");

@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.terminal;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
 import dev.silencebound.maxtech.lib.highlight.Highlights;
@@ -73,7 +73,7 @@ public final class ItemLocator {
      * Every place of {@code network} that holds {@code key}, largest amount first; empty when none does and for energy
      * and unknown resources. A device whose chunk is not loaded is left out.
      */
-    public static List<Place> places(NetworkState network, KindKey<?> key) {
+    public static List<Place> places(NetworkState network, StoredKey<?> key) {
         List<Place> places = new ArrayList<>();
         if (!StorageKeys.storable(key)) {
             return places;
@@ -121,7 +121,7 @@ public final class ItemLocator {
      * Answers {@code player}'s locate of {@code key} in {@code network}: sends the result panel's data and outlines the
      * blocks; returns how many places hold it.
      */
-    public static int locate(ServerPlayer player, NetworkState network, KindKey<?> key, Component keyName,
+    public static int locate(ServerPlayer player, NetworkState network, StoredKey<?> key, Component keyName,
             int containerId) {
         List<Place> places = places(network, key);
         LocatePayloads.Result result = result(containerId, places, keyName);

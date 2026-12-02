@@ -5,7 +5,7 @@ import dev.silencebound.maxtech.lib.api.menu.MenuTesting;
 import dev.silencebound.maxtech.lib.api.menu.PortValue;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaces;
 import dev.silencebound.maxtech.lib.menu.DefinedMenu;
@@ -98,29 +98,29 @@ public final class SideConfigGameTests {
         withOpenMenu(helper, machine(), (h, player, machine, session) -> {
             PortValue port = ToolkitDemo.handles().port;
             session.tick();
-            h.assertValueEqual(port.mode(session.clientValues(), ResourceKinds.ITEM, Direction.WEST), PortFaceMode.OFF,
+            h.assertValueEqual(port.mode(session.clientValues(), ResourceTypes.ITEM, Direction.WEST), PortFaceMode.OFF,
                     "mirror before a click");
-            h.assertValueEqual(port.allowed(session.clientValues(), ResourceKinds.ITEM),
+            h.assertValueEqual(port.allowed(session.clientValues(), ResourceTypes.ITEM),
                     EnumSet.allOf(PortFaceMode.class), "item modes on the client");
-            h.assertValueEqual(port.allowed(session.clientValues(), ResourceKinds.FLUID),
+            h.assertValueEqual(port.allowed(session.clientValues(), ResourceTypes.FLUID),
                     EnumSet.of(PortFaceMode.OFF, PortFaceMode.PULL), "fluid modes on the client");
             for (PortFaceMode mode : new PortFaceMode[]{PortFaceMode.PUSH, PortFaceMode.PULL, PortFaceMode.OFF}) {
-                h.assertTrue(session.pressFace(port, ResourceKinds.ITEM, Direction.WEST, mode), "click to " + mode);
-                h.assertValueEqual(machine.port.settings().mode(ResourceKinds.ITEM, Direction.WEST), mode, "host");
+                h.assertTrue(session.pressFace(port, ResourceTypes.ITEM, Direction.WEST, mode), "click to " + mode);
+                h.assertValueEqual(machine.port.settings().mode(ResourceTypes.ITEM, Direction.WEST), mode, "host");
                 session.tick();
-                h.assertValueEqual(port.mode(session.clientValues(), ResourceKinds.ITEM, Direction.WEST), mode,
+                h.assertValueEqual(port.mode(session.clientValues(), ResourceTypes.ITEM, Direction.WEST), mode,
                         "mirror after " + mode);
             }
-            h.assertValueEqual(port.mode(session.clientValues(), ResourceKinds.ITEM, Direction.EAST), PortFaceMode.OFF,
+            h.assertValueEqual(port.mode(session.clientValues(), ResourceTypes.ITEM, Direction.EAST), PortFaceMode.OFF,
                     "other faces stay off");
-            h.assertTrue(session.pressFace(port, ResourceKinds.FLUID, Direction.UP, PortFaceMode.PULL), "fluid pull");
+            h.assertTrue(session.pressFace(port, ResourceTypes.FLUID, Direction.UP, PortFaceMode.PULL), "fluid pull");
             session.tick();
-            h.assertValueEqual(port.mode(session.clientValues(), ResourceKinds.FLUID, Direction.UP), PortFaceMode.PULL,
+            h.assertValueEqual(port.mode(session.clientValues(), ResourceTypes.FLUID, Direction.UP), PortFaceMode.PULL,
                     "fluid mirror");
-            h.assertValueEqual(port.mode(session.clientValues(), ResourceKinds.ITEM, Direction.UP), PortFaceMode.OFF,
+            h.assertValueEqual(port.mode(session.clientValues(), ResourceTypes.ITEM, Direction.UP), PortFaceMode.OFF,
                     "kinds are set apart");
             int sent = session.payloadsSent();
-            h.assertTrue(session.pressFace(port, ResourceKinds.FLUID, Direction.UP, PortFaceMode.PULL), "same mode");
+            h.assertTrue(session.pressFace(port, ResourceTypes.FLUID, Direction.UP, PortFaceMode.PULL), "same mode");
             session.tick();
             h.assertValueEqual(session.payloadsSent(), sent, "payloads after a click that changed nothing");
         });
@@ -134,9 +134,9 @@ public final class SideConfigGameTests {
         withOpenMenu(helper, machine(), (h, player, machine, session) -> {
             PortValue port = ToolkitDemo.handles().port;
             DefinedMenu<?> menu = (DefinedMenu<?>) session.menu();
-            h.assertFalse(session.pressFace(port, ResourceKinds.FLUID, Direction.NORTH, PortFaceMode.PUSH),
+            h.assertFalse(session.pressFace(port, ResourceTypes.FLUID, Direction.NORTH, PortFaceMode.PUSH),
                     "push on a pull-only kind");
-            h.assertValueEqual(machine.port.settings().mode(ResourceKinds.FLUID, Direction.NORTH), PortFaceMode.OFF,
+            h.assertValueEqual(machine.port.settings().mode(ResourceTypes.FLUID, Direction.NORTH), PortFaceMode.OFF,
                     "fluid face after a refused click");
             int base = ToolkitMenu.PORT_BUTTONS;
             int perKind = 6 * 3;
@@ -145,23 +145,23 @@ public final class SideConfigGameTests {
             for (int id : invalid) {
                 h.assertFalse(menu.clickMenuButton(player, id), "click on id " + id);
             }
-            h.assertValueEqual(machine.port.settings().faces(ResourceKinds.ITEM), PortFaces.NONE,
+            h.assertValueEqual(machine.port.settings().faces(ResourceTypes.ITEM), PortFaces.NONE,
                     "item faces after invalid ids");
-            h.assertValueEqual(machine.port.settings().faces(ResourceKinds.FLUID), PortFaces.NONE,
+            h.assertValueEqual(machine.port.settings().faces(ResourceTypes.FLUID), PortFaces.NONE,
                     "fluid faces after invalid ids");
-            int push = menu.faceButton(port, ResourceKinds.ITEM, Direction.NORTH, PortFaceMode.PUSH);
+            int push = menu.faceButton(port, ResourceTypes.ITEM, Direction.NORTH, PortFaceMode.PUSH);
             h.assertValueEqual(push, base + Direction.NORTH.get3DDataValue() * 3 + PortFaceMode.PUSH.id(),
                     "button id of an item push north");
             DefinedMenu<MachineEntity> client = new DefinedMenu<>(ToolkitDemo.DEFINITION, menu.containerId,
                     player.getInventory(), null);
             h.assertFalse(client.clickMenuButton(player, push), "click on the client menu");
-            h.assertValueEqual(machine.port.settings().mode(ResourceKinds.ITEM, Direction.NORTH), PortFaceMode.OFF,
+            h.assertValueEqual(machine.port.settings().mode(ResourceTypes.ITEM, Direction.NORTH), PortFaceMode.OFF,
                     "item face after a client click");
             h.assertTrue(menu.clickMenuButton(player, push), "click on the server menu");
-            h.assertValueEqual(machine.port.settings().mode(ResourceKinds.ITEM, Direction.NORTH), PortFaceMode.PUSH,
+            h.assertValueEqual(machine.port.settings().mode(ResourceTypes.ITEM, Direction.NORTH), PortFaceMode.PUSH,
                     "item face after a valid id");
             try {
-                session.pressFace(port, ResourceKinds.ENERGY, Direction.NORTH, PortFaceMode.PUSH);
+                session.pressFace(port, ResourceTypes.ENERGY, Direction.NORTH, PortFaceMode.PUSH);
                 throw new GameTestAssertException("A kind the value does not show was accepted");
             } catch (IllegalArgumentException expected) {
                 // the helper refuses it

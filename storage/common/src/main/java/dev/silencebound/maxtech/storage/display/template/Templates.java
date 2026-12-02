@@ -1,9 +1,9 @@
 package dev.silencebound.maxtech.storage.display.template;
 
 import dev.silencebound.maxtech.storage.network.StorageKeys;
-import dev.silencebound.maxtech.storage.network.KindPicks;
+import dev.silencebound.maxtech.storage.network.ResourcePicks;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.text.RichText;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.display.DisplayMode;
@@ -91,13 +91,13 @@ public final class Templates {
      * The key named by {@code id}: an item's, else the resource of another kind with that id
      * ({@code mekanism:hydrogen}); null when nothing has it. Allocates; for parsing, never per frame or tick.
      */
-    public static @Nullable KindKey<?> key(String id) {
+    public static @Nullable StoredKey<?> key(String id) {
         Item item = item(id);
         if (item != null) {
             return StorageKeys.of(ItemKey.of(item));
         }
         ResourceLocation parsed = ResourceLocation.tryParse(id);
-        return parsed == null ? null : KindPicks.otherById(parsed).orElse(null);
+        return parsed == null ? null : ResourcePicks.otherById(parsed).orElse(null);
     }
 
     /**
@@ -135,7 +135,7 @@ public final class Templates {
     private static String count(DisplaySettings settings, Words words) {
         String target;
         String name;
-        Optional<KindKey<?>> key = settings.item();
+        Optional<StoredKey<?>> key = settings.item();
         if (settings.source() == DisplaySourceKind.TAG_COUNT && settings.tag().isPresent()) {
             target = "#" + settings.tag().get().location();
             name = target;

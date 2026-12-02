@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.request;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorContent;
@@ -58,7 +58,7 @@ import org.jspecify.annotations.Nullable;
  * @param extended
  *            planned in extended mode: the screens offer the tree, a CPU tier and a partial start
  */
-public record PlanView(KindKey<?> key, long amount, Status status, boolean stale, List<KindKey<?>> keys,
+public record PlanView(StoredKey<?> key, long amount, Status status, boolean stale, List<StoredKey<?>> keys,
         List<Component> providers, List<Node> nodes, int hidden, List<Missing> missing, long ticks, List<Tile> tiles,
         boolean extended) {
     /** Nodes sent per view; a performance bound on the payload, not a balance value. */
@@ -157,9 +157,9 @@ public record PlanView(KindKey<?> key, long amount, Status status, boolean stale
     }
 
     /** A missing key and how much of it. */
-    public record Missing(KindKey<?> key, long count) {
+    public record Missing(StoredKey<?> key, long count) {
         public static final StreamCodec<RegistryFriendlyByteBuf, Missing> STREAM_CODEC = StreamCodec.composite(
-                KindKey.CLIENTBOUND_STREAM_CODEC, Missing::key, ByteBufCodecs.VAR_LONG, Missing::count, Missing::new);
+                StoredKey.CLIENTBOUND_STREAM_CODEC, Missing::key, ByteBufCodecs.VAR_LONG, Missing::count, Missing::new);
     }
 
     /**
@@ -168,9 +168,9 @@ public record PlanView(KindKey<?> key, long amount, Status status, boolean stale
      * {@code stored} held in the CPU, {@code crafting} in flight in machines, {@code scheduled} still to send,
      * {@code missing} waiting for because storage lacks it.
      */
-    public record Tile(KindKey<?> key, long stored, long crafting, long scheduled, long missing) {
+    public record Tile(StoredKey<?> key, long stored, long crafting, long scheduled, long missing) {
         public static final StreamCodec<RegistryFriendlyByteBuf, Tile> STREAM_CODEC = StreamCodec.composite(
-                KindKey.CLIENTBOUND_STREAM_CODEC, Tile::key, ByteBufCodecs.VAR_LONG, Tile::stored,
+                StoredKey.CLIENTBOUND_STREAM_CODEC, Tile::key, ByteBufCodecs.VAR_LONG, Tile::stored,
                 ByteBufCodecs.VAR_LONG, Tile::crafting, ByteBufCodecs.VAR_LONG, Tile::scheduled, ByteBufCodecs.VAR_LONG,
                 Tile::missing, Tile::new);
         /** A list of at most {@link #MAX_TILES}. */
@@ -178,9 +178,9 @@ public record PlanView(KindKey<?> key, long amount, Status status, boolean stale
                 .apply(ByteBufCodecs.list(MAX_TILES));
 
         /** The tiles of {@code sums}. */
-        public static List<Tile> of(List<TileSums.Sum<KindKey<?>>> sums) {
+        public static List<Tile> of(List<TileSums.Sum<StoredKey<?>>> sums) {
             List<Tile> out = new ArrayList<>(sums.size());
-            for (TileSums.Sum<KindKey<?>> sum : sums) {
+            for (TileSums.Sum<StoredKey<?>> sum : sums) {
                 out.add(new Tile(sum.key(), sum.stored(), sum.crafting(), sum.scheduled(), sum.missing()));
             }
             return out;
@@ -188,7 +188,7 @@ public record PlanView(KindKey<?> key, long amount, Status status, boolean stale
     }
 
     public static final StreamCodec<RegistryFriendlyByteBuf, PlanView> STREAM_CODEC = new StreamCodec<>() {
-        private final StreamCodec<RegistryFriendlyByteBuf, List<KindKey<?>>> keys = KindKey.CLIENTBOUND_STREAM_CODEC
+        private final StreamCodec<RegistryFriendlyByteBuf, List<StoredKey<?>>> keys = StoredKey.CLIENTBOUND_STREAM_CODEC
                 .apply(ByteBufCodecs.list(MAX_PALETTE));
         private final StreamCodec<RegistryFriendlyByteBuf, List<Component>> providers = ComponentSerialization.TRUSTED_STREAM_CODEC
                 .apply(ByteBufCodecs.list(MAX_PALETTE));
@@ -198,16 +198,17 @@ public record PlanView(KindKey<?> key, long amount, Status status, boolean stale
 
         @Override
         public PlanView decode(RegistryFriendlyByteBuf buffer) {
-            return new PlanView(KindKey.CLIENTBOUND_STREAM_CODEC.decode(buffer), ByteBufCodecs.VAR_LONG.decode(buffer),
-                    Status.STREAM_CODEC.decode(buffer), ByteBufCodecs.BOOL.decode(buffer), keys.decode(buffer),
-                    providers.decode(buffer), nodes.decode(buffer), ByteBufCodecs.VAR_INT.decode(buffer),
-                    missing.decode(buffer), ByteBufCodecs.VAR_LONG.decode(buffer) - 1, Tile.LIST_CODEC.decode(buffer),
+            return new PlanView(StoredKey.CLIENTBOUND_STREAM_CODEC.decode(buffer),
+                    ByteBufCodecs.VAR_LONG.decode(buffer), Status.STREAM_CODEC.decode(buffer),
+                    ByteBufCodecs.BOOL.decode(buffer), keys.decode(buffer), providers.decode(buffer),
+                    nodes.decode(buffer), ByteBufCodecs.VAR_INT.decode(buffer), missing.decode(buffer),
+                    ByteBufCodecs.VAR_LONG.decode(buffer) - 1, Tile.LIST_CODEC.decode(buffer),
                     ByteBufCodecs.BOOL.decode(buffer));
         }
 
         @Override
         public void encode(RegistryFriendlyByteBuf buffer, PlanView view) {
-            KindKey.CLIENTBOUND_STREAM_CODEC.encode(buffer, view.key);
+            StoredKey.CLIENTBOUND_STREAM_CODEC.encode(buffer, view.key);
             ByteBufCodecs.VAR_LONG.encode(buffer, view.amount);
             Status.STREAM_CODEC.encode(buffer, view.status);
             ByteBufCodecs.BOOL.encode(buffer, view.stale);
@@ -236,7 +237,7 @@ public record PlanView(KindKey<?> key, long amount, Status status, boolean stale
     }
 
     /** The key of node {@code index}. */
-    public KindKey<?> nodeKey(int index) {
+    public StoredKey<?> nodeKey(int index) {
         return keys.get(nodes.get(index).key);
     }
 
@@ -250,12 +251,12 @@ public record PlanView(KindKey<?> key, long amount, Status status, boolean stale
      * providers for a key (0 when unknown), for the estimate of generator nodes (M7C item 11).
      */
     public static PlanView of(CraftingPlanner.Result result, ServerLevel level, boolean extended,
-            ToLongFunction<KindKey<?>> generatorTicks) {
-        PlanTree<KindKey<?>> tree = result.plan();
-        List<PlanTree.Step<KindKey<?>>> steps = tree.steps();
+            ToLongFunction<StoredKey<?>> generatorTicks) {
+        PlanTree<StoredKey<?>> tree = result.plan();
+        List<PlanTree.Step<StoredKey<?>>> steps = tree.steps();
         Builder builder = new Builder(level, extended, steps.size(), generatorTicks);
         for (int i = 0; i < steps.size(); i++) {
-            PlanTree.Step<KindKey<?>> step = steps.get(i);
+            PlanTree.Step<StoredKey<?>> step = steps.get(i);
             builder.tile(step.key(), step.stored(), step.toCraft(), step.missing());
             if (builder.wants()) {
                 builder.add(step.parent(), step.key(), step.needed(), step.stored(), step.toCraft(), step.missing(),
@@ -277,19 +278,19 @@ public record PlanView(KindKey<?> key, long amount, Status status, boolean stale
      * stay step indexes, and is left out of the tiles and the missing list.
      */
     public static PlanView of(CraftingJob job, ServerLevel level, boolean extended,
-            ToLongFunction<KindKey<?>> generatorTicks) {
+            ToLongFunction<StoredKey<?>> generatorTicks) {
         List<CraftingJob.Step> steps = job.steps();
         Builder builder = new Builder(level, extended, steps.size(), generatorTicks);
         for (int i = 0; i < steps.size(); i++) {
             CraftingJob.Step step = steps.get(i);
-            KindKey<?> key = step.key();
+            StoredKey<?> key = step.key();
             builder.tile(key, step.stored(), step.toCraft(), step.missing());
             if (builder.wants()) {
                 builder.add(step.parent(), key, step.needed(), step.stored(), step.toCraft(), step.missing(),
                         step.crafts(), job.pattern(i).orElse(null), step.pattern() == PlanTree.GENERATOR);
             }
         }
-        Object2LongLinkedOpenHashMap<KindKey<?>> missing = new Object2LongLinkedOpenHashMap<>();
+        Object2LongLinkedOpenHashMap<StoredKey<?>> missing = new Object2LongLinkedOpenHashMap<>();
         for (CraftingJob.Step step : steps) {
             if (step.missing() > 0 && StorageKeys.storable(step.key())) {
                 missing.addTo(step.key(), step.missing());
@@ -304,18 +305,18 @@ public record PlanView(KindKey<?> key, long amount, Status status, boolean stale
         private final ServerLevel level;
         private final boolean extended;
         private final int total;
-        private final List<KindKey<?>> keys = new ArrayList<>();
-        private final Object2IntOpenHashMap<KindKey<?>> keyIndex = new Object2IntOpenHashMap<>();
+        private final List<StoredKey<?>> keys = new ArrayList<>();
+        private final Object2IntOpenHashMap<StoredKey<?>> keyIndex = new Object2IntOpenHashMap<>();
         private final List<Component> providers = new ArrayList<>();
         private final Object2IntOpenHashMap<CraftingPattern> providerIndex = new Object2IntOpenHashMap<>();
         private final List<Node> nodes = new ArrayList<>();
-        private final TileSums<KindKey<?>> tiles = new TileSums<>();
-        private final ToLongFunction<KindKey<?>> generatorTicks;
+        private final TileSums<StoredKey<?>> tiles = new TileSums<>();
+        private final ToLongFunction<StoredKey<?>> generatorTicks;
         /** The generator provider's label in {@link #providers}, -1 before the first generator node. */
         private int generatorLabel = -1;
         private long ticks;
 
-        Builder(ServerLevel level, boolean extended, int total, ToLongFunction<KindKey<?>> generatorTicks) {
+        Builder(ServerLevel level, boolean extended, int total, ToLongFunction<StoredKey<?>> generatorTicks) {
             this.level = level;
             this.extended = extended;
             this.total = total;
@@ -324,7 +325,7 @@ public record PlanView(KindKey<?> key, long amount, Status status, boolean stale
             providerIndex.defaultReturnValue(-1);
         }
 
-        void tile(KindKey<?> key, long stored, long toCraft, long missing) {
+        void tile(StoredKey<?> key, long stored, long toCraft, long missing) {
             if (StorageKeys.storable(key)) {
                 tiles.add(key, stored, toCraft, 0, missing);
             }
@@ -334,7 +335,7 @@ public record PlanView(KindKey<?> key, long amount, Status status, boolean stale
             return extended && nodes.size() < MAX_NODES;
         }
 
-        void add(int parent, KindKey<?> key, long needed, long stored, long toCraft, long missing, long crafts,
+        void add(int parent, StoredKey<?> key, long needed, long stored, long toCraft, long missing, long crafts,
                 @Nullable CraftingPattern pattern, boolean generator) {
             int k = keyIndex.getInt(key);
             if (k < 0) {
@@ -374,9 +375,10 @@ public record PlanView(KindKey<?> key, long amount, Status status, boolean stale
             nodes.add(new Node(parent, k, needed, stored, toCraft, missing, crafts, provider, nodeTicks));
         }
 
-        PlanView build(KindKey<?> key, long amount, Status status, boolean stale, Object2LongMap<KindKey<?>> missing) {
+        PlanView build(StoredKey<?> key, long amount, Status status, boolean stale,
+                Object2LongMap<StoredKey<?>> missing) {
             List<Missing> missingList = new ArrayList<>(Math.min(missing.size(), MAX_MISSING));
-            for (Object2LongMap.Entry<KindKey<?>> entry : missing.object2LongEntrySet()) {
+            for (Object2LongMap.Entry<StoredKey<?>> entry : missing.object2LongEntrySet()) {
                 if (missingList.size() >= MAX_MISSING) {
                     break;
                 }

@@ -2,8 +2,8 @@ package dev.silencebound.maxtech.storage.crafting.plan;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.concurrent.BackgroundJob;
 import dev.silencebound.maxtech.lib.concurrent.WorkerPool;
 import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
@@ -52,7 +52,7 @@ import org.jspecify.annotations.Nullable;
  * priority, book recipes first at equal priority; see {@link BookRoutes}. Providers go in a later step.
  *
  * <p>
- * The planner works on the network index's interned {@link KindKey}s (ADR-0017). Every stored kind is planned: a
+ * The planner works on the network index's interned {@link StoredKey}s (ADR-0017). Every stored kind is planned: a
  * pattern with energy or an unknown resource never is (neither is ever in a pattern), and a request for one gets a
  * failed result ({@link PlanTree.Failure#ERROR}), so no job is ever made for it.
  */
@@ -63,7 +63,7 @@ public final class CraftingPlanner {
     public static final int MAX_ROOTS = 256;
 
     /** One request of a plan: {@code amount} of {@code key}. */
-    public record Root(KindKey<?> key, long amount) {
+    public record Root(StoredKey<?> key, long amount) {
     }
 
     /**
@@ -74,9 +74,9 @@ public final class CraftingPlanner {
      * built.
      */
     public static final class Result {
-        private final KindKey<?> key;
+        private final StoredKey<?> key;
         private final long amount;
-        private final PlanTree<KindKey<?>> plan;
+        private final PlanTree<StoredKey<?>> plan;
         private final List<CraftingPattern> patterns;
         private final boolean stale;
         private final List<Root> more;
@@ -88,7 +88,7 @@ public final class CraftingPlanner {
          *            the Recipe Book recipes behind the last patterns: pattern id {@code firstRecipe + i} runs
          *            {@code recipes.get(i)}
          */
-        public Result(KindKey<?> key, long amount, PlanTree<KindKey<?>> plan, List<CraftingPattern> patterns,
+        public Result(StoredKey<?> key, long amount, PlanTree<StoredKey<?>> plan, List<CraftingPattern> patterns,
                 boolean stale, List<Root> more, List<Recipe> recipes, int firstRecipe) {
             this.key = key;
             this.amount = amount;
@@ -101,13 +101,13 @@ public final class CraftingPlanner {
         }
 
         /** A result without book recipes. */
-        public Result(KindKey<?> key, long amount, PlanTree<KindKey<?>> plan, List<CraftingPattern> patterns,
+        public Result(StoredKey<?> key, long amount, PlanTree<StoredKey<?>> plan, List<CraftingPattern> patterns,
                 boolean stale, List<Root> more) {
             this(key, amount, plan, patterns, stale, more, List.of(), patterns.size());
         }
 
         /** A single request's result. */
-        public Result(KindKey<?> key, long amount, PlanTree<KindKey<?>> plan, List<CraftingPattern> patterns,
+        public Result(StoredKey<?> key, long amount, PlanTree<StoredKey<?>> plan, List<CraftingPattern> patterns,
                 boolean stale) {
             this(key, amount, plan, patterns, stale, List.of());
         }
@@ -123,7 +123,7 @@ public final class CraftingPlanner {
                     : Optional.empty();
         }
 
-        public KindKey<?> key() {
+        public StoredKey<?> key() {
             return key;
         }
 
@@ -131,7 +131,7 @@ public final class CraftingPlanner {
             return amount;
         }
 
-        public PlanTree<KindKey<?>> plan() {
+        public PlanTree<StoredKey<?>> plan() {
             return plan;
         }
 
@@ -162,7 +162,7 @@ public final class CraftingPlanner {
     }
 
     /** A result for a plan that could not be computed at all ({@link PlanTree.Failure#ERROR}). */
-    public static Result failed(KindKey<?> key, long amount) {
+    public static Result failed(StoredKey<?> key, long amount) {
         return new Result(key, amount, PlanTree.failed(PlanTree.Failure.ERROR, 0), List.of(), false);
     }
 
@@ -173,8 +173,8 @@ public final class CraftingPlanner {
      * only what the network really holds. The requester always gets exactly one answer. Server thread; public for the
      * GameTests.
      */
-    public static void discard(@Nullable Result result, KindKey<?> key, long amount, int attempt, BooleanSupplier retry,
-            Consumer<Result> done) {
+    public static void discard(@Nullable Result result, StoredKey<?> key, long amount, int attempt,
+            BooleanSupplier retry, Consumer<Result> done) {
         if (result == null) {
             done.accept(failed(key, amount));
         } else if (attempt >= RETRIES || !retry.getAsBoolean()) {
@@ -189,7 +189,7 @@ public final class CraftingPlanner {
      * What one craft of a crafting-table input of {@code amount} times {@code key} leaves behind (a bucket from a water
      * bucket), or null for none.
      */
-    static Planner.@Nullable Remainder<KindKey<?>> remainder(KindKey<?> key, long amount) {
+    static Planner.@Nullable Remainder<StoredKey<?>> remainder(StoredKey<?> key, long amount) {
         if (!(key.key() instanceof ItemKey item)) {
             return null;
         }
@@ -198,7 +198,7 @@ public final class CraftingPlanner {
             return null;
         }
         return new Planner.Remainder<>(
-                new KindKey<>(ResourceKinds.ITEM, ItemKey.of(remainder.item().value(), remainder.components())),
+                new StoredKey<>(ResourceTypes.ITEM, ItemKey.of(remainder.item().value(), remainder.components())),
                 remainder.count() * amount);
     }
 
@@ -206,7 +206,7 @@ public final class CraftingPlanner {
      * Queues a plan for {@code amount} of {@code key} on {@code network}; {@code done} gets the result on the server
      * thread. Returns false when the worker pool is full, and then nothing runs. Server thread only.
      */
-    public static boolean submit(NetworkState network, KindKey<?> key, long amount, Consumer<Result> done) {
+    public static boolean submit(NetworkState network, StoredKey<?> key, long amount, Consumer<Result> done) {
         return WorkerPool.server().submit(new Job(network, key, amount, List.of(), List.of(), false, done, 0));
     }
 
@@ -215,7 +215,7 @@ public final class CraftingPlanner {
      * holds of {@code key}. Every request path uses this: a player's request for N crafts N, like AE2 (owner decision
      * 2026-10-05), and stock keepers and crafting cards ask for exactly what is missing. Server thread only.
      */
-    public static boolean submitCrafted(NetworkState network, KindKey<?> key, long amount, Consumer<Result> done) {
+    public static boolean submitCrafted(NetworkState network, StoredKey<?> key, long amount, Consumer<Result> done) {
         return WorkerPool.server().submit(new Job(network, key, amount, List.of(), List.of(), true, done, 0));
     }
 
@@ -250,14 +250,14 @@ public final class CraftingPlanner {
     }
 
     /** Plans synchronously on the calling thread; for tests and the perf GameTest. */
-    public static Result planNow(NetworkState network, KindKey<?> key, long amount) {
+    public static Result planNow(NetworkState network, StoredKey<?> key, long amount) {
         return new Job(network, key, amount, List.of(), List.of(), false, result -> {
         }, 0).compute();
     }
 
     private static final class Job implements BackgroundJob<Result> {
         private final NetworkState network;
-        private final KindKey<?> key;
+        private final StoredKey<?> key;
         private final long amount;
         private final List<Root> more;
         /** Taken off the stock before planning. */
@@ -265,24 +265,24 @@ public final class CraftingPlanner {
         private final boolean craftRoot;
         private final Consumer<Result> done;
         private final int attempt;
-        /** The requests' keys as the network's kind keys: {@link #key} first, then {@link #more}'s. */
-        private final KindKey<?>[] rootKeys;
-        /** {@link #reserved}'s keys as the network's kind keys. */
-        private final KindKey<?>[] reservedKeys;
-        private final KindKey<?>[] keys;
+        /** The requests' keys as the network's stored keys: {@link #key} first, then {@link #more}'s. */
+        private final StoredKey<?>[] rootKeys;
+        /** {@link #reserved}'s keys as the network's stored keys. */
+        private final StoredKey<?>[] reservedKeys;
+        private final StoredKey<?>[] keys;
         private final long[] amounts;
         private final List<CraftingPattern> patterns;
         private final IntList priorities;
         /** Keys generator providers make (M7C item 11), with their highest priority; read-only. */
-        private final Object2IntMap<KindKey<?>> generators;
+        private final Object2IntMap<StoredKey<?>> generators;
         /** The Recipe Book's recipes the network can run, as of the request. */
         private final RecipeIndex recipes;
         private final int nodeCap;
         private final long timeLimitNanos;
         private final int chanceCap;
 
-        Job(NetworkState network, KindKey<?> key, long amount, List<Root> more, List<Root> reserved, boolean craftRoot,
-                Consumer<Result> done, int attempt) {
+        Job(NetworkState network, StoredKey<?> key, long amount, List<Root> more, List<Root> reserved,
+                boolean craftRoot, Consumer<Result> done, int attempt) {
             this.network = network;
             this.key = key;
             this.amount = amount;
@@ -291,22 +291,22 @@ public final class CraftingPlanner {
             this.craftRoot = craftRoot;
             this.done = done;
             this.attempt = attempt;
-            rootKeys = new KindKey<?>[1 + this.more.size()];
+            rootKeys = new StoredKey<?>[1 + this.more.size()];
             rootKeys[0] = network.interned(key);
             for (int i = 0; i < this.more.size(); i++) {
                 rootKeys[i + 1] = network.interned(this.more.get(i).key());
             }
-            reservedKeys = new KindKey<?>[this.reserved.size()];
+            reservedKeys = new StoredKey<?>[this.reserved.size()];
             for (int i = 0; i < reservedKeys.length; i++) {
                 reservedKeys[i] = network.interned(this.reserved.get(i).key());
             }
             Int2LongMap totals = network.contents().snapshot().totals();
-            keys = new KindKey<?>[totals.size()];
+            keys = new StoredKey<?>[totals.size()];
             amounts = new long[totals.size()];
             int n = 0;
             for (Int2LongMap.Entry entry : totals.int2LongEntrySet()) {
                 // The index's interned keys: the stock allocates no key.
-                KindKey<?> stored = network.kindKey(entry.getIntKey());
+                StoredKey<?> stored = network.storedKey(entry.getIntKey());
                 if (stored != null && StorageKeys.storable(stored)) {
                     keys[n] = stored;
                     amounts[n] = entry.getLongValue();
@@ -325,23 +325,23 @@ public final class CraftingPlanner {
 
         @Override
         public Result compute() {
-            for (KindKey<?> root : rootKeys) {
+            for (StoredKey<?> root : rootKeys) {
                 if (!StorageKeys.storable(root)) {
                     return failed(key, amount);
                 }
             }
             long start = System.nanoTime();
-            Object2LongOpenHashMap<KindKey<?>> stock = new Object2LongOpenHashMap<>(keys.length);
+            Object2LongOpenHashMap<StoredKey<?>> stock = new Object2LongOpenHashMap<>(keys.length);
             for (int i = 0; i < keys.length && keys[i] != null; i++) {
                 stock.put(keys[i], amounts[i]);
             }
             for (int i = 0; i < reservedKeys.length; i++) {
-                KindKey<?> held = reservedKeys[i];
+                StoredKey<?> held = reservedKeys[i];
                 stock.put(held, Math.max(0, stock.getLong(held) - reserved.get(i).amount()));
             }
-            Object2ObjectOpenHashMap<KindKey<?>, List<Planner.Pattern<KindKey<?>>>> byOutput = new Object2ObjectOpenHashMap<>();
+            Object2ObjectOpenHashMap<StoredKey<?>, List<Planner.Pattern<StoredKey<?>>>> byOutput = new Object2ObjectOpenHashMap<>();
             for (int i = 0; i < patterns.size(); i++) {
-                Planner.Pattern<KindKey<?>> pattern = convert(i, patterns.get(i), stock);
+                Planner.Pattern<StoredKey<?>> pattern = convert(i, patterns.get(i), stock);
                 if (pattern != null) {
                     byOutput.computeIfAbsent(pattern.output(), k -> new ArrayList<>()).add(pattern);
                 }
@@ -349,8 +349,8 @@ public final class CraftingPlanner {
             // A generator provider is an infinite source without inputs. It joins its output's list first, so the
             // stable priority sort below keeps it ahead of real patterns with the same priority (owner decision
             // 2026-10-10: generators have a priority; on a tie the generator goes first, it never runs short).
-            for (Object2IntMap.Entry<KindKey<?>> generated : generators.object2IntEntrySet()) {
-                List<Planner.Pattern<KindKey<?>>> options = new ArrayList<>(
+            for (Object2IntMap.Entry<StoredKey<?>> generated : generators.object2IntEntrySet()) {
+                List<Planner.Pattern<StoredKey<?>>> options = new ArrayList<>(
                         byOutput.getOrDefault(generated.getKey(), List.of()));
                 options.addFirst(
                         new Planner.Pattern<>(PlanTree.GENERATOR, generated.getKey(), 1, 1f, List.of(), List.of()));
@@ -368,10 +368,10 @@ public final class CraftingPlanner {
             BookRoutes book = recipes.isEmpty()
                     ? null
                     : new BookRoutes(recipes, stock, byOutput, this::priority, patterns.size());
-            Planner<KindKey<?>> planner = new Planner<>(stock,
+            Planner<StoredKey<?>> planner = new Planner<>(stock,
                     book != null ? book : k -> byOutput.getOrDefault(k, List.of()),
                     new Planner.Limits(nodeCap, start + timeLimitNanos, chanceCap, System::nanoTime));
-            PlanTree<KindKey<?>> tree;
+            PlanTree<StoredKey<?>> tree;
             if (more.isEmpty()) {
                 tree = planner.plan(rootKeys[0], amount, craftRoot);
             } else {
@@ -392,14 +392,14 @@ public final class CraftingPlanner {
         }
 
         /** The priority of a planner entry: a real pattern's own, or for the generator entry its generators'. */
-        private int priority(Planner.Pattern<KindKey<?>> pattern) {
+        private int priority(Planner.Pattern<StoredKey<?>> pattern) {
             return pattern.id() == PlanTree.GENERATOR
                     ? generators.getInt(pattern.output())
                     : priorities.getInt(pattern.id());
         }
 
         /** Whether two entries for one output are the same pattern; the generator entry is only itself. */
-        private boolean samePattern(Planner.Pattern<KindKey<?>> a, Planner.Pattern<KindKey<?>> b) {
+        private boolean samePattern(Planner.Pattern<StoredKey<?>> a, Planner.Pattern<StoredKey<?>> b) {
             if (a.id() < 0 || b.id() < 0) {
                 return a.id() == b.id();
             }
@@ -410,22 +410,22 @@ public final class CraftingPlanner {
          * The planner's view of pattern {@code id}; null when a tag input matches nothing at all, or when the pattern
          * makes or takes a key the network does not store (energy, an unknown resource).
          */
-        private static Planner.@Nullable Pattern<KindKey<?>> convert(int id, CraftingPattern pattern,
-                Object2LongMap<KindKey<?>> stock) {
+        private static Planner.@Nullable Pattern<StoredKey<?>> convert(int id, CraftingPattern pattern,
+                Object2LongMap<StoredKey<?>> stock) {
             PatternOutput main = pattern.mainOutput();
             if (!StorageKeys.storable(main.key())) {
                 return null;
             }
-            List<Planner.Input<KindKey<?>>> inputs = new ArrayList<>(pattern.inputs().size());
+            List<Planner.Input<StoredKey<?>>> inputs = new ArrayList<>(pattern.inputs().size());
             // Most patterns leave no remainder: the list is made for the first one.
             @Nullable
-            List<Planner.Remainder<KindKey<?>>> remainders = null;
+            List<Planner.Remainder<StoredKey<?>>> remainders = null;
             for (int i = 0; i < pattern.inputs().size(); i++) {
                 PatternInput input = pattern.inputs().get(i);
                 if (input.ingredient() instanceof PatternIngredient.Exact exact && !StorageKeys.storable(exact.key())) {
                     return null;
                 }
-                List<KindKey<?>> candidates = candidates(input.ingredient(), stock);
+                List<StoredKey<?>> candidates = candidates(input.ingredient(), stock);
                 if (candidates.isEmpty()) {
                     return null;
                 }
@@ -433,7 +433,7 @@ public final class CraftingPlanner {
                 boolean returned = PatternReturns.returned(pattern, i);
                 inputs.add(new Planner.Input<>(candidates, input.amount(), returned));
                 if (!returned && PatternTable.hasRemainders(pattern)) {
-                    Planner.Remainder<KindKey<?>> remainder = remainder(candidates.getFirst(), input.amount());
+                    Planner.Remainder<StoredKey<?>> remainder = remainder(candidates.getFirst(), input.amount());
                     if (remainder != null) {
                         if (remainders == null) {
                             remainders = new ArrayList<>(1);
@@ -451,36 +451,36 @@ public final class CraftingPlanner {
          * tag's first entry, so a shortfall names something. Tag checks read the registries' bound tags, which do not
          * change outside a reload.
          */
-        private static List<KindKey<?>> candidates(PatternIngredient ingredient, Object2LongMap<KindKey<?>> stock) {
+        private static List<StoredKey<?>> candidates(PatternIngredient ingredient, Object2LongMap<StoredKey<?>> stock) {
             if (ingredient instanceof PatternIngredient.Exact exact) {
                 return List.of(exact.key());
             }
-            List<KindKey<?>> matches = new ArrayList<>();
-            for (KindKey<?> stored : stock.keySet()) {
+            List<StoredKey<?>> matches = new ArrayList<>();
+            for (StoredKey<?> stored : stock.keySet()) {
                 if (ingredient.matches(stored)) {
                     matches.add(stored);
                 }
             }
-            Optional<KindKey<?>> first = firstOfTag(ingredient);
+            Optional<StoredKey<?>> first = firstOfTag(ingredient);
             if (first.isPresent() && !matches.contains(first.get())) {
                 matches.add(first.get());
             }
             return matches;
         }
 
-        private static Optional<KindKey<?>> firstOfTag(PatternIngredient ingredient) {
+        private static Optional<StoredKey<?>> firstOfTag(PatternIngredient ingredient) {
             if (ingredient instanceof PatternIngredient.ItemTag tag) {
                 Optional<HolderSet.Named<Item>> set = BuiltInRegistries.ITEM.getTag(tag.tag());
                 if (set.isPresent()) {
                     for (Holder<Item> holder : set.get()) {
-                        return Optional.of(new KindKey<>(ResourceKinds.ITEM, ItemKey.of(holder.value())));
+                        return Optional.of(new StoredKey<>(ResourceTypes.ITEM, ItemKey.of(holder.value())));
                     }
                 }
             } else if (ingredient instanceof PatternIngredient.FluidTag tag) {
                 Optional<HolderSet.Named<Fluid>> set = BuiltInRegistries.FLUID.getTag(tag.tag());
                 if (set.isPresent()) {
                     for (Holder<Fluid> holder : set.get()) {
-                        return Optional.of(new KindKey<>(ResourceKinds.FLUID, FluidKey.of(holder.value())));
+                        return Optional.of(new StoredKey<>(ResourceTypes.FLUID, FluidKey.of(holder.value())));
                     }
                 }
             }
@@ -490,7 +490,7 @@ public final class CraftingPlanner {
         /** Whether everything the plan takes from stock is still there. */
         @Override
         public boolean revalidate(Result result) {
-            for (Object2LongMap.Entry<KindKey<?>> entry : result.plan().used().object2LongEntrySet()) {
+            for (Object2LongMap.Entry<StoredKey<?>> entry : result.plan().used().object2LongEntrySet()) {
                 if (network.amount(entry.getKey()) < entry.getLongValue()) {
                     return false;
                 }

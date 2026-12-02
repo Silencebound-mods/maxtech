@@ -1,14 +1,14 @@
 package dev.silencebound.maxtech.lib.api.client.resource;
 
 import dev.silencebound.maxtech.lib.api.conduit.ConduitContents;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import java.util.Optional;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.ApiStatus;
 
 /**
- * How the resources of one {@link ResourceKind} look: a still sprite, optionally a flowing one, the tint that goes over
+ * How the resources of one {@link ResourceType} look: a still sprite, optionally a flowing one, the tint that goes over
  * them, a display name and the light they give off. Registered once per kind on the client
  * ({@link ResourceLooks#register}); conduit contents ({@link ConduitContents}) and screens draw with it. Sprites live
  * on the block atlas and may be animated.

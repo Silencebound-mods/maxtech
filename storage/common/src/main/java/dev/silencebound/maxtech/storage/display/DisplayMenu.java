@@ -3,11 +3,11 @@ package dev.silencebound.maxtech.storage.display;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import java.util.ArrayList;
-import dev.silencebound.maxtech.storage.terminal.KindDescriptions;
-import dev.silencebound.maxtech.storage.network.KindPicks;
+import dev.silencebound.maxtech.storage.terminal.ResourceDescriptions;
+import dev.silencebound.maxtech.storage.network.ResourcePicks;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.condition.ConditionMenu;
 import dev.silencebound.maxtech.storage.display.task.TaskBoardSync;
@@ -379,7 +379,7 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
      * The tags a tag count of {@code key} can pick: an item's tags, else the tags of the key's own kind (a fluid's, a
      * chemical's) by id. Those travel in the settings' item tag field; the counted key's kind says whose tag it is.
      */
-    public static List<TagKey<Item>> tags(KindKey<?> key) {
+    public static List<TagKey<Item>> tags(StoredKey<?> key) {
         if (key.key() instanceof ItemKey item) {
             return ConditionMenu.tags(item.item());
         }
@@ -388,7 +388,7 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
             fluid.fluid().builtInRegistryHolder().tags()
                     .forEach(tag -> tags.add(TagKey.create(Registries.ITEM, tag.location())));
         } else {
-            for (ResourceLocation id : KindDescriptions.tags(key)) {
+            for (ResourceLocation id : ResourceDescriptions.tags(key)) {
                 tags.add(TagKey.create(Registries.ITEM, id));
             }
         }
@@ -406,8 +406,8 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
             DisplayDevice current = device;
             if (current != null && NetworkAccess.canConfigure(player, current)
                     && (containerInput == ClickType.PICKUP || containerInput == ClickType.QUICK_MOVE)) {
-                Optional<KindKey<?>> contents = containerInput == ClickType.PICKUP && buttonNum == 1
-                        ? KindPicks.contained(getCarried(), true)
+                Optional<StoredKey<?>> contents = containerInput == ClickType.PICKUP && buttonNum == 1
+                        ? ResourcePicks.contained(getCarried(), true)
                         : Optional.empty();
                 if (contents.isPresent()) {
                     setKey(current, contents.get());
@@ -436,13 +436,13 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
     private static void setItem(DisplayDevice device, ItemStack stack) {
         DisplaySettings settings = device.settings();
         if (stack.isEmpty()) {
-            device.applySettings(settings.withItem((KindKey<?>) null).withTag(null));
+            device.applySettings(settings.withItem((StoredKey<?>) null).withTag(null));
             return;
         }
         setKey(device, StorageKeys.of(ItemKey.of(stack)));
     }
 
-    private static void setKey(DisplayDevice device, KindKey<?> key) {
+    private static void setKey(DisplayDevice device, StoredKey<?> key) {
         List<TagKey<Item>> tags = tags(key);
         device.applySettings(device.settings().withItem(key).withTag(tags.isEmpty() ? null : tags.get(0)));
     }

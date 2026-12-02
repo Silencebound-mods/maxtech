@@ -1,10 +1,10 @@
 package dev.silencebound.maxtech.lib.neoforge.transfer;
 
-import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindBridge;
-import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindHandler;
+import dev.silencebound.maxtech.lib.neoforge.api.transfer.ResourceBridge;
+import dev.silencebound.maxtech.lib.neoforge.api.transfer.TypeHandler;
 import dev.silencebound.maxtech.lib.platform.CachedBlockLookup;
-import dev.silencebound.maxtech.lib.platform.KindLookup;
-import dev.silencebound.maxtech.lib.platform.KindStorage;
+import dev.silencebound.maxtech.lib.platform.ResourceLookup;
+import dev.silencebound.maxtech.lib.platform.ResourceStorage;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
@@ -15,28 +15,28 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A kind's {@link KindBridge} as the {@link KindLookup} Lib's ports use in common code: each cache wraps the bridge's
- * handler once and keeps the wrapper while the handler instance stays the same.
+ * A kind's {@link ResourceBridge} as the {@link ResourceLookup} Lib's ports use in common code: each cache wraps the
+ * bridge's handler once and keeps the wrapper while the handler instance stays the same.
  */
-public final class BridgeLookup<K> implements KindLookup<K> {
-    private final KindBridge<K> bridge;
+public final class BridgeLookup<K> implements ResourceLookup<K> {
+    private final ResourceBridge<K> bridge;
 
-    public BridgeLookup(KindBridge<K> bridge) {
+    public BridgeLookup(ResourceBridge<K> bridge) {
         this.bridge = bridge;
     }
 
     @Override
-    public CachedBlockLookup<KindStorage<K>> cache(ServerLevel level, BlockPos pos, Direction side,
+    public CachedBlockLookup<ResourceStorage<K>> cache(ServerLevel level, BlockPos pos, Direction side,
             BooleanSupplier isValid, Runnable onInvalidate) {
-        KindBridge.Cache<K> cache = bridge.cache(level, pos, side, isValid, onInvalidate);
+        ResourceBridge.Cache<K> cache = bridge.cache(level, pos, side, isValid, onInvalidate);
         return new CachedBlockLookup<>() {
-            private @Nullable KindHandler<K> last;
-            private @Nullable KindStorage<K> wrapped;
+            private @Nullable TypeHandler<K> last;
+            private @Nullable ResourceStorage<K> wrapped;
 
             @Override
             @SuppressWarnings("ReferenceEquality") // the same handler instance keeps its wrapper
-            public @Nullable KindStorage<K> find() {
-                KindHandler<K> current = cache.handler().orElse(null);
+            public @Nullable ResourceStorage<K> find() {
+                TypeHandler<K> current = cache.handler().orElse(null);
                 if (current != last) {
                     last = current;
                     wrapped = current == null ? null : new Storage<>(current);
@@ -52,11 +52,11 @@ public final class BridgeLookup<K> implements KindLookup<K> {
     }
 
     @Override
-    public Optional<KindStorage<K>> item(ItemStack stack) {
+    public Optional<ResourceStorage<K>> item(ItemStack stack) {
         return bridge.item(stack).map(Storage::new);
     }
 
-    private record Storage<K>(KindHandler<K> handler) implements KindStorage<K> {
+    private record Storage<K>(TypeHandler<K> handler) implements ResourceStorage<K> {
         @Override
         public int size() {
             return handler.size();
@@ -89,7 +89,7 @@ public final class BridgeLookup<K> implements KindLookup<K> {
 
         @Override
         public boolean simulates() {
-            return handler.mode() != KindHandler.Mode.EXECUTE_ONLY;
+            return handler.mode() != TypeHandler.Mode.EXECUTE_ONLY;
         }
 
         @Override

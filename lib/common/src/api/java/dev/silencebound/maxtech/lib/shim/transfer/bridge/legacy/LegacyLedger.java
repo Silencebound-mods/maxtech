@@ -43,8 +43,8 @@ import org.slf4j.Logger;
  * deferred extract is never credited to another side's insert (or the reverse), since sides can reach different tanks.
  *
  * <p>
- * Lib's own moves skip the ledger where they can: its ports ({@code KindMoves}, through {@code ForeignKinds}) and
- * {@code EnergyHandlerUtil.move} at a root move through fluid, energy and non-modifiable item wrappers foreign side
+ * Lib's own moves skip the ledger where they can: its ports ({@code ResourceMoves}, through {@code ForeignResources})
+ * and {@code EnergyHandlerUtil.move} at a root move through fluid, energy and non-modifiable item wrappers foreign side
  * last ({@link LegacyDirect}), counting only what the handler really moved. The ledger remains for every other caller
  * of the capability.
  *

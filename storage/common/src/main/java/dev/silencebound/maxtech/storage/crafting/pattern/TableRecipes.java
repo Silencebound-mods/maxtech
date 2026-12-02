@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.crafting.pattern;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,7 +43,7 @@ public final class TableRecipes {
      * One stonecutting craft of {@code pattern} with {@code keys} as its inputs, or null when its single one-item input
      * matches no stonecutter recipe that gives the pattern's main output ({@link #gives}).
      */
-    public static @Nullable Craft stonecutting(ServerLevel level, CraftingPattern pattern, KindKey<?>[] keys) {
+    public static @Nullable Craft stonecutting(ServerLevel level, CraftingPattern pattern, StoredKey<?>[] keys) {
         if (keys.length != 1 || !(keys[0].key() instanceof ItemKey item) || pattern.inputs().getFirst().amount() != 1) {
             return null;
         }
@@ -68,7 +68,7 @@ public final class TableRecipes {
      * pattern's main output ({@link #gives}): after a datapack change the assembler refuses rather than make something
      * else.
      */
-    public static @Nullable Craft smithing(ServerLevel level, CraftingPattern pattern, KindKey<?>[] keys) {
+    public static @Nullable Craft smithing(ServerLevel level, CraftingPattern pattern, StoredKey<?>[] keys) {
         if (keys.length < 1 || keys.length > 3) {
             return null;
         }

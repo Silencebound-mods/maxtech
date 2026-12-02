@@ -140,7 +140,7 @@ public final class TerminalComfort {
         // transactions at once and may not get all of it back on rollback
         NetworkState network = source.network();
         if (network != null) {
-            return source.amount(network.contents().keyId(network.kindKey(key)));
+            return source.amount(network.contents().keyId(network.storedKey(key)));
         }
         try (Transaction probe = Transaction.openRoot()) {
             return source.extract(StorageKeys.of(key), Integer.MAX_VALUE, probe);

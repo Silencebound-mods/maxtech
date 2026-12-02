@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.dev;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.tool.layer.ConduitLayerContent;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.bulk.BulkContent;
@@ -128,7 +128,7 @@ public final class ShowcaseSteps {
             return StorageNetworks.network(level, StorageNetworks.ID, hub);
         }
 
-        long count(KindKey<?> key) {
+        long count(StoredKey<?> key) {
             NetworkState network = network();
             return network == null ? 0 : network.contents().amount(key);
         }
@@ -222,7 +222,7 @@ public final class ShowcaseSteps {
                                 ? Check.DONE
                                 : Check.OPEN),
                 auto("Then drop " + icon(Items.DIRT) + " dirt in the hopper",
-                        "the bulk drive keeps one kind: dirt goes to the drive at -100",
+                        "the bulk drive keeps one type: dirt goes to the drive at -100",
                         spot -> spot.entity(9, 0, 6) instanceof DriveBlockEntity last && stores(last)
                                 ? Check.DONE
                                 : Check.OPEN));
@@ -526,7 +526,7 @@ public final class ShowcaseSteps {
     }
 
     /** The network once held at least {@code from} of {@code key} and now holds less. */
-    static Detector drops(KindKey<?> key, long from) {
+    static Detector drops(StoredKey<?> key, long from) {
         boolean[] seen = {false};
         return spot -> {
             long count = spot.count(key);
@@ -538,7 +538,7 @@ public final class ShowcaseSteps {
     }
 
     /** The network once held {@code base} or less of {@code key} with the network up, and now holds more. */
-    static Detector rises(KindKey<?> key, long base) {
+    static Detector rises(StoredKey<?> key, long base) {
         boolean[] seen = {false};
         return spot -> {
             NetworkState network = spot.network();
@@ -553,7 +553,7 @@ public final class ShowcaseSteps {
         };
     }
 
-    static Detector reaches(KindKey<?> key, long amount) {
+    static Detector reaches(StoredKey<?> key, long amount) {
         return spot -> spot.count(key) >= amount ? Check.DONE : Check.OPEN;
     }
 

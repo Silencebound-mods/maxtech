@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.lib.api.inventory;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import java.util.function.IntConsumer;
 import java.util.function.Predicate;
 import net.minecraft.world.item.ItemStack;
@@ -46,7 +46,7 @@ public final class InventoryFactory {
         ItemSlots items(SlotRole[] roles, @Nullable Predicate<ItemStack>[] filters, int[] limits, IntConsumer onChange);
 
         /** A tank of {@code kind}; see {@link ResourceTank#create}. */
-        <K> ResourceTank<K> tank(ResourceKind<K> kind, long capacity, Predicate<? super K> filter, Runnable onChange);
+        <K> ResourceTank<K> tank(ResourceType<K> kind, long capacity, Predicate<? super K> filter, Runnable onChange);
 
         /** A fluid tank; see {@link FluidTank#create}. */
         FluidTank fluidTank(long capacity, Predicate<? super FluidKey> filter, Runnable onChange);

@@ -15,7 +15,7 @@ import com.refinedmods.refinedstorage.common.support.resource.ItemResource;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import com.refinedmods.refinedstorage.neoforge.api.RefinedStorageNeoForgeApi;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.bridge.BridgeBlock;
@@ -113,10 +113,10 @@ public final class RsGameTests {
 
     /** The RS calls, in a class of their own so nothing loads RS's classes without RS. */
     private static final class WithRs {
-        private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
-        private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
-        private static final KindKey<ItemKey> DIAMOND = StorageKeys.of(ItemKey.of(Items.DIAMOND));
-        private static final KindKey<ItemKey> GOLD = StorageKeys.of(ItemKey.of(Items.GOLD_INGOT));
+        private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+        private static final StoredKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
+        private static final StoredKey<ItemKey> DIAMOND = StorageKeys.of(ItemKey.of(Items.DIAMOND));
+        private static final StoredKey<ItemKey> GOLD = StorageKeys.of(ItemKey.of(Items.GOLD_INGOT));
         private static final Actor ACTOR = () -> "test";
         private static final BlockPos CABLE = NetworkGameTests.at(5);
         /** Where a cable links the second device (at (3, 1, 3)) to the network. */
@@ -172,7 +172,7 @@ public final class RsGameTests {
             return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("refinedstorage", name));
         }
 
-        private static ResourceKey rs(KindKey<?> key) {
+        private static ResourceKey rs(StoredKey<?> key) {
             if (key.key() instanceof FluidKey fluid) {
                 return new FluidResource(fluid.fluid(), fluid.components());
             }
@@ -294,7 +294,7 @@ public final class RsGameTests {
             return network;
         }
 
-        private static long extract(NetworkState network, KindKey<?> key, long amount) {
+        private static long extract(NetworkState network, StoredKey<?> key, long amount) {
             try (Transaction transaction = Transaction.openRoot()) {
                 long moved = network.extract(key, amount, transaction);
                 transaction.commit();

@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import com.google.gson.JsonElement;
 import com.mojang.serialization.JsonOps;
@@ -69,9 +69,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class OrderGameTests {
     private static final String[] NAMES = {"order_shared_stock", "order_job_through_terminal", "order_refusals",
             "order_list_code_and_codec", "order_resume_partial", "order_duplicates_and_toast"};
-    private static final KindKey<ItemKey> LOG = StorageKeys.of(ItemKey.of(Items.OAK_LOG));
-    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
-    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
+    private static final StoredKey<ItemKey> LOG = StorageKeys.of(ItemKey.of(Items.OAK_LOG));
+    private static final StoredKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final StoredKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
     private static final List<CraftingPlanner.Root> ORDER = List.of(new CraftingPlanner.Root(PLANKS, 8),
             new CraftingPlanner.Root(STICK, 8));
 
@@ -102,11 +102,12 @@ public final class OrderGameTests {
         }
     }
 
-    private static PatternInput in(KindKey<?> key) {
+    private static PatternInput in(StoredKey<?> key) {
         return new PatternInput(new PatternIngredient.Exact(key), 1, Optional.empty(), false);
     }
 
-    private static CraftingPattern crafting(List<PatternInput> inputs, KindKey<?> output, long amount, String recipe) {
+    private static CraftingPattern crafting(List<PatternInput> inputs, StoredKey<?> output, long amount,
+            String recipe) {
         return new CraftingPattern(CraftingPattern.Kind.CRAFTING, inputs,
                 List.of(new PatternOutput(output, amount, 1f)),
                 Optional.of(ResourceLocation.withDefaultNamespace("crafting")),
@@ -169,7 +170,7 @@ public final class OrderGameTests {
         helper.startSequence().thenWaitUntil(() -> network(helper, terminal)).thenExecute(() -> {
             NetworkState network = network(helper, terminal);
             NetworkGameTests.insert(network, LOG, 2);
-            PlanTree<KindKey<?>> shortTree = CraftingPlanner.planOrderNow(network, ORDER).plan();
+            PlanTree<StoredKey<?>> shortTree = CraftingPlanner.planOrderNow(network, ORDER).plan();
             helper.assertValueEqual(shortTree.missing().getLong(LOG), 1L, "one log short together");
             helper.assertTrue(CraftingPlanner.planOrderNow(network, List.of(ORDER.get(1))).plan().complete(),
                     "sticks alone are fine");

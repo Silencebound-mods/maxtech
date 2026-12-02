@@ -10,15 +10,15 @@ import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.silencebound.maxtech.lib.api.recipe.ItemInput;
 import dev.silencebound.maxtech.lib.api.recipe.ItemOutput;
-import dev.silencebound.maxtech.lib.api.recipe.KindInput;
-import dev.silencebound.maxtech.lib.api.recipe.KindOutput;
+import dev.silencebound.maxtech.lib.api.recipe.ResourceInput;
+import dev.silencebound.maxtech.lib.api.recipe.ResourceOutput;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipe;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeShape;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeType;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeViews;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import dev.silencebound.maxtech.lib.viewer.MachineRecipeView;
 import java.lang.reflect.Proxy;
@@ -46,9 +46,10 @@ class MachineEmiTest {
         return new MachineRecipe(TYPE, Optional.empty(),
                 List.of(new ItemInput(Ingredient.of(Items.IRON_INGOT), 3),
                         new ItemInput(Ingredient.of(Items.STICK), 1, false)),
-                List.of(KindInput.of(new KindKey<>(ResourceKinds.FLUID, FluidKey.of(Fluids.WATER)), 250)),
+                List.of(ResourceInput.of(new StoredKey<>(ResourceTypes.FLUID, FluidKey.of(Fluids.WATER)), 250)),
                 List.of(new ItemOutput(new ItemStackTemplate(Items.GOLD_INGOT, 2), 5000)),
-                List.of(new KindOutput(new KindKey<>(ResourceKinds.FLUID, FluidKey.of(Fluids.LAVA)), 100)), 20, 40);
+                List.of(new ResourceOutput(new StoredKey<>(ResourceTypes.FLUID, FluidKey.of(Fluids.LAVA)), 100)), 20,
+                40);
     }
 
     private static MachineEmiCategory category() {

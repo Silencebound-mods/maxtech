@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.lib.api.inventory;
 
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import dev.silencebound.maxtech.lib.api.save.SaveInput;
 import dev.silencebound.maxtech.lib.api.save.SaveOutput;
 import java.util.Objects;
@@ -9,7 +9,7 @@ import java.util.function.Predicate;
 import org.jetbrains.annotations.ApiStatus;
 
 /**
- * A tank holding one resource of one {@link ResourceKind} at a time, with an amount in the kind's unit up to a fixed
+ * A tank holding one resource of one {@link ResourceType} at a time, with an amount in the kind's unit up to a fixed
  * capacity, made by {@link #create} (or {@link FluidTank#create} for fluids) and implemented by Lib only. Empty means
  * no resource and amount 0, never one without the other.
  * <p>
@@ -37,12 +37,12 @@ public interface ResourceTank<K> {
      * An empty tank of {@code kind} holding up to {@code capacity} (at least 1), taking any resource of the kind, that
      * reports changes to {@code onChange}.
      */
-    static <K> ResourceTank<K> create(ResourceKind<K> kind, long capacity, Runnable onChange) {
+    static <K> ResourceTank<K> create(ResourceType<K> kind, long capacity, Runnable onChange) {
         return create(kind, capacity, key -> true, onChange);
     }
 
-    /** Like {@link #create(ResourceKind, long, Runnable)}, taking only what {@code filter} accepts. */
-    static <K> ResourceTank<K> create(ResourceKind<K> kind, long capacity, Predicate<? super K> filter,
+    /** Like {@link #create(ResourceType, long, Runnable)}, taking only what {@code filter} accepts. */
+    static <K> ResourceTank<K> create(ResourceType<K> kind, long capacity, Predicate<? super K> filter,
             Runnable onChange) {
         Objects.requireNonNull(kind, "kind");
         Objects.requireNonNull(filter, "filter");
@@ -54,7 +54,7 @@ public interface ResourceTank<K> {
     }
 
     /** The tank's kind. */
-    ResourceKind<K> kind();
+    ResourceType<K> kind();
 
     /**
      * The resource in the tank, empty when the tank is. The same {@code Optional} instance until the resource changes,

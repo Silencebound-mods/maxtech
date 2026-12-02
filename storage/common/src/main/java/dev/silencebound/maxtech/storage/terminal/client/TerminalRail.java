@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.terminal.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.text.TextFit;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.client.gui.accent.SideTabs;
@@ -11,7 +11,7 @@ import dev.silencebound.maxtech.lib.shim.client.gui.RenderPipelines;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonInfo;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
-import dev.silencebound.maxtech.storage.terminal.KindChoice;
+import dev.silencebound.maxtech.storage.terminal.ResourceTypeChoice;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import dev.silencebound.maxtech.storage.terminal.TerminalPrefs;
@@ -61,7 +61,7 @@ final class TerminalRail extends ExtractWidget {
         /** Whether any part of the filter is not at its default: a kind choice, the craftable filter or a slot. */
         boolean filterActive();
 
-        KindChoice choice();
+        ResourceTypeChoice choice();
 
         boolean craftableOnly();
 
@@ -88,7 +88,7 @@ final class TerminalRail extends ExtractWidget {
     }
 
     private final TerminalMenu menu;
-    private final TerminalPrefs<KindKey<?>> prefs;
+    private final TerminalPrefs<StoredKey<?>> prefs;
     private final @Nullable ResourceLocation current;
     private final @Nullable View view;
     private final Actions actions;
@@ -104,7 +104,8 @@ final class TerminalRail extends ExtractWidget {
      *            listed inline
      */
     TerminalRail(int x, int y, boolean expanded, int availableHeight, TerminalMenu menu,
-            TerminalPrefs<KindKey<?>> prefs, @Nullable ResourceLocation current, @Nullable View view, Actions actions) {
+            TerminalPrefs<StoredKey<?>> prefs, @Nullable ResourceLocation current, @Nullable View view,
+            Actions actions) {
         super(x, y, expanded ? RailLayout.EXPANDED_WIDTH : RailLayout.COLLAPSED_WIDTH, 0,
                 Component.translatable(TerminalContent.RAIL_SCREENS_KEY));
         this.menu = menu;

@@ -5,7 +5,7 @@ import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
@@ -165,11 +165,11 @@ final class PortTestContent {
      * caller's transaction, and what committed is reported to the network after the root commit. Changes made to the
      * chest directly are never reported.
      */
-    static final class ChestProvider extends SnapshotJournal<Object2LongOpenHashMap<KindKey<?>>>
+    static final class ChestProvider extends SnapshotJournal<Object2LongOpenHashMap<StoredKey<?>>>
             implements
                 StorageProvider {
         private final ChestDevice device;
-        private final Object2LongOpenHashMap<KindKey<?>> pending = new Object2LongOpenHashMap<>();
+        private final Object2LongOpenHashMap<StoredKey<?>> pending = new Object2LongOpenHashMap<>();
         private @Nullable Listener listener;
 
         ChestProvider(ChestDevice device) {
@@ -177,7 +177,7 @@ final class PortTestContent {
         }
 
         @Override
-        public long insert(KindKey<?> key, long amount, TransactionContext transaction) {
+        public long insert(StoredKey<?> key, long amount, TransactionContext transaction) {
             ResourceHandler<ItemResource> chest = device.chest();
             if (!(key.key() instanceof ItemKey item) || chest == null || amount <= 0) {
                 return 0;
@@ -189,7 +189,7 @@ final class PortTestContent {
         }
 
         @Override
-        public long extract(KindKey<?> key, long amount, TransactionContext transaction) {
+        public long extract(StoredKey<?> key, long amount, TransactionContext transaction) {
             ResourceHandler<ItemResource> chest = device.chest();
             if (!(key.key() instanceof ItemKey item) || chest == null || amount <= 0) {
                 return 0;
@@ -200,7 +200,7 @@ final class PortTestContent {
             return moved;
         }
 
-        private void record(KindKey<?> key, long delta, TransactionContext transaction) {
+        private void record(StoredKey<?> key, long delta, TransactionContext transaction) {
             if (delta != 0) {
                 updateSnapshots(transaction);
                 pending.addTo(key, delta);
@@ -208,7 +208,7 @@ final class PortTestContent {
         }
 
         @Override
-        public long amount(KindKey<?> key) {
+        public long amount(StoredKey<?> key) {
             ResourceHandler<ItemResource> chest = device.chest();
             if (!(key.key() instanceof ItemKey item) || chest == null) {
                 return 0;
@@ -229,14 +229,14 @@ final class PortTestContent {
             if (chest == null) {
                 return;
             }
-            Object2LongOpenHashMap<KindKey<?>> totals = new Object2LongOpenHashMap<>();
+            Object2LongOpenHashMap<StoredKey<?>> totals = new Object2LongOpenHashMap<>();
             for (int i = 0; i < chest.size(); i++) {
                 ItemResource resource = chest.getResource(i);
                 if (!resource.isEmpty()) {
                     totals.addTo(StorageKeys.of(StackKeys.of(resource)), chest.getAmountAsLong(i));
                 }
             }
-            for (Object2LongMap.Entry<KindKey<?>> entry : totals.object2LongEntrySet()) {
+            for (Object2LongMap.Entry<StoredKey<?>> entry : totals.object2LongEntrySet()) {
                 visitor.visit(entry.getKey(), entry.getLongValue());
             }
         }
@@ -247,21 +247,21 @@ final class PortTestContent {
         }
 
         @Override
-        protected Object2LongOpenHashMap<KindKey<?>> createSnapshot() {
+        protected Object2LongOpenHashMap<StoredKey<?>> createSnapshot() {
             return new Object2LongOpenHashMap<>(pending);
         }
 
         @Override
-        protected void revertToSnapshot(Object2LongOpenHashMap<KindKey<?>> snapshot) {
+        protected void revertToSnapshot(Object2LongOpenHashMap<StoredKey<?>> snapshot) {
             pending.clear();
             pending.putAll(snapshot);
         }
 
         @Override
-        protected void onRootCommit(Object2LongOpenHashMap<KindKey<?>> original) {
+        protected void onRootCommit(Object2LongOpenHashMap<StoredKey<?>> original) {
             Listener current = listener;
             if (current != null) {
-                for (Object2LongMap.Entry<KindKey<?>> entry : pending.object2LongEntrySet()) {
+                for (Object2LongMap.Entry<StoredKey<?>> entry : pending.object2LongEntrySet()) {
                     if (entry.getLongValue() != 0) {
                         current.changed(entry.getKey(), entry.getLongValue());
                     }

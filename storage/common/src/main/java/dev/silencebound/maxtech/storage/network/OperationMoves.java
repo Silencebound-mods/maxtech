@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.network;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import java.util.Arrays;
 
 /**
@@ -10,7 +10,7 @@ import java.util.Arrays;
  * Server thread only.
  *
  * @param <K>
- *            the key type: {@link KindKey} wherever the network moves; any key type works
+ *            the key type: {@link StoredKey} wherever the network moves; any key type works
  */
 public final class OperationMoves<K> {
     private Object[] keys = new Object[4];
@@ -71,7 +71,7 @@ public final class OperationMoves<K> {
     /** Tells {@code network}'s observer about every recorded move; call after the root transaction committed. */
     public void reportTo(NetworkState network) {
         for (int i = 0; i < size; i++) {
-            if (keys[i] instanceof KindKey<?> key) {
+            if (keys[i] instanceof StoredKey<?> key) {
                 network.transferred(key, amounts[i]);
             }
         }

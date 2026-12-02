@@ -4,7 +4,7 @@ import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -92,8 +92,8 @@ public final class ClaimGameTests {
     private static final List<String> NAMES = new ArrayList<>();
     /** Tests that need the default 30-second answer, so expiry cannot hide what they look at. */
     private static final List<String> KEPT = new ArrayList<>();
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
-    private static final KindKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
     private static final BlockPos PORT = NetworkGameTests.at(3);
     private static final BlockPos TARGET = NetworkGameTests.at(4);
     private static final int IDLE_PORTS = 20;
@@ -193,7 +193,7 @@ public final class ClaimGameTests {
         return GameTestHelpers.getBlockEntity(helper, PORT, PortBlockEntity.class);
     }
 
-    private static long stored(GameTestHelper helper, KindKey<?> key) {
+    private static long stored(GameTestHelper helper, StoredKey<?> key) {
         NetworkState network = NetworkGameTests.network(helper, PORT);
         return network == null ? 0 : network.contents().amount(key);
     }

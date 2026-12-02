@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.worker;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.api.crafting.Worker;
 import dev.silencebound.maxtech.storage.crafting.provider.CraftingDeliveries;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -19,7 +19,7 @@ public final class WorkerResults implements CraftingDeliveries.Listener {
     }
 
     @Override
-    public boolean expects(NetworkState network, KindKey<?> key) {
+    public boolean expects(NetworkState network, StoredKey<?> key) {
         if (!network.recipes().anyResultWaiting()) {
             return false;
         }
@@ -33,7 +33,7 @@ public final class WorkerResults implements CraftingDeliveries.Listener {
     }
 
     @Override
-    public void delivered(NetworkState network, KindKey<?> key, long amount) {
+    public void delivered(NetworkState network, StoredKey<?> key, long amount) {
         if (!network.recipes().anyResultWaiting()) {
             return;
         }

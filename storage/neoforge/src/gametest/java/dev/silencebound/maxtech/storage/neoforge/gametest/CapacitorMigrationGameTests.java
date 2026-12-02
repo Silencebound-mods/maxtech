@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.serialization.DynamicOps;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.resource.KeyCounts;
 import dev.silencebound.maxtech.lib.resource.KeyPalette;
@@ -280,14 +280,15 @@ public final class CapacitorMigrationGameTests {
         helper.assertTrue(items.is(EnergyContent.TIER_1.get().asItem()), "bank items are cells");
         helper.assertValueEqual(items.getCount(), 5, "count kept");
 
-        KindKey<ItemKey> cellKey = StorageKeys.of(ItemKey.of(EnergyContent.TIER_1.get().asItem()));
-        KeyPalette<KindKey<?>> palette = new KeyPalette<>(List.of(cellKey, cellKey), new int[]{0, 1}, new long[]{7, 5});
+        StoredKey<ItemKey> cellKey = StorageKeys.of(ItemKey.of(EnergyContent.TIER_1.get().asItem()));
+        KeyPalette<StoredKey<?>> palette = new KeyPalette<>(List.of(cellKey, cellKey), new int[]{0, 1},
+                new long[]{7, 5});
         CompoundTag saved = (CompoundTag) KeyPalette.codec(StorageKeys.STACK_FORMAT).encodeStart(ops, palette)
                 .getOrThrow();
         ListTag keys = Nbt.getListOrEmpty(saved, "keys");
         CompoundTag oldKey = Nbt.getCompoundOrEmpty(keys, 1);
         oldKey.putString("id", old.toString());
-        KeyCounts<KindKey<?>> counts = new KeyCounts<>(new KeyRegistry<KindKey<?>>(StorageKeys::base));
+        KeyCounts<StoredKey<?>> counts = new KeyCounts<>(new KeyRegistry<StoredKey<?>>(StorageKeys::base));
         counts.load(KeyPalette.codec(StorageKeys.STACK_FORMAT).parse(ops, saved).getOrThrow());
         helper.assertValueEqual(counts.kinds(), 1, "one key");
         helper.assertValueEqual(counts.count(counts.registry().intern(cellKey)), 12L, "both counts kept");

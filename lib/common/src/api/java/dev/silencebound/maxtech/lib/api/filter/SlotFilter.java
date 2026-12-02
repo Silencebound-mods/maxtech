@@ -8,9 +8,9 @@ import com.mojang.serialization.ListBuilder;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindTags;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTags;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.transfer.PortFilter.Mode;
 import java.util.Arrays;
 import java.util.Objects;
@@ -26,7 +26,7 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A filter players edit slot by slot: a fixed number of ghost slots that each name one key of a {@link ResourceKind} or
+ * A filter players edit slot by slot: a fixed number of ghost slots that each name one key of a {@link ResourceType} or
  * nothing, a fixed number of tag slots that each name one tag or nothing, an allow or deny {@link Mode}, and whether
  * keys match with their components. The owner (a block entity) fixes the shape (slots and tag slots, at most
  * {@link #MAX_SLOTS} and {@link #MAX_TAGS}) and keeps the filter in a field; {@link #codec} saves it in that shape.
@@ -35,9 +35,9 @@ import org.jspecify.annotations.Nullable;
  * only listed keys, a deny filter everything else; so an empty allow filter passes nothing and an empty deny filter
  * everything, as {@link dev.silencebound.maxtech.lib.api.transfer.PortFilter} does. {@link #empty} starts as an empty
  * deny filter, which passes everything. With components off (the default) a ghost slot matches every key of its item or
- * fluid whatever the components (for other kinds, every key with the same {@link ResourceKind#drawBase}); with them on,
- * only the exact key. Tags match through the kind's {@link KindTags} (items and fluids by Lib); a tag of a kind without
- * tag support, or one no data pack fills, matches nothing.
+ * fluid whatever the components (for other kinds, every key with the same {@link ResourceType#drawBase}); with them on,
+ * only the exact key. Tags match through the kind's {@link ResourceTags} (items and fluids by Lib); a tag of a kind
+ * without tag support, or one no data pack fills, matches nothing.
  * <p>
  * A saved key that no longer loads (its mod or a component's mod was removed) stays in its slot as saved, matches
  * nothing and is saved back, so it returns with its mod; {@link #isUnknown} tells such a slot from an empty one.
@@ -56,7 +56,7 @@ public final class SlotFilter<K> {
     /** The most tag slots a filter may have. */
     public static final int MAX_TAGS = 27;
 
-    private final ResourceKind<K> kind;
+    private final ResourceType<K> kind;
     private final Mode mode;
     private final boolean matchComponents;
     private final @Nullable Object[] keys;
@@ -68,7 +68,7 @@ public final class SlotFilter<K> {
     private final int listedKeys;
 
     @SuppressWarnings("unchecked") // arrays of the kind's own keys and tests
-    private SlotFilter(ResourceKind<K> kind, Mode mode, boolean matchComponents, @Nullable Object[] keys,
+    private SlotFilter(ResourceType<K> kind, Mode mode, boolean matchComponents, @Nullable Object[] keys,
             @Nullable Tag[] unknown, @Nullable ResourceLocation[] tags) {
         this.kind = Objects.requireNonNull(kind, "kind");
         this.mode = Objects.requireNonNull(mode, "mode");
@@ -89,7 +89,7 @@ public final class SlotFilter<K> {
         this.tagTests = new Predicate[tags.length];
         for (int i = 0; i < tags.length; i++) {
             ResourceLocation tag = tags[i];
-            tagTests[i] = tag == null ? SlotFilter::nothing : KindTags.test(kind, tag).orElse(SlotFilter::nothing);
+            tagTests[i] = tag == null ? SlotFilter::nothing : ResourceTags.test(kind, tag).orElse(SlotFilter::nothing);
         }
     }
 
@@ -100,14 +100,14 @@ public final class SlotFilter<K> {
      * @throws IllegalArgumentException
      *             for a shape outside 0 to {@link #MAX_SLOTS} slots and 0 to {@link #MAX_TAGS} tag slots
      */
-    public static <K> SlotFilter<K> empty(ResourceKind<K> kind, int slots, int tags) {
+    public static <K> SlotFilter<K> empty(ResourceType<K> kind, int slots, int tags) {
         checkShape(slots, tags);
         return new SlotFilter<>(kind, Mode.DENY, false, new Object[slots], new Tag[slots], new ResourceLocation[tags]);
     }
 
-    /** {@link #empty} of {@link ResourceKinds#ITEM}: what Lib's menu filter edits. */
+    /** {@link #empty} of {@link ResourceTypes#ITEM}: what Lib's menu filter edits. */
     public static SlotFilter<ItemKey> items(int slots, int tags) {
-        return empty(ResourceKinds.ITEM, slots, tags);
+        return empty(ResourceTypes.ITEM, slots, tags);
     }
 
     private static void checkShape(int slots, int tags) {
@@ -162,7 +162,7 @@ public final class SlotFilter<K> {
     }
 
     /** The filter's kind. */
-    public ResourceKind<K> kind() {
+    public ResourceType<K> kind() {
         return kind;
     }
 
@@ -302,7 +302,7 @@ public final class SlotFilter<K> {
 
     /**
      * Saves {@code {"mode": "allow" | "deny", "match_components": bool, "keys": [{"slot": n, "key": ...}], "tags":
-     * [{"slot": n, "tag": "ns:path"}]}}, keys in the kind's own {@link ResourceKind#codec()}; give registry-aware ops
+     * [{"slot": n, "tag": "ns:path"}]}}, keys in the kind's own {@link ResourceType#codec()}; give registry-aware ops
      * for kinds whose keys carry components. Every field may be left out (mode deny, components off, nothing named).
      * Decoding always gives a filter of {@code slots} and {@code tags}: entries for slots outside it, a second entry
      * for one slot and tags that are no identifier are dropped; a key that does not load is kept (see the class
@@ -311,7 +311,7 @@ public final class SlotFilter<K> {
      * @throws IllegalArgumentException
      *             for a shape {@link #empty} refuses
      */
-    public static <K> Codec<SlotFilter<K>> codec(ResourceKind<K> kind, int slots, int tags) {
+    public static <K> Codec<SlotFilter<K>> codec(ResourceType<K> kind, int slots, int tags) {
         checkShape(slots, tags);
         return RecordCodecBuilder.create(filter -> filter
                 .group(Mode.CODEC.optionalFieldOf("mode", Mode.DENY).forGetter(SlotFilter::mode),
@@ -326,11 +326,11 @@ public final class SlotFilter<K> {
 
     /**
      * Sends a filter of {@code slots} and {@code tags} from server to client: the mode, the components flag, then per
-     * ghost slot empty, a key in the kind's {@link ResourceKind#streamCodec()} or unknown (without the saved data),
+     * ghost slot empty, a key in the kind's {@link ResourceType#streamCodec()} or unknown (without the saved data),
      * then per tag slot an optional identifier. Both sides must agree on the shape, which travels with neither; Lib's
      * menu takes it from the declaration. Encoding a filter of another shape throws {@link IllegalArgumentException}.
      */
-    public static <K> StreamCodec<RegistryFriendlyByteBuf, SlotFilter<K>> streamCodec(ResourceKind<K> kind, int slots,
+    public static <K> StreamCodec<RegistryFriendlyByteBuf, SlotFilter<K>> streamCodec(ResourceType<K> kind, int slots,
             int tags) {
         checkShape(slots, tags);
         StreamCodec<RegistryFriendlyByteBuf, K> keyCodec = kind.streamCodec();

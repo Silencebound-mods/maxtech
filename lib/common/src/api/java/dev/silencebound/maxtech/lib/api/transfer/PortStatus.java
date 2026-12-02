@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.lib.api.transfer;
 import java.util.Optional;
 import org.jetbrains.annotations.ApiStatus;
 
-/** What a {@link TransferPort} last did with one resource kind, for screens and probes. Immutable; any thread. */
+/** What a {@link TransferPort} last did with one resource type, for screens and probes. Immutable; any thread. */
 @ApiStatus.Experimental
 public enum PortStatus {
     /** No face pushes or pulls the kind, or the port is stopped. */

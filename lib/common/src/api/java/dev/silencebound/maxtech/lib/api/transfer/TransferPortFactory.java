@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.lib.api.transfer;
 
 import dev.silencebound.maxtech.lib.api.energy.EnergyEndpoint;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import java.util.List;
 import java.util.Map;
@@ -62,7 +62,7 @@ public final class TransferPortFactory {
      */
     @ApiStatus.Internal
     public record Spec(@Nullable Function<ServerLevel, TaskGroup> tasks, List<Buffer> buffers,
-            Map<ResourceKind<?>, Long> rates, PortSettings defaults, Runnable onSettingsChanged) {
+            Map<ResourceType<?>, Long> rates, PortSettings defaults, Runnable onSettingsChanged) {
         /** Copies the lists, which the builder keeps changing. */
         public Spec {
             buffers = List.copyOf(buffers);
@@ -74,14 +74,14 @@ public final class TransferPortFactory {
      * One buffer of a port.
      *
      * @param kind
-     *            its resource kind
+     *            its resource type
      * @param buffer
      *            the buffer as the builder took it
      * @param modes
      *            the modes it takes part in, without {@code OFF}
      */
     @ApiStatus.Internal
-    public record Buffer(ResourceKind<?> kind, Object buffer, Set<PortFaceMode> modes) {
+    public record Buffer(ResourceType<?> kind, Object buffer, Set<PortFaceMode> modes) {
     }
 
     /**

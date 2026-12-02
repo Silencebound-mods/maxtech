@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.lib.api.menu;
 
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import java.util.List;
 import java.util.Set;
 import org.jetbrains.annotations.ApiStatus;
@@ -23,7 +23,7 @@ import org.jspecify.annotations.Nullable;
  *         Layout.playerInventory());
  * }</pre>
  *
- * Nodes are immutable records; any thread. Pure Java with no Minecraft types (a faces node names Lib resource kinds),
+ * Nodes are immutable records; any thread. Pure Java with no Minecraft types (a faces node names Lib resource types),
  * so layouts can be tested in plain JUnit.
  */
 public sealed interface Layout {
@@ -152,7 +152,7 @@ public sealed interface Layout {
      * kind must be one of {@code port}'s (the definition reports a problem otherwise).
      */
     @ApiStatus.Experimental
-    static Layout faces(PortValue port, ResourceKind<?>... kinds) {
+    static Layout faces(PortValue port, ResourceType<?>... kinds) {
         return new Faces(port, kinds.length == 0 ? port.kinds() : List.of(kinds));
     }
 
@@ -440,7 +440,7 @@ public sealed interface Layout {
      *            the kinds shown, one net each, top to bottom
      */
     @ApiStatus.Experimental
-    record Faces(PortValue port, List<ResourceKind<?>> kinds) implements Leaf {
+    record Faces(PortValue port, List<ResourceType<?>> kinds) implements Leaf {
         /** Copies {@code kinds}, which must not be empty or hold a kind twice. */
         public Faces {
             kinds = List.copyOf(kinds);

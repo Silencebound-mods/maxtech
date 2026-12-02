@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.crafting.stock;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.Locale;
 import java.util.Optional;
@@ -33,7 +33,7 @@ import net.minecraft.util.StringRepresentable;
  *            the rule requests nothing until switched on again (from the keeper's screen or by a logic rule, M7L2 chunk
  *            15); it still tracks whether it is filling
  */
-public record StockRule(Optional<KindKey<?>> key, long keep, long restart, long batch, int priority, int cpuTier,
+public record StockRule(Optional<StoredKey<?>> key, long keep, long restart, long batch, int priority, int cpuTier,
         Redstone redstone, boolean switchedOff) {
     /** Amounts stay well inside a long, so a step button never overflows. */
     public static final long MAX_AMOUNT = Long.MAX_VALUE / 16;
@@ -70,11 +70,11 @@ public record StockRule(Optional<KindKey<?>> key, long keep, long restart, long 
         return key.isPresent() && keep > 0 && StorageKeys.movable(key.get());
     }
 
-    public StockRule withKey(Optional<KindKey<?>> key) {
+    public StockRule withKey(Optional<StoredKey<?>> key) {
         return new StockRule(key, keep, restart, batch, priority, cpuTier, redstone, switchedOff);
     }
 
-    /** The rule for an item key; allocates its kind key. */
+    /** The rule for an item key; allocates its stored key. */
     public StockRule withKey(ItemKey key) {
         return withKey(Optional.of(StorageKeys.of(key)));
     }

@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
@@ -58,11 +58,11 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class LogicForEachGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
-    private static final KindKey<ItemKey> ANVIL = StorageKeys.of(ItemKey.of(Items.ANVIL));
-    private static final KindKey<ItemKey> CHIPPED = StorageKeys.of(ItemKey.of(Items.CHIPPED_ANVIL));
-    private static final KindKey<ItemKey> DAMAGED = StorageKeys.of(ItemKey.of(Items.DAMAGED_ANVIL));
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
-    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
+    private static final StoredKey<ItemKey> ANVIL = StorageKeys.of(ItemKey.of(Items.ANVIL));
+    private static final StoredKey<ItemKey> CHIPPED = StorageKeys.of(ItemKey.of(Items.CHIPPED_ANVIL));
+    private static final StoredKey<ItemKey> DAMAGED = StorageKeys.of(ItemKey.of(Items.DAMAGED_ANVIL));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
     private static final String CAP = "logic_each_cap_stops_and_says_so";
 
     static {
@@ -121,8 +121,8 @@ public final class LogicForEachGameTests {
     }
 
     /** The items the stand-in queue was asked to craft for the controller's network, in order. */
-    private static List<KindKey<?>> requested(GameTestHelper helper, LogicControllerBlockEntity entity) {
-        List<KindKey<?>> keys = new ArrayList<>();
+    private static List<StoredKey<?>> requested(GameTestHelper helper, LogicControllerBlockEntity entity) {
+        List<StoredKey<?>> keys = new ArrayList<>();
         for (StockKeepingGameTests.Call call : StockKeepingGameTests.QUEUE.calls(network(helper, entity))) {
             keys.add(call.request().key());
         }
@@ -220,7 +220,7 @@ public final class LogicForEachGameTests {
             entity.worker().setGraph(0, "Status", graph);
         }).thenWaitUntil(() -> helper.assertValueEqual(checked(entity), 2L, "items checked")).thenExecute(() -> {
             // The keeper asks for its own crafts too; logic's are the ones of 7.
-            List<KindKey<?>> logic = new ArrayList<>();
+            List<StoredKey<?>> logic = new ArrayList<>();
             for (StockKeepingGameTests.Call call : StockKeepingGameTests.QUEUE.calls(network(helper, entity))) {
                 if (call.request().amount() == 7) {
                     logic.add(call.request().key());
@@ -351,7 +351,7 @@ public final class LogicForEachGameTests {
                     helper.assertValueEqual(loaded.worker().graph(0), graph, "the graph after a save and load");
                     helper.assertValueEqual(checked(loaded), 3L, "the loaded graph went through the tag");
                     // The network may be a new one after the controller was replaced; then all its requests are new.
-                    List<KindKey<?>> asked = requested(helper, loaded);
+                    List<StoredKey<?>> asked = requested(helper, loaded);
                     int base = network(helper, loaded) == before[0] ? askedBefore[0] : 0;
                     helper.assertValueEqual(asked.size(), base + 2, "the loaded graph asked twice more");
                     helper.assertValueEqual(asked.subList(base, asked.size()), List.of(CHIPPED, DAMAGED),

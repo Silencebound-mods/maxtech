@@ -7,7 +7,7 @@ final class ChemicalRadiation {
     private ChemicalRadiation() {
     }
 
-    /** Whether {@code key}, a chemical kind key's key, is radioactive (nuclear waste, polonium, plutonium...). */
+    /** Whether {@code key}, a chemical stored key's key, is radioactive (nuclear waste, polonium, plutonium...). */
     static boolean radioactive(Object key) {
         return key instanceof Chemical chemical && chemical.isRadioactive();
     }

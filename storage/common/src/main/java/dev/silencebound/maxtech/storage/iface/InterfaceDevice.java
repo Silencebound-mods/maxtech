@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.iface;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.crafting.worker.BlockingMode;
 import dev.silencebound.maxtech.storage.network.LogicMover;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
@@ -32,12 +32,12 @@ public interface InterfaceDevice extends SettingsCopyable, LogicMover, RedstoneC
 
     /** Logic moves go through the stock: see {@link InterfaceWorker#logicMove}. */
     @Override
-    default long logicMove(KindKey<?> key, long amount, boolean intoDevice, long gameTime) {
+    default long logicMove(StoredKey<?> key, long amount, boolean intoDevice, long gameTime) {
         return worker().logicMove(key, amount, intoDevice);
     }
 
     @Override
-    default long logicHeld(KindKey<?> key) {
+    default long logicHeld(StoredKey<?> key) {
         return StorageKeys.movable(key) ? worker().stockAmount(key) : 0;
     }
 

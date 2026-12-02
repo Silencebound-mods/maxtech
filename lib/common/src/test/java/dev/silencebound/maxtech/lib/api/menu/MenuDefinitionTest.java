@@ -11,8 +11,8 @@ import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.inventory.ResourceTank;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.resource.AmountUnit;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.TestKindTable;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.api.resource.TestResourceTypeTable;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -28,11 +28,11 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The checks a {@link MenuDefinition} runs when it is built, without Lib's backend (not strict). Tanks use a kind of
- * their own: {@code ResourceKinds}, and with it the fluid tank, needs registries.
+ * their own: {@code ResourceTypes}, and with it the fluid tank, needs registries.
  */
 class MenuDefinitionTest {
     private static final ItemSlots.Builder SHAPE = ItemSlots.builder(5).output(1, 5);
-    private static final ResourceKind<Integer> SPARK = new TestKindTable().register(
+    private static final ResourceType<Integer> SPARK = new TestResourceTypeTable().register(
             ResourceLocation.fromNamespaceAndPath("test", "definition_spark"), Codec.INT, ByteBufCodecs.VAR_INT.cast(),
             AmountUnit.ITEMS);
 

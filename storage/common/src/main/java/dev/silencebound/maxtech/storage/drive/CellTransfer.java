@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.drive;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.cell.CellInventory;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -200,7 +200,7 @@ public final class CellTransfer {
         int result;
         /** The mode {@link #result} belongs to. */
         int ended;
-        final ObjectArrayList<KindKey<?>> keys = new ObjectArrayList<>();
+        final ObjectArrayList<StoredKey<?>> keys = new ObjectArrayList<>();
         int cursor;
         boolean started;
         boolean moved;
@@ -215,10 +215,10 @@ public final class CellTransfer {
     }
 
     private final class Task implements StorageTask, StorageProvider.Visitor {
-        private ObjectArrayList<KindKey<?>> collecting = new ObjectArrayList<>();
+        private ObjectArrayList<StoredKey<?>> collecting = new ObjectArrayList<>();
 
         @Override
-        public void visit(KindKey<?> key, long amount) {
+        public void visit(StoredKey<?> key, long amount) {
             // Kinds the network does not move would only stall the pass; they stay in the cell.
             if (StorageKeys.movable(key)) {
                 collecting.add(key);
@@ -276,7 +276,7 @@ public final class CellTransfer {
                         return budget;
                     }
                 }
-                KindKey<?> key = state.keys.get(state.cursor);
+                StoredKey<?> key = state.keys.get(state.cursor);
                 long moved = state.mode == EMPTY ? emptyOne(cell, key, transfer) : fillOne(cell, key, transfer);
                 budget--;
                 if (moved > 0) {
@@ -305,7 +305,7 @@ public final class CellTransfer {
             }
             IntIterator ids = network.contents().snapshot().totals().keySet().iterator();
             while (ids.hasNext()) {
-                KindKey<?> key = network.kindKey(ids.nextInt());
+                StoredKey<?> key = network.storedKey(ids.nextInt());
                 if (key != null) {
                     state.keys.add(key);
                 }
@@ -334,11 +334,11 @@ public final class CellTransfer {
      * One batch of {@code key} from the cell into the network: the network takes what it has room for (the draining
      * cell refuses its share), then the cell gives exactly that. Returns what moved.
      */
-    static long emptyOne(CellInventory cell, KindKey<?> key, StorageTransfer transfer) {
+    static long emptyOne(CellInventory cell, StoredKey<?> key, StorageTransfer transfer) {
         if (!StorageKeys.movable(key)) {
             return 0;
         }
-        long want = Math.min(cell.amount(key), transfer.batchLimit(key.kind()));
+        long want = Math.min(cell.amount(key), transfer.batchLimit(key.type()));
         if (want <= 0) {
             return 0;
         }
@@ -357,11 +357,11 @@ public final class CellTransfer {
      * gives up to that from its other providers, and the cell must then store exactly that. Measured by the cell's
      * count, so a void-overflow cell never reports as stored what it would destroy. Returns what moved.
      */
-    static long fillOne(CellInventory cell, KindKey<?> key, StorageTransfer transfer) {
+    static long fillOne(CellInventory cell, StoredKey<?> key, StorageTransfer transfer) {
         if (!StorageKeys.movable(key)) {
             return 0;
         }
-        long want = transfer.batchLimit(key.kind());
+        long want = transfer.batchLimit(key.type());
         try (Transaction root = Transaction.openRoot()) {
             long room;
             try (Transaction simulation = Transaction.open(root)) {

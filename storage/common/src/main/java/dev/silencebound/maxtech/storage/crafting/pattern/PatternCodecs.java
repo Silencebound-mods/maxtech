@@ -4,8 +4,8 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
@@ -46,13 +46,13 @@ public final class PatternCodecs {
             : DataResult.error(() -> "amount out of range: " + amount));
 
     /**
-     * A pattern's key: read through {@link StorageKeys#CODEC}, so a key saved before patterns held kind keys
-     * ({@code kind: item|fluid}) loads as its kind key. Energy and unknown resources are decode errors, so a pattern
+     * A pattern's key: read through {@link StorageKeys#CODEC}, so a key saved before patterns held stored keys
+     * ({@code kind: item|fluid}) loads as its stored key. Energy and unknown resources are decode errors, so a pattern
      * with a key of a removed mod stays kept as saved ({@link #KEPT_PATTERN}) and is never planned.
      */
-    public static final Codec<KindKey<?>> KEY = StorageKeys.CODEC
-            .validate(key -> key.kind() == ResourceKinds.ENERGY || key.isUnknown()
-                    ? DataResult.error(() -> "not a pattern key: " + key.kindId())
+    public static final Codec<StoredKey<?>> KEY = StorageKeys.CODEC
+            .validate(key -> key.type() == ResourceTypes.ENERGY || key.isUnknown()
+                    ? DataResult.error(() -> "not a pattern key: " + key.typeId())
                     : DataResult.success(key));
 
     private static final MapCodec<PatternIngredient.Exact> EXACT = KEY.fieldOf("key").xmap(PatternIngredient.Exact::new,

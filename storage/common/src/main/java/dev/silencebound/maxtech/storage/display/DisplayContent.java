@@ -246,7 +246,7 @@ public final class DisplayContent {
                 case CRAFTING_STEPS -> "Crafting steps";
                 case CRAFTING_CPUS -> "Crafting CPUs";
                 case TOP_ITEMS -> "Top items";
-                case STORAGE_KINDS -> "Storage by kind";
+                case STORAGE_KINDS -> "Storage by type";
                 case ATTACHED -> "Block behind";
                 case ATTACHED_ITEMS -> "Items behind";
                 case ATTACHED_STATUS -> "Machine behind";

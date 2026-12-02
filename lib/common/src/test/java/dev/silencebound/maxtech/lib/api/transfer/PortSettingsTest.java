@@ -6,8 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.mojang.serialization.Codec;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.TestKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.api.resource.TestResourceTypes;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import java.util.List;
 import java.util.Optional;
@@ -19,35 +19,38 @@ import net.minecraft.nbt.Tag;
 import org.junit.jupiter.api.Test;
 
 class PortSettingsTest {
-    private static final Codec<PortSettings> CODEC = PortSettings.codec(TestKinds::byId);
+    private static final Codec<PortSettings> CODEC = PortSettings.codec(TestResourceTypes::byId);
 
     private static PortSettings sample() {
-        return PortSettings.EMPTY.withMode(TestKinds.TEXT, Direction.UP, PortFaceMode.PUSH)
-                .withFilter(TestKinds.TEXT,
-                        Optional.of(PortFilter.of(TestKinds.TEXT, PortFilter.Mode.DENY, List.of("apple"), List.of())))
-                .withMode(TestKinds.NUMBER, Direction.WEST, PortFaceMode.PULL).withRate(TestKinds.NUMBER, 250);
+        return PortSettings.EMPTY.withMode(TestResourceTypes.TEXT, Direction.UP, PortFaceMode.PUSH)
+                .withFilter(TestResourceTypes.TEXT,
+                        Optional.of(PortFilter.of(TestResourceTypes.TEXT, PortFilter.Mode.DENY, List.of("apple"),
+                                List.of())))
+                .withMode(TestResourceTypes.NUMBER, Direction.WEST, PortFaceMode.PULL)
+                .withRate(TestResourceTypes.NUMBER, 250);
     }
 
     @Test
     void settingsArePerKind() {
         PortSettings settings = sample();
-        assertEquals(PortFaceMode.PUSH, settings.mode(TestKinds.TEXT, Direction.UP));
-        assertEquals(PortFaceMode.OFF, settings.mode(TestKinds.NUMBER, Direction.UP));
-        assertEquals(PortFaceMode.PULL, settings.mode(TestKinds.NUMBER, Direction.WEST));
-        assertEquals(0, settings.rate(TestKinds.TEXT));
-        assertEquals(250, settings.rate(TestKinds.NUMBER));
-        assertFalse(settings.allows(TestKinds.TEXT, "apple"));
-        assertTrue(settings.allows(TestKinds.TEXT, "pear"));
-        assertTrue(settings.allows(TestKinds.NUMBER, 1));
-        assertEquals(List.<ResourceKind<?>>of(TestKinds.TEXT, TestKinds.NUMBER), settings.kinds());
+        assertEquals(PortFaceMode.PUSH, settings.mode(TestResourceTypes.TEXT, Direction.UP));
+        assertEquals(PortFaceMode.OFF, settings.mode(TestResourceTypes.NUMBER, Direction.UP));
+        assertEquals(PortFaceMode.PULL, settings.mode(TestResourceTypes.NUMBER, Direction.WEST));
+        assertEquals(0, settings.rate(TestResourceTypes.TEXT));
+        assertEquals(250, settings.rate(TestResourceTypes.NUMBER));
+        assertFalse(settings.allows(TestResourceTypes.TEXT, "apple"));
+        assertTrue(settings.allows(TestResourceTypes.TEXT, "pear"));
+        assertTrue(settings.allows(TestResourceTypes.NUMBER, 1));
+        assertEquals(List.<ResourceType<?>>of(TestResourceTypes.TEXT, TestResourceTypes.NUMBER), settings.kinds());
     }
 
     @Test
     void kindsBackAtTheirDefaultsAreDropped() {
-        PortSettings settings = sample().withFaces(TestKinds.NUMBER, PortFaces.NONE).withRate(TestKinds.NUMBER, 0);
-        assertEquals(List.<ResourceKind<?>>of(TestKinds.TEXT), settings.kinds());
-        assertEquals(PortSettings.EMPTY,
-                settings.withFaces(TestKinds.TEXT, PortFaces.NONE).withFilter(TestKinds.TEXT, Optional.empty()));
+        PortSettings settings = sample().withFaces(TestResourceTypes.NUMBER, PortFaces.NONE)
+                .withRate(TestResourceTypes.NUMBER, 0);
+        assertEquals(List.<ResourceType<?>>of(TestResourceTypes.TEXT), settings.kinds());
+        assertEquals(PortSettings.EMPTY, settings.withFaces(TestResourceTypes.TEXT, PortFaces.NONE)
+                .withFilter(TestResourceTypes.TEXT, Optional.empty()));
     }
 
     @Test
@@ -68,7 +71,7 @@ class PortSettingsTest {
         Nbt.getListOrEmpty(saved, "kinds").add(gone);
 
         PortSettings loaded = CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
-        assertEquals(List.<Tag>of(gone), loaded.unknownKinds());
+        assertEquals(List.<Tag>of(gone), loaded.unknownTypes());
         assertEquals(saved, CODEC.encodeStart(NbtOps.INSTANCE, loaded).getOrThrow());
     }
 
@@ -87,9 +90,9 @@ class PortSettingsTest {
         saved.put("kinds", kinds);
 
         PortSettings loaded = CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
-        assertEquals(List.<Tag>of(broken), loaded.unknownKinds());
-        assertEquals(1 << 2, loaded.faces(TestKinds.TEXT));
-        assertEquals(List.of(), loaded.withRate(TestKinds.NUMBER, 10).unknownKinds());
+        assertEquals(List.<Tag>of(broken), loaded.unknownTypes());
+        assertEquals(1 << 2, loaded.faces(TestResourceTypes.TEXT));
+        assertEquals(List.of(), loaded.withRate(TestResourceTypes.NUMBER, 10).unknownTypes());
     }
 
     @Test
@@ -107,7 +110,7 @@ class PortSettingsTest {
         saved.put("kinds", kinds);
 
         PortSettings loaded = CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
-        assertEquals(1 << 2, loaded.faces(TestKinds.TEXT));
-        assertEquals(List.<Tag>of(broken), loaded.unknownKinds());
+        assertEquals(1 << 2, loaded.faces(TestResourceTypes.TEXT));
+        assertEquals(List.<Tag>of(broken), loaded.unknownTypes());
     }
 }

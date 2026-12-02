@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.storage.network.StorageKeys;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -76,9 +76,9 @@ public final class CraftRequestGameTests {
     private static final String FURNACE = "craft_request_furnace_job";
     private static final String CRAFTABLES = "craft_request_craftables";
     private static final String PARTIAL = "craft_request_partial_start";
-    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
-    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
-    private static final KindKey<ItemKey> LOG = StorageKeys.of(ItemKey.of(Items.OAK_LOG));
+    private static final StoredKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final StoredKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
+    private static final StoredKey<ItemKey> LOG = StorageKeys.of(ItemKey.of(Items.OAK_LOG));
 
     static {
         TestStorage.init();
@@ -177,7 +177,7 @@ public final class CraftRequestGameTests {
         return session;
     }
 
-    private static RequestPayloads.Request plan(TerminalMenu menu, KindKey<?> key, long amount) {
+    private static RequestPayloads.Request plan(TerminalMenu menu, StoredKey<?> key, long amount) {
         return new RequestPayloads.Request(menu.containerId, RequestPayloads.Action.PLAN, 7, Optional.of(key), amount,
                 Optional.empty());
     }
@@ -203,13 +203,13 @@ public final class CraftRequestGameTests {
     }
 
     /** The recorded updates of synced list {@code list}, decoded through its codec as a client gets them. */
-    private static List<SyncedListUpdate<KindKey<?>>> updates(GameTestHelper helper, List<CustomPacketPayload> sent,
-            SyncedListType<KindKey<?>> list) {
-        List<SyncedListUpdate<KindKey<?>>> found = new ArrayList<>();
+    private static List<SyncedListUpdate<StoredKey<?>>> updates(GameTestHelper helper, List<CustomPacketPayload> sent,
+            SyncedListType<StoredKey<?>> list) {
+        List<SyncedListUpdate<StoredKey<?>>> found = new ArrayList<>();
         for (CustomPacketPayload payload : sent) {
             if (payload.type().equals(list.payloadType())) {
                 @SuppressWarnings("unchecked") // the type id names the list kind
-                SyncedListUpdate<KindKey<?>> update = (SyncedListUpdate<KindKey<?>>) payload;
+                SyncedListUpdate<StoredKey<?>> update = (SyncedListUpdate<StoredKey<?>>) payload;
                 RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(),
                         helper.getLevel().registryAccess());
                 list.codec().encode(buf, update);
@@ -328,7 +328,7 @@ public final class CraftRequestGameTests {
             helper.assertValueEqual(view.nodeKey(0), STICK, "root key");
             helper.assertValueEqual(view.providers().get(view.nodes().getFirst().provider()),
                     Component.translatable(RequestContent.PROVIDER_CRAFTING_KEY), "root provider");
-            Set<KindKey<?>> missing = new ObjectOpenHashSet<>();
+            Set<StoredKey<?>> missing = new ObjectOpenHashSet<>();
             for (PlanView.Missing entry : view.missing()) {
                 missing.add(entry.key());
             }
@@ -387,8 +387,8 @@ public final class CraftRequestGameTests {
      * job's tree and step deltas follow it to done; the client's progress copy ends empty and the job list ends empty.
      */
     private static void furnaceJob(GameTestHelper helper) {
-        KindKey<ItemKey> rawIron = StorageKeys.of(ItemKey.of(Items.RAW_IRON));
-        KindKey<ItemKey> iron = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
+        StoredKey<ItemKey> rawIron = StorageKeys.of(ItemKey.of(Items.RAW_IRON));
+        StoredKey<ItemKey> iron = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
         CraftingPattern smelt = new CraftingPattern(CraftingPattern.Kind.PROCESSING,
                 List.of(in(new PatternIngredient.Exact(rawIron), 1),
                         in(new PatternIngredient.Exact(StorageKeys.of(ItemKey.of(Items.COAL))), 1)),
@@ -450,12 +450,12 @@ public final class CraftRequestGameTests {
                     helper.assertValueEqual(watched.getLast().state(), JobState.DONE, "the view reaches done");
                 }).thenIdle(25).thenExecute(() -> {
                     menu[0].broadcastChanges();
-                    List<SyncedListUpdate<KindKey<?>>> progress = updates(helper, sent, RequestContent.PROGRESS);
+                    List<SyncedListUpdate<StoredKey<?>>> progress = updates(helper, sent, RequestContent.PROGRESS);
                     helper.assertTrue(progress.getFirst().reset(), "the progress dump");
                     helper.assertTrue(progress.getFirst().countCount() > 0, "crafts to run at the start");
                     helper.assertTrue(progress.size() > 1 && !progress.getLast().reset(), "deltas followed");
-                    ClientSyncedList<KindKey<?>> client = new ClientSyncedList<>();
-                    for (SyncedListUpdate<KindKey<?>> update : progress) {
+                    ClientSyncedList<StoredKey<?>> client = new ClientSyncedList<>();
+                    for (SyncedListUpdate<StoredKey<?>> update : progress) {
                         client.apply(update);
                     }
                     helper.assertValueEqual(client.size(), 0, "every step done on the client");
@@ -530,7 +530,7 @@ public final class CraftRequestGameTests {
                 .assertTrue(network(helper).patterns().isCraftable(STICK), "the host's pattern is registered"))
                 .thenExecute(() -> {
                     menu[0] = open(helper, player, sent, 1);
-                    List<SyncedListUpdate<KindKey<?>>> updates = updates(helper, sent, RequestContent.CRAFTABLES);
+                    List<SyncedListUpdate<StoredKey<?>>> updates = updates(helper, sent, RequestContent.CRAFTABLES);
                     helper.assertValueEqual(updates.size(), 1, "the dump");
                     helper.assertTrue(updates.getFirst().reset(), "a dump resets");
                     helper.assertValueEqual(updates.getFirst().definitionCount(), 1, "one craftable key");
@@ -542,15 +542,15 @@ public final class CraftRequestGameTests {
                     host.setPatterns(List.of(crafting(Items.OAK_PLANKS, 4, Items.OAK_LOG, 1)));
                 }).thenIdle(25).thenExecute(() -> {
                     menu[0].broadcastChanges();
-                    List<SyncedListUpdate<KindKey<?>>> updates = updates(helper, sent, RequestContent.CRAFTABLES);
+                    List<SyncedListUpdate<StoredKey<?>>> updates = updates(helper, sent, RequestContent.CRAFTABLES);
                     helper.assertTrue(updates.size() >= 3, "dump, an addition and a removal: " + updates.size());
-                    ClientSyncedList<KindKey<?>> client = new ClientSyncedList<>();
-                    for (SyncedListUpdate<KindKey<?>> update : updates) {
+                    ClientSyncedList<StoredKey<?>> client = new ClientSyncedList<>();
+                    for (SyncedListUpdate<StoredKey<?>> update : updates) {
                         client.apply(update);
                     }
-                    Set<KindKey<?>> keys = new ObjectOpenHashSet<>();
+                    Set<StoredKey<?>> keys = new ObjectOpenHashSet<>();
                     for (int id : client.ids()) {
-                        KindKey<?> key = client.entry(id);
+                        StoredKey<?> key = client.entry(id);
                         if (key != null) {
                             keys.add(key);
                         }

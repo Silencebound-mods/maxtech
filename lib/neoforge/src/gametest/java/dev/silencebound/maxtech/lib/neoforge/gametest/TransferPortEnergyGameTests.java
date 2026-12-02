@@ -9,7 +9,7 @@ import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.energy.EnergyNetwork;
 import dev.silencebound.maxtech.lib.api.energy.EnergyNetworks;
 import dev.silencebound.maxtech.lib.api.resource.EnergyKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import dev.silencebound.maxtech.lib.api.transfer.PortFilter;
@@ -126,12 +126,12 @@ public final class TransferPortEnergyGameTests {
     }
 
     private static PortSettings faces(Direction face, PortFaceMode mode) {
-        return PortSettings.EMPTY.withMode(ResourceKinds.ENERGY, face, mode);
+        return PortSettings.EMPTY.withMode(ResourceTypes.ENERGY, face, mode);
     }
 
     private static PortSettings denyEnergy(PortSettings settings) {
-        return settings.withFilter(ResourceKinds.ENERGY, Optional
-                .of(PortFilter.of(ResourceKinds.ENERGY, PortFilter.Mode.DENY, List.of(EnergyKey.INSTANCE), List.of())));
+        return settings.withFilter(ResourceTypes.ENERGY, Optional
+                .of(PortFilter.of(ResourceTypes.ENERGY, PortFilter.Mode.DENY, List.of(EnergyKey.INSTANCE), List.of())));
     }
 
     private static PortEntity port(GameTestHelper helper, BlockPos pos) {
@@ -154,7 +154,7 @@ public final class TransferPortEnergyGameTests {
             helper.assertValueEqual(store.handler.getAmountAsLong(), 3500L, "FE in the store");
             helper.assertValueEqual(port.output.stored(), 0L, "MU left");
             helper.assertValueEqual(port.moved, 4, "change callbacks, one per operation of 1,000 MU at most");
-            helper.assertValueEqual(port.port.status(ResourceKinds.ENERGY), PortStatus.IDLE, "status once empty");
+            helper.assertValueEqual(port.port.status(ResourceTypes.ENERGY), PortStatus.IDLE, "status once empty");
         });
     }
 
@@ -194,7 +194,7 @@ public final class TransferPortEnergyGameTests {
         helper.startSequence().thenExecuteAfter(2 * maxBackoff + 100, () -> {
             runs[0] = blockedGroup.runs();
             runs[1] = emptyGroup.runs();
-            helper.assertValueEqual(blocked.port.status(ResourceKinds.ENERGY), PortStatus.BLOCKED, "blocked status");
+            helper.assertValueEqual(blocked.port.status(ResourceTypes.ENERGY), PortStatus.BLOCKED, "blocked status");
             helper.assertValueEqual(blocked.output.stored(), 1000L, "MU left beside a full store");
             helper.assertValueEqual(full.handler.getAmountAsLong(), 1000L, "full store");
             helper.assertValueEqual(blocked.moved, 0, "change callbacks of a blocked port");
@@ -357,7 +357,7 @@ public final class TransferPortEnergyGameTests {
             helper.assertValueEqual(puller.input.stored(), 0L, "MU pulled past a deny filter");
             helper.assertValueEqual(puller.plain.getAmountAsLong(), 0L, "FE at the puller's plain handler");
             helper.assertValueEqual(pusher.output.stored(), 1000L, "MU left in the pusher");
-            helper.assertValueEqual(pusher.port.status(ResourceKinds.ENERGY), PortStatus.BLOCKED, "pusher status");
+            helper.assertValueEqual(pusher.port.status(ResourceTypes.ENERGY), PortStatus.BLOCKED, "pusher status");
         }).thenSucceed();
     }
 
