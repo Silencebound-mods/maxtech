@@ -3,6 +3,9 @@ package dev.silencebound.maxtech.storage.crafting.cpu;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
+import dev.silencebound.maxtech.lib.api.multiblock.Multiblock;
+import dev.silencebound.maxtech.lib.api.multiblock.MultiblockCore;
+import dev.silencebound.maxtech.lib.api.multiblock.Multiblocks;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
@@ -13,7 +16,6 @@ import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.cluster.ClusterNeeds;
 import dev.silencebound.maxtech.storage.cluster.ClusterPreview;
-import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingRuns;
@@ -31,7 +33,6 @@ import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
-import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.ArrayList;
@@ -65,8 +66,11 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
     private static final String RETURNING = "returning";
 
     private final CpuTier tier;
-    private CpuCluster.Scan cluster = CpuCluster.Scan.EMPTY;
-    private boolean conflict;
+    private final MultiblockCore<CpuCluster.State> core = Multiblocks.newCore(CpuCluster.TYPE);
+    /** The core's view of its cluster once Lib knows it; Lib keeps a designated core's view while the core stands. */
+    private @Nullable Multiblock<CpuCluster.State> view;
+    /** Whether this core, loaded but unknown to Lib, joins its cluster on its next block tick. */
+    private boolean join;
     private @Nullable UUID job;
     private final JobDriver driver = new JobDriver();
     private final Task task = new Task();
@@ -114,19 +118,24 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
         return job;
     }
 
-    /** Whether another core touches this cluster, so this one runs nothing. */
+    /** Whether another core touches this cluster, so this one runs nothing. Server side; false on a client. */
     public boolean conflict() {
-        return conflict;
+        Multiblock<CpuCluster.State> cluster = multiblock();
+        return cluster != null && cluster.conflict();
     }
 
-    /** Parts of {@code part} in the cluster as of the last fill. */
+    /** Parts of {@code part} in the cluster. Server side. */
     public int count(CpuPart part) {
-        return cluster.count(part);
+        return cluster().count(part);
     }
 
-    /** What the cluster can do now; {@link CpuStats#NONE} in a conflict. Server thread. */
+    /**
+     * What the cluster can do now; {@link CpuStats#NONE} in a conflict and until Lib knows the cluster (the tick after
+     * a load). Server thread.
+     */
     public CpuStats stats() {
-        if (conflict) {
+        Multiblock<CpuCluster.State> cluster = multiblock();
+        if (cluster == null || !cluster.formed()) {
             return CpuStats.NONE;
         }
         return CpuStats.of(CpuStats.Caps.of(tier), CpuStats.Parts.fromConfig(), count(CpuPart.STORAGE),
@@ -155,14 +164,21 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
                 counted(scan, CpuPart.CO_PROCESSOR_ELITE));
     }
 
-    /** The lanes the counted co-processors add as of the last fill. Server thread. */
+    /** The lanes the counted co-processors add. Server thread. */
     public int coLanes(CpuStats.CoProcessors config) {
-        return coLanes(cluster, config);
+        return coLanes(cluster(), config);
     }
 
-    /** The cluster as of the last fill. */
+    /**
+     * The cluster's parts, counted again after a change; {@link CpuCluster.Scan#EMPTY} until Lib knows the cluster and
+     * on a client. Server thread.
+     */
     public CpuCluster.Scan cluster() {
-        return cluster;
+        Multiblock<CpuCluster.State> cluster = multiblock();
+        if (cluster == null || !(level instanceof ServerLevel server)) {
+            return CpuCluster.Scan.EMPTY;
+        }
+        return cluster.state().scan(server, cluster);
     }
 
     @Override
@@ -172,7 +188,7 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
 
     @Override
     public boolean canRun(CraftingJob candidate) {
-        return job == null && !conflict && network() != null && candidate.steps().size() <= capacity();
+        return job == null && !conflict() && network() != null && candidate.steps().size() <= capacity();
     }
 
     @Override
@@ -212,27 +228,33 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
         }
     }
 
-    /** Counts the cluster again. Server side. */
-    public void recount() {
-        recount(null);
+    /** From the block's tick: whether this core joins its cluster now, once after a load Lib did not know it at. */
+    boolean takeJoin() {
+        boolean now = join;
+        join = false;
+        return now;
+    }
+
+    /** From the block's tick, after joining: a waiting job may fit now. */
+    void joined() {
+        multiblock();
+        wake(task);
     }
 
     /**
-     * Counts the cluster again, adding each counted part's position to {@code members} when given;
-     * {@link CpuConnections#refresh} calls it when a CPU block is placed or broken. Returns the scan (the last one off
-     * the server).
+     * The cluster as Lib keeps it, or null until Lib knows this core (the tick after a load) and on a client. Looked up
+     * once, then kept with the core's task listening to its changes. Server thread.
      */
-    public CpuCluster.Scan recount(@Nullable LongList members) {
-        if (!(level instanceof ServerLevel server)) {
-            return cluster;
+    private @Nullable Multiblock<CpuCluster.State> multiblock() {
+        Multiblock<CpuCluster.State> known = view;
+        if (known == null && level instanceof ServerLevel server) {
+            known = Multiblocks.core(CpuCluster.TYPE, server, worldPosition).orElse(null);
+            if (known != null) {
+                view = known;
+                known.state().listen(wake);
+            }
         }
-        CpuCluster.Scan scan = CpuCluster.scan(server, worldPosition, StorageServerConfig.CPU_MAX_PARTS.getAsInt(),
-                members);
-        cluster = scan;
-        conflict = scan.conflict();
-        // A bigger cluster may fit a waiting job.
-        wake(task);
-        return scan;
+        return known;
     }
 
     @Override
@@ -241,9 +263,13 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
         if (level instanceof ServerLevel server) {
             JobQueue.register(server, this);
             registered = true;
-            recount();
-            // Once per load: the cluster's connected textures, for clusters saved before they existed (B09 item 28).
-            server.scheduleTick(worldPosition, getBlockState().getBlock(), 1);
+            core.onLoad(server, worldPosition);
+            if (multiblock() == null) {
+                // Lib saves no CPU clusters: the core joins on its next block tick, as a block entity must not change
+                // blocks while it loads.
+                join = true;
+                server.scheduleTick(worldPosition, getBlockState().getBlock(), 1);
+            }
             schedule(task);
             listenMissing(server);
         }
@@ -267,6 +293,7 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
     @Override
     public void onChunkUnloaded() {
         portUnloading = true;
+        core.onChunkUnloaded();
         super.onChunkUnloaded();
     }
 
@@ -450,7 +477,7 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
 
     @Override
     public void addGlance(BlockInfoRequest request, BlockInfoSink sink) {
-        if (conflict) {
+        if (conflict()) {
             sink.line(Component.translatable(CpuContent.INFO_CONFLICT));
             return;
         }
@@ -476,12 +503,12 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
 
     @Override
     public void addDetails(BlockInfoRequest request, BlockInfoSink sink) {
-        if (!conflict) {
+        if (!conflict()) {
             CpuStats stats = stats();
             sink.line(CpuContent.statsLine(stats));
             // What the cluster lacks or wastes (M7C item 22); the heading and the conflict are shown already.
             List<ClusterNeeds.Need> needs = new ArrayList<>();
-            ClusterPreview.cpuNeeds(this, needs);
+            CpuCluster.needs(this, needs);
             for (ClusterNeeds.Need need : needs) {
                 if (need.kind() != ClusterNeeds.Kind.CPU) {
                     sink.line(ClusterPreview.text(need));

@@ -80,7 +80,7 @@ public final class CraftingCpuGameTests {
     private static final String[] NAMES = {"cpu_cluster_forms", "cpu_job_lifecycle", "cpu_cancel_returns",
             "cpu_partial_and_resume", "cpu_unpowered_stalls", "cpu_queue_order_and_fit", "cpu_subnet_shares",
             "cpu_background_job", "cpu_cancel_while_unloaded", "cpu_outputs_reserved",
-            "cpu_job_through_controller_join"};
+            "cpu_job_through_controller_join", "cpu_cluster_changes_keep_job"};
     /** One run of a CPU working a job, mean. */
     private static final long RUN_BUDGET_NANOS = 200_000;
     private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
@@ -106,6 +106,7 @@ public final class CraftingCpuGameTests {
         register(NAMES[8], CraftingCpuGameTests::cancelWhileUnloaded);
         register(NAMES[9], CraftingCpuGameTests::outputsReserved);
         register(NAMES[10], CraftingCpuGameTests::jobThroughControllerJoin);
+        register(NAMES[11], CraftingCpuGameTests::clusterChangesKeepJob);
         register(CLASSIC, CraftingCpuGameTests::classicRefuses);
         register(FURNACE, CraftingCpuGameTests::furnaceEndToEnd);
         register(PERF, CraftingCpuGameTests::perf);
@@ -253,6 +254,55 @@ public final class CraftingCpuGameTests {
                     helper.assertTrue(cpu(helper, core).conflict(), "conflict");
                     helper.assertValueEqual(cpu(helper, core).capacity(), 0, "a conflicted core runs nothing");
                 }).thenSucceed();
+    }
+
+    /**
+     * A running job stays on its core while the cluster changes under it (Lib's multiblock): a storage block bridging
+     * to loose parts merges them in, breaking the bridge splits them off again and the stats follow each time; a second
+     * core touching the parts is a conflict that runs nothing but keeps the job, and once it is gone the job finishes.
+     */
+    private static void clusterChangesKeepJob(GameTestHelper helper) {
+        Setup setup = setUp(helper, 1_000_000, List.of(STICKS));
+        BlockPos part = setup.cpu().above();
+        BlockPos bridge = part.above();
+        BlockPos loose = bridge.above();
+        BlockPos looseLane = loose.above();
+        BlockPos second = part.east();
+        UUID[] id = new UUID[1];
+        helper.startSequence().thenWaitUntil(() -> network(setup)).thenExecute(() -> {
+            helper.setBlock(part, CpuContent.STORAGE.get());
+            helper.setBlock(loose, CpuContent.STORAGE.get());
+            helper.setBlock(looseLane, CpuContent.LANE.get());
+        }).thenWaitUntil(() -> helper
+                .assertValueEqual(cpu(helper, setup.cpu()).stats(), expected(1, 0, 0), "the loose parts count nothing"))
+                .thenExecute(() -> helper.setBlock(bridge, CpuContent.STORAGE.get()))
+                .thenWaitUntil(
+                        () -> helper.assertValueEqual(cpu(helper, setup.cpu()).stats(), expected(3, 1, 0), "merged"))
+                .thenExecute(() -> {
+                    NetworkState network = network(setup);
+                    NetworkGameTests.insert(network, PLANKS, 4);
+                    id[0] = submit(network, STICK, 8, JobQueue.Request.player(UUID.randomUUID())).id();
+                    helper.assertTrue(id[0].equals(cpu(helper, setup.cpu()).job()), "on the core");
+                }).thenWaitUntil(() -> helper.assertTrue(setup.host().pushed >= 1, "a craft sent"))
+                .thenExecute(() -> helper.destroyBlock(bridge))
+                .thenWaitUntil(
+                        () -> helper.assertValueEqual(cpu(helper, setup.cpu()).stats(), expected(1, 0, 0), "split off"))
+                .thenExecute(() -> {
+                    helper.assertTrue(id[0].equals(cpu(helper, setup.cpu()).job()),
+                            "still on the core after the split");
+                    helper.assertValueEqual(state(helper, id[0]), JobState.RUNNING, "running after the split");
+                    helper.setBlock(second, CpuContent.CORE_2.get());
+                    helper.assertTrue(cpu(helper, setup.cpu()).conflict(), "conflict");
+                    helper.assertValueEqual(cpu(helper, setup.cpu()).stats(), CpuStats.NONE, "runs nothing");
+                }).thenIdle(5).thenExecute(() -> {
+                    helper.assertTrue(id[0].equals(cpu(helper, setup.cpu()).job()), "still on the core in a conflict");
+                    helper.assertValueEqual(state(helper, id[0]), JobState.RUNNING, "running in a conflict");
+                    helper.destroyBlock(second);
+                    helper.assertFalse(cpu(helper, setup.cpu()).conflict(), "the conflict ends");
+                }).thenWaitUntil(() -> helper.assertValueEqual(setup.host().pushed, 2, "both crafts sent"))
+                .thenExecute(() -> helper.assertValueEqual(offer(network(setup), STICK, 8, true), 8L, "sticks counted"))
+                .thenWaitUntil(() -> helper.assertValueEqual(state(helper, id[0]), JobState.DONE, "done"))
+                .thenSucceed();
     }
 
     /**

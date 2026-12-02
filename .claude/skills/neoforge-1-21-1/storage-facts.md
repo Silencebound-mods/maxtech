@@ -235,6 +235,13 @@ Parts, by topic. A new section goes at the end of the part it fits:
 - A crafting CPU core placed with `helper.setBlock` counts its parts at once (a part's `onPlace` makes the core
   recount), but it is in `JobQueue.cpusIn(level)` only after its `onLoad` on the next block entity pass; a test that
   looks CPUs up through the queue waits for that.
+- Since the CPU runs on Lib's multiblocks (multiblock PR 4, verified 2026-12-02 by `cpu_connect_core_conflict` on
+  1.21.1): a core's block entity must not need its `onLoad` to answer `conflict()` or its counts, since a test (or a
+  second core's placement) reads them in the placement tick. It looks its view up with `Multiblocks.core` on first use
+  and keeps it; a `MultiblockCore` bound only in `onLoad` answers empty until then. Lib's `CoreHolder.onLoad` with no
+  saved record leaves a designated core out of the index, so an unsaved type (`saveMembers(false)`, no `save`/`load`
+  wired) must join its core itself: the CPU schedules a block tick in `onLoad` and calls `Multiblocks.onPlace` there,
+  once per load (calling it on every tick would loop, since Lib's place hook schedules a tick at the placed block).
 - `BlockState.canBeReplaced()` (no arguments) is true for air, grass and fluids: the preview's test for a free cell.
 - Turning a copied group (setup blueprints; patched 26.1.2 sources and the `setup_blueprint_*` GameTests):
   `Rotation.CODEC` (string), `Rotation.STREAM_CODEC` (`ByteBuf` id), `Rotation.getRotated(Rotation)` composes,

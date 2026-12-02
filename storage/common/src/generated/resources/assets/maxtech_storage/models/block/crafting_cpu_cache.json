@@ -1,6 +1,8 @@
 {
-  "parent": "minecraft:block/cube_all",
+  "parent": "minecraft:block/block",
+  "loader": "maxtech_lib:connected",
   "textures": {
-    "all": "maxtech_storage:block/cpu/cache"
+    "frames": "maxtech_storage:block/cpu/cache",
+    "particle": "maxtech_storage:block/cpu/cache"
   }
 }
