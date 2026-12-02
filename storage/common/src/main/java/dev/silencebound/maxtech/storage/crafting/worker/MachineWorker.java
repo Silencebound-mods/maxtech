@@ -10,6 +10,7 @@ import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.api.crafting.Worker;
 import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
+import dev.silencebound.maxtech.storage.crafting.detect.WorkerRecipeTypes;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingRuns;
 import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
 import dev.silencebound.maxtech.storage.crafting.recipe.NetworkRecipes;
@@ -28,7 +29,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
@@ -119,6 +119,11 @@ public final class MachineWorker implements Worker {
         return block;
     }
 
+    /** The block on the side as last seen, machine or not, for auto-detection; null before the first look. */
+    public @Nullable Block faced() {
+        return seen;
+    }
+
     /** Whether the side faces a machine, as last seen. */
     public boolean active() {
         return block != null;
@@ -181,7 +186,7 @@ public final class MachineWorker implements Worker {
         }
         return switch (machine.target()) {
             case WorkerType.Target.Block wanted -> wanted.id().equals(id);
-            case WorkerType.Target.RecipeType wanted -> runsRecipeType(block, wanted.id());
+            case WorkerType.Target.RecipeType wanted -> runsRecipeType(id, wanted.id());
             case WorkerType.Target.Group group -> {
                 String label = device.deviceLink().label().text();
                 yield !label.isEmpty() && label.equalsIgnoreCase(group.label());
@@ -189,20 +194,9 @@ public final class MachineWorker implements Worker {
         };
     }
 
-    /**
-     * Whether {@code machine} runs recipes of {@code type}: vanilla's furnaces only until auto-detect (recipe book PR
-     * 8) brings the full table.
-     */
-    static boolean runsRecipeType(@Nullable Block machine, ResourceLocation type) {
-        if (machine == null || !type.getNamespace().equals(ResourceLocation.DEFAULT_NAMESPACE)) {
-            return false;
-        }
-        return switch (type.getPath()) {
-            case "smelting" -> machine.equals(Blocks.FURNACE);
-            case "smoking" -> machine.equals(Blocks.SMOKER);
-            case "blasting" -> machine.equals(Blocks.BLAST_FURNACE);
-            default -> false;
-        };
+    /** Whether the faced block runs recipes of {@code type}, as auto-detection's table knows it. */
+    static boolean runsRecipeType(@Nullable ResourceLocation machine, ResourceLocation type) {
+        return WorkerRecipeTypes.runs(machine, type);
     }
 
     @Override

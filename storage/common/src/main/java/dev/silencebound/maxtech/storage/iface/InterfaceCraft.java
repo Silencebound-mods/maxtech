@@ -4,6 +4,8 @@ import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.api.crafting.Worker;
+import dev.silencebound.maxtech.storage.crafting.detect.WorkerRecipeIndex;
+import dev.silencebound.maxtech.storage.crafting.detect.WorkerRecipeTypes;
 import dev.silencebound.maxtech.storage.crafting.worker.BlockingMode;
 import dev.silencebound.maxtech.storage.crafting.worker.MachineWorker;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
@@ -16,7 +18,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
+import org.jspecify.annotations.Nullable;
 
 /**
  * An interface's craft role (recipe book PR 5): the interface is a worker for every machine it faces. The part faces
@@ -33,6 +39,7 @@ public final class InterfaceCraft {
     private final BooleanSupplier unlocked;
     private final MachineWorker[] sides;
     private BlockingMode blocking = BlockingMode.OFF;
+    private @Nullable ServerLevel level;
 
     /**
      * @param pos
@@ -55,6 +62,7 @@ public final class InterfaceCraft {
 
     /** Starts every side's worker; each looks at its machine on its first run. */
     public void start(ServerLevel level) {
+        this.level = level;
         for (MachineWorker side : sides) {
             side.start(level);
         }
@@ -69,6 +77,37 @@ public final class InterfaceCraft {
         if (changed) {
             device.deviceLink().workersChanged();
         }
+        warmDetection();
+    }
+
+    /** Reads the recipes of the blocks the sides face into the shared detection index, unless read already. */
+    private void warmDetection() {
+        ServerLevel level = this.level;
+        if (level == null) {
+            return;
+        }
+        WorkerRecipeIndex index = WorkerRecipeIndex.of(level.getServer());
+        for (MachineWorker side : sides) {
+            Block faced = side.faced();
+            if (faced != null) {
+                ResourceLocation id = BuiltInRegistries.BLOCK.getKey(faced);
+                if (WorkerRecipeTypes.known(id)) {
+                    index.warm(id);
+                }
+            }
+        }
+    }
+
+    /** The blocks the sides face as last seen, machine or not, for auto-detection; no research needed to list. */
+    public List<Block> facedBlocks() {
+        ObjectArrayList<Block> faced = new ObjectArrayList<>(sides.length);
+        for (MachineWorker side : sides) {
+            Block block = side.faced();
+            if (block != null && !faced.contains(block)) {
+                faced.add(block);
+            }
+        }
+        return faced;
     }
 
     /** The workers of the sides that face a machine now; none while the Interface research is missing. */
