@@ -3,8 +3,8 @@ package dev.silencebound.maxtech.storage.iface;
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
@@ -129,10 +129,10 @@ public final class InterfaceWorker {
     private final Card card = new Card();
     private final ItemResource[] itemTargets = new ItemResource[ITEM_SLOTS];
     private final int[] itemAmounts = new int[ITEM_SLOTS];
-    private final @Nullable KindKey<?>[] itemKeys = new KindKey<?>[ITEM_SLOTS];
+    private final @Nullable StoredKey<?>[] itemKeys = new StoredKey<?>[ITEM_SLOTS];
     private final FluidResource[] fluidTargets = new FluidResource[FLUID_SLOTS];
     private final int[] fluidAmounts = new int[FLUID_SLOTS];
-    private final @Nullable KindKey<?>[] fluidKeys = new KindKey<?>[FLUID_SLOTS];
+    private final @Nullable StoredKey<?>[] fluidKeys = new StoredKey<?>[FLUID_SLOTS];
     private final ItemBuffer items = new ItemBuffer();
     private final FluidBuffer fluids = new FluidBuffer();
     /**
@@ -147,7 +147,7 @@ public final class InterfaceWorker {
     private final Task task = new Task();
     private final KeyListener listener = this::keyChanged;
     /** Keys this worker listens to now: those of its pending slots. */
-    private final List<KindKey<?>> listened = new ArrayList<>(CONFIG_SIZE);
+    private final List<StoredKey<?>> listened = new ArrayList<>(CONFIG_SIZE);
     /** The pending slots {@link #listened} was built for, one bit per slot. */
     private int listenedMask = -1;
     private @Nullable ServerLevel level;
@@ -274,7 +274,7 @@ public final class InterfaceWorker {
     }
 
     /** Only pending slots' keys are listened to, so any change may let a slot move. */
-    private void keyChanged(KindKey<?> key, long total) {
+    private void keyChanged(StoredKey<?> key, long total) {
         if (!running) {
             link.wake(task);
         }
@@ -343,7 +343,7 @@ public final class InterfaceWorker {
         }
     }
 
-    private void listen(@Nullable KindKey<?> key) {
+    private void listen(@Nullable StoredKey<?> key) {
         if (key != null && !listened.contains(key)) {
             listened.add(key);
             link.listen(key, listener);
@@ -464,7 +464,7 @@ public final class InterfaceWorker {
             // The surplus went back in this run's one operation for all item slots (giveBackItems).
             return SATISFIED;
         }
-        KindKey<?> key = itemKeys[slot];
+        StoredKey<?> key = itemKeys[slot];
         if (key == null || amount >= want) {
             return SATISFIED;
         }
@@ -478,9 +478,9 @@ public final class InterfaceWorker {
         int want = fluidAmounts[tank];
         if (amount > 0 && (!held.equals(target) || amount > want)) {
             int surplus = held.equals(target) ? amount - want : amount;
-            return giveBack(fluids, tank, held, transfer.kindKey(held), surplus, transfer);
+            return giveBack(fluids, tank, held, transfer.storedKey(held), surplus, transfer);
         }
-        KindKey<?> key = fluidKeys[tank];
+        StoredKey<?> key = fluidKeys[tank];
         if (key == null || amount >= want) {
             return SATISFIED;
         }
@@ -489,7 +489,7 @@ public final class InterfaceWorker {
     }
 
     /** A slot left waiting for a key the network lacks asks the crafting card's handler, when there is a card. */
-    private int missing(int slot, KindKey<?> key, long need, int result, StorageTransfer transfer) {
+    private int missing(int slot, StoredKey<?> key, long need, int result, StorageTransfer transfer) {
         InterfaceCrafting.Handler handler = InterfaceCrafting.handler();
         if (result == WAITING && handler != null && !card.isEmpty() && device instanceof InterfaceDevice self) {
             handler.missing(self, transfer.network(), card.getItem(0), slot, key, need);
@@ -498,7 +498,7 @@ public final class InterfaceWorker {
     }
 
     /** One operation taking up to {@code need} of {@code key} from the network into the stock, in one transaction. */
-    private static <T extends Resource> int topUp(ResourceHandler<T> stock, int index, T resource, KindKey<?> key,
+    private static <T extends Resource> int topUp(ResourceHandler<T> stock, int index, T resource, StoredKey<?> key,
             int need, StorageTransfer transfer) {
         if (transfer.network().amount(key) <= 0) {
             return WAITING;
@@ -548,7 +548,7 @@ public final class InterfaceWorker {
         if (!any) {
             return SATISFIED;
         }
-        long budget = transfer.beginOperation(ResourceKinds.ITEM);
+        long budget = transfer.beginOperation(ResourceTypes.ITEM);
         if (budget <= 0) {
             return REFUSED;
         }
@@ -563,7 +563,7 @@ public final class InterfaceWorker {
                     }
                 }
             } finally {
-                paid = transfer.finishOperation(ResourceKinds.ITEM, moved, root);
+                paid = transfer.finishOperation(ResourceTypes.ITEM, moved, root);
             }
             if (!paid) {
                 return moved > 0 || !transfer.canOperate() ? REFUSED : BLOCKED;
@@ -577,7 +577,7 @@ public final class InterfaceWorker {
     private long giveBackPart(int slot, int surplus, StorageTransfer transfer, Transaction root) {
         ItemResource held = items.getResource(slot);
         try (Transaction part = Transaction.open(root)) {
-            long stored = transfer.insert(transfer.kindKey(held), surplus, part);
+            long stored = transfer.insert(transfer.storedKey(held), surplus, part);
             if (stored <= 0) {
                 return 0;
             }
@@ -591,7 +591,7 @@ public final class InterfaceWorker {
     }
 
     /** One operation returning {@code surplus} of what the stock holds to the network, in one transaction. */
-    private static <T extends Resource> int giveBack(ResourceHandler<T> stock, int index, T held, KindKey<?> key,
+    private static <T extends Resource> int giveBack(ResourceHandler<T> stock, int index, T held, StoredKey<?> key,
             int surplus, StorageTransfer transfer) {
         if (!transfer.canOperate()) {
             return REFUSED;
@@ -617,18 +617,18 @@ public final class InterfaceWorker {
      * one batch. The stock task keeps targets anyway, so this mostly helps a graph empty an interface at once. Returns
      * what moved; 0 while the interface is off, locked or in no network, and for a key that is not an item or a fluid.
      */
-    public long logicMove(KindKey<?> moving, long amount, boolean intoDevice) {
+    public long logicMove(StoredKey<?> moving, long amount, boolean intoDevice) {
         StorageTransfer transfer = link.transfer();
         if (!StorageKeys.movable(moving) || transfer == null || amount <= 0 || link.stopped() || !unlocked()) {
             return 0;
         }
-        long batch = Math.max(1, transfer.batchLimit(moving.kind()));
+        long batch = Math.max(1, transfer.batchLimit(moving.type()));
         // The network's own key, so each slot's move finds its id without a second lookup.
-        KindKey<?> interned = transfer.network().interned(moving);
+        StoredKey<?> interned = transfer.network().interned(moving);
         long moved = 0;
         running = true;
         try {
-            boolean item = moving.kind() == ResourceKinds.ITEM;
+            boolean item = moving.type() == ResourceTypes.ITEM;
             int slots = item ? ITEM_SLOTS : FLUID_SLOTS;
             for (int i = 0; i < slots && moved < amount; i++) {
                 int step = (int) Math.min(Math.min(amount - moved, batch), Integer.MAX_VALUE);
@@ -648,9 +648,9 @@ public final class InterfaceWorker {
     }
 
     /** How much of {@code key} the stock holds in the slots configured for it; for logic's "least full" pools. */
-    public long stockAmount(KindKey<?> key) {
+    public long stockAmount(StoredKey<?> key) {
         long total = 0;
-        if (key.kind() == ResourceKinds.ITEM) {
+        if (key.type() == ResourceTypes.ITEM) {
             for (int i = 0; i < ITEM_SLOTS; i++) {
                 if (key.equals(itemKeys[i])) {
                     total += items.getAmountAsLong(i);
@@ -667,7 +667,7 @@ public final class InterfaceWorker {
     }
 
     private static <T extends Resource> long logicSlot(ResourceHandler<T> stock, int index, T target,
-            @Nullable KindKey<?> configured, int want, KindKey<?> moving, int step, boolean intoDevice,
+            @Nullable StoredKey<?> configured, int want, StoredKey<?> moving, int step, boolean intoDevice,
             StorageTransfer transfer) {
         if (intoDevice) {
             int room = want - (int) stock.getAmountAsLong(index);
@@ -717,7 +717,7 @@ public final class InterfaceWorker {
             return 0;
         }
         // The network's own key: the insert finds its id without a second lookup, the reports allocate none.
-        KindKey<?> interned = transfer.kindKey(resource);
+        StoredKey<?> interned = transfer.storedKey(resource);
         long moved = transfer.insert(interned, amount, transaction);
         NetworkState network = transfer.network();
         if (moved > 0 && CraftingDeliveries.expects(network, interned)) {
@@ -729,7 +729,7 @@ public final class InterfaceWorker {
     }
 
     /** The rest of an external extract the stock could not serve: one operation from the network. */
-    private long extractFromNetwork(@Nullable KindKey<?> key, int amount, TransactionContext transaction) {
+    private long extractFromNetwork(@Nullable StoredKey<?> key, int amount, TransactionContext transaction) {
         if (key == null || amount <= 0 || !onServerThread() || device.isRemoved() || link.stopped() || !unlocked()) {
             return 0;
         }

@@ -101,8 +101,8 @@ public final class ProviderContent {
         ModContent.CONTENT.translation(LOCK_CAPTION_KEY, "Lock");
         ModContent.CONTENT.translation(LOCKED_NOW_KEY, "Locked: %s");
         ModContent.CONTENT.translation(LOCK_MODE_KEY, "Lock: %s");
-        ModContent.CONTENT.translation(DeviceSettings.kindKey(SETTINGS_KIND), "Pattern Provider");
-        ModContent.CONTENT.translation(DeviceSettings.kindKey(CRAFTER_SETTINGS_KIND), "Crafter");
+        ModContent.CONTENT.translation(DeviceSettings.storedKey(SETTINGS_KIND), "Pattern Provider");
+        ModContent.CONTENT.translation(DeviceSettings.storedKey(CRAFTER_SETTINGS_KIND), "Crafter");
         ModContent.CONTENT.translation(PATTERNS_KEY, "Patterns");
         ModContent.CONTENT.translation(BLOCKING_ON_KEY, "Blocking: on");
         ModContent.CONTENT.translation(BLOCKING_OFF_KEY, "Blocking: off");

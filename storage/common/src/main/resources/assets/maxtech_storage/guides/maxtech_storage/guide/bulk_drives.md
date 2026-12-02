@@ -9,8 +9,8 @@ item_ids:
 
 # Bulk Drives
 
-The <ItemLink id="maxtech_storage:bulk_drive" /> stores one item kind in huge numbers. It holds no cells: the first item
-put in locks it to that kind, and it clears again when empty.
+The <ItemLink id="maxtech_storage:bulk_drive" /> stores one item type in huge numbers. It holds no cells: the first item
+put in locks it to that type, and it clears again when empty.
 
 <BlockImage id="maxtech_storage:bulk_drive" scale="3" />
 

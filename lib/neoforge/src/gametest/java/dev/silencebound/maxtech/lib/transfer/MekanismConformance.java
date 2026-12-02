@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.lib.transfer;
 
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.neoforge.compat.mekanism.MekanismChemicals;
 import java.util.Objects;
 import mekanism.api.MekanismAPI;
@@ -17,7 +17,7 @@ import net.minecraft.world.level.block.Block;
 /**
  * The chemical kind's conformance against a real Mekanism basic chemical tank, with hydrogen: filled from the east (an
  * input face by default), emptied from the north, its front and only output face. Loaded only with Mekanism
- * ({@link KindConformanceGameTests} registers it behind {@code ModList.isLoaded}).
+ * ({@link ResourceConformanceGameTests} registers it behind {@code ModList.isLoaded}).
  */
 final class MekanismConformance {
     private MekanismConformance() {
@@ -25,13 +25,13 @@ final class MekanismConformance {
 
     @SuppressWarnings("unchecked") // the kind registered under this id holds chemicals
     static void chemicals(GameTestHelper helper, BlockPos at) {
-        ResourceKind<Chemical> kind = (ResourceKind<Chemical>) ResourceKinds.byId(MekanismChemicals.ID).orElseThrow();
+        ResourceType<Chemical> kind = (ResourceType<Chemical>) ResourceTypes.byId(MekanismChemicals.ID).orElseThrow();
         ResourceLocation hydrogenId = ResourceLocation.fromNamespaceAndPath("mekanism", "hydrogen");
         Chemical hydrogen = MekanismAPI.CHEMICAL_REGISTRY.get(hydrogenId);
         helper.assertTrue(hydrogenId.equals(MekanismAPI.CHEMICAL_REGISTRY.getKey(hydrogen)), "no hydrogen");
         Block tank = BuiltInRegistries.BLOCK
                 .get(ResourceLocation.fromNamespaceAndPath("mekanism", "basic_chemical_tank"));
-        KindBridgeConformance.check(helper, kind, hydrogen, at, Direction.EAST, Direction.NORTH,
+        ResourceBridgeConformance.check(helper, kind, hydrogen, at, Direction.EAST, Direction.NORTH,
                 () -> place(helper, at, tank), 4000);
         helper.succeed();
     }

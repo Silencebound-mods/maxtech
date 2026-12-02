@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.tool.tablet;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
@@ -57,18 +57,18 @@ public final class TabletRequests {
     public static boolean planned(ServerPlayer player, NetworkState network, ServerLevel level, ItemKey key,
             long amount) {
         UUID requester = player.getUUID();
-        return CraftingPlanner.submitCrafted(network, network.kindKey(key), amount,
+        return CraftingPlanner.submitCrafted(network, network.storedKey(key), amount,
                 result -> finished(level, requester, result));
     }
 
     private static void finished(ServerLevel level, UUID requester, CraftingPlanner.Result result) {
         ServerPlayer player = level.getServer().getPlayerList().getPlayer(requester);
-        PlanTree<KindKey<?>> tree = result.plan();
+        PlanTree<StoredKey<?>> tree = result.plan();
         if (tree.failure().isPresent()) {
             tell(player, Component.translatable(CraftingTabletContent.PLAN_FAILED_KEY,
                     Component.translatable(CraftingTabletContent.failureKey(tree.failure().get()))));
         } else if (!tree.complete()) {
-            Object2LongMap.Entry<KindKey<?>> first = tree.missing().object2LongEntrySet().iterator().next();
+            Object2LongMap.Entry<StoredKey<?>> first = tree.missing().object2LongEntrySet().iterator().next();
             tell(player, Component.translatable(CraftingTabletContent.PLAN_MISSING_KEY, PatternItem.name(result.key()),
                     AmountFormat.compact(first.getLongValue()), PatternItem.name(first.getKey())));
         } else {

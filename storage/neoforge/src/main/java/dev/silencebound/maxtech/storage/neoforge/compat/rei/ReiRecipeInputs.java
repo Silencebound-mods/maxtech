@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.compat.rei;
 
 import dev.silencebound.maxtech.storage.network.StorageKeys;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridMenu;
@@ -40,7 +40,7 @@ final class ReiRecipeInputs {
         List<EntryIngredient> entries = display.getInputEntries();
         List<TerminalShortfall.Input> inputs = new ArrayList<>(entries.size());
         for (EntryIngredient ingredient : entries) {
-            List<KindKey<?>> candidates = new ArrayList<>();
+            List<StoredKey<?>> candidates = new ArrayList<>();
             long need = 0;
             for (EntryStack<?> entry : ingredient) {
                 Object value = entry.getValue();

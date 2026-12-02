@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
@@ -92,10 +92,10 @@ public final class KeptComponentsGameTests {
     /** An item and a fluid id no mod registers. */
     private static final String MISSING = "maxtech_missing:gizmo";
     private static final String MISSING_FLUID = "maxtech_missing:goo";
-    private static final KindKey<ItemKey> RAW_IRON = StorageKeys.of(ItemKey.of(Items.RAW_IRON));
-    private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
-    private static final KindKey<ItemKey> RAW_GOLD = StorageKeys.of(ItemKey.of(Items.RAW_GOLD));
-    private static final KindKey<ItemKey> GOLD = StorageKeys.of(ItemKey.of(Items.GOLD_INGOT));
+    private static final StoredKey<ItemKey> RAW_IRON = StorageKeys.of(ItemKey.of(Items.RAW_IRON));
+    private static final StoredKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
+    private static final StoredKey<ItemKey> RAW_GOLD = StorageKeys.of(ItemKey.of(Items.RAW_GOLD));
+    private static final StoredKey<ItemKey> GOLD = StorageKeys.of(ItemKey.of(Items.GOLD_INGOT));
 
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
             GameTestRegistries.TEST_FUNCTION);
@@ -133,7 +133,7 @@ public final class KeptComponentsGameTests {
         }
     }
 
-    private static CraftingPattern processing(KindKey<?> input, KindKey<?> output) {
+    private static CraftingPattern processing(StoredKey<?> input, StoredKey<?> output) {
         return new CraftingPattern(CraftingPattern.Kind.PROCESSING,
                 List.of(new PatternInput(new PatternIngredient.Exact(input), 1, Optional.empty(), false)),
                 List.of(new PatternOutput(output, 1, 1f)), Optional.empty(), Optional.empty());

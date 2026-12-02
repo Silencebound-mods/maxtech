@@ -5,8 +5,8 @@ import dev.silencebound.maxtech.lib.api.client.resource.ResourceLook;
 import dev.silencebound.maxtech.lib.api.client.resource.ResourceLooks;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitContents;
 import dev.silencebound.maxtech.lib.api.conduit.model.ConduitQuad;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import dev.silencebound.maxtech.lib.conduit.ResourceLookIndex;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -21,10 +21,10 @@ import org.slf4j.Logger;
  */
 public final class ConduitLooks {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final Set<ResourceKind<?>> WARNED = ConcurrentHashMap.newKeySet();
+    private static final Set<ResourceType<?>> WARNED = ConcurrentHashMap.newKeySet();
 
     /** Indices by resource draw base; Lib's client glue repaints it on a resource reload and clears it on logout. */
-    public static final ResourceLookIndex<KindKey<?>, ContentsPaint> INDEX = new ResourceLookIndex<>(
+    public static final ResourceLookIndex<StoredKey<?>, ContentsPaint> INDEX = new ResourceLookIndex<>(
             ConduitLooks::paint);
 
     private ConduitLooks() {
@@ -44,16 +44,16 @@ public final class ConduitLooks {
     }
 
     /** The paint of {@code key} from its kind's look, or null (logged once per kind) when the kind has none. */
-    static @Nullable ContentsPaint paint(KindKey<?> key) {
+    static @Nullable ContentsPaint paint(StoredKey<?> key) {
         return paintOf(key);
     }
 
-    private static <K> @Nullable ContentsPaint paintOf(KindKey<K> key) {
-        ResourceLook<K> look = ResourceLooks.getOrNull(key.kind());
+    private static <K> @Nullable ContentsPaint paintOf(StoredKey<K> key) {
+        ResourceLook<K> look = ResourceLooks.getOrNull(key.type());
         if (look == null) {
-            if (WARNED.add(key.kind())) {
-                LOGGER.warn("Resource kind {} has no client look; conduit contents of it are drawn as nothing",
-                        key.kindId());
+            if (WARNED.add(key.type())) {
+                LOGGER.warn("Resource type {} has no client look; conduit contents of it are drawn as nothing",
+                        key.typeId());
             }
             return null;
         }

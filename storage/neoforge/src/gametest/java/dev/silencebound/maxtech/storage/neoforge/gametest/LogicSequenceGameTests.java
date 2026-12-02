@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -56,7 +56,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class LogicSequenceGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     private static final String[] LABELS = {"inlet", "heater", "outlet"};
     /** The sequence's node id in {@link #batch}. */
     private static final int SEQ = 1;
@@ -164,7 +164,7 @@ public final class LogicSequenceGameTests {
         return evaluator.step(evaluator.graph().position(SEQ));
     }
 
-    private static long extract(NetworkState network, KindKey<?> key, long amount) {
+    private static long extract(NetworkState network, StoredKey<?> key, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = network.extract(key, amount, transaction);
             transaction.commit();

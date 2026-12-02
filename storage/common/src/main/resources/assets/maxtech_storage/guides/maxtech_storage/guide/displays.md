@@ -63,7 +63,7 @@ value with a typed target (`2000`, `2,000` or `1.5k`), or with the source's maxi
 picks the amber and red percentages and whether a full or an empty value is the bad one.
 
 More faces suit one source each. **Top items** lists the items stored most, as an icon grid or a table with a count
-and a rate per minute (what came in minus what went out; it counts only while someone looks). **Storage by kind** with
+and a rate per minute (what came in minus what went out; it counts only while someone looks). **Storage by type** with
 the stacked bar splits the used bytes into items, fluids and other. **Time left** says "Full in 3 h" or "Empty in
 20 min" from how the value moved over the window, against the target or maximum. **Hourly bars** turns a history chart
 into one bar per hour, and the **ticker** scrolls the text, the newest notices or the value on one line.

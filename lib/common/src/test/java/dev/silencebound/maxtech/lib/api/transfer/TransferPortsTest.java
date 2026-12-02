@@ -12,8 +12,8 @@ import dev.silencebound.maxtech.lib.api.energy.EnergyEndpoint;
 import dev.silencebound.maxtech.lib.api.energy.EnergyPriority;
 import dev.silencebound.maxtech.lib.api.energy.EnergyScheduler;
 import dev.silencebound.maxtech.lib.api.inventory.ResourceTank;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.TestKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.api.resource.TestResourceTypes;
 import dev.silencebound.maxtech.lib.api.save.SaveInput;
 import dev.silencebound.maxtech.lib.api.save.SaveOutput;
 import java.util.EnumSet;
@@ -29,11 +29,12 @@ class TransferPortsTest {
 
     @Test
     void takesSeveralBuffersOfOneKindWithTheirOwnModes() {
-        TransferPorts.Builder builder = builder().tank(new StubTank<>(TestKinds.TEXT), Set.of(PULL));
-        assertEquals(EnumSet.of(OFF, PULL), builder.allowed(TestKinds.TEXT));
-        builder.tank(new StubTank<>(TestKinds.TEXT), Set.of(PUSH));
-        assertEquals(EnumSet.allOf(PortFaceMode.class), builder.allowed(TestKinds.TEXT), "union of the buffers' modes");
-        assertEquals(EnumSet.noneOf(PortFaceMode.class), builder.allowed(TestKinds.NUMBER));
+        TransferPorts.Builder builder = builder().tank(new StubTank<>(TestResourceTypes.TEXT), Set.of(PULL));
+        assertEquals(EnumSet.of(OFF, PULL), builder.allowed(TestResourceTypes.TEXT));
+        builder.tank(new StubTank<>(TestResourceTypes.TEXT), Set.of(PUSH));
+        assertEquals(EnumSet.allOf(PortFaceMode.class), builder.allowed(TestResourceTypes.TEXT),
+                "union of the buffers' modes");
+        assertEquals(EnumSet.noneOf(PortFaceMode.class), builder.allowed(TestResourceTypes.NUMBER));
         IllegalStateException noFactory = assertThrows(IllegalStateException.class, builder::build);
         assertTrue(String.valueOf(noFactory.getMessage()).contains("not set up"),
                 "checks pass and reach the factory: " + noFactory);
@@ -41,15 +42,15 @@ class TransferPortsTest {
 
     @Test
     void refusesABufferThatTakesPartInNothing() {
-        StubTank<String> tank = new StubTank<>(TestKinds.TEXT);
+        StubTank<String> tank = new StubTank<>(TestResourceTypes.TEXT);
         assertThrows(IllegalArgumentException.class, () -> builder().tank(tank, Set.of(OFF)));
         assertThrows(IllegalArgumentException.class, () -> builder().tank(tank, Set.of()));
     }
 
     @Test
     void refusesARateForAKindWithoutBuffer() {
-        TransferPorts.Builder builder = builder().tank(new StubTank<>(TestKinds.TEXT), Set.of(PUSH))
-                .rate(TestKinds.NUMBER, 10);
+        TransferPorts.Builder builder = builder().tank(new StubTank<>(TestResourceTypes.TEXT), Set.of(PUSH))
+                .rate(TestResourceTypes.NUMBER, 10);
         assertThrows(IllegalStateException.class, builder::build);
         assertThrows(IllegalStateException.class, () -> builder().build(), "no buffer");
     }
@@ -70,12 +71,12 @@ class TransferPortsTest {
 
     @Test
     void keepsTheDefaultSettings() {
-        PortSettings defaults = PortSettings.EMPTY.withMode(TestKinds.TEXT, Direction.UP, PUSH);
+        PortSettings defaults = PortSettings.EMPTY.withMode(TestResourceTypes.TEXT, Direction.UP, PUSH);
         assertSame(PortSettings.EMPTY, builder().defaults(), "no defaults set");
         assertSame(defaults, builder().defaults(defaults).defaults());
     }
 
-    private record StubTank<K>(ResourceKind<K> kind) implements ResourceTank<K> {
+    private record StubTank<K>(ResourceType<K> kind) implements ResourceTank<K> {
         @Override
         public Optional<K> resource() {
             return Optional.empty();

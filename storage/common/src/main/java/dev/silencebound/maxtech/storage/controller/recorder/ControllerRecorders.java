@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.controller.recorder;
 
 import com.mojang.serialization.Codec;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
@@ -54,7 +54,7 @@ public final class ControllerRecorders {
     private static final String RULES = "alarm_rules";
     private static final String RULES_ON = "alarm_on";
     /** How the ledger is saved; reads books saved with stack keys too. */
-    public static final Codec<LedgerBook<KindKey<?>>> LEDGER_CODEC = LedgerBook.codec(StorageKeys.CODEC);
+    public static final Codec<LedgerBook<StoredKey<?>>> LEDGER_CODEC = LedgerBook.codec(StorageKeys.CODEC);
 
     private final ControllerBlockEntity owner;
     private final RuleHost ruleHost = new RuleHost();
@@ -422,7 +422,7 @@ public final class ControllerRecorders {
 
     /** Saves the ledger and the rules; nothing when they are empty. */
     public void save(ValueOutput output) {
-        LedgerBook<KindKey<?>> book = ledger.saved();
+        LedgerBook<StoredKey<?>> book = ledger.saved();
         if (book.rows() > 0 || book.unrecorded() > 0) {
             output.store(LEDGER, LEDGER_CODEC, book);
         }

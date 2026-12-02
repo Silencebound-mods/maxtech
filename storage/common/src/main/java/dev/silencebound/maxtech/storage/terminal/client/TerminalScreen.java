@@ -6,8 +6,8 @@ import dev.silencebound.maxtech.lib.api.client.gui.IconButton;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.text.TextFit;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.client.gui.VirtualGrid;
@@ -45,8 +45,8 @@ import dev.silencebound.maxtech.storage.terminal.TerminalPrefs;
 import dev.silencebound.maxtech.storage.terminal.TerminalSize;
 import dev.silencebound.maxtech.storage.terminal.TerminalStatus;
 import dev.silencebound.maxtech.storage.terminal.TerminalView;
-import dev.silencebound.maxtech.storage.terminal.KindChoice;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.storage.terminal.ResourceTypeChoice;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import dev.silencebound.maxtech.lib.client.menu.FaceTexts;
 import dev.silencebound.maxtech.storage.terminal.crafting.CraftingPanel;
 import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalContent;
@@ -185,13 +185,13 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
 
     private static final int SEARCH_ROW = 12;
 
-    private final SyncedListIndex<KindKey<?>> index;
-    private final SyncedListIndex<KindKey<?>> craftIndex;
-    private final Object2IntOpenHashMap<KindKey<?>> storedIds = new Object2IntOpenHashMap<>();
+    private final SyncedListIndex<StoredKey<?>> index;
+    private final SyncedListIndex<StoredKey<?>> craftIndex;
+    private final Object2IntOpenHashMap<StoredKey<?>> storedIds = new Object2IntOpenHashMap<>();
     private int storedVersion = -1;
     private @Nullable IntList arrangedCraftFrom;
     private boolean arrangedFilter;
-    private final TerminalPrefs<KindKey<?>> prefs;
+    private final TerminalPrefs<StoredKey<?>> prefs;
     private final IntArrayList arranged = new IntArrayList();
     private @Nullable IntList arrangedFrom;
     private int arrangedVersion = -1;
@@ -213,8 +213,8 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     private int pendingScroll = -1;
     /** The view filters the grid's filter was built from, by slot; compared each tick, rebuilt only on a change. */
     private final @Nullable CellFilter[] shownFilters = new CellFilter[TerminalLayout.FILTER_SLOTS];
-    private @Nullable KindChoice filterView;
-    private @Nullable Predicate<KindKey<?>> gridFilter;
+    private @Nullable ResourceTypeChoice filterView;
+    private @Nullable Predicate<StoredKey<?>> gridFilter;
     /** The pattern terminal's panel; null for other terminals. */
     private final @Nullable PatternPanelView patternView;
     /**
@@ -233,7 +233,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     }
 
     /** A cached icon for one list entry; rebuilt when the id names another key. */
-    private record Icon(KindKey<?> key, ItemStack stack) {
+    private record Icon(StoredKey<?> key, ItemStack stack) {
     }
 
     public TerminalScreen(TerminalMenu menu, Inventory inventory, Component title) {
@@ -265,7 +265,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     }
 
     /** The layout of the player's size for this kind in a window {@code windowHeight} high. */
-    private static TerminalLayout layoutFor(TerminalMenu menu, TerminalPrefs<KindKey<?>> prefs, int windowHeight) {
+    private static TerminalLayout layoutFor(TerminalMenu menu, TerminalPrefs<StoredKey<?>> prefs, int windowHeight) {
         return TerminalLayout.of(prefs.size(kind(menu)), windowHeight,
                 menu.craftingPanel() != null || menu.patternPanel() != null);
     }
@@ -424,7 +424,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         if (patternView != null) {
             patternView.tick();
         }
-        Predicate<KindKey<?>> filter = gridFilter(prefs.choice(kind));
+        Predicate<StoredKey<?>> filter = gridFilter(prefs.choice(kind));
         index.setFilter(filter);
         index.setSearch(lastSearch);
         index.setSort(sort(), lastReversed);
@@ -438,7 +438,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
      * with the ones the last filter was built from, so a new filter object (and an index rebuild) comes only when a
      * filter was put in, taken out or changed.
      */
-    private @Nullable Predicate<KindKey<?>> gridFilter(KindChoice view) {
+    private @Nullable Predicate<StoredKey<?>> gridFilter(ResourceTypeChoice view) {
         if (!menu.hasViewFilters()) {
             return view.filter();
         }
@@ -553,7 +553,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
                 arranged.clear();
                 for (int i = 0; i < craftView.size(); i++) {
                     int craftable = craftView.getInt(i);
-                    KindKey<?> key = menu.craftingData().craftables().entry(craftable);
+                    StoredKey<?> key = menu.craftingData().craftables().entry(craftable);
                     int stored = key == null ? -1 : storedId(key);
                     arranged.add(stored >= 0 ? stored : CRAFT_ONLY - craftable);
                 }
@@ -562,7 +562,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
                 // Craftable keys the network does not hold come last, so they can be requested from the grid.
                 for (int i = 0; i < craftView.size(); i++) {
                     int craftable = craftView.getInt(i);
-                    KindKey<?> key = menu.craftingData().craftables().entry(craftable);
+                    StoredKey<?> key = menu.craftingData().craftables().entry(craftable);
                     if (key != null && storedId(key) < 0) {
                         arranged.add(CRAFT_ONLY - craftable);
                     }
@@ -576,11 +576,11 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
      * The keys the grid lists now, in its order: the current search and craftable filter, pinned and recent entries
      * first, then craftable ones the network does not hold (M7C item 10's "only what is shown" export). Allocates.
      */
-    public List<KindKey<?>> shownKeys() {
+    public List<StoredKey<?>> shownKeys() {
         IntList ids = arranged();
-        List<KindKey<?>> keys = new ArrayList<>(ids.size());
+        List<StoredKey<?>> keys = new ArrayList<>(ids.size());
         for (int i = 0; i < ids.size(); i++) {
-            KindKey<?> key = keyOf(ids.getInt(i));
+            StoredKey<?> key = keyOf(ids.getInt(i));
             if (key != null) {
                 keys.add(key);
             }
@@ -589,13 +589,13 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     }
 
     /** The contents id of {@code key}, or -1 when it is not stored; the lookup is rebuilt when the contents change. */
-    private int storedId(KindKey<?> key) {
+    private int storedId(StoredKey<?> key) {
         if (storedVersion != menu.clientList().version()) {
             storedVersion = menu.clientList().version();
             storedIds.clear();
             for (IntIterator it = menu.clientList().ids().iterator(); it.hasNext();) {
                 int id = it.nextInt();
-                KindKey<?> stored = menu.clientList().entry(id);
+                StoredKey<?> stored = menu.clientList().entry(id);
                 if (stored != null) {
                     storedIds.put(stored, id);
                 }
@@ -605,16 +605,16 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     }
 
     /** The key a grid id shows: a stored entry, or a craftable one that is not stored. */
-    private @Nullable KindKey<?> keyOf(int id) {
+    private @Nullable StoredKey<?> keyOf(int id) {
         return id <= CRAFT_ONLY ? menu.craftingData().craftables().entry(CRAFT_ONLY - id) : menu.clientList().entry(id);
     }
 
-    private boolean craftable(@Nullable KindKey<?> key) {
+    private boolean craftable(@Nullable StoredKey<?> key) {
         return key != null && menu.craftingData().isCraftable(key);
     }
 
     /** Opens the planner for {@code key}, one craft's worth by default. */
-    private void request(KindKey<?> key) {
+    private void request(StoredKey<?> key) {
         if (minecraft != null) {
             minecraft.setScreen(new CraftRequestScreen(menu, this, title, key, 1, false));
         }
@@ -635,7 +635,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     }
 
     /** A recipe viewer's ingredient dropped on draft slot {@code slot}: the slot is set to it, no item moves. */
-    public void dropOnPattern(int slot, KindKey<?> key) {
+    public void dropOnPattern(int slot, StoredKey<?> key) {
         PatternPanelView pattern = patternView;
         if (pattern != null) {
             pattern.ghost(slot, key);
@@ -691,12 +691,12 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     }
 
     private boolean pinned(int id) {
-        KindKey<?> key = menu.clientList().entry(id);
+        StoredKey<?> key = menu.clientList().entry(id);
         return key != null && prefs.isPinned(key);
     }
 
     private int recentRank(int id) {
-        KindKey<?> key = menu.clientList().entry(id);
+        StoredKey<?> key = menu.clientList().entry(id);
         return key == null ? -1 : prefs.recentRank(key);
     }
 
@@ -706,7 +706,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
             return;
         }
         if (icon.stack().isEmpty()) {
-            KindIcons.draw(graphics, icon.key(), x + 1, y + 1);
+            ResourceIcons.draw(graphics, icon.key(), x + 1, y + 1);
         } else {
             graphics.item(icon.stack(), x + 1, y + 1);
         }
@@ -732,11 +732,11 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         }
         long amount = menu.clientList().count(id);
         // Every kind but items is labelled like fluids: in buckets when it counts in parts of one.
-        boolean fluid = icon.key().kind() != ResourceKinds.ITEM;
+        boolean fluid = icon.key().type() != ResourceTypes.ITEM;
         graphics.itemDecorations(font, icon.stack(), x + 1, y + 1, "");
         boolean full = StorageClientConfig.amountStyle() == StorageClientConfig.AmountStyle.FULL;
         String label = fluid
-                ? icon.key().kind().unit().perBucket() > 1 ? AmountFormat.fluid(amount) : AmountFormat.compact(amount)
+                ? icon.key().type().unit().perBucket() > 1 ? AmountFormat.fluid(amount) : AmountFormat.compact(amount)
                 : full ? AmountFormat.full(amount) : AmountFormat.compact(amount);
         if (!fluid && label.length() <= 3) {
             if (amount > 1) {
@@ -761,7 +761,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     }
 
     private @Nullable Icon icon(int id) {
-        KindKey<?> key = keyOf(id);
+        StoredKey<?> key = keyOf(id);
         if (key == null) {
             return null;
         }
@@ -773,7 +773,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
                     ItemStack bucket = new ItemStack(fluid.fluid().getBucket());
                     yield bucket.isEmpty() ? new ItemStack(Items.BUCKET) : bucket;
                 }
-                // Other kinds draw through their look (KindIcons).
+                // Other kinds draw through their look (ResourceIcons).
                 default -> ItemStack.EMPTY;
             };
             icon = new Icon(key, stack);
@@ -783,7 +783,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     }
 
     private void cellClicked(int id, MouseButtonEvent event) {
-        KindKey<?> clicked = keyOf(id);
+        StoredKey<?> clicked = keyOf(id);
         PatternPanelView pattern = patternView;
         if (pattern != null && clicked != null && pattern.selected() >= 0 && plainLeft(event)) {
             // A draft slot is selected: the entry only names what goes there.
@@ -809,7 +809,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
             return;
         }
         if (button == 1 && event.hasShiftDown()) {
-            KindKey<?> key = menu.clientList().entry(id);
+            StoredKey<?> key = menu.clientList().entry(id);
             if (key != null) {
                 prefs.togglePin(key);
             }
@@ -828,7 +828,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         } else {
             kind = TerminalAction.Kind.TAKE_STACK;
         }
-        KindKey<?> key = menu.clientList().entry(id);
+        StoredKey<?> key = menu.clientList().entry(id);
         if (key != null) {
             prefs.used(key);
         }
@@ -840,7 +840,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
      * craftable entry the network does not hold; on a stored craftable one a middle, control or alt click (AE2's
      * bindings; alt is the older one), which on other entries take one item.
      */
-    private boolean requests(int id, KindKey<?> clicked, MouseButtonEvent event) {
+    private boolean requests(int id, StoredKey<?> clicked, MouseButtonEvent event) {
         int button = event.button();
         if (id <= CRAFT_ONLY) {
             return button == 0 || button == 2;
@@ -853,8 +853,8 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
      * elsewhere it stores.
      */
     private void depositOrFill(int id, MouseButtonEvent event) {
-        KindKey<?> entry = id >= 0 ? menu.clientList().entry(id) : null;
-        if (entry != null && entry.kind() != ResourceKinds.ITEM) {
+        StoredKey<?> entry = id >= 0 ? menu.clientList().entry(id) : null;
+        if (entry != null && entry.type() != ResourceTypes.ITEM) {
             send(TerminalAction.Kind.FILL_CONTAINER, id);
         } else if (event.button() == 1) {
             // The server empties a fluid container, or stores one item of anything else.
@@ -866,13 +866,13 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
 
     /** Opens the per-entry menu on the stored entry {@code id} at the click. */
     private void openEntryMenu(int id, MouseButtonEvent event) {
-        KindKey<?> key = menu.clientList().entry(id);
+        StoredKey<?> key = menu.clientList().entry(id);
         if (key == null) {
             return;
         }
         entryMenu = EntryMenuPopup.open(new EntryMenu.Target() {
             @Override
-            public KindKey<?> key() {
+            public StoredKey<?> key() {
                 return key;
             }
 
@@ -976,7 +976,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         }
         if (pattern != null && grid != null && plainLeft(event) && overCells(event.x(), event.y())) {
             int entry = grid.entryAt(event.x(), event.y());
-            KindKey<?> key = entry == -1 ? null : keyOf(entry);
+            StoredKey<?> key = entry == -1 ? null : keyOf(entry);
             if (key != null && pattern.selected() >= 0) {
                 if (StorageKeys.storable(key)) {
                     pattern.ghostSelected(key);
@@ -1023,7 +1023,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         PatternPanelView pattern = patternView;
         if (pressed >= 0 && pattern != null) {
             pressedEntry = -1;
-            KindKey<?> key = keyOf(pressed);
+            StoredKey<?> key = keyOf(pressed);
             int slot = pattern.slotAt(event.x(), event.y());
             if (key != null && StorageKeys.storable(key) && slot >= 0) {
                 pattern.ghost(slot, key);
@@ -1220,10 +1220,10 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
                 lines.add(StackKeys.toResource(fluid).getHoverName());
                 lines.add(Component.translatable(TerminalContent.FLUID_STORED_KEY, String.format("%,d", amount)));
                 lines.add(Component.translatable(TerminalContent.FLUID_HINT_KEY));
-            } else if (icon.key().kind() != ResourceKinds.ITEM) {
-                lines.add(KindIcons.name(icon.key()));
+            } else if (icon.key().type() != ResourceTypes.ITEM) {
+                lines.add(ResourceIcons.name(icon.key()));
                 lines.add(Component.translatable(TerminalContent.KIND_STORED_KEY,
-                        icon.key().kind().unit().format(amount)));
+                        icon.key().type().unit().format(amount)));
                 lines.add(Component.translatable(TerminalContent.FLUID_HINT_KEY));
             } else {
                 lines.addAll(Screen.getTooltipFromItem(minecraft, icon.stack()));
@@ -1320,15 +1320,15 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     }
 
     /** The kinds tab's state name: everything, items only, everything but items, nothing or some kinds. */
-    static Component choiceName(KindChoice choice) {
+    static Component choiceName(ResourceTypeChoice choice) {
         String key;
-        if (choice.equals(KindChoice.ALL)) {
+        if (choice.equals(ResourceTypeChoice.ALL)) {
             key = TerminalContent.VIEW_ALL_KEY;
-        } else if (choice.equals(KindChoice.of(TerminalView.ITEMS))) {
+        } else if (choice.equals(ResourceTypeChoice.of(TerminalView.ITEMS))) {
             key = TerminalContent.VIEW_ITEMS_KEY;
-        } else if (choice.equals(KindChoice.of(TerminalView.FLUIDS))) {
+        } else if (choice.equals(ResourceTypeChoice.of(TerminalView.FLUIDS))) {
             key = TerminalContent.VIEW_FLUIDS_KEY;
-        } else if (choice.equals(KindChoice.NONE)) {
+        } else if (choice.equals(ResourceTypeChoice.NONE)) {
             key = TerminalContent.VIEW_NONE_KEY;
         } else {
             key = TerminalContent.VIEW_SOME_KEY;
@@ -1340,19 +1340,19 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
      * The kinds tab's icon: items only, everything but items, else the all icon (a mix or nothing get a mark drawn on
      * top, {@link SideStrip}).
      */
-    static ResourceLocation choiceIcon(KindChoice choice) {
-        if (choice.equals(KindChoice.of(TerminalView.ITEMS))) {
+    static ResourceLocation choiceIcon(ResourceTypeChoice choice) {
+        if (choice.equals(ResourceTypeChoice.of(TerminalView.ITEMS))) {
             return VIEW_ITEMS_ICON;
         }
-        if (choice.equals(KindChoice.of(TerminalView.FLUIDS))) {
+        if (choice.equals(ResourceTypeChoice.of(TerminalView.FLUIDS))) {
             return VIEW_FLUIDS_ICON;
         }
         return VIEW_ALL_ICON;
     }
 
     /** A kind's name: Lib's {@code kind.<namespace>.<path>}, else the id's path. */
-    private static Component kindName(ResourceKind<?> kind) {
-        return Component.translatableWithFallback(FaceTexts.kindKey(kind), kind.id().getPath());
+    private static Component kindName(ResourceType<?> kind) {
+        return Component.translatableWithFallback(FaceTexts.storedKey(kind), kind.id().getPath());
     }
 
     private int kindsX() {
@@ -1406,11 +1406,11 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
 
         @Override
         public boolean filterActive() {
-            return !prefs.choice(kind).equals(KindChoice.ALL) || craftFilter || filtersSet();
+            return !prefs.choice(kind).equals(ResourceTypeChoice.ALL) || craftFilter || filtersSet();
         }
 
         @Override
-        public KindChoice choice() {
+        public ResourceTypeChoice choice() {
             return prefs.choice(kind);
         }
 
@@ -1578,7 +1578,8 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         }
 
         private int totalHeight() {
-            return band() + KINDS_TOP + KindChoice.listedKinds().size() * KINDS_ROW + 4 + (listsCraftable() ? 14 : 0);
+            return band() + KINDS_TOP + ResourceTypeChoice.listedKinds().size() * KINDS_ROW + 4
+                    + (listsCraftable() ? 14 : 0);
         }
 
         boolean contains(double mouseX, double mouseY) {
@@ -1594,12 +1595,12 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         public void onClick(MouseButtonEvent event, boolean doubleClick) {
             int dy = (int) event.y() - getY() - band();
             int dx = (int) event.x() - getX();
-            KindChoice choice = prefs.choice(kind);
+            ResourceTypeChoice choice = prefs.choice(kind);
             if (dy >= 14 && dy < 26) {
-                prefs.setChoice(kind, dx < KINDS_WIDTH / 2 ? KindChoice.ALL : KindChoice.NONE);
+                prefs.setChoice(kind, dx < KINDS_WIDTH / 2 ? ResourceTypeChoice.ALL : ResourceTypeChoice.NONE);
                 return;
             }
-            List<ResourceKind<?>> kinds = KindChoice.listedKinds();
+            List<ResourceType<?>> kinds = ResourceTypeChoice.listedKinds();
             int row = (dy - KINDS_TOP) / KINDS_ROW;
             if (dy >= KINDS_TOP && row >= 0 && row < kinds.size()) {
                 ResourceLocation id = kinds.get(row).id();
@@ -1643,10 +1644,10 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
             AccentFrame.button(graphics, font, getX() + 8 + half, top + 14, half, 12,
                     Component.translatable(TerminalContent.KINDS_NONE_KEY),
                     overButtons && mouseX >= getX() + KINDS_WIDTH / 2);
-            KindChoice choice = prefs.choice(kind);
-            List<ResourceKind<?>> kinds = KindChoice.listedKinds();
+            ResourceTypeChoice choice = prefs.choice(kind);
+            List<ResourceType<?>> kinds = ResourceTypeChoice.listedKinds();
             for (int i = 0; i < kinds.size(); i++) {
-                ResourceKind<?> listed = kinds.get(i);
+                ResourceType<?> listed = kinds.get(i);
                 int y = top + KINDS_TOP + i * KINDS_ROW;
                 boolean hovered = contains(mouseX, mouseY) && mouseY >= y && mouseY < y + KINDS_ROW;
                 checkbox(graphics, getX() + 4, y, kindName(listed), choice.shows(listed.id()), hovered, true);

@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.lib.transfer;
 
 import dev.silencebound.maxtech.lib.MaxtechLib;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import dev.silencebound.maxtech.lib.api.transfer.PortSettings;
 import dev.silencebound.maxtech.lib.neoforge.gametest.TestPorts;
@@ -35,11 +35,12 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
- * Port only (1.21.1): main's {@code ItemChannel} moves an item handler that cannot roll back through {@link KindMoves}
- * foreign side last (#123); on 1.21.1 a vanilla chest is such a handler ({@link ItemHandlerSide}'s override). Moving
- * into and out of a real chest, and into one with less room than offered, keeps every item: what Lib's side lost is
- * what the chest gained, and the other way round. {@code port_item_foreign_last_channel} does the same through a real
- * port's push and pull ({@code ItemChannel}'s foreign side).
+ * Port only (1.21.1): main's {@code ItemChannel} moves an item handler that cannot roll back through
+ * {@link ResourceMoves} foreign side last (#123); on 1.21.1 a vanilla chest is such a handler
+ * ({@link ItemHandlerSide}'s override). Moving into and out of a real chest, and into one with less room than offered,
+ * keeps every item: what Lib's side lost is what the chest gained, and the other way round.
+ * {@code port_item_foreign_last_channel} does the same through a real port's push and pull ({@code ItemChannel}'s
+ * foreign side).
  */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID)
 public final class PortForeignLastGameTests {
@@ -82,13 +83,13 @@ public final class PortForeignLastGameTests {
         TestPorts.PortEntity port = TestPorts.place(helper.getLevel(), helper.absolutePos(PORT), Block.UPDATE_ALL);
         port.output.set(0, new ItemStack(Items.STONE, 64));
         port.output.set(1, new ItemStack(Items.DIRT, 10));
-        port.port.setSettings(PortSettings.EMPTY.withMode(ResourceKinds.ITEM, Direction.WEST, PortFaceMode.PUSH));
+        port.port.setSettings(PortSettings.EMPTY.withMode(ResourceTypes.ITEM, Direction.WEST, PortFaceMode.PUSH));
         helper.startSequence().thenWaitUntil(() -> {
             assertKept(helper, chest, port);
             helper.assertValueEqual(count(chest, Items.STONE), 64, "stone pushed into the chest");
             helper.assertValueEqual(count(chest, Items.DIRT), 10, "dirt pushed into the chest");
         }).thenExecute(() -> port.port
-                .setSettings(PortSettings.EMPTY.withMode(ResourceKinds.ITEM, Direction.WEST, PortFaceMode.PULL)))
+                .setSettings(PortSettings.EMPTY.withMode(ResourceTypes.ITEM, Direction.WEST, PortFaceMode.PULL)))
                 .thenWaitUntil(() -> {
                     assertKept(helper, chest, port);
                     helper.assertValueEqual(TestPorts.count(port.input, Items.STONE), 64, "stone pulled back");
@@ -106,7 +107,7 @@ public final class PortForeignLastGameTests {
                     port.input.set(1, ItemStack.EMPTY);
                     port.output.set(0, new ItemStack(Items.STONE, 64));
                     port.port.setSettings(
-                            PortSettings.EMPTY.withMode(ResourceKinds.ITEM, Direction.WEST, PortFaceMode.PUSH));
+                            PortSettings.EMPTY.withMode(ResourceTypes.ITEM, Direction.WEST, PortFaceMode.PUSH));
                 }).thenExecuteAfter(30, () -> {
                     helper.assertValueEqual(count(chest, Items.STONE), 64, "stone in the full chest");
                     helper.assertValueEqual(TestPorts.count(port.output, Items.STONE), 54, "stone kept by the port");
@@ -144,7 +145,7 @@ public final class PortForeignLastGameTests {
         // Lib -> chest: the chest changes last, the root commits.
         long in;
         try (Transaction root = Transaction.openRoot()) {
-            in = KindMoves.move(own, foreign, stone, 40, root);
+            in = ResourceMoves.move(own, foreign, stone, 40, root);
             root.commit();
         }
         helper.assertValueEqual(in, 40L, "moved into the chest");
@@ -154,7 +155,7 @@ public final class PortForeignLastGameTests {
         // chest -> Lib: the chest gives last.
         long out;
         try (Transaction root = Transaction.openRoot()) {
-            out = KindMoves.move(foreign.over(chest, 0), own.over(lib, 0), stone, 64, root);
+            out = ResourceMoves.move(foreign.over(chest, 0), own.over(lib, 0), stone, 64, root);
             root.commit();
         }
         helper.assertValueEqual(out, 40L, "moved out of the chest");
@@ -168,7 +169,7 @@ public final class PortForeignLastGameTests {
         container.setItem(5, new ItemStack(Items.STONE, 50));
         long partial;
         try (Transaction root = Transaction.openRoot()) {
-            partial = KindMoves.move(own.over(lib, 0), foreign.over(chest, 0), stone, 40, root);
+            partial = ResourceMoves.move(own.over(lib, 0), foreign.over(chest, 0), stone, 40, root);
             root.commit();
         }
         helper.assertValueEqual(partial, 14L, "only the room moved");

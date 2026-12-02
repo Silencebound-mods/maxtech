@@ -4,7 +4,7 @@ import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.research.ResearchTree;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
@@ -458,8 +458,8 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
      * wait for their job to take them. Never below 0, also when a job counted units storage does not hold.
      */
     private static long unaccounted(NetworkState network, ItemKey key) {
-        long amount = network.amount(network.kindKey(key));
-        return amount - Math.min(amount, CraftingDemand.counted(network, network.kindKey(key)));
+        long amount = network.amount(network.storedKey(key));
+        return amount - Math.min(amount, CraftingDemand.counted(network, network.storedKey(key)));
     }
 
     /** Request mode: units that arrived on {@code network} and are not settled yet, at most what the orders owe. */
@@ -530,7 +530,7 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
     }
 
     @Override
-    public void keyChanged(KindKey<?> key, long total) {
+    public void keyChanged(StoredKey<?> key, long total) {
         switch (settings.type()) {
             case ITEM_COUNT -> sideSeen(total);
             // Only a step finishing can turn it off here; a job starting comes through jobChanged.
@@ -565,7 +565,7 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
         }
         byte match = tagMatches.get(id);
         if (match == 0) {
-            KindKey<?> key = network.kindKey(id);
+            StoredKey<?> key = network.storedKey(id);
             match = key != null && key.key() instanceof ItemKey item && item.item().builtInRegistryHolder().is(tag)
                     ? (byte) 1
                     : (byte) 2;
@@ -652,7 +652,7 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
         }
         if (settings.type() == ConditionType.WHILE_CRAFTING) {
             boolean making = network != null && settings.item().isPresent()
-                    && CraftingDemand.making(network, network.kindKey(settings.item().get()));
+                    && CraftingDemand.making(network, network.storedKey(settings.item().get()));
             side = making ? MET : UNMET;
             return making;
         }
@@ -663,7 +663,7 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
         long value = 0;
         if (network != null) {
             value = switch (settings.type()) {
-                case ITEM_COUNT -> settings.item().map(key -> network.amount(network.kindKey(key))).orElse(0L);
+                case ITEM_COUNT -> settings.item().map(key -> network.amount(network.storedKey(key))).orElse(0L);
                 case TAG_COUNT -> tagTotal;
                 case POWER -> percent(network.storedEnergy(), network.energyCapacity());
                 case OVERLOAD -> network.routeLoad(device.nodePos());
@@ -780,7 +780,7 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
             long report = Math.min(free, orders.remaining());
             orders.fill(report);
             changed = true;
-            CraftingDeliveries.delivered(network, network.kindKey(key), report);
+            CraftingDeliveries.delivered(network, network.storedKey(key), report);
         }
         // What jobs took out is gone from the total; what they could not take yet is counted, not new.
         baseline = unaccounted(network, key);
@@ -830,7 +830,7 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
      */
     private final class CraftSource implements PatternProvider, GeneratorSource {
         @Override
-        public Optional<KindKey<?>> output() {
+        public Optional<StoredKey<?>> output() {
             Optional<ItemKey> item = settings.item();
             return craftOutput(settings) && item.isPresent()
                     ? Optional.of(StorageKeys.of(item.get()))
@@ -923,7 +923,7 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
         }
 
         @Override
-        public boolean pushKinds(CraftingPattern pattern, int crafts, Object2LongMap<KindKey<?>> inputs) {
+        public boolean pushKinds(CraftingPattern pattern, int crafts, Object2LongMap<StoredKey<?>> inputs) {
             return false;
         }
     }

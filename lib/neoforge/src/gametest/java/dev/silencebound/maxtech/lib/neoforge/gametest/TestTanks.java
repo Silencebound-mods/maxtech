@@ -9,9 +9,9 @@ import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import dev.silencebound.maxtech.lib.api.transfer.TransferPort;
 import dev.silencebound.maxtech.lib.api.transfer.TransferPorts;
-import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindBridge;
-import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindBridges;
-import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindHandler;
+import dev.silencebound.maxtech.lib.neoforge.api.transfer.ResourceBridge;
+import dev.silencebound.maxtech.lib.neoforge.api.transfer.ResourceBridges;
+import dev.silencebound.maxtech.lib.neoforge.api.transfer.TypeHandler;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
@@ -53,15 +53,15 @@ import org.jspecify.annotations.Nullable;
  * Blocks for the tank port GameTests: a port with two pulling fluid tanks, a pushing fluid tank, a plain fluid
  * capability of its own (which the port never uses) and a pulling and a pushing tank of the GameTest kind
  * {@code maxtech_lib:test_glow}; a plain fluid tank of settable capacity; and a glow store without transactions whose
- * execute moves half of what it simulated, reached through a test {@link KindBridge} for that kind (fluid handlers
+ * execute moves half of what it simulated, reached through a test {@link ResourceBridge} for that kind (fluid handlers
  * always take part in transactions, so only another kind can stand in for one that does not).
  */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID)
 public final class TestTanks {
     /** The glow store's capability. */
     @SuppressWarnings("unchecked") // the capability's type is the generic handler
-    static final BlockCapability<KindHandler<Integer>, @Nullable Direction> GLOW = BlockCapability.createSided(
-            MaxtechLib.id("test_glow_handler"), (Class<KindHandler<Integer>>) (Class<?>) KindHandler.class);
+    static final BlockCapability<TypeHandler<Integer>, @Nullable Direction> GLOW = BlockCapability.createSided(
+            MaxtechLib.id("test_glow_handler"), (Class<TypeHandler<Integer>>) (Class<?>) TypeHandler.class);
     /** The glow store's second handler, a {@link SimStore}, which only the bridge conformance tests use. */
     public static final BlockCapability<SimStore, @Nullable Direction> SIM = BlockCapability
             .createSided(MaxtechLib.id("test_sim_handler"), SimStore.class);
@@ -85,7 +85,7 @@ public final class TestTanks {
                     () -> new BlockEntityType<>(ForeignEntity::new, Set.of(FOREIGN.get()), null));
 
     static {
-        KindBridges.register(ConduitApiGameTests.TEST_KIND, new GlowBridge());
+        ResourceBridges.register(ConduitApiGameTests.TEST_KIND, new GlowBridge());
     }
 
     /** The group the next port block entity made joins; Lib's transfer group when null. */
@@ -298,7 +298,7 @@ public final class TestTanks {
      * and ignores the transaction, its simulations report the full amount, and an execute moves only half (rounded up)
      * of what it was asked. {@code executes} counts executed calls.
      */
-    public static final class Foreign implements KindHandler<Integer> {
+    public static final class Foreign implements TypeHandler<Integer> {
         public int key;
         public long amount;
         public long capacity;
@@ -389,11 +389,11 @@ public final class TestTanks {
     }
 
     /** The test kind's bridge, over the glow capability. */
-    private static final class GlowBridge implements KindBridge<Integer> {
+    private static final class GlowBridge implements ResourceBridge<Integer> {
         @Override
         public Cache<Integer> cache(ServerLevel level, BlockPos pos, Direction side, BooleanSupplier isValid,
                 Runnable onInvalidate) {
-            BlockCapabilityCache<KindHandler<Integer>, @Nullable Direction> cache = BlockCapabilityCache.create(GLOW,
+            BlockCapabilityCache<TypeHandler<Integer>, @Nullable Direction> cache = BlockCapabilityCache.create(GLOW,
                     level, pos, side, isValid, onInvalidate);
             return () -> Optional.ofNullable(cache.getCapability());
         }

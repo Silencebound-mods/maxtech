@@ -5,8 +5,8 @@ import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.EnergyKey;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.resource.UnknownResource;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.energy.FeBuffer;
@@ -84,8 +84,8 @@ public final class PortGameTests {
     private static final BlockPos DRIVE = new BlockPos(1, 1, 2);
     private static final BlockPos PORT = new BlockPos(3, 1, 1);
     private static final BlockPos INVENTORY = new BlockPos(4, 1, 1);
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
-    private static final KindKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
     private static final long POWER = 1000;
 
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
@@ -114,8 +114,8 @@ public final class PortGameTests {
         register("port_menu_ghost_filter", PortGameTests::menuGhostFilter);
         register("port_recipes_craft", PortGameTests::recipesCraft);
         register("port_import_through_controller_join", PortGameTests::importThroughControllerJoin);
-        register("port_kindkey_transfer_moves_items_and_fluids_only", PortGameTests::kindKeyTransfer);
-        register("port_kindkey_filter_tag_and_mod_by_kind", PortGameTests::kindKeyTagAndMod);
+        register("port_kindkey_transfer_moves_items_and_fluids_only", PortGameTests::storedKeyTransfer);
+        register("port_kindkey_filter_tag_and_mod_by_kind", PortGameTests::storedKeyTagAndMod);
     }
 
     private PortGameTests() {
@@ -243,32 +243,32 @@ public final class PortGameTests {
                     }
                     long operations = network.operations();
                     // The energy runs out between the moves and the payment.
-                    helper.assertValueEqual(transfer.beginOperation(ResourceKinds.ITEM), 64L, "budget");
+                    helper.assertValueEqual(transfer.beginOperation(ResourceTypes.ITEM), 64L, "budget");
                     try (Transaction root = Transaction.openRoot()) {
                         helper.assertValueEqual(transfer.insert(COBBLE, 10, root), 10L, "cobblestone stored");
                         helper.assertValueEqual(transfer.insert(DIRT, 10, root), 10L, "dirt stored");
                         buffer.load(0);
-                        helper.assertFalse(transfer.finishOperation(ResourceKinds.ITEM, 20, root), "paid");
+                        helper.assertFalse(transfer.finishOperation(ResourceTypes.ITEM, 20, root), "paid");
                     }
                     helper.assertValueEqual(drive.provider.amount(COBBLE) + drive.provider.amount(DIRT), 0L,
                             "items in the drive after a refused payment");
                     helper.assertValueEqual(network.operations(), operations, "operations after a refused payment");
                     // Paid, then the root rolls back as if the caller had thrown.
                     buffer.load(POWER);
-                    helper.assertValueEqual(transfer.beginOperation(ResourceKinds.ITEM), 64L, "budget");
+                    helper.assertValueEqual(transfer.beginOperation(ResourceTypes.ITEM), 64L, "budget");
                     try (Transaction root = Transaction.openRoot()) {
                         transfer.insert(COBBLE, 10, root);
-                        helper.assertTrue(transfer.finishOperation(ResourceKinds.ITEM, 10, root), "not paid");
+                        helper.assertTrue(transfer.finishOperation(ResourceTypes.ITEM, 10, root), "not paid");
                     }
                     helper.assertValueEqual(drive.provider.amount(COBBLE), 0L, "cobblestone after the rollback");
                     helper.assertValueEqual(network.operations(), operations, "operations after the rollback");
                     helper.assertValueEqual(network.storedEnergy(), POWER, "FE after the rollback");
                     // Paid and committed: counted once.
-                    helper.assertValueEqual(transfer.beginOperation(ResourceKinds.ITEM), 64L, "budget");
+                    helper.assertValueEqual(transfer.beginOperation(ResourceTypes.ITEM), 64L, "budget");
                     try (Transaction root = Transaction.openRoot()) {
                         transfer.insert(COBBLE, 10, root);
                         transfer.insert(DIRT, 10, root);
-                        helper.assertTrue(transfer.finishOperation(ResourceKinds.ITEM, 20, root), "not paid");
+                        helper.assertTrue(transfer.finishOperation(ResourceTypes.ITEM, 20, root), "not paid");
                         root.commit();
                     }
                     helper.assertValueEqual(network.operations(), operations + 1, "operations after a commit");
@@ -285,18 +285,18 @@ public final class PortGameTests {
     }
 
     /**
-     * A port's transfer on kind keys (ADR-0017): an item key moves exactly what was asked in one paid operation, also
+     * A port's transfer on stored keys (ADR-0017): an item key moves exactly what was asked in one paid operation, also
      * inside a multi-key operation of the item kind; energy and an unknown resource move nothing, cost nothing and open
      * no operation.
      */
-    private static void kindKeyTransfer(GameTestHelper helper) {
+    private static void storedKeyTransfer(GameTestHelper helper) {
         TestStorage.TestDevice drive = network(helper);
         PortBlockEntity port = port(helper, PortMode.IMPORT);
-        KindKey<?> cobble = COBBLE;
-        KindKey<?> energy = new KindKey<>(ResourceKinds.ENERGY, EnergyKey.INSTANCE);
+        StoredKey<?> cobble = COBBLE;
+        StoredKey<?> energy = new StoredKey<>(ResourceTypes.ENERGY, EnergyKey.INSTANCE);
         CompoundTag raw = new CompoundTag();
-        raw.putString(KindKey.KIND_FIELD, "maxtech_missing:essence");
-        KindKey<?> unknown = UnknownResource.key(ResourceLocation.parse("maxtech_missing:essence"), raw);
+        raw.putString(StoredKey.TYPE_FIELD, "maxtech_missing:essence");
+        StoredKey<?> unknown = UnknownResource.key(ResourceLocation.parse("maxtech_missing:essence"), raw);
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(port.network() != null, "port not in a network"))
                 .thenExecute(() -> {
                     NetworkState network = NetworkGameTests.net(helper, drive);
@@ -316,17 +316,17 @@ public final class PortGameTests {
                     helper.assertValueEqual(network.amount(energy), 0L, "energy indexed");
                     helper.assertValueEqual(network.operations(), operations + 1, "operations");
                     helper.assertValueEqual(network.storedEnergy(), POWER - 4, "FE after one operation");
-                    helper.assertValueEqual(transfer.beginOperation(ResourceKinds.ENERGY), 0L, "energy budget");
+                    helper.assertValueEqual(transfer.beginOperation(ResourceTypes.ENERGY), 0L, "energy budget");
                     try (Transaction root = Transaction.openRoot()) {
-                        helper.assertFalse(transfer.finishOperation(ResourceKinds.ENERGY, 5, root),
+                        helper.assertFalse(transfer.finishOperation(ResourceTypes.ENERGY, 5, root),
                                 "energy operation paid");
                     }
-                    helper.assertValueEqual(transfer.batchLimit(ResourceKinds.ITEM), 64L, "item batch");
-                    helper.assertValueEqual(transfer.beginOperation(ResourceKinds.ITEM), 64L, "item budget");
+                    helper.assertValueEqual(transfer.batchLimit(ResourceTypes.ITEM), 64L, "item batch");
+                    helper.assertValueEqual(transfer.beginOperation(ResourceTypes.ITEM), 64L, "item budget");
                     try (Transaction root = Transaction.openRoot()) {
                         helper.assertValueEqual(transfer.extract(cobble, 4, root), 4L, "cobblestone taken");
                         helper.assertValueEqual(transfer.insert(unknown, 4, root), 0L, "unknown in an operation");
-                        helper.assertTrue(transfer.finishOperation(ResourceKinds.ITEM, 4, root), "not paid");
+                        helper.assertTrue(transfer.finishOperation(ResourceTypes.ITEM, 4, root), "not paid");
                         root.commit();
                     }
                     helper.assertValueEqual(drive.provider.amount(COBBLE), 6L, "cobblestone after the operation");
@@ -335,16 +335,16 @@ public final class PortGameTests {
     }
 
     /**
-     * A port filter's tag and mod entries on kind keys: a tag entry matches what its tag holds of its own kind, a mod
+     * A port filter's tag and mod entries on stored keys: a tag entry matches what its tag holds of its own kind, a mod
      * entry what its mod adds of its own kind; neither reaches the other kind, even of the same mod.
      */
-    private static void kindKeyTagAndMod(GameTestHelper helper) {
+    private static void storedKeyTagAndMod(GameTestHelper helper) {
         PortFilter filter = port(helper, PortMode.IMPORT).filter();
-        KindKey<?> birch = StorageKeys.of(ItemKey.of(Items.BIRCH_LOG));
-        KindKey<?> planks = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
-        KindKey<?> dirt = DIRT;
-        KindKey<?> water = StorageKeys.of(FluidKey.of(Fluids.WATER));
-        KindKey<?> lava = StorageKeys.of(FluidKey.of(Fluids.LAVA));
+        StoredKey<?> birch = StorageKeys.of(ItemKey.of(Items.BIRCH_LOG));
+        StoredKey<?> planks = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+        StoredKey<?> dirt = DIRT;
+        StoredKey<?> water = StorageKeys.of(FluidKey.of(Fluids.WATER));
+        StoredKey<?> lava = StorageKeys.of(FluidKey.of(Fluids.LAVA));
         filter.setItem(0, new ItemStack(Items.OAK_LOG));
         filter.setMatch(0, MatchMode.TAG, ItemTags.LOGS.location());
         helper.assertValueEqual(filter.mode(0), MatchMode.TAG, "tag mode");

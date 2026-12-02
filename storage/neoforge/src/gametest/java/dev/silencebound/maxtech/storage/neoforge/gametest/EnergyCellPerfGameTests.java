@@ -4,7 +4,7 @@ import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.energy.FeBuffer;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
@@ -51,7 +51,7 @@ public final class EnergyCellPerfGameTests {
     private static final int OPERATION_FE = 4;
     /** The cells hold exactly what the operations cost. */
     private static final long CELL_FE = (long) OPERATIONS * OPERATION_FE / (COLUMNS * ROWS);
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     /** Mean per operation or FE insert, with the network's whole path; measured about 1 to 2 microseconds. */
     private static final long BUDGET_NANOS = 10_000;
 

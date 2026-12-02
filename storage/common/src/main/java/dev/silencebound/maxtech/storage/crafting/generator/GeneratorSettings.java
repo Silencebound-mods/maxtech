@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.generator;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.Optional;
@@ -23,7 +23,7 @@ import net.minecraft.network.codec.StreamCodec;
  *            where the planner tries it among the patterns making the same output, {@link PatternItem#MIN_PRIORITY} to
  *            {@link PatternItem#MAX_PRIORITY}, default 0 (owner decision 2026-10-10)
  */
-public record GeneratorSettings(Optional<KindKey<?>> output, int strength, boolean allSides, int priority) {
+public record GeneratorSettings(Optional<StoredKey<?>> output, int strength, boolean allSides, int priority) {
     public static final int MAX_STRENGTH = 15;
     public static final GeneratorSettings DEFAULT = new GeneratorSettings(Optional.empty(), MAX_STRENGTH, false, 0);
 
@@ -46,7 +46,7 @@ public record GeneratorSettings(Optional<KindKey<?>> output, int strength, boole
         priority = Math.clamp(priority, PatternItem.MIN_PRIORITY, PatternItem.MAX_PRIORITY);
     }
 
-    public GeneratorSettings withOutput(Optional<KindKey<?>> next) {
+    public GeneratorSettings withOutput(Optional<StoredKey<?>> next) {
         return new GeneratorSettings(next, strength, allSides, priority);
     }
 

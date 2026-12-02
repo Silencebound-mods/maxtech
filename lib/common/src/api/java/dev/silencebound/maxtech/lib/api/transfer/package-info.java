@@ -1,6 +1,6 @@
 /**
  * Transfer ports (ADR-0018): a block moves resources of any
- * {@link dev.silencebound.maxtech.lib.api.resource.ResourceKind} between its own buffers and the blocks beside it, face
+ * {@link dev.silencebound.maxtech.lib.api.resource.ResourceType} between its own buffers and the blocks beside it, face
  * by face, without ticking. {@link dev.silencebound.maxtech.lib.api.transfer.TransferPorts} makes a
  * {@link dev.silencebound.maxtech.lib.api.transfer.TransferPort} over the owner's item slots, tanks and energy buffer;
  * {@link dev.silencebound.maxtech.lib.api.transfer.PortSettings} holds what players set per kind (face modes, a filter

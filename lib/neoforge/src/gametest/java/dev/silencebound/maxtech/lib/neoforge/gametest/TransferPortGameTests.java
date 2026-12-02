@@ -6,14 +6,14 @@ import dev.silencebound.maxtech.lib.api.energy.EnergyNetworks;
 import dev.silencebound.maxtech.lib.api.energy.EnergyPriority;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import dev.silencebound.maxtech.lib.api.transfer.PortFilter;
 import dev.silencebound.maxtech.lib.api.transfer.PortSettings;
 import dev.silencebound.maxtech.lib.api.transfer.TransferPorts;
-import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindBridge;
-import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindBridges;
-import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindHandler;
+import dev.silencebound.maxtech.lib.neoforge.api.transfer.ResourceBridge;
+import dev.silencebound.maxtech.lib.neoforge.api.transfer.ResourceBridges;
+import dev.silencebound.maxtech.lib.neoforge.api.transfer.TypeHandler;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
@@ -81,28 +81,28 @@ public final class TransferPortGameTests {
 
     /** Item and fluid tags match their members; Lib bridges items and fluids, not energy. */
     private static void tags(GameTestHelper helper) {
-        PortFilter<ItemKey> logs = PortFilter.of(ResourceKinds.ITEM, PortFilter.Mode.ALLOW,
+        PortFilter<ItemKey> logs = PortFilter.of(ResourceTypes.ITEM, PortFilter.Mode.ALLOW,
                 List.of(ItemKey.of(Items.STONE)), List.of(ResourceLocation.withDefaultNamespace("logs")));
         helper.assertTrue(logs.test(ItemKey.of(Items.OAK_LOG)), "oak log in #logs");
         helper.assertTrue(logs.test(ItemKey.of(Items.STONE)), "stone listed");
         helper.assertFalse(logs.test(ItemKey.of(Items.DIRT)), "dirt allowed");
-        PortFilter<FluidKey> water = PortFilter.of(ResourceKinds.FLUID, PortFilter.Mode.DENY, List.of(),
+        PortFilter<FluidKey> water = PortFilter.of(ResourceTypes.FLUID, PortFilter.Mode.DENY, List.of(),
                 List.of(ResourceLocation.withDefaultNamespace("water")));
         helper.assertFalse(water.test(FluidKey.of(Fluids.WATER)), "water denied");
         helper.assertTrue(water.test(FluidKey.of(Fluids.LAVA)), "lava allowed");
-        helper.assertTrue(KindBridges.get(ResourceKinds.ITEM).isPresent(), "item bridge");
-        helper.assertTrue(KindBridges.get(ResourceKinds.FLUID).isPresent(), "fluid bridge");
-        helper.assertFalse(KindBridges.get(ResourceKinds.ENERGY).isPresent(), "energy bridge");
+        helper.assertTrue(ResourceBridges.get(ResourceTypes.ITEM).isPresent(), "item bridge");
+        helper.assertTrue(ResourceBridges.get(ResourceTypes.FLUID).isPresent(), "fluid bridge");
+        helper.assertFalse(ResourceBridges.get(ResourceTypes.ENERGY).isPresent(), "energy bridge");
         helper.succeed();
     }
 
     /** Settings with item and fluid filters and energy faces save by kind id and load back equal. */
     private static void saved(GameTestHelper helper) {
-        PortSettings settings = PortSettings.EMPTY.withMode(ResourceKinds.ITEM, Direction.UP, PortFaceMode.PUSH)
-                .withFilter(ResourceKinds.ITEM, Optional.of(PortFilter.of(ResourceKinds.ITEM, PortFilter.Mode.DENY,
+        PortSettings settings = PortSettings.EMPTY.withMode(ResourceTypes.ITEM, Direction.UP, PortFaceMode.PUSH)
+                .withFilter(ResourceTypes.ITEM, Optional.of(PortFilter.of(ResourceTypes.ITEM, PortFilter.Mode.DENY,
                         List.of(ItemKey.of(Items.DIRT)), List.of(ResourceLocation.withDefaultNamespace("logs")))))
-                .withMode(ResourceKinds.FLUID, Direction.DOWN, PortFaceMode.PULL).withRate(ResourceKinds.FLUID, 500)
-                .withMode(ResourceKinds.ENERGY, Direction.NORTH, PortFaceMode.PUSH);
+                .withMode(ResourceTypes.FLUID, Direction.DOWN, PortFaceMode.PULL).withRate(ResourceTypes.FLUID, 500)
+                .withMode(ResourceTypes.ENERGY, Direction.NORTH, PortFaceMode.PUSH);
         RegistryOps<Tag> ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
         Tag saved = PortSettings.CODEC.encodeStart(ops, settings).getOrThrow();
         helper.assertValueEqual(settings, PortSettings.CODEC.parse(ops, saved).getOrThrow(), "loaded settings");
@@ -130,13 +130,13 @@ public final class TransferPortGameTests {
         saved.put("keys", keys);
 
         RegistryOps<Tag> ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
-        PortFilter<ItemKey> filter = PortFilter.codec(ResourceKinds.ITEM).parse(ops, saved).getOrThrow();
+        PortFilter<ItemKey> filter = PortFilter.codec(ResourceTypes.ITEM).parse(ops, saved).getOrThrow();
         helper.assertValueEqual(filter.keys(), List.of(ItemKey.of(Items.STONE)), "keys that load");
         helper.assertValueEqual(filter.unknownKeys(), List.<Tag>of(goneItem, goneComponent), "raw keys");
         helper.assertValueEqual(filter.size(), 3, "entries");
         helper.assertFalse(filter.test(ItemKey.of(Items.STONE)), "stone denied");
         helper.assertTrue(filter.test(ItemKey.of(Items.DIRT)), "raw keys match nothing");
-        CompoundTag again = (CompoundTag) PortFilter.codec(ResourceKinds.ITEM).encodeStart(ops, filter).getOrThrow();
+        CompoundTag again = (CompoundTag) PortFilter.codec(ResourceTypes.ITEM).encodeStart(ops, filter).getOrThrow();
         ListTag savedKeys = Nbt.getListOrEmpty(again, "keys");
         helper.assertTrue(savedKeys.contains(goneItem) && savedKeys.contains(goneComponent) && savedKeys.size() == 3,
                 "raw keys saved back: " + savedKeys);
@@ -150,11 +150,11 @@ public final class TransferPortGameTests {
     @SuppressWarnings("ReferenceEquality") // identity is what the cache promises
     private static void bridgeChest(GameTestHelper helper) {
         helper.setBlock(BlockPos.ZERO, Blocks.CHEST);
-        KindBridge<ItemKey> bridge = KindBridges.get(ResourceKinds.ITEM).orElseThrow();
-        KindBridge.Cache<ItemKey> cache = bridge.cache(helper.getLevel(), helper.absolutePos(BlockPos.ZERO),
+        ResourceBridge<ItemKey> bridge = ResourceBridges.get(ResourceTypes.ITEM).orElseThrow();
+        ResourceBridge.Cache<ItemKey> cache = bridge.cache(helper.getLevel(), helper.absolutePos(BlockPos.ZERO),
                 Direction.UP, () -> true, () -> {
                 });
-        KindHandler<ItemKey> chest = cache.handler().orElseThrow();
+        TypeHandler<ItemKey> chest = cache.handler().orElseThrow();
         helper.assertTrue(chest == cache.handler().orElseThrow(), "the cache keeps one wrapper per handler");
         helper.assertFalse(chest.transactional(), "1.21.1 chests move foreign side last");
         ItemKey stone = ItemKey.of(Items.STONE);
@@ -203,7 +203,7 @@ public final class TransferPortGameTests {
         helper.succeed();
     }
 
-    private static long total(KindHandler<ItemKey> handler) {
+    private static long total(TypeHandler<ItemKey> handler) {
         long total = 0;
         for (int i = 0; i < handler.size(); i++) {
             total += handler.amountAt(i);

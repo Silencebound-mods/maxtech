@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.lib.neoforge.gametest.perf;
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import dev.silencebound.maxtech.lib.api.transfer.PortSettings;
@@ -129,7 +129,7 @@ public final class TransferPerfGameTests {
 
     /** Places 200 ports in the structure, each pushing a full output slot east into a full chest. */
     private static TestPorts.PortEntity[] blockedPorts(GameTestHelper helper, TaskGroup group) {
-        PortSettings push = PortSettings.EMPTY.withMode(ResourceKinds.ITEM, Direction.EAST, PortFaceMode.PUSH);
+        PortSettings push = PortSettings.EMPTY.withMode(ResourceTypes.ITEM, Direction.EAST, PortFaceMode.PUSH);
         TestPorts.PortEntity[] ports = new TestPorts.PortEntity[PORTS];
         for (int i = 0; i < PORTS; i++) {
             BlockPos pos = new BlockPos((i % 14) * 3, 0, i / 14);
@@ -154,7 +154,7 @@ public final class TransferPerfGameTests {
         });
         helper.startSequence().thenIdle(2 * maxBackoff + 100).thenExecute(() -> {
             for (TestPorts.PortEntity port : ports) {
-                helper.assertValueEqual(port.port.status(ResourceKinds.ITEM), PortStatus.BLOCKED, "status");
+                helper.assertValueEqual(port.port.status(ResourceTypes.ITEM), PortStatus.BLOCKED, "status");
             }
         }).thenWaitUntil(PerfBudget.measureTicks(helper, IDLE, MEASURED_TICKS, IDLE_BUDGET_NANOS, timing.with(ran -> {
             long allowed = (long) PORTS * (MEASURED_TICKS / (maxBackoff - maxBackoff / 8) + 1);
@@ -170,7 +170,7 @@ public final class TransferPerfGameTests {
     private static void idleFluids(GameTestHelper helper) {
         TaskGroup group = LevelTasks.newGroup(helper.getLevel());
         PerfEnvironment.onTeardown(group::close);
-        PortSettings push = PortSettings.EMPTY.withMode(ResourceKinds.FLUID, Direction.EAST, PortFaceMode.PUSH);
+        PortSettings push = PortSettings.EMPTY.withMode(ResourceTypes.FLUID, Direction.EAST, PortFaceMode.PUSH);
         TestTanks.PortEntity[] ports = new TestTanks.PortEntity[PORTS];
         for (int i = 0; i < PORTS; i++) {
             BlockPos pos = new BlockPos((i % 14) * 3, 0, i / 14);
@@ -186,7 +186,7 @@ public final class TransferPerfGameTests {
         });
         helper.startSequence().thenIdle(2 * maxBackoff + 100).thenExecute(() -> {
             for (TestTanks.PortEntity port : ports) {
-                helper.assertValueEqual(port.port.status(ResourceKinds.FLUID), PortStatus.BLOCKED, "status");
+                helper.assertValueEqual(port.port.status(ResourceTypes.FLUID), PortStatus.BLOCKED, "status");
             }
         }).thenWaitUntil(PerfBudget.measureTicks(helper, IDLE_FLUIDS, MEASURED_TICKS, IDLE_FLUIDS_BUDGET_NANOS,
                 timing.with(ran -> {
@@ -205,7 +205,7 @@ public final class TransferPerfGameTests {
     private static void idleEnergy(GameTestHelper helper) {
         TaskGroup group = LevelTasks.newGroup(helper.getLevel());
         PerfEnvironment.onTeardown(group::close);
-        PortSettings push = PortSettings.EMPTY.withMode(ResourceKinds.ENERGY, Direction.EAST, PortFaceMode.PUSH);
+        PortSettings push = PortSettings.EMPTY.withMode(ResourceTypes.ENERGY, Direction.EAST, PortFaceMode.PUSH);
         TestEnergy.PortEntity[] ports = new TestEnergy.PortEntity[PORTS];
         for (int i = 0; i < PORTS; i++) {
             BlockPos pos = new BlockPos((i % 14) * 3, 0, i / 14);
@@ -219,7 +219,7 @@ public final class TransferPerfGameTests {
         });
         helper.startSequence().thenIdle(2 * maxBackoff + 100).thenExecute(() -> {
             for (TestEnergy.PortEntity port : ports) {
-                helper.assertValueEqual(port.port.status(ResourceKinds.ENERGY), PortStatus.BLOCKED, "status");
+                helper.assertValueEqual(port.port.status(ResourceTypes.ENERGY), PortStatus.BLOCKED, "status");
             }
         }).thenWaitUntil(PerfBudget.measureTicks(helper, IDLE_ENERGY, MEASURED_TICKS, IDLE_ENERGY_BUDGET_NANOS,
                 timing.with(ran -> {
@@ -263,7 +263,7 @@ public final class TransferPerfGameTests {
         });
         TestPorts.PortEntity[] ports = new TestPorts.PortEntity[PORTS];
         int maxBackoff = ServerConfig.SCHEDULER_MAX_BACKOFF_TICKS.getAsInt();
-        PortSettings push = PortSettings.EMPTY.withMode(ResourceKinds.ITEM, Direction.EAST, PortFaceMode.PUSH);
+        PortSettings push = PortSettings.EMPTY.withMode(ResourceTypes.ITEM, Direction.EAST, PortFaceMode.PUSH);
         Timing timing = new Timing(helper, UNLOADED, working, empty, UNLOADED_BUDGET_NANOS, () -> {
         });
         helper.startSequence().thenExecute(() -> {

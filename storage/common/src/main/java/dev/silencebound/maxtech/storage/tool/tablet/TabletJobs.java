@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.tool.tablet;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.client.CraftingScreens;
@@ -134,7 +134,7 @@ public final class TabletJobs {
         }
 
         @Override
-        public @Nullable KindKey<?> key(int id) {
+        public @Nullable StoredKey<?> key(int id) {
             return null;
         }
 
@@ -144,12 +144,12 @@ public final class TabletJobs {
         }
 
         @Override
-        public long insert(KindKey<?> key, long amount, TransactionContext transaction) {
+        public long insert(StoredKey<?> key, long amount, TransactionContext transaction) {
             return 0;
         }
 
         @Override
-        public long extract(KindKey<?> key, long amount, TransactionContext transaction) {
+        public long extract(StoredKey<?> key, long amount, TransactionContext transaction) {
             return 0;
         }
 

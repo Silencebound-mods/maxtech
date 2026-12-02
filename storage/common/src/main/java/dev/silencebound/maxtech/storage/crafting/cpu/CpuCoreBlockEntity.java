@@ -7,8 +7,8 @@ import dev.silencebound.maxtech.lib.api.multiblock.Multiblock;
 import dev.silencebound.maxtech.lib.api.multiblock.MultiblockCore;
 import dev.silencebound.maxtech.lib.api.multiblock.Multiblocks;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
 import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
@@ -76,7 +76,7 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
     private final Task task = new Task();
     private final Runnable wake = this::wakeTask;
     private final KeyListener missingListener = this::missingChanged;
-    private final ObjectArrayList<KindKey<?>> listened = new ObjectArrayList<>();
+    private final ObjectArrayList<StoredKey<?>> listened = new ObjectArrayList<>();
     private boolean resumeCheck;
     private boolean registered;
     /** Whether the job ended but storage has had no room yet for fluids the CPU holds; saved, for the glance. */
@@ -341,9 +341,9 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
             hold(target);
             return false;
         }
-        Object2LongMap<KindKey<?>> left = JobDriver.drain(run);
+        Object2LongMap<StoredKey<?>> left = JobDriver.drain(run);
         if (target != null && target.controllerDevice() instanceof NetworkController controller) {
-            for (Object2LongMap.Entry<KindKey<?>> entry : left.object2LongEntrySet()) {
+            for (Object2LongMap.Entry<StoredKey<?>> entry : left.object2LongEntrySet()) {
                 if (StorageKeys.storable(entry.getKey())) {
                     controller.voided(entry.getKey(), entry.getLongValue());
                 }
@@ -354,8 +354,8 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
     }
 
     private static boolean holdsOtherThanItems(JobRun run) {
-        for (KindKey<?> key : run.buffer().keySet()) {
-            if (key.kind() != ResourceKinds.ITEM) {
+        for (StoredKey<?> key : run.buffer().keySet()) {
+            if (key.type() != ResourceTypes.ITEM) {
                 return true;
             }
         }
@@ -370,8 +370,8 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
         }
     }
 
-    private void drop(ServerLevel server, Object2LongMap<KindKey<?>> items) {
-        for (Object2LongMap.Entry<KindKey<?>> entry : items.object2LongEntrySet()) {
+    private void drop(ServerLevel server, Object2LongMap<StoredKey<?>> items) {
+        for (Object2LongMap.Entry<StoredKey<?>> entry : items.object2LongEntrySet()) {
             if (entry.getKey().key() instanceof ItemKey item) {
                 long amount = entry.getLongValue();
                 int max = item.item().getDefaultMaxStackSize();
@@ -427,7 +427,7 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
         for (JobRun run : CraftingRuns.get(server).all()) {
             CraftingJob partial = CraftingJobs.get(server).get(run.job());
             if (run.cpu() == self && partial != null && partial.state() == JobState.PARTIAL) {
-                for (KindKey<?> key : run.missing().keySet()) {
+                for (StoredKey<?> key : run.missing().keySet()) {
                     if (!listened.contains(key)) {
                         listened.add(key);
                         deviceLink().listen(key, missingListener);
@@ -441,7 +441,7 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
         wake(task);
     }
 
-    private void missingChanged(KindKey<?> key, long total) {
+    private void missingChanged(StoredKey<?> key, long total) {
         if (total > 0) {
             resumeCheck = true;
             wake(task);
@@ -460,7 +460,7 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
                 continue;
             }
             boolean all = true;
-            for (Object2LongMap.Entry<KindKey<?>> entry : run.missing().object2LongEntrySet()) {
+            for (Object2LongMap.Entry<StoredKey<?>> entry : run.missing().object2LongEntrySet()) {
                 if (network.amount(entry.getKey()) < entry.getLongValue()) {
                     all = false;
                     break;
@@ -486,7 +486,7 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
             JobRun run = CraftingRuns.get(server).get(job);
             if (current != null && run != null && (returning || run.cancelling())) {
                 Component held = Component.empty();
-                for (KindKey<?> key : run.buffer().keySet()) {
+                for (StoredKey<?> key : run.buffer().keySet()) {
                     held = JobToastPayload.name(key);
                     break;
                 }

@@ -3,8 +3,8 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
@@ -70,7 +70,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class WorkbenchGameTests {
     private static final BlockPos BENCH = new BlockPos(1, 1, 1);
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     private static final String RESEARCH_TEST = "workbench_research_gates";
 
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
@@ -243,7 +243,7 @@ public final class WorkbenchGameTests {
         CellFilter filter = CellGameTests.data(helper, menu.cell()).filter();
         helper.assertValueEqual(filter.entries().size(), 2, "entries");
         helper.assertValueEqual(filter.entries().get(0).key(), COBBLE, "first entry");
-        helper.assertValueEqual(filter.entries().get(1).key().kind(), ResourceKinds.FLUID, "bucket names its fluid");
+        helper.assertValueEqual(filter.entries().get(1).key().type(), ResourceTypes.FLUID, "bucket names its fluid");
         click(menu, player, CellWorkbenchMenu.FIRST_FILTER, 1);
         helper.assertTrue(CellGameTests.data(helper, menu.cell()).filter().entries().get(0).tag().isPresent(),
                 "right click gave no tag");

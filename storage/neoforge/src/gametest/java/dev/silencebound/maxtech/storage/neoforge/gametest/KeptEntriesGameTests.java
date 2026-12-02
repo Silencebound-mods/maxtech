@@ -4,8 +4,8 @@ import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
@@ -79,7 +79,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class KeptEntriesGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     /** An item id no mod registers. */
     private static final String MISSING = "maxtech_missing:gizmo";
     static final long KEPT_COUNT = 640;
@@ -127,7 +127,7 @@ public final class KeptEntriesGameTests {
     private static void cellUnknownKey(GameTestHelper helper) {
         DriveBlockEntity drive = CellGameTests.drive(helper, new BlockPos(1, 1, 1));
         drive.insertCell(CellGameTests.cell(CellContent.ITEM_TYPE.id(), 1));
-        KindKey<?> named = StorageKeys.of(CellGameTests.named("kept"));
+        StoredKey<?> named = StorageKeys.of(CellGameTests.named("kept"));
         helper.startSequence().thenWaitUntil(() -> CellGameTests.mounted(helper, drive, 0)).thenExecute(() -> {
             CellInventory original = CellGameTests.mounted(helper, drive, 0);
             CellGameTests.insert(original, COBBLE, 100);
@@ -158,12 +158,12 @@ public final class KeptEntriesGameTests {
                 throw new GameTestAssertException("a cell with a kept key did not mount");
             }
             long keptBytes = CellBytes.bytes(KEPT_COUNT, StorageServerConfig.CELL_KIND_BYTES.getAsLong(),
-                    type.unitsPerByte(ResourceKinds.ITEM));
+                    type.unitsPerByte(ResourceTypes.ITEM));
             helper.assertValueEqual(cell.usedBytes(), original.usedBytes() + keptBytes, "bytes, kept included");
             helper.assertValueEqual(loaded.requiredBytes(id, type), cell.usedBytes(), "required bytes");
             helper.assertValueEqual(cell.kinds(), 3, "mounted kinds, kept included");
             helper.assertValueEqual(cell.keptKinds(), 1, "mounted kept kinds");
-            List<KindKey<?>> shown = new ArrayList<>();
+            List<StoredKey<?>> shown = new ArrayList<>();
             cell.forEachStored((key, amount) -> shown.add(key));
             helper.assertValueEqual(shown.size(), 2, "keys in views");
             helper.assertValueEqual(CellGameTests.extract(cell, COBBLE, 100), 100L, "cobblestone extracted");
@@ -205,11 +205,11 @@ public final class KeptEntriesGameTests {
         }).thenSucceed();
     }
 
-    private static long bytesOf(KindKey<?> key, long count) {
+    private static long bytesOf(StoredKey<?> key, long count) {
         long overhead = StorageKeys.hasComponents(key)
                 ? StorageServerConfig.CELL_COMPONENT_KIND_BYTES.getAsLong()
                 : StorageServerConfig.CELL_KIND_BYTES.getAsLong();
-        return CellBytes.bytes(count, overhead, CellContent.ITEM_TYPE.get().unitsPerByte(ResourceKinds.ITEM));
+        return CellBytes.bytes(count, overhead, CellContent.ITEM_TYPE.get().unitsPerByte(ResourceTypes.ITEM));
     }
 
     /**
@@ -228,7 +228,7 @@ public final class KeptEntriesGameTests {
                     .getOrThrow();
             addUnknown(contents(helper, saved, id));
             CellStorage loaded = CellStorage.CODEC.parse(ops, saved).getOrThrow();
-            List<KindKey<?>> handed = new ArrayList<>();
+            List<StoredKey<?>> handed = new ArrayList<>();
             helper.assertTrue(loaded.takeAll(id, (key, amount) -> handed.add(key)), "take all refused");
             helper.assertValueEqual(handed, List.of(COBBLE), "keys handed out");
             helper.assertTrue(loaded.contains(id), "a cell keeping an unknown key was forgotten");

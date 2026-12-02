@@ -10,7 +10,7 @@ import dev.silencebound.maxtech.lib.api.menu.Menus;
 import dev.silencebound.maxtech.lib.api.menu.PortValue;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import dev.silencebound.maxtech.lib.api.transfer.TransferPort;
 import dev.silencebound.maxtech.lib.api.transfer.TransferPorts;
@@ -67,21 +67,21 @@ public final class SideConfigFacingGameTests {
     private static final AtomicReference<PortValue> TURNED_PORT = new AtomicReference<>();
     static final MenuDefinition<DispenserBlockEntity> DISPENSER = Menus.define(MaxtechLib.MOD_ID,
             "test_facing_dispenser", DispenserBlockEntity.class, m -> {
-                PortValue value = m.port(host -> port(), ResourceKinds.ITEM);
+                PortValue value = m.port(host -> port(), ResourceTypes.ITEM);
                 DISPENSER_PORT.set(value);
                 m.layout(Layout.faces(value));
             });
     static final MenuDefinition<Plain> PLAIN = Menus.define(MaxtechLib.MOD_ID, "test_facing_plain", Plain.class, m -> {
-        PortValue value = m.port(host -> port(), ResourceKinds.ITEM);
+        PortValue value = m.port(host -> port(), ResourceTypes.ITEM);
         PLAIN_PORT.set(value);
         m.layout(Layout.faces(value));
     });
     static final MenuDefinition<Turned> TURNED = Menus.define(MaxtechLib.MOD_ID, "test_facing_turned", Turned.class,
             m -> {
                 // Fluids are synced but not shown, so clicks on them must be ignored.
-                PortValue value = m.port(host -> port(), Turned::facing, ResourceKinds.ITEM, ResourceKinds.FLUID);
+                PortValue value = m.port(host -> port(), Turned::facing, ResourceTypes.ITEM, ResourceTypes.FLUID);
                 TURNED_PORT.set(value);
-                m.layout(Layout.faces(value, ResourceKinds.ITEM));
+                m.layout(Layout.faces(value, ResourceTypes.ITEM));
             });
 
     static {
@@ -140,15 +140,15 @@ public final class SideConfigFacingGameTests {
         ServerPlayer player = GameTestHelpers.makeMockServerPlayerInLevel(helper);
         PortValue value = TURNED_PORT.get();
         try (MenuTesting.Session<Turned> session = MenuTesting.open(TURNED, player, new Turned(Optional.empty()))) {
-            helper.assertFalse(session.pressFace(value, ResourceKinds.FLUID, Direction.UP, PortFaceMode.PULL),
+            helper.assertFalse(session.pressFace(value, ResourceTypes.FLUID, Direction.UP, PortFaceMode.PULL),
                     "click on a hidden kind");
-            helper.assertValueEqual(port().settings().mode(ResourceKinds.FLUID, Direction.UP), PortFaceMode.OFF,
+            helper.assertValueEqual(port().settings().mode(ResourceTypes.FLUID, Direction.UP), PortFaceMode.OFF,
                     "hidden kind's face");
-            helper.assertTrue(session.pressFace(value, ResourceKinds.ITEM, Direction.UP, PortFaceMode.PUSH),
+            helper.assertTrue(session.pressFace(value, ResourceTypes.ITEM, Direction.UP, PortFaceMode.PUSH),
                     "click on a shown kind");
-            helper.assertValueEqual(port().settings().mode(ResourceKinds.ITEM, Direction.UP), PortFaceMode.PUSH,
+            helper.assertValueEqual(port().settings().mode(ResourceTypes.ITEM, Direction.UP), PortFaceMode.PUSH,
                     "shown kind's face");
-            port().setSettings(port().settings().withMode(ResourceKinds.ITEM, Direction.UP, PortFaceMode.OFF));
+            port().setSettings(port().settings().withMode(ResourceTypes.ITEM, Direction.UP, PortFaceMode.OFF));
         } finally {
             helper.getLevel().getServer().getPlayerList().remove(player);
         }

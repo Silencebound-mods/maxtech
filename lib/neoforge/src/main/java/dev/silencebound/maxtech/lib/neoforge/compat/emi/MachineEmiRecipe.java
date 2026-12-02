@@ -9,10 +9,10 @@ import dev.emi.emi.api.widget.WidgetHolder;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.recipe.ItemInput;
 import dev.silencebound.maxtech.lib.api.recipe.ItemOutput;
-import dev.silencebound.maxtech.lib.api.recipe.KindInput;
-import dev.silencebound.maxtech.lib.api.recipe.KindOutput;
+import dev.silencebound.maxtech.lib.api.recipe.ResourceInput;
+import dev.silencebound.maxtech.lib.api.recipe.ResourceOutput;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.viewer.MachineRecipeView;
 import dev.silencebound.maxtech.lib.viewer.RecipePageLayout;
 import dev.silencebound.maxtech.lib.viewer.RecipeViewText;
@@ -66,12 +66,12 @@ final class MachineEmiRecipe implements EmiRecipe {
             slots.add(new Slot(ingredient, false, false, !input.consumed(), in++,
                     RecipeViewText.notConsumedLine(input).orElse(null)));
         }
-        for (KindInput input : view.tankInputs()) {
+        for (ResourceInput input : view.tankInputs()) {
             List<EmiStack> stacks = new ArrayList<>();
             for (Fluid fluid : ViewerFluids.candidates(input)) {
                 stacks.add(EmiStack.of(fluid, input.amount()));
             }
-            if (input.kind() != ResourceKinds.FLUID || stacks.isEmpty()) {
+            if (input.kind() != ResourceTypes.FLUID || stacks.isEmpty()) {
                 continue;
             }
             EmiIngredient ingredient = EmiIngredient.of(stacks, input.amount());
@@ -85,7 +85,7 @@ final class MachineEmiRecipe implements EmiRecipe {
             slots.add(new Slot(stack, true, false, false, out++,
                     RecipeViewText.chanceLine(output.chance()).orElse(null)));
         }
-        for (KindOutput output : view.tankOutputs()) {
+        for (ResourceOutput output : view.tankOutputs()) {
             if (output.resource().key() instanceof FluidKey fluid) {
                 EmiStack stack = EmiStack.of(fluid.fluid(), output.amount());
                 outputs.add(stack);

@@ -2,8 +2,8 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
@@ -66,8 +66,8 @@ public final class StorageBlockGameTests {
     private static final String[] NAMES = {"storage_block_many_kinds", "storage_block_break_and_place",
             "storage_block_priority", "storage_block_kept_entries", "storage_block_copied_id",
             "storage_block_components_keep_cell"};
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
-    private static final KindKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
     private static final long POWER = 1_000_000;
     private static final int KINDS = 40;
 
@@ -129,8 +129,8 @@ public final class StorageBlockGameTests {
 
     /** {@code count} distinct items, none of them air or a storage block. */
     @SuppressWarnings("ReferenceEquality") // items are registry singletons
-    static List<KindKey<?>> kinds(int count) {
-        List<KindKey<?>> kinds = new ArrayList<>(count);
+    static List<StoredKey<?>> kinds(int count) {
+        List<StoredKey<?>> kinds = new ArrayList<>(count);
         for (Item item : BuiltInRegistries.ITEM) {
             if (kinds.size() == count) {
                 break;
@@ -142,7 +142,7 @@ public final class StorageBlockGameTests {
         return kinds;
     }
 
-    private static long extract(NetworkState network, KindKey<?> key, long amount) {
+    private static long extract(NetworkState network, StoredKey<?> key, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = network.extract(key, amount, transaction);
             transaction.commit();
@@ -151,8 +151,8 @@ public final class StorageBlockGameTests {
     }
 
     /** Bytes {@code count} of {@code key} take in a storage block with the config now. */
-    private static long bytes(KindKey<?> key, long count) {
-        long units = key.kind() == ResourceKinds.FLUID
+    private static long bytes(StoredKey<?> key, long count) {
+        long units = key.type() == ResourceTypes.FLUID
                 ? StorageServerConfig.CELL_FLUID_MB_PER_BYTE.getAsLong()
                 : StorageServerConfig.CELL_ITEMS_PER_BYTE.getAsLong();
         return CellBytes.bytes(count, StorageServerConfig.CELL_KIND_BYTES.getAsLong(), units);
@@ -165,7 +165,7 @@ public final class StorageBlockGameTests {
     private static void manyKinds(GameTestHelper helper) {
         controller(helper);
         StorageBlockEntity block = block(helper, NetworkGameTests.at(2), StorageBlockTier.TWO);
-        List<KindKey<?>> kinds = kinds(KINDS);
+        List<StoredKey<?>> kinds = kinds(KINDS);
         helper.startSequence().thenWaitUntil(() -> joined(helper, block)).thenExecute(() -> {
             NetworkState network = joined(helper, block);
             CellInventory cell = cell(block);
@@ -211,7 +211,7 @@ public final class StorageBlockGameTests {
         BlockPos controller = controller(helper);
         BlockPos pos = NetworkGameTests.at(2);
         StorageBlockEntity block = block(helper, pos, StorageBlockTier.ONE);
-        List<KindKey<?>> kinds = kinds(KINDS);
+        List<StoredKey<?>> kinds = kinds(KINDS);
         long[] id = new long[1];
         helper.startSequence().thenWaitUntil(() -> joined(helper, block)).thenExecute(() -> {
             NetworkState network = joined(helper, block);
@@ -274,7 +274,7 @@ public final class StorageBlockGameTests {
                 }).thenSucceed();
     }
 
-    private static long binned(ControllerBlockEntity core, KindKey<?> key, long now) {
+    private static long binned(ControllerBlockEntity core, StoredKey<?> key, long now) {
         long sum = 0;
         for (RecoveryBin.Row row : core.recovery().rows(now)) {
             if (row.key().equals(key)) {
@@ -339,7 +339,7 @@ public final class StorageBlockGameTests {
             helper.assertValueEqual(blockCell.amount(COBBLE), 7L, "cobblestone in the storage block (priority 5)");
             helper.assertValueEqual(driveCell.amount(COBBLE), 0L, "cobblestone in the drive (priority 0)");
             block.setPriority(-5);
-            KindKey<ItemKey> dirt = StorageKeys.of(ItemKey.of(Items.DIRT));
+            StoredKey<ItemKey> dirt = StorageKeys.of(ItemKey.of(Items.DIRT));
             helper.assertValueEqual(NetworkGameTests.insert(network, dirt, 3), 3L, "dirt stored");
             helper.assertValueEqual(driveCell.amount(dirt), 3L, "dirt in the drive, now first");
             helper.assertValueEqual(blockCell.amount(dirt), 0L, "dirt in the storage block, now last");
@@ -457,7 +457,7 @@ public final class StorageBlockGameTests {
         controller(helper);
         StorageBlockEntity a = block(helper, NetworkGameTests.at(2), StorageBlockTier.ONE);
         StorageBlockEntity b = block(helper, NetworkGameTests.at(3), StorageBlockTier.ONE);
-        KindKey<ItemKey> dirt = StorageKeys.of(ItemKey.of(Items.DIRT));
+        StoredKey<ItemKey> dirt = StorageKeys.of(ItemKey.of(Items.DIRT));
         helper.startSequence().thenWaitUntil(() -> {
             joined(helper, a);
             joined(helper, b);

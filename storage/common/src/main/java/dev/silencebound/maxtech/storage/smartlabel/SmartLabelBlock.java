@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.smartlabel;
 
-import dev.silencebound.maxtech.storage.terminal.KindDescriptions;
-import dev.silencebound.maxtech.storage.network.KindPicks;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.storage.terminal.ResourceDescriptions;
+import dev.silencebound.maxtech.storage.network.ResourcePicks;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import java.util.Optional;
 import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.storage.display.DisplayWalls;
@@ -172,16 +172,14 @@ public final class SmartLabelBlock extends StorageDeviceBlock {
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof SmartLabelBlockEntity label
                 && NetworkAccess.canConfigure(player, label)) {
             // A container of another kind than items or fluids (a chemical tank) stands for what it holds.
-            Optional<KindKey<?>> other = KindPicks.contained(stack, false);
+            Optional<StoredKey<?>> other = ResourcePicks.contained(stack, false);
             if (other.isPresent()) {
                 label.setSettings(label.settings().withOther(other.get()));
             } else {
                 label.setSettings(label.settings().withItem(stack.getItem()));
             }
-            player.displayClientMessage(
-                    Component.translatable(SmartLabelContent.SHOWS_ITEM_KEY,
-                            other.isPresent() ? KindDescriptions.name(other.get()) : stack.getItem().getName(stack)),
-                    true);
+            player.displayClientMessage(Component.translatable(SmartLabelContent.SHOWS_ITEM_KEY,
+                    other.isPresent() ? ResourceDescriptions.name(other.get()) : stack.getItem().getName(stack)), true);
         }
         return ItemInteractionResult.SUCCESS;
     }

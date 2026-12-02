@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.request;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.sync.ServerSyncedList;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorDispatch;
@@ -82,9 +82,9 @@ public final class CraftingSession {
     private boolean listsCraftables = true;
     private long lastAction = Long.MIN_VALUE;
 
-    private final ServerSyncedList<KindKey<?>> craftables;
-    private final Object2IntOpenHashMap<KindKey<?>> craftableIds = new Object2IntOpenHashMap<>();
-    private final Int2ObjectOpenHashMap<KindKey<?>> craftableKeys = new Int2ObjectOpenHashMap<>();
+    private final ServerSyncedList<StoredKey<?>> craftables;
+    private final Object2IntOpenHashMap<StoredKey<?>> craftableIds = new Object2IntOpenHashMap<>();
+    private final Int2ObjectOpenHashMap<StoredKey<?>> craftableKeys = new Int2ObjectOpenHashMap<>();
     private int nextCraftableId;
     private @Nullable NetworkState craftablesOf;
     private long craftablesGeneration;
@@ -101,7 +101,7 @@ public final class CraftingSession {
     private long nextJobsCheck;
     private @Nullable List<RequestPayloads.JobSummary> lastJobs;
 
-    private final ServerSyncedList<KindKey<?>> progress;
+    private final ServerSyncedList<StoredKey<?>> progress;
     private @Nullable CraftingJob watched;
     /** The watched job ended (done or cancelled): only its last deltas still go out. */
     private boolean watchedEnded;
@@ -345,12 +345,12 @@ public final class CraftingSession {
      * the client merges a typed list, but a hand-built packet may name a key twice.
      */
     static List<CraftingPlanner.Root> merged(List<CraftingPlanner.Root> roots) {
-        Object2LongLinkedOpenHashMap<KindKey<?>> sums = new Object2LongLinkedOpenHashMap<>(roots.size());
+        Object2LongLinkedOpenHashMap<StoredKey<?>> sums = new Object2LongLinkedOpenHashMap<>(roots.size());
         for (CraftingPlanner.Root root : roots) {
             sums.put(root.key(), Math.min(MAX_AMOUNT, sums.getLong(root.key()) + root.amount()));
         }
         List<CraftingPlanner.Root> out = new ArrayList<>(sums.size());
-        for (Object2LongMap.Entry<KindKey<?>> entry : sums.object2LongEntrySet()) {
+        for (Object2LongMap.Entry<StoredKey<?>> entry : sums.object2LongEntrySet()) {
             out.add(new CraftingPlanner.Root(entry.getKey(), entry.getLongValue()));
         }
         return out;
@@ -367,7 +367,7 @@ public final class CraftingSession {
     }
 
     private boolean plan(NetworkState net, RequestPayloads.Request request) {
-        Optional<KindKey<?>> key = request.key();
+        Optional<StoredKey<?>> key = request.key();
         // Energy and an unknown resource (a kind only the client has) are never crafted.
         if (key.isEmpty() || !StorageKeys.storable(key.get()) || request.amount() < 1
                 || request.amount() > MAX_AMOUNT) {
@@ -507,7 +507,7 @@ public final class CraftingSession {
             CraftingJob.Step step = job.steps().get(i);
             // Energy and unknown resources are never crafted; such a step (a hand-edited save, a removed addon's kind)
             // is skipped rather than shown.
-            KindKey<?> stepKey = step.key();
+            StoredKey<?> stepKey = step.key();
             if (!StorageKeys.storable(stepKey)) {
                 continue;
             }
@@ -543,7 +543,7 @@ public final class CraftingSession {
     }
 
     /** The measured ticks per 1,000 units of {@code net}'s generators per key, for the plan view's estimate. */
-    private static ToLongFunction<KindKey<?>> generatorTicks(NetworkState net) {
+    private static ToLongFunction<StoredKey<?>> generatorTicks(NetworkState net) {
         return key -> StorageKeys.storable(key) ? GeneratorDispatch.ticksPerThousand(net, key) : 0;
     }
 
@@ -551,7 +551,7 @@ public final class CraftingSession {
      * Adds the generator providers for {@code key} on {@code net} and linked networks that report a reason (M7C item
      * 11), each once; returns true once {@code out} is full.
      */
-    private static boolean stuckGenerators(NetworkState net, KindKey<?> key, ReferenceOpenHashSet<Object> seen,
+    private static boolean stuckGenerators(NetworkState net, StoredKey<?> key, ReferenceOpenHashSet<Object> seen,
             List<RequestPayloads.Stuck> out) {
         List<NetworkState> linked = net.linkedNetworks();
         for (int n = -1; n < linked.size(); n++) {
@@ -581,7 +581,7 @@ public final class CraftingSession {
         if (run == null || job.state().finished()) {
             return List.of();
         }
-        TileSums<KindKey<?>> sums = new TileSums<>();
+        TileSums<StoredKey<?>> sums = new TileSums<>();
         List<CraftingJob.Step> steps = job.steps();
         for (int i = 0; i < steps.size(); i++) {
             CraftingJob.Step step = steps.get(i);
@@ -590,12 +590,12 @@ public final class CraftingSession {
                         0);
             }
         }
-        for (Object2LongMap.Entry<KindKey<?>> entry : run.buffer().object2LongEntrySet()) {
+        for (Object2LongMap.Entry<StoredKey<?>> entry : run.buffer().object2LongEntrySet()) {
             if (StorageKeys.storable(entry.getKey())) {
                 sums.add(entry.getKey(), entry.getLongValue(), 0, 0, 0);
             }
         }
-        for (Object2LongMap.Entry<KindKey<?>> entry : run.missing().object2LongEntrySet()) {
+        for (Object2LongMap.Entry<StoredKey<?>> entry : run.missing().object2LongEntrySet()) {
             if (StorageKeys.storable(entry.getKey())) {
                 sums.add(entry.getKey(), 0, 0, 0, entry.getLongValue());
             }
@@ -609,7 +609,7 @@ public final class CraftingSession {
             return List.of();
         }
         List<PlanView.Missing> out = new ArrayList<>(Math.min(run.missing().size(), PlanView.MAX_MISSING));
-        for (Object2LongMap.Entry<KindKey<?>> entry : run.missing().object2LongEntrySet()) {
+        for (Object2LongMap.Entry<StoredKey<?>> entry : run.missing().object2LongEntrySet()) {
             if (out.size() >= PlanView.MAX_MISSING) {
                 break;
             }
@@ -732,7 +732,7 @@ public final class CraftingSession {
                 break;
             }
             // Jobs are never made for energy or unknown resources; such a job is left out.
-            KindKey<?> shown = job.key();
+            StoredKey<?> shown = job.key();
             if (!StorageKeys.storable(shown)) {
                 continue;
             }
@@ -762,7 +762,7 @@ public final class CraftingSession {
         return chunk != null && chunk.getBlockEntity(pos) instanceof JobQueue.Cpu core ? core.tier() : 0;
     }
 
-    private @Nullable KindKey<?> stepKey(int step) {
+    private @Nullable StoredKey<?> stepKey(int step) {
         CraftingJob job = watched;
         return job == null || step < 0 || step >= job.steps().size() ? null : job.steps().get(step).key();
     }
@@ -783,17 +783,17 @@ public final class CraftingSession {
         }
         craftablesGeneration = generation;
         // Only item and fluid outputs are craftable (NetworkPatterns), so nothing else is listed.
-        Set<KindKey<?>> current = net == null ? Set.of() : net.patterns().craftableKeys();
-        for (ObjectIterator<Object2IntMap.Entry<KindKey<?>>> it = craftableIds.object2IntEntrySet().fastIterator(); it
+        Set<StoredKey<?>> current = net == null ? Set.of() : net.patterns().craftableKeys();
+        for (ObjectIterator<Object2IntMap.Entry<StoredKey<?>>> it = craftableIds.object2IntEntrySet().fastIterator(); it
                 .hasNext();) {
-            Object2IntMap.Entry<KindKey<?>> entry = it.next();
+            Object2IntMap.Entry<StoredKey<?>> entry = it.next();
             if (!current.contains(entry.getKey())) {
                 craftables.changed(entry.getIntValue(), 0);
                 craftableKeys.remove(entry.getIntValue());
                 it.remove();
             }
         }
-        for (KindKey<?> key : current) {
+        for (StoredKey<?> key : current) {
             if (!craftableIds.containsKey(key)) {
                 int id = nextCraftableId++;
                 craftableIds.put(key, id);

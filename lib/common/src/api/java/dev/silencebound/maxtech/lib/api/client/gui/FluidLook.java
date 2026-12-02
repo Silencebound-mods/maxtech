@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.lib.api.client.gui;
 import dev.silencebound.maxtech.lib.api.client.resource.ResourceLook;
 import dev.silencebound.maxtech.lib.api.client.resource.ResourceLooks;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.material.Fluid;
@@ -11,7 +11,7 @@ import org.jetbrains.annotations.ApiStatus;
 
 /**
  * The fluid kind's {@link ResourceLook}: still and flowing sprite, tint, name and light from the fluid's own client
- * data, so fluids from any mod draw as they do in the world. Lib registers it for {@link ResourceKinds#FLUID} at client
+ * data, so fluids from any mod draw as they do in the world. Lib registers it for {@link ResourceTypes#FLUID} at client
  * start; {@link AccentTank} and conduit contents draw with it. Client thread only.
  */
 @ApiStatus.Experimental
@@ -38,7 +38,7 @@ public interface FluidLook extends ResourceLook<FluidKey> {
      *             before Lib registered it (never the case once a screen can open)
      */
     static FluidLook get() {
-        if (ResourceLooks.getOrNull(ResourceKinds.FLUID) instanceof FluidLook fluid) {
+        if (ResourceLooks.getOrNull(ResourceTypes.FLUID) instanceof FluidLook fluid) {
             return fluid;
         }
         throw new IllegalStateException("No fluid look registered yet");

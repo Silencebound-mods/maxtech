@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.lib.client.menu;
 
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import dev.silencebound.maxtech.lib.api.transfer.RelativeFace;
 import java.util.Locale;
@@ -25,7 +25,7 @@ public final class FaceTexts {
     }
 
     /** A kind's name: {@code kind.<namespace>.<path>}; screens fall back to the id's path. */
-    public static String kindKey(ResourceKind<?> kind) {
+    public static String storedKey(ResourceType<?> kind) {
         return "kind." + kind.id().getNamespace() + "." + kind.id().getPath();
     }
 

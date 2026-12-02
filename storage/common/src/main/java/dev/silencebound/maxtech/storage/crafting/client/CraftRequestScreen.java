@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.api.client.gui.input.ButtonPress;
@@ -54,7 +54,7 @@ public final class CraftRequestScreen extends TerminalSubScreen {
         AMOUNT, PLAN
     }
 
-    private final KindKey<?> key;
+    private final StoredKey<?> key;
     private final long initialAmount;
     /** An order list's requests (M7C item 6), empty for a single request. */
     private final List<CraftingPlanner.Root> order;
@@ -79,12 +79,13 @@ public final class CraftRequestScreen extends TerminalSubScreen {
      *            much)
      */
     public CraftRequestScreen(TerminalMenu menu, @Nullable TerminalScreen parent, Component terminalTitle,
-            KindKey<?> key, long initialAmount, boolean autoPlan) {
+            StoredKey<?> key, long initialAmount, boolean autoPlan) {
         this(menu, parent, terminalTitle, key, initialAmount, autoPlan, List.of(), "");
     }
 
     private CraftRequestScreen(TerminalMenu menu, @Nullable TerminalScreen parent, Component terminalTitle,
-            KindKey<?> key, long initialAmount, boolean autoPlan, List<CraftingPlanner.Root> order, String orderText) {
+            StoredKey<?> key, long initialAmount, boolean autoPlan, List<CraftingPlanner.Root> order,
+            String orderText) {
         super(order.isEmpty()
                 ? Component.translatable(RequestContent.REQUEST_TITLE_KEY, KeyDisplay.name(key))
                 : Component.translatable(OrderList.ORDER_TITLE_KEY, order.size()), menu, parent, terminalTitle, WIDTH,

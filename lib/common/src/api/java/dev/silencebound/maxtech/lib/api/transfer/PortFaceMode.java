@@ -5,7 +5,7 @@ import java.util.Set;
 import org.jetbrains.annotations.ApiStatus;
 
 /**
- * What one face of a {@link TransferPort} does with one resource kind (ADR-0018): nothing, push the port's buffer out
+ * What one face of a {@link TransferPort} does with one resource type (ADR-0018): nothing, push the port's buffer out
  * to the block on that side, or pull from it. A face pushes or pulls, never both (owner). Immutable; any thread.
  */
 @ApiStatus.Experimental

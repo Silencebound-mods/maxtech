@@ -2,7 +2,7 @@
  * Lib-owned machine inventories (ADR-0016): {@link dev.silencebound.maxtech.lib.api.inventory.ItemSlots}, fixed item
  * slots with a {@link dev.silencebound.maxtech.lib.api.inventory.SlotRole} and an optional filter each, and
  * {@link dev.silencebound.maxtech.lib.api.inventory.ResourceTank}, one resource of a
- * {@link dev.silencebound.maxtech.lib.api.resource.ResourceKind} with an amount and a capacity
+ * {@link dev.silencebound.maxtech.lib.api.resource.ResourceType} with an amount and a capacity
  * ({@link dev.silencebound.maxtech.lib.api.inventory.FluidTank} for fluids). Lib implements both over storage that
  * takes part in NeoForge transfer transactions, so pipes, hoppers and Lib's menus move resources in and out of them
  * without duping or losing any; a mod hands them to NeoForge's capabilities through the NeoForge-side api

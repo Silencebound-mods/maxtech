@@ -4,7 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.text.TooltipBuilder;
 import dev.silencebound.maxtech.lib.api.text.TooltipStack;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
@@ -68,7 +68,7 @@ public final class CellContents {
         while (it.hasNext()) {
             Int2LongMap.Entry entry = it.next();
             long amount = entry.getLongValue();
-            KindKey<?> held = keys.storedKey(entry.getIntKey());
+            StoredKey<?> held = keys.storedKey(entry.getIntKey());
             if (amount <= 0 || held == null) {
                 continue;
             }
@@ -91,7 +91,7 @@ public final class CellContents {
         }
         List<Entry> top = new ArrayList<>(size);
         for (int i = 0; i < size; i++) {
-            KindKey<?> key = keys.storedKey(ids[i]);
+            StoredKey<?> key = keys.storedKey(ids[i]);
             if (key != null) {
                 top.add(new Entry(base(key), amounts[i]));
             }
@@ -99,7 +99,7 @@ public final class CellContents {
         return new CellContents(top, kinds);
     }
 
-    private static KindKey<?> base(KindKey<?> key) {
+    private static StoredKey<?> base(StoredKey<?> key) {
         return switch (key.key()) {
             case ItemKey item -> StorageKeys.of(ItemKey.of(item.item()));
             case FluidKey fluid -> StorageKeys.of(FluidKey.of(fluid.fluid()));
@@ -165,6 +165,6 @@ public final class CellContents {
      * @param amount
      *            how much the cell held
      */
-    public record Entry(KindKey<?> key, long amount) {
+    public record Entry(StoredKey<?> key, long amount) {
     }
 }

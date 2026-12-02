@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -70,8 +70,8 @@ public final class BulkDriveGameTests {
     private static final String[] NAMES = {"bulk_drive_lock_and_clear", "bulk_drive_transactions", "bulk_drive_cap",
             "bulk_drive_priority", "bulk_drive_drops_once", "bulk_drive_save_size", "bulk_drive_hand_and_access",
             "bulk_drive_wrench_and_blueprint"};
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
-    private static final KindKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
     private static final long POWER = 100_000;
 
     static {
@@ -123,7 +123,7 @@ public final class BulkDriveGameTests {
         return network;
     }
 
-    private static long insert(KindKey<?> key, long amount, BulkStore store) {
+    private static long insert(StoredKey<?> key, long amount, BulkStore store) {
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = store.insert(key, amount, transaction);
             transaction.commit();
@@ -131,7 +131,7 @@ public final class BulkDriveGameTests {
         }
     }
 
-    private static long extract(NetworkState network, KindKey<?> key, long amount) {
+    private static long extract(NetworkState network, StoredKey<?> key, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = network.extract(key, amount, transaction);
             transaction.commit();

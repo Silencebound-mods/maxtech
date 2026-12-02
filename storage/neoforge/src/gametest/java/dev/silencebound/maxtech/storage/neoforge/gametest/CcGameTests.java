@@ -4,7 +4,7 @@ import dan200.computercraft.api.peripheral.IPeripheral;
 import dan200.computercraft.api.peripheral.PeripheralCapability;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -56,8 +56,8 @@ import org.jspecify.annotations.Nullable;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class CcGameTests {
     private static final List<String> NAMES = new ArrayList<>();
-    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
-    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
+    private static final StoredKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final StoredKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
     private static final CraftingPattern STICKS = new CraftingPattern(CraftingPattern.Kind.CRAFTING,
             List.of(new PatternInput(new PatternIngredient.Exact(PLANKS), 2, Optional.empty(), false)),
             List.of(new PatternOutput(STICK, 4, 1f)), Optional.empty(), Optional.empty());
@@ -72,7 +72,7 @@ public final class CcGameTests {
             register("cc_request_craft", CcGameTests::requestCraft);
             register("cc_peripheral_capability", helper -> WithCc.capability(helper));
             register("cc_kindkey_same_shape", CcGameTests::sameShape);
-            KindTestContent.init();
+            ResourceTestContent.init();
             register("cc_other_kinds", CcGameTests::otherKinds);
             if (ModList.get().isLoaded(ChemicalCellContent.MEKANISM)) {
                 register("mekanism_cc_chemicals", CcGameTests::chemicals);
@@ -190,8 +190,8 @@ public final class CcGameTests {
      */
     private static void otherKinds(GameTestHelper helper) {
         ControllerBlockEntity controller = setUp(helper);
-        KindKey<Integer> key = new KindKey<>(KindTestContent.SIMULATING, 7);
-        String kind = KindTestContent.SIMULATING.id().toString();
+        StoredKey<Integer> key = new StoredKey<>(ResourceTestContent.SIMULATING, 7);
+        String kind = ResourceTestContent.SIMULATING.id().toString();
         helper.startSequence().thenWaitUntil(() -> network(controller)).thenExecute(() -> {
             NetworkState network = network(controller);
             NetworkGameTests.insert(network, key, 300);
@@ -225,10 +225,10 @@ public final class CcGameTests {
      */
     private static void chemicals(GameTestHelper helper) {
         ControllerBlockEntity controller = setUp(helper);
-        KindKey<?> hydrogen = PortKindGameTests.chemical(helper, "mekanism:hydrogen");
-        KindKey<?> chlorine = PortKindGameTests.chemical(helper, "mekanism:chlorine");
-        KindKey<?> product = PortKindGameTests.chemical(helper, "mekanism:hydrogen_chloride");
-        KindKey<?> carbon = PortKindGameTests.chemical(helper, "mekanism:carbon");
+        StoredKey<?> hydrogen = PortResourceGameTests.chemical(helper, "mekanism:hydrogen");
+        StoredKey<?> chlorine = PortResourceGameTests.chemical(helper, "mekanism:chlorine");
+        StoredKey<?> product = PortResourceGameTests.chemical(helper, "mekanism:hydrogen_chloride");
+        StoredKey<?> carbon = PortResourceGameTests.chemical(helper, "mekanism:carbon");
         String kind = ChemicalCellContent.KIND.toString();
         GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3), CraftingTestContent.Host.class)
                 .setPatterns(List.of(new CraftingPattern(CraftingPattern.Kind.PROCESSING,
@@ -298,9 +298,9 @@ public final class CcGameTests {
     }
 
     /**
-     * The Lua tables keep their shape on kind keys (KindKey part d): a stored row has exactly name, displayName, kind,
-     * data and count, a craftable row the same without count; kind is "item" or "fluid" as before, and fluids count in
-     * mB.
+     * The Lua tables keep their shape on stored keys (StoredKey part d): a stored row has exactly name, displayName,
+     * kind, data and count, a craftable row the same without count; kind is "item" or "fluid" as before, and fluids
+     * count in mB.
      */
     private static void sameShape(GameTestHelper helper) {
         ControllerBlockEntity controller = setUp(helper);

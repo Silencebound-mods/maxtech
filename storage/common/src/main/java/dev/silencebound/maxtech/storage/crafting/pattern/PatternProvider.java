@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.pattern;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.Object2LongMaps;
@@ -45,9 +45,9 @@ public interface PatternProvider {
      * @param inputs
      *            the resolved key for each input with its total amount for all crafts; the caller owns the map
      */
-    default boolean pushKinds(CraftingPattern pattern, int crafts, Object2LongMap<KindKey<?>> inputs) {
+    default boolean pushKinds(CraftingPattern pattern, int crafts, Object2LongMap<StoredKey<?>> inputs) {
         Object2LongOpenHashMap<StackKey> stacks = new Object2LongOpenHashMap<>(inputs.size());
-        for (Object2LongMap.Entry<KindKey<?>> entry : Object2LongMaps.fastIterable(inputs)) {
+        for (Object2LongMap.Entry<StoredKey<?>> entry : Object2LongMaps.fastIterable(inputs)) {
             if (!(entry.getKey().key() instanceof StackKey stack)) {
                 return false;
             }

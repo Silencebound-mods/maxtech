@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.display.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.storage.crafting.client.KeyDisplay;
 import dev.silencebound.maxtech.storage.display.DisplayView;
 import dev.silencebound.maxtech.storage.display.ScreenRows;
@@ -53,7 +53,7 @@ final class ScriptFaces {
         final ItemStack[] stacks;
         final ItemStackRenderState[] models;
         /** For each of {@link #stacks}, the icon of a resource of another kind (a chemical) instead, else null. */
-        final @Nullable KindSprite[] sprites;
+        final @Nullable ResourceSprite[] sprites;
         final FormattedCharSequence[] labels;
         final FormattedCharSequence[] counts;
         /** The tone of each row of a blockers or steps widget. */
@@ -61,7 +61,7 @@ final class ScriptFaces {
 
         Drawn(ScriptLayout.Cell cell, FormattedCharSequence main, FormattedCharSequence sub, FormattedCharSequence side,
                 String plain, float fraction, int tone, float[] series, ItemStack[] stacks,
-                ItemStackRenderState[] models, @Nullable KindSprite[] sprites, FormattedCharSequence[] labels,
+                ItemStackRenderState[] models, @Nullable ResourceSprite[] sprites, FormattedCharSequence[] labels,
                 FormattedCharSequence[] counts, int[] tones) {
             this.cell = cell;
             this.sprites = sprites;
@@ -164,7 +164,7 @@ final class ScriptFaces {
         float[] series = new float[0];
         ItemStack[] stacks = new ItemStack[0];
         @Nullable
-        KindSprite[] sprites = new KindSprite[0];
+        ResourceSprite[] sprites = new ResourceSprite[0];
         FormattedCharSequence[] labels = new FormattedCharSequence[0];
         FormattedCharSequence[] counts = new FormattedCharSequence[0];
         int[] tones = new int[0];
@@ -239,12 +239,12 @@ final class ScriptFaces {
                 @Nullable
                 Item item = Templates.item(element.item());
                 stacks = new ItemStack[]{item == null ? ItemStack.EMPTY : new ItemStack(item)};
-                sprites = new KindSprite[]{item == null ? TemplateLayout.sprite(element.item()) : null};
+                sprites = new ResourceSprite[]{item == null ? TemplateLayout.sprite(element.item()) : null};
             }
             case GRID, TABLE -> {
                 int n = args.size();
                 stacks = new ItemStack[n];
-                sprites = new KindSprite[n];
+                sprites = new ResourceSprite[n];
                 labels = new FormattedCharSequence[n];
                 counts = new FormattedCharSequence[n];
                 @Nullable
@@ -256,7 +256,7 @@ final class ScriptFaces {
                     // A count of another kind's resource (a chemical) is named by its slot's id; the server sends
                     // items.
                     @Nullable
-                    KindKey<?> other = item != null || arg.constant() || arg.slot() >= script.slots().size()
+                    StoredKey<?> other = item != null || arg.constant() || arg.slot() >= script.slots().size()
                             ? null
                             : otherKey(script.slots().get(arg.slot()).target());
                     stacks[i] = item == null ? ItemStack.EMPTY : new ItemStack(item);
@@ -274,16 +274,16 @@ final class ScriptFaces {
             models[i] = new ItemStackRenderState();
         }
         return new Drawn(cell, main, sub, side, plain, fraction, tone, series, stacks, models,
-                sprites.length == stacks.length ? sprites : new KindSprite[stacks.length], labels, counts, tones);
+                sprites.length == stacks.length ? sprites : new ResourceSprite[stacks.length], labels, counts, tones);
     }
 
     /** The resource of another kind than items that {@code target} (a slot's id) names, or null. */
-    private static @Nullable KindKey<?> otherKey(String target) {
+    private static @Nullable StoredKey<?> otherKey(String target) {
         if (target.startsWith("#")) {
             return null;
         }
-        KindKey<?> key = Templates.key(target);
-        return key == null || key.kind() == ResourceKinds.ITEM ? null : key;
+        StoredKey<?> key = Templates.key(target);
+        return key == null || key.type() == ResourceTypes.ITEM ? null : key;
     }
 
     private static FormattedCharSequence text(String text) {
@@ -439,7 +439,7 @@ final class ScriptFaces {
 
     private static void icon(PoseStack pose, SubmitNodeCollector collector, Drawn d, int index, float x, float y,
             float size) {
-        KindSprite sprite = index < d.sprites.length ? d.sprites[index] : null;
+        ResourceSprite sprite = index < d.sprites.length ? d.sprites[index] : null;
         if (sprite != null) {
             sprite.submit(pose, collector, x, y, size, 0.01F, LightTexture.FULL_BRIGHT);
         } else if (index < d.stacks().length && !d.stacks()[index].isEmpty()) {

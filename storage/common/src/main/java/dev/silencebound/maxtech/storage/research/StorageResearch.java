@@ -12,7 +12,7 @@ import dev.silencebound.maxtech.lib.api.research.ResearchTrees;
 import dev.silencebound.maxtech.lib.api.research.TreeSpec;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
@@ -215,7 +215,7 @@ public final class StorageResearch {
     }
 
     /** A key entered one of the team's networks for the first time in that network; new kinds give points. */
-    static void entered(ResearchState team, KindKey<?> key) {
+    static void entered(ResearchState team, StoredKey<?> key) {
         boolean added = switch (key.key()) {
             case ItemKey item -> Research.see(team, DISCOVERED_ITEMS, BuiltInRegistries.ITEM.getKey(item.item()));
             case FluidKey fluid -> Research.see(team, DISCOVERED_FLUIDS, BuiltInRegistries.FLUID.getKey(fluid.fluid()));

@@ -4,7 +4,7 @@ import com.mojang.authlib.GameProfile;
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -57,7 +57,7 @@ public final class NetworkPickGameTests {
     private static final BlockPos CORE = new BlockPos(5, 1, 2);
     private static final BlockPos TARGET = CORE.above(2);
     private static final BlockPos NOT_STORED = TARGET.east();
-    private static final KindKey<ItemKey> BRICKS = StorageKeys.of(ItemKey.of(Items.STONE_BRICKS));
+    private static final StoredKey<ItemKey> BRICKS = StorageKeys.of(ItemKey.of(Items.STONE_BRICKS));
 
     static {
         TestStorage.init();

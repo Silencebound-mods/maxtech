@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.lib.api.recipe;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import java.util.Optional;
 import net.minecraft.world.item.crafting.RecipeInput;
 import org.jetbrains.annotations.ApiStatus;
@@ -51,7 +51,7 @@ public interface MachineRecipeInput extends RecipeInput {
     int inputTanks();
 
     /** The resource in input tank {@code tank}; empty when the tank is. Should not allocate (a tank's own Optional). */
-    Optional<KindKey<?>> tankResource(int tank);
+    Optional<StoredKey<?>> tankResource(int tank);
 
     /** The amount in input tank {@code tank}; 0 when empty. */
     long tankAmount(int tank);

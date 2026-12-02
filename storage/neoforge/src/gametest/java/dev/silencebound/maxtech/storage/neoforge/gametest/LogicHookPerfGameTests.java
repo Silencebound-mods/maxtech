@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
@@ -35,8 +35,8 @@ public final class LogicHookPerfGameTests {
     private static final int OPERATIONS = 20_000;
     /** Mean per operation; about 2 microseconds on a desktop, with or without a listener. */
     private static final long BUDGET_NANOS = 10_000;
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
-    private static final KindKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
 
     static {
         TestStorage.init();
@@ -54,7 +54,7 @@ public final class LogicHookPerfGameTests {
                 MaxtechStorage.id("empty_42x4x27"), 400);
     }
 
-    private static LogicGraph<LogicKey> listening(KindKey<?> key) {
+    private static LogicGraph<LogicKey> listening(StoredKey<?> key) {
         return new LogicControllerGameTests.Graph()
                 .node(1, NodeTypes.ITEM_MOVES, s -> s.withItem("item", LogicKey.of(key)))
                 .node(2, NodeTypes.COUNTER, s -> s).wire(1, "moved", 2, "up").build();

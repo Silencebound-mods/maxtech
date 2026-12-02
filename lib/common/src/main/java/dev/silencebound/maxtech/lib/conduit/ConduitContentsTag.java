@@ -6,9 +6,9 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.Dynamic;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitContents;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
@@ -33,7 +33,7 @@ import org.slf4j.Logger;
 final class ConduitContentsTag {
     static final String KEY = "contents";
     static final String FLUID = "fluid";
-    static final String KIND = KindKey.KIND_FIELD;
+    static final String KIND = StoredKey.TYPE_FIELD;
     static final String RESOURCE = "resource";
     static final String FILL = "fill";
     static final String UPSTREAM = "upstream";
@@ -53,12 +53,12 @@ final class ConduitContentsTag {
         }
         ValueOutput child = output.child(KEY);
         if (contents.resource().isPresent()) {
-            KindKey<?> resource = contents.resource().get();
-            Optional<FluidKey> fluid = resource.as(ResourceKinds.FLUID);
+            StoredKey<?> resource = contents.resource().get();
+            Optional<FluidKey> fluid = resource.as(ResourceTypes.FLUID);
             if (fluid.isPresent()) {
                 child.putString(FLUID, BuiltInRegistries.FLUID.getKey(fluid.get().fluid()).toString());
             } else {
-                child.putString(KIND, resource.kindId().toString());
+                child.putString(KIND, resource.typeId().toString());
                 storeKey(child, resource);
             }
         }
@@ -75,7 +75,7 @@ final class ConduitContentsTag {
 
     /** The saved contents, or {@link ConduitContents#EMPTY} for data without them; see the four-argument overload. */
     static ConduitContents load(ValueInput input) {
-        return load(input, BuiltInRegistries.FLUID::getOptional, ResourceKinds::byId, LOGGER::warn);
+        return load(input, BuiltInRegistries.FLUID::getOptional, ResourceTypes::byId, LOGGER::warn);
     }
 
     /**
@@ -86,26 +86,26 @@ final class ConduitContentsTag {
      * them. A fill out of range is clamped; without a resource it is 0.
      */
     static ConduitContents load(ValueInput input, Function<ResourceLocation, Optional<Fluid>> fluids,
-            Function<ResourceLocation, Optional<ResourceKind<?>>> kinds, Consumer<String> warn) {
+            Function<ResourceLocation, Optional<ResourceType<?>>> kinds, Consumer<String> warn) {
         Optional<ValueInput> found = input.child(KEY);
         if (found.isEmpty()) {
             return ConduitContents.EMPTY;
         }
         ValueInput child = found.get();
-        Optional<KindKey<?>> resource = Optional.empty();
+        Optional<StoredKey<?>> resource = Optional.empty();
         Optional<String> kindName = child.getString(KIND);
         Optional<String> fluidName = child.getString(FLUID);
         if (kindName.isPresent()) {
             ResourceLocation id = ResourceLocation.tryParse(kindName.get());
-            Optional<ResourceKind<?>> kind = id == null ? Optional.empty() : kinds.apply(id);
+            Optional<ResourceType<?>> kind = id == null ? Optional.empty() : kinds.apply(id);
             if (kind.isEmpty()) {
                 if (WARNED.add("kind " + kindName.get())) {
-                    warn.accept("Conduit contents name an unknown resource kind " + kindName.get()
+                    warn.accept("Conduit contents name an unknown resource type " + kindName.get()
                             + "; loading them as empty");
                 }
                 return ConduitContents.EMPTY;
             }
-            DataResult<? extends KindKey<?>> read = readKey(child, kind.get());
+            DataResult<? extends StoredKey<?>> read = readKey(child, kind.get());
             if (read.isError()) {
                 if (WARNED.add("key " + kindName.get())) {
                     warn.accept("Conduit contents hold a " + kindName.get() + " resource that does not load ("
@@ -124,26 +124,26 @@ final class ConduitContentsTag {
                 }
                 return ConduitContents.EMPTY;
             }
-            resource = Optional.of(new KindKey<>(ResourceKinds.FLUID, FluidKey.of(fluid.get())));
+            resource = Optional.of(new StoredKey<>(ResourceTypes.FLUID, FluidKey.of(fluid.get())));
         }
         int fill = resource.isEmpty() ? 0 : Math.clamp(Nbt.getIntOr(child, FILL, 0), 0, ConduitContents.FULL);
         return new ConduitContents(resource, fill, child.read(UPSTREAM, Direction.CODEC),
                 Nbt.getBooleanOr(child, LANE, false));
     }
 
-    private static <K> void storeKey(ValueOutput child, KindKey<K> resource) {
-        child.store(RESOURCE, resource.kind().codec(), resource.key());
+    private static <K> void storeKey(ValueOutput child, StoredKey<K> resource) {
+        child.store(RESOURCE, resource.type().codec(), resource.key());
     }
 
     /**
      * Reads {@code resource} as raw data first, so a resource its kind cannot read reports through the caller's one
      * warning rather than the input's problem reporter.
      */
-    private static <K> DataResult<KindKey<K>> readKey(ValueInput child, ResourceKind<K> kind) {
+    private static <K> DataResult<StoredKey<K>> readKey(ValueInput child, ResourceType<K> kind) {
         Optional<Dynamic<?>> raw = child.read(RESOURCE, Codec.PASSTHROUGH);
         if (raw.isEmpty()) {
             return DataResult.error(() -> "no " + RESOURCE);
         }
-        return kind.codec().parse(raw.get()).map(key -> new KindKey<>(kind, key));
+        return kind.codec().parse(raw.get()).map(key -> new StoredKey<>(kind, key));
     }
 }

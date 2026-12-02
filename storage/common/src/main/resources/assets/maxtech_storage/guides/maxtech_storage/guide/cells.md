@@ -29,14 +29,14 @@ Empty drive
 
 Use the drive with a cell to mount it (eight slots), empty-handed to open it. A higher **priority** fills first.
 Unlink it in the priority tab to set an **insert** and an **extract** priority: fill one store first but empty
-another first, such as a buffer chest behind a storage bus. At equal priority, inserts of a kind already stored go where it is.
+another first, such as a buffer chest behind a storage bus. At equal priority, inserts of a type already stored go where it is.
 
 <RecipeFor id="maxtech_storage:storage_drive" />
 
 ## Bytes
 
 A cell's space is its memory modules: <ItemLink id="maxtech_storage:memory_module_1" /> gives
-<Config key="cells.memoryBytes.tier1" unit="bytes" />. Each kind costs <Config key="cells.kindBytes" unit="bytes" />
+<Config key="cells.memoryBytes.tier1" unit="bytes" />. Each type costs <Config key="cells.kindBytes" unit="bytes" />
 plus 1 byte per <Config key="cells.itemsPerByte" unit="items" />.
 
 <RecipeFor id="maxtech_storage:small_storage_cell" />

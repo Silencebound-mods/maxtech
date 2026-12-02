@@ -21,7 +21,7 @@ import dev.silencebound.maxtech.lib.api.menu.MenuStatus;
 import dev.silencebound.maxtech.lib.api.menu.MenuValueView;
 import dev.silencebound.maxtech.lib.api.resource.AmountUnit;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import dev.silencebound.maxtech.lib.api.transfer.PortFilter;
 import dev.silencebound.maxtech.lib.client.gui.accent.SideTabs;
@@ -141,7 +141,7 @@ public final class ToolkitScreen<H> extends ExtractContainerScreen<DefinedMenu<H
             int y = topPos + box.y();
             switch (box.node()) {
                 case Layout.Tank tank -> {
-                    ResourceKind<?> kind = values.kind(tank.value());
+                    ResourceType<?> kind = values.kind(tank.value());
                     AmountUnit emptyUnit = kind != null ? kind.unit() : AmountUnit.MILLIBUCKETS;
                     AccentTank widget = addRenderableWidget(new AccentTank(x, y, box.width(), box.height(), theme,
                             emptyUnit, () -> values.resource(tank.value()), () -> values.amount(tank.value()),

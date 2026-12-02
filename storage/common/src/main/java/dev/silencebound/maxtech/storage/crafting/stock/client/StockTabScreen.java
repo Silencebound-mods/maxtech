@@ -4,7 +4,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
@@ -159,7 +159,7 @@ public final class StockTabScreen extends TerminalSubScreen {
         if (held.isEmpty()) {
             return;
         }
-        KindKey<?> key = StorageKeys.of(ItemKey.of(held));
+        StoredKey<?> key = StorageKeys.of(ItemKey.of(held));
         long keep = held.getMaxStackSize();
         edit(current -> StockPayloads.withKey(current, Optional.of(key), keep));
     }

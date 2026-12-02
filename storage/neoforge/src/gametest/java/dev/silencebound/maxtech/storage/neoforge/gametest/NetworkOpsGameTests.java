@@ -3,8 +3,8 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.resource.UnknownResource;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
@@ -52,8 +52,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 @SuppressWarnings("ReferenceEquality")
 public final class NetworkOpsGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
-    private static final KindKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
 
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
             GameTestRegistries.TEST_FUNCTION);
@@ -291,20 +291,20 @@ public final class NetworkOpsGameTests {
             long steps = network.channelSteps();
             helper.assertValueEqual(network.pathRetryTicks(a, b), 0, "retry before");
             try (Transaction transaction = Transaction.openRoot()) {
-                helper.assertValueEqual(network.operateBetween(a, b, ResourceKinds.ITEM, 100, transaction), 64L,
+                helper.assertValueEqual(network.operateBetween(a, b, ResourceTypes.ITEM, 100, transaction), 64L,
                         "paid for");
-                helper.assertValueEqual(network.operateBetween(a, outside, ResourceKinds.ITEM, 1, transaction), 0L,
+                helper.assertValueEqual(network.operateBetween(a, outside, ResourceTypes.ITEM, 1, transaction), 0L,
                         "to a device outside the network");
                 // Energy is no stored resource and unknown kinds never move (ADR-0017): nothing paid for either.
-                helper.assertValueEqual(network.operateBetween(a, b, ResourceKinds.ENERGY, 10, transaction), 0L,
+                helper.assertValueEqual(network.operateBetween(a, b, ResourceTypes.ENERGY, 10, transaction), 0L,
                         "energy between devices");
-                helper.assertValueEqual(network.operateBetween(a, b, UnknownResource.KIND, 10, transaction), 0L,
+                helper.assertValueEqual(network.operateBetween(a, b, UnknownResource.TYPE, 10, transaction), 0L,
                         "an unknown kind between devices");
                 transaction.commit();
             }
             helper.assertValueEqual(network.storedEnergy(), 1000L - 4, "FE after one operation of 64");
             try (Transaction transaction = Transaction.openRoot()) {
-                helper.assertValueEqual(network.operateBetween(a, b, ResourceKinds.ITEM, 10, transaction), 10L,
+                helper.assertValueEqual(network.operateBetween(a, b, ResourceTypes.ITEM, 10, transaction), 10L,
                         "rolled back");
             }
             helper.assertValueEqual(network.storedEnergy(), 1000L - 4, "FE after a rolled-back operation");

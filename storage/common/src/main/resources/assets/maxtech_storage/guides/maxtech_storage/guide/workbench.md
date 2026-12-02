@@ -34,7 +34,7 @@ modules and add-ons. Larger parts need [research](research.md).
 Casings: <ItemLink id="maxtech_storage:small_cell_casing" />, <ItemLink id="maxtech_storage:medium_cell_casing" />,
 <ItemLink id="maxtech_storage:large_cell_casing" />, <ItemLink id="maxtech_storage:bulk_cell_casing" /> and
 <ItemLink id="maxtech_storage:portable_cell_casing" /> make the <ItemLink id="maxtech_storage:medium_storage_cell" />,
-<ItemLink id="maxtech_storage:large_storage_cell" />, <ItemLink id="maxtech_storage:bulk_storage_cell" /> (one kind,
+<ItemLink id="maxtech_storage:large_storage_cell" />, <ItemLink id="maxtech_storage:bulk_storage_cell" /> (one type,
 <Config key="cells.bulkMultiplier" />x bytes) and the [portable cell](terminals.md). A large casing has
 <Config key="cells.casings.large.memorySlots" /> memory slots.
 

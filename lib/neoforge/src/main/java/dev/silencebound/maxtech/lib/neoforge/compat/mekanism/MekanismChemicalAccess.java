@@ -1,9 +1,9 @@
 package dev.silencebound.maxtech.lib.neoforge.compat.mekanism;
 
 import com.mojang.logging.LogUtils;
-import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindHandler;
-import dev.silencebound.maxtech.lib.neoforge.api.transfer.SimulatingKindBridge;
-import dev.silencebound.maxtech.lib.neoforge.api.transfer.SimulatingKindHandler;
+import dev.silencebound.maxtech.lib.neoforge.api.transfer.TypeHandler;
+import dev.silencebound.maxtech.lib.neoforge.api.transfer.SimulatingResourceBridge;
+import dev.silencebound.maxtech.lib.neoforge.api.transfer.SimulatingTypeHandler;
 import mekanism.api.Action;
 import mekanism.api.MekanismAPI;
 import mekanism.api.chemical.Chemical;
@@ -20,7 +20,7 @@ import org.slf4j.Logger;
  * Mekanism's {@link IChemicalHandler} as the chemical kind's handler: simulate and execute through {@link Action}, no
  * transactions, so Lib moves chemicals foreign side last. Inserts and extracts go to whichever tanks Mekanism picks.
  */
-final class MekanismChemicalAccess implements SimulatingKindHandler.Access<Chemical, IChemicalHandler> {
+final class MekanismChemicalAccess implements SimulatingTypeHandler.Access<Chemical, IChemicalHandler> {
     /**
      * Mekanism's sided block capability ({@code mekanism.common.capabilities.Capabilities.CHEMICAL}, which is not in
      * its api jar); NeoForge returns the same instance for the same name and type, so this is Mekanism's own.
@@ -41,8 +41,8 @@ final class MekanismChemicalAccess implements SimulatingKindHandler.Access<Chemi
     }
 
     /** The bridge Lib registers for the chemical kind. */
-    static SimulatingKindBridge<Chemical, IChemicalHandler> bridge() {
-        return SimulatingKindBridge.of(CAPABILITY, new MekanismChemicalAccess(), KindHandler.Mode.SIMULATE_EXECUTE,
+    static SimulatingResourceBridge<Chemical, IChemicalHandler> bridge() {
+        return SimulatingResourceBridge.of(CAPABILITY, new MekanismChemicalAccess(), TypeHandler.Mode.SIMULATE_EXECUTE,
                 LIMIT, MekanismSides::faces).withItems(ITEM_CAPABILITY);
     }
 

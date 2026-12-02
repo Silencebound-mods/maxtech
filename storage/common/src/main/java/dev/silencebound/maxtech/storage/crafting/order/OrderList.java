@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.order;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
@@ -110,7 +110,7 @@ public final class OrderList {
         List<CraftingPlanner.Root> roots = new ArrayList<>(parsed.entries().size());
         List<String> errors = new ArrayList<>(parsed.errors());
         for (ListCode.Entry entry : parsed.entries()) {
-            Optional<KindKey<?>> key = key(entry);
+            Optional<StoredKey<?>> key = key(entry);
             if (key.isPresent()) {
                 roots.add(new CraftingPlanner.Root(key.get(), entry.amount()));
             } else {
@@ -121,7 +121,7 @@ public final class OrderList {
     }
 
     /** The key an entry names, empty for an id no registry has (air and empty fluid included). */
-    public static Optional<KindKey<?>> key(ListCode.Entry entry) {
+    public static Optional<StoredKey<?>> key(ListCode.Entry entry) {
         ResourceLocation id = ResourceLocation.tryParse(entry.id());
         if (id == null) {
             return Optional.empty();

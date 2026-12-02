@@ -30,7 +30,7 @@ Design round of 2026-10-03 (owner decisions, decision log; the concept and GUI p
 **Capacity: the cell builder**
 - A cell is a **casing** (small, medium, large; special: portable, bulk) filled with parts in a **cell workbench**: a **controller chip** (item, fluid, universal at 50 %, creative; chips are the `CellType` registry, so other mods can add them), **memory modules** I–VI (V–VI are endgame) whose capacities add up, and **add-ons** (partition filter with fuzzy mode, void overflow, read-only lock). Priority belongs to the drive, one for all its cells, set on a priority tab shared by every block with a priority (owner decision 2026-10-07; drives, bulk drives and subnet controllers use the whole int range, pattern priority stays -999 to 999, 2026-10-15). The workbench needs no power and no time; parts can be swapped while a cell holds items as long as the contents still fit, and nothing is ever deleted.
 - The **starter cell** is a plain crafting recipe, so day one needs no workbench.
-- **Capacity is counted in bytes:** each kind of item costs a fixed overhead, and items with data components cost more per kind than plain items.
+- **Capacity is counted in bytes:** each type of item costs a fixed overhead, and items with data components cost more per type than plain items.
 - Higher memory tiers need the materials of the tier ladder below (tantalite, deep data crystal, void crystal).
 - No compression in any form.
 - Example builds: starter cell, ore bulk cell, loot cell, trash voider, field cell (portable).

@@ -1,24 +1,24 @@
 package dev.silencebound.maxtech.storage.terminal.filter;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
-import dev.silencebound.maxtech.storage.terminal.KindChoice;
+import dev.silencebound.maxtech.storage.terminal.ResourceTypeChoice;
 import java.util.List;
 import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 
 /**
- * What the terminal grid lists (B09 item 24): the {@link KindChoice}'s kinds, then the union of the view filters in the
- * terminal's filter slots. Each filter shows what its list matches, or in hide mode everything else; with several, an
- * entry shows if any of them shows it. Blank filters limit nothing. The filters are compiled into
+ * What the terminal grid lists (B09 item 24): the {@link ResourceTypeChoice}'s kinds, then the union of the view
+ * filters in the terminal's filter slots. Each filter shows what its list matches, or in hide mode everything else;
+ * with several, an entry shows if any of them shows it. Blank filters limit nothing. The filters are compiled into
  * {@link CellFilter.Matcher}s once, when the slots change, so {@link #test} allocates nothing. Client thread;
  * immutable.
  */
-public final class ViewFilters implements Predicate<KindKey<?>> {
-    private final KindChoice view;
+public final class ViewFilters implements Predicate<StoredKey<?>> {
+    private final ResourceTypeChoice view;
     private final CellFilter.Matcher[] matchers;
 
-    private ViewFilters(KindChoice view, CellFilter.Matcher[] matchers) {
+    private ViewFilters(ResourceTypeChoice view, CellFilter.Matcher[] matchers) {
         this.view = view;
         this.matchers = matchers;
     }
@@ -27,7 +27,7 @@ public final class ViewFilters implements Predicate<KindKey<?>> {
      * The grid's filter for {@code view} and {@code filters} (blank ones skipped), or null when it lets everything
      * through, so the index needs no filter at all.
      */
-    public static @Nullable Predicate<KindKey<?>> of(KindChoice view, List<CellFilter> filters) {
+    public static @Nullable Predicate<StoredKey<?>> of(ResourceTypeChoice view, List<CellFilter> filters) {
         int used = 0;
         for (CellFilter filter : filters) {
             if (!filter.isBlank()) {
@@ -48,7 +48,7 @@ public final class ViewFilters implements Predicate<KindKey<?>> {
     }
 
     @Override
-    public boolean test(KindKey<?> key) {
+    public boolean test(StoredKey<?> key) {
         if (!view.test(key)) {
             return false;
         }

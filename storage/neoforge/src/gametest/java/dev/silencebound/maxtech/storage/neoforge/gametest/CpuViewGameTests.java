@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.multiblock.Multiblocks;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -75,8 +75,8 @@ public final class CpuViewGameTests {
     private static final String[] NAMES = {"cpu_view_start_time_saved", "cpu_view_refused_without_access",
             "cpu_view_idle_opens", "cpu_view_cancel", "cpu_view_cancel_refused", "cpu_view_origin_access",
             "cpu_view_opens_from_part"};
-    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
-    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
+    private static final StoredKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final StoredKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
     private static final CraftingPattern STICKS = new CraftingPattern(CraftingPattern.Kind.CRAFTING,
             List.of(in(Items.OAK_PLANKS, 2)), List.of(new PatternOutput(STICK, 4, 1f)), Optional.empty(),
             Optional.empty());

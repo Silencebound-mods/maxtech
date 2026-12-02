@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.conduit.ConduitType;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -73,7 +73,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class LogicPoolGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
-    private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.RAW_IRON));
+    private static final StoredKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.RAW_IRON));
     private static final String POOL = "furnaces";
     private static final long STOCK = 100;
     /** Furnace k stands at x = 5 + 3k, south of the cable line; its sensor is east of it, its port on top. */

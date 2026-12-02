@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.compat.rei;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridMenus;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.crafting.client.CraftingScreens;
@@ -103,7 +103,7 @@ final class ReiTransferHandler implements TransferHandler {
             }
             return result;
         }
-        KindKey<?> craftable = shortfall.craftable();
+        StoredKey<?> craftable = shortfall.craftable();
         if (craftable != null) {
             if (context.isActuallyCrafting()) {
                 long amount = shortfall.amount();

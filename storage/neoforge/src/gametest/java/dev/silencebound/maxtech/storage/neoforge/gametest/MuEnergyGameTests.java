@@ -4,7 +4,7 @@ import dev.silencebound.maxtech.lib.api.energy.EnergyEndpoint;
 import dev.silencebound.maxtech.lib.api.energy.EnergyNetwork;
 import dev.silencebound.maxtech.lib.api.energy.EnergyReadout;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.energy.EnergyLookups;
 import dev.silencebound.maxtech.lib.registry.ModDataComponents;
 import dev.silencebound.maxtech.lib.api.save.SaveFormat;
@@ -73,7 +73,7 @@ public final class MuEnergyGameTests {
     private static final String MIGRATION = "mu_migration_once";
     private static final String EXPORT_OFF = "mu_export_off_sends_nothing";
     private static final String NO_CHANNEL = "mu_generator_feeds_full_ad_hoc_network";
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
 
     static {
         TestStorage.init();

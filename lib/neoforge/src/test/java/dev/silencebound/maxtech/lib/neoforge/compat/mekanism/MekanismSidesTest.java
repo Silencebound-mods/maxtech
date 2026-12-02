@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.lib.neoforge.compat.mekanism;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindBridge;
+import dev.silencebound.maxtech.lib.neoforge.api.transfer.ResourceBridge;
 import org.junit.jupiter.api.Test;
 
 /** {@link MekanismSides#guarded}: a Mekanism whose internals changed leaves the faces unknown instead of crashing. */
@@ -14,14 +14,14 @@ class MekanismSidesTest {
 
     @Test
     void missingMethodIsUnknown() {
-        assertEquals(KindBridge.UNKNOWN_FACES, MekanismSides.guarded(() -> {
+        assertEquals(ResourceBridge.UNKNOWN_FACES, MekanismSides.guarded(() -> {
             throw new NoSuchMethodError("TileComponentConfig.getSlotInfo");
         }));
     }
 
     @Test
     void missingClassIsUnknown() {
-        assertEquals(KindBridge.UNKNOWN_FACES, MekanismSides.guarded(() -> {
+        assertEquals(ResourceBridge.UNKNOWN_FACES, MekanismSides.guarded(() -> {
             throw new NoClassDefFoundError("mekanism/common/tile/interfaces/ISideConfiguration");
         }));
     }

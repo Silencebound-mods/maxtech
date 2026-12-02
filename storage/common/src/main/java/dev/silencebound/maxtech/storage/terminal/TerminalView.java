@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.terminal;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.Locale;
 import java.util.function.Predicate;
@@ -12,13 +12,13 @@ import org.jspecify.annotations.Nullable;
  * chemicals, say). The player cycles it with a button; it is kept in {@link TerminalPrefs} and so shared by every
  * terminal that opens the terminal screen (block, part, wireless, portable cell, chest).
  */
-public enum TerminalView implements Predicate<KindKey<?>> {
+public enum TerminalView implements Predicate<StoredKey<?>> {
     ALL, ITEMS, FLUIDS;
 
     /** Whether {@code key} is listed; never energy or a kind this side does not know. */
     @Override
-    public boolean test(KindKey<?> key) {
-        return StorageKeys.storable(key) && shows(key.kind() != ResourceKinds.ITEM);
+    public boolean test(StoredKey<?> key) {
+        return StorageKeys.storable(key) && shows(key.type() != ResourceTypes.ITEM);
     }
 
     /** Whether an entry that is not an item ({@code fluid}) or is one is listed. */
@@ -35,7 +35,7 @@ public enum TerminalView implements Predicate<KindKey<?>> {
      * needs none because the server lists only kinds the network stores ({@code TerminalMenu}), which a client that
      * joined has too.
      */
-    public @Nullable Predicate<KindKey<?>> filter() {
+    public @Nullable Predicate<StoredKey<?>> filter() {
         return this == ALL ? null : this;
     }
 

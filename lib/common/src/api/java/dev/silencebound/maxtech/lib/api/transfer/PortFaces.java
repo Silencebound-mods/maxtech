@@ -5,7 +5,7 @@ import net.minecraft.core.Direction;
 import org.jetbrains.annotations.ApiStatus;
 
 /**
- * Packs one resource kind's six {@link PortFaceMode}s into an {@code int}, two bits per face at
+ * Packs one resource type's six {@link PortFaceMode}s into an {@code int}, two bits per face at
  * {@code 2 * get3DDataValue()} (down, up, north, south, west, east) holding {@link PortFaceMode#id()}; 0 is every face
  * {@link PortFaceMode#OFF}. This is also the saved form ({@link PortSettings#CODEC}). Pure functions; any thread.
  */

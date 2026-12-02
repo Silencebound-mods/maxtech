@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.lib.transfer;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaces;
 import dev.silencebound.maxtech.lib.api.transfer.PortFilter;
@@ -9,7 +9,7 @@ import dev.silencebound.maxtech.lib.api.transfer.PortSettings;
 import dev.silencebound.maxtech.lib.api.transfer.PortStatus;
 import dev.silencebound.maxtech.lib.config.ServerConfig;
 import dev.silencebound.maxtech.lib.inventory.RoleView;
-import dev.silencebound.maxtech.lib.platform.KindStorage;
+import dev.silencebound.maxtech.lib.platform.ResourceStorage;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import java.util.Set;
@@ -31,8 +31,8 @@ import org.jspecify.annotations.Nullable;
  * from the port's slots; a pull inserts into the port's slots, then takes exactly that from the source in a nested
  * transaction per source index, which rolls back alone when the source gives less. Only committed amounts count. Item
  * handlers on 26.1 always take part in transactions; one that does not ({@link ItemHandlerSide}) is moved through
- * {@link KindMoves} foreign side last, one step per operation. A read-only look comes first, so a blocked port opens no
- * transaction. Server thread only.
+ * {@link ResourceMoves} foreign side last, one step per operation. A read-only look comes first, so a blocked port
+ * opens no transaction. Server thread only.
  */
 final class ItemChannel extends PortChannel {
     /** {@link #push}/{@link #pull}: the port's side has nothing to do. */
@@ -59,7 +59,7 @@ final class ItemChannel extends PortChannel {
     private final PullSide pullSide = new PullSide();
 
     ItemChannel(RoleView[] buffers, boolean[] pushes, boolean[] pulls, Set<PortFaceMode> allowed, long ownerCap) {
-        super(ResourceKinds.ITEM, allowed, ownerCap);
+        super(ResourceTypes.ITEM, allowed, ownerCap);
         this.buffers = buffers;
         this.pushes = pushes;
         this.pulls = pulls;
@@ -78,7 +78,7 @@ final class ItemChannel extends PortChannel {
 
     @Override
     void settingsChanged(PortSettings settings) {
-        filter = settings.filter(ResourceKinds.ITEM).orElse(null);
+        filter = settings.filter(ResourceTypes.ITEM).orElse(null);
         tested = null;
     }
 
@@ -124,7 +124,7 @@ final class ItemChannel extends PortChannel {
             ItemChannel other = neighbour == null ? null : neighbour.items();
             PortFaceMode facing = other == null || neighbour == null
                     ? PortFaceMode.OFF
-                    : neighbour.settings().mode(ResourceKinds.ITEM, FACES[i].getOpposite());
+                    : neighbour.settings().mode(ResourceTypes.ITEM, FACES[i].getOpposite());
             if (!mode.movesAgainst(facing)) {
                 continue;
             }
@@ -196,7 +196,7 @@ final class ItemChannel extends PortChannel {
                     int offer = (int) Math.min(amount - moved, view.getAmountAsLong(slot));
                     if (foreign != null) {
                         // The target cannot roll back: it changes last, then the root commits with nothing in between.
-                        int step = (int) KindMoves.move(slotSide.over(view, slot), foreign, resource, offer, root);
+                        int step = (int) ResourceMoves.move(slotSide.over(view, slot), foreign, resource, offer, root);
                         moved += step;
                         foreignMoved = step > 0;
                         continue;
@@ -302,7 +302,7 @@ final class ItemChannel extends PortChannel {
                 }
                 if (foreign != null) {
                     // The source cannot roll back: it changes last, then the root commits with nothing in between.
-                    int step = (int) KindMoves.move(foreign.over(source, index), pullSide, resource, offer, root);
+                    int step = (int) ResourceMoves.move(foreign.over(source, index), pullSide, resource, offer, root);
                     moved += step;
                     if (step > 0) {
                         break;
@@ -438,8 +438,8 @@ final class ItemChannel extends PortChannel {
         return inserted;
     }
 
-    /** One pushing slot as the source of a {@link KindMoves} move; takes out only. Set per move. */
-    private static final class SlotSide implements KindStorage<ItemResource> {
+    /** One pushing slot as the source of a {@link ResourceMoves} move; takes out only. Set per move. */
+    private static final class SlotSide implements ResourceStorage<ItemResource> {
         @Nullable
         RoleView view;
         int slot;
@@ -496,8 +496,8 @@ final class ItemChannel extends PortChannel {
         }
     }
 
-    /** The pulling buffers as the target of a {@link KindMoves} move ({@link #insertPull}); takes in only. */
-    private final class PullSide implements KindStorage<ItemResource> {
+    /** The pulling buffers as the target of a {@link ResourceMoves} move ({@link #insertPull}); takes in only. */
+    private final class PullSide implements ResourceStorage<ItemResource> {
         @Override
         public int size() {
             return 0;

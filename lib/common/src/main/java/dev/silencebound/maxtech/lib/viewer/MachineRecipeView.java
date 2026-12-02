@@ -2,8 +2,8 @@ package dev.silencebound.maxtech.lib.viewer;
 
 import dev.silencebound.maxtech.lib.api.recipe.ItemInput;
 import dev.silencebound.maxtech.lib.api.recipe.ItemOutput;
-import dev.silencebound.maxtech.lib.api.recipe.KindInput;
-import dev.silencebound.maxtech.lib.api.recipe.KindOutput;
+import dev.silencebound.maxtech.lib.api.recipe.ResourceInput;
+import dev.silencebound.maxtech.lib.api.recipe.ResourceOutput;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipe;
 import java.util.List;
 import java.util.Optional;
@@ -30,8 +30,8 @@ import net.minecraft.network.chat.Component;
  * @param note
  *            one extra full-width line below the others (a research requirement), empty for none
  */
-public record MachineRecipeView(List<ItemInput> inputs, List<KindInput> tankInputs, List<ItemOutput> outputs,
-        List<KindOutput> tankOutputs, int energyPerTick, int duration, Optional<String> mode,
+public record MachineRecipeView(List<ItemInput> inputs, List<ResourceInput> tankInputs, List<ItemOutput> outputs,
+        List<ResourceOutput> tankOutputs, int energyPerTick, int duration, Optional<String> mode,
         Optional<Component> note) {
     /** The view of a Lib machine recipe, without a note. */
     public static MachineRecipeView of(MachineRecipe recipe) {

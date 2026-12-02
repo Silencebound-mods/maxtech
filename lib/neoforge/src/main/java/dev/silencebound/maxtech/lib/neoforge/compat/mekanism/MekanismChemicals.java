@@ -3,10 +3,10 @@ package dev.silencebound.maxtech.lib.neoforge.compat.mekanism;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.lib.api.resource.AmountUnit;
-import dev.silencebound.maxtech.lib.api.resource.KindTags;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
-import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindBridges;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTags;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
+import dev.silencebound.maxtech.lib.neoforge.api.transfer.ResourceBridges;
 import io.netty.handler.codec.DecoderException;
 import mekanism.api.MekanismAPI;
 import mekanism.api.chemical.Chemical;
@@ -19,7 +19,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Mekanism's chemicals (gases, infusion types, pigments and slurries, one {@link Chemical} type since Mekanism 10.7) as
- * the resource kind {@code maxtech_lib:mekanism_chemical}: the key is the registered chemical itself (a registry
+ * the resource type {@code maxtech_lib:mekanism_chemical}: the key is the registered chemical itself (a registry
  * singleton, never the empty chemical), amounts are mB like Mekanism's. Saved as
  * {@code {"kind": "maxtech_lib:mekanism_chemical", "id": "mekanism:hydrogen"}}; a chemical that is no longer registered
  * fails to decode, like an item of a removed mod. Load only with Mekanism.
@@ -42,7 +42,7 @@ public final class MekanismChemicals {
                 return chemical;
             }, chemical -> chemical);
 
-    private static volatile @Nullable ResourceKind<Chemical> kind;
+    private static volatile @Nullable ResourceType<Chemical> kind;
 
     private MekanismChemicals() {
     }
@@ -52,19 +52,19 @@ public final class MekanismChemicals {
      * during its construction, with Mekanism loaded.
      */
     public static void register() {
-        ResourceKind<Chemical> registered = ResourceKinds.register(ID, MAP_CODEC, STREAM_CODEC, key -> key,
+        ResourceType<Chemical> registered = ResourceTypes.register(ID, MAP_CODEC, STREAM_CODEC, key -> key,
                 AmountUnit.MILLIBUCKETS);
-        KindTags.register(registered, tag -> {
+        ResourceTags.register(registered, tag -> {
             TagKey<Chemical> key = TagKey.create(MekanismAPI.CHEMICAL_REGISTRY_NAME, tag);
             return (Chemical chemical) -> MekanismAPI.CHEMICAL_REGISTRY.wrapAsHolder(chemical).is(key);
         });
-        KindBridges.register(registered, MekanismChemicalAccess.bridge());
+        ResourceBridges.register(registered, MekanismChemicalAccess.bridge());
         kind = registered;
     }
 
     /** The kind; throws {@link IllegalStateException} before {@link #register}. */
-    static ResourceKind<Chemical> kind() {
-        ResourceKind<Chemical> registered = kind;
+    static ResourceType<Chemical> kind() {
+        ResourceType<Chemical> registered = kind;
         if (registered == null) {
             throw new IllegalStateException("The Mekanism chemical kind is not registered");
         }

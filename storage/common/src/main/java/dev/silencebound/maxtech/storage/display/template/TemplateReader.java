@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.display.template;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.controller.alarm.AlarmCenter;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
@@ -39,14 +39,14 @@ public final class TemplateReader {
     /** How the screen hooks the slots up. */
     public interface Wiring {
         /** Wake the screen when {@code key}'s count changes. */
-        void listen(KindKey<?> key);
+        void listen(StoredKey<?> key);
 
         /** Sum {@code tag} over the network; returns its index into the tag totals {@link #read} gets. */
         int tag(TagKey<Item> tag);
     }
 
     private final DisplayTemplate.Slot[] slots;
-    private final @Nullable KindKey<?>[] keys;
+    private final @Nullable StoredKey<?>[] keys;
     private final int[] tags;
     private final @Nullable RateWindow[] windows;
     private final long[] values;
@@ -72,7 +72,7 @@ public final class TemplateReader {
     public TemplateReader(List<DisplayTemplate.Slot> list, Wiring wiring) {
         int size = list.size();
         slots = list.toArray(new DisplayTemplate.Slot[0]);
-        keys = new KindKey<?>[size];
+        keys = new StoredKey<?>[size];
         tags = new int[size];
         windows = new RateWindow[size];
         values = new long[size];
@@ -99,7 +99,7 @@ public final class TemplateReader {
                     tags[i] = wiring.tag(TagKey.create(Registries.ITEM, id));
                 }
             } else {
-                KindKey<?> key = Templates.key(slot.target());
+                StoredKey<?> key = Templates.key(slot.target());
                 if (key != null) {
                     keys[i] = key;
                     items[i] = key.key() instanceof ItemKey item ? item.item() : null;
@@ -228,7 +228,7 @@ public final class TemplateReader {
     }
 
     private long amount(NetworkState network, int slot, long[] tagTotals) {
-        KindKey<?> key = keys[slot];
+        StoredKey<?> key = keys[slot];
         if (key != null) {
             return network.amount(key);
         }
@@ -251,7 +251,7 @@ public final class TemplateReader {
      * another kind; {@link #NONE} without one.
      */
     private static long progress(NetworkState network, List<CraftingJob> jobs, @Nullable Item item,
-            @Nullable KindKey<?> other) {
+            @Nullable StoredKey<?> other) {
         CraftingJob newest = null;
         for (int i = 0; i < jobs.size(); i++) {
             CraftingJob job = jobs.get(i);

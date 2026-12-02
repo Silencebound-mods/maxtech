@@ -75,7 +75,7 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>
  * A shell conduit's {@link ConduitContents} are a part of their own ({@link ConduitContentsGeometry}), drawn with the
- * paint resolved from the resource kind's look ({@link ConduitLooks}: still and flowing sprites, tint, light), cached
+ * paint resolved from the resource type's look ({@link ConduitLooks}: still and flowing sprites, tint, light), cached
  * per {@link ConduitContentsGeometry#key}.
  *
  * <p>

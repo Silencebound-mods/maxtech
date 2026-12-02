@@ -5,13 +5,13 @@ import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.lib.api.recipe.ItemInput;
-import dev.silencebound.maxtech.lib.api.recipe.KindInput;
-import dev.silencebound.maxtech.lib.api.recipe.KindOutput;
+import dev.silencebound.maxtech.lib.api.recipe.ResourceInput;
+import dev.silencebound.maxtech.lib.api.recipe.ResourceOutput;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipe;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeShape;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeType;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeViews;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
@@ -71,7 +71,7 @@ public final class MixerRecipes {
     public static MachineRecipe adjust(MachineRecipe recipe, Function<MediumTier, MixerNumbers> numbersOf) {
         MediumTier tier = recipe.tankOutputs().isEmpty()
                 ? MediumTier.BASIC
-                : recipe.tankOutputs().getFirst().resource().as(ResourceKinds.FLUID)
+                : recipe.tankOutputs().getFirst().resource().as(ResourceTypes.FLUID)
                         .flatMap(key -> MediumTier.of(key.fluid())).orElse(MediumTier.BASIC);
         MixerNumbers numbers = numbersOf.apply(tier);
         List<ItemInput> inputs = new ArrayList<>(recipe.inputs());
@@ -79,17 +79,17 @@ public final class MixerRecipes {
             ItemInput first = inputs.getFirst();
             inputs.set(0, new ItemInput(first.ingredient(), numbers.items(), first.consumed()));
         }
-        List<KindInput> tankInputs = new ArrayList<>(recipe.tankInputs());
+        List<ResourceInput> tankInputs = new ArrayList<>(recipe.tankInputs());
         if (!tankInputs.isEmpty()) {
-            KindInput first = tankInputs.getFirst();
+            ResourceInput first = tankInputs.getFirst();
             tankInputs.set(0,
                     first.tag().isPresent()
-                            ? KindInput.tag(first.kind(), first.tag().get(), numbers.waterMb())
-                            : KindInput.of(first.resource().orElseThrow(), numbers.waterMb()));
+                            ? ResourceInput.tag(first.kind(), first.tag().get(), numbers.waterMb())
+                            : ResourceInput.of(first.resource().orElseThrow(), numbers.waterMb()));
         }
-        List<KindOutput> tankOutputs = new ArrayList<>(recipe.tankOutputs());
+        List<ResourceOutput> tankOutputs = new ArrayList<>(recipe.tankOutputs());
         if (!tankOutputs.isEmpty()) {
-            tankOutputs.set(0, new KindOutput(tankOutputs.getFirst().resource(), numbers.mediumMb()));
+            tankOutputs.set(0, new ResourceOutput(tankOutputs.getFirst().resource(), numbers.mediumMb()));
         }
         return new MachineRecipe(recipe.type(), recipe.mode(), inputs, tankInputs, recipe.outputs(), tankOutputs,
                 numbers.muPerTick(), numbers.durationTicks());

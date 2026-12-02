@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.terminal;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternCodecs;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
@@ -30,7 +30,7 @@ public record PatternTransfer(int containerId, Optional<ResourceLocation> recipe
     public static final Type<PatternTransfer> TYPE = new Type<>(MaxtechStorage.id("pattern_transfer"));
 
     /** One input or output: its key, amount (mB for fluids), the tag it came from if any, and its chance. */
-    public record Entry(KindKey<?> key, long amount, Optional<ResourceLocation> tag, float chance) {
+    public record Entry(StoredKey<?> key, long amount, Optional<ResourceLocation> tag, float chance) {
         public static final StreamCodec<RegistryFriendlyByteBuf, Entry> CODEC = StreamCodec.composite(
                 StorageKeys.STACK_STREAM_FORMAT, Entry::key, ByteBufCodecs.VAR_LONG, Entry::amount,
                 ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC), Entry::tag, ByteBufCodecs.FLOAT, Entry::chance,

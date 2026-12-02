@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.lib.api.menu;
 
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaces;
 import dev.silencebound.maxtech.lib.api.transfer.TransferPort;
@@ -34,13 +34,13 @@ public final class PortValue {
     private static final Set<PortFaceMode>[] ALLOWED = allowedSets();
 
     private final int index;
-    private final List<ResourceKind<?>> kinds;
+    private final List<ResourceType<?>> kinds;
     private final IntValue facing;
     private final IntValue block;
     private final IntValue[] faces;
     private final IntValue[] allowed;
 
-    PortValue(int index, List<ResourceKind<?>> kinds, IntValue facing, IntValue block, IntValue[] faces,
+    PortValue(int index, List<ResourceType<?>> kinds, IntValue facing, IntValue block, IntValue[] faces,
             IntValue[] allowed) {
         this.index = index;
         this.kinds = List.copyOf(kinds);
@@ -51,12 +51,12 @@ public final class PortValue {
     }
 
     /** The kinds the value shows, in declaration order. */
-    public List<ResourceKind<?>> kinds() {
+    public List<ResourceType<?>> kinds() {
         return kinds;
     }
 
     /** The position of {@code kind} in {@link #kinds()}, or -1 for a kind the value does not show. */
-    public int kindIndex(ResourceKind<?> kind) {
+    public int kindIndex(ResourceType<?> kind) {
         return kinds.indexOf(kind);
     }
 
@@ -73,13 +73,13 @@ public final class PortValue {
     }
 
     /** The packed face modes of {@code kind} ({@link PortFaces}); {@link PortFaces#NONE} for a kind not shown. */
-    public int faces(MenuValueView values, ResourceKind<?> kind) {
+    public int faces(MenuValueView values, ResourceType<?> kind) {
         int at = kindIndex(kind);
         return at < 0 ? PortFaces.NONE : values.get(faces[at]);
     }
 
     /** The mode of {@code face} for {@code kind}. */
-    public PortFaceMode mode(MenuValueView values, ResourceKind<?> kind, Direction face) {
+    public PortFaceMode mode(MenuValueView values, ResourceType<?> kind, Direction face) {
         return PortFaces.get(faces(values, kind), face);
     }
 
@@ -87,7 +87,7 @@ public final class PortValue {
      * The modes faces of {@code kind} may take ({@link TransferPort#allowed}); empty for a kind not shown or one the
      * host's port does not move.
      */
-    public Set<PortFaceMode> allowed(MenuValueView values, ResourceKind<?> kind) {
+    public Set<PortFaceMode> allowed(MenuValueView values, ResourceType<?> kind) {
         int at = kindIndex(kind);
         return at < 0 ? Set.of() : ALLOWED[values.get(allowed[at]) & 7];
     }

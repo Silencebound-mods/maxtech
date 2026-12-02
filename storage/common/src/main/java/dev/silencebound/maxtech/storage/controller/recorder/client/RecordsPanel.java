@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.controller.recorder.client;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.analyzer.AnalyzerTexts;
@@ -183,7 +183,7 @@ public final class RecordsPanel {
         RecordsView.LedgerView shown = views.get(ledgerView);
         AccentFrame.button(graphics, font, x, top, width, PAGE_HEIGHT, viewName(shown),
                 over(mouseX, mouseY, x, top, width, PAGE_HEIGHT), mouseX, mouseY);
-        List<LedgerBook.Row<KindKey<?>>> rows = shown.rows();
+        List<LedgerBook.Row<StoredKey<?>>> rows = shown.rows();
         AccentFrame.text(graphics, font,
                 Component.translatable(RecordTexts.LEDGER_HEADER, Integer.toString(ledger.days()),
                         Integer.toString(rows.size())),
@@ -197,7 +197,7 @@ public final class RecordsPanel {
         ledgerScroll = Math.clamp(ledgerScroll, 0, Math.max(0, rows.size() - LEDGER_ROWS));
         int right = x + width;
         for (int i = 0; i < LEDGER_ROWS && ledgerScroll + i < rows.size(); i++) {
-            LedgerBook.Row<KindKey<?>> row = rows.get(ledgerScroll + i);
+            LedgerBook.Row<StoredKey<?>> row = rows.get(ledgerScroll + i);
             int rowTop = listTop + i * LEDGER_ROW;
             if (row.key().key() instanceof ItemKey item) {
                 graphics.item(item.toStack(1), x, rowTop);

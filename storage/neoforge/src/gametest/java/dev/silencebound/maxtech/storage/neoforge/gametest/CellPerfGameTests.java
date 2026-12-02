@@ -4,7 +4,7 @@ import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
@@ -79,7 +79,7 @@ public final class CellPerfGameTests {
     }
 
     private static void saveChanged(GameTestHelper helper) {
-        List<KindKey<?>> keys = new ArrayList<>(KINDS);
+        List<StoredKey<?>> keys = new ArrayList<>(KINDS);
         for (Item item : BuiltInRegistries.ITEM) {
             if (keys.size() == KINDS) {
                 break;
@@ -102,7 +102,7 @@ public final class CellPerfGameTests {
                 throw new GameTestAssertException(("cell " + i + " not mounted"));
             }
             try (Transaction transaction = Transaction.openRoot()) {
-                for (KindKey<?> key : keys) {
+                for (StoredKey<?> key : keys) {
                     cell.insert(key, 1 + i % 8, transaction);
                 }
                 transaction.commit();
@@ -135,7 +135,7 @@ public final class CellPerfGameTests {
      * save time.
      */
     private static long changedSaves(GameTestHelper helper, CellStorage storage, List<CellInventory> cells,
-            List<KindKey<?>> keys, RegistryOps<Tag> ops, boolean singleFile) {
+            List<StoredKey<?>> keys, RegistryOps<Tag> ops, boolean singleFile) {
         long[] times = new long[ROUNDS];
         for (int round = 0; round < ROUNDS; round++) {
             for (int i = 0; i < CHANGED; i++) {

@@ -8,7 +8,7 @@ import static dev.silencebound.maxtech.lib.api.transfer.PortFaceMode.PUSH;
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import dev.silencebound.maxtech.lib.api.transfer.PortFilter;
@@ -124,7 +124,7 @@ public final class TransferPortTankGameTests {
     }
 
     private static PortSettings faces(Direction face, PortFaceMode mode) {
-        return PortSettings.EMPTY.withMode(ResourceKinds.FLUID, face, mode);
+        return PortSettings.EMPTY.withMode(ResourceTypes.FLUID, face, mode);
     }
 
     private static PortEntity port(GameTestHelper helper, BlockPos pos) {
@@ -150,12 +150,12 @@ public final class TransferPortTankGameTests {
         TankEntity sink = tank(helper, PORT.east(), 16000);
         port.output.set(WATER, 3500);
         port.port.setSettings(faces(Direction.EAST, PUSH));
-        helper.assertValueEqual(port.port.kinds(), List.of(ResourceKinds.FLUID, ConduitApiGameTests.TEST_KIND),
+        helper.assertValueEqual(port.port.kinds(), List.of(ResourceTypes.FLUID, ConduitApiGameTests.TEST_KIND),
                 "kinds in the order added");
         helper.succeedWhen(() -> {
             helper.assertValueEqual(amount(sink.handler, Fluids.WATER), 3500L, "water in the tank");
             helper.assertValueEqual(port.output.amount(), 0L, "water left");
-            helper.assertValueEqual(port.port.status(ResourceKinds.FLUID), PortStatus.IDLE, "status once empty");
+            helper.assertValueEqual(port.port.status(ResourceTypes.FLUID), PortStatus.IDLE, "status once empty");
         });
     }
 
@@ -184,7 +184,7 @@ public final class TransferPortTankGameTests {
         port.output.set(WATER, 2000);
         port.inputB.set(WATER, 500);
         source.handler.set(0, FluidResource.of(Fluids.WATER), 6000);
-        port.port.setSettings(faces(Direction.EAST, PUSH).withMode(ResourceKinds.FLUID, Direction.WEST, PULL));
+        port.port.setSettings(faces(Direction.EAST, PUSH).withMode(ResourceTypes.FLUID, Direction.WEST, PULL));
         helper.startSequence().thenExecuteAfter(80, () -> {
             helper.assertValueEqual(amount(sink.handler, Fluids.WATER), 2000L, "water pushed");
             helper.assertValueEqual(amount(sink.handler, Fluids.LAVA), 0L, "lava pushed from a pulling tank");
@@ -201,13 +201,13 @@ public final class TransferPortTankGameTests {
         TankEntity sink = tank(helper, PORT.east(), 16000);
         port.output.set(WATER, 1000);
         PortSettings push = faces(Direction.EAST, PUSH);
-        port.port.setSettings(push.withFilter(ResourceKinds.FLUID, Optional.of(PortFilter.of(ResourceKinds.FLUID,
+        port.port.setSettings(push.withFilter(ResourceTypes.FLUID, Optional.of(PortFilter.of(ResourceTypes.FLUID,
                 PortFilter.Mode.DENY, List.of(), List.of(ResourceLocation.withDefaultNamespace("water"))))));
         helper.startSequence().thenExecuteAfter(40, () -> {
             helper.assertValueEqual(amount(sink.handler, Fluids.WATER), 0L, "denied water pushed");
             helper.assertValueEqual(port.output.amount(), 1000L, "water left");
-            port.port.setSettings(push.withFilter(ResourceKinds.FLUID,
-                    Optional.of(PortFilter.of(ResourceKinds.FLUID, PortFilter.Mode.DENY, List.of(LAVA), List.of()))));
+            port.port.setSettings(push.withFilter(ResourceTypes.FLUID,
+                    Optional.of(PortFilter.of(ResourceTypes.FLUID, PortFilter.Mode.DENY, List.of(LAVA), List.of()))));
         }).thenWaitUntil(() -> helper.assertValueEqual(amount(sink.handler, Fluids.WATER), 1000L, "water pushed"))
                 .thenSucceed();
     }
@@ -271,7 +271,7 @@ public final class TransferPortTankGameTests {
         helper.startSequence().thenExecuteAfter(30, () -> {
             helper.assertValueEqual(full.output.amount(), 2000L, "water left beside a full tank");
             helper.assertValueEqual(amount(fullSink.handler, Fluids.WATER), 1000L, "full tank");
-            helper.assertValueEqual(full.port.status(ResourceKinds.FLUID), PortStatus.BLOCKED, "blocked status");
+            helper.assertValueEqual(full.port.status(ResourceTypes.FLUID), PortStatus.BLOCKED, "blocked status");
             helper.assertValueEqual(partial.output.amount(), 1500L, "water left beside a partly full tank");
             helper.assertValueEqual(amount(partialSink.handler, Fluids.WATER), 1500L, "partly full tank filled");
         }).thenSucceed();
@@ -388,13 +388,13 @@ public final class TransferPortTankGameTests {
         TankEntity source = tank(helper, PORT.west(), 16000);
         source.handler.set(0, FluidResource.of(Fluids.WATER), 1000);
         PortSettings pull = faces(Direction.WEST, PULL);
-        port.port.setSettings(pull.withFilter(ResourceKinds.FLUID, Optional.of(PortFilter.of(ResourceKinds.FLUID,
+        port.port.setSettings(pull.withFilter(ResourceTypes.FLUID, Optional.of(PortFilter.of(ResourceTypes.FLUID,
                 PortFilter.Mode.DENY, List.of(), List.of(ResourceLocation.withDefaultNamespace("water"))))));
         helper.startSequence().thenExecuteAfter(40, () -> {
             helper.assertValueEqual(amount(source.handler, Fluids.WATER), 1000L, "denied water pulled");
             helper.assertValueEqual(amount(port.inputA, WATER), 0L, "water in the port");
-            port.port.setSettings(pull.withFilter(ResourceKinds.FLUID,
-                    Optional.of(PortFilter.of(ResourceKinds.FLUID, PortFilter.Mode.DENY, List.of(LAVA), List.of()))));
+            port.port.setSettings(pull.withFilter(ResourceTypes.FLUID,
+                    Optional.of(PortFilter.of(ResourceTypes.FLUID, PortFilter.Mode.DENY, List.of(LAVA), List.of()))));
         }).thenWaitUntil(() -> helper.assertValueEqual(amount(port.inputA, WATER), 1000L, "water pulled"))
                 .thenSucceed();
     }
@@ -405,7 +405,7 @@ public final class TransferPortTankGameTests {
      */
     private static void neighbourFilters(GameTestHelper helper) {
         Optional<PortFilter<FluidKey>> denyWater = Optional
-                .of(PortFilter.of(ResourceKinds.FLUID, PortFilter.Mode.DENY, List.of(WATER), List.of()));
+                .of(PortFilter.of(ResourceTypes.FLUID, PortFilter.Mode.DENY, List.of(WATER), List.of()));
         PortEntity[] as = new PortEntity[3];
         PortEntity[] bs = new PortEntity[3];
         for (int k = 0; k < 3; k++) {
@@ -415,8 +415,8 @@ public final class TransferPortTankGameTests {
             as[k].output.set(WATER, 1000);
             PortSettings push = faces(Direction.EAST, PUSH);
             PortSettings pull = faces(Direction.WEST, PULL);
-            as[k].port.setSettings(k == 0 ? push.withFilter(ResourceKinds.FLUID, denyWater) : push);
-            bs[k].port.setSettings(k == 1 ? pull.withFilter(ResourceKinds.FLUID, denyWater) : pull);
+            as[k].port.setSettings(k == 0 ? push.withFilter(ResourceTypes.FLUID, denyWater) : push);
+            bs[k].port.setSettings(k == 1 ? pull.withFilter(ResourceTypes.FLUID, denyWater) : pull);
         }
         helper.startSequence().thenExecuteAfter(40, () -> {
             String[] pairs = {"the pusher denies: ", "the puller denies: ", "neither denies: "};
@@ -461,7 +461,7 @@ public final class TransferPortTankGameTests {
         helper.startSequence().thenExecuteAfter(2 * maxBackoff + 100, () -> {
             runs[0] = blockedGroup.runs();
             runs[1] = emptyGroup.runs();
-            helper.assertValueEqual(blocked.port.status(ResourceKinds.FLUID), PortStatus.BLOCKED, "blocked status");
+            helper.assertValueEqual(blocked.port.status(ResourceTypes.FLUID), PortStatus.BLOCKED, "blocked status");
         }).thenExecuteAfter(window, () -> {
             long blockedRuns = blockedGroup.runs() - runs[0];
             long allowed = window / (maxBackoff - maxBackoff / 8) + 1L;
@@ -568,7 +568,7 @@ public final class TransferPortTankGameTests {
             port[0] = TestTanks.place(level, portPos, LevelTasks.newGroup(level), QUIET);
             port[0].output.set(WATER, 1000);
             port[0].port.setSettings(faces(Direction.EAST, PUSH));
-        }).thenWaitUntil(() -> helper.assertValueEqual(port[0].port.status(ResourceKinds.FLUID), PortStatus.BLOCKED,
+        }).thenWaitUntil(() -> helper.assertValueEqual(port[0].port.status(ResourceTypes.FLUID), PortStatus.BLOCKED,
                 "status beside the lava")).thenExecute(() -> level.setChunkForced(tankChunkX, chunkZ, false))
                 .thenWaitUntil(() -> helper.assertTrue(level.getChunkSource().getChunkNow(tankChunkX, chunkZ) == null,
                         "the tank's chunk is still at full status"))

@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.storagechest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.resource.KeyRegistry;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
@@ -68,8 +68,8 @@ public final class StorageChestBlockEntity extends VersionedBlockEntity implemen
     /** The view filter strip (#322), saved with the chest and kept in its item when it is broken. */
     private final ViewFilterSlots viewFilters = new ViewFilterSlots(this::setChanged);
     private KeyRegistry<ItemKey> keys = new KeyRegistry<>(ItemKey::item);
-    /** The kind key {@link #key} hands out for each id, kept while the id names the same item key. */
-    private @Nullable KindKey<?>[] kindKeys = new KindKey<?>[0];
+    /** The stored key {@link #key} hands out for each id, kept while the id names the same item key. */
+    private @Nullable StoredKey<?>[] storedKeys = new StoredKey<?>[0];
     private final ObjectArrayList<TerminalMenu> menus = new ObjectArrayList<>(1);
     private static final Direction[] SIDES = Direction.values();
     /** Slots holding something, kept with every committed slot change. */
@@ -181,21 +181,21 @@ public final class StorageChestBlockEntity extends VersionedBlockEntity implemen
 
     @Override
     @SuppressWarnings("ReferenceEquality") // the registry interns one item key per id
-    public @Nullable KindKey<?> key(int id) {
+    public @Nullable StoredKey<?> key(int id) {
         ItemKey item = keys.key(id);
         if (item == null) {
             return null;
         }
-        if (id >= kindKeys.length) {
+        if (id >= storedKeys.length) {
             // Never past the registry's ids: they are bounded by the chest's slots and reused once released.
-            kindKeys = Arrays.copyOf(kindKeys, Math.min(keys.idLimit(), Math.max(id + 1, kindKeys.length * 2)));
+            storedKeys = Arrays.copyOf(storedKeys, Math.min(keys.idLimit(), Math.max(id + 1, storedKeys.length * 2)));
         }
-        KindKey<?> kindKey = kindKeys[id];
-        if (kindKey == null || kindKey.key() != item) {
-            kindKey = new KindKey<>(ResourceKinds.ITEM, item);
-            kindKeys[id] = kindKey;
+        StoredKey<?> storedKey = storedKeys[id];
+        if (storedKey == null || storedKey.key() != item) {
+            storedKey = new StoredKey<>(ResourceTypes.ITEM, item);
+            storedKeys[id] = storedKey;
         }
-        return kindKey;
+        return storedKey;
     }
 
     @Override
@@ -204,7 +204,7 @@ public final class StorageChestBlockEntity extends VersionedBlockEntity implemen
     }
 
     @Override
-    public long insert(KindKey<?> key, long amount, TransactionContext transaction) {
+    public long insert(StoredKey<?> key, long amount, TransactionContext transaction) {
         if (!(key.key() instanceof ItemKey item) || amount <= 0) {
             return 0;
         }
@@ -213,7 +213,7 @@ public final class StorageChestBlockEntity extends VersionedBlockEntity implemen
     }
 
     @Override
-    public long extract(KindKey<?> key, long amount, TransactionContext transaction) {
+    public long extract(StoredKey<?> key, long amount, TransactionContext transaction) {
         if (!(key.key() instanceof ItemKey item) || amount <= 0) {
             return 0;
         }
@@ -284,7 +284,7 @@ public final class StorageChestBlockEntity extends VersionedBlockEntity implemen
     /** Rebuilds the totals from the slots, after loading; open menus get a fresh dump. */
     private void recount() {
         keys = new KeyRegistry<>(ItemKey::item);
-        kindKeys = new KindKey<?>[0];
+        storedKeys = new StoredKey<?>[0];
         boolean wasFull = isFull();
         used = 0;
         for (int i = 0; i < items.size(); i++) {

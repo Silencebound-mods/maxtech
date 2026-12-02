@@ -8,11 +8,11 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 /**
- * FE moves between a 1.21.1 storage and a transactional handler, foreign side last, as main's {@code KindMoves} does
- * for other kinds: simulate the 1.21.1 side, move the transactional side in a nested transaction, carry out the 1.21.1
- * side at once ({@link LegacyDirectEnergy}) and keep on the transactional side exactly what it really moved. Used by
- * {@code EnergyHandlerUtil.move} for a root transaction (or none); the caller must commit that root right after, with
- * nothing in between that can fail or abort. Server thread only.
+ * FE moves between a 1.21.1 storage and a transactional handler, foreign side last, as main's {@code ResourceMoves}
+ * does for other kinds: simulate the 1.21.1 side, move the transactional side in a nested transaction, carry out the
+ * 1.21.1 side at once ({@link LegacyDirectEnergy}) and keep on the transactional side exactly what it really moved.
+ * Used by {@code EnergyHandlerUtil.move} for a root transaction (or none); the caller must commit that root right
+ * after, with nothing in between that can fail or abort. Server thread only.
  *
  * <p>
  * The 1.21.1 side cannot roll back. {@code EnergyHandlerUtil.move} is public api, so a caller that aborts its root

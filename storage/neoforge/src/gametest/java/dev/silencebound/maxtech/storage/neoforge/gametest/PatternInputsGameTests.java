@@ -5,7 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
@@ -72,7 +72,7 @@ public final class PatternInputsGameTests {
     private static final int LOWERED_CAP = 20;
     /** The default cap in both presets. */
     static final int DEFAULT_CAP = 81;
-    private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
+    private static final StoredKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
 
     static {
         CraftingTestContent.init();
@@ -115,7 +115,7 @@ public final class PatternInputsGameTests {
         return items;
     }
 
-    static KindKey<ItemKey> key(Item item) {
+    static StoredKey<ItemKey> key(Item item) {
         return StorageKeys.of(ItemKey.of(item));
     }
 
@@ -132,8 +132,8 @@ public final class PatternInputsGameTests {
     }
 
     /** What {@code crafts} crafts of {@code pattern} take: every exact input's key and amount. */
-    static Object2LongOpenHashMap<KindKey<?>> needs(CraftingPattern pattern, int crafts) {
-        Object2LongOpenHashMap<KindKey<?>> needs = new Object2LongOpenHashMap<>();
+    static Object2LongOpenHashMap<StoredKey<?>> needs(CraftingPattern pattern, int crafts) {
+        Object2LongOpenHashMap<StoredKey<?>> needs = new Object2LongOpenHashMap<>();
         for (PatternInput input : pattern.inputs()) {
             needs.addTo(((PatternIngredient.Exact) input.ingredient()).key(), input.amount() * crafts);
         }
@@ -179,7 +179,7 @@ public final class PatternInputsGameTests {
 
         String keyJson = PatternCodecs.PATTERN.encodeStart(ops, wide(1, 1)).getOrThrow().getAsJsonObject()
                 .getAsJsonArray("inputs").get(0).getAsJsonObject().getAsJsonObject("ingredient").get("key").toString();
-        KindKey<ItemKey> first = key(items(1).getFirst());
+        StoredKey<ItemKey> first = key(items(1).getFirst());
         for (int count : new int[]{9, 16}) {
             String old = oldJson(keyJson, count);
             List<PatternInput> inputs = new ArrayList<>();

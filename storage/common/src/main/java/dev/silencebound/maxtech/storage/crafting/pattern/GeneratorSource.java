@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.pattern;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import java.util.Optional;
 import java.util.UUID;
@@ -13,7 +13,7 @@ import java.util.UUID;
  */
 public interface GeneratorSource {
     /** What it makes, an item or a fluid, or empty while it is not set up. */
-    Optional<KindKey<?>> output();
+    Optional<StoredKey<?>> output();
 
     /**
      * Its priority among the patterns making the same output (owner decision 2026-10-10): the planner tries higher ones

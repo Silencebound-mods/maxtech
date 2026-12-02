@@ -5,7 +5,7 @@ import dev.silencebound.maxtech.lib.api.energy.EnergyPriority;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.energy.EndpointBuffer;
 import dev.silencebound.maxtech.lib.energy.FeBuffer;
@@ -465,11 +465,11 @@ public final class SubnetBlockEntity extends StorageDeviceBlockEntity implements
         }
 
         /** Whether the filter lets {@code key} through; only items and fluids pass (the filter knows those). */
-        private boolean allows(KindKey<?> key) {
+        private boolean allows(StoredKey<?> key) {
             return filter.allows(key);
         }
 
-        private void forward(KindKey<?> key, long delta) {
+        private void forward(StoredKey<?> key, long delta) {
             StorageProvider.Listener current = listener;
             if (current != null && allows(key)) {
                 current.changed(key, delta);
@@ -477,7 +477,7 @@ public final class SubnetBlockEntity extends StorageDeviceBlockEntity implements
         }
 
         @Override
-        public long insert(KindKey<?> key, long amount, TransactionContext transaction) {
+        public long insert(StoredKey<?> key, long amount, TransactionContext transaction) {
             NetworkState target = target();
             if (target == null || !mode.stores() || !allows(key)) {
                 return 0;
@@ -486,7 +486,7 @@ public final class SubnetBlockEntity extends StorageDeviceBlockEntity implements
         }
 
         @Override
-        public long extract(KindKey<?> key, long amount, TransactionContext transaction) {
+        public long extract(StoredKey<?> key, long amount, TransactionContext transaction) {
             NetworkState target = target();
             if (target == null || !allows(key)) {
                 return 0;
@@ -495,7 +495,7 @@ public final class SubnetBlockEntity extends StorageDeviceBlockEntity implements
         }
 
         @Override
-        public long amount(KindKey<?> key) {
+        public long amount(StoredKey<?> key) {
             NetworkState target = target();
             return target == null || !allows(key) ? 0 : target.nativeAmount(key);
         }

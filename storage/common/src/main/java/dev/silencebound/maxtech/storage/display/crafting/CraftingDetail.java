@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.display.crafting;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.JobRun;
@@ -40,7 +40,7 @@ public final class CraftingDetail {
      * The job to show: the newest of {@code jobs} making {@code wanted}, else the newest running one, else the newest;
      * null for no jobs. A tie in creation time goes to the later in the list.
      */
-    public static @Nullable CraftingJob pick(List<CraftingJob> jobs, @Nullable KindKey<?> wanted) {
+    public static @Nullable CraftingJob pick(List<CraftingJob> jobs, @Nullable StoredKey<?> wanted) {
         CraftingJob picked = null;
         CraftingJob running = null;
         CraftingJob any = null;
@@ -60,7 +60,7 @@ public final class CraftingDetail {
     }
 
     /** The rows of {@code view} for the job {@link #pick} chooses on {@code network}. */
-    public static ScreenRows rows(NetworkState network, View view, @Nullable KindKey<?> wanted) {
+    public static ScreenRows rows(NetworkState network, View view, @Nullable StoredKey<?> wanted) {
         Component title = Component
                 .translatable(view == View.BLOCKERS ? CraftingTexts.BLOCKERS_TITLE : CraftingTexts.STEPS_TITLE);
         CraftingJob job = pick(JobQueue.jobsOn(network), wanted);
@@ -88,7 +88,7 @@ public final class CraftingDetail {
         }
         for (int i = 0; i < stuck.size(); i++) {
             RequestPayloads.Stuck one = stuck.get(i);
-            KindKey<?> key = one.key();
+            StoredKey<?> key = one.key();
             rows.add(row(key, remaining(job, run, key), one.reason().lock() ? ScreenRows.WARN : ScreenRows.BAD,
                     Component.translatable(one.reason().translationKey())));
         }
@@ -96,11 +96,11 @@ public final class CraftingDetail {
             rows.add(row(job.key(), job.amount(), ScreenRows.BAD,
                     Component.translatable(StuckReason.NO_POWER.translationKey())));
         }
-        for (Object2LongMap.Entry<KindKey<?>> entry : run.missing().object2LongEntrySet()) {
+        for (Object2LongMap.Entry<StoredKey<?>> entry : run.missing().object2LongEntrySet()) {
             rows.add(row(consumer(job, entry.getKey()), -1, ScreenRows.WARN,
                     waitingFor(entry.getKey(), entry.getLongValue())));
         }
-        for (Object2LongMap.Entry<KindKey<?>> entry : run.need().object2LongEntrySet()) {
+        for (Object2LongMap.Entry<StoredKey<?>> entry : run.need().object2LongEntrySet()) {
             if (!run.missing().containsKey(entry.getKey())) {
                 rows.add(row(consumer(job, entry.getKey()), -1, ScreenRows.WARN,
                         waitingFor(entry.getKey(), entry.getLongValue())));
@@ -193,13 +193,13 @@ public final class CraftingDetail {
                 Component.translatable(CraftingTexts.STEP_WAITING_FOR, done, crafts, reason));
     }
 
-    private static Component waitingFor(KindKey<?> key, long amount) {
+    private static Component waitingFor(StoredKey<?> key, long amount) {
         return Component.translatable(CraftingTexts.WAITING_FOR, AmountFormat.compact(amount),
                 JobToastPayload.name(key));
     }
 
     /** What {@code key}'s step is still owed: its crafts' output less what came back; -1 for no unfinished step. */
-    private static long remaining(CraftingJob job, JobRun run, KindKey<?> key) {
+    private static long remaining(CraftingJob job, JobRun run, StoredKey<?> key) {
         for (int i = 0; i < job.steps().size(); i++) {
             CraftingJob.Step step = job.steps().get(i);
             if (step.key().equals(key) && step.toCraft() > run.received(i)) {
@@ -210,7 +210,7 @@ public final class CraftingDetail {
     }
 
     /** What needs {@code key}: the product of the first step that takes it as an ingredient, else the job's item. */
-    private static KindKey<?> consumer(CraftingJob job, KindKey<?> key) {
+    private static StoredKey<?> consumer(CraftingJob job, StoredKey<?> key) {
         List<CraftingJob.Step> steps = job.steps();
         for (int i = 0; i < steps.size(); i++) {
             CraftingJob.Step step = steps.get(i);
@@ -222,7 +222,7 @@ public final class CraftingDetail {
     }
 
     /** A row about {@code key}, with {@code amount} behind its name when it is not negative. */
-    private static ScreenRows.Row row(KindKey<?> key, long amount, int tone, Component note) {
+    private static ScreenRows.Row row(StoredKey<?> key, long amount, int tone, Component note) {
         Component name = JobToastPayload.name(key);
         ScreenRows.Row row = ScreenRows.Row.of(tone,
                 amount < 0 ? name : Component.translatable(CraftingTexts.ROW, name, AmountFormat.compact(amount)),

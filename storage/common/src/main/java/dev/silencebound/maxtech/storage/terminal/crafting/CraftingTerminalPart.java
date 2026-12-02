@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterSlots;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.part.CableParts;
@@ -113,7 +113,7 @@ public final class CraftingTerminalPart extends CablePart implements CraftingTer
     }
 
     @Override
-    public @Nullable KindKey<?> key(int id) {
+    public @Nullable StoredKey<?> key(int id) {
         return terminal.key(id);
     }
 
@@ -123,12 +123,12 @@ public final class CraftingTerminalPart extends CablePart implements CraftingTer
     }
 
     @Override
-    public long insert(KindKey<?> key, long amount, TransactionContext transaction) {
+    public long insert(StoredKey<?> key, long amount, TransactionContext transaction) {
         return terminal.insert(key, amount, transaction);
     }
 
     @Override
-    public long extract(KindKey<?> key, long amount, TransactionContext transaction) {
+    public long extract(StoredKey<?> key, long amount, TransactionContext transaction) {
         return terminal.extract(key, amount, transaction);
     }
 

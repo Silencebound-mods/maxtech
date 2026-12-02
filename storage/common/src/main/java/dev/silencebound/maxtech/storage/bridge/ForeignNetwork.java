@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.bridge;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
@@ -45,10 +45,10 @@ public interface ForeignNetwork {
      * Inserts up to {@code amount} of {@code key} (above 0) and returns how much went in, 0 to {@code amount}. With
      * {@code simulate} true nothing changes and the answer is a forecast, which the real insert may fall short of.
      */
-    long insert(KindKey<?> key, long amount, boolean simulate);
+    long insert(StoredKey<?> key, long amount, boolean simulate);
 
     /** Extracts up to {@code amount} of {@code key} (above 0) and returns how much came out; see {@link #insert}. */
-    long extract(KindKey<?> key, long amount, boolean simulate);
+    long extract(StoredKey<?> key, long amount, boolean simulate);
 
     /**
      * Installs the bridge's change signal, or removes it with {@code null}. Call it on the server thread whenever what

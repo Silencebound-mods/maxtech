@@ -125,12 +125,12 @@ public final class StorageSaveFormats {
     /** The cell storage's single saved data file before the split ({@code data/maxtech_storage_cells.dat}). */
     static final ResourceLocation CELLS = ResourceLocation.fromNamespaceAndPath("maxtech_storage", "cells");
     /**
-     * Saved data version 1 to 2 (ADR-0017): the cell storage saves its keys as Lib's kind keys. A key's {@code kind}
-     * names the resource kind's id ({@code maxtech_lib:item}, {@code maxtech_lib:fluid}) instead of {@code item} or
+     * Saved data version 1 to 2 (ADR-0017): the cell storage saves its keys as Lib's stored keys. A key's {@code kind}
+     * names the resource type's id ({@code maxtech_lib:item}, {@code maxtech_lib:fluid}) instead of {@code item} or
      * {@code fluid}; its other fields stay. Keys of a removed mod's item change the same way and stay kept. Other saved
      * data passes through.
      */
-    public static final MigrationStep CELL_KEYS_TO_KIND_KEYS = StorageSaveFormats::cellKeysToKindKeys;
+    public static final MigrationStep CELL_KEYS_TO_KIND_KEYS = StorageSaveFormats::cellKeysToStoredKeys;
     /** Every Storage block entity: devices, machines, chests and workbenches. Kind: the block entity type id. */
     public static final SaveFormat BLOCK_ENTITIES = SaveFormat.builder("maxtech_storage:block_entities")
             .step(CONTROLLER_CLUSTER_TO_MULTIBLOCK).step(CONTROLLER_MODULES_TO_CARDS)
@@ -148,11 +148,11 @@ public final class StorageSaveFormats {
     }
 
     /**
-     * A saved key in the kind key format: for a {@code StackKey.CODEC} tag (its {@code kind} is {@code item} or
+     * A saved key in the stored key format: for a {@code StackKey.CODEC} tag (its {@code kind} is {@code item} or
      * {@code fluid}) a copy naming the kind's id, for any other tag the tag itself. Pure; shared by
      * {@link #CELL_KEYS_TO_KIND_KEYS} and the cells' key decoder, which also gets keys without a version (test hooks).
      */
-    public static CompoundTag stackKeyToKindKey(CompoundTag key) {
+    public static CompoundTag stackKeyToStoredKey(CompoundTag key) {
         String id = switch (Nbt.getStringOr(key, KIND, "")) {
             case "item" -> "maxtech_lib:item";
             case "fluid" -> "maxtech_lib:fluid";
@@ -166,7 +166,7 @@ public final class StorageSaveFormats {
         return copy;
     }
 
-    private static CompoundTag cellKeysToKindKeys(ResourceLocation kind, CompoundTag tag) {
+    private static CompoundTag cellKeysToStoredKeys(ResourceLocation kind, CompoundTag tag) {
         if (!kind.equals(CELLS)) {
             return tag;
         }
@@ -175,7 +175,7 @@ public final class StorageSaveFormats {
                     && contents.get("keys") instanceof ListTag keys) {
                 for (int i = 0; i < keys.size(); i++) {
                     if (keys.get(i) instanceof CompoundTag key) {
-                        keys.set(i, stackKeyToKindKey(key));
+                        keys.set(i, stackKeyToStoredKey(key));
                     }
                 }
             }

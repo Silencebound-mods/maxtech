@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.api.StorageContents;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import it.unimi.dsi.fastutil.ints.Int2LongMap;
@@ -74,11 +74,11 @@ final class BridgeStacks {
      */
     static void assertHolds(GameTestHelper helper, StorageContents contents, ItemStack expected, long amount,
             String what) {
-        KindKey<?> found = null;
+        StoredKey<?> found = null;
         long total = 0;
         for (Int2LongMap.Entry entry : contents.snapshot().totals().int2LongEntrySet()) {
             if (entry.getLongValue() > 0
-                    && contents.kindKey(entry.getIntKey()).map(KindKey::key).orElse(null) instanceof ItemKey item
+                    && contents.storedKey(entry.getIntKey()).map(StoredKey::key).orElse(null) instanceof ItemKey item
                     && item.item().equals(expected.getItem())) {
                 helper.assertTrue(found == null, what + ": more than one key for " + expected.getItem());
                 found = StorageKeys.of(item);
@@ -95,11 +95,11 @@ final class BridgeStacks {
     /** As {@link #assertHolds} for a fluid key. */
     static void assertHolds(GameTestHelper helper, StorageContents contents, FluidKey expected, long amount,
             String what) {
-        KindKey<?> found = null;
+        StoredKey<?> found = null;
         long total = 0;
         for (Int2LongMap.Entry entry : contents.snapshot().totals().int2LongEntrySet()) {
             if (entry.getLongValue() > 0
-                    && contents.kindKey(entry.getIntKey()).map(KindKey::key).orElse(null) instanceof FluidKey fluid
+                    && contents.storedKey(entry.getIntKey()).map(StoredKey::key).orElse(null) instanceof FluidKey fluid
                     && fluid.fluid().equals(expected.fluid())) {
                 helper.assertTrue(found == null, what + ": more than one key for " + expected.fluid());
                 found = StorageKeys.of(fluid);

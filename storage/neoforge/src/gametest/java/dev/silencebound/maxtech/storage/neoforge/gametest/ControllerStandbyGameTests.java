@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -59,7 +59,7 @@ public final class ControllerStandbyGameTests {
     private static final String CORE_OVER_SUBNET = "controller_standby_core_over_older_subnet";
     private static final String LEGACY = "controller_standby_loaded_without_placed_at";
     private static final List<String> PLAIN = List.of(JOIN, HANDOVER, RELOAD, SUBNET, CORE_OVER_SUBNET, LEGACY);
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     private static final BlockPos A = new BlockPos(1, 1, 1);
     private static final BlockPos B = new BlockPos(7, 1, 1);
     private static final BlockPos TERMINAL = new BlockPos(8, 1, 1);

@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.cpu.client;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.sync.ClientSyncedList;
 import dev.silencebound.maxtech.storage.crafting.client.KeyDisplay;
 import dev.silencebound.maxtech.storage.crafting.client.PlanTreeWidget;
@@ -52,7 +52,7 @@ final class CpuNodes {
         if (shown == null) {
             return;
         }
-        ObjectOpenHashSet<KindKey<?>> missing = new ObjectOpenHashSet<>();
+        ObjectOpenHashSet<StoredKey<?>> missing = new ObjectOpenHashSet<>();
         for (PlanView.Missing line : data.jobMissing()) {
             missing.add(line.key());
         }
@@ -98,7 +98,7 @@ final class CpuNodes {
 
     /** Crafts node {@code node} still has to run: 0 once done, -1 before progress arrived. */
     long remaining(int node) {
-        ClientSyncedList<KindKey<?>> progress = data.progress();
+        ClientSyncedList<StoredKey<?>> progress = data.progress();
         if (progress.size() == 0 && data.jobState() != JobState.DONE) {
             return -1;
         }
@@ -165,7 +165,7 @@ final class CpuNodes {
     String count(int node) {
         PlanView shown = view;
         if (total(node) <= 0 && shown != null) {
-            KindKey<?> key = shown.nodeKey(node);
+            StoredKey<?> key = shown.nodeKey(node);
             return KeyDisplay.amount(key, shown.nodes().get(node).needed());
         }
         return Component.translatable(CpuContent.VIEW_COUNT, done(node), total(node)).getString();

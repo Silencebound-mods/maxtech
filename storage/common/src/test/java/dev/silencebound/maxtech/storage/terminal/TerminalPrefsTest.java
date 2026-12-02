@@ -70,21 +70,21 @@ class TerminalPrefsTest {
     @Test
     void kindChoiceIsSavedPerTerminalKindAndLoaded() {
         TerminalPrefs<String> prefs = new TerminalPrefs<>();
-        assertEquals(KindChoice.ALL, prefs.choice(TerminalKind.TERMINAL));
+        assertEquals(ResourceTypeChoice.ALL, prefs.choice(TerminalKind.TERMINAL));
         int version = prefs.version();
-        KindChoice itemsOnly = KindChoice.of(TerminalView.ITEMS);
+        ResourceTypeChoice itemsOnly = ResourceTypeChoice.of(TerminalView.ITEMS);
         prefs.setChoice(TerminalKind.CRAFTING, itemsOnly);
         assertEquals(itemsOnly, prefs.choice(TerminalKind.CRAFTING));
-        assertEquals(KindChoice.ALL, prefs.choice(TerminalKind.TERMINAL), "each terminal type keeps its own");
+        assertEquals(ResourceTypeChoice.ALL, prefs.choice(TerminalKind.TERMINAL), "each terminal type keeps its own");
         assertTrue(prefs.isDirty(), "the choice is saved with pins and tabs");
         assertTrue(prefs.version() != version);
         prefs.markSaved();
-        prefs.setChoice(TerminalKind.CRAFTING, KindChoice.of(TerminalView.ITEMS));
+        prefs.setChoice(TerminalKind.CRAFTING, ResourceTypeChoice.of(TerminalView.ITEMS));
         assertFalse(prefs.isDirty(), "an equal choice again changes nothing");
-        prefs.load(List.of(), List.of(), Map.of(TerminalKind.PATTERN, KindChoice.NONE),
+        prefs.load(List.of(), List.of(), Map.of(TerminalKind.PATTERN, ResourceTypeChoice.NONE),
                 Map.of(TerminalKind.PATTERN, TerminalSize.FIT));
-        assertEquals(KindChoice.NONE, prefs.choice(TerminalKind.PATTERN));
-        assertEquals(KindChoice.ALL, prefs.choice(TerminalKind.CRAFTING), "a kind not loaded lists everything");
+        assertEquals(ResourceTypeChoice.NONE, prefs.choice(TerminalKind.PATTERN));
+        assertEquals(ResourceTypeChoice.ALL, prefs.choice(TerminalKind.CRAFTING), "a kind not loaded lists everything");
         assertEquals(TerminalSize.FIT, prefs.size(TerminalKind.PATTERN));
         assertEquals(TerminalSize.SMALL, prefs.size(TerminalKind.TERMINAL), "a kind not loaded is small");
     }

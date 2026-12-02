@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
@@ -47,16 +47,16 @@ import net.neoforged.fml.common.EventBusSubscriber;
  * storage while the job still runs; sticks a later step of the same job needs stay in the CPU and only the rest goes
  * out; another kind streams the same way; a run saved while the CPU still held finished outputs loads and puts them
  * into storage when it ends; a cancel after a streamed batch loses nothing. Layout as in
- * {@link CraftingJobKindKeyGameTests}: controller, storage device, pattern host, tier-1 CPU core along x.
+ * {@link CraftingJobStoredKeyGameTests}: controller, storage device, pattern host, tier-1 CPU core along x.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class CraftStreamGameTests {
     private static final List<String> NAMES = new ArrayList<>();
-    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
-    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
-    private static final KindKey<ItemKey> LADDER = StorageKeys.of(ItemKey.of(Items.LADDER));
-    private static final KindKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
-    private static final KindKey<Integer> PRODUCT = new KindKey<>(KindTestContent.SIMULATING, 8);
+    private static final StoredKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final StoredKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
+    private static final StoredKey<ItemKey> LADDER = StorageKeys.of(ItemKey.of(Items.LADDER));
+    private static final StoredKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
+    private static final StoredKey<Integer> PRODUCT = new StoredKey<>(ResourceTestContent.SIMULATING, 8);
     private static final CraftingPattern STICKS = processing(PLANKS, 2, STICK, 4);
     private static final CraftingPattern LADDERS = processing(STICK, 4, LADDER, 1);
     private static final CraftingPattern PRODUCTS = processing(DIRT, 1, PRODUCT, 100);
@@ -65,7 +65,7 @@ public final class CraftStreamGameTests {
         TestStorage.init();
         StorageTestEnvironment.init();
         CraftingTestContent.init();
-        KindTestContent.init();
+        ResourceTestContent.init();
         register("craft_stream_first_batch", CraftStreamGameTests::firstBatch);
         register("craft_stream_keeps_intermediate", CraftStreamGameTests::keepsIntermediate);
         register("craft_stream_other_kind", CraftStreamGameTests::otherKind);
@@ -92,7 +92,7 @@ public final class CraftStreamGameTests {
 
     // ---- helpers
 
-    private static CraftingPattern processing(KindKey<?> input, long amount, KindKey<?> output, long made) {
+    private static CraftingPattern processing(StoredKey<?> input, long amount, StoredKey<?> output, long made) {
         return new CraftingPattern(CraftingPattern.Kind.PROCESSING,
                 List.of(new PatternInput(new PatternIngredient.Exact(input), amount, Optional.empty(), false)),
                 List.of(new PatternOutput(output, made, 1f)), Optional.empty(), Optional.empty());
@@ -135,7 +135,7 @@ public final class CraftStreamGameTests {
     }
 
     /** What job {@code id} still waits for of {@code key} from its machines. */
-    static long owed(NetworkState network, UUID id, KindKey<?> key) {
+    static long owed(NetworkState network, UUID id, StoredKey<?> key) {
         CraftingJob job = CraftingJobs.get(network.level()).get(id);
         JobRun run = CraftingRuns.get(network.level()).get(id);
         long out = 0;
@@ -148,7 +148,7 @@ public final class CraftStreamGameTests {
     }
 
     /** {@code amount} of {@code key} comes back the way a provider reports what it pulled out of a machine. */
-    static void arrive(NetworkState network, KindKey<?> key, long amount) {
+    static void arrive(NetworkState network, StoredKey<?> key, long amount) {
         if (amount > 0) {
             NetworkGameTests.insert(network, key, amount);
             CraftingDeliveries.delivered(network, key, amount);

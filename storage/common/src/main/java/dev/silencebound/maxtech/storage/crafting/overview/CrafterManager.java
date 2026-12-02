@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.overview;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
@@ -127,7 +127,7 @@ public final class CrafterManager {
      *            the main output of each of its patterns, in slot order, at most {@link #MAX_OUTPUTS}
      */
     public record Provider(BlockPos pos, Direction facing, boolean part, DeviceLabel label, int usable,
-            boolean editable, List<KindKey<?>> outputs) {
+            boolean editable, List<StoredKey<?>> outputs) {
         static final StreamCodec<RegistryFriendlyByteBuf, Provider> CODEC = StreamCodecs.composite(
                 BlockPos.STREAM_CODEC, Provider::pos, Direction.STREAM_CODEC, Provider::facing, ByteBufCodecs.BOOL,
                 Provider::part, DeviceLabel.STREAM_CODEC, Provider::label, ByteBufCodecs.VAR_INT, Provider::usable,
@@ -292,9 +292,9 @@ public final class CrafterManager {
 
     private static Provider row(ProviderLogic logic, Player viewer) {
         List<CraftingPattern> patterns = logic.patterns();
-        List<KindKey<?>> outputs = new ArrayList<>(Math.min(patterns.size(), MAX_OUTPUTS));
+        List<StoredKey<?>> outputs = new ArrayList<>(Math.min(patterns.size(), MAX_OUTPUTS));
         for (int p = 0; p < patterns.size() && p < MAX_OUTPUTS; p++) {
-            KindKey<?> output = patterns.get(p).mainOutput().key();
+            StoredKey<?> output = patterns.get(p).mainOutput().key();
             if (StorageKeys.storable(output)) {
                 outputs.add(output);
             }

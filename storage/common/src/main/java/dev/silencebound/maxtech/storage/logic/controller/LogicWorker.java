@@ -4,7 +4,7 @@ import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.energy.FeBuffer;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
@@ -318,7 +318,7 @@ public final class LogicWorker
         long sum;
 
         @Override
-        public void visit(KindKey<?> key, long amount) {
+        public void visit(StoredKey<?> key, long amount) {
             LogicKey current = tag;
             if (current != null && inTag(key.key(), current)) {
                 sum += amount;
@@ -364,7 +364,7 @@ public final class LogicWorker
         NetworkState listening;
         /** Watches on this network, as {@link #ref}s. */
         final IntArrayList refs = new IntArrayList();
-        final ObjectArrayList<KindKey<?>> keys = new ObjectArrayList<>();
+        final ObjectArrayList<StoredKey<?>> keys = new ObjectArrayList<>();
         final ObjectArrayList<SensorSource> sensors = new ObjectArrayList<>();
         boolean contents;
         boolean energy;
@@ -389,7 +389,7 @@ public final class LogicWorker
         }
 
         @Override
-        public void keyChanged(KindKey<?> changed, long total) {
+        public void keyChanged(StoredKey<?> changed, long total) {
             mark();
         }
 
@@ -488,7 +488,7 @@ public final class LogicWorker
     /** The level the sky watcher is bound in; null while unbound. */
     private @Nullable ServerLevel skyLevel;
     /** A crafting job a graph of this controller requested; kept while the job runs and the controller is loaded. */
-    private record OwnJob(int graph, KindKey<?> key, UUID id) {
+    private record OwnJob(int graph, StoredKey<?> key, UUID id) {
     }
 
     /** What logic last wrote to one display, and a text that waits for the display's next write. */
@@ -543,9 +543,9 @@ public final class LogicWorker
     /** The game time the first waiting text is due, while {@link #pendingDisplays} is above 0. */
     private long displayDue = Long.MAX_VALUE;
     /** Items with a craft request of this controller out (submitted, not ended): never a second one. */
-    private final ObjectOpenHashSet<KindKey<?>> crafting = new ObjectOpenHashSet<>();
-    /** Kind keys listened to, to each watch counting it. */
-    private final Object2ObjectOpenHashMap<KindKey<?>, IntArrayList> keyRefs = new Object2ObjectOpenHashMap<>();
+    private final ObjectOpenHashSet<StoredKey<?>> crafting = new ObjectOpenHashSet<>();
+    /** Stored keys listened to, to each watch counting it. */
+    private final Object2ObjectOpenHashMap<StoredKey<?>, IntArrayList> keyRefs = new Object2ObjectOpenHashMap<>();
     private final ObjectArrayList<TagTally> tags = new ObjectArrayList<>();
     private final ObjectArrayList<SensorSource> sensors = new ObjectArrayList<>();
     /** The machine pools graphs read and send to (M7L2), by label key; built again on label and device changes. */
@@ -573,7 +573,7 @@ public final class LogicWorker
     private String eachLabel = "";
     private String eachLabelKey = "";
     /** For each: the logic key of each stock rule's item, kept so a run over a keeper's rules allocates nothing. */
-    private final Object2ObjectOpenHashMap<KindKey<?>, LogicKey> stockKeys = new Object2ObjectOpenHashMap<>();
+    private final Object2ObjectOpenHashMap<StoredKey<?>, LogicKey> stockKeys = new Object2ObjectOpenHashMap<>();
     /** Checks the running graph's team had left when its run started; a For each stops there. */
     private long budgetLeft = Long.MAX_VALUE;
     /** The action points the running graph's team had left when the run started; unlimited between runs. */
@@ -608,7 +608,7 @@ public final class LogicWorker
     private final Object2LongOpenHashMap<String> remoteSaved = new Object2LongOpenHashMap<>();
 
     /** A craft request out on another network. */
-    private record RemoteCraft(String network, KindKey<?> key) {
+    private record RemoteCraft(String network, StoredKey<?> key) {
     }
 
     private boolean started;
@@ -1579,7 +1579,7 @@ public final class LogicWorker
             syncRemotes(level, level.getGameTime());
             applyRemoteBlocks();
         }
-        for (KindKey<?> key : new ArrayList<>(keyRefs.keySet())) {
+        for (StoredKey<?> key : new ArrayList<>(keyRefs.keySet())) {
             device.deviceLink().unlisten(key, this);
         }
         keyRefs.clear();
@@ -1630,7 +1630,7 @@ public final class LogicWorker
                 }
             }
         }
-        for (KindKey<?> key : keyRefs.keySet()) {
+        for (StoredKey<?> key : keyRefs.keySet()) {
             device.deviceLink().listen(key, this);
         }
         NetworkState current = bound;
@@ -1776,13 +1776,14 @@ public final class LogicWorker
             if (watch.item().isEmpty() || !(watch.item().get() instanceof LogicKey.Stack)) {
                 // Told about every key once, which covers the single items too: never per key as well, or a move
                 // would be told twice.
-                network.listenItemMoves((KindKey<?>) null, this);
+                network.listenItemMoves((StoredKey<?>) null, this);
                 return;
             }
         }
         for (int i = 0; i < moveRefs.size(); i++) {
             int ref = moveRefs.getInt(i);
-            if (watches(ref >>> 16).get(ref & 0xFFFF).item().orElseThrow() instanceof LogicKey.Stack(KindKey<?> key)) {
+            if (watches(ref >>> 16).get(ref & 0xFFFF).item()
+                    .orElseThrow() instanceof LogicKey.Stack(StoredKey<?> key)) {
                 network.listenItemMoves(key, this);
             }
         }
@@ -2118,7 +2119,7 @@ public final class LogicWorker
                 switch (watch.kind()) {
                     case ITEM_COUNT -> {
                         if (graph.labelKeys[w].isEmpty() && watch.item().isPresent()
-                                && watch.item().get() instanceof LogicKey.Stack(KindKey<?> key)) {
+                                && watch.item().get() instanceof LogicKey.Stack(StoredKey<?> key)) {
                             if (!remote.keys.contains(key)) {
                                 remote.keys.add(key);
                             }
@@ -2292,8 +2293,8 @@ public final class LogicWorker
      * A watch's key among the saved values: the rule's id and what it watches, so edits that keep it keep its value.
      */
     private static String remoteValueKey(Graph graph, Watch<LogicKey> watch) {
-        return graph.slot.id() + "|" + watch.kind().name() + "|" + watch.item().map(Object::toString).orElse("") + "|"
-                + watch.label() + "|" + watch.name() + "|" + watch.number();
+        return graph.slot.id() + "|" + watch.kind().name() + "|" + watch.item().map(LogicKey::savedText).orElse("")
+                + "|" + watch.label() + "|" + watch.name() + "|" + watch.number();
     }
 
     /**
@@ -2355,7 +2356,7 @@ public final class LogicWorker
     // ---- events (they only mark work and wake the task)
 
     @Override
-    public void keyChanged(KindKey<?> changed, long total) {
+    public void keyChanged(StoredKey<?> changed, long total) {
         IntArrayList refs = keyRefs.get(changed);
         if (refs == null) {
             return;
@@ -2382,7 +2383,7 @@ public final class LogicWorker
             TagTally tally = tags.get(t);
             byte match = tally.matches.get(id);
             if (match == 0) {
-                KindKey<?> key = network.kindKey(id);
+                StoredKey<?> key = network.storedKey(id);
                 match = key != null && inTag(key.key(), tally.tag) ? (byte) 1 : (byte) 2;
                 tally.matches.put(id, match);
             }
@@ -2421,7 +2422,7 @@ public final class LogicWorker
     }
 
     @Override
-    public void jobFinished(KindKey<?> key) {
+    public void jobFinished(StoredKey<?> key) {
         boolean any = false;
         for (int g = 0; g < graphs.size(); g++) {
             LogicEvaluator<LogicKey> evaluator = graphs.get(g).evaluator;
@@ -2432,7 +2433,7 @@ public final class LogicWorker
             for (int w = 0; w < watches.size(); w++) {
                 Watch<LogicKey> watch = watches.get(w);
                 if (watch.kind() == WatchKind.JOB_FINISHED && (watch.item().isEmpty()
-                        || (watch.item().get() instanceof LogicKey.Stack(KindKey<?> item) && key.equals(item)))) {
+                        || (watch.item().get() instanceof LogicKey.Stack(StoredKey<?> item) && key.equals(item)))) {
                     evaluator.signal(w);
                     any = true;
                 }
@@ -2449,8 +2450,8 @@ public final class LogicWorker
      * node listens).
      */
     @Override
-    public void jobFailed(KindKey<?> failed, Object2LongSortedMap<KindKey<?>> missingItems) {
-        KindKey<?> first = missingItems.isEmpty() ? null : missingItems.firstKey();
+    public void jobFailed(StoredKey<?> failed, Object2LongSortedMap<StoredKey<?>> missingItems) {
+        StoredKey<?> first = missingItems.isEmpty() ? null : missingItems.firstKey();
         long missing = first == null ? 0 : missingItems.getLong(first);
         // Once per failed job, which is rare.
         LogicKey firstKey = first == null ? null : LogicKey.of(first);
@@ -2484,10 +2485,10 @@ public final class LogicWorker
     private static final int MISSING_LISTED = 6;
 
     /** "12 Iron Ingot, 3 Gold Ingot", up to {@link #MISSING_LISTED} items and "+n" for the rest; empty for none. */
-    private static String missingList(Object2LongSortedMap<KindKey<?>> missing) {
+    private static String missingList(Object2LongSortedMap<StoredKey<?>> missing) {
         StringBuilder text = new StringBuilder();
         int listed = 0;
-        for (Object2LongMap.Entry<KindKey<?>> entry : missing.object2LongEntrySet()) {
+        for (Object2LongMap.Entry<StoredKey<?>> entry : missing.object2LongEntrySet()) {
             if (listed == MISSING_LISTED) {
                 text.append(" +").append(missing.size() - listed);
                 break;
@@ -2521,7 +2522,7 @@ public final class LogicWorker
      * fires on its graph's next run, with the amount. Walks only the item-moves watches; allocates nothing.
      */
     @Override
-    public void itemsMoved(KindKey<?> moved, long amount, @Nullable NetworkDevice by) {
+    public void itemsMoved(StoredKey<?> moved, long amount, @Nullable NetworkDevice by) {
         boolean any = false;
         for (int i = 0; i < moveRefs.size(); i++) {
             int ref = moveRefs.getInt(i);
@@ -2553,8 +2554,8 @@ public final class LogicWorker
     }
 
     /** Whether {@code key} is {@code item}, or in it for a tag. */
-    static boolean matches(KindKey<?> key, LogicKey item) {
-        return item instanceof LogicKey.Stack(KindKey<?> single) ? single.equals(key) : inTag(key.key(), item);
+    static boolean matches(StoredKey<?> key, LogicKey item) {
+        return item instanceof LogicKey.Stack(StoredKey<?> single) ? single.equals(key) : inTag(key.key(), item);
     }
 
     /** A player opened a terminal of the network: terminal nodes for its label (or for any terminal) fire. */
@@ -3227,7 +3228,7 @@ public final class LogicWorker
      */
     private long craftJobs(Watch<LogicKey> watch) {
         @Nullable
-        KindKey<?> key = null;
+        StoredKey<?> key = null;
         if (watch.item().isPresent()) {
             // A tag, energy or an unknown kind names no job.
             if (!(watch.item().get() instanceof LogicKey.Stack stack && StorageKeys.storable(stack.key()))) {
@@ -3405,8 +3406,8 @@ public final class LogicWorker
     }
 
     /**
-     * Whether {@code key} (a kind key's {@link KindKey#key()}) is in {@code tag}, an item or a fluid tag; a single key
-     * is in no tag.
+     * Whether {@code key} (a stored key's {@link StoredKey#key()}) is in {@code tag}, an item or a fluid tag; a single
+     * key is in no tag.
      */
     private static boolean inTag(Object key, LogicKey tag) {
         return switch (tag) {
@@ -3438,7 +3439,7 @@ public final class LogicWorker
         if (on == null || !(item instanceof LogicKey.Stack stack && StorageKeys.storable(stack.key()))) {
             return false;
         }
-        KindKey<?> key = stack.key();
+        StoredKey<?> key = stack.key();
         if (network.isEmpty()
                 ? crafting.contains(key)
                 : remoteCrafting.contains(new RemoteCraft(NetworkRef.key(network), key))) {
@@ -3533,7 +3534,7 @@ public final class LogicWorker
             for (int i = 0; i < slots && out.size() < max; i++) {
                 StockRule rule = keeper.rule(i);
                 if (rule.key().isPresent() && !rule.switchedOff()) {
-                    KindKey<?> key = rule.key().get();
+                    StoredKey<?> key = rule.key().get();
                     LogicKey logic = stockKeys.get(key);
                     if (logic == null) {
                         if (stockKeys.size() >= 256) {
@@ -3933,7 +3934,7 @@ public final class LogicWorker
             why(LogicLang.WHY_TAG, 0, 0);
             return;
         }
-        KindKey<?> key = stack.key();
+        StoredKey<?> key = stack.key();
         String networkName = NetworkRef.network(label);
         RemoteCraft remote = networkName.isEmpty() ? null : new RemoteCraft(NetworkRef.key(networkName), key);
         if (remote == null ? crafting.contains(key) : remoteCrafting.contains(remote)) {
@@ -3981,7 +3982,7 @@ public final class LogicWorker
         }
     }
 
-    private void craftEnded(NetworkState network, KindKey<?> key, BackgroundCrafting.Outcome outcome, boolean own) {
+    private void craftEnded(NetworkState network, StoredKey<?> key, BackgroundCrafting.Outcome outcome, boolean own) {
         if (own) {
             crafting.remove(key);
         }
@@ -3991,7 +3992,7 @@ public final class LogicWorker
     }
 
     /** Posts a line about {@code key} to the network's log. */
-    private void post(NetworkState network, String reasonKey, KindKey<?> key) {
+    private void post(NetworkState network, String reasonKey, StoredKey<?> key) {
         String argKey = key.key() instanceof ItemKey stack ? stack.item().getDescriptionId() : "";
         network.notices().post(
                 new NetworkNotices.Notice(network.level().getGameTime(), reasonKey, key.key().toString(), argKey));
@@ -4008,7 +4009,7 @@ public final class LogicWorker
                 new LogicAction(running, LogicAction.Kind.MOVE_ITEMS, from, Optional.of(item), to, amount, "", 0))) {
             return;
         }
-        if (!(item instanceof LogicKey.Stack(KindKey<?> key))) {
+        if (!(item instanceof LogicKey.Stack(StoredKey<?> key))) {
             why(LogicLang.WHY_TAG, 0, 0);
             return;
         }
@@ -4066,7 +4067,7 @@ public final class LogicWorker
             long cursor) {
         lastMoved = 0;
         NetworkState network = bound;
-        if (!(item instanceof LogicKey.Stack(KindKey<?> key))) {
+        if (!(item instanceof LogicKey.Stack(StoredKey<?> key))) {
             collect(new LogicAction(running, LogicAction.Kind.POOL_SEND, label, Optional.of(item), "", 0, "", 0));
             why(LogicLang.WHY_TAG, 0, 0);
             return cursor;

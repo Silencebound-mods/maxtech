@@ -80,9 +80,9 @@ public final class WorkbenchContent {
         ModContent.CONTENT.translation(EMPTY_KEY, "Put a cell casing in");
         ModContent.CONTENT.translation(CHIP_FIRST_KEY, "Fit a controller chip");
         ModContent.CONTENT.translation(BYTES_KEY, "%s / %s B");
-        ModContent.CONTENT.translation(KINDS_KEY, "%s kinds");
+        ModContent.CONTENT.translation(KINDS_KEY, "%s types");
         ModContent.CONTENT.translation(KEPT_KEY, "%s unknown kept");
-        ModContent.CONTENT.translation(BULK_KEY, "Bulk: one kind");
+        ModContent.CONTENT.translation(BULK_KEY, "Bulk: one type");
         ModContent.CONTENT.translation(FUZZY_KEY, "Fuzzy");
         ModContent.CONTENT.translation(EXACT_KEY, "Exact");
         ModContent.CONTENT.translation(ALLOW_KEY, "Allow listed");

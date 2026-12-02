@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -60,8 +60,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class CraftingStatusGameTests {
-    private static final KindKey<ItemKey> RAW_IRON = StorageKeys.of(ItemKey.of(Items.RAW_IRON));
-    private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
+    private static final StoredKey<ItemKey> RAW_IRON = StorageKeys.of(ItemKey.of(Items.RAW_IRON));
+    private static final StoredKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
     private static final DisplaySettings PANEL = DisplaySettings.DEFAULT.withSource(DisplaySourceKind.CRAFTING_STATUS);
     private static final String[] NAMES = {"crafting_status_rows", "crafting_status_unwatched",
             "crafting_blockers_missing", "crafting_blockers_stuck_steps", "crafting_detail_pick",
@@ -309,7 +309,7 @@ public final class CraftingStatusGameTests {
         helper.succeed();
     }
 
-    private static CraftingJob fake(KindKey<?> key, JobState state, long created) {
+    private static CraftingJob fake(StoredKey<?> key, JobState state, long created) {
         return new CraftingJob(UUID.randomUUID(), Optional.empty(), key, 1, List.of(), List.of(), state, created);
     }
 

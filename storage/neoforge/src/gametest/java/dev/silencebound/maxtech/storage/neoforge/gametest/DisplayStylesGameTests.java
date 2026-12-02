@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
@@ -49,10 +49,10 @@ import net.neoforged.fml.common.EventBusSubscriber;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class DisplayStylesGameTests {
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
-    private static final KindKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
-    private static final KindKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
-    private static final KindKey<ItemKey> SAND = StorageKeys.of(ItemKey.of(Items.SAND));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
+    private static final StoredKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
+    private static final StoredKey<ItemKey> SAND = StorageKeys.of(ItemKey.of(Items.SAND));
     private static final String[] NAMES = {"display_styles_top_items", "display_styles_top_rates",
             "display_styles_cell_kinds", "display_styles_tag_held"};
 
@@ -103,7 +103,7 @@ public final class DisplayStylesGameTests {
         return held;
     }
 
-    private static void insert(DisplayPanelBlockEntity panel, KindKey<?> key, long amount) {
+    private static void insert(DisplayPanelBlockEntity panel, StoredKey<?> key, long amount) {
         NetworkGameTests.insert(panel.network(), key, amount);
     }
 

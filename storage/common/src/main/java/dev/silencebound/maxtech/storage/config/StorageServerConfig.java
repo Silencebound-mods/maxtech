@@ -99,7 +99,7 @@ public final class StorageServerConfig {
                 .defineInRange("adHoc", CONFIG.intDefault("network.channels.adHoc"), 1, 1_000);
         BUILDER.pop();
         BUILDER.push("batch");
-        BATCH_ITEMS = BUILDER.comment("Most items of one kind that one operation moves.").defineInRange("items",
+        BATCH_ITEMS = BUILDER.comment("Most items of one type that one operation moves.").defineInRange("items",
                 CONFIG.intDefault("network.batch.items"), 1, 1_000_000);
         BATCH_FLUID_MB = BUILDER.comment("Most mB of one fluid that one operation moves.").defineInRange("fluidMb",
                 CONFIG.intDefault("network.batch.fluidMb"), 1, 1_000_000_000);
@@ -244,11 +244,11 @@ public final class StorageServerConfig {
         CELL_CHEMICAL_MB_PER_BYTE = builder.comment("mB of chemical one byte of a chemical cell holds (with Mekanism).")
                 .defineInRange("chemicalMbPerByte", CONFIG.longDefault("cells.chemicalMbPerByte"), 1L, 1_000_000_000L);
         CELL_KIND_BYTES = builder
-                .comment("Bytes every kind of item or fluid in a cell costs, whatever its amount.",
+                .comment("Bytes every type of item or fluid in a cell costs, whatever its amount.",
                         "Changes apply to cells inserted into a drive afterwards.")
                 .defineInRange("kindBytes", CONFIG.longDefault("cells.kindBytes"), 0L, 1_000_000L);
         CELL_COMPONENT_KIND_BYTES = builder
-                .comment("Bytes a kind with data components (damage, enchantments, a name) costs instead.")
+                .comment("Bytes a type with data components (damage, enchantments, a name) costs instead.")
                 .defineInRange("componentKindBytes", CONFIG.longDefault("cells.componentKindBytes"), 0L, 1_000_000L);
         builder.push("memoryBytes");
         MEMORY_1_BYTES = builder.comment("Bytes a memory module I adds to its cell (1 KB = 1,024 bytes).")
@@ -260,7 +260,7 @@ public final class StorageServerConfig {
         builder.pop();
         BULK_MULTIPLIER = builder
                 .comment(
-                        "How many times the bytes of its memory modules a bulk cell holds. A bulk cell holds one kind.")
+                        "How many times the bytes of its memory modules a bulk cell holds. A bulk cell holds one type.")
                 .defineInRange("bulkMultiplier", CONFIG.longDefault("cells.bulkMultiplier"), 1L, 1024L);
         builder.comment("Slots each cell casing has in the cell workbench. The workbench shows at most",
                 "8 memory module and 4 add-on slots; a cell keeps parts beyond a lowered count.").push("casings");
@@ -355,9 +355,9 @@ public final class StorageServerConfig {
         builder.pop();
         builder.push("filter");
         PORT_EXPORT_KEYS_PER_OPERATION = builder
-                .comment("Most kinds of item or fluid an export port tries in one operation, counting only kinds",
+                .comment("Most types of item or fluid an export port tries in one operation, counting only types",
                         "the network holds and the target has room for. A fuzzy, tag or mod filter entry can match",
-                        "many kinds; the rest wait for a later operation (round robin gets to them in turn).")
+                        "many types; the rest wait for a later operation (round robin gets to them in turn).")
                 .defineInRange("exportKeysPerOperation", CONFIG.intDefault("ports.filter.exportKeysPerOperation"), 1,
                         4096);
         builder.pop();
@@ -1647,7 +1647,7 @@ public final class StorageServerConfig {
         builder.pop();
         builder.push("canister");
         CANISTER_TIER_1_BUCKETS = builder
-                .comment("Buckets (1,000 mB, or 1,000 units of a kind counted like fluids) each slot of a network",
+                .comment("Buckets (1,000 mB, or 1,000 units of a resource counted like fluids) each slot of a network",
                         "canister holds. Lowering it keeps what canisters hold; they only take nothing more.")
                 .defineInRange("tier1Buckets", CONFIG.intDefault("tools.canister.tier1Buckets"), 1, 1_000_000);
         CANISTER_TIER_2_BUCKETS = builder.comment("Buckets each slot of an advanced network canister holds.")
@@ -1835,7 +1835,7 @@ public final class StorageServerConfig {
         ConfigBuilder builder = BUILDER;
         builder.push("bulkDrive");
         BULK_DRIVE_MAX_COUNT = builder
-                .comment("Items of its one kind a bulk drive holds at most. Bulk drives use no bytes; lowering this",
+                .comment("Items of its one type a bulk drive holds at most. Bulk drives use no bytes; lowering this",
                         "never deletes items, it only stops inserts into drives above it.")
                 .defineInRange("maxCount", CONFIG.longDefault("bulkDrive.maxCount"), 1L, Long.MAX_VALUE);
         builder.pop();
@@ -2200,7 +2200,7 @@ public final class StorageServerConfig {
         builder.push("cells");
         CELL_TRANSFER_OPERATIONS = builder
                 .comment("Operations a drive makes per tick at most while it empties a cell into its network or fills",
-                        "one from it; each moves one batch (network.batch) of one kind.")
+                        "one from it; each moves one batch (network.batch) of one type.")
                 .defineInRange("transferOperations", CONFIG.intDefault("cells.transferOperations"), 1, 1024);
         builder.pop();
     }
@@ -2244,7 +2244,7 @@ public final class StorageServerConfig {
         builder.push("ioPort");
         IO_PORT_OPERATIONS = builder
                 .comment("Operations an IO port makes per tick while it unloads or loads a cell, before speed cards;",
-                        "each moves one batch (network.batch) of one kind.")
+                        "each moves one batch (network.batch) of one type.")
                 .defineInRange("operationsPerTick", CONFIG.intDefault("ioPort.operationsPerTick"), 1, 1024);
         IO_PORT_SPEED_CARD_MULTIPLIER = builder
                 .comment("What each speed card in an IO port multiplies its operations per tick by.")

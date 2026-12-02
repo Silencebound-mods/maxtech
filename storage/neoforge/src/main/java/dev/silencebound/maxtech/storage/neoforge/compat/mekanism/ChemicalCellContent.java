@@ -2,12 +2,12 @@ package dev.silencebound.maxtech.storage.neoforge.compat.mekanism;
 
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.resource.UnknownResource;
 import dev.silencebound.maxtech.lib.content.ItemModel;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cell.CellContent;
-import dev.silencebound.maxtech.storage.cell.CellKindRules;
+import dev.silencebound.maxtech.storage.cell.CellResourceRules;
 import dev.silencebound.maxtech.storage.cell.CellType;
 import dev.silencebound.maxtech.storage.cell.CellTypes;
 import dev.silencebound.maxtech.storage.cell.ControllerChipItem;
@@ -48,7 +48,7 @@ public final class ChemicalCellContent {
      */
     public static final RegistryEntry<CellType, CellType> TYPE = Registrars
             .create(MaxtechStorage.MOD_ID, CellTypes.REGISTRY_KEY)
-            .register("chemical", () -> new ChemicalCellType(ResourceKinds.byId(KIND).orElse(UnknownResource.KIND)));
+            .register("chemical", () -> new ChemicalCellType(ResourceTypes.byId(KIND).orElse(UnknownResource.TYPE)));
 
     /** Like the fluid chip, with an osmium ingot for the bucket; also brings the small chemical cell's recipe. */
     public static final RegistryEntry<Item, ControllerChipItem> CHEMICAL_CONTROLLER_CHIP = ModContent.CONTENT
@@ -79,7 +79,7 @@ public final class ChemicalCellContent {
      */
     public static void init() {
         if (ModList.get().isLoaded(MEKANISM)) {
-            CellKindRules.register(KIND, StorageServerConfig.CELL_CHEMICAL_MB_PER_BYTE,
+            CellResourceRules.register(KIND, StorageServerConfig.CELL_CHEMICAL_MB_PER_BYTE,
                     key -> ChemicalRadiation.radioactive(key.key()));
         }
     }

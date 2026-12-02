@@ -2,8 +2,8 @@ package dev.silencebound.maxtech.storage.api.crafting;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -13,7 +13,7 @@ import org.jetbrains.annotations.ApiStatus;
  * <p>
  * Immutable; safe on any thread.
  * <p>
- * Experimental (Storage 0.5.0): may change in any Storage minor version, also after 1.0. The key is a {@link KindKey}
+ * Experimental (Storage 0.5.0): may change in any Storage minor version, also after 1.0. The key is a {@link StoredKey}
  * since Storage 0.10.0.
  *
  * @param key
@@ -24,14 +24,14 @@ import org.jetbrains.annotations.ApiStatus;
  *            how often it comes out, above 0 and at most 1; 1 is guaranteed
  */
 @ApiStatus.Experimental
-public record PatternOutput(KindKey<?> key, long amount, float chance) {
+public record PatternOutput(StoredKey<?> key, long amount, float chance) {
     /**
      * Throws {@link IllegalArgumentException} if {@code key} is energy or an unknown resource, {@code amount} is below
      * 1 or {@code chance} is outside (0, 1].
      */
     public PatternOutput {
-        if (key.kind() == ResourceKinds.ENERGY || key.isUnknown()) {
-            throw new IllegalArgumentException("a pattern cannot make a key of kind " + key.kindId());
+        if (key.type() == ResourceTypes.ENERGY || key.isUnknown()) {
+            throw new IllegalArgumentException("a pattern cannot make a key of kind " + key.typeId());
         }
         if (amount < 1) {
             throw new IllegalArgumentException("amount must be at least 1: " + amount);
@@ -42,15 +42,15 @@ public record PatternOutput(KindKey<?> key, long amount, float chance) {
     }
 
     /**
-     * An output of the item or fluid {@code key}; allocates its kind key.
+     * An output of the item or fluid {@code key}; allocates its stored key.
      *
-     * @deprecated since Storage 0.10.0; use {@link #PatternOutput(KindKey, long, float)}
+     * @deprecated since Storage 0.10.0; use {@link #PatternOutput(StoredKey, long, float)}
      */
     @Deprecated(since = "0.10.0")
     public PatternOutput(StackKey key, long amount, float chance) {
         this(switch (key) {
-            case ItemKey item -> new KindKey<>(ResourceKinds.ITEM, item);
-            case FluidKey fluid -> new KindKey<>(ResourceKinds.FLUID, fluid);
+            case ItemKey item -> new StoredKey<>(ResourceTypes.ITEM, item);
+            case FluidKey fluid -> new StoredKey<>(ResourceTypes.FLUID, fluid);
         }, amount, chance);
     }
 

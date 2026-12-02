@@ -2,8 +2,8 @@ package dev.silencebound.maxtech.storage.subnet;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import net.minecraft.world.SimpleContainer;
@@ -20,7 +20,7 @@ public final class SubnetFilter extends SimpleContainer {
     public static final int SIZE = 9;
 
     private final Runnable onChanged;
-    private ObjectOpenHashSet<KindKey<?>> keys = new ObjectOpenHashSet<>();
+    private ObjectOpenHashSet<StoredKey<?>> keys = new ObjectOpenHashSet<>();
 
     SubnetFilter(Runnable onChanged) {
         super(SIZE);
@@ -41,13 +41,13 @@ public final class SubnetFilter extends SimpleContainer {
 
     /** Re-reads the keys from the slots; also after loading. */
     void rebuild() {
-        ObjectOpenHashSet<KindKey<?>> found = new ObjectOpenHashSet<>();
+        ObjectOpenHashSet<StoredKey<?>> found = new ObjectOpenHashSet<>();
         for (int i = 0; i < SIZE; i++) {
             ItemStack stack = getItem(i);
             if (!stack.isEmpty()) {
                 found.add(stack.getItem() instanceof BucketItem bucket && !bucket.content.isSame(Fluids.EMPTY)
-                        ? new KindKey<>(ResourceKinds.FLUID, FluidKey.of(bucket.content))
-                        : new KindKey<>(ResourceKinds.ITEM, ItemKey.of(stack)));
+                        ? new StoredKey<>(ResourceTypes.FLUID, FluidKey.of(bucket.content))
+                        : new StoredKey<>(ResourceTypes.ITEM, ItemKey.of(stack)));
             }
         }
         keys = found;
@@ -57,7 +57,7 @@ public final class SubnetFilter extends SimpleContainer {
      * Whether {@code key} may pass: an item or fluid always with an empty filter, else only what a slot names; never a
      * key of another kind (energy, unknown resources), which the network does not move.
      */
-    public boolean allows(KindKey<?> key) {
+    public boolean allows(StoredKey<?> key) {
         return StorageKeys.movable(key) && (keys.isEmpty() || keys.contains(key));
     }
 

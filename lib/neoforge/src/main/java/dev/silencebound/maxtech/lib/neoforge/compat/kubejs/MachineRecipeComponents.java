@@ -16,8 +16,8 @@ import dev.latvian.mods.rhino.type.TypeInfo;
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.recipe.ItemInput;
 import dev.silencebound.maxtech.lib.api.recipe.ItemOutput;
-import dev.silencebound.maxtech.lib.api.recipe.KindInput;
-import dev.silencebound.maxtech.lib.api.recipe.KindOutput;
+import dev.silencebound.maxtech.lib.api.recipe.ResourceInput;
+import dev.silencebound.maxtech.lib.api.recipe.ResourceOutput;
 import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import java.util.Map;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -40,17 +40,17 @@ public final class MachineRecipeComponents {
     public static final RecipeComponent<ItemOutput> ITEM_OUTPUT = RecipeComponentType
             .unit(MaxtechLib.id("item_output"), ItemOutputComponent::new).instance();
     /**
-     * A tank input: the JSON object of {@link KindInput#CODEC}, {@code {kind: 'maxtech_lib:fluid', tag: 'c:water',
+     * A tank input: the JSON object of {@link ResourceInput#CODEC}, {@code {kind: 'maxtech_lib:fluid', tag: 'c:water',
      * amount: 1000}} for a tag or {@code {resource: {...}, amount: 1000}} for one resource.
      */
-    public static final RecipeComponent<KindInput> KIND_INPUT = RecipeComponentType
-            .<KindInput>unit(MaxtechLib.id("kind_input"),
-                    type -> new CodecComponent<>(type, KindInput.CODEC, KindInput.class))
+    public static final RecipeComponent<ResourceInput> RESOURCE_INPUT = RecipeComponentType
+            .<ResourceInput>unit(MaxtechLib.id("kind_input"),
+                    type -> new CodecComponent<>(type, ResourceInput.CODEC, ResourceInput.class))
             .instance();
-    /** A tank output: the JSON object of {@link KindOutput#CODEC}. */
-    public static final RecipeComponent<KindOutput> KIND_OUTPUT = RecipeComponentType
-            .<KindOutput>unit(MaxtechLib.id("kind_output"),
-                    type -> new CodecComponent<>(type, KindOutput.CODEC, KindOutput.class))
+    /** A tank output: the JSON object of {@link ResourceOutput#CODEC}. */
+    public static final RecipeComponent<ResourceOutput> RESOURCE_OUTPUT = RecipeComponentType
+            .<ResourceOutput>unit(MaxtechLib.id("kind_output"),
+                    type -> new CodecComponent<>(type, ResourceOutput.CODEC, ResourceOutput.class))
             .instance();
 
     private MachineRecipeComponents() {

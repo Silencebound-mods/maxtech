@@ -330,7 +330,7 @@ public final class DriveBlockEntity extends StorageDeviceBlockEntity implements 
         ObjectIterator<Object2LongMap.Entry<StackKey>> it = Object2LongMaps.fastIterator(totals);
         while (it.hasNext()) {
             Object2LongMap.Entry<StackKey> entry = it.next();
-            LargestKinds.offer(keys, amounts, GLANCE_STACKS, entry.getKey(), entry.getLongValue());
+            LargestAmounts.offer(keys, amounts, GLANCE_STACKS, entry.getKey(), entry.getLongValue());
         }
         List<InfoStack> top = new ArrayList<>(keys.size());
         for (int i = 0; i < keys.size(); i++) {

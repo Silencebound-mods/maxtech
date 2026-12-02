@@ -11,8 +11,8 @@ package dev.silencebound.maxtech.storage.p2p;
 // PLATFORM-LEAK: see above.
 // PLATFORM-LEAK: see above.
 import dev.silencebound.maxtech.lib.api.research.Research;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.storage.config.StorageModules;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.lib.energy.FeLookups;
@@ -103,7 +103,7 @@ public final class P2PEndpoint {
     private int outputSignal;
     private boolean unlocked;
 
-    /** A functional view of which cached handler an output gives a transfer of one resource kind. */
+    /** A functional view of which cached handler an output gives a transfer of one resource type. */
     @FunctionalInterface
     private interface TargetLookup<T extends Resource> {
         @Nullable
@@ -401,7 +401,7 @@ public final class P2PEndpoint {
      * Hands up to {@code amount} of {@code resource} to the outputs, each with room costing one operation between the
      * ends, in {@code transaction}. Returns what went out.
      */
-    private <T extends Resource> int transfer(T resource, int amount, ResourceKind<?> kind, TargetLookup<T> lookup,
+    private <T extends Resource> int transfer(T resource, int amount, ResourceType<?> kind, TargetLookup<T> lookup,
             TransactionContext transaction) {
         P2PChannels.Channel channel = channelForTransfer();
         NetworkState network = device.deviceLink().network();
@@ -575,7 +575,7 @@ public final class P2PEndpoint {
         @Override
         public int insert(int index, ItemResource resource, int amount, TransactionContext transaction) {
             TransferPreconditions.checkNonEmptyNonNegative(resource, amount);
-            return amount == 0 ? 0 : transfer(resource, amount, ResourceKinds.ITEM, ITEMS, transaction);
+            return amount == 0 ? 0 : transfer(resource, amount, ResourceTypes.ITEM, ITEMS, transaction);
         }
 
         @Override
@@ -614,7 +614,7 @@ public final class P2PEndpoint {
         @Override
         public int insert(int index, FluidResource resource, int amount, TransactionContext transaction) {
             TransferPreconditions.checkNonEmptyNonNegative(resource, amount);
-            return amount == 0 ? 0 : transfer(resource, amount, ResourceKinds.FLUID, FLUIDS, transaction);
+            return amount == 0 ? 0 : transfer(resource, amount, ResourceTypes.FLUID, FLUIDS, transaction);
         }
 
         @Override

@@ -54,14 +54,14 @@ final class NetworkLayerSource implements LayerSource {
         @Override
         public long count(ItemKey item) {
             try (Transaction transaction = Transaction.openRoot()) {
-                return network.extract(network.kindKey(item), Long.MAX_VALUE, transaction, player);
+                return network.extract(network.storedKey(item), Long.MAX_VALUE, transaction, player);
             }
         }
 
         @Override
         public int take(ItemKey item, int amount) {
             try (Transaction transaction = Transaction.openRoot()) {
-                long taken = network.extract(network.kindKey(item), amount, transaction, player);
+                long taken = network.extract(network.storedKey(item), amount, transaction, player);
                 transaction.commit();
                 return (int) taken;
             }
@@ -70,7 +70,7 @@ final class NetworkLayerSource implements LayerSource {
         @Override
         public int give(ItemKey item, int amount) {
             try (Transaction transaction = Transaction.openRoot()) {
-                long stored = network.insert(network.kindKey(item), amount, transaction, player);
+                long stored = network.insert(network.storedKey(item), amount, transaction, player);
                 transaction.commit();
                 return (int) stored;
             }

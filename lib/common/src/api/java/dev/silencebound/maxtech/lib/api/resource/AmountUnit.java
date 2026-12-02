@@ -5,13 +5,13 @@ import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.ApiStatus;
 
 /**
- * How amounts of a {@link ResourceKind} are counted and shown: a lang key that takes the amount as its one argument,
+ * How amounts of a {@link ResourceType} are counted and shown: a lang key that takes the amount as its one argument,
  * and how many units make one bucket. Immutable; any thread.
  *
  * @param langKey
  *            lang key of the shown amount, with one {@code %s} for the number ({@code "%s mB"})
  * @param perBucket
- *            units in one bucket, for gauges and bucket clicks (1000 for mB); 1 for kinds without buckets
+ *            units in one bucket, for gauges and bucket clicks (1000 for mB); 1 for types without buckets
  */
 @ApiStatus.Experimental
 public record AmountUnit(String langKey, long perBucket) {

@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.network;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.Objects;
 import java.util.Optional;
@@ -37,7 +37,7 @@ public final class DeviceLink {
     /** Every task scheduled for this device, in or out of a network. */
     final ObjectArrayList<TaskAdapter> tasks = new ObjectArrayList<>(1);
     /** Keys listened to, paired by index with {@link #listeners}; in or out of a network. */
-    final ObjectArrayList<KindKey<?>> listenedKeys = new ObjectArrayList<>(0);
+    final ObjectArrayList<StoredKey<?>> listenedKeys = new ObjectArrayList<>(0);
     final ObjectArrayList<KeyListener> listeners = new ObjectArrayList<>(0);
     private @Nullable LinkTransfer transfer;
     private DeviceLabel label = DeviceLabel.NONE;
@@ -397,7 +397,7 @@ public final class DeviceLink {
      */
     // Listeners are the device's own objects, compared by identity like tasks.
     @SuppressWarnings("ReferenceEquality")
-    public void listen(KindKey<?> key, KeyListener listener) {
+    public void listen(StoredKey<?> key, KeyListener listener) {
         for (int i = 0; i < listeners.size(); i++) {
             if (listeners.get(i) == listener && listenedKeys.get(i).equals(key)) {
                 return;
@@ -413,7 +413,7 @@ public final class DeviceLink {
 
     /** Stops calling {@code listener} for {@code key}; nothing happens if it was not listening. */
     @SuppressWarnings("ReferenceEquality") // as in listen
-    public void unlisten(KindKey<?> key, KeyListener listener) {
+    public void unlisten(StoredKey<?> key, KeyListener listener) {
         for (int i = listeners.size() - 1; i >= 0; i--) {
             if (listeners.get(i) == listener && listenedKeys.get(i).equals(key)) {
                 listeners.remove(i);

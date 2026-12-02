@@ -1,15 +1,15 @@
 package dev.silencebound.maxtech.lib.transfer;
 
 import dev.silencebound.maxtech.lib.api.energy.EnergyEndpoint;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import dev.silencebound.maxtech.lib.api.transfer.TransferPort;
 import dev.silencebound.maxtech.lib.api.transfer.TransferPortFactory;
 import dev.silencebound.maxtech.lib.inventory.LibItemSlots;
 import dev.silencebound.maxtech.lib.inventory.LibResourceTank;
 import dev.silencebound.maxtech.lib.inventory.RoleView;
-import dev.silencebound.maxtech.lib.platform.KindLookup;
+import dev.silencebound.maxtech.lib.platform.ResourceLookup;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -26,18 +26,18 @@ import java.util.Map;
 public final class LibTransferPorts implements TransferPortFactory.Factory {
     @Override
     public TransferPort create(TransferPortFactory.Spec spec) {
-        Map<ResourceKind<?>, List<TransferPortFactory.Buffer>> byKind = new LinkedHashMap<>();
+        Map<ResourceType<?>, List<TransferPortFactory.Buffer>> byKind = new LinkedHashMap<>();
         for (TransferPortFactory.Buffer buffer : spec.buffers()) {
             byKind.computeIfAbsent(buffer.kind(), kind -> new ArrayList<>()).add(buffer);
         }
         List<PortChannel> channels = new ArrayList<>(byKind.size());
-        for (Map.Entry<ResourceKind<?>, List<TransferPortFactory.Buffer>> entry : byKind.entrySet()) {
+        for (Map.Entry<ResourceType<?>, List<TransferPortFactory.Buffer>> entry : byKind.entrySet()) {
             Long cap = spec.rates().get(entry.getKey());
             long ownerCap = cap == null ? Long.MAX_VALUE : cap;
-            ResourceKind<?> kind = entry.getKey();
-            if (kind == ResourceKinds.ITEM) {
+            ResourceType<?> kind = entry.getKey();
+            if (kind == ResourceTypes.ITEM) {
                 channels.add(items(entry.getValue(), ownerCap));
-            } else if (kind == ResourceKinds.ENERGY) {
+            } else if (kind == ResourceTypes.ENERGY) {
                 channels.add(energy(entry.getValue(), ownerCap));
             } else {
                 channels.add(tanks(kind, entry.getValue(), ownerCap));
@@ -73,7 +73,7 @@ public final class LibTransferPorts implements TransferPortFactory.Factory {
         return new EnergyChannel(endpoints, listeners, pushes(buffers), pulls(buffers), allowed(buffers), ownerCap);
     }
 
-    private static <K> TankChannel<K> tanks(ResourceKind<K> kind, List<TransferPortFactory.Buffer> buffers,
+    private static <K> TankChannel<K> tanks(ResourceType<K> kind, List<TransferPortFactory.Buffer> buffers,
             long ownerCap) {
         List<LibResourceTank<K>> tanks = new ArrayList<>(buffers.size());
         for (TransferPortFactory.Buffer buffer : buffers) {
@@ -85,8 +85,8 @@ public final class LibTransferPorts implements TransferPortFactory.Factory {
             LibResourceTank<K> own = (LibResourceTank<K>) tank;
             tanks.add(own);
         }
-        KindLookup<K> lookup = Platform.get().transfer().kind(kind).orElseThrow(() -> new IllegalArgumentException(
-                "No transfer bridge is registered for " + kind.id() + " (KindBridges.register)"));
+        ResourceLookup<K> lookup = Platform.get().transfer().kind(kind).orElseThrow(() -> new IllegalArgumentException(
+                "No transfer bridge is registered for " + kind.id() + " (ResourceBridges.register)"));
         return new TankChannel<>(kind, tanks, pushes(buffers), pulls(buffers), lookup, allowed(buffers), ownerCap);
     }
 

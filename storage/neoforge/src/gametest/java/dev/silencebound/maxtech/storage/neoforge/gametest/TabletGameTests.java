@@ -4,7 +4,7 @@ import com.mojang.authlib.GameProfile;
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -73,7 +73,7 @@ public final class TabletGameTests {
             "tablet_without_power_or_rights", "tablet_request_missing", "tablet_request_plans_job",
             "tablet_planned_jobs_bounded"};
     private static final BlockPos CORE = new BlockPos(5, 1, 2);
-    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final StoredKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
     private static final int COST = 50;
 
     static {
@@ -346,7 +346,7 @@ public final class TabletGameTests {
     }
 
     /** The recorded outcome of a stand-in requester. */
-    private record Request(KindKey<?> key, long amount) {
+    private record Request(StoredKey<?> key, long amount) {
     }
 
     /**
@@ -445,7 +445,7 @@ public final class TabletGameTests {
         }).thenExecute(() -> menu[0].removed(player)).thenSucceed();
     }
 
-    private static int plannedJobs(GameTestHelper helper, ServerPlayer player, @Nullable KindKey<?> key) {
+    private static int plannedJobs(GameTestHelper helper, ServerPlayer player, @Nullable StoredKey<?> key) {
         int count = 0;
         for (CraftingJob job : CraftingJobs.get(helper.getLevel()).all()) {
             if (job.requester().equals(Optional.of(player.getUUID())) && (key == null || job.key().equals(key))) {

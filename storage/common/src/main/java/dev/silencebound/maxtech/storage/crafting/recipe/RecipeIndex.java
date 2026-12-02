@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.recipe;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.api.crafting.Worker;
 import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
@@ -26,10 +26,10 @@ public final class RecipeIndex {
     public static final RecipeIndex EMPTY = new RecipeIndex(new Object2ObjectOpenHashMap<>(), 0);
     private static final Comparator<Recipe> BY_PRIORITY = Comparator.comparingInt(Recipe::priority).reversed();
 
-    private final Object2ObjectOpenHashMap<KindKey<?>, List<Recipe>> byOutput;
+    private final Object2ObjectOpenHashMap<StoredKey<?>, List<Recipe>> byOutput;
     private final int size;
 
-    private RecipeIndex(Object2ObjectOpenHashMap<KindKey<?>, List<Recipe>> byOutput, int size) {
+    private RecipeIndex(Object2ObjectOpenHashMap<StoredKey<?>, List<Recipe>> byOutput, int size) {
         this.byOutput = byOutput;
         this.size = size;
     }
@@ -40,12 +40,12 @@ public final class RecipeIndex {
      * output.
      */
     public static RecipeIndex build(List<? extends Collection<Recipe>> books, List<Worker> workers) {
-        Object2ObjectOpenHashMap<KindKey<?>, List<Recipe>> byOutput = new Object2ObjectOpenHashMap<>();
+        Object2ObjectOpenHashMap<StoredKey<?>, List<Recipe>> byOutput = new Object2ObjectOpenHashMap<>();
         Object2BooleanOpenHashMap<WorkerType> runnable = new Object2BooleanOpenHashMap<>();
         int size = 0;
         for (int b = 0; b < books.size(); b++) {
             for (Recipe recipe : books.get(b)) {
-                KindKey<?> output = recipe.mainOutput().key();
+                StoredKey<?> output = recipe.mainOutput().key();
                 if (!recipe.enabled() || !StorageKeys.storable(output) || !runs(recipe.worker(), workers, runnable)) {
                     continue;
                 }
@@ -80,13 +80,13 @@ public final class RecipeIndex {
     }
 
     /** The recipes making {@code key} as their main output, in planning order; empty for none. Allocation-free. */
-    public List<Recipe> recipesFor(KindKey<?> key) {
+    public List<Recipe> recipesFor(StoredKey<?> key) {
         List<Recipe> list = byOutput.get(key);
         return list == null ? List.of() : list;
     }
 
     /** Every main output some recipe makes; read-only. */
-    public Set<KindKey<?>> outputs() {
+    public Set<StoredKey<?>> outputs() {
         return Collections.unmodifiableSet(byOutput.keySet());
     }
 

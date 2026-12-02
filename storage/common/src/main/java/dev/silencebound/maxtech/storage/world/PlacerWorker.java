@@ -88,7 +88,7 @@ final class PlacerWorker extends TriggeredWorker {
             return NOTHING_HERE;
         }
         try (Transaction transaction = Transaction.openRoot()) {
-            if (transfer.extract(transfer.kindKey(key), 1, transaction) != 1) {
+            if (transfer.extract(transfer.storedKey(key), 1, transaction) != 1) {
                 return transfer.canOperate() ? NOTHING_TO_USE : Math.max(2, transfer.retryTicks());
             }
             ItemStack stack = key.toStack(1);
@@ -133,7 +133,7 @@ final class PlacerWorker extends TriggeredWorker {
         ItemStack stack = key.toStack(1);
         int wanted = kind().actionId(action()).equals(PlacerAction.DROP_ITEM) ? 1 : stack.getMaxStackSize();
         try (Transaction transaction = Transaction.openRoot()) {
-            long taken = transfer.extract(transfer.kindKey(key), wanted, transaction);
+            long taken = transfer.extract(transfer.storedKey(key), wanted, transaction);
             if (taken <= 0) {
                 return transfer.canOperate() ? NOTHING_TO_USE : Math.max(2, transfer.retryTicks());
             }
@@ -155,7 +155,7 @@ final class PlacerWorker extends TriggeredWorker {
     /** Stores a leftover stack as one operation in {@code transaction}; what does not fit drops at the target. */
     private static void giveBack(ServerLevel level, BlockPos target, ItemStack stack, StorageTransfer transfer,
             Transaction transaction) {
-        long back = transfer.insert(transfer.kindKey(ItemKey.of(stack)), stack.getCount(), transaction);
+        long back = transfer.insert(transfer.storedKey(ItemKey.of(stack)), stack.getCount(), transaction);
         stack.shrink((int) back);
         if (!stack.isEmpty()) {
             drop(level, target, stack);
@@ -176,7 +176,7 @@ final class PlacerWorker extends TriggeredWorker {
     private @Nullable ItemKey pick(NetworkState network, boolean placeable) {
         StorageContents contents = network.contents();
         for (ItemKey key : filter().exactKeys()) {
-            if ((!placeable || WorldContent.placeable(key)) && network.amount(network.kindKey(key)) > 0) {
+            if ((!placeable || WorldContent.placeable(key)) && network.amount(network.storedKey(key)) > 0) {
                 return key;
             }
         }
@@ -185,7 +185,8 @@ final class PlacerWorker extends TriggeredWorker {
             return null;
         }
         for (Int2LongMap.Entry entry : contents.snapshot().totals().int2LongEntrySet()) {
-            if (entry.getLongValue() > 0 && StorageKeys.inner(network.kindKey(entry.getIntKey())) instanceof ItemKey key
+            if (entry.getLongValue() > 0
+                    && StorageKeys.inner(network.storedKey(entry.getIntKey())) instanceof ItemKey key
                     && (!placeable || WorldContent.placeable(key))) {
                 var holder = key.item().builtInRegistryHolder();
                 for (TagKey<Item> tag : tags) {

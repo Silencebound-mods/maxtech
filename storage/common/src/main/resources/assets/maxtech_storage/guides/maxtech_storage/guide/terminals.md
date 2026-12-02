@@ -18,7 +18,7 @@ All of them open a searchable grid of everything stored.
 
 The <ItemLink id="maxtech_storage:storage_terminal" /> shows what its network holds. Left-click takes a stack, right-click
 half; click with a stack to store it. `@mod`, `#tag` and `$tooltip` refine the search. The rail left of the
-panel opens **Filter**: the kinds the grid lists (items, fluids, Mekanism's chemicals and so on, any mix, separately for
+panel opens **Filter**: the types the grid lists (items, fluids, Mekanism's chemicals and so on, any mix, separately for
 each terminal type), **Craftable** to show only what can be crafted, and the view filter slots. Click with a chemical tank on a chemical to fill it, right-click to empty it. Entries marked "C" can be
 crafted ([crafting requests](crafting_requests.md)).
 

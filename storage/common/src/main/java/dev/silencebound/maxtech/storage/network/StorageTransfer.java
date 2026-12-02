@@ -2,8 +2,8 @@ package dev.silencebound.maxtech.storage.network;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 // PLATFORM-LEAK: every network transfer runs in NeoForge's transfer transaction (PRD 7.2, cache is a view).
 import dev.silencebound.maxtech.lib.shim.transfer.resource.Resource;
 // PLATFORM-LEAK: see above.
@@ -35,7 +35,7 @@ public interface StorageTransfer {
      * Most of {@code kind} one operation moves: items, or mB of fluid. Kinds the network does not move (energy, unknown
      * resources) count as items here, and their operations move nothing.
      */
-    long batchLimit(ResourceKind<?> kind);
+    long batchLimit(ResourceType<?> kind);
 
     /**
      * Whether an operation could run now: the network is working and has energy for one. Changes nothing. Use it to
@@ -48,36 +48,36 @@ public interface StorageTransfer {
      * {@code transaction}, and returns how much went in. One operation when anything moved; a refused or empty
      * operation costs nothing. {@code amount} must not be negative. The network moves items and fluids only (ADR-0017):
      * a key of any other kind, an unknown resource included, moves nothing. Pass the network's interned key where the
-     * caller has it ({@link NetworkState#kindKey(int)}), so the move finds it without a second key.
+     * caller has it ({@link NetworkState#storedKey(int)}), so the move finds it without a second key.
      */
-    long insert(KindKey<?> key, long amount, TransactionContext transaction);
+    long insert(StoredKey<?> key, long amount, TransactionContext transaction);
 
     /**
-     * The kind key to move the item or fluid {@code resource} as: the network's interned one, so the move that follows
-     * finds it without a second lookup ({@link NetworkState#kindKey(Resource)}). For a device that reads resources off
-     * a foreign inventory; allocates no kind key for a key the network holds or tried recently.
+     * The stored key to move the item or fluid {@code resource} as: the network's interned one, so the move that
+     * follows finds it without a second lookup ({@link NetworkState#storedKey(Resource)}). For a device that reads
+     * resources off a foreign inventory; allocates no stored key for a key the network holds or tried recently.
      */
-    default KindKey<?> kindKey(Resource resource) {
-        return network().kindKey(resource);
+    default StoredKey<?> storedKey(Resource resource) {
+        return network().storedKey(resource);
     }
 
-    /** {@link #kindKey(Resource)} for an item key. */
-    default KindKey<?> kindKey(ItemKey key) {
-        return network().kindKey(key);
+    /** {@link #storedKey(Resource)} for an item key. */
+    default StoredKey<?> storedKey(ItemKey key) {
+        return network().storedKey(key);
     }
 
-    /** {@link #kindKey(Resource)} for a fluid key. */
-    default KindKey<?> kindKey(FluidKey key) {
-        return network().kindKey(key);
+    /** {@link #storedKey(Resource)} for a fluid key. */
+    default StoredKey<?> storedKey(FluidKey key) {
+        return network().storedKey(key);
     }
 
     /**
      * Takes up to {@code amount} of {@code key}, capped at one batch, out of the network's providers as part of
      * {@code transaction}, and returns how much came out. One operation when anything moved; a refused or empty
      * operation costs nothing. {@code amount} must not be negative. Moves only items and fluids, like
-     * {@link #insert(KindKey, long, TransactionContext)}.
+     * {@link #insert(StoredKey, long, TransactionContext)}.
      */
-    long extract(KindKey<?> key, long amount, TransactionContext transaction);
+    long extract(StoredKey<?> key, long amount, TransactionContext transaction);
 
     /**
      * Opens one operation over several keys of {@code kind} (M7E: a port taking mixed slots pays one operation per
@@ -88,7 +88,7 @@ public interface StorageTransfer {
      * within the returned amount. Every open operation must be closed with {@link #finishOperation}, in the same
      * transaction its moves ran in.
      */
-    long beginOperation(ResourceKind<?> kind);
+    long beginOperation(ResourceType<?> kind);
 
     /**
      * Closes the operation {@link #beginOperation} opened and pays for {@code moved}, the total its moves kept, as one
@@ -97,7 +97,7 @@ public interface StorageTransfer {
      * must roll {@code transaction} back. Without an open operation it returns false and changes nothing. Call it in a
      * {@code finally}, so an exception still closes the operation; the root then rolls back and nothing is counted.
      */
-    boolean finishOperation(ResourceKind<?> kind, long moved, TransactionContext transaction);
+    boolean finishOperation(ResourceType<?> kind, long moved, TransactionContext transaction);
 
     /**
      * Ticks to wait before an operation can pass again: 0 when {@link #canOperate()}, 10 when the network is not

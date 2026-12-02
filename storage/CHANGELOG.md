@@ -115,6 +115,8 @@ Api changes are marked **Api**.
   a controller that still lists one as a module drops it.
 
 ### Changed
+- Screens, tooltips, config and the guide count distinct stored items, fluids and chemicals as "types" instead of "kinds" ("12 types", "Storage by type", "Bytes per type"); the terminal's Kinds panel is now Types. Config keys and saved data are unchanged.
+- **Api** Storage's api follows Lib 0.36.0's rename (`KindKey` is `StoredKey`, `ResourceKind` is `ResourceType`) (Storage 0.14.0).
 - Research runs on Lib's research engine. Progress is shared per Lib team (the FTB Teams party, else the player alone); vanilla scoreboard teams no longer share research. Saved progress from earlier versions is imported the first time a world loads: each member brings their old team's nodes, points, tokens and scans to their team, and request and task boards follow the team. The old files stay as they were. Data packs, the tree's JSON and KubeJS edits are unchanged.
 - Crafting CPU clusters run on Lib's multiblocks: inner corners of a CPU wall are framed now, and the growth preview also shows a cluster's lines while a core is held (no growth cells, since a second core would conflict). Worlds load as before. A right click on any part of a formed cluster opens its core's progress view; with a block in hand it places the block.
 - The storage controller runs on Lib's multiblocks: inner corners of a controller wall are framed now, and a controller whose primary sits in an unloaded chunk waits for it instead of acting on its own. Controller blocks beyond `controller.size.max` belong to no controller (they used to become controllers of their own). A block placed from a named item next to a controller hands its alarm rules to it. Worlds load as before.

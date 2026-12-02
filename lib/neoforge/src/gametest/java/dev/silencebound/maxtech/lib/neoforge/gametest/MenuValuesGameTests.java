@@ -13,8 +13,8 @@ import dev.silencebound.maxtech.lib.api.menu.MenuValues;
 import dev.silencebound.maxtech.lib.api.menu.ProgressValue;
 import dev.silencebound.maxtech.lib.api.menu.TankValue;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.menu.MenuValuesPayload;
 import dev.silencebound.maxtech.lib.menu.ToolkitMenu;
 import dev.silencebound.maxtech.lib.platform.Platform;
@@ -84,11 +84,11 @@ public final class MenuValuesGameTests {
     private static final MenuValues<Host> FRESH_VALUES = FRESH_BUILDER.build();
 
     /** Tanks of the GameTest kind {@code maxtech_lib:test_glow}, given as a key and as a Lib tank, and a fluid tank. */
-    private static final MenuValues.Builder<KindHost> KIND_BUILDER = MenuValues.builder();
-    private static final TankValue GLOW = KIND_BUILDER.kindTank(h -> h.glow, h -> h.glowAmount, h -> 1000);
+    private static final MenuValues.Builder<ResourceHost> KIND_BUILDER = MenuValues.builder();
+    private static final TankValue GLOW = KIND_BUILDER.resourceTank(h -> h.glow, h -> h.glowAmount, h -> 1000);
     private static final TankValue GLOW_TANK = KIND_BUILDER.tank(ConduitApiGameTests.TEST_KIND, h -> h.glowTank);
-    private static final TankValue FLUID_TANK = KIND_BUILDER.tank(ResourceKinds.FLUID, h -> h.fluidTank);
-    private static final MenuValues<KindHost> KIND_VALUES = KIND_BUILDER.build();
+    private static final TankValue FLUID_TANK = KIND_BUILDER.tank(ResourceTypes.FLUID, h -> h.fluidTank);
+    private static final MenuValues<ResourceHost> KIND_VALUES = KIND_BUILDER.build();
 
     static {
         FUNCTIONS.register(NAMES[0], () -> MenuValuesGameTests::mirrorFollowsServer);
@@ -128,8 +128,8 @@ public final class MenuValuesGameTests {
     }
 
     /** A block entity with tanks of more than one kind. */
-    private static final class KindHost {
-        Optional<KindKey<?>> glow = Optional.empty();
+    private static final class ResourceHost {
+        Optional<StoredKey<?>> glow = Optional.empty();
         long glowAmount;
         final ResourceTank<Integer> glowTank = ResourceTank.create(ConduitApiGameTests.TEST_KIND, 2000, () -> {
         });
@@ -137,8 +137,8 @@ public final class MenuValuesGameTests {
         });
     }
 
-    private static final class KindMenu extends ToolkitMenu<KindHost> {
-        KindMenu(int containerId, Player player, @Nullable KindHost host) {
+    private static final class ResourceMenu extends ToolkitMenu<ResourceHost> {
+        ResourceMenu(int containerId, Player player, @Nullable ResourceHost host) {
             super(null, containerId, player, KIND_VALUES, host);
         }
 
@@ -392,8 +392,8 @@ public final class MenuValuesGameTests {
     private static void kindTanksSync(GameTestHelper helper) {
         var registries = helper.getLevel().registryAccess();
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
-        KindHost host = new KindHost();
-        host.glow = Optional.of(new KindKey<>(ConduitApiGameTests.TEST_KIND, 37));
+        ResourceHost host = new ResourceHost();
+        host.glow = Optional.of(new StoredKey<>(ConduitApiGameTests.TEST_KIND, 37));
         host.glowAmount = 600;
         host.glowTank.set(40, 1500);
         FluidTank saved = FluidTank.create(8000, () -> {
@@ -408,8 +408,8 @@ public final class MenuValuesGameTests {
         host.fluidTank.load(SaveViews.input(TagValueInput.create(ProblemReporter.DISCARDING, registries, missing)));
         helper.assertTrue(host.fluidTank.unknown(), "saved fluid still loads");
 
-        KindMenu server = new KindMenu(11, player, host);
-        KindMenu client = new KindMenu(11, player, null);
+        ResourceMenu server = new ResourceMenu(11, player, host);
+        ResourceMenu client = new ResourceMenu(11, player, null);
         List<MenuValuesPayload> sent = new ArrayList<>();
         server.sendValuesTo(sent::add);
         Runnable deliver = () -> {
@@ -422,11 +422,11 @@ public final class MenuValuesGameTests {
         server.broadcastChanges();
         deliver.run();
         MenuValueView view = client.values();
-        helper.assertValueEqual(view.resource(GLOW), Optional.of(new KindKey<>(ConduitApiGameTests.TEST_KIND, 37)),
+        helper.assertValueEqual(view.resource(GLOW), Optional.of(new StoredKey<>(ConduitApiGameTests.TEST_KIND, 37)),
                 "glow by key");
         helper.assertValueEqual(view.amount(GLOW), 600L, "glow amount");
-        helper.assertValueEqual(view.resource(GLOW_TANK), Optional.of(new KindKey<>(ConduitApiGameTests.TEST_KIND, 40)),
-                "glow tank");
+        helper.assertValueEqual(view.resource(GLOW_TANK),
+                Optional.of(new StoredKey<>(ConduitApiGameTests.TEST_KIND, 40)), "glow tank");
         helper.assertValueEqual(view.amount(GLOW_TANK), 1500L, "glow tank amount");
         helper.assertValueEqual(view.capacity(GLOW_TANK), 2000L, "glow tank capacity");
         boolean refused = false;
@@ -436,9 +436,9 @@ public final class MenuValuesGameTests {
             refused = true;
         }
         helper.assertTrue(refused, "fluid read of a glow tank not refused");
-        KindKey<?> unknown = view.resource(FLUID_TANK).orElseThrow();
+        StoredKey<?> unknown = view.resource(FLUID_TANK).orElseThrow();
         helper.assertTrue(unknown.isUnknown(), "unloaded fluid not unknown: " + unknown);
-        helper.assertValueEqual(unknown.kindId(), ResourceKinds.FLUID.id(), "unknown contents' kind");
+        helper.assertValueEqual(unknown.typeId(), ResourceTypes.FLUID.id(), "unknown contents' kind");
         helper.assertValueEqual(view.amount(FLUID_TANK), 2500L, "unknown contents' saved amount");
         helper.assertValueEqual(view.fluid(FLUID_TANK), Optional.empty(), "unknown contents as a fluid");
 
@@ -457,10 +457,10 @@ public final class MenuValuesGameTests {
                 deliver.run();
                 helper.assertValueEqual(view.fluid(FLUID_TANK), Optional.of(FluidKey.of(Fluids.LAVA)), "refilled");
                 helper.assertValueEqual(view.resource(FLUID_TANK),
-                        Optional.of(new KindKey<>(ResourceKinds.FLUID, FluidKey.of(Fluids.LAVA))), "refilled key");
+                        Optional.of(new StoredKey<>(ResourceTypes.FLUID, FluidKey.of(Fluids.LAVA))), "refilled key");
                 helper.assertValueEqual(view.amount(FLUID_TANK), 700L, "refilled amount");
                 helper.assertValueEqual(view.resource(GLOW_TANK),
-                        Optional.of(new KindKey<>(ConduitApiGameTests.TEST_KIND, 41)), "glow tank changed");
+                        Optional.of(new StoredKey<>(ConduitApiGameTests.TEST_KIND, 41)), "glow tank changed");
                 helper.succeed();
             }
         });

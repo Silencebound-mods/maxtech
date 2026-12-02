@@ -9,8 +9,8 @@ import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitContents;
 import dev.silencebound.maxtech.lib.api.conduit.Conduits;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import java.util.HexFormat;
 import java.util.Optional;
 import net.minecraft.commands.CommandSourceStack;
@@ -90,10 +90,10 @@ public final class GlassTubeDemoCommand {
     private static int contents(CommandContext<CommandSourceStack> context, boolean lane)
             throws CommandSyntaxException {
         boolean glow = context.getNodes().stream().anyMatch(node -> "value".equals(node.getNode().getName()));
-        Optional<KindKey<?>> resource;
+        Optional<StoredKey<?>> resource;
         if (glow) {
-            resource = Optional
-                    .of(new KindKey<>(ConduitApiGameTests.TEST_KIND, IntegerArgumentType.getInteger(context, "value")));
+            resource = Optional.of(
+                    new StoredKey<>(ConduitApiGameTests.TEST_KIND, IntegerArgumentType.getInteger(context, "value")));
         } else {
             ResourceLocation id = ResourceLocationArgument.getId(context, "fluid");
             Optional<Fluid> fluid = BuiltInRegistries.FLUID.getOptional(id)
@@ -101,7 +101,7 @@ public final class GlassTubeDemoCommand {
             if (fluid.isEmpty()) {
                 throw BAD_FLUID.create(id);
             }
-            resource = Optional.of(new KindKey<>(ResourceKinds.FLUID, FluidKey.of(fluid.get())));
+            resource = Optional.of(new StoredKey<>(ResourceTypes.FLUID, FluidKey.of(fluid.get())));
         }
         int fill = IntegerArgumentType.getInteger(context, "fill");
         Optional<Direction> upstream = Optional.empty();

@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.lib.transfer;
 
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaces;
 import dev.silencebound.maxtech.lib.api.transfer.PortFilter;
@@ -8,8 +8,8 @@ import dev.silencebound.maxtech.lib.api.transfer.PortSettings;
 import dev.silencebound.maxtech.lib.api.transfer.PortStatus;
 import dev.silencebound.maxtech.lib.config.ServerConfig;
 import dev.silencebound.maxtech.lib.inventory.LibResourceTank;
-import dev.silencebound.maxtech.lib.platform.KindLookup;
-import dev.silencebound.maxtech.lib.platform.KindStorage;
+import dev.silencebound.maxtech.lib.platform.ResourceLookup;
+import dev.silencebound.maxtech.lib.platform.ResourceStorage;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
@@ -22,13 +22,14 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The side of a port for one tank kind (fluids, or a compat module's kind): Lib tanks against the kind's storage beside
- * it, reached through {@link KindLookup} (the kind's {@code KindBridge} on NeoForge). Every operation is one root
- * transaction made of {@link KindMoves}, which count only what both sides moved and touch a side without transactions
- * last; after a move with such a side the operation commits at once. A push empties the pushing tanks in the order they
- * were added; a pull fills the pulling tanks first-fit, and between two Lib ports the pusher fills the other port's
- * pulling tanks. Tanks with unknown contents are never pushed from or filled. A read-only look comes first where the
- * port's own side decides (nothing to push, no room to pull into, an empty source), so those open no transaction; a
- * full foreign target can only be found by simulating, inside the operation's transaction. Server thread only.
+ * it, reached through {@link ResourceLookup} (the kind's {@code ResourceBridge} on NeoForge). Every operation is one
+ * root transaction made of {@link ResourceMoves}, which count only what both sides moved and touch a side without
+ * transactions last; after a move with such a side the operation commits at once. A push empties the pushing tanks in
+ * the order they were added; a pull fills the pulling tanks first-fit, and between two Lib ports the pusher fills the
+ * other port's pulling tanks. Tanks with unknown contents are never pushed from or filled. A read-only look comes first
+ * where the port's own side decides (nothing to push, no room to pull into, an empty source), so those open no
+ * transaction; a full foreign target can only be found by simulating, inside the operation's transaction. Server thread
+ * only.
  *
  * @param <K>
  *            the key type of the kind
@@ -41,30 +42,30 @@ final class TankChannel<K> extends PortChannel {
     /** {@link #push}/{@link #pull}: something to move, but the other side refused it. */
     private static final long REFUSED = -2;
 
-    private final ResourceKind<K> tankKind;
+    private final ResourceType<K> tankKind;
     private final List<LibResourceTank<K>> tanks;
-    private final List<KindStorage<K>> storages;
+    private final List<ResourceStorage<K>> storages;
     private final boolean[] pushes;
     private final boolean[] pulls;
-    private final KindStorage<K> pullSide = new PullTanks();
-    private final FaceLookup<KindStorage<K>> lookup;
-    private final @Nullable Face<KindStorage<K>>[] faces = newFaces();
+    private final ResourceStorage<K> pullSide = new PullTanks();
+    private final FaceLookup<ResourceStorage<K>> lookup;
+    private final @Nullable Face<ResourceStorage<K>>[] faces = newFaces();
     private @Nullable PortFilter<K> filter;
     /** The key the filter last answered for, so a tank full of one resource is tested once. */
     private @Nullable K tested;
     private boolean testedAllowed;
 
-    TankChannel(ResourceKind<K> kind, List<LibResourceTank<K>> tanks, boolean[] pushes, boolean[] pulls,
-            KindLookup<K> lookup, Set<PortFaceMode> allowed, long ownerCap) {
+    TankChannel(ResourceType<K> kind, List<LibResourceTank<K>> tanks, boolean[] pushes, boolean[] pulls,
+            ResourceLookup<K> lookup, Set<PortFaceMode> allowed, long ownerCap) {
         super(kind, allowed, ownerCap);
         this.tankKind = kind;
         this.tanks = List.copyOf(tanks);
-        KindStorage<?>[] wrapped = new KindStorage<?>[tanks.size()];
+        ResourceStorage<?>[] wrapped = new ResourceStorage<?>[tanks.size()];
         for (int i = 0; i < wrapped.length; i++) {
             wrapped[i] = new OwnTank<>(tanks.get(i));
         }
         @SuppressWarnings("unchecked") // each wrapper holds a tank of this kind
-        List<KindStorage<K>> own = (List<KindStorage<K>>) (List<?>) List.of(wrapped);
+        List<ResourceStorage<K>> own = (List<ResourceStorage<K>>) (List<?>) List.of(wrapped);
         this.storages = own;
         this.pushes = pushes;
         this.pulls = pulls;
@@ -110,7 +111,7 @@ final class TankChannel<K> extends PortChannel {
         for (int step = 0; step < 6; step++) {
             int i = cursor + step < 6 ? cursor + step : cursor + step - 6;
             PortFaceMode mode = PortFaces.get(packed, FACES[i]);
-            Face<KindStorage<K>> face = faces[i];
+            Face<ResourceStorage<K>> face = faces[i];
             if (mode == PortFaceMode.OFF || face == null) {
                 continue;
             }
@@ -134,7 +135,7 @@ final class TankChannel<K> extends PortChannel {
                 continue;
             }
             // The capability shows the neighbour is really there, a neighbouring port included.
-            KindStorage<K> storage = face.lookup.find();
+            ResourceStorage<K> storage = face.lookup.find();
             if (storage == null) {
                 continue;
             }
@@ -166,7 +167,7 @@ final class TankChannel<K> extends PortChannel {
      * Moves up to {@code amount} from the pushing tanks into {@code target}, which is the pulling side of {@code port}
      * when that is not null; returns what moved or a code below 1.
      */
-    private long push(KindStorage<K> target, @Nullable TankChannel<K> port, long amount) {
+    private long push(ResourceStorage<K> target, @Nullable TankChannel<K> port, long amount) {
         boolean work = false;
         boolean fits = false;
         for (int b = 0; b < tanks.size() && !fits; b++) {
@@ -194,7 +195,8 @@ final class TankChannel<K> extends PortChannel {
                 if (key == null) {
                     continue;
                 }
-                long step = KindMoves.move(storages.get(b), target, key, Math.min(amount - moved, tank.amount()), root);
+                long step = ResourceMoves.move(storages.get(b), target, key, Math.min(amount - moved, tank.amount()),
+                        root);
                 moved += step;
                 if (foreign && step > 0) {
                     // The foreign side cannot roll back: commit now, nothing more in this transaction.
@@ -231,7 +233,7 @@ final class TankChannel<K> extends PortChannel {
     }
 
     /** Moves up to {@code amount} from {@code source} into the pulling tanks; returns what moved or a code. */
-    private long pull(KindStorage<K> source, long amount) {
+    private long pull(ResourceStorage<K> source, long amount) {
         if (!pullRoom()) {
             return NOTHING;
         }
@@ -261,7 +263,7 @@ final class TankChannel<K> extends PortChannel {
                 if (key == null || available <= 0 || !allows(key) || !mayFitPull(key)) {
                     continue;
                 }
-                long step = KindMoves.move(source, pullSide, key, Math.min(amount - moved, available), root);
+                long step = ResourceMoves.move(source, pullSide, key, Math.min(amount - moved, available), root);
                 moved += step;
                 if (foreign && step > 0) {
                     break;
@@ -323,8 +325,8 @@ final class TankChannel<K> extends PortChannel {
         return "TankChannel[" + tankKind.id() + ", " + tanks.size() + " tanks]";
     }
 
-    /** One of the port's tanks as a storage for {@link KindMoves}; always transactional. */
-    private static final class OwnTank<K> implements KindStorage<K> {
+    /** One of the port's tanks as a storage for {@link ResourceMoves}; always transactional. */
+    private static final class OwnTank<K> implements ResourceStorage<K> {
         private final LibResourceTank<K> tank;
 
         OwnTank(LibResourceTank<K> tank) {
@@ -377,7 +379,7 @@ final class TankChannel<K> extends PortChannel {
     }
 
     /** The pulling tanks as one storage that fills them first-fit in the order they were added; takes in only. */
-    private final class PullTanks implements KindStorage<K> {
+    private final class PullTanks implements ResourceStorage<K> {
         @Override
         public int size() {
             return 0;

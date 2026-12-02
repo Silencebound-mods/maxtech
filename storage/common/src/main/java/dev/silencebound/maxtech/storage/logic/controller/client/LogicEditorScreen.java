@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.logic.controller.client;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.storage.network.KindPicks;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.storage.network.ResourcePicks;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
@@ -1430,10 +1430,10 @@ public final class LogicEditorScreen extends ExtractScreen {
 
     /** Adds resources of other stored kinds (Mekanism's chemicals) whose id or name contains {@code query}. */
     private static void addOthers(String query, List<LogicKey> found) {
-        List<KindKey<?>> others = new ArrayList<>();
-        KindPicks.search(query, key -> KeyDisplay.name(key).getString().toLowerCase(Locale.ROOT).contains(query),
+        List<StoredKey<?>> others = new ArrayList<>();
+        ResourcePicks.search(query, key -> KeyDisplay.name(key).getString().toLowerCase(Locale.ROOT).contains(query),
                 ITEM_RESULTS - found.size(), others);
-        for (KindKey<?> other : others) {
+        for (StoredKey<?> other : others) {
             found.add(LogicKey.of(other));
         }
     }

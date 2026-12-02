@@ -6,8 +6,8 @@ import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.inventory.ResourceTank;
 import dev.silencebound.maxtech.lib.api.inventory.SlotRole;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import java.util.function.IntConsumer;
 import java.util.function.Predicate;
 import net.minecraft.world.item.ItemStack;
@@ -23,9 +23,9 @@ public final class LibInventoryFactory implements InventoryFactory.Factory {
 
     @Override
     @SuppressWarnings("unchecked") // a fluid tank is a tank of FluidKey, which K is when the kind is FLUID
-    public <K> ResourceTank<K> tank(ResourceKind<K> kind, long capacity, Predicate<? super K> filter,
+    public <K> ResourceTank<K> tank(ResourceType<K> kind, long capacity, Predicate<? super K> filter,
             Runnable onChange) {
-        if (kind == ResourceKinds.FLUID) {
+        if (kind == ResourceTypes.FLUID) {
             return (ResourceTank<K>) new LibFluidTank(capacity, (Predicate<? super FluidKey>) filter, onChange);
         }
         return new LibResourceTank<>(kind, capacity, filter, onChange);

@@ -3,8 +3,8 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.resource.EnergyKey;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.resource.UnknownResource;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -49,8 +49,8 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
- * The saves, item components and payloads that kept the stack key format when Storage moved to kind keys (KindKey part
- * e): generator outputs, pattern terminal drafts, cell summaries and the payloads on
+ * The saves, item components and payloads that kept the stack key format when Storage moved to stored keys (StoredKey
+ * part e): generator outputs, pattern terminal drafts, cell summaries and the payloads on
  * {@link StorageKeys#STACK_STREAM_FORMAT} write exactly what {@code StackKey}'s codecs wrote, and read it back. The
  * payloads a client sends in that format carry only item and fluid keys.
  */
@@ -64,7 +64,7 @@ public final class StackFormatGameTests {
 
     static {
         StorageTestEnvironment.init();
-        KindTestContent.init();
+        ResourceTestContent.init();
         register("kindkey_stack_format_saves", StackFormatGameTests::saves);
         register("kindkey_stack_format_stream", StackFormatGameTests::stream);
         register("kindkey_stack_format_stock_rules", StackFormatGameTests::stockRules);
@@ -98,32 +98,32 @@ public final class StackFormatGameTests {
     private static void saves(GameTestHelper helper) {
         RegistryOps<Tag> ops = RegistryOps.create(NbtOps.INSTANCE, helper.getLevel().registryAccess());
         for (StackKey key : List.<StackKey>of(NAMED, WATER)) {
-            KindKey<?> kindKey = StorageKeys.wrap(key);
-            helper.assertValueEqual(StorageKeys.STACK_FORMAT.encodeStart(ops, kindKey).getOrThrow(), stackTag(ops, key),
-                    "the stack key format of " + key);
-            helper.assertValueEqual(StorageKeys.STACK_FORMAT.parse(ops, stackTag(ops, key)).getOrThrow(), kindKey,
+            StoredKey<?> storedKey = StorageKeys.wrap(key);
+            helper.assertValueEqual(StorageKeys.STACK_FORMAT.encodeStart(ops, storedKey).getOrThrow(),
+                    stackTag(ops, key), "the stack key format of " + key);
+            helper.assertValueEqual(StorageKeys.STACK_FORMAT.parse(ops, stackTag(ops, key)).getOrThrow(), storedKey,
                     "an old tag of " + key + " reads back");
 
-            GeneratorSettings settings = GeneratorSettings.DEFAULT.withOutput(Optional.of(kindKey));
+            GeneratorSettings settings = GeneratorSettings.DEFAULT.withOutput(Optional.of(storedKey));
             CompoundTag generator = (CompoundTag) GeneratorSettings.CODEC.encodeStart(ops, settings).getOrThrow();
             helper.assertValueEqual(generator.get("output"), stackTag(ops, key), "generator output of " + key);
             helper.assertValueEqual(GeneratorSettings.CODEC.parse(ops, generator).getOrThrow(), settings,
                     "generator settings of " + key + " round trip");
 
-            PatternDraft.Input input = PatternDraft.Input.of(kindKey, 3);
+            PatternDraft.Input input = PatternDraft.Input.of(storedKey, 3);
             CompoundTag draft = (CompoundTag) PatternDraft.Input.CODEC.encodeStart(ops, input).getOrThrow();
             helper.assertValueEqual(draft.get("key"), stackTag(ops, key), "draft input of " + key);
             helper.assertValueEqual(PatternDraft.Input.CODEC.parse(ops, draft).getOrThrow(), input,
                     "draft input of " + key + " round trip");
 
-            CellContents contents = new CellContents(List.of(new CellContents.Entry(kindKey, 7)), 1);
+            CellContents contents = new CellContents(List.of(new CellContents.Entry(storedKey, 7)), 1);
             CompoundTag summary = (CompoundTag) CellContents.CODEC.encodeStart(ops, contents).getOrThrow();
             Tag entry = summary.getList("top", Tag.TAG_COMPOUND).get(0);
             helper.assertValueEqual(((CompoundTag) entry).get("key"), stackTag(ops, key), "cell summary of " + key);
             helper.assertValueEqual(CellContents.CODEC.parse(ops, summary).getOrThrow(), contents,
                     "cell summary of " + key + " round trip");
         }
-        KindKey<?> energy = new KindKey<>(ResourceKinds.ENERGY, EnergyKey.INSTANCE);
+        StoredKey<?> energy = new StoredKey<>(ResourceTypes.ENERGY, EnergyKey.INSTANCE);
         helper.assertTrue(StorageKeys.STACK_FORMAT.encodeStart(ops, energy).isError(),
                 "energy has no stack key format");
         helper.succeed();
@@ -141,7 +141,7 @@ public final class StackFormatGameTests {
             helper.assertValueEqual(StorageKeys.STACK_STREAM_FORMAT.decode(old), StorageKeys.wrap(key),
                     "old bytes of " + key + " read back");
         }
-        KindKey<?> energy = new KindKey<>(ResourceKinds.ENERGY, EnergyKey.INSTANCE);
+        StoredKey<?> energy = new StoredKey<>(ResourceTypes.ENERGY, EnergyKey.INSTANCE);
         boolean refused = false;
         try {
             StorageKeys.STACK_STREAM_FORMAT
@@ -174,9 +174,9 @@ public final class StackFormatGameTests {
      */
     private static void stockRules(GameTestHelper helper) {
         StockRule base = new StockRule(Optional.empty(), 64, 16, 8, 2, 1, StockRule.Redstone.HIGH, true);
-        List<Optional<KindKey<?>>> keys = List.of(Optional.of(StorageKeys.of(NAMED)),
+        List<Optional<StoredKey<?>>> keys = List.of(Optional.of(StorageKeys.of(NAMED)),
                 Optional.of(StorageKeys.of(WATER)), Optional.empty(),
-                Optional.of(new KindKey<>(ResourceKinds.ENERGY, EnergyKey.INSTANCE)));
+                Optional.of(new StoredKey<>(ResourceTypes.ENERGY, EnergyKey.INSTANCE)));
         List<Optional<StackKey>> wire = List.of(Optional.of(NAMED), Optional.of(WATER), Optional.empty(),
                 Optional.empty());
         for (int i = 0; i < keys.size(); i++) {
@@ -227,33 +227,33 @@ public final class StackFormatGameTests {
      * {@link StorageKeys#STACK_OR_KIND_FORMAT} saves them as {@code StackKey.CODEC} did and reads those saves back, and
      * both {@link StorageKeys#STACK_OR_KIND_TO_CLIENT} and {@link StorageKeys#STACK_OR_KIND_TO_SERVER} write
      * {@code StackKey.STREAM_CODEC}'s bytes (leading byte 0 for an item, 1 for a fluid) and read them back. A key of
-     * another kind leads with byte 2 and saves as {@code KindKey.CODEC} does.
+     * another kind leads with byte 2 and saves as {@code StoredKey.CODEC} does.
      */
     private static void stackOrKind(GameTestHelper helper) {
         RegistryOps<Tag> ops = RegistryOps.create(NbtOps.INSTANCE, helper.getLevel().registryAccess());
-        List<StreamCodec<RegistryFriendlyByteBuf, KindKey<?>>> streams = List.of(StorageKeys.STACK_OR_KIND_TO_CLIENT,
+        List<StreamCodec<RegistryFriendlyByteBuf, StoredKey<?>>> streams = List.of(StorageKeys.STACK_OR_KIND_TO_CLIENT,
                 StorageKeys.STACK_OR_KIND_TO_SERVER);
         for (StackKey key : List.<StackKey>of(NAMED, WATER)) {
-            KindKey<?> kindKey = StorageKeys.wrap(key);
-            helper.assertValueEqual(StorageKeys.STACK_OR_KIND_FORMAT.encodeStart(ops, kindKey).getOrThrow(),
+            StoredKey<?> storedKey = StorageKeys.wrap(key);
+            helper.assertValueEqual(StorageKeys.STACK_OR_KIND_FORMAT.encodeStart(ops, storedKey).getOrThrow(),
                     stackTag(ops, key), "the save of " + key);
             helper.assertValueEqual(StorageKeys.STACK_OR_KIND_FORMAT.parse(ops, stackTag(ops, key)).getOrThrow(),
-                    kindKey, "an old save of " + key + " reads back");
-            for (StreamCodec<RegistryFriendlyByteBuf, KindKey<?>> stream : streams) {
+                    storedKey, "an old save of " + key + " reads back");
+            for (StreamCodec<RegistryFriendlyByteBuf, StoredKey<?>> stream : streams) {
                 RegistryFriendlyByteBuf old = buffer(helper);
                 StackKey.STREAM_CODEC.encode(old, key);
                 RegistryFriendlyByteBuf now = buffer(helper);
-                stream.encode(now, kindKey);
+                stream.encode(now, storedKey);
                 helper.assertTrue(old.equals(now), "the same bytes for " + key);
                 helper.assertValueEqual((int) now.getByte(0), key instanceof FluidKey ? 1 : 0, "the leading byte");
-                helper.assertValueEqual(stream.decode(old), kindKey, "old bytes of " + key + " read back");
+                helper.assertValueEqual(stream.decode(old), storedKey, "old bytes of " + key + " read back");
                 helper.assertValueEqual(old.readableBytes(), 0, "every byte read");
             }
         }
-        KindKey<Integer> other = new KindKey<>(KindTestContent.SIMULATING, 7);
+        StoredKey<Integer> other = new StoredKey<>(ResourceTestContent.SIMULATING, 7);
         helper.assertValueEqual(StorageKeys.STACK_OR_KIND_FORMAT.encodeStart(ops, other).getOrThrow(),
-                KindKey.CODEC.encodeStart(ops, other).getOrThrow(), "another kind saves as a kind key");
-        for (StreamCodec<RegistryFriendlyByteBuf, KindKey<?>> stream : streams) {
+                StoredKey.CODEC.encodeStart(ops, other).getOrThrow(), "another kind saves as a stored key");
+        for (StreamCodec<RegistryFriendlyByteBuf, StoredKey<?>> stream : streams) {
             RegistryFriendlyByteBuf buffer = buffer(helper);
             stream.encode(buffer, other);
             helper.assertValueEqual((int) buffer.getByte(0), 2, "another kind leads with byte 2");
@@ -263,9 +263,9 @@ public final class StackFormatGameTests {
     }
 
     /** Whether {@code key} is an item or a fluid key, the only kinds the stack key format holds. */
-    private static boolean itemOrFluid(KindKey<?> key) {
-        return (key.kind() == ResourceKinds.ITEM && key.key() instanceof ItemKey)
-                || (key.kind() == ResourceKinds.FLUID && key.key() instanceof FluidKey);
+    private static boolean itemOrFluid(StoredKey<?> key) {
+        return (key.type() == ResourceTypes.ITEM && key.key() instanceof ItemKey)
+                || (key.type() == ResourceTypes.FLUID && key.key() instanceof FluidKey);
     }
 
     /**
@@ -274,9 +274,9 @@ public final class StackFormatGameTests {
      * encoded, so a client can never send one.
      */
     private static void clientPayloads(GameTestHelper helper) {
-        List<KindKey<?>> others = List.of(new KindKey<>(ResourceKinds.ENERGY, EnergyKey.INSTANCE), unknown());
-        for (KindKey<?> key : List.<KindKey<?>>of(StorageKeys.of(NAMED), StorageKeys.of(WATER))) {
-            List<KindKey<?>> read = new ArrayList<>();
+        List<StoredKey<?>> others = List.of(new StoredKey<>(ResourceTypes.ENERGY, EnergyKey.INSTANCE), unknown());
+        for (StoredKey<?> key : List.<StoredKey<?>>of(StorageKeys.of(NAMED), StorageKeys.of(WATER))) {
+            List<StoredKey<?>> read = new ArrayList<>();
             read.add(roundTrip(helper, PatternPanel.Ghost.CODEC, new PatternPanel.Ghost(1, 2, key)).key());
             read.add(roundTrip(helper, BoardMenu.Post.CODEC, new BoardMenu.Post(1, key, 2)).item());
             read.add(roundTrip(helper, OrderList.Plan.CODEC,
@@ -286,12 +286,12 @@ public final class StackFormatGameTests {
                     new PatternTransfer(1, Optional.empty(), Optional.empty(), List.of(entry), List.of(entry)));
             read.add(transfer.inputs().getFirst().key());
             read.add(transfer.outputs().getFirst().key());
-            for (KindKey<?> got : read) {
+            for (StoredKey<?> got : read) {
                 helper.assertValueEqual(got, key, "a client payload's key");
                 helper.assertTrue(itemOrFluid(got), "an item or fluid key: " + got);
             }
         }
-        for (KindKey<?> other : others) {
+        for (StoredKey<?> other : others) {
             refused(helper, PatternPanel.Ghost.CODEC, new PatternPanel.Ghost(1, 2, other), "a ghost of " + other);
             refused(helper, BoardMenu.Post.CODEC, new BoardMenu.Post(1, other, 2), "a post of " + other);
             refused(helper, OrderList.Plan.CODEC, new OrderList.Plan(1, 2, List.of(new CraftingPlanner.Root(other, 3))),
@@ -305,10 +305,10 @@ public final class StackFormatGameTests {
     }
 
     /** An unknown resource of a kind no loaded mod registers. */
-    private static KindKey<?> unknown() {
+    private static StoredKey<?> unknown() {
         ResourceLocation kind = ResourceLocation.fromNamespaceAndPath("maxtech_missing", "essence");
         CompoundTag raw = new CompoundTag();
-        raw.putString(KindKey.KIND_FIELD, kind.toString());
+        raw.putString(StoredKey.TYPE_FIELD, kind.toString());
         return UnknownResource.key(kind, raw);
     }
 

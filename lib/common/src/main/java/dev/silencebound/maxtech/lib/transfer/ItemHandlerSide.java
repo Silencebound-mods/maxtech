@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.lib.transfer;
 
-import dev.silencebound.maxtech.lib.platform.KindStorage;
+import dev.silencebound.maxtech.lib.platform.ResourceStorage;
 import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 import dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirect;
 import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
@@ -9,18 +9,18 @@ import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext
 import org.jspecify.annotations.Nullable;
 
 /**
- * The item handler beside a port as a {@link KindStorage} for {@link KindMoves}: inserts stack like
+ * The item handler beside a port as a {@link ResourceStorage} for {@link ResourceMoves}: inserts stack like
  * {@link ItemChannel#insertStacking}, extracts take from the index set with {@link #over}. One per channel, reused for
  * each move, so a move allocates nothing. Server thread only.
  * <p>
  * An item handler behind a {@link LegacyDirect} wrapper has no transactions, so this side answers
- * {@link #transactional()} false and moves on it at once, past the deferred ledger (as {@code ForeignKinds}); then
- * {@link ItemChannel} moves through {@link KindMoves} foreign side last, which simulates this side, moves Lib's side in
- * a nested transaction, carries this side out last and keeps only what really moved. A direct extract takes the
+ * {@link #transactional()} false and moves on it at once, past the deferred ledger (as {@code ForeignResources}); then
+ * {@link ItemChannel} moves through {@link ResourceMoves} foreign side last, which simulates this side, moves Lib's
+ * side in a nested transaction, carries this side out last and keeps only what really moved. A direct extract takes the
  * resource from any of the handler's slots, not only {@code index}; the amount is what counts. Every other handler
  * (Lib's own, vendored-api ones) is transactional.
  */
-final class ItemHandlerSide implements KindStorage<ItemResource> {
+final class ItemHandlerSide implements ResourceStorage<ItemResource> {
     private @Nullable ResourceHandler<ItemResource> handler;
     private int index;
 

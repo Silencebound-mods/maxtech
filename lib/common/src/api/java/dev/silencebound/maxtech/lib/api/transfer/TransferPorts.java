@@ -5,8 +5,8 @@ import dev.silencebound.maxtech.lib.api.energy.EnergyRole;
 import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.inventory.ResourceTank;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -34,8 +34,8 @@ import org.jspecify.annotations.Nullable;
  * ports in a level slow down rather than cost more tick time. An owner with a budget of its own passes its group with
  * {@link Builder#tasks}.
  * <p>
- * Ports move items, tanks of any kind with a {@code KindBridge} (fluids built in, at {@code transfer.fluidPerOp} per
- * operation, which other tank kinds use too) and standalone energy buffers as FE (ADR-0018).
+ * Ports move items, tanks of any kind with a {@code ResourceBridge} (fluids built in, at {@code transfer.fluidPerOp}
+ * per operation, which other tank kinds use too) and standalone energy buffers as FE (ADR-0018).
  */
 @ApiStatus.Experimental
 public final class TransferPorts {
@@ -62,7 +62,7 @@ public final class TransferPorts {
     public static final class Builder {
         private @Nullable Function<ServerLevel, TaskGroup> tasks;
         private final List<Buffer> buffers = new ArrayList<>();
-        private final Map<ResourceKind<?>, Long> rates = new LinkedHashMap<>();
+        private final Map<ResourceType<?>, Long> rates = new LinkedHashMap<>();
         private PortSettings defaults = PortSettings.EMPTY;
         private Runnable onSettingsChanged = () -> {
         };
@@ -89,7 +89,7 @@ public final class TransferPorts {
          * {@code PULL}.
          */
         public Builder items(ItemSlots slots, Set<PortFaceMode> modes) {
-            return buffer(ResourceKinds.ITEM, slots, modes);
+            return buffer(ResourceTypes.ITEM, slots, modes);
         }
 
         /** Adds {@code tank} as a buffer of its kind taking part in {@code modes}, as {@link #items} does. */
@@ -122,7 +122,7 @@ public final class TransferPorts {
          */
         public Builder energy(EnergyEndpoint endpoint, Set<PortFaceMode> modes, Runnable onChange) {
             checkStandalone(endpoint);
-            return buffer(ResourceKinds.ENERGY,
+            return buffer(ResourceTypes.ENERGY,
                     new TransferPortFactory.EnergyBuffer(endpoint, Objects.requireNonNull(onChange, "onChange")),
                     modes);
         }
@@ -132,7 +132,7 @@ public final class TransferPorts {
          * player's rate cap ({@link PortSettings#rate}, 0 for no player cap) can lower it further. Throws for a cap
          * below 1.
          */
-        public Builder rate(ResourceKind<?> kind, long cap) {
+        public Builder rate(ResourceType<?> kind, long cap) {
             if (cap < 1) {
                 throw new IllegalArgumentException("Port rate cap must be at least 1, got " + cap);
             }
@@ -162,13 +162,13 @@ public final class TransferPorts {
          * {@code rate} names a kind without one, {@link IllegalArgumentException} for an energy buffer that joined an
          * energy network since it was added, item slots not made by {@code ItemSlots.builder}, a tank not made by
          * {@link ResourceTank#create} or {@link FluidTank#create}, or a tank of a kind without a registered
-         * {@code KindBridge}.
+         * {@code ResourceBridge}.
          */
         public TransferPort build() {
             if (buffers.isEmpty()) {
                 throw new IllegalStateException("A transfer port needs at least one buffer");
             }
-            for (ResourceKind<?> kind : rates.keySet()) {
+            for (ResourceType<?> kind : rates.keySet()) {
                 if (allowed(kind).isEmpty()) {
                     throw new IllegalStateException("rate names " + kind + ", which has no buffer");
                 }
@@ -204,7 +204,7 @@ public final class TransferPorts {
         }
 
         /** The modes faces of {@code kind} may take with the buffers added so far; empty without a buffer of it. */
-        Set<PortFaceMode> allowed(ResourceKind<?> kind) {
+        Set<PortFaceMode> allowed(ResourceType<?> kind) {
             EnumSet<PortFaceMode> modes = EnumSet.noneOf(PortFaceMode.class);
             for (Buffer buffer : buffers) {
                 if (buffer.kind == kind) {
@@ -215,7 +215,7 @@ public final class TransferPorts {
             return modes;
         }
 
-        private Builder buffer(ResourceKind<?> kind, Object buffer, Set<PortFaceMode> modes) {
+        private Builder buffer(ResourceType<?> kind, Object buffer, Set<PortFaceMode> modes) {
             Objects.requireNonNull(buffer, "buffer");
             EnumSet<PortFaceMode> active = EnumSet.noneOf(PortFaceMode.class);
             for (PortFaceMode mode : modes) {
@@ -230,7 +230,7 @@ public final class TransferPorts {
             return this;
         }
 
-        private record Buffer(ResourceKind<?> kind, Object buffer, Set<PortFaceMode> modes) {
+        private record Buffer(ResourceType<?> kind, Object buffer, Set<PortFaceMode> modes) {
         }
     }
 }

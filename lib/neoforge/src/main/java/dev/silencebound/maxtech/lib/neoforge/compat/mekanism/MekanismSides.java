@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.lib.neoforge.compat.mekanism;
 
 import com.mojang.logging.LogUtils;
-import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindBridge;
+import dev.silencebound.maxtech.lib.neoforge.api.transfer.ResourceBridge;
 import java.util.function.IntSupplier;
 import mekanism.common.lib.transmitter.TransmissionType;
 import mekanism.common.tile.component.TileComponentConfig;
@@ -14,11 +14,12 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import org.slf4j.Logger;
 
 /**
- * The chemical bridge's face hint ({@link KindBridge#faces}): a Mekanism block's side configuration for chemicals,
+ * The chemical bridge's face hint ({@link ResourceBridge#faces}): a Mekanism block's side configuration for chemicals,
  * which faces take chemicals in and which give them out, read from its {@code ISideConfiguration} (Mekanism's main jar,
  * not its api; compiled against, loaded only with Mekanism). A block without a side configuration (a pipe) answers
- * {@link KindBridge#UNKNOWN_FACES}, and so does any Mekanism whose internals changed: every touch of a main-jar type is
- * in {@link Reader}, called only inside {@link #guarded}. Reads the block entity of a loaded block; moves nothing.
+ * {@link ResourceBridge#UNKNOWN_FACES}, and so does any Mekanism whose internals changed: every touch of a main-jar
+ * type is in {@link Reader}, called only inside {@link #guarded}. Reads the block entity of a loaded block; moves
+ * nothing.
  */
 final class MekanismSides {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -29,15 +30,15 @@ final class MekanismSides {
 
     static int faces(ServerLevel level, BlockPos pos, boolean insert) {
         if (!level.isLoaded(pos)) {
-            return KindBridge.UNKNOWN_FACES;
+            return ResourceBridge.UNKNOWN_FACES;
         }
         BlockEntity entity = level.getBlockEntity(pos);
-        return entity == null ? KindBridge.UNKNOWN_FACES : guarded(() -> Reader.faces(entity, insert));
+        return entity == null ? ResourceBridge.UNKNOWN_FACES : guarded(() -> Reader.faces(entity, insert));
     }
 
     /**
-     * {@code read}'s answer, or {@link KindBridge#UNKNOWN_FACES} when it fails to link (a Mekanism without the classes
-     * or methods it calls), warned once.
+     * {@code read}'s answer, or {@link ResourceBridge#UNKNOWN_FACES} when it fails to link (a Mekanism without the
+     * classes or methods it calls), warned once.
      */
     static int guarded(IntSupplier read) {
         try {
@@ -48,7 +49,7 @@ final class MekanismSides {
                 LOGGER.warn("Mekanism's side configuration could not be read; storage buses check sides by simulation",
                         e);
             }
-            return KindBridge.UNKNOWN_FACES;
+            return ResourceBridge.UNKNOWN_FACES;
         }
     }
 
@@ -61,7 +62,7 @@ final class MekanismSides {
 
         static int faces(BlockEntity entity, boolean insert) {
             if (!(entity instanceof ISideConfiguration configurable)) {
-                return KindBridge.UNKNOWN_FACES;
+                return ResourceBridge.UNKNOWN_FACES;
             }
             TileComponentConfig config = configurable.getConfig();
             int mask = 0;

@@ -9,7 +9,7 @@ import com.refinedmods.refinedstorage.api.resource.ResourceKey;
 import com.refinedmods.refinedstorage.api.storage.root.RootStorageListener;
 import com.refinedmods.refinedstorage.common.api.RefinedStorageApi;
 import com.refinedmods.refinedstorage.common.api.support.network.InWorldNetworkNodeContainer;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.bridge.ExportedStorage;
 import dev.silencebound.maxtech.storage.bridge.ForeignNetwork;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
@@ -78,7 +78,7 @@ final class RsNetwork implements ForeignNetwork {
             return;
         }
         for (ResourceAmount entry : root.getAll()) {
-            KindKey<?> key = RsKeys.key(entry.resource());
+            StoredKey<?> key = RsKeys.key(entry.resource());
             if (key != null) {
                 long amount = entry.amount() - RsExport.mountedAmount(root, entry.resource());
                 if (amount > 0) {
@@ -89,7 +89,7 @@ final class RsNetwork implements ForeignNetwork {
     }
 
     @Override
-    public long insert(KindKey<?> key, long amount, boolean simulate) {
+    public long insert(StoredKey<?> key, long amount, boolean simulate) {
         ResourceKey resource = RsKeys.resource(key);
         if (resource == null || !powered(network)) {
             return 0;
@@ -98,7 +98,7 @@ final class RsNetwork implements ForeignNetwork {
     }
 
     @Override
-    public long extract(KindKey<?> key, long amount, boolean simulate) {
+    public long extract(StoredKey<?> key, long amount, boolean simulate) {
         ResourceKey resource = RsKeys.resource(key);
         if (resource == null || !powered(network)) {
             return 0;

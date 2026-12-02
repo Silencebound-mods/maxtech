@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.pattern;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
@@ -32,9 +32,9 @@ import java.util.function.Supplier;
  * {@link #patternsFor} and {@link #providerCount()} stay this network's own.
  *
  * <p>
- * Outputs are kind keys (ADR-0017); a pattern whose main output the network cannot move (a kind other than items and
+ * Outputs are stored keys (ADR-0017); a pattern whose main output the network cannot move (a kind other than items and
  * fluids) is listed with its provider but is not craftable. The stack key lookups are adapters for code not moved yet
- * (KindKey parts c2 and d); they allocate a kind key per call.
+ * (StoredKey parts c2 and d); they allocate a stored key per call.
  */
 public final class NetworkPatterns {
     /** One pattern a provider runs, with its priority ({@link PatternPriorities}; 0 when the provider has none). */
@@ -42,11 +42,11 @@ public final class NetworkPatterns {
     }
 
     private final Reference2ObjectOpenHashMap<PatternProvider, List<Entry>> providers = new Reference2ObjectOpenHashMap<>();
-    private final Object2ObjectOpenHashMap<KindKey<?>, ObjectArrayList<Entry>> byOutput = new Object2ObjectOpenHashMap<>();
+    private final Object2ObjectOpenHashMap<StoredKey<?>, ObjectArrayList<Entry>> byOutput = new Object2ObjectOpenHashMap<>();
     /** Generator providers (M7C item 11) by the output they make; a registered provider is in at most one list. */
-    private final Object2ObjectOpenHashMap<KindKey<?>, ObjectArrayList<GeneratorSource>> generators = new Object2ObjectOpenHashMap<>();
+    private final Object2ObjectOpenHashMap<StoredKey<?>, ObjectArrayList<GeneratorSource>> generators = new Object2ObjectOpenHashMap<>();
     /** The output each registered generator was listed under, to drop it again. */
-    private final Reference2ObjectOpenHashMap<PatternProvider, KindKey<?>> generatorKeys = new Reference2ObjectOpenHashMap<>();
+    private final Reference2ObjectOpenHashMap<PatternProvider, StoredKey<?>> generatorKeys = new Reference2ObjectOpenHashMap<>();
     private long generation;
     private Snapshot snapshot = new Snapshot(0, List.of(), IntList.of());
     private Supplier<List<NetworkPatterns>> links = List::of;
@@ -70,7 +70,7 @@ public final class NetworkPatterns {
         }
         providers.put(provider, List.copyOf(entries));
         if (provider instanceof GeneratorSource generator && generator.output().isPresent()) {
-            KindKey<?> key = generator.output().get();
+            StoredKey<?> key = generator.output().get();
             generators.computeIfAbsent(key, k -> new ObjectArrayList<>()).add(generator);
             generatorKeys.put(provider, key);
         }
@@ -83,7 +83,7 @@ public final class NetworkPatterns {
         if (patterns == null) {
             return;
         }
-        KindKey<?> generated = generatorKeys.remove(provider);
+        StoredKey<?> generated = generatorKeys.remove(provider);
         if (generated != null) {
             ObjectArrayList<GeneratorSource> list = generators.get(generated);
             if (list != null) {
@@ -94,7 +94,7 @@ public final class NetworkPatterns {
             }
         }
         for (int i = 0; i < patterns.size(); i++) {
-            KindKey<?> key = patterns.get(i).pattern().mainOutput().key();
+            StoredKey<?> key = patterns.get(i).pattern().mainOutput().key();
             ObjectArrayList<Entry> entries = byOutput.get(key);
             if (entries != null) {
                 entries.removeIf(entry -> entry.provider.equals(provider));
@@ -120,7 +120,7 @@ public final class NetworkPatterns {
     }
 
     /** Whether some pattern on the network or a linked one makes {@code key} as its main output. O(1) without links. */
-    public boolean isCraftable(KindKey<?> key) {
+    public boolean isCraftable(StoredKey<?> key) {
         if (byOutput.containsKey(key) || generators.containsKey(key)) {
             return true;
         }
@@ -134,7 +134,7 @@ public final class NetworkPatterns {
     }
 
     /** The generator providers making {@code key} on this network, empty when none; read-only. Server thread. */
-    public List<GeneratorSource> generatorsFor(KindKey<?> key) {
+    public List<GeneratorSource> generatorsFor(StoredKey<?> key) {
         ObjectArrayList<GeneratorSource> list = generators.get(key);
         return list == null ? List.of() : Collections.unmodifiableList(list);
     }
@@ -144,12 +144,12 @@ public final class NetworkPatterns {
      * the generators making it, as a copy the planner may read on any thread. Priorities are read live, so a change in
      * a generator's screen counts from the next plan. Allocates; called once per plan.
      */
-    public Object2IntMap<KindKey<?>> generatorPriorities() {
+    public Object2IntMap<StoredKey<?>> generatorPriorities() {
         List<NetworkPatterns> linked = links.get();
         if (generators.isEmpty() && linked.isEmpty()) {
             return Object2IntMaps.emptyMap();
         }
-        Object2IntOpenHashMap<KindKey<?>> all = new Object2IntOpenHashMap<>();
+        Object2IntOpenHashMap<StoredKey<?>> all = new Object2IntOpenHashMap<>();
         addGeneratorPriorities(generators, all);
         for (int i = 0; i < linked.size(); i++) {
             addGeneratorPriorities(linked.get(i).generators, all);
@@ -158,8 +158,8 @@ public final class NetworkPatterns {
     }
 
     private static void addGeneratorPriorities(
-            Object2ObjectOpenHashMap<KindKey<?>, ObjectArrayList<GeneratorSource>> generators,
-            Object2IntOpenHashMap<KindKey<?>> into) {
+            Object2ObjectOpenHashMap<StoredKey<?>, ObjectArrayList<GeneratorSource>> generators,
+            Object2IntOpenHashMap<StoredKey<?>> into) {
         for (var entry : generators.object2ObjectEntrySet()) {
             ObjectArrayList<GeneratorSource> list = entry.getValue();
             for (int i = 0; i < list.size(); i++) {
@@ -175,7 +175,7 @@ public final class NetworkPatterns {
      * The patterns making {@code key} here and on linked networks, own ones first; read-only. Allocates only when a
      * linked network has some. Server thread.
      */
-    public List<Entry> allPatternsFor(KindKey<?> key) {
+    public List<Entry> allPatternsFor(StoredKey<?> key) {
         List<Entry> own = patternsFor(key);
         List<NetworkPatterns> linked = links.get();
         if (linked.isEmpty()) {
@@ -195,18 +195,18 @@ public final class NetworkPatterns {
     }
 
     /** The patterns making {@code key}, empty when none do; read-only, and changes with the next registration. */
-    public List<Entry> patternsFor(KindKey<?> key) {
+    public List<Entry> patternsFor(StoredKey<?> key) {
         ObjectArrayList<Entry> entries = byOutput.get(key);
         return entries == null ? List.of() : Collections.unmodifiableList(entries);
     }
 
     /** Every key some pattern here or on a linked network makes; a read-only view, a copy when there are links. */
-    public Set<KindKey<?>> craftableKeys() {
+    public Set<StoredKey<?>> craftableKeys() {
         List<NetworkPatterns> linked = links.get();
         if (linked.isEmpty() && generators.isEmpty()) {
             return Collections.unmodifiableSet(byOutput.keySet());
         }
-        ObjectOpenHashSet<KindKey<?>> all = new ObjectOpenHashSet<>(byOutput.keySet());
+        ObjectOpenHashSet<StoredKey<?>> all = new ObjectOpenHashSet<>(byOutput.keySet());
         all.addAll(generators.keySet());
         for (int i = 0; i < linked.size(); i++) {
             all.addAll(linked.get(i).byOutput.keySet());

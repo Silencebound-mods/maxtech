@@ -30,7 +30,7 @@ import org.slf4j.Logger;
  * {@code setStackInSlot} on rollback for an {@link IItemHandlerModifiable}, else simulated and applied on commit too.
  * Items the handler no longer accepts on commit go into its other slots, then drop at the block. That ledger serves raw
  * callers of the capability only: Lib's own ports move through {@link LegacyDirect} foreign side last
- * ({@code ItemChannel}, {@code ForeignKinds}), so nothing they move is promised first or dropped.
+ * ({@code ItemChannel}, {@code ForeignResources}), so nothing they move is promised first or dropped.
  *
  * <p>
  * Wrappers over one inventory share a ledger: an {@link InvWrapper} or {@link SidedInvWrapper} (NeoForge makes a new

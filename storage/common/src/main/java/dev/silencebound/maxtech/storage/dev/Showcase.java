@@ -4,7 +4,7 @@ package dev.silencebound.maxtech.storage.dev;
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.research.ResearchTree;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
 import dev.silencebound.maxtech.storage.energy.ItemEnergy;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitType;
@@ -171,7 +171,7 @@ public final class Showcase {
     public static final int ROW = 5;
     /** Air cleared above the floor. */
     private static final int HEIGHT = 6;
-    private static final KindKey<?> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<?> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     /** The areas of every build since the server started, per level, so {@code clear} finds them all. */
     private static final Map<ServerLevel, List<AABB>> BUILDS = Collections.synchronizedMap(new WeakHashMap<>());
 
@@ -190,11 +190,11 @@ public final class Showcase {
     private static final class Stock {
         final ServerLevel level;
         final BlockPos node;
-        final KindKey<?> key;
+        final StoredKey<?> key;
         final long amount;
         int age;
 
-        Stock(ServerLevel level, BlockPos node, KindKey<?> key, long amount) {
+        Stock(ServerLevel level, BlockPos node, StoredKey<?> key, long amount) {
             this.level = level;
             this.node = node;
             this.key = key;
@@ -310,7 +310,7 @@ public final class Showcase {
     }
 
     /** Queues {@code amount} of {@code key} for the network at {@code node}, stored once it has formed. */
-    static void stockLater(ServerLevel level, BlockPos node, KindKey<?> key, long amount) {
+    static void stockLater(ServerLevel level, BlockPos node, StoredKey<?> key, long amount) {
         PENDING.add(new Stock(level, node.immutable(), key, amount));
     }
 
@@ -1161,7 +1161,7 @@ public final class Showcase {
         pad.drive(3, DEVICES, cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
         pad.label(3, 2, "Drive", "holds the items");
         pad.place(6, 0, DEVICES, BulkContent.BULK_DRIVE.get(), Direction.NORTH);
-        pad.label(6, 2, "Bulk drive", "one kind, huge");
+        pad.label(6, 2, "Bulk drive", "one type, huge");
         pad.place(9, 0, DEVICES, TerminalContent.TERMINAL.get(), Direction.NORTH);
         pad.label(9, 2, "Terminal", "lists the network");
         pad.place(12, 0, DEVICES, ExpansionContent.WIRELESS_ACCESS_MOUNT.get(), Direction.NORTH);
@@ -1664,7 +1664,7 @@ public final class Showcase {
         }
 
         /** Queues {@code amount} of {@code key} for the network at {@code node}, stored once it has formed. */
-        void stock(BlockPos node, KindKey<?> key, long amount) {
+        void stock(BlockPos node, StoredKey<?> key, long amount) {
             PENDING.add(new Stock(level, node.immutable(), key, amount));
         }
     }

@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.request;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.platform.NetworkHelper;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.sync.SyncedListType;
@@ -23,11 +23,11 @@ import org.jspecify.annotations.Nullable;
  */
 public final class RequestContent {
     /** The network's craftable keys, ids of the session's own. */
-    public static final SyncedListType<KindKey<?>> CRAFTABLES = SyncedListType.register(MaxtechStorage.MOD_ID,
-            MaxtechStorage.id("craftable_keys"), KindKey.CLIENTBOUND_STREAM_CODEC);
+    public static final SyncedListType<StoredKey<?>> CRAFTABLES = SyncedListType.register(MaxtechStorage.MOD_ID,
+            MaxtechStorage.id("craftable_keys"), StoredKey.CLIENTBOUND_STREAM_CODEC);
     /** The watched job's progress: step index to crafts still to run. */
-    public static final SyncedListType<KindKey<?>> PROGRESS = SyncedListType.register(MaxtechStorage.MOD_ID,
-            MaxtechStorage.id("craft_progress"), KindKey.CLIENTBOUND_STREAM_CODEC);
+    public static final SyncedListType<StoredKey<?>> PROGRESS = SyncedListType.register(MaxtechStorage.MOD_ID,
+            MaxtechStorage.id("craft_progress"), StoredKey.CLIENTBOUND_STREAM_CODEC);
 
     public static final String NO_ACCESS_KEY = notice("no_access");
     public static final String BUSY_KEY = notice("busy");

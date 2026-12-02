@@ -62,7 +62,7 @@ public final class StorageBlockContent {
     static {
         ModContent.CONTENT.translation(CellTypes.translationKey(UNIVERSAL.id()), "Universal");
         ModContent.CONTENT.translation(StorageBlockTexts.BYTES, "%s / %s bytes used");
-        ModContent.CONTENT.translation(StorageBlockTexts.KINDS, "%s kinds");
+        ModContent.CONTENT.translation(StorageBlockTexts.KINDS, "%s types");
         ModContent.CONTENT.translation(StorageBlockTexts.KEPT, "%s unknown entries kept (mod missing)");
         ModContent.CONTENT.translation(StorageBlockTexts.PRIORITY, "Priority: %s");
         ModContent.CONTENT.translation(StorageBlockTexts.HOLDS, "Items and fluids; keeps them when broken");

@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.client;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.cpu.client.JobToasts;
 import dev.silencebound.maxtech.storage.crafting.order.OrderList;
@@ -72,7 +72,7 @@ public final class CraftingScreens {
      * {@code autoPlan}; does nothing when no network terminal is open. The terminal screen it returns to is the current
      * screen when that is one, else a new one.
      */
-    public static void openRequest(KindKey<?> key, long amount, boolean autoPlan) {
+    public static void openRequest(StoredKey<?> key, long amount, boolean autoPlan) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || !(minecraft.player.containerMenu instanceof TerminalMenu menu)
                 || !menu.networked()) {

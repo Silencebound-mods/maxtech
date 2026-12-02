@@ -8,7 +8,7 @@ import com.refinedmods.refinedstorage.api.storage.Actor;
 import com.refinedmods.refinedstorage.api.storage.composite.CompositeAwareChild;
 import com.refinedmods.refinedstorage.api.storage.composite.ParentComposite;
 import com.refinedmods.refinedstorage.api.storage.root.RootStorage;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.bridge.BridgeGuard;
 import dev.silencebound.maxtech.storage.bridge.ExportedStorage;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
@@ -59,7 +59,7 @@ final class RsExport implements CompositeAwareChild {
      * is dropped with it, so this never holds more kinds than the network does now. RS's lists key resources by
      * {@code equals}, so a resource made again later for the same key is the same entry to RS.
      */
-    private final Object2ObjectOpenHashMap<KindKey<?>, ResourceKey> resources = new Object2ObjectOpenHashMap<>();
+    private final Object2ObjectOpenHashMap<StoredKey<?>, ResourceKey> resources = new Object2ObjectOpenHashMap<>();
     private final ObjectArrayList<ParentComposite> parents = new ObjectArrayList<>(1);
     /** The read at mount came while the guard was held (the export shows nothing then); read once it is free. */
     private boolean stale;
@@ -157,7 +157,8 @@ final class RsExport implements CompositeAwareChild {
         for (Object2LongMap.Entry<ResourceKey> entry : Object2LongMaps.fastIterable(now)) {
             push(entry.getKey(), entry.getLongValue() - told.getLong(entry.getKey()));
         }
-        ObjectIterator<Object2ObjectMap.Entry<KindKey<?>, ResourceKey>> it = Object2ObjectMaps.fastIterator(resources);
+        ObjectIterator<Object2ObjectMap.Entry<StoredKey<?>, ResourceKey>> it = Object2ObjectMaps
+                .fastIterator(resources);
         while (it.hasNext()) {
             if (!told.containsKey(it.next().getValue())) {
                 it.remove();
@@ -173,7 +174,7 @@ final class RsExport implements CompositeAwareChild {
     }
 
     /** One committed change of the Storage network's own storage. */
-    private void changed(KindKey<?> key, long delta) {
+    private void changed(StoredKey<?> key, long delta) {
         if (stale && !BridgeGuard.held()) {
             // The read includes this change: the index applies a change before it tells its listeners.
             read();
@@ -193,7 +194,7 @@ final class RsExport implements CompositeAwareChild {
      * RS's resource for {@code key}, kept while RS lists it: deltas come on every insert into the Storage network. Null
      * for a kind RS has no resource for.
      */
-    private @Nullable ResourceKey resource(KindKey<?> key) {
+    private @Nullable ResourceKey resource(StoredKey<?> key) {
         ResourceKey resource = resources.get(key);
         if (resource == null) {
             resource = RsKeys.resource(key);
@@ -236,7 +237,7 @@ final class RsExport implements CompositeAwareChild {
     @Override
     public long insert(ResourceKey resource, long amount, Action action, Actor actor) {
         catchUp();
-        KindKey<?> key = RsKeys.key(resource);
+        StoredKey<?> key = RsKeys.key(resource);
         return key == null || amount <= 0 || !RsNetwork.powered(network)
                 ? 0
                 : RsKeys.clamp(storage.insert(key, amount, action == Action.SIMULATE), amount);
@@ -245,7 +246,7 @@ final class RsExport implements CompositeAwareChild {
     @Override
     public long extract(ResourceKey resource, long amount, Action action, Actor actor) {
         catchUp();
-        KindKey<?> key = RsKeys.key(resource);
+        StoredKey<?> key = RsKeys.key(resource);
         return key == null || amount <= 0 || !RsNetwork.powered(network)
                 ? 0
                 : RsKeys.clamp(storage.extract(key, amount, action == Action.SIMULATE), amount);

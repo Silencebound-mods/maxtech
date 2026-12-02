@@ -29,7 +29,7 @@ With CC: Tweaked, a computer next to a <ItemLink id="maxtech_storage:storage_con
 follow it (`getJob`, `getJobs`). It cannot move or take items. The computer acts as the controller's owner, so the
 network's [security rules](security.md) apply: viewing needs view access, crafting needs craft access, and a computer
 without it gets an error. Crafts queue like a stock keeper's: at most the network's per-job maximum, behind players.
-The optional `kind` argument is `item`, `fluid` or another kind's id (`maxtech_lib:mekanism_chemical` for chemicals,
+The optional `kind` argument is `item`, `fluid` or another resource type's id (`maxtech_lib:mekanism_chemical` for chemicals,
 named by their own ids such as `mekanism:hydrogen`, counted in mB).
 Computers and wired modems touching the controller act as its owner, so only land claims and protection keep others
 out of reach. The server config `computercraft.enabled` turns the peripheral off.

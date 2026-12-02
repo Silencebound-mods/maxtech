@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.network;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.concurrent.CowSnapshot;
 import dev.silencebound.maxtech.lib.resource.KeyRegistry;
@@ -24,29 +24,29 @@ import org.jspecify.annotations.Nullable;
  * provider. All of it changes only through the providers' {@link StorageProvider.Listener}s, i.e. by committed amounts.
  *
  * <p>
- * Keys are {@link KindKey}s (ADR-0017), interned once; an unknown resource is never indexed, so it is never listed and
- * never found to extract. A second map finds the id of the item or fluid key inside an interned kind key, so a device
- * that reads items and fluids off a foreign inventory finds the interned key without making a kind key per lookup.
- * Server thread only.
+ * Keys are {@link StoredKey}s (ADR-0017), interned once; an unknown resource is never indexed, so it is never listed
+ * and never found to extract. A second map finds the id of the item or fluid key inside an interned stored key, so a
+ * device that reads items and fluids off a foreign inventory finds the interned key without making a stored key per
+ * lookup. Server thread only.
  */
 final class StorageIndex implements StorageContents {
     /** Keys at 0 are released this often (ticks), so ids stay few without churning on items that come and go. */
     static final int RELEASE_INTERVAL = 200;
     /** Most keys {@link #appeared} holds before it starts over. */
     static final int APPEARED_LIMIT = 1024;
-    /** Most kind keys {@link #kindKey(int, Object)} caches for keys not interned before it starts over. */
+    /** Most stored keys {@link #storedKey(int, Object)} caches for keys not interned before it starts over. */
     private static final int FRESH_LIMIT = 256;
 
-    private final KeyRegistry<KindKey<?>> keys = new KeyRegistry<>(StorageIndex::base);
-    /** The id of the item or fluid key inside an interned kind key. */
+    private final KeyRegistry<StoredKey<?>> keys = new KeyRegistry<>(StorageIndex::base);
+    /** The id of the item or fluid key inside an interned stored key. */
     private final Object2IntOpenHashMap<Object> payloadIds = new Object2IntOpenHashMap<>();
     /**
      * By id, the item or fluid key {@link #payloadIds} holds it under; the registry has cleared the key when it reports
      * a release.
      */
     private final ObjectArrayList<@Nullable Object> payloadById = new ObjectArrayList<>();
-    /** Kind keys made for item and fluid keys not interned; cleared past {@link #FRESH_LIMIT}. */
-    private final Object2ObjectOpenHashMap<Object, KindKey<?>> fresh = new Object2ObjectOpenHashMap<>();
+    /** Stored keys made for item and fluid keys not interned; cleared past {@link #FRESH_LIMIT}. */
+    private final Object2ObjectOpenHashMap<Object, StoredKey<?>> fresh = new Object2ObjectOpenHashMap<>();
     private final CowSnapshot<Int2LongOpenHashMap> totals = CowSnapshot.int2Long();
     /**
      * Key id -> the providers holding it, highest extract priority first (ties in the order they came); each entry
@@ -61,7 +61,7 @@ final class StorageIndex implements StorageContents {
     /** Open terminals; usually empty, so a change costs one size check. */
     private final ObjectArrayList<ContentsWatcher> watchers = new ObjectArrayList<>();
     /** Key listeners by key; usually empty, so a change costs one empty check. */
-    private final Object2ObjectOpenHashMap<KindKey<?>, ObjectArrayList<KeyListener>> keyListeners = new Object2ObjectOpenHashMap<>();
+    private final Object2ObjectOpenHashMap<StoredKey<?>, ObjectArrayList<KeyListener>> keyListeners = new Object2ObjectOpenHashMap<>();
     /** The network's observer (research), told about every change with its delta; set once by the network. */
     @Nullable
     NetworkObserver observer;
@@ -77,7 +77,7 @@ final class StorageIndex implements StorageContents {
      * read what appeared since their last run instead of walking every key. Holds at most {@link #APPEARED_LIMIT}; when
      * full it is emptied, and a reader whose position fell behind {@link #appearedStart()} walks every key once.
      */
-    private final ObjectArrayList<KindKey<?>> appeared = new ObjectArrayList<>();
+    private final ObjectArrayList<StoredKey<?>> appeared = new ObjectArrayList<>();
     /** The log position of {@code appeared}'s first key. */
     private long appearedBase;
 
@@ -86,7 +86,7 @@ final class StorageIndex implements StorageContents {
         keys.onRelease(this::released);
     }
 
-    private static Object base(KindKey<?> key) {
+    private static Object base(StoredKey<?> key) {
         return StorageKeys.base(key);
     }
 
@@ -109,12 +109,12 @@ final class StorageIndex implements StorageContents {
         }
 
         @Override
-        public void changed(KindKey<?> key, long delta) {
+        public void changed(StoredKey<?> key, long delta) {
             apply(this, key, delta);
         }
 
         @Override
-        public void voided(KindKey<?> key, long amount) {
+        public void voided(StoredKey<?> key, long amount) {
             StorageProvider.Listener sink = voids;
             if (sink != null) {
                 sink.voided(key, amount);
@@ -146,7 +146,7 @@ final class StorageIndex implements StorageContents {
         entry.provider.setListener(null);
         int[] ids = entry.held.keySet().toIntArray();
         for (int id : ids) {
-            KindKey<?> key = keys.key(id);
+            StoredKey<?> key = keys.key(id);
             if (key != null) {
                 apply(entry, key, -entry.held.get(id));
             }
@@ -166,14 +166,14 @@ final class StorageIndex implements StorageContents {
         return holders.get(id);
     }
 
-    void apply(Entry entry, KindKey<?> key, long delta) {
+    void apply(Entry entry, StoredKey<?> key, long delta) {
         // Unknown resources are never moved, energy is for gauges and menu values only (ADR-0017).
-        if (delta == 0 || key.isUnknown() || key.kind() == ResourceKinds.ENERGY) {
+        if (delta == 0 || key.isUnknown() || key.type() == ResourceTypes.ENERGY) {
             return;
         }
         int id = intern(key);
-        KindKey<?> found = keys.key(id);
-        KindKey<?> interned = found == null ? key : found;
+        StoredKey<?> found = keys.key(id);
+        StoredKey<?> interned = found == null ? key : found;
         long total = keys.add(id, delta);
         if (total > 0 && total == delta) {
             if (appeared.size() >= APPEARED_LIMIT) {
@@ -182,9 +182,9 @@ final class StorageIndex implements StorageContents {
             }
             appeared.add(interned);
         }
-        if (key.kind() == ResourceKinds.FLUID) {
+        if (key.type() == ResourceTypes.FLUID) {
             fluidTotal += delta;
-        } else if (key.kind() == ResourceKinds.ITEM) {
+        } else if (key.type() == ResourceTypes.ITEM) {
             itemTotal += delta;
         }
         Int2LongOpenHashMap live = totals.write();
@@ -263,11 +263,11 @@ final class StorageIndex implements StorageContents {
     }
 
     /** How much of {@code key} the providers that are no view hold. O(holders of the key). */
-    long nativeAmount(KindKey<?> key) {
+    long nativeAmount(StoredKey<?> key) {
         return nativeAmount(keys.id(key));
     }
 
-    /** {@link #nativeAmount(KindKey)} by id; 0 for -1. */
+    /** {@link #nativeAmount(StoredKey)} by id; 0 for -1. */
     long nativeAmount(int id) {
         ObjectArrayList<Entry> list = id < 0 ? null : holders.get(id);
         if (list == null) {
@@ -295,7 +295,7 @@ final class StorageIndex implements StorageContents {
             }
         }
         for (Int2LongMap.Entry sum : sums.int2LongEntrySet()) {
-            KindKey<?> key = keys.key(sum.getIntKey());
+            StoredKey<?> key = keys.key(sum.getIntKey());
             if (key != null && sum.getLongValue() > 0) {
                 visitor.visit(key, sum.getLongValue());
             }
@@ -303,8 +303,8 @@ final class StorageIndex implements StorageContents {
     }
 
     private boolean isItem(int id) {
-        KindKey<?> key = keys.key(id);
-        return key != null && key.kind() == ResourceKinds.ITEM;
+        StoredKey<?> key = keys.key(id);
+        return key != null && key.type() == ResourceTypes.ITEM;
     }
 
     /** The item keys with the largest totals, see {@link NetworkState#topItems}. */
@@ -344,7 +344,7 @@ final class StorageIndex implements StorageContents {
     }
 
     /** Calls {@code listener} on every change of {@code key}'s total; see {@link KeyListener}. */
-    void listen(KindKey<?> key, KeyListener listener) {
+    void listen(StoredKey<?> key, KeyListener listener) {
         ObjectArrayList<KeyListener> listening = keyListeners.get(key);
         if (listening == null) {
             listening = new ObjectArrayList<>(1);
@@ -355,7 +355,7 @@ final class StorageIndex implements StorageContents {
 
     /** Removes one registration of {@code listener} for {@code key}. */
     @SuppressWarnings("ReferenceEquality") // listeners are compared by identity, as watchers are
-    void unlisten(KindKey<?> key, KeyListener listener) {
+    void unlisten(StoredKey<?> key, KeyListener listener) {
         ObjectArrayList<KeyListener> listening = keyListeners.get(key);
         if (listening == null) {
             return;
@@ -398,7 +398,7 @@ final class StorageIndex implements StorageContents {
     }
 
     /** The key at log position {@code position}, between {@link #appearedStart()} and {@link #appearedEnd()}. */
-    KindKey<?> appeared(long position) {
+    StoredKey<?> appeared(long position) {
         return appeared.get((int) (position - appearedBase));
     }
 
@@ -408,7 +408,7 @@ final class StorageIndex implements StorageContents {
     }
 
     /** Interns {@code key}, and the item or fluid key inside it for {@link #payloadId}. */
-    private int intern(KindKey<?> key) {
+    private int intern(StoredKey<?> key) {
         int id = keys.intern(key);
         // Grown for every id, so a released id of any kind finds its slot.
         if (payloadById.size() <= id) {
@@ -422,30 +422,30 @@ final class StorageIndex implements StorageContents {
     }
 
     /** The id {@code key} is interned to, even at a total of 0 until it is released; -1 when it is not interned. */
-    int rawId(KindKey<?> key) {
+    int rawId(StoredKey<?> key) {
         return keys.id(key);
     }
 
     /**
-     * {@link #rawId(KindKey)} for the item or fluid key ({@code ItemKey}, {@code FluidKey}) inside a kind key; one map
-     * lookup, no allocation; -1 for any other object.
+     * {@link #rawId(StoredKey)} for the item or fluid key ({@code ItemKey}, {@code FluidKey}) inside a stored key; one
+     * map lookup, no allocation; -1 for any other object.
      */
     int payloadId(Object key) {
         return payloadIds.getInt(key);
     }
 
     /**
-     * The kind key of the item or fluid key {@code key}, whose id {@link #payloadId(Object)} gave as {@code id}: the
+     * The stored key of the item or fluid key {@code key}, whose id {@link #payloadId(Object)} gave as {@code id}: the
      * interned one, or for a key not interned (-1) one from a small cache, so repeated tries of a key the network holds
      * none of allocate nothing. A cached key that gets stored is the one interned, so the cache never hands out a
      * second instance for long. Throws for a key that is no item or fluid key.
      */
-    KindKey<?> kindKey(int id, Object key) {
-        KindKey<?> interned = keys.key(id);
+    StoredKey<?> storedKey(int id, Object key) {
+        StoredKey<?> interned = keys.key(id);
         if (interned != null) {
             return interned;
         }
-        KindKey<?> cached = fresh.get(key);
+        StoredKey<?> cached = fresh.get(key);
         if (cached == null) {
             if (fresh.size() >= FRESH_LIMIT) {
                 fresh.clear();
@@ -458,28 +458,28 @@ final class StorageIndex implements StorageContents {
 
     /** How much of {@code key} every provider together holds; 0 for a key not indexed. */
     @Override
-    public long amount(KindKey<?> key) {
+    public long amount(StoredKey<?> key) {
         return keys.total(keys.id(key));
     }
 
     @Override
-    public int keyId(KindKey<?> key) {
+    public int keyId(StoredKey<?> key) {
         int id = keys.id(key);
         return id >= 0 && keys.total(id) > 0 ? id : -1;
     }
 
     @Override
-    public Optional<KindKey<?>> kindKey(int id) {
+    public Optional<StoredKey<?>> storedKey(int id) {
         return Optional.ofNullable(keys.key(id));
     }
 
-    /** The kind key with {@code id}; {@code null} for an id not in use. Allocation-free. */
+    /** The stored key with {@code id}; {@code null} for an id not in use. Allocation-free. */
     @Nullable
-    KindKey<?> keyAt(int id) {
+    StoredKey<?> keyAt(int id) {
         return keys.key(id);
     }
 
-    // The deprecated stack key methods look the item or fluid key up without making a kind key.
+    // The deprecated stack key methods look the item or fluid key up without making a stored key.
     @Deprecated
     @Override
     public long amount(StackKey key) {
@@ -496,7 +496,7 @@ final class StorageIndex implements StorageContents {
     @Deprecated
     @Override
     public @Nullable StackKey key(int id) {
-        KindKey<?> key = keys.key(id);
+        StoredKey<?> key = keys.key(id);
         return key != null && key.key() instanceof StackKey stack ? stack : null;
     }
 

@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.api.crafting;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -64,5 +64,5 @@ public interface Worker {
      *            the resolved key for each input with its total amount for all crafts, never energy or an unknown
      *            resource; the caller owns the map
      */
-    boolean push(Recipe recipe, int crafts, Object2LongMap<KindKey<?>> inputs);
+    boolean push(Recipe recipe, int crafts, Object2LongMap<StoredKey<?>> inputs);
 }

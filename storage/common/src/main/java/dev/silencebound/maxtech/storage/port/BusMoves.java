@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.port;
 
 import com.mojang.logging.LogUtils;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.platform.KindStorage;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.platform.ResourceStorage;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 // PLATFORM-LEAK: the storage bus moves inside its network's NeoForge transfer transactions (PRD 7.2).
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.SnapshotJournal;
@@ -44,14 +44,14 @@ final class BusMoves extends SnapshotJournal<Integer> {
     static final byte NO_SIDE = -1;
 
     /** Each move: its lane, key, signed amount (more than 0 stored into the block, less taken) and undo side. */
-    private final ObjectArrayList<PortKinds.Lane<?>> lanes = new ObjectArrayList<>();
-    private final ObjectArrayList<KindKey<?>> keys = new ObjectArrayList<>();
+    private final ObjectArrayList<PortResources.Lane<?>> lanes = new ObjectArrayList<>();
+    private final ObjectArrayList<StoredKey<?>> keys = new ObjectArrayList<>();
     private final LongArrayList amounts = new LongArrayList();
     private final ByteArrayList sides = new ByteArrayList();
     /** The transaction each move ran in; a handler without transactions ignores it, but its methods take one. */
     private final ObjectArrayList<TransactionContext> contexts = new ObjectArrayList<>();
     /** What undos left over, to settle with the network: more than 0 to store into it, less than 0 to take. */
-    private final Object2LongOpenHashMap<KindKey<?>> stranded = new Object2LongOpenHashMap<>();
+    private final Object2LongOpenHashMap<StoredKey<?>> stranded = new Object2LongOpenHashMap<>();
     /** Whether {@link #stranded} changed since the port last saved. */
     private boolean strandedChanged;
     /** Tells the port that what is stranded changed, so it saves; cheap, called inside a transaction's close. */
@@ -65,19 +65,19 @@ final class BusMoves extends SnapshotJournal<Integer> {
      * Takes up to {@code amount} of {@code key} out of {@code handler}, the bus side's handler; returns what moved.
      * Takes nothing unless a side that could put it back is known first ({@link #undoSide}).
      */
-    <K> long take(PortKinds.Lane<K> lane, KindStorage<K> handler, KindKey<?> key, long amount,
+    <K> long take(PortResources.Lane<K> lane, ResourceStorage<K> handler, StoredKey<?> key, long amount,
             TransactionContext transaction) {
         return move(lane, handler, key, amount, false, transaction);
     }
 
     /** Stores up to {@code amount} of {@code key} into {@code handler}; like {@link #take}. */
-    <K> long store(PortKinds.Lane<K> lane, KindStorage<K> handler, KindKey<?> key, long amount,
+    <K> long store(PortResources.Lane<K> lane, ResourceStorage<K> handler, StoredKey<?> key, long amount,
             TransactionContext transaction) {
         return move(lane, handler, key, amount, true, transaction);
     }
 
-    private <K> long move(PortKinds.Lane<K> lane, KindStorage<K> handler, KindKey<?> key, long amount, boolean store,
-            TransactionContext transaction) {
+    private <K> long move(PortResources.Lane<K> lane, ResourceStorage<K> handler, StoredKey<?> key, long amount,
+            boolean store, TransactionContext transaction) {
         lane.refusalsFor(handler);
         if (amount <= 0) {
             return 0;
@@ -119,7 +119,7 @@ final class BusMoves extends SnapshotJournal<Integer> {
      * refused; without a configuration, a block holding none of the resource (for a store) or full of it (for a take)
      * shows no side until one was found once. Nothing is moved to find out.
      */
-    private static <K> byte undoSide(PortKinds.Lane<K> lane, K resource, boolean insert,
+    private static <K> byte undoSide(PortResources.Lane<K> lane, K resource, boolean insert,
             TransactionContext transaction) {
         int faces = lane.faces(insert);
         if (faces != -1) {
@@ -127,7 +127,7 @@ final class BusMoves extends SnapshotJournal<Integer> {
             if ((faces & (1 << lane.side.get3DDataValue())) != 0) {
                 return (byte) lane.side.get3DDataValue();
             }
-            for (Direction face : PortKinds.Lane.sides()) {
+            for (Direction face : PortResources.Lane.sides()) {
                 if ((faces & (1 << face.get3DDataValue())) != 0) {
                     return (byte) face.get3DDataValue();
                 }
@@ -146,7 +146,7 @@ final class BusMoves extends SnapshotJournal<Integer> {
         if (reverses(lane.find(), resource, 1, insert, transaction)) {
             found = (byte) lane.side.get3DDataValue();
         } else {
-            for (Direction face : PortKinds.Lane.sides()) {
+            for (Direction face : PortResources.Lane.sides()) {
                 if (face != lane.side && reverses(lane.face(face), resource, 1, insert, transaction)) {
                     found = (byte) face.get3DDataValue();
                     break;
@@ -159,7 +159,7 @@ final class BusMoves extends SnapshotJournal<Integer> {
         return found;
     }
 
-    private static <K> boolean reverses(@Nullable KindStorage<K> handler, K resource, long amount, boolean insert,
+    private static <K> boolean reverses(@Nullable ResourceStorage<K> handler, K resource, long amount, boolean insert,
             TransactionContext transaction) {
         if (handler == null) {
             return false;
@@ -171,11 +171,11 @@ final class BusMoves extends SnapshotJournal<Integer> {
     }
 
     /** Moves {@code amount} back at once through every side that takes some; returns how much went back. */
-    private static <K> long putBack(PortKinds.Lane<K> lane, K resource, long amount, boolean insert,
+    private static <K> long putBack(PortResources.Lane<K> lane, K resource, long amount, boolean insert,
             TransactionContext transaction) {
         long back = 0;
-        for (Direction face : PortKinds.Lane.sides()) {
-            KindStorage<K> handler = lane.face(face);
+        for (Direction face : PortResources.Lane.sides()) {
+            ResourceStorage<K> handler = lane.face(face);
             if (handler != null && back < amount) {
                 long left = amount - back;
                 back += Math.clamp(insert
@@ -186,7 +186,7 @@ final class BusMoves extends SnapshotJournal<Integer> {
         return back;
     }
 
-    private void record(PortKinds.Lane<?> lane, KindKey<?> key, long signed, byte side,
+    private void record(PortResources.Lane<?> lane, StoredKey<?> key, long signed, byte side,
             TransactionContext transaction) {
         updateSnapshots(transaction);
         lanes.add(lane);
@@ -197,7 +197,7 @@ final class BusMoves extends SnapshotJournal<Integer> {
     }
 
     /** What undos left over of {@code key}: more than 0 for the network to get, less than 0 to give; tests read it. */
-    long stranded(KindKey<?> key) {
+    long stranded(StoredKey<?> key) {
         return stranded.getLong(key);
     }
 
@@ -211,7 +211,7 @@ final class BusMoves extends SnapshotJournal<Integer> {
     /** What is stranded, for the port's save; allocates. */
     List<BusStranded> strandedEntries() {
         List<BusStranded> out = new ArrayList<>();
-        for (Object2LongMap.Entry<KindKey<?>> entry : Object2LongMaps.fastIterable(stranded)) {
+        for (Object2LongMap.Entry<StoredKey<?>> entry : Object2LongMaps.fastIterable(stranded)) {
             out.add(new BusStranded(entry.getKey(), entry.getLongValue()));
         }
         return out;
@@ -236,9 +236,9 @@ final class BusMoves extends SnapshotJournal<Integer> {
      * and takes what stayed in the block out of it, as far as it goes; the rest waits for the next look.
      */
     void settle(NetworkState network) {
-        List<KindKey<?>> done = new ArrayList<>();
-        for (Object2LongMap.Entry<KindKey<?>> entry : Object2LongMaps.fastIterable(stranded)) {
-            KindKey<?> key = entry.getKey();
+        List<StoredKey<?>> done = new ArrayList<>();
+        for (Object2LongMap.Entry<StoredKey<?>> entry : Object2LongMaps.fastIterable(stranded)) {
+            StoredKey<?> key = entry.getKey();
             long left = entry.getLongValue();
             long moved;
             try (Transaction root = Transaction.openRoot()) {
@@ -253,7 +253,7 @@ final class BusMoves extends SnapshotJournal<Integer> {
                 done.add(key);
             }
         }
-        for (KindKey<?> key : done) {
+        for (StoredKey<?> key : done) {
             stranded.removeLong(key);
         }
     }
@@ -275,13 +275,13 @@ final class BusMoves extends SnapshotJournal<Integer> {
         contexts.size(mark);
     }
 
-    private <K> void undo(PortKinds.Lane<K> lane, KindKey<?> key, long signed, byte side,
+    private <K> void undo(PortResources.Lane<K> lane, StoredKey<?> key, long signed, byte side,
             TransactionContext transaction) {
         long amount = Math.abs(signed);
         long back = 0;
         if (side != NO_SIDE) {
             try {
-                KindStorage<K> handler = lane.face(Direction.from3DDataValue(side));
+                ResourceStorage<K> handler = lane.face(Direction.from3DDataValue(side));
                 K resource = lane.unwrap(key);
                 // A handler without transactions changes at once and ignores the transaction it is given.
                 if (handler != null) {

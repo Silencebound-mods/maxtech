@@ -4,7 +4,7 @@ import net.minecraft.client.renderer.LightTexture;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
 import dev.silencebound.maxtech.storage.display.DisplayView;
@@ -29,12 +29,12 @@ final class ScreenIcon {
     /** What the icon was made for: an {@link ItemKey}, a key of another kind, or the list of held items. */
     private final Object basis;
     /** The sprite of a key of another kind than items; null for items. */
-    private final @Nullable KindSprite sprite;
+    private final @Nullable ResourceSprite sprite;
     private final ItemStack[] stacks;
     private final ItemStackRenderState[] models;
     private int shown;
 
-    private ScreenIcon(Object basis, ItemStack[] stacks, @Nullable KindSprite sprite) {
+    private ScreenIcon(Object basis, ItemStack[] stacks, @Nullable ResourceSprite sprite) {
         this.basis = basis;
         this.sprite = sprite;
         this.stacks = stacks;
@@ -58,7 +58,7 @@ final class ScreenIcon {
         Object basis;
         if (settings.source() == DisplaySourceKind.ITEM_COUNT
                 || (settings.source() == DisplaySourceKind.TAG_COUNT && settings.style().pinIcon())) {
-            KindKey<?> set = settings.item().orElse(null);
+            StoredKey<?> set = settings.item().orElse(null);
             if (set == null || (!(set.key() instanceof ItemKey) && !StorageKeys.storable(set))) {
                 return null;
             }
@@ -97,8 +97,8 @@ final class ScreenIcon {
             ItemStack stack = key.toStack(1);
             return stack.isEmpty() ? null : new ScreenIcon(basis, new ItemStack[]{stack}, null);
         }
-        if (basis instanceof KindKey<?> key) {
-            KindSprite sprite = new KindSprite();
+        if (basis instanceof StoredKey<?> key) {
+            ResourceSprite sprite = new ResourceSprite();
             return sprite.set(key) ? new ScreenIcon(basis, new ItemStack[]{ItemStack.EMPTY}, sprite) : null;
         }
         List<?> held = (List<?>) basis;
@@ -110,7 +110,7 @@ final class ScreenIcon {
     }
 
     void draw(PoseStack pose, SubmitNodeCollector collector, float x, float y, float size) {
-        KindSprite other = sprite;
+        ResourceSprite other = sprite;
         if (other != null) {
             other.submit(pose, collector, x, y, size, 0.01F, LightTexture.FULL_BRIGHT);
             return;

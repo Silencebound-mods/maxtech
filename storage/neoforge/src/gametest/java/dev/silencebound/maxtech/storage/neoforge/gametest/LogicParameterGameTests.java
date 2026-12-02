@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
@@ -66,9 +66,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class LogicParameterGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
-    private static final KindKey<ItemKey> ANVIL = StorageKeys.of(ItemKey.of(Items.ANVIL));
-    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> ANVIL = StorageKeys.of(ItemKey.of(Items.ANVIL));
+    private static final StoredKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
 
     static {
         TestStorage.init();
@@ -116,11 +116,11 @@ public final class LogicParameterGameTests {
         return asked;
     }
 
-    private static String name(KindKey<?> key) {
+    private static String name(StoredKey<?> key) {
         return key.equals(COBBLE) ? "cobble" : key.equals(ANVIL) ? "anvil" : key.equals(STICK) ? "stick" : "other";
     }
 
-    private static long extract(NetworkState network, KindKey<?> key, long amount) {
+    private static long extract(NetworkState network, StoredKey<?> key, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = network.extract(key, amount, transaction);
             transaction.commit();
@@ -128,7 +128,7 @@ public final class LogicParameterGameTests {
         }
     }
 
-    private static SettingValue<LogicKey> item(KindKey<?> key) {
+    private static SettingValue<LogicKey> item(StoredKey<?> key) {
         return new SettingValue.Item<>(LogicKey.of(key));
     }
 

@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
@@ -77,9 +77,9 @@ public final class WorkerGameTests {
             "worker_group_dispatch", "worker_until_empty", "worker_full_sets", "worker_until_result",
             "worker_status_pushed", "worker_leaves_with_interface", "worker_part_faces_one", "worker_research_gate",
             "worker_stuck_delay", "worker_result_count", "worker_machine_breaks"};
-    private static final KindKey<ItemKey> RAW = item(Items.RAW_IRON);
-    private static final KindKey<ItemKey> INGOT = item(Items.IRON_INGOT);
-    private static final KindKey<ItemKey> COAL = item(Items.COAL);
+    private static final StoredKey<ItemKey> RAW = item(Items.RAW_IRON);
+    private static final StoredKey<ItemKey> INGOT = item(Items.IRON_INGOT);
+    private static final StoredKey<ItemKey> COAL = item(Items.COAL);
     private static final WorkerType FURNACES = new WorkerType.Machine(
             new WorkerType.Target.Block(BuiltInRegistries.BLOCK.getKey(Blocks.FURNACE)));
     private static final BlockPos IFACE = NetworkGameTests.at(4);
@@ -122,17 +122,17 @@ public final class WorkerGameTests {
         }
     }
 
-    private static KindKey<ItemKey> item(Item item) {
+    private static StoredKey<ItemKey> item(Item item) {
         return StorageKeys.of(ItemKey.of(item));
     }
 
-    private static PatternInput in(KindKey<?> key, long amount) {
+    private static PatternInput in(StoredKey<?> key, long amount) {
         return new PatternInput(new PatternIngredient.Exact(key), amount, Optional.empty(), false);
     }
 
     /** A manual processing recipe making one {@code output} from {@code inputs}, for {@code worker}. */
-    private static Recipe recipe(WorkerType worker, KindKey<?> output, List<PatternInput> inputs) {
-        List<KindKey<?>> picked = new ArrayList<>();
+    private static Recipe recipe(WorkerType worker, StoredKey<?> output, List<PatternInput> inputs) {
+        List<StoredKey<?>> picked = new ArrayList<>();
         for (PatternInput input : inputs) {
             picked.add(((PatternIngredient.Exact) input.ingredient()).key());
         }
@@ -177,8 +177,8 @@ public final class WorkerGameTests {
         helper.assertValueEqual(network(iface).recipes().workers().size(), count, "workers registered");
     }
 
-    private static Object2LongOpenHashMap<KindKey<?>> inputs(KindKey<?> key, long amount) {
-        Object2LongOpenHashMap<KindKey<?>> map = new Object2LongOpenHashMap<>();
+    private static Object2LongOpenHashMap<StoredKey<?>> inputs(StoredKey<?> key, long amount) {
+        Object2LongOpenHashMap<StoredKey<?>> map = new Object2LongOpenHashMap<>();
         map.put(key, amount);
         return map;
     }
@@ -315,7 +315,7 @@ public final class WorkerGameTests {
         }
 
         @Override
-        public boolean push(Recipe recipe, int crafts, Object2LongMap<KindKey<?>> inputs) {
+        public boolean push(Recipe recipe, int crafts, Object2LongMap<StoredKey<?>> inputs) {
             pushed += crafts;
             return true;
         }

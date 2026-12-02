@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -63,8 +63,8 @@ public final class ConditionCraftingGameTests {
             "condition_craft_request_saved_and_copied", "condition_craft_request_reload_keeps_arrivals",
             "condition_craft_request_split", "condition_craft_request_removed", "condition_craft_request_two_networks",
             "condition_craft_request_direct_arrivals"};
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
-    private static final KindKey<ItemKey> ANDESITE = StorageKeys.of(ItemKey.of(Items.ANDESITE));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> ANDESITE = StorageKeys.of(ItemKey.of(Items.ANDESITE));
     private static final BlockPos FIRST = NetworkGameTests.at(3);
     private static final BlockPos SECOND = NetworkGameTests.at(2).south();
 
@@ -135,7 +135,7 @@ public final class ConditionCraftingGameTests {
         return helper.getLevel().hasNeighborSignal(helper.absolutePos(pos.above()));
     }
 
-    private static UUID submit(NetworkState network, KindKey<?> key, long amount) {
+    private static UUID submit(NetworkState network, StoredKey<?> key, long amount) {
         CraftingPlanner.Result plan = CraftingPlanner.planNow(network, key, amount);
         return JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
                 JobQueue.Request.player(UUID.randomUUID())).job().orElseThrow().id();

@@ -9,7 +9,7 @@ import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.ListBuilder;
 import com.mojang.serialization.MapLike;
 import com.mojang.serialization.RecordBuilder;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.level.LevelState;
 import dev.silencebound.maxtech.lib.resource.KeyCounts;
 import dev.silencebound.maxtech.lib.resource.KeyPalette;
@@ -60,8 +60,8 @@ import org.slf4j.Logger;
 /**
  * Every storage cell's contents, in the Overworld's save data, keyed by the id on the cell item (PRD 7.2, Persistence).
  * Cells keep their contents wherever the item goes: into another drive, a chest, another dimension. Each cell is one
- * Lib {@link KeyCounts} (all cells share one registry of kind keys, {@link CellKeys}) and is saved as a
- * {@link KeyPalette} of {@link KindKey}s (ADR-0017; saves of version 1 named {@code StackKey}s and are migrated on
+ * Lib {@link KeyCounts} (all cells share one registry of stored keys, {@link CellKeys}) and is saved as a
+ * {@link KeyPalette} of {@link StoredKey}s (ADR-0017; saves of version 1 named {@code StackKey}s and are migrated on
  * load).
  *
  * <p>
@@ -101,7 +101,7 @@ public final class CellStorage extends CodecSavedData {
     private static volatile boolean failRename;
     /** How long a split waits for the write queue to start its files. */
     private static final long SPLIT_WAIT_SECONDS = 60;
-    static final Codec<KeyPalette<KindKey<?>>> PALETTE = KeyPalette.codec(KindKey.CODEC);
+    static final Codec<KeyPalette<StoredKey<?>>> PALETTE = KeyPalette.codec(StoredKey.CODEC);
     /** The palette with its keys left undecoded, so each key can fail on its own. */
     private static final Codec<KeyPalette<Dynamic<?>>> RAW_PALETTE = KeyPalette.codec(Codec.PASSTHROUGH);
     /** {@link KeyPalette#codec}'s field names, for {@link #encodeContents}. */
@@ -110,7 +110,7 @@ public final class CellStorage extends CodecSavedData {
     private static final String PALETTE_COUNTS = "counts";
     /**
      * Next to the palette, per entry the bytes it took when saved (-1 when not known), so a kept entry reserves exactly
-     * that ({@link KeptKeys}). Written since KindKey part b1; older saves and builds go without it.
+     * that ({@link KeptKeys}). Written since StoredKey part b1; older saves and builds go without it.
      */
     private static final String PALETTE_BYTES = "bytes";
     static final String NEXT_ID = "next_id";
@@ -477,7 +477,7 @@ public final class CellStorage extends CodecSavedData {
     /** One cell's contents and what it was saved as. */
     static final class StoredCell {
         final long id;
-        final KeyCounts<KindKey<?>> counts;
+        final KeyCounts<StoredKey<?>> counts;
         /** The contents' tag as last saved or loaded; valid while {@link #counts} is clean. */
         @Nullable
         Tag saved;
@@ -510,7 +510,7 @@ public final class CellStorage extends CodecSavedData {
         String homeDimension;
         long homePos;
 
-        StoredCell(long id, KeyCounts<KindKey<?>> counts) {
+        StoredCell(long id, KeyCounts<StoredKey<?>> counts) {
             this.id = id;
             this.counts = counts;
         }
@@ -643,7 +643,7 @@ public final class CellStorage extends CodecSavedData {
         ObjectIterator<Int2LongMap.Entry> it = Int2LongMaps.fastIterator(cell.counts.view());
         while (it.hasNext()) {
             Int2LongMap.Entry entry = it.next();
-            KindKey<?> key = keys.key(entry.getIntKey());
+            StoredKey<?> key = keys.key(entry.getIntKey());
             if (key == null || entry.getLongValue() <= 0) {
                 continue;
             }
@@ -701,7 +701,7 @@ public final class CellStorage extends CodecSavedData {
     }
 
     /** How much of {@code key} the cell {@code id} holds; 0 for an unknown cell and for kept keys. */
-    public long amount(long id, KindKey<?> key) {
+    public long amount(long id, StoredKey<?> key) {
         StoredCell cell = cells(id).get(id);
         int keyId = keys.id(key);
         return cell == null || keyId < 0 ? 0 : cell.counts.count(keyId);
@@ -757,7 +757,7 @@ public final class CellStorage extends CodecSavedData {
         ObjectIterator<Int2LongMap.Entry> it = Int2LongMaps.fastIterator(cell.counts.view());
         while (it.hasNext()) {
             Int2LongMap.Entry entry = it.next();
-            KindKey<?> key = keys.storedKey(entry.getIntKey());
+            StoredKey<?> key = keys.storedKey(entry.getIntKey());
             if (key == null || entry.getLongValue() <= 0) {
                 continue;
             }
@@ -765,7 +765,7 @@ public final class CellStorage extends CodecSavedData {
                 return Long.MAX_VALUE;
             }
             long bytes = CellBytes.bytes(entry.getLongValue(),
-                    StorageKeys.hasComponents(key) ? componentKindBytes : kindBytes, type.unitsPerByte(key.kind()));
+                    StorageKeys.hasComponents(key) ? componentKindBytes : kindBytes, type.unitsPerByte(key.type()));
             long sum = total + bytes;
             total = sum < total ? Long.MAX_VALUE : sum;
         }
@@ -1002,11 +1002,11 @@ public final class CellStorage extends CodecSavedData {
             int id = it.nextInt();
             T encoded = encodedKeys.get(id);
             if (encoded == null) {
-                KindKey<?> key = keys.key(id);
+                StoredKey<?> key = keys.key(id);
                 if (key == null) {
                     throw new IllegalStateException("Key id " + id + " held but not interned");
                 }
-                DataResult<T> result = KindKey.CODEC.encodeStart(ops, key);
+                DataResult<T> result = StoredKey.CODEC.encodeStart(ops, key);
                 if (result.isError()) {
                     return result;
                 }
@@ -1016,7 +1016,7 @@ public final class CellStorage extends CodecSavedData {
             list.add(encoded);
             indices[i] = i;
             long count = held.get(id);
-            KindKey<?> key = keys.key(id);
+            StoredKey<?> key = keys.key(id);
             bytes[i] = priced == null || key == null ? -1 : priced.savedBytes(key, count);
             anyBytes |= bytes[i] >= 0;
             counts[i++] = count;
@@ -1042,7 +1042,7 @@ public final class CellStorage extends CodecSavedData {
 
     /**
      * The saved bytes of each of a palette's {@code entries} entries, or {@code null} for a save without them (before
-     * KindKey part b1) or with a list of another length.
+     * StoredKey part b1) or with a list of another length.
      */
     private static <T> long @Nullable [] savedBytes(DynamicOps<T> ops, T contents, int entries) {
         MapLike<T> map = ops.getMap(contents).result().orElse(null);
@@ -1054,7 +1054,7 @@ public final class CellStorage extends CodecSavedData {
         return bytes != null && bytes.length == entries ? bytes : null;
     }
 
-    private static <T> DataResult<KindKey<?>> decodeKey(Dynamic<T> saved) {
+    private static <T> DataResult<StoredKey<?>> decodeKey(Dynamic<T> saved) {
         return CellKeys.decode(saved.getOps(), saved.getValue());
     }
 
@@ -1066,11 +1066,11 @@ public final class CellStorage extends CodecSavedData {
     private void loadPalette(long id, StoredCell cell, KeyPalette<Dynamic<?>> raw, long @Nullable [] savedBytes) {
         List<Dynamic<?>> rawKeys = raw.keys();
         int[] slot = new int[rawKeys.size()];
-        List<KindKey<?>> known = new ArrayList<>(rawKeys.size());
+        List<StoredKey<?>> known = new ArrayList<>(rawKeys.size());
         List<Tag> keptKeys = new ArrayList<>();
         for (int i = 0; i < rawKeys.size(); i++) {
             Dynamic<?> rawKey = rawKeys.get(i);
-            DataResult<KindKey<?>> key = decodeKey(rawKey);
+            DataResult<StoredKey<?>> key = decodeKey(rawKey);
             if (key.isSuccess() && CellKeys.storable(key.getOrThrow())) {
                 slot[i] = known.size();
                 // Interned here so the cells' stack key lookups know it; the counts' load below finds the id.
@@ -1078,7 +1078,7 @@ public final class CellStorage extends CodecSavedData {
                 known.add(key.getOrThrow());
             } else {
                 LOGGER.warn("Storage cell {} keeps an entry it cannot read until its mod is back: {}", id, key.error()
-                        .map(DataResult.Error::message).orElseGet(() -> "kind " + key.getOrThrow().kindId()));
+                        .map(DataResult.Error::message).orElseGet(() -> "kind " + key.getOrThrow().typeId()));
                 slot[i] = -1 - keptKeys.size();
                 keptKeys.add(rawKey.convert(NbtOps.INSTANCE).getValue());
             }

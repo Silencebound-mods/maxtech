@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.cell;
 
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import java.util.List;
 import net.minecraft.nbt.CompoundTag;
@@ -12,8 +12,8 @@ import org.jspecify.annotations.Nullable;
  * Palette entries of a cell whose keys no longer load: an item or fluid of a removed mod, or with a data component that
  * is gone. Each is kept as its saved key tag and count and written back unchanged, so reinstalling the mod restores it.
  * Kept entries are in no view and cannot be extracted, but they still take the bytes and the kind they took when they
- * were stored, so the cell cannot be overfilled while they wait. A cell saves each entry's bytes with it (since KindKey
- * part b1), so a kept entry reserves exactly those; one saved without them is estimated ({@link #bytes}).
+ * were stored, so the cell cannot be overfilled while they wait. A cell saves each entry's bytes with it (since
+ * StoredKey part b1), so a kept entry reserves exactly those; one saved without them is estimated ({@link #bytes}).
  *
  * <p>
  * Immutable; built when the cell loads. Server thread only.
@@ -60,8 +60,8 @@ final class KeptKeys {
     /**
      * Bytes the kept entries take in a cell of {@code type}: each its saved bytes when its save has them. Without, with
      * {@code kindBytes} per kind ({@code componentKindBytes} for keys saved with components); the kind and components
-     * are read from the saved tag ({@code KindKey.CODEC}'s {@code kind} and {@code components} fields, or
-     * {@code StackKey.CODEC}'s in a key saved before cells used kind keys), and a key of a kind other than items and
+     * are read from the saved tag ({@code StoredKey.CODEC}'s {@code kind} and {@code components} fields, or
+     * {@code StackKey.CODEC}'s in a key saved before cells used stored keys), and a key of a kind other than items and
      * fluids (an unknown resource) takes one byte per unit, the most any kind can need. {@link Long#MAX_VALUE} when
      * {@code type} stores another of the two kinds, so no capacity is enough. Saturates.
      */
@@ -69,7 +69,7 @@ final class KeptKeys {
         long total = 0;
         for (int i = 0; i < keys.size(); i++) {
             @Nullable
-            ResourceKind<?> kind = kind(keys.get(i));
+            ResourceType<?> kind = kind(keys.get(i));
             if (kind != null && kind != type.kind()) {
                 return Long.MAX_VALUE;
             }
@@ -87,11 +87,11 @@ final class KeptKeys {
      * The kind a saved key tag names: an item for a tag without a readable kind (the codec's default type),
      * {@code null} for a kind that is neither items nor fluids.
      */
-    static @Nullable ResourceKind<?> kind(Tag key) {
+    static @Nullable ResourceType<?> kind(Tag key) {
         String kind = key instanceof CompoundTag tag ? Nbt.getStringOr(tag, "kind", "") : "";
         return switch (kind) {
-            case "", "item", "maxtech_lib:item" -> ResourceKinds.ITEM;
-            case "fluid", "maxtech_lib:fluid" -> ResourceKinds.FLUID;
+            case "", "item", "maxtech_lib:item" -> ResourceTypes.ITEM;
+            case "fluid", "maxtech_lib:fluid" -> ResourceTypes.FLUID;
             default -> null;
         };
     }

@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.crafting.terminal;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
@@ -146,7 +146,7 @@ public record PatternDraft(Mode mode, List<Optional<Input>> inputs, List<Optiona
      * @param returned
      *            whether the input comes back after the craft
      */
-    public record Input(KindKey<?> key, long amount, Optional<PatternIngredient> tag, boolean exact,
+    public record Input(StoredKey<?> key, long amount, Optional<PatternIngredient> tag, boolean exact,
             Optional<Direction> face, boolean returned) {
         public static final Codec<Input> CODEC = RecordCodecBuilder.create(instance -> instance
                 .group(StorageKeys.STACK_OR_KIND_FORMAT.fieldOf("key").forGetter(Input::key),
@@ -165,7 +165,7 @@ public record PatternDraft(Mode mode, List<Optional<Input>> inputs, List<Optiona
         }
 
         /** A plain exact input. */
-        public static Input of(KindKey<?> key, long amount) {
+        public static Input of(StoredKey<?> key, long amount) {
             return new Input(key, amount, Optional.empty(), false, Optional.empty(), false);
         }
 
@@ -192,7 +192,7 @@ public record PatternDraft(Mode mode, List<Optional<Input>> inputs, List<Optiona
     }
 
     /** One output slot: key, amount per craft and chance. */
-    public record Output(KindKey<?> key, long amount, float chance) {
+    public record Output(StoredKey<?> key, long amount, float chance) {
         // The pattern's codec refuses energy and unknown resources already; this keeps the check where drafts load.
         public static final Codec<Output> CODEC = PatternCodecs.OUTPUT.flatXmap(
                 output -> StorageKeys.storable(output.key())

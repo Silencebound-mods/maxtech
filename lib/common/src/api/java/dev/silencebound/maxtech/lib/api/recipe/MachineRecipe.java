@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.lib.api.recipe;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -26,7 +26,7 @@ import org.jspecify.annotations.Nullable;
  * </pre>
  *
  * Every list and {@code mode} may be left out, {@code energy_per_tick} defaults to 0; {@code duration} is required. A
- * recipe that does not fit its type's {@link MachineRecipeShape}, or names an item, fluid or resource kind no loaded
+ * recipe that does not fit its type's {@link MachineRecipeShape}, or names an item, fluid or resource type no loaded
  * mod has, fails to decode: the game logs it and skips that recipe, and every other recipe loads. Balance numbers are
  * recipe data. Immutable; safe from any thread.
  *
@@ -49,7 +49,7 @@ import org.jspecify.annotations.Nullable;
  */
 @ApiStatus.Experimental
 public record MachineRecipe(MachineRecipeType type, Optional<String> mode, List<ItemInput> inputs,
-        List<KindInput> tankInputs, List<ItemOutput> outputs, List<KindOutput> tankOutputs, int energyPerTick,
+        List<ResourceInput> tankInputs, List<ItemOutput> outputs, List<ResourceOutput> tankOutputs, int energyPerTick,
         int duration) implements Recipe<MachineRecipeInput> {
     /**
      * Copies the lists; throws {@link IllegalArgumentException} for negative energy or a duration below 1. Fitting the
@@ -68,7 +68,7 @@ public record MachineRecipe(MachineRecipeType type, Optional<String> mode, List<
     /**
      * Whether {@code input} is in this recipe's mode and holds every input in the counts and amounts a run needs; fills
      * {@link MachineRecipeInput#plan()} with where they come from. Items match by their {@link ItemInput}'s ingredient
-     * (tags, components), tank resources by {@link KindInput#test}. Allocates one small view.
+     * (tags, components), tank resources by {@link ResourceInput#test}. Allocates one small view.
      */
     @Override
     public boolean matches(MachineRecipeInput input, Level level) {
@@ -206,7 +206,7 @@ public record MachineRecipe(MachineRecipeType type, Optional<String> mode, List<
 
         @Override
         public boolean tankAccepts(int index, int tank) {
-            Optional<KindKey<?>> resource = input().tankResource(tank);
+            Optional<StoredKey<?>> resource = input().tankResource(tank);
             return resource.isPresent() && recipe().tankInputs.get(index).test(resource.get());
         }
     }

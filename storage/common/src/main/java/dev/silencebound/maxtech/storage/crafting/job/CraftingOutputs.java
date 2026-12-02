@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.job;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorDispatch;
 import dev.silencebound.maxtech.storage.crafting.provider.CraftingDeliveries;
 import dev.silencebound.maxtech.storage.display.production.ProductionStats;
@@ -26,7 +26,7 @@ public final class CraftingOutputs implements CraftingDeliveries.Listener {
     }
 
     @Override
-    public boolean expects(NetworkState network, KindKey<?> key) {
+    public boolean expects(NetworkState network, StoredKey<?> key) {
         ServerLevel level = (ServerLevel) network.level();
         CraftingRuns runs = CraftingRuns.get(level);
         if (runs.all().isEmpty()) {
@@ -44,7 +44,7 @@ public final class CraftingOutputs implements CraftingDeliveries.Listener {
 
     /** O(1) while the level has no unfinished job. */
     @Override
-    public void delivered(NetworkState network, KindKey<?> key, long amount) {
+    public void delivered(NetworkState network, StoredKey<?> key, long amount) {
         ServerLevel level = (ServerLevel) network.level();
         CraftingRuns runs = CraftingRuns.get(level);
         if (runs.all().isEmpty() || amount <= 0) {

@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
@@ -57,7 +57,7 @@ final class ForeignBus {
     }
 
     /** What the test drive behind the controller holds of {@code key}: where a store goes that the target refuses. */
-    static long drive(GameTestHelper helper, KindKey<?> key) {
+    static long drive(GameTestHelper helper, StoredKey<?> key) {
         return GameTestHelpers.getBlockEntity(helper, DRIVE, TestStorage.TestDevice.class).provider.amount(key);
     }
 
@@ -80,7 +80,7 @@ final class ForeignBus {
         return handler;
     }
 
-    static long extract(NetworkState network, KindKey<?> key, long amount) {
+    static long extract(NetworkState network, StoredKey<?> key, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = network.extract(key, amount, transaction);
             transaction.commit();

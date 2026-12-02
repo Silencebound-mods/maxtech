@@ -43,7 +43,7 @@ public final class UplinkContainerHandler implements IContainerHandler {
             return 0;
         }
         // Ignores energy and the bridge's surcharge: a take that falls short makes the wand take the block back.
-        return (int) Math.min(Integer.MAX_VALUE, network.amount(network.kindKey(ItemKey.of(itemStack))));
+        return (int) Math.min(Integer.MAX_VALUE, network.amount(network.storedKey(ItemKey.of(itemStack))));
     }
 
     @Override

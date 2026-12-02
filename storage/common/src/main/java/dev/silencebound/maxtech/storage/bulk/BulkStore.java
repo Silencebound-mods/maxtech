@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.bulk;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -26,12 +26,12 @@ import org.jspecify.annotations.Nullable;
  */
 public final class BulkStore extends SnapshotJournal<BulkStore.State> implements StorageProvider {
     private final Runnable onCommit;
-    /** The kind the drive is locked to, always an item key; kept as the kind key the network handed in. */
-    private @Nullable KindKey<?> key;
+    /** The kind the drive is locked to, always an item key; kept as the stored key the network handed in. */
+    private @Nullable StoredKey<?> key;
     private long count;
     private int priority;
     private int extractPriority;
-    private @Nullable KindKey<?> committedKey;
+    private @Nullable StoredKey<?> committedKey;
     private long committedCount;
     private @Nullable Listener listener;
     private final ObjectArrayList<State> pool = new ObjectArrayList<>();
@@ -50,7 +50,7 @@ public final class BulkStore extends SnapshotJournal<BulkStore.State> implements
     /** Kind and count before a change; pooled. */
     static final class State {
         @Nullable
-        KindKey<?> key;
+        StoredKey<?> key;
         long count;
     }
 
@@ -60,7 +60,7 @@ public final class BulkStore extends SnapshotJournal<BulkStore.State> implements
     }
 
     @Override
-    public long insert(KindKey<?> key, long amount, TransactionContext transaction) {
+    public long insert(StoredKey<?> key, long amount, TransactionContext transaction) {
         checkAmount(amount);
         if (amount == 0 || locked || !(key.key() instanceof ItemKey) || (this.key != null && !this.key.equals(key))) {
             return 0;
@@ -75,7 +75,7 @@ public final class BulkStore extends SnapshotJournal<BulkStore.State> implements
     }
 
     @Override
-    public long extract(KindKey<?> key, long amount, TransactionContext transaction) {
+    public long extract(StoredKey<?> key, long amount, TransactionContext transaction) {
         checkAmount(amount);
         if (amount == 0 || this.key == null || !this.key.equals(key)) {
             return 0;
@@ -95,7 +95,7 @@ public final class BulkStore extends SnapshotJournal<BulkStore.State> implements
     }
 
     @Override
-    public long amount(KindKey<?> key) {
+    public long amount(StoredKey<?> key) {
         return this.key != null && this.key.equals(key) ? count : 0;
     }
 
@@ -143,7 +143,7 @@ public final class BulkStore extends SnapshotJournal<BulkStore.State> implements
     /** Replaces the contents outside any transaction (loading, placing a drive item); reports nothing. */
     void load(@Nullable ItemKey key, long count) {
         boolean empty = key == null || count <= 0;
-        this.key = key == null || empty ? null : new KindKey<>(ResourceKinds.ITEM, key);
+        this.key = key == null || empty ? null : new StoredKey<>(ResourceTypes.ITEM, key);
         this.count = empty ? 0 : count;
         committedKey = this.key;
         committedCount = this.count;

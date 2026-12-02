@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.terminal.client;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.sync.SyncedListIndex;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.terminal.KeyDescriber;
@@ -18,11 +18,11 @@ import org.jspecify.annotations.Nullable;
  * per key across terminal openings, until a resource or language reload ({@link #clear}, called by the loader's reload
  * listener), a switch of advanced tooltips, or more than {@link #MAX_CACHED} keys. Client thread.
  */
-public final class TerminalTooltips implements SyncedListIndex.EntryDescriber<KindKey<?>> {
+public final class TerminalTooltips implements SyncedListIndex.EntryDescriber<StoredKey<?>> {
     public static final TerminalTooltips INSTANCE = new TerminalTooltips();
     /** Keys whose tooltips are kept at most; the whole cache is dropped beyond that, which bounds its memory. */
     static final int MAX_CACHED = 16_384;
-    private static final TooltipCache<KindKey<?>> CACHE = new TooltipCache<>(MAX_CACHED);
+    private static final TooltipCache<StoredKey<?>> CACHE = new TooltipCache<>(MAX_CACHED);
 
     private TerminalTooltips() {
     }
@@ -38,31 +38,31 @@ public final class TerminalTooltips implements SyncedListIndex.EntryDescriber<Ki
     }
 
     @Override
-    public String name(KindKey<?> entry) {
-        return StorageKeys.movable(entry) ? KeyDescriber.INSTANCE.name(entry) : KindIcons.name(entry).getString();
+    public String name(StoredKey<?> entry) {
+        return StorageKeys.movable(entry) ? KeyDescriber.INSTANCE.name(entry) : ResourceIcons.name(entry).getString();
     }
 
     @Override
-    public String modId(KindKey<?> entry) {
+    public String modId(StoredKey<?> entry) {
         return KeyDescriber.INSTANCE.modId(entry);
     }
 
     @Override
-    public List<String> tags(KindKey<?> entry) {
+    public List<String> tags(StoredKey<?> entry) {
         return KeyDescriber.INSTANCE.tags(entry);
     }
 
     @Override
-    public boolean tooltipCached(KindKey<?> entry) {
+    public boolean tooltipCached(StoredKey<?> entry) {
         return CACHE.cached(entry, advanced());
     }
 
     @Override
-    public String tooltip(KindKey<?> entry) {
+    public String tooltip(StoredKey<?> entry) {
         return CACHE.get(entry, advanced(), TerminalTooltips::build, TerminalTooltips::fallback);
     }
 
-    private static String fallback(KindKey<?> entry) {
+    private static String fallback(StoredKey<?> entry) {
         return INSTANCE.name(entry);
     }
 
@@ -72,7 +72,7 @@ public final class TerminalTooltips implements SyncedListIndex.EntryDescriber<Ki
     }
 
     /** The item's tooltip lines, or null without a player (then the name stands in and nothing is kept). */
-    private static @Nullable String build(KindKey<?> entry) {
+    private static @Nullable String build(StoredKey<?> entry) {
         Minecraft minecraft = Minecraft.getInstance();
         return switch (entry.key()) {
             case ItemKey item -> {

@@ -4,7 +4,7 @@ import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.menu.Layout;
 import dev.silencebound.maxtech.lib.api.menu.MenuValueView;
 import dev.silencebound.maxtech.lib.api.menu.PortValue;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import dev.silencebound.maxtech.lib.api.transfer.RelativeFace;
@@ -113,7 +113,7 @@ final class FacesWidget extends ExtractWidget {
         int y = getY();
         graphics.fill(x, y, x + width, y + Layout.FACES_PREVIEW, Accent.SLOT_EDGE);
         graphics.fill(x + 1, y + 1, x + width - 1, y + Layout.FACES_PREVIEW - 1, Accent.SLOT);
-        ResourceKind<?> kind = node.kinds().get(shownKind);
+        ResourceType<?> kind = node.kinds().get(shownKind);
         int blockId = port.blockState(values()).map(Block::getId).orElse(-1);
         int hovered = hit != null && hit.kind() == shownKind ? hit.face().get3DDataValue() : -1;
         graphics.submitPictureInPictureRenderState(
@@ -122,7 +122,7 @@ final class FacesWidget extends ExtractWidget {
     }
 
     private void extractNet(GuiGraphicsExtractor graphics, int k, @Nullable Hit hit, int mouseX, int mouseY) {
-        ResourceKind<?> kind = node.kinds().get(k);
+        ResourceType<?> kind = node.kinds().get(k);
         int top = getY() + node.netY(k);
         Minecraft minecraft = Minecraft.getInstance();
         // The kind's name in the empty cells right of the top face.
@@ -149,8 +149,8 @@ final class FacesWidget extends ExtractWidget {
         }
     }
 
-    private Component kindName(ResourceKind<?> kind) {
-        return Component.translatableWithFallback(FaceTexts.kindKey(kind), kind.id().getPath());
+    private Component kindName(ResourceType<?> kind) {
+        return Component.translatableWithFallback(FaceTexts.storedKey(kind), kind.id().getPath());
     }
 
     private Component faceName(Direction face) {
@@ -164,7 +164,7 @@ final class FacesWidget extends ExtractWidget {
     }
 
     private List<Component> tooltip(Hit hit) {
-        ResourceKind<?> kind = node.kinds().get(hit.kind());
+        ResourceType<?> kind = node.kinds().get(hit.kind());
         List<Component> lines = new ArrayList<>();
         lines.add(faceName(hit.face()));
         lines.add(Component.translatable(FaceTexts.MODE_KEY, kindName(kind),
@@ -248,7 +248,7 @@ final class FacesWidget extends ExtractWidget {
         if (hit == null || minecraft.gameMode == null) {
             return;
         }
-        ResourceKind<?> kind = node.kinds().get(hit.kind());
+        ResourceType<?> kind = node.kinds().get(hit.kind());
         Set<PortFaceMode> allowed = port.allowed(values(), kind);
         PortFaceMode current = port.mode(values(), kind, hit.face());
         PortFaceMode wanted = back ? previous(current, allowed) : current.next(allowed);

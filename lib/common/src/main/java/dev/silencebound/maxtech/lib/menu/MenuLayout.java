@@ -12,9 +12,9 @@ import dev.silencebound.maxtech.lib.api.menu.ProgressValue;
 import dev.silencebound.maxtech.lib.api.menu.TankValue;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.resource.UnknownResource;
 import java.util.ArrayList;
 import java.util.List;
@@ -55,11 +55,11 @@ final class MenuLayout<H> {
 
     private static final Enum<?>[] NO_CONSTANTS = new Enum<?>[0];
     /** How a kind tank's resource travels: kind id and length-framed key, so unknown kinds are skipped. */
-    private static final StreamCodec<RegistryFriendlyByteBuf, Optional<KindKey<?>>> OPTIONAL_KIND_CODEC = ByteBufCodecs
-            .optional(KindKey.CLIENTBOUND_STREAM_CODEC);
+    private static final StreamCodec<RegistryFriendlyByteBuf, Optional<StoredKey<?>>> OPTIONAL_KIND_CODEC = ByteBufCodecs
+            .optional(StoredKey.CLIENTBOUND_STREAM_CODEC);
     /**
      * The fluid kind's id. Kind tanks are told apart from fluid tanks by id, so a layout without fluids never loads
-     * {@link ResourceKinds}, whose built-in kinds need registries that JUnit tests lack.
+     * {@link ResourceTypes}, whose built-in kinds need registries that JUnit tests lack.
      */
     private static final ResourceLocation FLUID_ID = ResourceLocation.fromNamespaceAndPath("maxtech_lib", "fluid");
     /** A {@link ResourceTank} getter's change key while the tank holds unknown contents. */
@@ -80,11 +80,11 @@ final class MenuLayout<H> {
     final StreamCodec<? super RegistryFriendlyByteBuf, Object>[] objectCodecs;
     final Object[] objectInitials;
     /** Per object field: the sent content as a resource of any kind. */
-    final Function<Object, Optional<KindKey<?>>>[] toResource;
+    final Function<Object, Optional<StoredKey<?>>>[] toResource;
     /** Per object field: the sent content as a fluid, or null for a tank not declared as a fluid tank. */
     final @Nullable Function<Object, Optional<FluidKey>>[] toFluid;
     /** Per object field: the kind the tank was declared with, null for a tank of any kind or a fluid tank. */
-    final @Nullable ResourceKind<?>[] declaredKinds;
+    final @Nullable ResourceType<?>[] declaredKinds;
 
     @SuppressWarnings("unchecked") // generic arrays of the declaration's own readers and codecs
     private MenuLayout(Collector<H> collector) {
@@ -101,7 +101,7 @@ final class MenuLayout<H> {
         objectInitials = collector.objectInitials.toArray();
         toResource = collector.toResource.toArray(new Function[0]);
         toFluid = collector.toFluid.toArray(new Function[0]);
-        declaredKinds = collector.declaredKinds.toArray(new ResourceKind<?>[0]);
+        declaredKinds = collector.declaredKinds.toArray(new ResourceType<?>[0]);
     }
 
     /** The layout of {@code values}. */
@@ -113,7 +113,7 @@ final class MenuLayout<H> {
 
     /** The layout of {@code values} with kind tanks sent through {@code kindCodec}, for tests with their own kinds. */
     static <H> MenuLayout<H> withKindCodec(MenuValues<H> values,
-            StreamCodec<? super RegistryFriendlyByteBuf, Optional<KindKey<?>>> kindCodec) {
+            StreamCodec<? super RegistryFriendlyByteBuf, Optional<StoredKey<?>>> kindCodec) {
         Collector<H> collector = new Collector<>(null, kindCodec);
         values.read(collector);
         return new MenuLayout<>(collector);
@@ -150,7 +150,7 @@ final class MenuLayout<H> {
 
     private static final class Collector<H> implements MenuValues.Reader<H> {
         private final @Nullable Replacement<H, ?> replacement;
-        private final StreamCodec<? super RegistryFriendlyByteBuf, Optional<KindKey<?>>> kindCodec;
+        private final StreamCodec<? super RegistryFriendlyByteBuf, Optional<StoredKey<?>>> kindCodec;
         private final List<Kind> kinds = new ArrayList<>();
         private final List<Integer> firstInt = new ArrayList<>();
         private final List<Integer> firstLong = new ArrayList<>();
@@ -162,12 +162,12 @@ final class MenuLayout<H> {
         private final List<@Nullable Function<? super H, ?>> objectContents = new ArrayList<>();
         private final List<StreamCodec<? super RegistryFriendlyByteBuf, Object>> objectCodecs = new ArrayList<>();
         private final List<Object> objectInitials = new ArrayList<>();
-        private final List<Function<Object, Optional<KindKey<?>>>> toResource = new ArrayList<>();
+        private final List<Function<Object, Optional<StoredKey<?>>>> toResource = new ArrayList<>();
         private final List<@Nullable Function<Object, Optional<FluidKey>>> toFluid = new ArrayList<>();
-        private final List<@Nullable ResourceKind<?>> declaredKinds = new ArrayList<>();
+        private final List<@Nullable ResourceType<?>> declaredKinds = new ArrayList<>();
 
         Collector(@Nullable Replacement<H, ?> replacement,
-                StreamCodec<? super RegistryFriendlyByteBuf, Optional<KindKey<?>>> kindCodec) {
+                StreamCodec<? super RegistryFriendlyByteBuf, Optional<StoredKey<?>>> kindCodec) {
             this.replacement = replacement;
             this.kindCodec = kindCodec;
         }
@@ -223,7 +223,7 @@ final class MenuLayout<H> {
             } else {
                 addContent(null, fluidGetter, null, FluidKey.OPTIONAL_STREAM_CODEC, Optional.empty(),
                         fluid -> ((Optional<FluidKey>) fluid)
-                                .<KindKey<?>>map(key -> new KindKey<>(ResourceKinds.FLUID, key)),
+                                .<StoredKey<?>>map(key -> new StoredKey<>(ResourceTypes.FLUID, key)),
                         fluid -> (Optional<FluidKey>) fluid);
             }
             longReaders.add(amount);
@@ -231,8 +231,8 @@ final class MenuLayout<H> {
         }
 
         @Override
-        public void kindTank(TankValue handle, @Nullable ResourceKind<?> kind, Function<? super H, ?> changeKey,
-                @Nullable Function<? super H, Optional<KindKey<?>>> content, ToLongFunction<? super H> amount,
+        public void resourceTank(TankValue handle, @Nullable ResourceType<?> kind, Function<? super H, ?> changeKey,
+                @Nullable Function<? super H, Optional<StoredKey<?>>> content, ToLongFunction<? super H> amount,
                 ToLongFunction<? super H> capacity) {
             add(Kind.TANK, NO_CONSTANTS);
             addKindContent(kind, changeKey, content);
@@ -241,7 +241,7 @@ final class MenuLayout<H> {
         }
 
         @Override
-        public <K> void resourceTank(TankValue handle, ResourceKind<K> kind,
+        public <K> void resourceTank(TankValue handle, ResourceType<K> kind,
                 Function<? super H, ? extends ResourceTank<K>> tank) {
             add(Kind.TANK, NO_CONSTANTS);
             Function<H, Object> changeKey = host -> {
@@ -249,14 +249,14 @@ final class MenuLayout<H> {
                 return held.unknown() ? UNKNOWN : held.resource();
             };
             // The kind check needs a host, so it runs when the content is first built, not at declaration.
-            Function<H, Optional<KindKey<?>>> content = host -> {
+            Function<H, Optional<StoredKey<?>>> content = host -> {
                 ResourceTank<K> held = tank.apply(host);
                 if (held.kind() != kind) {
                     throw new IllegalStateException("Menu tank of " + kind.id() + " got a tank of " + held.kind().id());
                 }
                 return held.unknown()
                         ? Optional.of(unknown(kind))
-                        : held.resource().<KindKey<?>>map(key -> new KindKey<>(kind, key));
+                        : held.resource().<StoredKey<?>>map(key -> new StoredKey<>(kind, key));
             };
             addKindContent(kind, changeKey, content);
             longReaders.add(host -> {
@@ -269,17 +269,18 @@ final class MenuLayout<H> {
         @Override
         public void filter(FilterValue handle, Function<? super H, SlotFilter<ItemKey>> filter) {
             add(Kind.FILTER, NO_CONSTANTS);
-            addContent(null, filter, null, SlotFilter.streamCodec(ResourceKinds.ITEM, handle.slots(), handle.tags()),
+            addContent(null, filter, null, SlotFilter.streamCodec(ResourceTypes.ITEM, handle.slots(), handle.tags()),
                     handle.emptyFilter(), content -> Optional.empty(), null);
         }
 
         @SuppressWarnings("unchecked") // the codec's own values
-        private void addKindContent(@Nullable ResourceKind<?> kind, Function<? super H, ?> changeKey,
+        private void addKindContent(@Nullable ResourceType<?> kind, Function<? super H, ?> changeKey,
                 @Nullable Function<? super H, ?> content) {
             addContent(kind, changeKey, content, kindCodec, Optional.empty(),
-                    resource -> (Optional<KindKey<?>>) resource,
+                    resource -> (Optional<StoredKey<?>>) resource,
                     kind != null && kind.id().equals(FLUID_ID)
-                            ? resource -> ((Optional<KindKey<?>>) resource).flatMap(key -> key.as(ResourceKinds.FLUID))
+                            ? resource -> ((Optional<StoredKey<?>>) resource)
+                                    .flatMap(key -> key.as(ResourceTypes.FLUID))
                             : null);
         }
 
@@ -288,9 +289,9 @@ final class MenuLayout<H> {
         }
 
         @SuppressWarnings("unchecked") // the codec only ever sees values from its own reader
-        private <O> void addContent(@Nullable ResourceKind<?> kind, Function<? super H, ?> changeKey,
+        private <O> void addContent(@Nullable ResourceType<?> kind, Function<? super H, ?> changeKey,
                 @Nullable Function<? super H, ?> content, StreamCodec<? super RegistryFriendlyByteBuf, O> codec,
-                O empty, Function<Object, Optional<KindKey<?>>> resource,
+                O empty, Function<Object, Optional<StoredKey<?>>> resource,
                 @Nullable Function<Object, Optional<FluidKey>> fluid) {
             objectReaders.add(changeKey);
             objectContents.add(content);
@@ -303,9 +304,9 @@ final class MenuLayout<H> {
     }
 
     /** Unknown contents of a tank of {@code kind}: only the kind id, which is all the client gets anyway. */
-    private static KindKey<UnknownResource> unknown(ResourceKind<?> kind) {
+    private static StoredKey<UnknownResource> unknown(ResourceType<?> kind) {
         CompoundTag raw = new CompoundTag();
-        raw.putString(KindKey.KIND_FIELD, kind.id().toString());
+        raw.putString(StoredKey.TYPE_FIELD, kind.id().toString());
         return UnknownResource.key(kind.id(), raw);
     }
 }

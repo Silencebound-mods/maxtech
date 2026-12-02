@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.generator;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.platform.CachedBlockLookup;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
@@ -214,7 +214,7 @@ public final class GeneratorLogic implements PatternProvider, GeneratorSource {
     }
 
     @Override
-    public Optional<KindKey<?>> output() {
+    public Optional<StoredKey<?>> output() {
         return settings.output();
     }
 
@@ -299,7 +299,7 @@ public final class GeneratorLogic implements PatternProvider, GeneratorSource {
     }
 
     @Override
-    public boolean pushKinds(CraftingPattern pattern, int crafts, Object2LongMap<KindKey<?>> inputs) {
+    public boolean pushKinds(CraftingPattern pattern, int crafts, Object2LongMap<StoredKey<?>> inputs) {
         return false;
     }
 
@@ -309,7 +309,7 @@ public final class GeneratorLogic implements PatternProvider, GeneratorSource {
             signal.apply(false);
             return StorageTask.WAIT;
         }
-        KindKey<?> key = settings.output().orElse(null);
+        StoredKey<?> key = settings.output().orElse(null);
         if (key == null) {
             orders.clear();
             signal.apply(false);
@@ -331,7 +331,7 @@ public final class GeneratorLogic implements PatternProvider, GeneratorSource {
         Direction face = facing.get().getOpposite();
         refused = false;
         // The network's own key: each move finds its id without a second lookup.
-        KindKey<?> interned = transfer.network().interned(key);
+        StoredKey<?> interned = transfer.network().interned(key);
         long moved = switch (key.key()) {
             case ItemKey item -> pullFrom(items(face), interned, transfer);
             case FluidKey fluid -> pullFrom(fluids(face), interned, transfer);
@@ -398,7 +398,7 @@ public final class GeneratorLogic implements PatternProvider, GeneratorSource {
     }
 
     /** Pulls up to what is owed of {@code key} from every slot holding it; returns what moved. */
-    private <T extends Resource> long pullFrom(@Nullable ResourceHandler<T> handler, KindKey<?> key,
+    private <T extends Resource> long pullFrom(@Nullable ResourceHandler<T> handler, StoredKey<?> key,
             StorageTransfer transfer) {
         if (handler == null) {
             return 0;
@@ -411,7 +411,7 @@ public final class GeneratorLogic implements PatternProvider, GeneratorSource {
             if (resource.isEmpty() || amount <= 0 || !StackKeys.of(resource).equals(key.key())) {
                 continue;
             }
-            long want = Math.min(Math.min(amount, remaining - total), transfer.batchLimit(key.kind()));
+            long want = Math.min(Math.min(amount, remaining - total), transfer.batchLimit(key.type()));
             want = Math.min(want, Integer.MAX_VALUE);
             long got = move(handler, i, resource, key, (int) want, transfer);
             if (got > 0) {
@@ -426,7 +426,7 @@ public final class GeneratorLogic implements PatternProvider, GeneratorSource {
     }
 
     /** One operation: into the network first, then exactly that much out of the machine, or nothing. */
-    private static <T extends Resource> long move(ResourceHandler<T> handler, int index, T resource, KindKey<?> key,
+    private static <T extends Resource> long move(ResourceHandler<T> handler, int index, T resource, StoredKey<?> key,
             int amount, StorageTransfer transfer) {
         try (Transaction root = Transaction.openRoot()) {
             long stored = transfer.insert(key, amount, root);

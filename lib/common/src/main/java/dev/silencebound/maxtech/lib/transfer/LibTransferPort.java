@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.lib.transfer;
 
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import dev.silencebound.maxtech.lib.api.schedule.ScheduledTask;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import dev.silencebound.maxtech.lib.api.schedule.TaskPriority;
@@ -45,7 +45,7 @@ public final class LibTransferPort implements TransferPort {
     private final Task task = new Task();
     private final PortChannel[] channels;
     private final @Nullable ItemChannel items;
-    private final List<ResourceKind<?>> kinds;
+    private final List<ResourceType<?>> kinds;
     private final PortSettings defaults;
     private final Runnable onSettingsChanged;
     private final long[] neighbours = new long[6];
@@ -76,7 +76,7 @@ public final class LibTransferPort implements TransferPort {
             }
         }
         this.items = itemChannel;
-        ResourceKind<?>[] moved = new ResourceKind<?>[channels.length];
+        ResourceType<?>[] moved = new ResourceType<?>[channels.length];
         for (int i = 0; i < channels.length; i++) {
             moved[i] = channels[i].kind;
         }
@@ -255,18 +255,18 @@ public final class LibTransferPort implements TransferPort {
     }
 
     @Override
-    public List<ResourceKind<?>> kinds() {
+    public List<ResourceType<?>> kinds() {
         return kinds;
     }
 
     @Override
-    public Set<PortFaceMode> allowed(ResourceKind<?> kind) {
+    public Set<PortFaceMode> allowed(ResourceType<?> kind) {
         PortChannel channel = channel(kind);
         return channel == null ? Set.of() : channel.allowed;
     }
 
     @Override
-    public PortFaceMode cycleFace(ResourceKind<?> kind, Direction face) {
+    public PortFaceMode cycleFace(ResourceType<?> kind, Direction face) {
         PortChannel channel = channel(kind);
         if (channel == null) {
             return PortFaceMode.OFF;
@@ -289,7 +289,7 @@ public final class LibTransferPort implements TransferPort {
     }
 
     @Override
-    public PortStatus status(ResourceKind<?> kind) {
+    public PortStatus status(ResourceType<?> kind) {
         PortChannel channel = channel(kind);
         return channel == null || level == null ? PortStatus.OFF : channel.status;
     }
@@ -350,7 +350,7 @@ public final class LibTransferPort implements TransferPort {
 
     /** The channel of {@code kind}, or null for a kind the port does not move. Allocates nothing. */
     @Nullable
-    PortChannel channel(ResourceKind<?> kind) {
+    PortChannel channel(ResourceType<?> kind) {
         for (PortChannel channel : channels) {
             if (channel.kind == kind) {
                 return channel;

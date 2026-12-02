@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.display.material;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.QueueBackgroundCrafting;
 import dev.silencebound.maxtech.storage.crafting.order.OrderList;
@@ -59,7 +59,7 @@ public final class MaterialFeed implements RowFeed, KeyListener {
     }
 
     /** One listed key and the amount the list needs of it. */
-    public record Entry(KindKey<?> key, long need) {
+    public record Entry(StoredKey<?> key, long need) {
     }
 
     private final RowFeed.Screen screen;
@@ -111,7 +111,7 @@ public final class MaterialFeed implements RowFeed, KeyListener {
     }
 
     @Override
-    public void keyChanged(KindKey<?> key, long total) {
+    public void keyChanged(StoredKey<?> key, long total) {
         screen.rowsChanged();
     }
 

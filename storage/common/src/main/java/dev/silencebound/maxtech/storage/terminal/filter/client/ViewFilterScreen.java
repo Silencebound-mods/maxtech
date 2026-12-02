@@ -2,13 +2,13 @@ package dev.silencebound.maxtech.storage.terminal.filter.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
-import dev.silencebound.maxtech.storage.terminal.client.KindIcons;
+import dev.silencebound.maxtech.storage.terminal.client.ResourceIcons;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.machine.client.MenuClick;
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterContent;
@@ -93,7 +93,7 @@ public final class ViewFilterScreen extends ExtractContainerScreen<ViewFilterMen
                 ViewFilterMenu.ENTRY_Y - 10, AccentFrame.LABEL, false);
         List<CellFilter.Entry> entries = menu.filter().entries();
         for (int i = 0; i < entries.size(); i++) {
-            KindIcons.drawGhost(graphics, entries.get(i).key(), ViewFilterMenu.ENTRY_X + (i % 3) * 18,
+            ResourceIcons.drawGhost(graphics, entries.get(i).key(), ViewFilterMenu.ENTRY_X + (i % 3) * 18,
                     ViewFilterMenu.ENTRY_Y + (i / 3) * 18);
             if (entries.get(i).tag().isPresent()) {
                 TextScale.text(graphics, font, "#", ViewFilterMenu.ENTRY_X + (i % 3) * 18 + 11,
@@ -140,7 +140,7 @@ public final class ViewFilterScreen extends ExtractContainerScreen<ViewFilterMen
     }
 
     /** A recipe viewer's ingredient dropped on entry {@code index}: the server sets the entry; no item moves. */
-    public void dropOnEntry(int index, KindKey<?> key) {
+    public void dropOnEntry(int index, StoredKey<?> key) {
         Platform.get().network().sendToServer(new ViewFilterMenu.Ghost(menu.containerId, index, key));
     }
 }

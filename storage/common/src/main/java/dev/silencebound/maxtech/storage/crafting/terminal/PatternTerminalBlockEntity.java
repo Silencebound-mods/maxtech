@@ -7,7 +7,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.item.ItemStack;
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterSlots;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
@@ -86,7 +86,7 @@ public final class PatternTerminalBlockEntity extends StorageDeviceBlockEntity i
     }
 
     @Override
-    public @Nullable KindKey<?> key(int id) {
+    public @Nullable StoredKey<?> key(int id) {
         return terminal.key(id);
     }
 
@@ -96,12 +96,12 @@ public final class PatternTerminalBlockEntity extends StorageDeviceBlockEntity i
     }
 
     @Override
-    public long insert(KindKey<?> key, long amount, TransactionContext transaction) {
+    public long insert(StoredKey<?> key, long amount, TransactionContext transaction) {
         return terminal.insert(key, amount, transaction);
     }
 
     @Override
-    public long extract(KindKey<?> key, long amount, TransactionContext transaction) {
+    public long extract(StoredKey<?> key, long amount, TransactionContext transaction) {
         return terminal.extract(key, amount, transaction);
     }
 

@@ -66,7 +66,7 @@ public final class BlueprintContent {
         ModContent.CONTENT.translation(TOOLTIP_USE_KEY,
                 "Use on the same kind to paste, sneak-use to paste along a row; sneak-use in the air to clear");
         for (String[] kind : KINDS) {
-            ModContent.CONTENT.translation(DeviceSettings.kindKey(DeviceSettings.kind(kind[0])), kind[1]);
+            ModContent.CONTENT.translation(DeviceSettings.storedKey(DeviceSettings.kind(kind[0])), kind[1]);
         }
     }
 

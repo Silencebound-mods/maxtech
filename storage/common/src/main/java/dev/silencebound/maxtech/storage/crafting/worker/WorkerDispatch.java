@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.worker;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.api.crafting.Worker;
@@ -33,7 +33,7 @@ public final class WorkerDispatch {
     private static int[] load = new int[8];
     private static int[] ticks = new int[8];
     private static int[] shares = new int[8];
-    private static final Object2LongOpenHashMap<KindKey<?>> SHARE = new Object2LongOpenHashMap<>();
+    private static final Object2LongOpenHashMap<StoredKey<?>> SHARE = new Object2LongOpenHashMap<>();
 
     private WorkerDispatch() {
     }
@@ -49,7 +49,7 @@ public final class WorkerDispatch {
      * @return crafts handed over, 0 when no worker took any
      */
     public static int dispatch(NetworkState network, Recipe recipe, CraftingPattern pattern, int crafts,
-            Object2LongMap<KindKey<?>> inputs) {
+            Object2LongMap<StoredKey<?>> inputs) {
         if (crafts < 1) {
             return 0;
         }
@@ -141,8 +141,8 @@ public final class WorkerDispatch {
 
     /** Pushes {@code crafts} crafts with their share of {@code inputs}, taking the share out on success. */
     private static boolean push(Worker worker, Recipe recipe, CraftingPattern pattern, int crafts,
-            Object2LongMap<KindKey<?>> inputs) {
-        KindKey<?>[] keys = InputAssignment.assign(pattern, crafts, inputs);
+            Object2LongMap<StoredKey<?>> inputs) {
+        StoredKey<?>[] keys = InputAssignment.assign(pattern, crafts, inputs);
         if (keys == null) {
             return false;
         }
@@ -151,7 +151,7 @@ public final class WorkerDispatch {
         if (!worker.push(recipe, crafts, SHARE)) {
             return false;
         }
-        for (Object2LongMap.Entry<KindKey<?>> entry : SHARE.object2LongEntrySet()) {
+        for (Object2LongMap.Entry<StoredKey<?>> entry : SHARE.object2LongEntrySet()) {
             long left = inputs.getLong(entry.getKey()) - entry.getLongValue();
             if (left > 0) {
                 inputs.put(entry.getKey(), left);

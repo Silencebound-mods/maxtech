@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.terminal;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
@@ -225,7 +225,7 @@ public final class PatternPanel {
      * or a recipe viewer's drag ({@link Ghost}). False for a slot out of range, a key that is not stored (energy, an
      * unknown resource) or a player without craft access.
      */
-    public boolean ghost(ServerPlayer player, int slot, KindKey<?> key) {
+    public boolean ghost(ServerPlayer player, int slot, StoredKey<?> key) {
         PatternTerminal current = terminal;
         if (current == null || !current.canUse(player) || !editable(slot) || !StorageKeys.storable(key)) {
             return false;
@@ -299,7 +299,7 @@ public final class PatternPanel {
      * Client to server: set draft slot {@code slot} of open pattern terminal {@code containerId} to one of {@code key}
      * (a bucket of a fluid). Nothing but the draft changes; the key is the client's, like a recipe viewer's.
      */
-    public record Ghost(int containerId, int slot, KindKey<?> key) implements CustomPacketPayload {
+    public record Ghost(int containerId, int slot, StoredKey<?> key) implements CustomPacketPayload {
         public static final Type<Ghost> TYPE = new Type<>(MaxtechStorage.id("pattern_ghost"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Ghost> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, Ghost::containerId, ByteBufCodecs.VAR_INT, Ghost::slot,

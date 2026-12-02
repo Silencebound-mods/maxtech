@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.energy.FeBuffer;
@@ -58,8 +58,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 @SuppressWarnings("ReferenceEquality")
 public final class NetworkServicesGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
-    private static final KindKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
     private static final String LEDGER = "services_ledger_records_moves";
     private static final String MAIL = "services_mail_send_and_collect";
     private static final String MAIL_REFUSED = "services_mail_refusals_keep_items";
@@ -94,7 +94,7 @@ public final class NetworkServicesGameTests {
         return GameTestHelpers.getBlockEntity(helper, pos, ServiceBlockEntity.class);
     }
 
-    private static long extract(NetworkState network, KindKey<?> key, long amount) {
+    private static long extract(NetworkState network, StoredKey<?> key, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = network.extract(key, amount, transaction);
             transaction.commit();
@@ -106,15 +106,15 @@ public final class NetworkServicesGameTests {
         return NetworkGameTests.controllerEntity(helper, core).recorders().ledger();
     }
 
-    private static long[] today(GameTestHelper helper, LedgerRecorder ledger, KindKey<?> key) {
+    private static long[] today(GameTestHelper helper, LedgerRecorder ledger, StoredKey<?> key) {
         return today(helper, ledger, LedgerBook.AUTOMATION, key);
     }
 
-    private static long[] today(GameTestHelper helper, LedgerRecorder ledger, UUID player, KindKey<?> key) {
+    private static long[] today(GameTestHelper helper, LedgerRecorder ledger, UUID player, StoredKey<?> key) {
         return today(helper, ledger.book(), player, key);
     }
 
-    private static long[] today(GameTestHelper helper, LedgerBook<KindKey<?>> book, UUID player, KindKey<?> key) {
+    private static long[] today(GameTestHelper helper, LedgerBook<StoredKey<?>> book, UUID player, StoredKey<?> key) {
         return book.dayTotals(player, key, Math.floorDiv(helper.getLevel().getGameTime(), LedgerBook.TICKS_PER_DAY));
     }
 
@@ -203,7 +203,7 @@ public final class NetworkServicesGameTests {
                     ControllerBlockEntity copy = new ControllerBlockEntity(entity.getBlockPos(),
                             entity.getBlockState());
                     copy.loadCustomOnly(saved, helper.getLevel().registryAccess());
-                    LedgerBook<KindKey<?>> book = copy.recorders().ledger().saved();
+                    LedgerBook<StoredKey<?>> book = copy.recorders().ledger().saved();
                     long[] cobble = today(helper, book, LedgerBook.AUTOMATION, COBBLE);
                     helper.assertValueEqual(cobble[0], 64L, "in after a reload");
                     helper.assertValueEqual(cobble[1], 10L, "out after a reload");

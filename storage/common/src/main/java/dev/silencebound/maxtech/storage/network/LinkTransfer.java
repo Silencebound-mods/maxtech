@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.network;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 // PLATFORM-LEAK: every network transfer runs in NeoForge's transfer transaction (PRD 7.2, cache is a view).
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.SnapshotJournal;
 // PLATFORM-LEAK: see above.
@@ -31,7 +31,7 @@ final class LinkTransfer implements StorageTransfer {
      * own, {@link #finishOperation} pays for all of them at once.
      */
     @Nullable
-    ResourceKind<?> open;
+    ResourceType<?> open;
     /** Multi-key operations paid in a transaction that is still open; counted once its root commits. */
     private final OperationCounter counter = new OperationCounter();
 
@@ -80,7 +80,7 @@ final class LinkTransfer implements StorageTransfer {
     }
 
     @Override
-    public long batchLimit(ResourceKind<?> kind) {
+    public long batchLimit(ResourceType<?> kind) {
         return bound().batchLimit(kind);
     }
 
@@ -90,18 +90,18 @@ final class LinkTransfer implements StorageTransfer {
     }
 
     @Override
-    public long insert(KindKey<?> key, long amount, TransactionContext transaction) {
+    public long insert(StoredKey<?> key, long amount, TransactionContext transaction) {
         return bound().operateKind(true, key, amount, transaction, this);
     }
 
     @Override
-    public long extract(KindKey<?> key, long amount, TransactionContext transaction) {
+    public long extract(StoredKey<?> key, long amount, TransactionContext transaction) {
         return bound().operateKind(false, key, amount, transaction, this);
     }
 
     @Override
-    public long beginOperation(ResourceKind<?> kind) {
-        if (kind != ResourceKinds.ITEM && kind != ResourceKinds.FLUID) {
+    public long beginOperation(ResourceType<?> kind) {
+        if (kind != ResourceTypes.ITEM && kind != ResourceTypes.FLUID) {
             // Energy and unknown resources never move through the network (ADR-0017).
             open = null;
             return 0;
@@ -110,8 +110,8 @@ final class LinkTransfer implements StorageTransfer {
     }
 
     @Override
-    public boolean finishOperation(ResourceKind<?> kind, long moved, TransactionContext transaction) {
-        if (kind != ResourceKinds.ITEM && kind != ResourceKinds.FLUID) {
+    public boolean finishOperation(ResourceType<?> kind, long moved, TransactionContext transaction) {
+        if (kind != ResourceTypes.ITEM && kind != ResourceTypes.FLUID) {
             return false;
         }
         return bound().finishOperation(kind, moved, transaction, this);

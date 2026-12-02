@@ -14,7 +14,7 @@ import dev.silencebound.maxtech.lib.api.menu.MenuSlots;
 import dev.silencebound.maxtech.lib.api.menu.PortValue;
 import dev.silencebound.maxtech.lib.api.menu.TankValue;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -148,7 +148,7 @@ public final class DefinedMenu<H> extends ToolkitMenu<H> {
      * The {@code clickMenuButton} id that asks for {@code mode} on {@code face} of {@code kind} of {@code port}, or -1
      * for another definition's port value or a kind it does not show.
      */
-    public int faceButton(PortValue port, ResourceKind<?> kind, Direction face, PortFaceMode mode) {
+    public int faceButton(PortValue port, ResourceType<?> kind, Direction face, PortFaceMode mode) {
         List<MenuDefinition.Port<H>> ports = definition.ports();
         int index = port.index();
         int kindIndex = port.kindIndex(kind);

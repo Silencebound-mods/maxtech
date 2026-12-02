@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.lib.neoforge.client;
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.client.resource.ResourceLooks;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.text.Tooltips;
 import dev.silencebound.maxtech.lib.client.conduit.ConduitLooks;
 import dev.silencebound.maxtech.lib.client.menu.ToolkitScreen;
@@ -33,7 +33,7 @@ public final class MaxtechLibClient {
     public MaxtechLibClient(ModContainer container) {
         ConfigScreens.register(container, CONFIG_ORDER);
         TextScale.setOptionSource(ClientConfig::textScale);
-        ResourceLooks.register(ResourceKinds.FLUID, new NeoForgeFluidLook());
+        ResourceLooks.register(ResourceTypes.FLUID, new NeoForgeFluidLook());
         if (ModList.get().isLoaded(MaxtechLibNeoForge.MEKANISM)) {
             MekanismChemicalLook.register();
         }

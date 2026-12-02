@@ -83,9 +83,9 @@ public final class BulkContent {
         ModContent.CONTENT.translation(BulkTexts.HOLDS, "Holds %s %s");
         ModContent.CONTENT.translation(BulkTexts.EMPTY, "Empty");
         ModContent.CONTENT.translation(BulkTexts.PRIORITY, "Priority: %s");
-        ModContent.CONTENT.translation(BulkTexts.CAPACITY, "Up to %s items of one kind");
+        ModContent.CONTENT.translation(BulkTexts.CAPACITY, "Up to %s items of one type");
         ModContent.CONTENT.translation(BulkTexts.NEEDS_RESEARCH, "Your team needs the research %s to place this");
-        ModContent.CONTENT.translation(DeviceSettings.kindKey(BulkDriveBlockEntity.SETTINGS_KIND), "Bulk Drive");
+        ModContent.CONTENT.translation(DeviceSettings.storedKey(BulkDriveBlockEntity.SETTINGS_KIND), "Bulk Drive");
         ModContent.CONTENT.translation(BulkTexts.HELP, "Sneak-use with an empty hand to take a stack");
     }
 

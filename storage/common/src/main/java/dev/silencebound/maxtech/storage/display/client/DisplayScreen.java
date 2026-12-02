@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.display.client;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.crafting.client.KeyDisplay;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import java.util.Optional;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck.Box;
@@ -447,7 +447,7 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
         }
         if (view == View.SETTINGS) {
             // The ghost slot holds items only: another kind's counted key is drawn over it.
-            Optional<KindKey<?>> counted = current().item();
+            Optional<StoredKey<?>> counted = current().item();
             if (!custom() && counted.isPresent() && !(counted.get().key() instanceof ItemKey)) {
                 KeyDisplay.draw(graphics, counted.get(), leftPos + DisplayMenu.SLOT_X, topPos + DisplayMenu.SLOT_Y);
             }
@@ -565,7 +565,7 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
         if (!item.isEmpty()) {
             return item.getHoverName();
         }
-        Optional<KindKey<?>> key = current().item();
+        Optional<StoredKey<?>> key = current().item();
         return key.isEmpty() || key.get().key() instanceof ItemKey
                 ? Component.translatable(DisplayContent.NOTHING_KEY)
                 : KeyDisplay.name(key.get());
@@ -573,7 +573,7 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
 
     private Component tagName() {
         ItemStack item = menu.countedItem();
-        Optional<KindKey<?>> key = item.isEmpty() ? current().item() : Optional.of(StorageKeys.of(ItemKey.of(item)));
+        Optional<StoredKey<?>> key = item.isEmpty() ? current().item() : Optional.of(StorageKeys.of(ItemKey.of(item)));
         List<TagKey<Item>> tags = key.isEmpty() ? List.of() : DisplayMenu.tags(key.get());
         int index = menu.tagIndex();
         return index < 0 || index >= tags.size()

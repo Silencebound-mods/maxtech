@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.display.task;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.crafting.job.JobEvents;
 import dev.silencebound.maxtech.storage.display.RowFeed;
 import dev.silencebound.maxtech.storage.display.ScreenRows;
@@ -34,7 +34,7 @@ public final class TaskFeed implements RowFeed, KeyListener, JobEvents.DoneWatch
     private final Runnable goalWatcher = this::goalsMoved;
     private @Nullable NetworkState bound;
     private @Nullable String key;
-    private final ObjectArrayList<KindKey<?>> listened = new ObjectArrayList<>();
+    private final ObjectArrayList<StoredKey<?>> listened = new ObjectArrayList<>();
     private boolean watchesDevices;
     private boolean watchesJobs;
     private boolean watchesResearch;
@@ -115,7 +115,7 @@ public final class TaskFeed implements RowFeed, KeyListener, JobEvents.DoneWatch
                 case ITEM_COUNT -> {
                     Optional<Item> item = task.goal().item();
                     if (item.isPresent()) {
-                        KindKey<?> stack = StorageKeys.of(ItemKey.of(item.get()));
+                        StoredKey<?> stack = StorageKeys.of(ItemKey.of(item.get()));
                         if (!listened.contains(stack)) {
                             listened.add(stack);
                             network.listenKey(stack, this);
@@ -172,7 +172,7 @@ public final class TaskFeed implements RowFeed, KeyListener, JobEvents.DoneWatch
     }
 
     @Override
-    public void keyChanged(KindKey<?> stack, long total) {
+    public void keyChanged(StoredKey<?> stack, long total) {
         goalsMoved();
     }
 
@@ -181,7 +181,7 @@ public final class TaskFeed implements RowFeed, KeyListener, JobEvents.DoneWatch
      * crafted goals, once per job and item (a job heard from its network and its CPU's counts once).
      */
     @Override
-    public void jobDone(UUID job, KindKey<?> made, long amount) {
+    public void jobDone(UUID job, StoredKey<?> made, long amount) {
         NetworkState network = bound;
         String current = key;
         // Task goals name items and fluids only.
@@ -218,7 +218,7 @@ public final class TaskFeed implements RowFeed, KeyListener, JobEvents.DoneWatch
     public static long progress(NetworkState network, Task task) {
         TaskGoal goal = task.goal();
         return switch (goal.kind()) {
-            case ITEM_COUNT -> goal.item().map(item -> network.amount(network.kindKey(ItemKey.of(item)))).orElse(0L);
+            case ITEM_COUNT -> goal.item().map(item -> network.amount(network.storedKey(ItemKey.of(item)))).orElse(0L);
             case CRAFTED -> task.progress();
             case LABEL_COUNT -> network.labels().devices(goal.target()).size();
             case RESEARCH -> TaskBoards.researched(network, goal) ? 1 : 0;

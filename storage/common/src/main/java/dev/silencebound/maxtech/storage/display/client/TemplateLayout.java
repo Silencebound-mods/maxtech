@@ -9,8 +9,8 @@ import dev.silencebound.maxtech.storage.display.template.DisplayTemplate;
 import dev.silencebound.maxtech.storage.display.template.TemplateReader;
 import dev.silencebound.maxtech.storage.display.template.TemplateTexts;
 import dev.silencebound.maxtech.storage.display.template.Templates;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.storage.shim.render.ItemStackRenderState;
 import dev.silencebound.maxtech.storage.terminal.AmountFormat;
 import java.util.ArrayList;
@@ -68,7 +68,7 @@ public final class TemplateLayout {
         /** The icon's model, filled by the renderer each frame; null for other pieces and unknown items. */
         public final @Nullable ItemStackRenderState model;
         /** The icon of a resource of another kind than items; null for other pieces and items. */
-        public final @Nullable KindSprite sprite;
+        public final @Nullable ResourceSprite sprite;
 
         Piece(int x, @Nullable FormattedCharSequence text, DisplayTemplate.@Nullable Widget widget, float fill,
                 int colour, ItemStack icon) {
@@ -76,7 +76,7 @@ public final class TemplateLayout {
         }
 
         Piece(int x, @Nullable FormattedCharSequence text, DisplayTemplate.@Nullable Widget widget, float fill,
-                int colour, ItemStack icon, @Nullable KindSprite sprite) {
+                int colour, ItemStack icon, @Nullable ResourceSprite sprite) {
             this.x = x;
             this.text = text;
             this.widget = widget;
@@ -235,12 +235,12 @@ public final class TemplateLayout {
      * The icon of the resource of another kind with id {@code id} (a chemical), or null when nothing but an item has
      * the id or its kind has no look. Made when the layout is, never per frame.
      */
-    static @Nullable KindSprite sprite(String id) {
-        KindKey<?> key = Templates.key(id);
-        if (key == null || key.kind() == ResourceKinds.ITEM) {
+    static @Nullable ResourceSprite sprite(String id) {
+        StoredKey<?> key = Templates.key(id);
+        if (key == null || key.type() == ResourceTypes.ITEM) {
             return null;
         }
-        KindSprite sprite = new KindSprite();
+        ResourceSprite sprite = new ResourceSprite();
         return sprite.set(key) ? sprite : null;
     }
 

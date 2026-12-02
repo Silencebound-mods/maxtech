@@ -17,10 +17,10 @@ import net.minecraft.util.StringRepresentable;
  * Immutable and safe on any thread. Saved with {@link #CODEC} (needs registry access for most components) and sent with
  * {@link #STREAM_CODEC}.
  *
- * @deprecated since Lib 0.27.0; use {@link KindKey} with {@link ResourceKinds#ITEM} or {@link ResourceKinds#FLUID} (its
- *             payloads stay {@link ItemKey} and {@link FluidKey}), which holds a key of any kind. Removed at the next
- *             Lib major; {@link #CODEC} and {@link #STREAM_CODEC} stay readable through Storage's old-format codecs
- *             until then.
+ * @deprecated since Lib 0.27.0; use {@link StoredKey} with {@link ResourceTypes#ITEM} or {@link ResourceTypes#FLUID}
+ *             (its payloads stay {@link ItemKey} and {@link FluidKey}), which holds a key of any type. Removed at the
+ *             next Lib major; {@link #CODEC} and {@link #STREAM_CODEC} stay readable through Storage's old-format
+ *             codecs until then.
  */
 @Deprecated(since = "0.27.0")
 public sealed interface StackKey permits ItemKey, FluidKey {

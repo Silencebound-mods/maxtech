@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
@@ -36,7 +36,7 @@ import org.jspecify.annotations.Nullable;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class ControllerTelemetryGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     private static final String RECORDS = "controller_telemetry_records";
     private static final String BOUNDED = "controller_telemetry_memory_bounded";
 
@@ -125,8 +125,8 @@ public final class ControllerTelemetryGameTests {
             TelemetryRecorder recorder = new TelemetryRecorder(1, 8, 2);
             helper.assertValueEqual(recorder.bufferLongs(), (long) (NetworkHistory.Series.values().length + 2) * 8,
                     "longs held");
-            KindKey<ItemKey> dirt = StorageKeys.of(ItemKey.of(Items.DIRT));
-            KindKey<ItemKey> stone = StorageKeys.of(ItemKey.of(Items.STONE));
+            StoredKey<ItemKey> dirt = StorageKeys.of(ItemKey.of(Items.DIRT));
+            StoredKey<ItemKey> stone = StorageKeys.of(ItemKey.of(Items.STONE));
             helper.assertTrue(recorder.track(COBBLE) && recorder.track(dirt), "two keys");
             helper.assertTrue(!recorder.track(stone), "a third key is refused");
             for (int i = 0; i < 20; i++) {

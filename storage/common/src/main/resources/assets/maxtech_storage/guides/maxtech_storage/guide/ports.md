@@ -17,7 +17,7 @@ item_ids:
 
 A <ItemLink id="maxtech_storage:storage_port_tier_1" /> moves items and fluids between the network and the inventory it
 faces. Its back links to a cable or device; ghost filter slots name what to move: an item, a filled bucket for its
-fluid, or a filled tank of another kind (such as a Mekanism chemical tank) for what it holds. **Import** takes into the
+fluid, or a filled tank of another resource type (such as a Mekanism chemical tank) for what it holds. **Import** takes into the
 network, **Export** puts out (a blank filter exports nothing).
 
 <GameScene zoom="3" interactive={true}>
@@ -57,12 +57,12 @@ edge.
 Right-click a filter slot to step it through **Exact**, **Fuzzy** (any damage, enchantment or name), each **Tag** of
 the item (`#minecraft:logs`) and **Mod** (`@minecraft`); a mark in the slot's corner shows which. They work for import,
 export and the storage bus. A fuzzy, tag or mod entry exports up to
-<Config key="ports.filter.exportKeysPerOperation" /> kinds per operation.
+<Config key="ports.filter.exportKeysPerOperation" /> types per operation.
 
 An export port can **keep** an amount: scroll over a slot (Shift: 64) or type it under the mode. The port then only
 exports while the target holds less than that of what the entry matches, such as 64 coal in a furnace. When entries
 overlap, an item counts for the first slot that matches it, and only that slot's amount applies. The **export
-order** (mode tab) is filter order, or **round robin**, where each operation starts after the last kind moved.
+order** (mode tab) is filter order, or **round robin**, where each operation starts after the last type moved.
 
 ## Storage bus
 

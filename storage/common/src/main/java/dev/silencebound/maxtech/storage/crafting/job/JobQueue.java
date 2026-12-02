@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.job;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorDispatch;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.plan.PlanTree;
@@ -538,7 +538,7 @@ public final class JobQueue {
             }
         }
         if (failed) {
-            Object2LongSortedMap<KindKey<?>> missing = Object2LongSortedMaps.unmodifiable(run.missing);
+            Object2LongSortedMap<StoredKey<?>> missing = Object2LongSortedMaps.unmodifiable(run.missing);
             NetworkState network = JobDriver.network(level, run.origin());
             List<CraftingPlanner.Root> roots = job.roots();
             for (int i = 0; i < roots.size(); i++) {

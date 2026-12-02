@@ -28,8 +28,8 @@ built from `storage/common/src/api` and published as `maxtech_storage-api`; it n
 The owner decided the findings of the 1.0 inventory on 2026-10-15; Storage 0.5.0 carries the breaking ones.
 
 1. **Nullable returns in `StorageContents`.** Done: `latestSnapshot()` returns `Optional<Snapshot>`. Since Storage 0.11.0
-   (ADR-0017) ids resolve with `kindKey(int)`, which returns `Optional<KindKey<?>>`; the old `key(int)` returning a
-   `@Nullable StackKey` is deprecated. Storage's own hot paths resolve ids through `NetworkState.kindKey(int)`, which
+   (ADR-0017) ids resolve with `storedKey(int)`, which returns `Optional<StoredKey<?>>`; the old `key(int)` returning a
+   `@Nullable StackKey` is deprecated. Storage's own hot paths resolve ids through `NetworkState.storedKey(int)`, which
    does not allocate.
 2. **Dead enum values.** Done: `StorageNetwork.Status.CONTROLLER_CONFLICT` and `TOO_MANY_DEVICES`, not reported since
    Storage 0.3.0, are removed, with the analyzer's `TOO_MANY_DEVICES` warning and their lang lines. Nothing saves a
@@ -38,7 +38,7 @@ The owner decided the findings of the 1.0 inventory on 2026-10-15; Storage 0.5.0
 3. **Crafting api maturity.** Done: `storage.api.crafting` is `@ApiStatus.Experimental` (package and every type) and
    may change in any Storage minor version until a second implementation (a bridge or a pipe) has used it.
 4. **Foreign types.** Open: `StorageContents.Snapshot` exposes fastutil's `Int2LongMap` and `Worker.push`
-   takes an `Object2LongMap<KindKey<?>>` (until 0.12.0 `PatternProvider.pushKinds` did); recommend keeping them (they avoid boxing on hot paths) and naming the choice
+   takes an `Object2LongMap<StoredKey<?>>` (until 0.12.0 `PatternProvider.pushKinds` did); recommend keeping them (they avoid boxing on hot paths) and naming the choice
    in the package Javadoc.
 5. **Chance representations differ.** Open: `PatternOutput.chance` is a float in (0, 1]; Lib's `ItemOutput.chance` is
    an int in hundredths of a percent.

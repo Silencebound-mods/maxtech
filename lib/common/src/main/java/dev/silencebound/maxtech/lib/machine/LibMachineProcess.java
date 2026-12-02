@@ -8,14 +8,14 @@ import dev.silencebound.maxtech.lib.api.machine.MachineStatus;
 import dev.silencebound.maxtech.lib.api.machine.RedstoneControl;
 import dev.silencebound.maxtech.lib.api.machine.RedstoneMode;
 import dev.silencebound.maxtech.lib.api.recipe.ItemOutput;
-import dev.silencebound.maxtech.lib.api.recipe.KindOutput;
+import dev.silencebound.maxtech.lib.api.recipe.ResourceOutput;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipe;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeInput;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeLookup;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipePlan;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeShape;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeType;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.schedule.ScheduledTask;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import dev.silencebound.maxtech.lib.api.schedule.TaskPriority;
@@ -630,9 +630,9 @@ public final class LibMachineProcess implements MachineProcess {
                 return false;
             }
         }
-        List<KindOutput> tankOutputs = recipe.tankOutputs();
+        List<ResourceOutput> tankOutputs = recipe.tankOutputs();
         for (int i = 0; i < tankOutputs.size(); i++) {
-            KindOutput output = tankOutputs.get(i);
+            ResourceOutput output = tankOutputs.get(i);
             if (fill(output.resource(), output.amount(), transaction) != output.amount()) {
                 return false;
             }
@@ -644,12 +644,12 @@ public final class LibMachineProcess implements MachineProcess {
      * Puts {@code amount} of {@code resource} into the output tanks, those holding it first, then the others, split
      * over several when one has too little room; returns what went in.
      */
-    private long fill(KindKey<?> resource, long amount, TransactionContext transaction) {
+    private long fill(StoredKey<?> resource, long amount, TransactionContext transaction) {
         long moved = 0;
         for (int pass = 0; pass < 2 && moved < amount; pass++) {
             for (int i = 0; i < outputTanks.length && moved < amount; i++) {
                 LibResourceTank<?> tank = outputTanks[i];
-                if (resource.kind() == tank.kind() && (pass == 1 || resource.key().equals(tank.key()))) {
+                if (resource.type() == tank.kind() && (pass == 1 || resource.key().equals(tank.key()))) {
                     moved += insert(tank, resource.key(), amount - moved, transaction);
                 }
             }
@@ -704,7 +704,7 @@ public final class LibMachineProcess implements MachineProcess {
     private final class Input implements MachineRecipeInput {
         private final @Nullable Object[] keys = new Object[inputTanks.length];
         @SuppressWarnings("unchecked")
-        private final Optional<KindKey<?>>[] resources = new Optional[inputTanks.length];
+        private final Optional<StoredKey<?>>[] resources = new Optional[inputTanks.length];
 
         @Override
         public String mode() {
@@ -735,15 +735,15 @@ public final class LibMachineProcess implements MachineProcess {
         /** The tank's resource, made once per key the tank holds. */
         @Override
         @SuppressWarnings("ReferenceEquality") // a tank keeps its key instance while it holds that resource
-        public Optional<KindKey<?>> tankResource(int tank) {
+        public Optional<StoredKey<?>> tankResource(int tank) {
             LibResourceTank<?> held = inputTanks[tank];
             Object key = held.key();
             if (key == null || held.amount() <= 0) {
                 return Optional.empty();
             }
-            Optional<KindKey<?>> resource = resources[tank];
+            Optional<StoredKey<?>> resource = resources[tank];
             if (key != keys[tank] || resource == null) {
-                resource = Optional.of(kindKey(held));
+                resource = Optional.of(storedKey(held));
                 keys[tank] = key;
                 resources[tank] = resource;
             }
@@ -761,12 +761,12 @@ public final class LibMachineProcess implements MachineProcess {
         }
     }
 
-    private static <K> KindKey<?> kindKey(LibResourceTank<K> tank) {
+    private static <K> StoredKey<?> storedKey(LibResourceTank<K> tank) {
         K key = tank.key();
         if (key == null) {
             throw new IllegalStateException("Empty tank");
         }
-        return new KindKey<>(tank.kind(), key);
+        return new StoredKey<>(tank.kind(), key);
     }
 
     /** Runs the process's steps in its group. */

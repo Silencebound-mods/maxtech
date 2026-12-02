@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.lib.api.transfer;
 
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import dev.silencebound.maxtech.lib.api.save.SaveInput;
 import dev.silencebound.maxtech.lib.api.save.SaveOutput;
 import java.util.List;
@@ -12,7 +12,7 @@ import org.jetbrains.annotations.ApiStatus;
 
 /**
  * Moves resources between a block's own buffers (item slots, tanks, an energy buffer) and the blocks beside it, face by
- * face and per resource kind (ADR-0018); made by {@link TransferPorts#builder} and implemented by Lib only. A block
+ * face and per resource type (ADR-0018); made by {@link TransferPorts#builder} and implemented by Lib only. A block
  * entity owns one port, starts it when it loads and stops it when it unloads or is removed.
  * <p>
  * The port never ticks: one scheduled task, in Lib's transfer group of the level or the owner's group
@@ -67,19 +67,19 @@ public interface TransferPort {
     void bufferChanged();
 
     /** The kinds this port moves, each once, in the order the builder first added a buffer of it. */
-    List<ResourceKind<?>> kinds();
+    List<ResourceType<?>> kinds();
 
     /**
      * The modes faces of {@code kind} may take: {@link PortFaceMode#OFF} and every mode one of the kind's buffers takes
      * part in; empty for a kind the port does not move.
      */
-    Set<PortFaceMode> allowed(ResourceKind<?> kind);
+    Set<PortFaceMode> allowed(ResourceType<?> kind);
 
     /**
      * Moves {@code face} of {@code kind} to the next allowed mode ({@link PortFaceMode#next}), as a wrench does, and
      * returns it; runs the settings listener. Returns {@link PortFaceMode#OFF} for a kind the port does not move.
      */
-    PortFaceMode cycleFace(ResourceKind<?> kind, Direction face);
+    PortFaceMode cycleFace(ResourceType<?> kind, Direction face);
 
     /** The current settings. */
     PortSettings settings();
@@ -91,7 +91,7 @@ public interface TransferPort {
     void setSettings(PortSettings settings);
 
     /** What the port last did with {@code kind}; {@link PortStatus#OFF} for a kind it does not move. */
-    PortStatus status(ResourceKind<?> kind);
+    PortStatus status(ResourceType<?> kind);
 
     /**
      * Saves the settings into the owner's block entity data, the builder's defaults included, and the energy remainder

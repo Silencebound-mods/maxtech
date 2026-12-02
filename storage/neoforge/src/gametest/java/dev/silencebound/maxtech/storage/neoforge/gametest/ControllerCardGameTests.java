@@ -4,7 +4,7 @@ import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -258,12 +258,12 @@ public final class ControllerCardGameTests {
         helper.startSequence().thenWaitUntil(() -> {
             NetworkState network = NetworkGameTests.state(helper, core);
             helper.assertTrue(device.network() == network, "network formed");
-            helper.assertValueEqual(transfer(device).batchLimit(ResourceKinds.ITEM), 64L, "plain batch");
+            helper.assertValueEqual(transfer(device).batchLimit(ResourceTypes.ITEM), 64L, "plain batch");
         }).thenExecute(() -> install(helper, core, CardKind.BATCH_AMPLIFIER, 2)).thenExecute(() -> {
-            helper.assertValueEqual(transfer(device).batchLimit(ResourceKinds.ITEM), 96L, "two amplifiers");
+            helper.assertValueEqual(transfer(device).batchLimit(ResourceTypes.ITEM), 96L, "two amplifiers");
             NetworkGameTests.controllerEntity(helper, core).cards().takeAll(stack -> {
             });
-            helper.assertValueEqual(transfer(device).batchLimit(ResourceKinds.ITEM), 64L, "cards out");
+            helper.assertValueEqual(transfer(device).batchLimit(ResourceTypes.ITEM), 64L, "cards out");
         }).thenSucceed();
     }
 

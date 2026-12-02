@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
@@ -67,9 +67,9 @@ public final class BulkDrivePerfGameTests {
                 drives.add(BulkDriveGameTests.drive(helper, new BlockPos(1 + column, 1, 2 + row)));
             }
         }
-        List<KindKey<?>> kinds = kinds(drives.size());
-        KindKey<?> held = kinds.get(drives.size() / 2);
-        KindKey<ItemKey> refused = StorageKeys.of(ItemKey.of(Items.BARRIER));
+        List<StoredKey<?>> kinds = kinds(drives.size());
+        StoredKey<?> held = kinds.get(drives.size() / 2);
+        StoredKey<ItemKey> refused = StorageKeys.of(ItemKey.of(Items.BARRIER));
         helper.startSequence().thenWaitUntil(() -> {
             for (BulkDriveBlockEntity drive : drives) {
                 if (drive.network() == null) {
@@ -112,8 +112,8 @@ public final class BulkDrivePerfGameTests {
 
     /** {@code count} distinct items, none of them air or a bulk drive. */
     @SuppressWarnings("ReferenceEquality") // items are registry singletons
-    private static List<KindKey<?>> kinds(int count) {
-        List<KindKey<?>> kinds = new ArrayList<>(count);
+    private static List<StoredKey<?>> kinds(int count) {
+        List<StoredKey<?>> kinds = new ArrayList<>(count);
         for (Item item : BuiltInRegistries.ITEM) {
             if (kinds.size() == count) {
                 break;
@@ -126,7 +126,7 @@ public final class BulkDrivePerfGameTests {
     }
 
     /** {@code count} one-item inserts of the held kind, then {@code count} of a kind no drive takes; nanoseconds. */
-    private static long[] run(NetworkState network, KindKey<?> held, KindKey<?> refused, int count) {
+    private static long[] run(NetworkState network, StoredKey<?> held, StoredKey<?> refused, int count) {
         long[] times = new long[2];
         long start = System.nanoTime();
         for (int i = 0; i < count; i++) {

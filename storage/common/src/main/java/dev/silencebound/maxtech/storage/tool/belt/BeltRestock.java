@@ -87,7 +87,7 @@ public final class BeltRestock {
             }
             long taken;
             try (Transaction transaction = Transaction.openRoot()) {
-                taken = network.extract(network.kindKey(mark.key()), need, transaction, player);
+                taken = network.extract(network.storedKey(mark.key()), need, transaction, player);
                 if (taken > 0 && crossing && !DimensionBridge.pay(network, transaction)) {
                     // The bridge's surcharge is unpaid: the slot stays as it is (the transaction rolls back).
                     taken = 0;

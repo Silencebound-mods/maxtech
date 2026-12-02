@@ -6,7 +6,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Moves on a 1.21.1 handler that happen at once, without a transaction and without the {@link LegacyLedger}: the
- * "foreign side" of Lib's foreign-last moves ({@code KindMoves}, {@link LegacyForeignLast}). The caller simulates,
+ * "foreign side" of Lib's foreign-last moves ({@code ResourceMoves}, {@link LegacyForeignLast}). The caller simulates,
  * moves its own side in a nested transaction, carries out this side last and keeps only what it really moved; the root
  * transaction must then commit at once.
  *

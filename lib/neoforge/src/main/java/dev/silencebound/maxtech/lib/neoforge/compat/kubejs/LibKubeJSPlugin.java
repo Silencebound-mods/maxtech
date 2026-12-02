@@ -15,8 +15,8 @@ public final class LibKubeJSPlugin implements KubeJSPlugin {
     public void registerRecipeComponents(RecipeComponentTypeRegistry registry) {
         registry.register(MachineRecipeComponents.ITEM_INPUT.type());
         registry.register(MachineRecipeComponents.ITEM_OUTPUT.type());
-        registry.register(MachineRecipeComponents.KIND_INPUT.type());
-        registry.register(MachineRecipeComponents.KIND_OUTPUT.type());
+        registry.register(MachineRecipeComponents.RESOURCE_INPUT.type());
+        registry.register(MachineRecipeComponents.RESOURCE_OUTPUT.type());
     }
 
     @Override

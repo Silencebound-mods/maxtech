@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.terminal;
 
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.sync.SyncedListType;
@@ -35,11 +35,11 @@ import net.minecraft.world.phys.AABB;
 public final class TerminalContent {
     /**
      * The contents list of every terminal-style GUI: key ids with their counts, keys sent once each in
-     * {@link KindKey#CLIENTBOUND_STREAM_CODEC} (a client without a kind gets an unknown resource; the menus send items
-     * and fluids only).
+     * {@link StoredKey#CLIENTBOUND_STREAM_CODEC} (a client without a kind gets an unknown resource; the menus send
+     * items and fluids only).
      */
-    public static final SyncedListType<KindKey<?>> LIST = SyncedListType.register(MaxtechStorage.MOD_ID,
-            MaxtechStorage.id("terminal_contents"), KindKey.CLIENTBOUND_STREAM_CODEC);
+    public static final SyncedListType<StoredKey<?>> LIST = SyncedListType.register(MaxtechStorage.MOD_ID,
+            MaxtechStorage.id("terminal_contents"), StoredKey.CLIENTBOUND_STREAM_CODEC);
 
     public static final String DENIED_KEY = "message.maxtech_storage.terminal.denied";
     public static final String SEARCH_KEY = key("search");
@@ -176,10 +176,10 @@ public final class TerminalContent {
         ModContent.CONTENT.translation(VIEW_ALL_KEY, "Everything");
         ModContent.CONTENT.translation(VIEW_ITEMS_KEY, "Items");
         ModContent.CONTENT.translation(VIEW_FLUIDS_KEY, "Everything but items");
-        ModContent.CONTENT.translation(VIEW_SOME_KEY, "Some kinds");
+        ModContent.CONTENT.translation(VIEW_SOME_KEY, "Some types");
         ModContent.CONTENT.translation(VIEW_NONE_KEY, "Nothing");
-        ModContent.CONTENT.translation(VIEW_HINT_KEY, "Click to pick the kinds the grid lists");
-        ModContent.CONTENT.translation(KINDS_TITLE_KEY, "Kinds");
+        ModContent.CONTENT.translation(VIEW_HINT_KEY, "Click to pick the types the grid lists");
+        ModContent.CONTENT.translation(KINDS_TITLE_KEY, "Types");
         ModContent.CONTENT.translation(RAIL_VIEW_KEY, "View");
         ModContent.CONTENT.translation(RAIL_SCREENS_KEY, "Screens");
         ModContent.CONTENT.translation(RAIL_ITEMS_KEY, "Items");
@@ -189,7 +189,7 @@ public final class TerminalContent {
         ModContent.CONTENT.translation(RAIL_COLLAPSE_HINT_KEY, "Collapse the rail to icons");
         ModContent.CONTENT.translation(RAIL_EXPAND_HINT_KEY, "Show the labels again");
         ModContent.CONTENT.translation(RAIL_FILTERS_KEY, "Filter");
-        ModContent.CONTENT.translation(RAIL_FILTER_HINT_KEY, "Kinds, craftable and the view filter slots");
+        ModContent.CONTENT.translation(RAIL_FILTER_HINT_KEY, "Types, craftable and the view filter slots");
         ModContent.CONTENT.translation(RAIL_GROUP_CRAFTING_KEY, "Crafting");
         ModContent.CONTENT.translation(RAIL_GROUP_NETWORK_KEY, "Network");
         ModContent.CONTENT.translation(RAIL_GROUP_AUTOMATION_KEY, "Automation");
@@ -222,7 +222,7 @@ public final class TerminalContent {
         ModContent.CONTENT.translation(SUMMARY_KEY, "%s channels, %s MU");
         ModContent.CONTENT.translation(ENERGY_KEY, "Energy: %s / %s MU");
         ModContent.CONTENT.translation(LINK_KEY, "Link: %s channels, %s%% in use");
-        ModContent.CONTENT.translation(KINDS_KEY, "Kinds stored: %s");
+        ModContent.CONTENT.translation(KINDS_KEY, "Types stored: %s");
         ModContent.CONTENT.translation(SLOTS_KEY, "%s / %s slots");
         ModContent.CONTENT.translation(PIN_HINT_KEY, "Alt-right-click for the menu, shift-right-click to pin");
         ModContent.CONTENT.translation(PINNED_KEY, "Pinned");

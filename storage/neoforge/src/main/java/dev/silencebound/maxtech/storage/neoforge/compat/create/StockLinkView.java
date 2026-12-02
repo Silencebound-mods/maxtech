@@ -108,7 +108,7 @@ public final class StockLinkView implements ResourceHandler<ItemResource> {
         }
         for (Int2LongMap.Entry entry : Int2LongMaps.fastIterable(totals)) {
             if (entry.getLongValue() > 0
-                    && StorageKeys.inner(network.kindKey(entry.getIntKey())) instanceof ItemKey key) {
+                    && StorageKeys.inner(network.storedKey(entry.getIntKey())) instanceof ItemKey key) {
                 add(key);
             }
         }
@@ -176,7 +176,7 @@ public final class StockLinkView implements ResourceHandler<ItemResource> {
         if (index < 0 || index >= filled || network == null) {
             return 0;
         }
-        return Math.min(network.amount(network.kindKey(keys[index])), Integer.MAX_VALUE);
+        return Math.min(network.amount(network.storedKey(keys[index])), Integer.MAX_VALUE);
     }
 
     @Override
@@ -202,7 +202,7 @@ public final class StockLinkView implements ResourceHandler<ItemResource> {
             return 0;
         }
         StorageTransfer transfer = link.transfer();
-        return transfer == null ? 0 : (int) transfer.insert(transfer.kindKey(keyOf(resource)), amount, transaction);
+        return transfer == null ? 0 : (int) transfer.insert(transfer.storedKey(keyOf(resource)), amount, transaction);
     }
 
     @Override
@@ -233,7 +233,7 @@ public final class StockLinkView implements ResourceHandler<ItemResource> {
             return 0;
         }
         StorageTransfer transfer = link.transfer();
-        return transfer == null ? 0 : (int) transfer.extract(transfer.kindKey(key), amount, transaction);
+        return transfer == null ? 0 : (int) transfer.extract(transfer.storedKey(key), amount, transaction);
     }
 
 }

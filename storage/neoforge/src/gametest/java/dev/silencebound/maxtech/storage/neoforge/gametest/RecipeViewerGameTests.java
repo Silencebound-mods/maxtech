@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.sync.ServerSyncedList;
@@ -82,10 +82,10 @@ public final class RecipeViewerGameTests {
 
     /** The "+" button's missing-input logic: stored, carried, missing but craftable, missing, and no candidates. */
     private static void shortfall(GameTestHelper helper) {
-        KindKey<ItemKey> cobble = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
-        KindKey<ItemKey> stick = StorageKeys.of(ItemKey.of(Items.STICK));
-        KindKey<ItemKey> diamond = StorageKeys.of(ItemKey.of(Items.DIAMOND));
-        KindKey<ItemKey> gold = StorageKeys.of(ItemKey.of(Items.GOLD_INGOT));
+        StoredKey<ItemKey> cobble = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+        StoredKey<ItemKey> stick = StorageKeys.of(ItemKey.of(Items.STICK));
+        StoredKey<ItemKey> diamond = StorageKeys.of(ItemKey.of(Items.DIAMOND));
+        StoredKey<ItemKey> gold = StorageKeys.of(ItemKey.of(Items.GOLD_INGOT));
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         player.getInventory().add(new ItemStack(Items.STICK, 2));
         RegistryFriendlyByteBuf open = new RegistryFriendlyByteBuf(Unpooled.buffer(),
@@ -95,7 +95,7 @@ public final class RecipeViewerGameTests {
         open.writeBoolean(false);
         open.writeBoolean(false);
         TerminalMenu menu = TerminalMenu.fromNetwork(1, player.getInventory(), open);
-        KindKey<?>[] keys = {cobble, diamond};
+        StoredKey<?>[] keys = {cobble, diamond};
         Int2LongOpenHashMap stored = new Int2LongOpenHashMap();
         stored.put(0, 64);
         new ServerSyncedList<>(TerminalContent.LIST, 1, id -> keys[id], menu.clientList()::apply).open(stored, 0);

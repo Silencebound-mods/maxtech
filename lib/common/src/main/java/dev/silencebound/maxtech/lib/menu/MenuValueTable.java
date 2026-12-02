@@ -13,9 +13,9 @@ import dev.silencebound.maxtech.lib.api.menu.ProgressValue;
 import dev.silencebound.maxtech.lib.api.menu.TankValue;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.menu.MenuLayout.Kind;
 import java.util.Arrays;
 import java.util.Objects;
@@ -37,7 +37,7 @@ import org.jspecify.annotations.Nullable;
  * var-longs; a tank as its content through the codec its layout gives, then amount and capacity as var-longs; an item
  * filter through {@code SlotFilter.streamCodec} of its declared shape. That codec is the only part that knows the
  * content's kind: {@code FluidKey.OPTIONAL_STREAM_CODEC} for fluid tanks, an optional
- * {@code KindKey.CLIENTBOUND_STREAM_CODEC} for tanks of other kinds, with the same framing around both.
+ * {@code StoredKey.CLIENTBOUND_STREAM_CODEC} for tanks of other kinds, with the same framing around both.
  * <p>
  * A tank's change key (what its getter returns, a kept {@code Optional} or Lib's tank state) is compared every tick;
  * its content and the resource and fluid views are built only when it changed (server) or arrived (client).
@@ -60,7 +60,7 @@ public final class MenuValueTable<H> implements MenuValueView {
     private final Object[] changeKeys;
     /** The content as sent: the server's last content, the client's last received. */
     private final Object[] objects;
-    private final Optional<KindKey<?>>[] resources;
+    private final Optional<StoredKey<?>>[] resources;
     private final @Nullable Optional<FluidKey>[] fluids;
     private final long[] mask;
     private boolean dirty;
@@ -148,7 +148,7 @@ public final class MenuValueTable<H> implements MenuValueView {
     }
 
     @SuppressWarnings("unchecked") // an array of one generic type, filled by derive
-    private static Optional<KindKey<?>>[] newResources(int size) {
+    private static Optional<StoredKey<?>>[] newResources(int size) {
         return new Optional[size];
     }
 
@@ -304,16 +304,16 @@ public final class MenuValueTable<H> implements MenuValueView {
     }
 
     @Override
-    public Optional<KindKey<?>> resource(TankValue value) {
+    public Optional<StoredKey<?>> resource(TankValue value) {
         return resources[layout.firstObject[index(value, Kind.TANK)]];
     }
 
     @Override
-    public @Nullable ResourceKind<?> kind(TankValue value) {
+    public @Nullable ResourceType<?> kind(TankValue value) {
         int field = layout.firstObject[index(value, Kind.TANK)];
-        ResourceKind<?> declared = layout.declaredKinds[field];
+        ResourceType<?> declared = layout.declaredKinds[field];
         if (declared == null && layout.toFluid[field] != null) {
-            return ResourceKinds.FLUID;
+            return ResourceTypes.FLUID;
         }
         return declared;
     }

@@ -3,9 +3,9 @@ package dev.silencebound.maxtech.lib.api.menu;
 import dev.silencebound.maxtech.lib.api.filter.SlotFilter;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
@@ -38,7 +38,7 @@ public interface MenuValueView {
     long total(ProgressValue value);
 
     /**
-     * The fluid of a tank declared as a fluid tank (the fluid {@code tank}, or a tank of {@code ResourceKinds.FLUID}),
+     * The fluid of a tank declared as a fluid tank (the fluid {@code tank}, or a tank of {@code ResourceTypes.FLUID}),
      * with its components; empty when the tank is, or holds unknown contents. Throws {@link IllegalArgumentException}
      * for a tank of another or any kind.
      */
@@ -49,15 +49,15 @@ public interface MenuValueView {
      * saved resource that no longer loads) are an {@link dev.silencebound.maxtech.lib.api.resource.UnknownResource
      * UnknownResource}, which screens show as unknown rather than empty.
      */
-    Optional<KindKey<?>> resource(TankValue value);
+    Optional<StoredKey<?>> resource(TankValue value);
 
     /**
-     * The kind the tank was declared with: {@code ResourceKinds.FLUID} for a fluid tank, the given kind for a typed
-     * tank, null for a {@code kindTank} of any kind. A screen takes the unit for an empty tank from it
-     * ({@code kind.unit()}, falling back to a unit of its own when null). Loads {@code ResourceKinds} for fluid tanks.
+     * The kind the tank was declared with: {@code ResourceTypes.FLUID} for a fluid tank, the given kind for a typed
+     * tank, null for a {@code resourceTank} of any kind. A screen takes the unit for an empty tank from it
+     * ({@code kind.unit()}, falling back to a unit of its own when null). Loads {@code ResourceTypes} for fluid tanks.
      */
     @Nullable
-    ResourceKind<?> kind(TankValue value);
+    ResourceType<?> kind(TankValue value);
 
     /** Amount in the resource's unit (mB for fluids). */
     long amount(TankValue value);

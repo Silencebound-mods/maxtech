@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.compat.mekanism;
 
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cell.CellType;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
@@ -17,12 +17,12 @@ final class ChemicalCellType extends CellType {
     /** The tooltip line of a chemical cell. */
     static final String NO_RADIOACTIVE_KEY = "tooltip." + MaxtechStorage.MOD_ID + ".chemical_cell.no_radioactive";
 
-    ChemicalCellType(ResourceKind<?> kind) {
+    ChemicalCellType(ResourceType<?> kind) {
         super(kind, StorageServerConfig.CELL_CHEMICAL_MB_PER_BYTE);
     }
 
     @Override
-    public boolean accepts(KindKey<?> key) {
+    public boolean accepts(StoredKey<?> key) {
         return super.accepts(key) && !ChemicalRadiation.radioactive(key.key());
     }
 

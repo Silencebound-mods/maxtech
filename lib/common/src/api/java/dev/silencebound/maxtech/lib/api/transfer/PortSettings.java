@@ -8,8 +8,8 @@ import com.mojang.serialization.ListBuilder;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.MapLike;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -28,7 +28,7 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A {@link TransferPort}'s player settings (ADR-0018), per resource kind: the six face modes ({@link PortFaces}), an
+ * A {@link TransferPort}'s player settings (ADR-0018), per resource type: the six face modes ({@link PortFaces}), an
  * optional {@link PortFilter} for the whole port, and a rate cap per operation (0 for no player cap; the port then
  * moves up to its owner's cap and the {@code transfer.*PerOp} config). A kind with no settings has every face off, no
  * filter and no cap. Which modes a face may take follows from the buffers the port owner added
@@ -36,7 +36,7 @@ import org.jspecify.annotations.Nullable;
  * within them.
  * <p>
  * Saved by kind id ({@link #CODEC}). Settings of a kind no loaded mod registers, or that no longer load, are kept as
- * saved and saved back unchanged ({@link #unknownKinds()}), like {@code UnknownResource}, after the entries of known
+ * saved and saved back unchanged ({@link #unknownTypes()}), like {@code UnknownResource}, after the entries of known
  * kinds (so the order of the saved list can change). Such a raw entry stays, even beside a valid entry of the same
  * kind, until settings of that kind are set again through a {@code with} method, which replaces it. A known kind's
  * entry is saved from what it decodes to: fields in it that this version does not know are dropped on the next save.
@@ -51,7 +51,7 @@ public final class PortSettings {
     private static final Set<PortFaceMode> ANY_MODE = EnumSet.allOf(PortFaceMode.class);
 
     /** No settings for any kind. */
-    public static final PortSettings EMPTY = new PortSettings(new ResourceKind<?>[0], new int[0], new long[0],
+    public static final PortSettings EMPTY = new PortSettings(new ResourceType<?>[0], new int[0], new long[0],
             new PortFilter<?>[0], List.of());
 
     /**
@@ -59,15 +59,15 @@ public final class PortSettings {
      * leaving out fields at their default; the filter as {@link PortFilter#codec}. Give registry-aware ops for item and
      * fluid filters.
      */
-    public static final Codec<PortSettings> CODEC = codec(ResourceKinds::byId);
+    public static final Codec<PortSettings> CODEC = codec(ResourceTypes::byId);
 
-    private final ResourceKind<?>[] kinds;
+    private final ResourceType<?>[] kinds;
     private final int[] faces;
     private final long[] rates;
     private final @Nullable PortFilter<?>[] filters;
     private final List<Tag> unknown;
 
-    private PortSettings(ResourceKind<?>[] kinds, int[] faces, long[] rates, @Nullable PortFilter<?>[] filters,
+    private PortSettings(ResourceType<?>[] kinds, int[] faces, long[] rates, @Nullable PortFilter<?>[] filters,
             List<Tag> unknown) {
         this.kinds = kinds;
         this.faces = faces;
@@ -77,60 +77,60 @@ public final class PortSettings {
     }
 
     /** The packed face modes of {@code kind}; {@link PortFaces#NONE} without settings. */
-    public int faces(ResourceKind<?> kind) {
+    public int faces(ResourceType<?> kind) {
         int index = indexOf(kind);
         return index < 0 ? PortFaces.NONE : faces[index];
     }
 
     /** The mode of {@code face} for {@code kind}. */
-    public PortFaceMode mode(ResourceKind<?> kind, Direction face) {
+    public PortFaceMode mode(ResourceType<?> kind, Direction face) {
         return PortFaces.get(faces(kind), face);
     }
 
     /** The player's rate cap per operation of {@code kind} in its unit, or 0 for no player cap. */
-    public long rate(ResourceKind<?> kind) {
+    public long rate(ResourceType<?> kind) {
         int index = indexOf(kind);
         return index < 0 ? 0 : rates[index];
     }
 
     /** The filter of {@code kind}, or empty when the port moves every resource of it. */
     @SuppressWarnings("unchecked") // filters[i] is of kinds[i]
-    public <K> Optional<PortFilter<K>> filter(ResourceKind<K> kind) {
+    public <K> Optional<PortFilter<K>> filter(ResourceType<K> kind) {
         int index = indexOf(kind);
         return index < 0 ? Optional.empty() : Optional.ofNullable((PortFilter<K>) filters[index]);
     }
 
     /** Whether the port may move {@code key} of {@code kind}: true without a filter. Allocates nothing. */
     @SuppressWarnings("unchecked") // filters[i] is of kinds[i]
-    public <K> boolean allows(ResourceKind<K> kind, K key) {
+    public <K> boolean allows(ResourceType<K> kind, K key) {
         int index = indexOf(kind);
         PortFilter<K> filter = index < 0 ? null : (PortFilter<K>) filters[index];
         return filter == null || filter.test(key);
     }
 
     /** The kinds with settings, in the order they were first set or loaded. */
-    public List<ResourceKind<?>> kinds() {
+    public List<ResourceType<?>> kinds() {
         return List.of(kinds);
     }
 
     /** Saved settings of kinds that are not loaded or did not load, as saved. */
-    public List<Tag> unknownKinds() {
+    public List<Tag> unknownTypes() {
         return unknown;
     }
 
     /** These settings with {@code kind}'s faces set to {@code packed} ({@link PortFaces}). */
-    public PortSettings withFaces(ResourceKind<?> kind, int packed) {
+    public PortSettings withFaces(ResourceType<?> kind, int packed) {
         int index = indexOf(kind);
         return with(kind, packed & PortFaces.ALL_BITS, index < 0 ? 0 : rates[index], index < 0 ? null : filters[index]);
     }
 
     /** These settings with {@code face} of {@code kind} set to {@code mode}. */
-    public PortSettings withMode(ResourceKind<?> kind, Direction face, PortFaceMode mode) {
+    public PortSettings withMode(ResourceType<?> kind, Direction face, PortFaceMode mode) {
         return withFaces(kind, PortFaces.with(faces(kind), face, mode));
     }
 
     /** These settings with {@code kind}'s rate cap set to {@code cap} (0 for none); throws for a negative cap. */
-    public PortSettings withRate(ResourceKind<?> kind, long cap) {
+    public PortSettings withRate(ResourceType<?> kind, long cap) {
         if (cap < 0) {
             throw new IllegalArgumentException("Negative rate cap " + cap);
         }
@@ -139,7 +139,7 @@ public final class PortSettings {
     }
 
     /** These settings with {@code kind}'s filter set, or removed for an empty {@code filter}. */
-    public <K> PortSettings withFilter(ResourceKind<K> kind, Optional<PortFilter<K>> filter) {
+    public <K> PortSettings withFilter(ResourceType<K> kind, Optional<PortFilter<K>> filter) {
         filter.ifPresent(f -> {
             if (f.kind() != kind) {
                 throw new IllegalArgumentException("A filter of " + f.kind() + " set for " + kind);
@@ -148,7 +148,7 @@ public final class PortSettings {
         return with(kind, faces(kind), rate(kind), filter.orElse(null));
     }
 
-    private PortSettings with(ResourceKind<?> kind, int packed, long rate, @Nullable PortFilter<?> filter) {
+    private PortSettings with(ResourceType<?> kind, int packed, long rate, @Nullable PortFilter<?> filter) {
         ResourceLocation id = kind.id();
         List<Tag> keptUnknown = new ArrayList<>();
         for (Tag raw : unknown) {
@@ -159,7 +159,7 @@ public final class PortSettings {
         int index = indexOf(kind);
         boolean empty = packed == PortFaces.NONE && rate == 0 && filter == null;
         int size = kinds.length + (index < 0 && !empty ? 1 : 0) - (index >= 0 && empty ? 1 : 0);
-        ResourceKind<?>[] newKinds = new ResourceKind<?>[size];
+        ResourceType<?>[] newKinds = new ResourceType<?>[size];
         int[] newFaces = new int[size];
         long[] newRates = new long[size];
         @Nullable
@@ -182,7 +182,7 @@ public final class PortSettings {
         return new PortSettings(newKinds, newFaces, newRates, newFilters, keptUnknown);
     }
 
-    private int indexOf(ResourceKind<?> kind) {
+    private int indexOf(ResourceType<?> kind) {
         for (int i = 0; i < kinds.length; i++) {
             if (kinds[i] == kind) {
                 return i;
@@ -217,7 +217,7 @@ public final class PortSettings {
     }
 
     /** {@link #CODEC} with kinds looked up through {@code lookup}; for tests over their own kinds. */
-    static Codec<PortSettings> codec(Function<ResourceLocation, Optional<ResourceKind<?>>> lookup) {
+    static Codec<PortSettings> codec(Function<ResourceLocation, Optional<ResourceType<?>>> lookup) {
         return new Codec<>() {
             @Override
             public <T> DataResult<Pair<PortSettings, T>> decode(DynamicOps<T> ops, T input) {
@@ -250,7 +250,7 @@ public final class PortSettings {
 
     /** These settings with one saved entry added: decoded if its kind is known and not set yet, else kept raw. */
     private <T> PortSettings load(DynamicOps<T> ops, T element,
-            Function<ResourceLocation, Optional<ResourceKind<?>>> lookup) {
+            Function<ResourceLocation, Optional<ResourceType<?>>> lookup) {
         Optional<PortSettings> loaded = ops.getMap(element).result().flatMap(map -> {
             T kindValue = map.get(KIND);
             return kindValue == null
@@ -268,20 +268,20 @@ public final class PortSettings {
         return new PortSettings(kinds, faces, rates, filters, kept);
     }
 
-    private <K, T> Optional<PortSettings> loadEntry(ResourceKind<K> kind, DynamicOps<T> ops, MapLike<T> map) {
+    private <K, T> Optional<PortSettings> loadEntry(ResourceType<K> kind, DynamicOps<T> ops, MapLike<T> map) {
         return entryCodec(kind).decode(ops, map).result().map(entry -> with(kind,
                 PortFaces.sanitise(entry.faces(), ANY_MODE), Math.max(0, entry.rate()), entry.filter().orElse(null)));
     }
 
     @SuppressWarnings("unchecked") // filters[i] is of kinds[i]
     private <K, T> DataResult<T> encodeEntry(int index, DynamicOps<T> ops) {
-        ResourceKind<K> kind = (ResourceKind<K>) kinds[index];
+        ResourceType<K> kind = (ResourceType<K>) kinds[index];
         Entry<K> entry = new Entry<>(faces[index], rates[index], Optional.ofNullable((PortFilter<K>) filters[index]));
         return entryCodec(kind).encode(entry, ops, ops.mapBuilder()).add(KIND, ops.createString(kind.id().toString()))
                 .build(ops.empty());
     }
 
-    private static <K> MapCodec<Entry<K>> entryCodec(ResourceKind<K> kind) {
+    private static <K> MapCodec<Entry<K>> entryCodec(ResourceType<K> kind) {
         return RecordCodecBuilder.mapCodec(entry -> entry
                 .group(Codec.INT.optionalFieldOf("faces", PortFaces.NONE).forGetter(Entry::faces),
                         Codec.LONG.optionalFieldOf("rate", 0L).forGetter(Entry::rate),

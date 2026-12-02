@@ -4,7 +4,7 @@ import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.Dynamic;
 import dev.silencebound.maxtech.lib.api.inventory.ResourceTank;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import java.util.Optional;
 import java.util.function.Function;
@@ -31,14 +31,14 @@ public class LibResourceTank<K> implements ResourceTank<K> {
     private static final String RESOURCE = "resource";
     private static final String AMOUNT = "amount";
 
-    private final ResourceKind<K> kind;
+    private final ResourceType<K> kind;
     private final TankJournal<K> journal;
     private final JournalTank<K> machine;
     private @Nullable Object machineView;
     private @Nullable Dynamic<?> unloaded;
     private long unloadedAmount;
 
-    LibResourceTank(ResourceKind<K> kind, long capacity, Predicate<? super K> filter, Runnable onChange) {
+    LibResourceTank(ResourceType<K> kind, long capacity, Predicate<? super K> filter, Runnable onChange) {
         this.kind = kind;
         this.journal = new TankJournal<>(capacity, filter, onChange);
         this.machine = new JournalTank<>(journal);
@@ -57,7 +57,7 @@ public class LibResourceTank<K> implements ResourceTank<K> {
     }
 
     @Override
-    public final ResourceKind<K> kind() {
+    public final ResourceType<K> kind() {
         return kind;
     }
 

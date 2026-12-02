@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.team.Teams;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
@@ -121,7 +121,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class LogicActionGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
-    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     private static final BlockPos PORT = NetworkGameTests.at(4);
     private static final BlockPos CHEST = NetworkGameTests.at(5);
 
@@ -134,7 +134,7 @@ public final class LogicActionGameTests {
         register("logic_action_priority", LogicActionGameTests::priority);
         register("logic_action_redstone_through_switch", LogicActionGameTests::redstone);
         register("logic_action_craft_background_dedup", LogicActionGameTests::craft);
-        KindTestContent.init();
+        ResourceTestContent.init();
         register("logic_action_move_items_exact", LogicActionGameTests::moveExact);
         register("logic_action_move_kind", LogicActionGameTests::moveKind);
         register("logic_action_craft_kind", LogicActionGameTests::craftKind);
@@ -443,7 +443,7 @@ public final class LogicActionGameTests {
     private static void craftKind(GameTestHelper helper) {
         LogicControllerBlockEntity entity = setUp(helper, "la_craft_kind");
         StockKeepingGameTests.FakeQueue queue = StockKeepingGameTests.QUEUE;
-        KindKey<Integer> key = new KindKey<>(KindTestContent.SIMULATING, 7);
+        StoredKey<Integer> key = new StoredKey<>(ResourceTestContent.SIMULATING, 7);
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))
                 .thenExecute(() -> entity.worker().setGraph(0, "Craft",
                         onPulse(NodeTypes.REQUEST_CRAFT,
@@ -507,10 +507,10 @@ public final class LogicActionGameTests {
     private static void moveKind(GameTestHelper helper) {
         LogicControllerBlockEntity entity = setUp(helper, "la_move_kind");
         port(helper, PortMode.EXPORT, "box");
-        helper.setBlock(CHEST, KindTestContent.STORE.get());
-        KindTestContent.Store store = GameTestHelpers.getBlockEntity(helper, CHEST,
-                KindTestContent.StoreEntity.class).store;
-        KindKey<Integer> key = new KindKey<>(KindTestContent.SIMULATING, 7);
+        helper.setBlock(CHEST, ResourceTestContent.STORE.get());
+        ResourceTestContent.Store store = GameTestHelpers.getBlockEntity(helper, CHEST,
+                ResourceTestContent.StoreEntity.class).store;
+        StoredKey<Integer> key = new StoredKey<>(ResourceTestContent.SIMULATING, 7);
         helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenExecute(() -> {
             NetworkGameTests.insert(network(helper, entity), key, 100);
             entity.worker().setGraph(0, "Move", onPulse(NodeTypes.MOVE_ITEMS,
@@ -563,7 +563,7 @@ public final class LogicActionGameTests {
         InterfaceBlockEntity iface = GameTestHelpers.getBlockEntity(helper, PORT, InterfaceBlockEntity.class);
         iface.setLabel(DeviceLabel.of("stock", null));
         InterfaceWorker worker = iface.worker();
-        KindKey<ItemKey> dirt = StorageKeys.of(ItemKey.of(Items.DIRT));
+        StoredKey<ItemKey> dirt = StorageKeys.of(ItemKey.of(Items.DIRT));
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(iface.network() == network(helper, entity),
                 "the interface is not in the network")).thenExecute(() -> {
                     NetworkState network = network(helper, entity);
@@ -1099,7 +1099,7 @@ public final class LogicActionGameTests {
                 .thenExecute(() -> helper.assertValueEqual(counted(entity), 2L, "full again, once")).thenSucceed();
     }
 
-    private static long chestMove(StorageChestBlockEntity chest, KindKey<?> key, long amount, boolean in) {
+    private static long chestMove(StorageChestBlockEntity chest, StoredKey<?> key, long amount, boolean in) {
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = in ? chest.insert(key, amount, transaction) : chest.extract(key, amount, transaction);
             transaction.commit();

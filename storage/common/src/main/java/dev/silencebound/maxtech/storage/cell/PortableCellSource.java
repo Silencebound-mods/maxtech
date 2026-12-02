@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.cell;
 import dev.silencebound.maxtech.storage.energy.ItemEnergy;
 import dev.silencebound.maxtech.lib.api.carried.CarriedSlot;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.network.OperationCost;
@@ -143,8 +143,8 @@ public final class PortableCellSource implements TerminalSource {
     }
 
     @Override
-    public @Nullable KindKey<?> key(int id) {
-        return cell.kindKey(id);
+    public @Nullable StoredKey<?> key(int id) {
+        return cell.storedKey(id);
     }
 
     @Override
@@ -154,7 +154,7 @@ public final class PortableCellSource implements TerminalSource {
 
     /** Stores into the cell; a portable cell never goes into one (it would hold itself). */
     @Override
-    public long insert(KindKey<?> key, long amount, TransactionContext transaction) {
+    public long insert(StoredKey<?> key, long amount, TransactionContext transaction) {
         if (key.key() instanceof ItemKey item && item.item() instanceof PortableCellItem) {
             return 0;
         }
@@ -162,12 +162,12 @@ public final class PortableCellSource implements TerminalSource {
     }
 
     @Override
-    public long extract(KindKey<?> key, long amount, TransactionContext transaction) {
+    public long extract(StoredKey<?> key, long amount, TransactionContext transaction) {
         return operate(false, key, amount, transaction);
     }
 
     /** One operation paid from the battery, as {@code NetworkState}'s player operations are paid from the network. */
-    private long operate(boolean insert, KindKey<?> key, long amount, TransactionContext transaction) {
+    private long operate(boolean insert, StoredKey<?> key, long amount, TransactionContext transaction) {
         if (closed || amount <= 0) {
             return 0;
         }

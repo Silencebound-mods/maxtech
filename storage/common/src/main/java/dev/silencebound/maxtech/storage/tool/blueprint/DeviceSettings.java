@@ -23,7 +23,7 @@ import net.minecraft.resources.ResourceLocation;
 public record DeviceSettings(ResourceLocation kind, Supplier<DataComponentMap> copy,
         Consumer<DataComponentHolder> paste) {
     /** The lang key of a kind's name, {@code blueprint.<namespace>.<path>}. */
-    public static String kindKey(ResourceLocation kind) {
+    public static String storedKey(ResourceLocation kind) {
         return "blueprint." + kind.getNamespace() + "." + kind.getPath().replace('/', '.');
     }
 

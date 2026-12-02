@@ -66,7 +66,7 @@ public final class RecordTexts {
         ModContent.CONTENT.translation(OFF_LEDGER, "The ledger is turned off in this server's config");
         ModContent.CONTENT.translation(OFF_ALARMS, "Redstone alarms are turned off in this server's config");
 
-        ModContent.CONTENT.translation(LEDGER_HEADER, "Last %s days: %s kinds moved");
+        ModContent.CONTENT.translation(LEDGER_HEADER, "Last %s days: %s types moved");
         ModContent.CONTENT.translation(LEDGER_EMPTY, "Nothing went in or out yet");
         ModContent.CONTENT.translation(UNKNOWN_KEY, "Unknown (%s)");
         ModContent.CONTENT.translation(LEDGER_IN, "+%s");

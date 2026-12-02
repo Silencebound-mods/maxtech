@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -192,7 +192,7 @@ public final class CoProcessorGameTests {
     }
 
     /** A job of {@code leaves} leaf steps for one top craft; see {@link #wide}. */
-    record Wide(List<CraftingPattern> patterns, List<KindKey<ItemKey>> sources, KindKey<ItemKey> top) {
+    record Wide(List<CraftingPattern> patterns, List<StoredKey<ItemKey>> sources, StoredKey<ItemKey> top) {
     }
 
     /**
@@ -208,29 +208,29 @@ public final class CoProcessorGameTests {
             }
         }
         List<CraftingPattern> patterns = new ArrayList<>();
-        List<KindKey<ItemKey>> sources = new ArrayList<>();
+        List<StoredKey<ItemKey>> sources = new ArrayList<>();
         List<PatternInput> topInputs = new ArrayList<>();
         for (int i = 0; i < leaves; i++) {
-            KindKey<ItemKey> source = key(items.get(2 * i));
-            KindKey<ItemKey> part = key(items.get(2 * i + 1));
+            StoredKey<ItemKey> source = key(items.get(2 * i));
+            StoredKey<ItemKey> part = key(items.get(2 * i + 1));
             sources.add(source);
             patterns.add(processing(List.of(in(source, 1)), part));
             topInputs.add(in(part, perTop));
         }
-        KindKey<ItemKey> top = key(items.get(2 * leaves));
+        StoredKey<ItemKey> top = key(items.get(2 * leaves));
         patterns.add(processing(topInputs, top));
         return new Wide(patterns, sources, top);
     }
 
-    private static KindKey<ItemKey> key(Item item) {
+    private static StoredKey<ItemKey> key(Item item) {
         return StorageKeys.of(ItemKey.of(item));
     }
 
-    private static PatternInput in(KindKey<ItemKey> key, long amount) {
+    private static PatternInput in(StoredKey<ItemKey> key, long amount) {
         return new PatternInput(new PatternIngredient.Exact(key), amount, Optional.empty(), false);
     }
 
-    private static CraftingPattern processing(List<PatternInput> inputs, KindKey<ItemKey> output) {
+    private static CraftingPattern processing(List<PatternInput> inputs, StoredKey<ItemKey> output) {
         return new CraftingPattern(CraftingPattern.Kind.PROCESSING, inputs, List.of(new PatternOutput(output, 1, 1f)),
                 Optional.empty(), Optional.empty());
     }
@@ -291,7 +291,7 @@ public final class CoProcessorGameTests {
                         "lanes with the elite co-processor"))
                 .thenExecute(() -> {
                     NetworkState network = network(host);
-                    for (KindKey<ItemKey> source : wide.sources()) {
+                    for (StoredKey<ItemKey> source : wide.sources()) {
                         NetworkGameTests.insert(network, source, 5);
                     }
                     submit(network, wide);
@@ -306,7 +306,7 @@ public final class CoProcessorGameTests {
                     // More runs find nothing more to send.
                     cpu(helper, core).work(++time[0]);
                     NetworkState network = network(host);
-                    for (KindKey<ItemKey> source : wide.sources()) {
+                    for (StoredKey<ItemKey> source : wide.sources()) {
                         helper.assertValueEqual(host.inputs.getLong(source), 3L, "handed over of " + source);
                         helper.assertValueEqual(network.contents().amount(source), 2L, "left in storage of " + source);
                     }

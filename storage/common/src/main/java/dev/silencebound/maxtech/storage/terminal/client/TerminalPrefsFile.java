@@ -8,13 +8,13 @@ import com.google.gson.JsonPrimitive;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.JsonOps;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.terminal.TerminalKind;
 import dev.silencebound.maxtech.storage.terminal.TerminalPins;
 import dev.silencebound.maxtech.storage.terminal.TerminalPrefs;
 import dev.silencebound.maxtech.storage.terminal.TerminalSize;
 import dev.silencebound.maxtech.storage.terminal.TerminalView;
-import dev.silencebound.maxtech.storage.terminal.KindChoice;
+import dev.silencebound.maxtech.storage.terminal.ResourceTypeChoice;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
@@ -40,14 +40,14 @@ import org.slf4j.Logger;
 public final class TerminalPrefsFile {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String FILE = "maxtech_storage-terminal.json";
-    private static final TerminalPrefs<KindKey<?>> PREFS = new TerminalPrefs<>();
+    private static final TerminalPrefs<StoredKey<?>> PREFS = new TerminalPrefs<>();
     private static boolean loaded;
 
     private TerminalPrefsFile() {
     }
 
     /** The prefs, read from the file the first time a terminal opens in this game session. */
-    public static TerminalPrefs<KindKey<?>> get(RegistryAccess registries) {
+    public static TerminalPrefs<StoredKey<?>> get(RegistryAccess registries) {
         if (!loaded) {
             loaded = true;
             load(registries);
@@ -85,7 +85,7 @@ public final class TerminalPrefsFile {
     }
 
     /** The prefs as the file's JSON: {@code pins}, {@code tabs}, {@code view} and {@code sizes} by terminal kind. */
-    static JsonObject write(TerminalPrefs<KindKey<?>> prefs, DynamicOps<JsonElement> ops) {
+    static JsonObject write(TerminalPrefs<StoredKey<?>> prefs, DynamicOps<JsonElement> ops) {
         JsonObject root = new JsonObject();
         JsonArray pins = TerminalPins.write(prefs.pins(), ops);
         JsonArray tabs = new JsonArray();
@@ -95,8 +95,8 @@ public final class TerminalPrefsFile {
         root.add("pins", pins);
         root.add("tabs", tabs);
         JsonObject kinds = new JsonObject();
-        for (Map.Entry<TerminalKind, KindChoice> entry : prefs.choices().entrySet()) {
-            KindChoice choice = entry.getValue();
+        for (Map.Entry<TerminalKind, ResourceTypeChoice> entry : prefs.choices().entrySet()) {
+            ResourceTypeChoice choice = entry.getValue();
             JsonObject saved = new JsonObject();
             JsonArray ids = new JsonArray();
             for (ResourceLocation id : choice.named()) {
@@ -128,10 +128,12 @@ public final class TerminalPrefsFile {
     /**
      * Loads {@code root} into {@code prefs}. A terminal kind without a saved choice takes the one the file's old
      * {@code view} ({@code all}, {@code items}, {@code fluids}, shared by every terminal) stands for, else
-     * {@link KindChoice#ALL}.
+     * {@link ResourceTypeChoice#ALL}.
      */
-    static void read(JsonObject root, DynamicOps<JsonElement> ops, TerminalPrefs<KindKey<?>> prefs) {
-        List<KindKey<?>> pins = root.get("pins") instanceof JsonArray array ? TerminalPins.read(array, ops) : List.of();
+    static void read(JsonObject root, DynamicOps<JsonElement> ops, TerminalPrefs<StoredKey<?>> prefs) {
+        List<StoredKey<?>> pins = root.get("pins") instanceof JsonArray array
+                ? TerminalPins.read(array, ops)
+                : List.of();
         List<String> tabs = new ArrayList<>();
         if (root.get("tabs") instanceof JsonArray array) {
             for (JsonElement element : array) {
@@ -157,18 +159,18 @@ public final class TerminalPrefsFile {
                 }
             }
         }
-        Map<TerminalKind, KindChoice> choices = new EnumMap<>(TerminalKind.class);
+        Map<TerminalKind, ResourceTypeChoice> choices = new EnumMap<>(TerminalKind.class);
         if (root.get("kinds") instanceof JsonObject object) {
             for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
                 TerminalKind kind = TerminalKind.bySerialName(entry.getKey());
-                KindChoice choice = entry.getValue() instanceof JsonObject saved ? choice(saved) : null;
+                ResourceTypeChoice choice = entry.getValue() instanceof JsonObject saved ? choice(saved) : null;
                 if (kind != null && choice != null) {
                     choices.put(kind, choice);
                 }
             }
         }
-        KindChoice old = KindChoice.of(TerminalView.bySerialName(view));
-        if (!old.equals(KindChoice.ALL)) {
+        ResourceTypeChoice old = ResourceTypeChoice.of(TerminalView.bySerialName(view));
+        if (!old.equals(ResourceTypeChoice.ALL)) {
             for (TerminalKind kind : TerminalKind.values()) {
                 choices.putIfAbsent(kind, old);
             }
@@ -197,7 +199,7 @@ public final class TerminalPrefsFile {
     }
 
     /** A saved choice: {@code only} or {@code hiding} with kind ids; null when it is neither. */
-    private static @Nullable KindChoice choice(JsonObject saved) {
+    private static @Nullable ResourceTypeChoice choice(JsonObject saved) {
         boolean only = saved.has("only");
         if (!(saved.get(only ? "only" : "hiding") instanceof JsonArray array)) {
             return null;
@@ -211,7 +213,7 @@ public final class TerminalPrefsFile {
                 ids.add(id);
             }
         }
-        return only ? KindChoice.only(ids) : KindChoice.hiding(ids);
+        return only ? ResourceTypeChoice.only(ids) : ResourceTypeChoice.hiding(ids);
     }
 
     private static Path path() {

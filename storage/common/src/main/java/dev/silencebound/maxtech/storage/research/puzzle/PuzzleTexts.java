@@ -71,10 +71,10 @@ public final class PuzzleTexts {
                 "Turn the masks until the exposed cells match. Keys 1 to 3 turn them too.");
         ModContent.CONTENT.translation(MASK_HELP_FLIP,
                 "Turn and flip masks until the exposed cells match. Keys 1 to 3 turn, Shift and a key flips.");
-        ModContent.CONTENT.translation(PACKING_STATUS, "%s kinds left");
+        ModContent.CONTENT.translation(PACKING_STATUS, "%s types left");
         ModContent.CONTENT.translation(PACKING_BANK, "Bank %s: %s/%s");
         ModContent.CONTENT.translation(PACKING_HELP,
-                "Pick a kind, then click a bank. Click a stored kind to take it out.");
+                "Pick a type, then click a bank. Click a stored type to take it out.");
         ModContent.CONTENT.translation(WAVE_STATUS, "Match %s%%");
         ModContent.CONTENT.translation(WAVE_FREQUENCY, "Frequency %s");
         ModContent.CONTENT.translation(WAVE_AMPLITUDE, "Amplitude %s");
