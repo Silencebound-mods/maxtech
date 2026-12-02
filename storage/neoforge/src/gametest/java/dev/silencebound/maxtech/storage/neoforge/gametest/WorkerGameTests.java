@@ -30,6 +30,8 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
+import dev.silencebound.maxtech.storage.crafting.job.CraftingRuns;
+import dev.silencebound.maxtech.storage.crafting.job.JobRun;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.JobState;
 import dev.silencebound.maxtech.storage.crafting.library.LibraryContent;
@@ -88,7 +90,7 @@ public final class WorkerGameTests {
             "worker_group_dispatch", "worker_until_empty", "worker_full_sets", "worker_until_result",
             "worker_status_pushed", "worker_leaves_with_interface", "worker_part_faces_one", "worker_research_gate",
             "worker_stuck_delay", "worker_result_count", "worker_machine_breaks", "worker_counts_shown",
-            "worker_lost_three_stuck", "worker_hold_counts_on_join"};
+            "worker_lost_three_stuck", "worker_hold_counts_on_join", "worker_lost_returned_tool"};
     private static final StoredKey<ItemKey> RAW = item(Items.RAW_IRON);
     private static final StoredKey<ItemKey> INGOT = item(Items.IRON_INGOT);
     private static final StoredKey<ItemKey> COAL = item(Items.COAL);
@@ -119,6 +121,7 @@ public final class WorkerGameTests {
         register(NAMES[14], WorkerGameTests::countsShown);
         register(NAMES[15], WorkerGameTests::lostThreeStuck);
         register(NAMES[16], WorkerGameTests::holdCountsOnJoin);
+        register(NAMES[17], WorkerGameTests::lostReturnedTool);
     }
 
     private WorkerGameTests() {
@@ -763,7 +766,8 @@ public final class WorkerGameTests {
 
     /**
      * A worker that loses {@link MachineWorker#MAX_LOST} batches in a row (here given up as lost) is stuck with
-     * "machine lost" and dispatch skips it; another machine in its place frees it again.
+     * "machine lost" and dispatch skips it; a batch that comes back in between starts the count again, and another
+     * machine in its place frees it.
      */
     private static void lostThreeStuck(GameTestHelper helper) {
         InterfaceBlockEntity iface = setUp(helper);
@@ -772,25 +776,93 @@ public final class WorkerGameTests {
         helper.startSequence().thenWaitUntil(() -> workers(helper, iface, 1)).thenExecute(() -> {
             MachineWorker worker = side(iface, Direction.EAST);
             NetworkState network = network(iface);
-            for (int i = 0; i < MachineWorker.MAX_LOST; i++) {
-                helper.assertTrue(worker.stuck() == null, "not stuck after " + i + " losses");
-                helper.assertValueEqual(WorkerDispatch.dispatch(network, smelt, RecipePatterns.of(smelt), 1,
-                        inputs(RAW, 1), UUID.randomUUID(), 0), 1, "a batch goes in");
-                worker.run().clearPending(true);
-                helper.assertValueEqual(worker.lostInRow(), i + 1, "the loss counted");
-                furnace(helper, FURNACE).setItem(0, ItemStack.EMPTY);
-            }
-            helper.assertTrue(worker.stuck() == StuckReason.MACHINE_LOST, "machine lost");
-            helper.assertValueEqual(worker.status(), Worker.Status.STUCK, "stuck");
+            helper.assertValueEqual(WorkerDispatch.dispatch(network, smelt, RecipePatterns.of(smelt), 1, inputs(RAW, 1),
+                    UUID.randomUUID(), 0), 1, "a batch goes in");
+            worker.run().clearPending(true);
+            helper.assertValueEqual(worker.lostInRow(), 1, "one loss");
+            furnace(helper, FURNACE).setItem(0, ItemStack.EMPTY);
             helper.assertValueEqual(
-                    WorkerDispatch.dispatch(network, smelt, RecipePatterns.of(smelt), 1, inputs(RAW, 1)), 0,
-                    "dispatch skips it");
-            helper.setBlock(FURNACE, Blocks.AIR);
-        }).thenWaitUntil(() -> workers(helper, iface, 0)).thenExecute(() -> helper.setBlock(FURNACE, Blocks.FURNACE))
+                    WorkerDispatch.dispatch(network, smelt, RecipePatterns.of(smelt), 1, inputs(RAW, 1)), 1,
+                    "the next batch goes in");
+            // Its ingot comes out as if smelted; the pull counts the batch done.
+            furnace(helper, FURNACE).setItem(2, new ItemStack(Items.IRON_INGOT));
+            worker.run().wake();
+        }).thenWaitUntil(() -> helper.assertValueEqual(side(iface, Direction.EAST).lostInRow(), 0,
+                "a batch that came back resets the count")).thenExecute(() -> {
+                    MachineWorker worker = side(iface, Direction.EAST);
+                    NetworkState network = network(iface);
+                    furnace(helper, FURNACE).setItem(0, ItemStack.EMPTY);
+                    for (int i = 0; i < MachineWorker.MAX_LOST; i++) {
+                        helper.assertTrue(worker.stuck() == null, "not stuck after " + i + " losses");
+                        helper.assertValueEqual(WorkerDispatch.dispatch(network, smelt, RecipePatterns.of(smelt), 1,
+                                inputs(RAW, 1), UUID.randomUUID(), 0), 1, "a batch goes in");
+                        worker.run().clearPending(true);
+                        helper.assertValueEqual(worker.lostInRow(), i + 1, "the loss counted");
+                        furnace(helper, FURNACE).setItem(0, ItemStack.EMPTY);
+                    }
+                    helper.assertTrue(worker.stuck() == StuckReason.MACHINE_LOST, "machine lost");
+                    helper.assertValueEqual(worker.status(), Worker.Status.STUCK, "stuck");
+                    helper.assertValueEqual(
+                            WorkerDispatch.dispatch(network, smelt, RecipePatterns.of(smelt), 1, inputs(RAW, 1)), 0,
+                            "dispatch skips it");
+                    helper.setBlock(FURNACE, Blocks.AIR);
+                }).thenWaitUntil(() -> workers(helper, iface, 0))
+                .thenExecute(() -> helper.setBlock(FURNACE, Blocks.FURNACE))
                 .thenWaitUntil(() -> workers(helper, iface, 1)).thenExecute(() -> {
                     MachineWorker worker = side(iface, Direction.EAST);
                     helper.assertTrue(worker.stuck() == null, "a new machine frees it");
                     helper.assertValueEqual(worker.lostInRow(), 0, "and forgets the losses");
                 }).thenSucceed();
+    }
+
+    /**
+     * A lost batch with a returned input (the coal of this recipe, marked returned): the job stops expecting the coal
+     * back and takes another from storage for the retry, once, without counting the lost craft as sent.
+     */
+    private static void lostReturnedTool(GameTestHelper helper) {
+        BlockPos controller = NetworkGameTests.controller(helper, 1);
+        NetworkGameTests.power(helper, controller, 1_000_000);
+        NetworkGameTests.device(helper, NetworkGameTests.at(2));
+        BookCrafting.library(helper, CORE);
+        helper.setBlock(IFACE, InterfaceContent.INTERFACE.get());
+        helper.setBlock(FURNACE, Blocks.FURNACE);
+        helper.setBlock(NetworkGameTests.at(2).above(), CpuContent.CORE_1.get());
+        InterfaceBlockEntity iface = GameTestHelpers.getBlockEntity(helper, IFACE, InterfaceBlockEntity.class);
+        Recipe smelt = recipe(FURNACES, INGOT,
+                List.of(in(RAW, 1), new PatternInput(new PatternIngredient.Exact(COAL), 1, Optional.empty(), true)));
+        UUID[] id = new UUID[1];
+        helper.startSequence().thenWaitUntil(() -> {
+            workers(helper, iface, 1);
+            BookCrafting.book(helper, CORE, List.of(smelt));
+        }).thenExecute(() -> {
+            NetworkState network = network(iface);
+            NetworkGameTests.insert(network, RAW, 1);
+            NetworkGameTests.insert(network, COAL, 2);
+            CraftingPlanner.Result plan = CraftingPlanner.planNow(network, INGOT, 1);
+            helper.assertTrue(plan.plan().complete(), "planned: " + plan.plan().missing());
+            JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
+                    JobQueue.Request.player(UUID.randomUUID()));
+            id[0] = submission.job().orElseThrow(() -> new GameTestAssertException("refused")).id();
+        }).thenWaitUntil(() -> helper.assertTrue(side(iface, Direction.EAST).inFlight() > 0, "the batch is in"))
+                .thenExecute(() -> {
+                    JobRun run = run(helper, id[0]);
+                    helper.assertValueEqual(run.extras().getLong(COAL), 1L, "the job expects the coal back");
+                    helper.destroyBlock(FURNACE);
+                }).thenWaitUntil(() -> helper.assertValueEqual(run(helper, id[0]).sent(0), 0L,
+                        "the lost craft counts as not sent"))
+                .thenExecute(() -> {
+                    JobRun run = run(helper, id[0]);
+                    helper.assertValueEqual(run.extras().getLong(COAL), 0L, "the coal is no longer expected");
+                    helper.assertValueEqual(run.pull().getLong(COAL) + run.buffer().getLong(COAL), 1L,
+                            "one coal again for the retry");
+                }).thenSucceed();
+    }
+
+    private static JobRun run(GameTestHelper helper, UUID id) {
+        JobRun run = CraftingRuns.get(helper.getLevel()).get(id);
+        if (run == null) {
+            throw new GameTestAssertException("no run for the job");
+        }
+        return run;
     }
 }

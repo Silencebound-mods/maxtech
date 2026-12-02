@@ -7,6 +7,7 @@ import dev.silencebound.maxtech.lib.api.config.Configs;
 import dev.silencebound.maxtech.lib.api.config.PresetConfig;
 import dev.silencebound.maxtech.lib.api.guide.GuideConfigValues;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.crafting.crafter.CrafterCards;
 import dev.silencebound.maxtech.storage.crafting.job.CraftLimits;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingMode;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternCodecs;
@@ -2055,6 +2056,12 @@ public final class StorageServerConfig {
     /** Crafts one Crafter runs at once ({@code crafting.crafterCraftsAtOnce}; recipe book PR 6). */
     public static final IntSupplier CRAFTING_CRAFTER_CRAFTS_AT_ONCE;
     /**
+     * What each speed card multiplies a Crafter's crafts at once by ({@code crafting.crafterSpeedCards.multiplier}).
+     */
+    public static final DoubleSupplier CRAFTING_CRAFTER_SPEED_CARD_MULTIPLIER;
+    /** Speed card slots every Crafter has ({@code crafting.crafterSpeedCards.slots}). */
+    public static final IntSupplier CRAFTING_CRAFTER_SPEED_CARD_SLOTS;
+    /**
      * Ticks a generator provider keeps its machine on with nothing arriving before it names the step stuck and gives
      * the order up ({@code crafting.generatorTimeoutTicks}).
      */
@@ -2107,6 +2114,13 @@ public final class StorageServerConfig {
         CRAFTING_CRAFTER_CRAFTS_AT_ONCE = builder
                 .comment("Crafts one Crafter runs at once; more Crafters on a network craft more in parallel.")
                 .defineInRange("crafterCraftsAtOnce", CONFIG.intDefault("crafting.crafterCraftsAtOnce"), 1, 64);
+        builder.push("crafterSpeedCards");
+        CRAFTING_CRAFTER_SPEED_CARD_MULTIPLIER = builder
+                .comment("What each speed card in a Crafter multiplies its crafts at once by, rounded down.")
+                .defineInRange("multiplier", CONFIG.doubleDefault("crafting.crafterSpeedCards.multiplier"), 1.0, 16.0);
+        CRAFTING_CRAFTER_SPEED_CARD_SLOTS = builder.comment("Speed card slots every Crafter has.").defineInRange(
+                "slots", CONFIG.intDefault("crafting.crafterSpeedCards.slots"), 0, CrafterCards.MAX_SLOTS);
+        builder.pop();
         CRAFTING_GENERATOR_TIMEOUT_TICKS = builder
                 .comment("Ticks a generator provider keeps its machine switched on while nothing arrives before it",
                         "reports the craft as stuck and gives the order up; the running job orders again.")

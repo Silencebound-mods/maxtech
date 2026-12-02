@@ -1992,3 +1992,5 @@ The 26.1 sections below hold for 1.21.1 except for these points.
   callback). Storage's `WorldGate` wraps it with `Waiters` for the completion wake.
 - `StuckReason` cannot be loaded in Storage's JUnit tests: its constructor queues translations through `ModContent`,
   which throws outside the game. Cover rows that name a reason in a GameTest.
+- Vanilla 1.21.1 `minecraft:sugar_from_honey_bottle` (verified in the 1.21.1 server jar) is shapeless: one honey bottle
+  to three sugar, the glass bottle as crafting remainder; a small crafting recipe with a remainder for Crafter tests.

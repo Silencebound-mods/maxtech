@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.crafting.crafter;
 
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
@@ -18,6 +19,7 @@ import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
+import dev.silencebound.maxtech.storage.port.PortSpeed;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
 import dev.silencebound.maxtech.storage.world.WorldGate;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
@@ -37,7 +39,9 @@ import org.jspecify.annotations.Nullable;
  * so Crafters with one label form a group. A pushed batch is crafted at once by its {@link CrafterCore} into the
  * buffer, paying the network {@code crafting.crafterEnergyPerCraft} MU per craft in the same transaction; the shared
  * {@link MachineRun} then pulls the results into the network and counts them. It takes at most
- * {@code crafting.crafterCraftsAtOnce} crafts until those are in the network, so more Crafters craft more in parallel.
+ * {@code crafting.crafterCraftsAtOnce} crafts until those are in the network, times
+ * {@code crafting.crafterSpeedCards.multiplier} once per speed card in its {@link CrafterCards}, so more Crafters or
+ * more cards craft more in parallel.
  *
  * <p>
  * It works only while its owner's team has the Interface research, the same gate as the interface's craft role; without
@@ -46,9 +50,12 @@ import org.jspecify.annotations.Nullable;
  * after {@link MachineRun#MAX_LEFTOVER_TICKS}. Never ticks; server thread.
  */
 public final class CrafterWorker implements BoundedWorker, WorkerPlace {
+    private static final String CARDS = "cards";
+
     private final DeviceLink link;
     private final CrafterCore core;
     private final MachineRun run;
+    private final CrafterCards cards;
     private final WorldGate gate;
     private final Supplier<BlockPos> pos;
     private @Nullable ServerLevel level;
@@ -73,6 +80,10 @@ public final class CrafterWorker implements BoundedWorker, WorkerPlace {
         this.core = core;
         this.pos = pos;
         this.run = new MachineRun(device, pos, facing, new RunHost(saved));
+        this.cards = new CrafterCards(() -> {
+            saved.run();
+            cardsChanged();
+        });
         this.gate = new WorldGate(ResearchGates.INTERFACE, device, link::workersChanged);
     }
 
@@ -136,9 +147,27 @@ public final class CrafterWorker implements BoundedWorker, WorkerPlace {
         return output != null ? output : run.dispatchStuck();
     }
 
+    /** {@code crafting.crafterCraftsAtOnce} times the card multiplier once per speed card that counts. */
     @Override
     public int parallel() {
-        return Math.max(1, StorageServerConfig.CRAFTING_CRAFTER_CRAFTS_AT_ONCE.getAsInt());
+        return (int) PortSpeed.rate(StorageServerConfig.CRAFTING_CRAFTER_CRAFTS_AT_ONCE.getAsInt(), cards.active(),
+                StorageServerConfig.CRAFTING_CRAFTER_SPEED_CARD_MULTIPLIER.getAsDouble());
+    }
+
+    /** The speed cards; changing a slot saves the Crafter and wakes the jobs that wait for room. */
+    public CrafterCards cards() {
+        return cards;
+    }
+
+    private void cardsChanged() {
+        if (level == null) {
+            return;
+        }
+        statusUpdate();
+        NetworkState network = link.network();
+        if (network != null) {
+            CraftingRuns.wakeHeld(network);
+        }
     }
 
     @Override
@@ -214,14 +243,28 @@ public final class CrafterWorker implements BoundedWorker, WorkerPlace {
         gate.removed();
     }
 
-    /** Writes the crafts in flight. */
-    public void save(ValueOutput output) {
-        run.save(output);
+    /**
+     * The Crafter was broken or replaced (never on chunk unload): its batches' results drop with it, so the jobs that
+     * sent them count them as lost and send them again (recipe book: lost-batch retry).
+     */
+    public void broken() {
+        if (run.inFlight() > 0) {
+            run.clearPending(true);
+        }
     }
 
-    /** Reads what {@link #save} wrote. */
+    /** Writes the crafts in flight and the card count. */
+    public void save(ValueOutput output) {
+        run.save(output);
+        if (cards.held() > 0) {
+            output.putInt(CARDS, cards.held());
+        }
+    }
+
+    /** Reads what {@link #save} wrote, the cards straight into their slots without saving or waking. */
     public void load(ValueInput input) {
         run.load(input);
+        cards.fill(Nbt.getIntOr(input, CARDS, 0));
     }
 
     private final class RunHost implements MachineRun.Host {

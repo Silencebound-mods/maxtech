@@ -250,6 +250,16 @@ public final class JobRun {
         return Object2LongMaps.unmodifiable(buffer);
     }
 
+    /** Returned inputs and crafting remainders the job still expects back from its machines; read-only. */
+    public Object2LongMap<StoredKey<?>> extras() {
+        return Object2LongMaps.unmodifiable(extras);
+    }
+
+    /** What the CPU takes from storage into its buffer on its next run; read-only. */
+    public Object2LongMap<StoredKey<?>> pull() {
+        return Object2LongMaps.unmodifiable(pull);
+    }
+
     /**
      * What the job lacks: the plan's shortfall plus anything the start could not take or a chance step did not yield.
      * Read-only. The extended report; classic mode shows only the state.
