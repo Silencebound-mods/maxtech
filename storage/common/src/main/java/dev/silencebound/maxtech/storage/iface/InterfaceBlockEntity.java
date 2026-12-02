@@ -10,6 +10,7 @@ import dev.silencebound.maxtech.storage.crafting.worker.WorkerHost;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentHolder;
@@ -64,6 +65,11 @@ public final class InterfaceBlockEntity extends StorageDeviceBlockEntity impleme
     @Override
     public List<MachineWorker> workers() {
         return craft.workers();
+    }
+
+    @Override
+    public List<Block> facedBlocks() {
+        return craft.facedBlocks();
     }
 
     @Override

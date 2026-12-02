@@ -39,5 +39,11 @@ label form a group that shares a recipe's crafts, idle ones first. A batch lost 
 came back) is sent to the group again, its inputs taken from storage again; a machine that loses three in a row is
 stuck with "machine lost" until another machine takes its place. With no machine left, the job waits.
 
+**Detected recipes:** the Recipe Book lists the recipes of the machines interfaces face (furnaces, campfires, the
+brewing stand, Storage's machines; Mekanism and Create machines when installed), greyed until you enable each one. A
+stonecutter or smithing table lists its recipes for the Crafter. Fuel is not part of a detected recipe. A greyed line
+says why a recipe cannot run; one that a datapack removed stays, marked missing. Packs add machines in
+`data/<namespace>/maxtech_storage/worker_recipe_types/`.
+
 **Blocking** (mode tab): off, wait until the machine's inputs are empty, full sets only (never next to a broken set), or
 one batch until its result is back.
