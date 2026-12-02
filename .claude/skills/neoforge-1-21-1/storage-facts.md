@@ -144,6 +144,11 @@ Parts, by topic. A new section goes at the end of the part it fits:
   max)` checks the partial result). `ByteBufCodecs.TAG` (default quota) syncs a kept NBT value. NeoForge's
   `StacksResourceHandler.deserialize` reads its whole list with one codec, so an unknown fluid in a block entity's
   handler save still fails that handler's list (patched 26.1.2.109 sources).
+- DFU 8.0.16's `ListCodec.encode` checks `minSize`/`maxSize` before encoding and returns `createTooLongError` ("List
+  is too long: 7, expected range [1-6]") for an over-long list (javap of the 1.21.1 jar), so encoding a recipe over
+  `PatternCodecs.MAX_OUTPUTS` is a `DataResult` error, not an exception; Lib's `CodecSavedData` turns that error into
+  an `IllegalStateException` on save. `save.KeptList` leaves such an entry out with a log line and the Recipe Book
+  refuses it on add (`recipe_library_too_many_outputs`).
 - To keep such entries in a handler's own save (#332), write and read the same key yourself: `serialize` is
   `output.store(StacksResourceHandler.VALUE_IO_KEY /* "stacks" */, stackCodec.listOf(), stacks)` with
   `ItemStack.OPTIONAL_CODEC` (item handler) or `FluidStack.OPTIONAL_CODEC` (fluid handler), so

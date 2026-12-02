@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.book.client;
 
+import dev.silencebound.maxtech.storage.crafting.book.BookContent;
 import dev.silencebound.maxtech.storage.crafting.book.DraftFill;
 import dev.silencebound.maxtech.storage.crafting.book.RecipeDraft;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternTransfer;
@@ -88,6 +89,9 @@ public final class RecipeDrafts {
             return false;
         }
         set(menu.containerId, DraftFill.transfer(draft, recipeType, recipe, inputs, outputs, minecraft.level));
+        if (outputs.size() > RecipeDraft.MAX_OUTPUTS && minecraft.player != null) {
+            minecraft.player.displayClientMessage(Component.translatable(BookContent.OUTPUTS_CUT), false);
+        }
         show(menu);
         return true;
     }

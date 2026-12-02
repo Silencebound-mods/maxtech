@@ -22,7 +22,7 @@ controller.
 | # | Scene | Should be visible |
 |---|---|---|
 | 0 | `hall` | Two-block controller with the animated face, energy cells, a wall of 21 drives with lit bays, the tier-4 cable along the wall, two terminals on the west counter. Main page image and thumbnail. |
-| 1 | `crafting` | A 3 x 3 tier-3 crafting CPU busy on a job (ingots and sticks), pattern providers behind two furnaces and a crafting assembler, pattern terminal and request board on the counter. |
+| 1 | `crafting` | A 3 x 3 tier-3 crafting CPU busy on a job (ingots and sticks), interfaces behind two furnaces, a Crafter and a Recipe Library, terminal and request board on the counter. |
 | 2 | `processing` | Lithograph, fuel generator, fabricator, assembler and a second generator with full buffers, export ports feeding the lithograph and fabricator and two chests. |
 | 3 | `monitoring` | A display wall graphing cobblestone (the count moves for half a minute), a throughput graph, the Logic Controller with a lever on it, two logic-driven lamps. |
 | 4 | `cables` | Plain, covered, smart and fiber cables stepping down from tier 4 to tier 1 across two walls into a drive, a terminal, a display and a drive. The retired glass look is left out; it draws like plain. |
@@ -55,7 +55,7 @@ for checking the showcase stations; they are not for the mod pages.
 2. Controller screen, Network tab (channels per root link) and Cards tab.
 3. Controller History tab with graphs and ledger (research nodes done, or creative).
 4. Crafting request with the job plan tree showing a shortfall in red (`crafting` scene).
-5. Pattern terminal with a recipe encoded.
+5. Recipe editor with a processing recipe filled in (Recipe Book tab, + New).
 6. Cell workbench with a cell being built.
 7. Logic editor with one of the ready graphs (`monitoring` scene, or the `logic` showcase station).
 8. Research screen with a few completed nodes.

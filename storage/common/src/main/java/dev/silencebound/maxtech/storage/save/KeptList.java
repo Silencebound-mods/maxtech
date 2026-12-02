@@ -15,8 +15,9 @@ import org.slf4j.Logger;
 /**
  * A saved list read entry by entry: an entry that no longer decodes (an item or fluid of a removed mod, a removed
  * Storage item) is kept as it was saved instead of failing the whole list, which would lose every other entry with it.
- * Encoding writes the readable entries, then the kept ones unchanged, so reinstalling the mod restores them. Owners
- * keep {@link #kept()} beside their live state and hand it back when they save.
+ * Encoding writes the readable entries, then the kept ones unchanged, so reinstalling the mod restores them; an entry
+ * that does not encode (over a size cap of its codec) is logged and left out instead of failing the save. Owners keep
+ * {@link #kept()} beside their live state and hand it back when they save.
  *
  * <p>
  * Immutable; for save and load only.
@@ -51,7 +52,14 @@ public record KeptList<E>(List<E> known, List<Tag> kept) {
             public <T> DataResult<T> encode(KeptList<E> list, DynamicOps<T> ops, T prefix) {
                 ListBuilder<T> builder = ops.listBuilder();
                 for (E entry : list.known) {
-                    builder.add(element.encodeStart(ops, entry));
+                    DataResult<T> encoded = element.encodeStart(ops, entry);
+                    if (encoded.isError()) {
+                        // One entry the format cannot hold would fail the whole save; it could never be read back.
+                        LOGGER.error("Leaving out a saved entry that cannot be written: {}",
+                                encoded.error().map(DataResult.Error::message).orElse(""));
+                        continue;
+                    }
+                    builder.add(encoded);
                 }
                 for (Tag tag : list.kept) {
                     builder.add(NbtOps.INSTANCE.convertTo(ops, tag.copy()));

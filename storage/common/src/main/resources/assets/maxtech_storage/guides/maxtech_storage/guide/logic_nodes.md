@@ -115,7 +115,7 @@ Actions run together at the end of a run and change only devices the controller'
 
 | Node | Does |
 | --- | --- |
-| Switch device | ports, interfaces, providers, sensors off or on |
+| Switch device | ports, interfaces, sensors and other devices off or on |
 | Set priority, Set power priority | drive priority (both when split); power priority 1 essential to 5 optional |
 | Redstone out, Pulse redstone | strength of a [condition switch](condition_switch.md) |
 | Request craft, Cancel craft | start or cancel crafts of an item |

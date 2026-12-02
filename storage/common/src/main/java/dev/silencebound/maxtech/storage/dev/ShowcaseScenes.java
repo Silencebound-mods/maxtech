@@ -42,6 +42,7 @@ import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -603,9 +604,10 @@ public final class ShowcaseScenes {
     }
 
     /**
-     * The crafting room: controller, two drives and an energy cell, a 3 x 3 tier-3 CPU cluster, pattern providers
-     * behind two furnaces (raw iron to ingots) and a Crafter, each fed by a cable dropping from the run along the wall;
-     * a pattern terminal and the request board on the west counter.
+     * The crafting room: controller, two drives and an energy cell, a 3 x 3 tier-3 CPU cluster, interfaces behind two
+     * furnaces (raw iron to ingots) and a Crafter, each fed by a cable dropping from the run along the wall, and a
+     * Recipe Library between the drops whose book holds the furnace's detected recipe and planks to sticks; a terminal
+     * and the request board on the west counter.
      */
     private static void crafting(Showcase.Pad pad) {
         room(pad, Blocks.POLISHED_ANDESITE, Blocks.STONE_BRICKS, Blocks.SMOOTH_STONE, 5);
@@ -637,6 +639,11 @@ public final class ShowcaseScenes {
             cable(pad, x, 1, 1);
             cable(pad, x, 2, 1);
         }
+        pad.library(8, 1, 1, Direction.UP, () -> {
+            List<Recipe> recipes = new ArrayList<>(pad.smelting());
+            recipes.add(Showcase.STICKS);
+            return recipes;
+        });
         for (int z = 1; z <= 6; z++) {
             cable(pad, 1, 2, z);
         }

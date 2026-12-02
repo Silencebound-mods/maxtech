@@ -99,6 +99,7 @@ public final class MachineContent {
                 case FULL -> "The Recipe Book is full";
                 case NO_RECIPE -> "The machine has no recipe to export";
                 case DENIED -> "You need craft access to this network, or to own the machine";
+                case TOO_MANY_OUTPUTS -> "The recipe has more than 6 outputs; a Recipe Book recipe holds 6";
             });
         }
     }

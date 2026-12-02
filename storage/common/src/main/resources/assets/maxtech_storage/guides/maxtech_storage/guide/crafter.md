@@ -10,7 +10,7 @@ item_ids:
 # Crafter
 
 A <ItemLink id="maxtech_storage:crafter" /> crafts the crafting-table, stonecutter and smithing recipes of the
-network's [Recipe Book](recipe_library.md). It has no pattern slots: any Crafter on the network can run any such
+network's [Recipe Book](recipe_library.md). It needs no setup: any Crafter on the network can run any such
 recipe, and the item it crafts turns behind its glass.
 
 <RecipeFor id="maxtech_storage:crafter" />

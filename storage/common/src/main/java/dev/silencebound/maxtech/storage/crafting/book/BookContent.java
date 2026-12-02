@@ -38,6 +38,8 @@ public final class BookContent {
     public static final String VIEW_ONLY = key("view_only");
     public static final String COUNT = key("count");
     public static final String LOADING = key("loading");
+    /** Chat line when a recipe viewer's recipe had more outputs than a recipe holds. */
+    public static final String OUTPUTS_CUT = key("outputs_cut");
     public static final String EMPTY = key("empty");
     public static final String BANNER_NO_LIBRARY = key("banner.no_library");
     public static final String BANNER_CONFLICT = key("banner.conflict");
@@ -127,6 +129,7 @@ public final class BookContent {
                 "Select all shown manual and recorded recipes; click again to clear them");
         ModContent.CONTENT.translation(SELECTED, "%s selected: copy them at the library core");
         ModContent.CONTENT.translation(TITLE, "Recipe Book");
+        ModContent.CONTENT.translation(OUTPUTS_CUT, "Only the first 6 outputs were taken: a recipe holds 6");
         ModContent.CONTENT.translation(RAIL_LABEL, "Recipes");
         ModContent.CONTENT.translation(SEARCH, "Search recipes");
         ModContent.CONTENT.translation(FILTER_ALL, "All");

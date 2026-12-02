@@ -182,6 +182,9 @@ public final class Recordings {
         Component message = recipe.isPresent()
                 ? Component.translatable(RecordContent.DONE_KEY)
                 : Component.translatable(RecordContent.NOTHING_KEY);
+        if (recipe.isPresent() && recording.outputsCut()) {
+            message = message.copy().append(" ").append(Component.translatable(RecordContent.OUTPUTS_CUT_KEY));
+        }
         if (end == Recording.End.TIMED_OUT) {
             message = Component.translatable(RecordContent.TIMED_OUT_KEY).append(": ").append(message);
         }

@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.lib.api.recipe.ItemInput;
 import dev.silencebound.maxtech.lib.api.security.OwnerSecurity;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
+import dev.silencebound.maxtech.storage.crafting.detect.DetectReason;
 import dev.silencebound.maxtech.storage.crafting.detect.DetectedRecipe;
 import dev.silencebound.maxtech.storage.crafting.detect.GameRecipeReaders;
 import dev.silencebound.maxtech.storage.crafting.library.LibraryCoreBlockEntity;
@@ -51,7 +52,9 @@ public final class MachineExport {
         /** No network the machine touches has a working Recipe Library. */
         NO_LIBRARY,
         /** Every book that lacks the recipe is full. */
-        FULL, DENIED
+        FULL, DENIED,
+        /** The recipe makes more outputs than a book recipe holds. */
+        TOO_MANY_OUTPUTS
     }
 
     private MachineExport() {
@@ -67,7 +70,9 @@ public final class MachineExport {
                 ? null
                 : recipe(holder, level, BuiltInRegistries.BLOCK.getKey(machine.getBlockState().getBlock()));
         if (recipe == null) {
-            return Result.NO_RECIPE;
+            return holder != null && machine.getLevel() instanceof ServerLevel level && tooManyOutputs(holder, level)
+                    ? Result.TOO_MANY_OUTPUTS
+                    : Result.NO_RECIPE;
         }
         boolean library = false;
         boolean full = false;
@@ -106,6 +111,11 @@ public final class MachineExport {
         }
         Optional<Recipe> recipe = detected.toRecipe(detected.worker(block));
         return recipe.orElse(null);
+    }
+
+    private static boolean tooManyOutputs(RecipeHolder<StorageMachineRecipe> holder, ServerLevel level) {
+        DetectedRecipe detected = GameRecipeReaders.machine(holder, level);
+        return detected != null && detected.blocked() == DetectReason.TOO_MANY_OUTPUTS;
     }
 
     /** Whether {@code player} may export from {@code machine}; see the class comment. Server thread. */

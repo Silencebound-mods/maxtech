@@ -23,5 +23,6 @@ public final class DetectContent {
         ModContent.CONTENT.translation(DetectReason.NEEDS_CHEMICALS.key(), "Needs Storage's chemical type");
         ModContent.CONTENT.translation(DetectReason.UNSUPPORTED_INPUT.key(), "An input the network cannot hold");
         ModContent.CONTENT.translation(DetectReason.MISSING.key(), "Recipe missing after a datapack reload");
+        ModContent.CONTENT.translation(DetectReason.TOO_MANY_OUTPUTS.key(), "More than 6 outputs; a recipe holds 6");
     }
 }

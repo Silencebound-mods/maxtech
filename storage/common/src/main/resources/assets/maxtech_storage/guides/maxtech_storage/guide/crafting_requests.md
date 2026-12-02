@@ -7,7 +7,7 @@ navigation:
 
 # Crafting requests
 
-A storage terminal can ask the network to craft anything a [pattern](patterns.md) makes. You need craft access (see
+A storage terminal can ask the network to craft anything a [Recipe Book](recipe_library.md) recipe makes. You need craft access (see
 [security](security.md)).
 
 Craftable entries carry a cyan "C". Middle-click or Ctrl-click one, set the amount, press Next. The server shows a plan:
@@ -19,7 +19,7 @@ what comes from storage, what is crafted and what is missing (red). Start queues
 - **Start partial**: crafts what it can and waits for the rest.
 - **Order list** tab: plan many items as one job, e.g. `stick*64, torch*16`.
 
-The crafter button opens the status screen: each job's progress, and which [pattern provider](pattern_providers.md) is
+The crafter button opens the status screen: each job's progress, and which [worker](recipe_library.md#workers) is
 holding it up. Cancel is for the requester or full access.
 
 When your job finishes, stops or someone else cancels it, you get a toast; click it in the terminal to open the job. The

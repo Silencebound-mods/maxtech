@@ -120,7 +120,7 @@ public enum ShowcaseStation {
     List<String> hints() {
         return switch (this) {
             case CORE -> List.of("Open the terminal", "Drives: 4 cell tiers", "Fluid cell: 2nd drive");
-            case ACCESS -> List.of("Three terminals", "side by side;", "labels name them");
+            case ACCESS -> List.of("Two terminals", "side by side;", "labels name them");
             case CHESTS -> List.of("Network chest and", "storage chest:", "put dirt in each");
             case PRIORITY -> List.of("Hopper > port > net", "Highest priority", "with room fills first");
             case PORTS -> List.of("Block port, port", "part, interface:", "chests in front");
@@ -150,7 +150,7 @@ public enum ShowcaseStation {
             case MEKANISM_SEPARATOR -> List.of("Export port: water", "in; import ports", "pull the two gases");
             case MEKANISM_BUS -> List.of("Port in storage", "mode mounts the", "chemical tank");
             case MEKANISM_TERMINAL -> List.of("Types tab: tick", "Chemicals; tanks", "fill and empty");
-            case MEKANISM_CRAFTING -> List.of("Provider feeds the", "infuser: hydrogen", "and chlorine");
+            case MEKANISM_CRAFTING -> List.of("Interface feeds the", "infuser: hydrogen", "and chlorine");
             case MEKANISM_DISPLAY -> List.of("Wall graphs", "hydrogen; lamp lit", "over 10,000 mB");
             case MEKANISM_RADIOACTIVE -> List.of("Cells refuse", "radioactive", "chemicals");
             case MEKANISM_ORE -> List.of("Raw iron and oxygen", "to clumps, dirty", "dust, then dust");
@@ -163,7 +163,7 @@ public enum ShowcaseStation {
         return switch (this) {
             case CORE -> "A controller of two blocks with upgrade cards, two drives (item cells of four tiers, a fluid"
                     + " cell), a terminal and a security module.";
-            case ACCESS -> "Terminal, pattern terminal and crafting terminal on one network with a drive.";
+            case ACCESS -> "A terminal and a crafting terminal on one network with a drive.";
             case CHESTS -> "A network chest, which puts what is dropped into it in the network, and a storage chest,"
                     + " which keeps its own items, with a drive and a terminal.";
             case PRIORITY -> "An import port fed by a hopper and a chest, a drive at priority 2147483647, a bulk drive"
@@ -198,11 +198,11 @@ public enum ShowcaseStation {
                     + " 1 to 3 take what is left. A chest holds a signal probe and a network analyzer for the readouts."
                     + " Another mod's FE block next to a cell would feed the network at Lib's FE rate.";
             case CPUS -> "CPU clusters of tiers 1 to 3, the second with a cache, each with storage and a lane.";
-            case CRAFTING -> "A terminal, a CPU, and a pattern provider that feeds a crafting assembler: request sticks"
-                    + " from planks.";
-            case KEEPER -> "A stock keeper keeping 32 sticks, crafted through a pattern provider and an assembler.";
-            case CARD -> "An export port with a crafting card that smelts iron ingots into its chest, through a pattern"
-                    + " provider on a furnace.";
+            case CRAFTING -> "A terminal, a CPU, a Crafter and a Recipe Library whose book holds planks to sticks:"
+                    + " request sticks from planks.";
+            case KEEPER -> "A stock keeper keeping 32 sticks, crafted by a Crafter from the Recipe Book.";
+            case CARD -> "An export port with a crafting card that smelts iron ingots into its chest, through an"
+                    + " interface on a furnace whose detected recipe is in the Recipe Book.";
             case TOOLS -> "Chests with every Storage tool (bound and charged where that matters), bulk drive and void"
                     + " items; a bulk drive on the network.";
             case LOGIC -> "Logic Controller with eight ready graphs: one per action, one on a sensor crossing and one"
@@ -214,8 +214,9 @@ public enum ShowcaseStation {
             case SCRIPT -> "A display wall running a layout script with every widget (rows, columns, text, ticker, big"
                     + " number, eta, sparkline, histogram, progress, bar, light, gauge, ring, stacked, icon, grid and"
                     + " table) on cobblestone and iron that two port loops keep moving, with a drive.";
-            case PROGRESS -> "An autocraft job for 8 iron ingots with only 5 raw iron in the network, smelted through a"
-                    + " pattern provider and a furnace: one display wall shows the blockers view, one the step list.";
+            case PROGRESS ->
+                "An autocraft job for 8 iron ingots with only 5 raw iron in the network, smelted through an"
+                        + " interface and a furnace with its recipe in the Recipe Book: one display wall shows the blockers view, one the step list.";
             case CREATE -> "Needs Create (-PwithCreate=true). A network stock link with a Create packager facing it, a"
                     + " Create stock link on the packager and a stock ticker on the same logistics network: the"
                     + " ticker lists and orders the Storage network's items. Without Create, a sign names the flag.";
@@ -231,11 +232,11 @@ public enum ShowcaseStation {
                     + " chemical cells. A creative energy cube powers it.";
             case MEKANISM_BUS -> "Needs Mekanism. A port in storage mode on a chemical tank of ethene: the network"
                     + " lists the tank's ethene and takes from it directly.";
-            case MEKANISM_TERMINAL -> "Needs Mekanism. A terminal and a pattern terminal on a network of chemicals:"
+            case MEKANISM_TERMINAL -> "Needs Mekanism. A terminal on a network of chemicals:"
                     + " the types tab filters them, a click with an empty tank fills it, a full brine tank empties"
                     + " into the network.";
-            case MEKANISM_CRAFTING -> "Needs Mekanism. A pattern provider feeding a chemical infuser hydrogen and"
-                    + " chlorine for hydrogen chloride, with a CPU; a job for 500 mB starts once the network is"
+            case MEKANISM_CRAFTING -> "Needs Mekanism. An interface feeding a chemical infuser hydrogen and"
+                    + " chlorine for hydrogen chloride, its recipe in the Recipe Book and a CPU; a job for 500 mB starts once the network is"
                     + " up.";
             case MEKANISM_DISPLAY -> "Needs Mekanism. A display wall graphing hydrogen and a Logic Controller whose"
                     + " graph lights a lamp over 10,000 mB of hydrogen (out again under 8,000 mB).";

@@ -120,11 +120,15 @@ Api changes are marked **Api**.
 - Crafter speed cards: the ports' speed card goes into a Crafter's upgrades tab (`crafting.crafterSpeedCards.slots`, 4), and each multiplies its crafts at once by `crafting.crafterSpeedCards.multiplier` (2). The cards drop with the Crafter.
 
 ### Removed
+- Pattern providers, pattern items and the pattern terminal are removed; worlds keep no migration. The terminal's pattern overview and crafter manager are gone with them: the Recipe Book tab lists the recipes and their priorities. `crafting.dispatchStrategy`, `crafting.providerExtraSlots` and `crafting.patternMaxInputs` are gone.
 - The crafting assembler, and the Crafter's pattern slots: crafting-table, stonecutter and smithing recipes run on Crafters from the Recipe Book. Pattern providers run processing patterns only; a crafting pattern in a provider is ignored and a new one is refused. Placed assemblers are gone from worlds with whatever their buffers held, and patterns in a Crafter placed before are deleted; nothing was released with them. `crafting.assemblerEnergyPerCraft` is gone.
 - The status crown and light strip (owner decision 2026-10-18). A placed one turns into air when its chunk loads, and
   a controller that still lists one as a module drops it.
 
 ### Changed
+- Machine export adds the machine's detected recipe to the Recipe Book of the networks it touches, instead of writing a pattern.
+- The crafting card is made from a basic memory processor instead of a blank pattern.
+- A job whose workers are all busy waits for one.
 - The Crafter is a Recipe Book worker: it crafts the book's crafting-table, stonecutter and smithing recipes, `crafting.crafterCraftsAtOnce` crafts at once (1 by default), so more Crafters craft more in parallel. Its label is its group. It needs the Interface research, its screen shows its status and label, and it drops with the results it still holds.
 - An interface working machines, and a Crafter, drop their workers when the Interface research is revoked; a result hold read from a save counts in its network as soon as the interface joins it.
 - A Recipe Book batch lost with its machine (broken mid-batch, a Crafter too, or nothing came back in time) is sent to the group again; the job takes its inputs from storage again and waits while they are short. A machine that loses three batches in a row is stuck with "machine lost" until another machine takes its place, and a step with no worker left waits instead of ending the job.
@@ -170,6 +174,7 @@ Api changes are marked **Api**.
   same in words.
 
 ### Fixed
+- A recipe with more than 6 outputs no longer crashes the world save: the Recipe Book refuses it, detected recipes with more outputs are listed greyed with the reason, machine export says so, and recordings and recipe viewer transfers keep the first 6 and tell you. A save entry that cannot be written is left out with a log line instead of failing the save.
 - A crafting CPU's progress view no longer shows or cancels a job from a linked network the viewer may not access.
 - The pattern terminal's crafting, stonecutting and smithing modes no longer fill input slots they do not show.
 - A pattern provider waiting for a chemical from a machine that only executes no longer shows "output blocked" while the

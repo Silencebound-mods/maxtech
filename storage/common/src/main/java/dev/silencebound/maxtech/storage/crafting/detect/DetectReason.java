@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.crafting.detect;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.crafting.pattern.PatternCodecs;
 import java.util.Locale;
 
 /**
@@ -17,7 +18,9 @@ public enum DetectReason {
     /** An input is something the network cannot hold (energy, an unknown resource). */
     UNSUPPORTED_INPUT(2),
     /** It was enabled, but its game recipe is gone after a datapack reload; it stays in the book and is not planned. */
-    MISSING(3);
+    MISSING(3),
+    /** It makes more outputs than a book recipe holds ({@link PatternCodecs#MAX_OUTPUTS}). */
+    TOO_MANY_OUTPUTS(4);
 
     private final int id;
 

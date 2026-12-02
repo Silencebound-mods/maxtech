@@ -239,15 +239,16 @@ public final class CraftingStoredKeyGameTests {
      * same.
      */
     private static void providerSaveOrder(GameTestHelper helper) {
-        // Keys hash by identity, so 8 outputs only come out in pattern order by saving it: 1 chance in 40320 otherwise.
+        // Keys hash by identity, so 6 outputs (the most a recipe holds) only come out in recipe order by saving it: 1
+        // chance in 720 otherwise.
         List<Item> items = List.of(Items.IRON_INGOT, Items.GOLD_INGOT, Items.COPPER_INGOT, Items.DIAMOND, Items.EMERALD,
-                Items.COAL, Items.REDSTONE, Items.LAPIS_LAZULI);
+                Items.COAL);
         List<PatternOutput> outputs = new ArrayList<>();
         for (Item item : items) {
             outputs.add(out(StorageKeys.of(ItemKey.of(item)), 1));
         }
         CraftingPattern ironFirst = pattern(CraftingPattern.Kind.PROCESSING, List.of(exact(RAW_IRON, 1)), outputs);
-        // Dispatched straight to the worker: a recipe of 8 outputs is more than the book holds.
+        // Dispatched straight to the worker, without a book.
         InterfaceBlockEntity a = provider(helper, List.of());
         helper.setBlock(NetworkGameTests.at(4), CatalystTestContent.ITEM_MACHINE.get());
         helper.startSequence().thenWaitUntil(() -> network(a.network())).thenExecute(() -> {

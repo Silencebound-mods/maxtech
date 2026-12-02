@@ -49,7 +49,7 @@ Cache
 
 Tiers 2 and 3, and advanced and elite co-processors, need [research](research.md). Hold a part near a CPU to see where it fits.
 
-A job takes the smallest free CPU that fits. It sends steps to [pattern providers](pattern_providers.md) and keeps
+A job takes the smallest free CPU that fits. It sends steps to the [Recipe Book's workers](recipe_library.md#workers) and keeps
 what later steps need; finished outputs go to storage as each batch arrives. Active lanes cost MU; an idle CPU costs nothing, and without power it waits. If
 something is missing the job turns partial and resumes when the items arrive.
 

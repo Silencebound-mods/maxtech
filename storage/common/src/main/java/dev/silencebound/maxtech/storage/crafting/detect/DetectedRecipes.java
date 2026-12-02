@@ -346,6 +346,7 @@ public final class DetectedRecipes {
         return switch (core.add(recipe.get())) {
             case ADDED, DUPLICATE -> Toggle.ENABLED;
             case FULL -> Toggle.FULL;
+            case TOO_LARGE -> Toggle.REFUSED;
         };
     }
 }

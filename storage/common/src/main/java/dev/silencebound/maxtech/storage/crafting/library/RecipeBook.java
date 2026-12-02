@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.crafting.library;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.crafting.detect.DetectedRecipe;
 import dev.silencebound.maxtech.storage.crafting.detect.WorkerRecipeIndex;
+import dev.silencebound.maxtech.storage.crafting.pattern.PatternCodecs;
 import dev.silencebound.maxtech.storage.save.KeptList;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -31,7 +32,12 @@ public final class RecipeBook {
         /** A recipe with the same id is already in the book; nothing changed. */
         DUPLICATE,
         /** The book is at or over its capacity; nothing changed. */
-        FULL
+        FULL,
+        /**
+         * The recipe has more inputs or outputs than the book saves ({@link PatternCodecs#MAX_INPUTS},
+         * {@link PatternCodecs#MAX_OUTPUTS}); nothing changed.
+         */
+        TOO_LARGE
     }
 
     private final LinkedHashMap<UUID, Recipe> recipes = new LinkedHashMap<>();
@@ -155,8 +161,23 @@ public final class RecipeBook {
         return Optional.ofNullable(recipes.get(id));
     }
 
-    /** Adds {@code recipe} unless its id is taken or the book holds {@code capacity} recipes or more. */
+    /**
+     * Whether the book can save {@code recipe}: its save format holds at most {@link PatternCodecs#MAX_INPUTS} inputs
+     * and {@link PatternCodecs#MAX_OUTPUTS} outputs, and a recipe over either would fail the whole save.
+     */
+    public static boolean fits(Recipe recipe) {
+        return recipe.inputs().size() <= PatternCodecs.MAX_INPUTS
+                && recipe.outputs().size() <= PatternCodecs.MAX_OUTPUTS;
+    }
+
+    /**
+     * Adds {@code recipe} unless it does not {@link #fits fit} the save, its id is taken or the book holds
+     * {@code capacity} recipes or more.
+     */
     AddResult add(Recipe recipe, int capacity) {
+        if (!fits(recipe)) {
+            return AddResult.TOO_LARGE;
+        }
         if (recipes.containsKey(recipe.id())) {
             return AddResult.DUPLICATE;
         }
@@ -170,9 +191,12 @@ public final class RecipeBook {
         return AddResult.ADDED;
     }
 
-    /** Replaces the recipe with {@code recipe}'s id, in its place; false when the book has none. */
+    /**
+     * Replaces the recipe with {@code recipe}'s id, in its place; false when the book has none or {@code recipe} does
+     * not {@link #fits fit} the save.
+     */
     boolean update(Recipe recipe) {
-        if (!recipes.containsKey(recipe.id())) {
+        if (!recipes.containsKey(recipe.id()) || !fits(recipe)) {
             return false;
         }
         recipes.put(recipe.id(), recipe);

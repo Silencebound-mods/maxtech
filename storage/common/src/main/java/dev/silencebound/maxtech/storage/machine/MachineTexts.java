@@ -13,6 +13,7 @@ public final class MachineTexts {
     public static final String EXPORT_NO_LIBRARY_KEY = "message.maxtech_storage.machine.export.no_library";
     public static final String EXPORT_FULL_KEY = "message.maxtech_storage.machine.export.full";
     public static final String EXPORT_DENIED_KEY = "message.maxtech_storage.machine.export.denied";
+    public static final String EXPORT_TOO_MANY_OUTPUTS_KEY = "message.maxtech_storage.machine.export.too_many_outputs";
 
     /** The overlay message key of an export result. */
     public static String exportKey(MachineExport.Result result) {
@@ -23,6 +24,7 @@ public final class MachineTexts {
             case NO_LIBRARY -> EXPORT_NO_LIBRARY_KEY;
             case FULL -> EXPORT_FULL_KEY;
             case DENIED -> EXPORT_DENIED_KEY;
+            case TOO_MANY_OUTPUTS -> EXPORT_TOO_MANY_OUTPUTS_KEY;
         };
     }
 

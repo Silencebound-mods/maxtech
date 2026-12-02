@@ -77,16 +77,15 @@ public final class TerminalContent {
      * Short names of the registered screens for the rail's rows, by tab id path; their tooltips keep the long names.
      */
     private static final String RAIL_LABEL_JOBS = key("rail.label.jobs");
-    private static final String RAIL_LABEL_PATTERNS = key("rail.label.patterns");
     private static final String RAIL_LABEL_ORDERS = key("rail.label.orders");
     private static final String RAIL_LABEL_STOCK = key("rail.label.stock");
     private static final String RAIL_LABEL_LOG = key("rail.label.log");
     private static final String RAIL_LABEL_HISTORY = key("rail.label.history");
     private static final String RAIL_LABEL_EXPORT = key("rail.label.export");
     public static final java.util.Map<String, String> RAIL_LABELS = java.util.Map.of("crafting_jobs", RAIL_LABEL_JOBS,
-            "pattern_overview", RAIL_LABEL_PATTERNS, "order_list", RAIL_LABEL_ORDERS, "stock_keepers", RAIL_LABEL_STOCK,
-            "network_log", RAIL_LABEL_LOG, "network_history", RAIL_LABEL_HISTORY, "export", RAIL_LABEL_EXPORT,
-            "recipe_book", dev.silencebound.maxtech.storage.crafting.book.BookContent.RAIL_LABEL);
+            "order_list", RAIL_LABEL_ORDERS, "stock_keepers", RAIL_LABEL_STOCK, "network_log", RAIL_LABEL_LOG,
+            "network_history", RAIL_LABEL_HISTORY, "export", RAIL_LABEL_EXPORT, "recipe_book",
+            dev.silencebound.maxtech.storage.crafting.book.BookContent.RAIL_LABEL);
     public static final String SIZE_KEY = key("size");
     public static final String SIZE_SMALL_KEY = key("size.small");
     public static final String SIZE_MEDIUM_KEY = key("size.medium");
@@ -199,7 +198,6 @@ public final class TerminalContent {
         ModContent.CONTENT.translation(RAIL_SEARCHES_KEY, "Searches");
         ModContent.CONTENT.translation(RAIL_SAVE_KEY, "+ Save search");
         ModContent.CONTENT.translation(RAIL_LABEL_JOBS, "Jobs");
-        ModContent.CONTENT.translation(RAIL_LABEL_PATTERNS, "Patterns");
         ModContent.CONTENT.translation(RAIL_LABEL_ORDERS, "Orders");
         ModContent.CONTENT.translation(RAIL_LABEL_STOCK, "Stock");
         ModContent.CONTENT.translation(RAIL_LABEL_LOG, "Log");

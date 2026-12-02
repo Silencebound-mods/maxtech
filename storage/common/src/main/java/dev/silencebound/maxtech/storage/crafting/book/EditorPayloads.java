@@ -430,6 +430,7 @@ public final class EditorPayloads {
                 }
                 case DUPLICATE -> Result.DUPLICATE;
                 case FULL -> Result.FULL;
+                case TOO_LARGE -> Result.INVALID;
             };
         }
         Recipe held = core.book().get(recipe.id()).orElse(null);

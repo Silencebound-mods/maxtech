@@ -15,5 +15,5 @@ Ownership also decides whose [research](research.md#teams) a machine counts for.
 ## Land claims
 
 Devices that act on the block in front of them ([ports](ports.md), [sensors](sensor.md),
-[pattern providers](pattern_providers.md), [P2P](p2p.md) outputs) ask land claim mods first, as their owner. If the
+[interfaces](interface.md), [P2P](p2p.md) outputs) ask land claim mods first, as their owner. If the
 claim refuses, the device says "Blocked by a land claim".
