@@ -32,6 +32,8 @@ import dev.silencebound.maxtech.storage.crafting.library.RecipeLibraries;
 import dev.silencebound.maxtech.storage.crafting.pattern.NetworkPatterns;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternHost;
 import dev.silencebound.maxtech.storage.crafting.recipe.NetworkRecipes;
+import dev.silencebound.maxtech.storage.api.crafting.Worker;
+import dev.silencebound.maxtech.storage.crafting.job.CraftingRuns;
 import dev.silencebound.maxtech.storage.crafting.worker.WorkerHost;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
@@ -1778,7 +1780,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
             patterns.register(host.patternProvider());
         }
         if (device instanceof WorkerHost host) {
-            recipes.registerHost(host, host.workers());
+            registerWorkers(host);
         }
         link.network = this;
         labels.add(device, link.label());
@@ -2294,7 +2296,16 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
     /** Re-reads the workers of {@code device} after it reported a change (recipe book PR 5). */
     void reworker(NetworkDevice device) {
         if (device instanceof WorkerHost host && members.containsKey(device)) {
-            recipes.registerHost(host, host.workers());
+            registerWorkers(host);
+        }
+    }
+
+    /** Registers {@code host}'s workers; jobs waiting for a worker look again when some came (lost-batch retry). */
+    private void registerWorkers(WorkerHost host) {
+        List<? extends Worker> workers = host.workers();
+        recipes.registerHost(host, workers);
+        if (!workers.isEmpty()) {
+            CraftingRuns.wakeHeld(this);
         }
     }
 

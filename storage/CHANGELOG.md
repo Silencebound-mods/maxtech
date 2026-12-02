@@ -117,6 +117,7 @@ Api changes are marked **Api**.
 
 ### Changed
 - The Crafter is a Recipe Book worker: it crafts the book's crafting-table, stonecutter and smithing recipes, `crafting.crafterCraftsAtOnce` crafts at once (1 by default), so more Crafters craft more in parallel. Its label is its group. It needs the Interface research, its screen shows its status and label, and it drops with the results it still holds.
+- A Recipe Book batch lost with its machine (broken mid-batch, or nothing came back in time) is sent to the group again; the job takes its inputs from storage again and waits while they are short. A machine that loses three batches in a row is stuck with "machine lost" until another machine takes its place, and a step with no worker left waits instead of ending the job.
 - The crafting CPU view and the crafting CPUs display show how a Recipe Book step's workers are doing ("2 of 5 busy"); the view lists the stuck ones with their place and reason on hover, and the display turns the step amber with the reason while only stuck workers are left. Worker status is pushed when it changes, never polled.
 - Generator providers also run the Recipe Book's generator recipes (no inputs) for the block they face or their label.
 - **Api** (0.15.0): `WorkerType.Crafter` gains an optional group label; a recipe with one runs only on Crafters with that label. `WorkerType.crafter()` and `new WorkerType.Crafter()` stay any Crafter, and recipes saved without a label load as before.

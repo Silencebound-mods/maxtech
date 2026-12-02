@@ -86,7 +86,8 @@ public final class WorkerGameTests {
     private static final String[] NAMES = {"worker_furnace_end_to_end", "worker_block_sides", "worker_group_label",
             "worker_group_dispatch", "worker_until_empty", "worker_full_sets", "worker_until_result",
             "worker_status_pushed", "worker_leaves_with_interface", "worker_part_faces_one", "worker_research_gate",
-            "worker_stuck_delay", "worker_result_count", "worker_machine_breaks", "worker_counts_shown"};
+            "worker_stuck_delay", "worker_result_count", "worker_machine_breaks", "worker_counts_shown",
+            "worker_lost_three_stuck"};
     private static final StoredKey<ItemKey> RAW = item(Items.RAW_IRON);
     private static final StoredKey<ItemKey> INGOT = item(Items.IRON_INGOT);
     private static final StoredKey<ItemKey> COAL = item(Items.COAL);
@@ -115,6 +116,7 @@ public final class WorkerGameTests {
         register(NAMES[12], WorkerGameTests::resultCount);
         register(NAMES[13], WorkerGameTests::machineBreaks);
         register(NAMES[14], WorkerGameTests::countsShown);
+        register(NAMES[15], WorkerGameTests::lostThreeStuck);
     }
 
     private WorkerGameTests() {
@@ -671,17 +673,18 @@ public final class WorkerGameTests {
     }
 
     /**
-     * A furnace destroyed in the middle of a batch: its worker leaves the network, is idle, the job's step keeps
-     * waiting (the batch is not retried here) and nothing is credited.
+     * A furnace destroyed in the middle of a batch (lost-batch retry): its worker leaves the network's registry, the
+     * job takes the lost craft back, takes its inputs from storage again and hands it to the other furnace of the
+     * group; the job ends with both ingots and nothing more.
      */
     private static void machineBreaks(GameTestHelper helper) {
         BlockPos controller = NetworkGameTests.controller(helper, 1);
         NetworkGameTests.power(helper, controller, 1_000_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
-        helper.setBlock(CORE, LibraryContent.CORE.get());
-        helper.setBlock(CORE.south(), LibraryContent.SHELF.get());
+        BookCrafting.library(helper, CORE);
         helper.setBlock(IFACE, InterfaceContent.INTERFACE.get());
         helper.setBlock(FURNACE, Blocks.FURNACE);
+        helper.setBlock(IFACE.north(), Blocks.FURNACE);
         BlockPos cpu = NetworkGameTests.at(2).above();
         helper.setBlock(cpu, CpuContent.CORE_1.get());
         InterfaceBlockEntity iface = GameTestHelpers.getBlockEntity(helper, IFACE, InterfaceBlockEntity.class);
@@ -689,16 +692,9 @@ public final class WorkerGameTests {
         UUID[] id = new UUID[1];
         MachineWorker[] worker = new MachineWorker[1];
         helper.startSequence().thenWaitUntil(() -> {
-            LibraryCoreBlockEntity core = GameTestHelpers.getBlockEntity(helper, CORE, LibraryCoreBlockEntity.class);
-            helper.assertTrue(core.formed() && core.inCharge(), "the library serves the network");
-            if (core.capacity() == 0) {
-                GameTestHelpers.getBlockEntity(helper, CORE.south(), LibraryShelfBlockEntity.class)
-                        .insert(new ItemStack(LibraryContent.MEMORY_4.get()));
-            }
-            workers(helper, iface, 1);
+            workers(helper, iface, 2);
+            BookCrafting.book(helper, CORE, List.of(smelt));
         }).thenExecute(() -> {
-            LibraryCoreBlockEntity core = GameTestHelpers.getBlockEntity(helper, CORE, LibraryCoreBlockEntity.class);
-            helper.assertValueEqual(core.add(smelt), RecipeBook.AddResult.ADDED, "recipe added");
             NetworkState network = network(iface);
             NetworkGameTests.insert(network, RAW, 2);
             NetworkGameTests.insert(network, COAL, 2);
@@ -708,13 +704,55 @@ public final class WorkerGameTests {
                     JobQueue.Request.player(UUID.randomUUID()));
             id[0] = submission.job().orElseThrow(() -> new GameTestAssertException("refused")).id();
             worker[0] = side(iface, Direction.EAST);
-        }).thenWaitUntil(() -> helper.assertTrue(worker[0].inFlight() > 0, "a batch is in the furnace"))
-                .thenExecute(() -> helper.destroyBlock(FURNACE)).thenWaitUntil(() -> workers(helper, iface, 0))
-                .thenIdle(40).thenExecute(() -> {
-                    helper.assertValueEqual(worker[0].status(), Worker.Status.IDLE, "idle");
+            // The retry takes the lost craft's inputs from storage again.
+            NetworkGameTests.insert(network, RAW, 1);
+            NetworkGameTests.insert(network, COAL, 1);
+        }).thenWaitUntil(() -> helper.assertTrue(worker[0].inFlight() > 0, "a batch is in the east furnace"))
+                .thenExecute(() -> helper.destroyBlock(FURNACE)).thenWaitUntil(() -> {
+                    helper.assertFalse(network(iface).recipes().workers().contains(worker[0]),
+                            "the broken furnace's worker left the registry");
+                    workers(helper, iface, 1);
+                }).thenWaitUntil(() -> {
                     CraftingJob job = CraftingJobs.get(helper.getLevel()).get(id[0]);
-                    helper.assertTrue(job != null && job.state() != JobState.DONE, "the step still waits");
-                    helper.assertValueEqual(network(iface).contents().amount(INGOT), 0L, "nothing credited");
+                    helper.assertTrue(job == null || job.state() == JobState.DONE, "the job finished");
+                }).thenExecute(() -> {
+                    NetworkState network = network(iface);
+                    helper.assertValueEqual(network.contents().amount(INGOT), 2L, "both ingots, the lost one again");
+                    helper.assertValueEqual(network.contents().amount(RAW), 0L, "the retry took the spare ore");
+                    helper.assertValueEqual(worker[0].status(), Worker.Status.IDLE, "the broken side is idle");
+                }).thenSucceed();
+    }
+
+    /**
+     * A worker that loses {@link MachineWorker#MAX_LOST} batches in a row (here given up as lost) is stuck with
+     * "machine lost" and dispatch skips it; another machine in its place frees it again.
+     */
+    private static void lostThreeStuck(GameTestHelper helper) {
+        InterfaceBlockEntity iface = setUp(helper);
+        helper.setBlock(FURNACE, Blocks.FURNACE);
+        Recipe smelt = recipe(FURNACES, INGOT, List.of(in(RAW, 1)));
+        helper.startSequence().thenWaitUntil(() -> workers(helper, iface, 1)).thenExecute(() -> {
+            MachineWorker worker = side(iface, Direction.EAST);
+            NetworkState network = network(iface);
+            for (int i = 0; i < MachineWorker.MAX_LOST; i++) {
+                helper.assertTrue(worker.stuck() == null, "not stuck after " + i + " losses");
+                helper.assertValueEqual(WorkerDispatch.dispatch(network, smelt, RecipePatterns.of(smelt), 1,
+                        inputs(RAW, 1), UUID.randomUUID(), 0), 1, "a batch goes in");
+                worker.run().clearPending(true);
+                helper.assertValueEqual(worker.lostInRow(), i + 1, "the loss counted");
+                furnace(helper, FURNACE).setItem(0, ItemStack.EMPTY);
+            }
+            helper.assertTrue(worker.stuck() == StuckReason.MACHINE_LOST, "machine lost");
+            helper.assertValueEqual(worker.status(), Worker.Status.STUCK, "stuck");
+            helper.assertValueEqual(
+                    WorkerDispatch.dispatch(network, smelt, RecipePatterns.of(smelt), 1, inputs(RAW, 1)), 0,
+                    "dispatch skips it");
+            helper.setBlock(FURNACE, Blocks.AIR);
+        }).thenWaitUntil(() -> workers(helper, iface, 0)).thenExecute(() -> helper.setBlock(FURNACE, Blocks.FURNACE))
+                .thenWaitUntil(() -> workers(helper, iface, 1)).thenExecute(() -> {
+                    MachineWorker worker = side(iface, Direction.EAST);
+                    helper.assertTrue(worker.stuck() == null, "a new machine frees it");
+                    helper.assertValueEqual(worker.lostInRow(), 0, "and forgets the losses");
                 }).thenSucceed();
     }
 }

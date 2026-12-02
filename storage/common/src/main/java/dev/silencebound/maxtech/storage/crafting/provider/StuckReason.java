@@ -42,7 +42,12 @@ public enum StuckReason {
      * A machine without transactions (Mekanism's) took less of the last batch than it promised and kept it: the rest of
      * the batch's inputs went back into storage, and the job waits for outputs that will not all come.
      */
-    SHORT_BATCH("short_batch", "the machine took only part of a batch; the rest is back in storage");
+    SHORT_BATCH("short_batch", "the machine took only part of a batch; the rest is back in storage"),
+    /**
+     * A worker lost {@code MachineWorker.MAX_LOST} batches in a row (recipe book: lost-batch retry): its machine broke
+     * or gave nothing back. The batches went to other workers; this one takes none until its machine changes.
+     */
+    MACHINE_LOST("machine_lost", "machine lost");
 
     private static final IntFunction<StuckReason> BY_ID = ByIdMap.continuous(Enum::ordinal, values(),
             ByIdMap.OutOfBoundsStrategy.ZERO);
