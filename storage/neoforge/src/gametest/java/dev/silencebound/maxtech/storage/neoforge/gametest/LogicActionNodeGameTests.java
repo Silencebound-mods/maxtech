@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -43,8 +45,7 @@ import dev.silencebound.maxtech.storage.port.PortBlock;
 import dev.silencebound.maxtech.storage.port.PortBlockEntity;
 import dev.silencebound.maxtech.storage.port.PortContent;
 import dev.silencebound.maxtech.storage.port.PortMode;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -208,10 +209,10 @@ public final class LogicActionNodeGameTests {
     }
 
     /** Gives {@code owner}'s team the condition switch research, which its output needs. */
-    private static void research(GameTestHelper helper, ServerPlayer owner) {
-        ResearchTeam team = Research.team(owner, true);
-        Research.addPoints(helper.getLevel().getServer(), team, 1000);
-        Research.spendPoints(helper.getLevel().getServer(), team, MaxtechStorage.id("condition_switch"));
+    private static void research(ServerPlayer owner) {
+        ResearchState team = StorageResearch.team(owner);
+        Research.addPoints(team, 1000);
+        Research.spendPoints(team, MaxtechStorage.id("condition_switch"));
     }
 
     private static PortBlockEntity port(GameTestHelper helper, BlockPos pos, PortMode mode, String label) {
@@ -359,7 +360,7 @@ public final class LogicActionNodeGameTests {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "lan_pulse_owner");
         // Logic changes only devices its owner may configure: the switch's owner owns the controller too.
         entity.setOwner(OwnerRecord.of(owner));
-        research(helper, owner);
+        research(owner);
         ConditionSwitchBlockEntity lamp = lamp(helper, NetworkGameTests.at(2).north(), owner, "lamp");
         BlockPos logic = NetworkGameTests.at(3);
         long[] on = new long[2];
@@ -392,7 +393,7 @@ public final class LogicActionNodeGameTests {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "lan_again");
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "lan_again_owner");
         entity.setOwner(OwnerRecord.of(owner));
-        research(helper, owner);
+        research(owner);
         ConditionSwitchBlockEntity restart = lamp(helper, NetworkGameTests.at(2).north(), owner, "restart");
         ConditionSwitchBlockEntity ignore = lamp(helper, NetworkGameTests.at(2).south(), owner, "ignore");
         BlockPos logic = NetworkGameTests.at(3);
@@ -433,8 +434,8 @@ public final class LogicActionNodeGameTests {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "lan_pulse_lost_owner");
         ServerPlayer stranger = NetworkGameTests.player(helper.getLevel(), "lan_pulse_lost_stranger");
         entity.setOwner(OwnerRecord.of(owner));
-        research(helper, owner);
-        research(helper, stranger);
+        research(owner);
+        research(stranger);
         ConditionSwitchBlockEntity lamp = lamp(helper, NetworkGameTests.at(2).north(), owner, "lamp");
         BlockPos logic = NetworkGameTests.at(3);
         long[] due = new long[1];

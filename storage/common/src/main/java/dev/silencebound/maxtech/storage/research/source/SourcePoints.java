@@ -1,12 +1,13 @@
 package dev.silencebound.maxtech.storage.research.source;
 
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
-import dev.silencebound.maxtech.storage.research.Research;
 import dev.silencebound.maxtech.storage.research.ResearchPreset;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 
 /**
  * How many points a source gives at the current preset (owner decision 2026-10-03: relaxed twice, expert half the
@@ -29,7 +30,7 @@ public final class SourcePoints {
 
     /** The configured multiplier at the current preset. Server thread. */
     public static double scale() {
-        return scale(Research.preset(), StorageServerConfig.SOURCE_RELAXED_POINT_SCALE.getAsDouble(),
+        return scale(StorageResearch.preset(), StorageServerConfig.SOURCE_RELAXED_POINT_SCALE.getAsDouble(),
                 StorageServerConfig.SOURCE_EXPERT_POINT_SCALE.getAsDouble());
     }
 
@@ -56,13 +57,23 @@ public final class SourcePoints {
     }
 
     /** Adds {@code base} points, scaled, to {@code team}; returns the points added (0 while research is off). */
-    static long award(MinecraftServer server, ResearchTeam team, long base) {
-        if (!Research.active()) {
+    static long award(ResearchState team, long base) {
+        if (!StorageResearch.active()) {
             return 0;
         }
         long points = points(base, scale());
-        Research.addPoints(server, team, points);
+        Research.addPoints(team, points);
         return points;
+    }
+
+    /**
+     * The points one research note gives: uniform between {@code research.sources.notes.minPoints} and
+     * {@code maxPoints}, both included, scaled by the preset. Server thread.
+     */
+    public static long notes(RandomSource random) {
+        int min = StorageServerConfig.NOTES_MIN_POINTS.getAsInt();
+        int max = Math.max(min, StorageServerConfig.NOTES_MAX_POINTS.getAsInt());
+        return points(random.nextIntBetweenInclusive(min, max), scale());
     }
 
     /** Shows {@code message} above the hotbar; a player a GameTest built has no connection to send it to. */

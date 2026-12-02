@@ -1,18 +1,20 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchAction;
+import dev.silencebound.maxtech.lib.api.research.ResearchMenuSync;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
+import dev.silencebound.maxtech.lib.api.research.ResearchTree;
+import dev.silencebound.maxtech.lib.api.research.ResearchView;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchAction;
 import dev.silencebound.maxtech.storage.research.ResearchContent;
 import dev.silencebound.maxtech.storage.research.ResearchMenu;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
 import dev.silencebound.maxtech.storage.research.ResearchTerminalBlockEntity;
-import dev.silencebound.maxtech.storage.research.ResearchTree;
-import dev.silencebound.maxtech.storage.research.ResearchView;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,9 +35,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 /**
  * The research terminal and the server side of the research screen: the terminal works only on an online, powered
  * network and only for players the owner lets in; the menu sends nothing until the screen asks, then a view of the
- * player's team and a new one only when the team changed (at most every {@link ResearchMenu#CHECK_TICKS} ticks); its
- * buttons spend points and use tokens for the clicking player's team and refuse what does not apply; the view survives
- * its codec.
+ * player's team and a new one only when the team changed (at most every {@link ResearchMenuSync#CHECK_TICKS} ticks);
+ * its buttons spend points and use tokens for the clicking player's team and refuse what does not apply; the view
+ * survives its codec.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class ResearchScreenGameTests {
@@ -86,8 +88,8 @@ public final class ResearchScreenGameTests {
         NetworkGameTests.power(helper, controller, 10_000);
         List<ResearchView> sent = new ArrayList<>();
         ResearchMenu menu = ResearchMenu.server(7, owner, terminal, sent::add);
-        ResearchTree tree = Research.tree(server);
-        ResearchTeam team = Research.team(owner, true);
+        ResearchTree tree = StorageResearch.tree(server);
+        ResearchState team = StorageResearch.team(owner);
         int familyMasks = index(tree, "family_masks");
         helper.startSequence().thenExecute(() -> {
             menu.broadcastChanges();
@@ -97,11 +99,11 @@ public final class ResearchScreenGameTests {
             helper.assertValueEqual(sent.size(), 1, "views after asking");
             ResearchView view = sent.getLast();
             helper.assertValueEqual(view.containerId(), 7, "container id");
-            helper.assertValueEqual(view.nodes().size(), tree.entries().size(), "one entry per node");
+            helper.assertValueEqual(view.entries().size(), tree.entries().size(), "one entry per node");
             helper.assertValueEqual(state(view, tree, "logic_mask"), ResearchView.State.COMPLETE, "start node");
             helper.assertValueEqual(state(view, tree, "family_masks"), ResearchView.State.AVAILABLE, "available");
             helper.assertValueEqual(state(view, tree, "memory_3"), ResearchView.State.LOCKED, "locked");
-            ResearchView.Option points = view.nodes().get(familyMasks).options().get(2);
+            ResearchView.Option points = view.entries().get(familyMasks).options().get(2);
             helper.assertValueEqual(points.target(), 100L, "points option cost");
             helper.assertValueEqual(roundTrip(helper, view), view, "view codec");
             helper.assertFalse(menu.clickMenuButton(owner, action(ResearchAction.Kind.SPEND_POINTS, familyMasks)),
@@ -110,10 +112,10 @@ public final class ResearchScreenGameTests {
                     "no tokens yet");
             helper.assertFalse(menu.clickMenuButton(owner, action(ResearchAction.Kind.SPEND_POINTS, 100_000)),
                     "an unknown node");
-            Research.addPoints(server, team, 100);
+            Research.addPoints(team, 100);
             menu.broadcastChanges();
             helper.assertValueEqual(sent.size(), 1, "no view inside the check interval");
-        }).thenIdle(ResearchMenu.CHECK_TICKS).thenExecute(() -> {
+        }).thenIdle(ResearchMenuSync.CHECK_TICKS).thenExecute(() -> {
             menu.broadcastChanges();
             helper.assertValueEqual(sent.size(), 2, "a view after the team changed");
             helper.assertValueEqual(sent.getLast().points(), 100L, "points in the view");
@@ -155,7 +157,7 @@ public final class ResearchScreenGameTests {
         List<ResearchTree.Entry> entries = tree.entries();
         for (int i = 0; i < entries.size(); i++) {
             if (entries.get(i).id().equals(MaxtechStorage.id(path))) {
-                return view.nodes().get(i).state();
+                return view.entries().get(i).state();
             }
         }
         return ResearchView.State.LOCKED;

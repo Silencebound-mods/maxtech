@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -14,8 +16,7 @@ import dev.silencebound.maxtech.storage.network.NetworkService;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import dev.silencebound.maxtech.storage.tool.wand.WandActions;
 import dev.silencebound.maxtech.storage.tool.wand.WandContent;
 import dev.silencebound.maxtech.storage.tool.wand.WandMode;
@@ -402,12 +403,10 @@ public final class BuildersWandGameTests {
 
     /** Gives {@code player}'s team the Wireless research, makes it a survival builder and puts it at the core. */
     private static ServerPlayer researched(GameTestHelper helper, ServerPlayer player) {
-        ServerLevel level = helper.getLevel();
-        ResearchTeam team = Research.team(player, true);
-        Research.addPoints(level.getServer(), team, 2000);
+        ResearchState team = StorageResearch.team(player);
+        Research.addPoints(team, 2000);
         for (String node : List.of("port_tier_2", "antennas", "wireless")) {
-            helper.assertValueEqual(Research.spendPoints(level.getServer(), team, MaxtechStorage.id(node)),
-                    Research.Result.DONE, node);
+            helper.assertValueEqual(Research.spendPoints(team, MaxtechStorage.id(node)), Research.Result.DONE, node);
         }
         player.getAbilities().instabuild = false;
         player.setPos(Vec3.atCenterOf(helper.absolutePos(CORE)));

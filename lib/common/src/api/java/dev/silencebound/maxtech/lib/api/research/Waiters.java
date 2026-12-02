@@ -11,9 +11,10 @@ import org.jetbrains.annotations.ApiStatus;
 /**
  * Machines sleeping until a {@link Gate} may open for their owner, so research wakes exactly those instead of machines
  * polling. A machine whose gate is closed adds itself; when its owner's team completes an entry granting that gate, or
- * its owner changes team, or its tree's mode turns {@link ResearchMode#OFF} ({@link ResearchTrees#modeChanged}), it is
- * removed and its wake action runs once, and it checks its gate again (and adds itself again if still closed). A
- * machine that is broken or unloaded removes itself. Everything is forgotten when the server stops.
+ * its owner changes team, its owner's team takes a legacy team's progress ({@link LegacyImport}), or its tree's mode
+ * turns {@link ResearchMode#OFF} ({@link ResearchTrees#modeChanged}), it is removed and its wake action runs once, and
+ * it checks its gate again (and adds itself again if still closed). A machine that is broken or unloaded removes
+ * itself. Everything is forgotten when the server stops.
  * <p>
  * Threading: server thread only. A wake action runs inside the completing call and must not block.
  */
@@ -111,6 +112,28 @@ public final class Waiters {
             }
             for (Owned device : devices.keySet().toArray(new Owned[0])) {
                 if (device.ownerRecord().isOwner(player)) {
+                    take(gate, devices, device, wake);
+                }
+            }
+        }
+        run(wake);
+    }
+
+    /** {@code team} took a legacy team's progress: wakes the devices its owners have waiting in its tree. */
+    static void wakeTeam(ResearchState team) {
+        if (WAITING.isEmpty()) {
+            return;
+        }
+        ResearchData data = team.data();
+        List<Runnable> wake = new ArrayList<>();
+        for (Gate gate : WAITING.keySet().toArray(new Gate[0])) {
+            Reference2ObjectLinkedOpenHashMap<Owned, Runnable> devices = WAITING.get(gate);
+            if (devices == null || gate.tree() != team.tree()) {
+                continue;
+            }
+            for (Owned device : devices.keySet().toArray(new Owned[0])) {
+                OwnerRecord owner = device.ownerRecord();
+                if (owner.isOwned() && data.stateOf(owner.owner()) == team) {
                     take(gate, devices, device, wake);
                 }
             }

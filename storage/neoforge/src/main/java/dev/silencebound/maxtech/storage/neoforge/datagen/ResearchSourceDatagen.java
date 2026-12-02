@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.datagen;
 
 import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.neoforge.ResearchNotesLootModifier;
+import dev.silencebound.maxtech.storage.neoforge.ResearchSetup;
 import dev.silencebound.maxtech.storage.research.source.SourceContent;
 import java.util.List;
 import java.util.Optional;
@@ -35,7 +35,7 @@ public final class ResearchSourceDatagen {
 
         @Override
         protected void start() {
-            add("research_notes", ResearchNotesLootModifier.create());
+            add("research_notes", ResearchSetup.NOTES.create());
         }
 
         /** The research data's loot modifier provider has the default name for this mod. */

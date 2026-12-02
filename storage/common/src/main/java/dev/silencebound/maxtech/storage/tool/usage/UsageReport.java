@@ -68,7 +68,7 @@ public record UsageReport(String subject, int devices, int zones, long bytes, Li
 
     /**
      * The report for {@code viewer}'s team in {@code level}: every network whose team (as the server caps count it) is
-     * the viewer's research team, else the viewer alone.
+     * the viewer's Lib team (a team mod's, else the viewer alone).
      */
     public static UsageReport forTeam(ServerLevel level, String viewer, OwnerRecord asOwner) {
         UUID team = TeamCaps.team(level, asOwner);

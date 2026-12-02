@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import com.mojang.authlib.GameProfile;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
@@ -14,8 +15,7 @@ import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.controller.module.SecuritySettings;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import dev.silencebound.maxtech.storage.research.puzzle.PuzzlePayloads;
 import dev.silencebound.maxtech.storage.research.puzzle.PuzzleSessions;
 import dev.silencebound.maxtech.storage.research.puzzle.PuzzleType;
@@ -249,10 +249,10 @@ public final class LogicToolGameTests {
     private static void cartridgeCredit(GameTestHelper helper) {
         List<Component> chat = new ArrayList<>();
         ServerPlayer player = listening(helper.getLevel(), "cartridge_solver", chat);
-        ResearchTeam team = Research.team(player, true);
+        ResearchState team = StorageResearch.team(player);
         ItemStack blanks = new ItemStack(CartridgeContent.PUZZLE_CARTRIDGE.get(), 3);
         player.setItemInHand(InteractionHand.MAIN_HAND, blanks);
-        long expected = CartridgeCredit.points(Research.pointsPerToken(), 50);
+        long expected = CartridgeCredit.points(StorageResearch.TREE.pointsPerToken(), 50);
         helper.assertTrue(expected > 0, "a share of a token is more than nothing");
         helper.assertValueEqual(team.points(), 0L, "a fresh team");
 

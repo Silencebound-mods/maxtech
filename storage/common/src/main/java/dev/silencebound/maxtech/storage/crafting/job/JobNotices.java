@@ -34,7 +34,7 @@ import org.jspecify.annotations.Nullable;
  * for online requesters: an ended job's entry goes at once, a player's on logout ({@link #loggedOut}), and a login
  * sends the player the current notice of each of their jobs ({@link #loggedIn}). Only the requester hears live notices;
  * how a job ended also goes, with {@code crafting.teamToasts} on, to the requester's online team members (the team that
- * also shares network caps: the team mod's, else the research team). A requester who cancelled their own job gets the
+ * also shares network caps: the team mod's, else the requester alone). A requester who cancelled their own job gets the
  * notice without a toast, so their badge clears; the player who cancelled hears nothing from the team copy. Background
  * jobs (no requester) send nothing. Server thread only.
  */

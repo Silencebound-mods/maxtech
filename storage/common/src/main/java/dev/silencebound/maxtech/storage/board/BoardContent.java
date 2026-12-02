@@ -77,5 +77,6 @@ public final class BoardContent {
 
     /** Loads the class during mod construction so the entries above are queued before registration runs. */
     public static void init() {
+        BoardTeams.init();
     }
 }

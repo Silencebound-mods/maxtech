@@ -14,7 +14,7 @@ import dev.silencebound.maxtech.storage.energy.ItemEnergy;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
-import dev.silencebound.maxtech.storage.research.ResearchNode;
+import dev.silencebound.maxtech.storage.research.ResearchTexts;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
 import dev.silencebound.maxtech.storage.terminal.NetworkTerminal;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
@@ -203,7 +203,7 @@ public final class WirelessTerminalItem extends Item implements PocketTerminal {
             tell(player,
                     reach == Reach.LOCKED
                             ? Component.translatable(reach.key(),
-                                    Component.translatable(ResearchNode.unlockKey(ResearchGates.WIRELESS_TERMINAL)))
+                                    Component.translatable(ResearchTexts.unlockKey(ResearchGates.WIRELESS_TERMINAL)))
                             : Component.translatable(reach.key()));
         } else {
             TerminalMenu.open(player, source, link.pos(), stack.getHoverName());

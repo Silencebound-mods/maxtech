@@ -5,7 +5,7 @@ import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.priority.StoragePriority;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
-import dev.silencebound.maxtech.storage.research.ResearchNode;
+import dev.silencebound.maxtech.storage.research.ResearchTexts;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import java.util.List;
@@ -40,12 +40,10 @@ public final class SubnetItem extends BlockItem {
         if (player != null && !ResearchUnlocks.isUnlocked(player, ResearchGates.SUBNET_CONTROLLER)) {
             // A GameTest player has no connection to send the message to.
             if (player instanceof ServerPlayer serverPlayer && serverPlayer.connection != null) {
-                serverPlayer
-                        .displayClientMessage(
-                                Component.translatable(ExpansionContent.NEEDS_RESEARCH_KEY,
-                                        Component
-                                                .translatable(ResearchNode.unlockKey(ResearchGates.SUBNET_CONTROLLER))),
-                                true);
+                serverPlayer.displayClientMessage(
+                        Component.translatable(ExpansionContent.NEEDS_RESEARCH_KEY,
+                                Component.translatable(ResearchTexts.unlockKey(ResearchGates.SUBNET_CONTROLLER))),
+                        true);
             }
             return InteractionResult.FAIL;
         }

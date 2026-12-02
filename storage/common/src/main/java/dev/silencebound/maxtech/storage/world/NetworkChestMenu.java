@@ -1,11 +1,12 @@
 package dev.silencebound.maxtech.storage.world;
 
+// PLATFORM-LEAK: player clicks are network operations in NeoForge transactions, as in the terminal (PRD 7.2).
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.NetworkState;
-import dev.silencebound.maxtech.storage.research.ResearchNode;
+import dev.silencebound.maxtech.storage.research.ResearchTexts;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
@@ -17,7 +18,6 @@ import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-// PLATFORM-LEAK: player clicks are network operations in NeoForge transactions, as in the terminal (PRD 7.2).
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
@@ -49,7 +49,7 @@ public final class NetworkChestMenu extends ChestMenu {
     public static void open(ServerPlayer player, NetworkChestView view) {
         if (!view.researched()) {
             message(player, Component.translatable(NEEDS_RESEARCH_KEY,
-                    Component.translatable(ResearchNode.unlockKey(view.gate().unlock()))));
+                    Component.translatable(ResearchTexts.unlockKey(view.gate().unlock()))));
             return;
         }
         if (usable(view, player) == null) {

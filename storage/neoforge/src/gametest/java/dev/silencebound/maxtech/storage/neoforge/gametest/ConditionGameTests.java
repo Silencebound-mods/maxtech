@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -22,8 +24,7 @@ import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -205,30 +206,30 @@ public final class ConditionGameTests {
     /** Research done: lit once the owner's team completes Family Masks. */
     private static void research(GameTestHelper helper) {
         ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "condition_research");
-        ResearchTeam team = Research.team(player, true);
-        Research.addPoints(helper.getLevel().getServer(), team, 1000);
-        Research.spendPoints(helper.getLevel().getServer(), team, MaxtechStorage.id("condition_switch"));
+        ResearchState team = StorageResearch.team(player);
+        Research.addPoints(team, 1000);
+        Research.spendPoints(team, MaxtechStorage.id("condition_switch"));
         ConditionSwitchBlockEntity entity = setUp(helper, ConditionSettings.DEFAULT.withType(ConditionType.RESEARCH)
                 .withNode(Optional.of(MaxtechStorage.id("family_masks"))));
         entity.setOwner(OwnerRecord.of(player));
         BlockPos lamp = NetworkGameTests.at(3).above();
         helper.startSequence().thenIdle(20).thenExecute(() -> {
             helper.assertFalse(entity.worker().output(), "on before the node is done");
-            Research.spendPoints(helper.getLevel().getServer(), team, MaxtechStorage.id("family_masks"));
+            Research.spendPoints(team, MaxtechStorage.id("family_masks"));
         }).thenWaitUntil(() -> assertLamp(helper, lamp, true, "lamp after the node")).thenSucceed();
     }
 
     /** A switch whose owner's team lacks the Condition Switch node gives no signal until the node is done. */
     private static void needsResearch(GameTestHelper helper) {
         ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "condition_locked");
-        ResearchTeam team = Research.team(player, true);
+        ResearchState team = StorageResearch.team(player);
         ConditionSwitchBlockEntity entity = setUp(helper, count(COBBLE, false, 10));
         entity.setOwner(OwnerRecord.of(player));
         BlockPos lamp = NetworkGameTests.at(3).above();
         helper.startSequence().thenIdle(20).thenExecute(() -> {
             assertLamp(helper, lamp, false, "lamp without research");
-            Research.addPoints(helper.getLevel().getServer(), team, 100);
-            Research.spendPoints(helper.getLevel().getServer(), team, MaxtechStorage.id("condition_switch"));
+            Research.addPoints(team, 100);
+            Research.spendPoints(team, MaxtechStorage.id("condition_switch"));
         }).thenWaitUntil(() -> assertLamp(helper, lamp, true, "lamp after research")).thenSucceed();
     }
 

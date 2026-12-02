@@ -46,5 +46,5 @@ A skip token completes any node whose requirements are done. The team earns one 
 
 ## Teams
 
-Progress is shared by a team: players sharing a vanilla scoreboard team (or FTB Teams team), otherwise just you. A
+Progress is shared by a team: players in one FTB Teams party, otherwise just you. A
 network's or machine's [owner](security.md) decides which team it counts for.

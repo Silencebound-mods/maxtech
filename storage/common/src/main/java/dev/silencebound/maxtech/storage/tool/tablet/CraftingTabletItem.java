@@ -7,7 +7,7 @@ import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.energy.ItemEnergy;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
-import dev.silencebound.maxtech.storage.research.ResearchNode;
+import dev.silencebound.maxtech.storage.research.ResearchTexts;
 import dev.silencebound.maxtech.storage.signal.SignalContent;
 import dev.silencebound.maxtech.storage.signal.WirelessTerminalItem;
 import dev.silencebound.maxtech.storage.signal.WirelessTerminalItem.Reach;
@@ -138,7 +138,7 @@ public final class CraftingTabletItem extends Item implements PocketCraftingGrid
             tell(player,
                     reach == Reach.LOCKED
                             ? Component.translatable(reach.key(),
-                                    Component.translatable(ResearchNode.unlockKey(ResearchGates.WIRELESS_TERMINAL)))
+                                    Component.translatable(ResearchTexts.unlockKey(ResearchGates.WIRELESS_TERMINAL)))
                             : Component.translatable(reach.key()));
         } else if (!access.canView()) {
             tell(player, Component.translatable(CraftingTabletContent.DENIED_KEY));

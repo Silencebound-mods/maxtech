@@ -1,5 +1,9 @@
 package dev.silencebound.maxtech.storage.machine;
 
+// PLATFORM-LEAK: Storage machines run on FE and expose NeoForge transfer handlers (PRD 7.2).
+// PLATFORM-LEAK: see above.
+// PLATFORM-LEAK: see above.
+// PLATFORM-LEAK: see above.
 import dev.silencebound.maxtech.lib.api.recipe.ItemOutput;
 import dev.silencebound.maxtech.lib.api.schedule.ScheduledTask;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
@@ -22,13 +26,9 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
-// PLATFORM-LEAK: Storage machines run on FE and expose NeoForge transfer handlers (PRD 7.2).
 import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
-// PLATFORM-LEAK: see above.
 import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
-// PLATFORM-LEAK: see above.
 import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
-// PLATFORM-LEAK: see above.
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
@@ -145,7 +145,7 @@ public final class ProcessingMachineBlockEntity extends StorageMachineBlockEntit
         }
         StorageMachineRecipe recipe = holder.value();
         if (progress == 0 && !researched(level, recipe)) {
-            // Re-checked on the next slot, mode or module change; research progress does not wake machines yet.
+            // Re-checked on the next slot, mode or module change, or when research may have opened (Waiters).
             setState(MachineState.RESEARCH_NEEDED);
             return ScheduledTask.WAIT;
         }
@@ -186,10 +186,17 @@ public final class ProcessingMachineBlockEntity extends StorageMachineBlockEntit
         return found.orElse(null);
     }
 
-    /** Whether the owner's team has the research the recipe names, if any. */
+    /**
+     * Whether the owner's team has the research the recipe names, if any; without it the machine waits on the unlock's
+     * gate until research may have opened it.
+     */
     private boolean researched(ServerLevel level, StorageMachineRecipe recipe) {
         Optional<ResourceLocation> unlock = recipe.research();
-        return unlock.isEmpty() || ResearchUnlocks.isUnlocked(level, ownerRecord(), unlock.get());
+        if (unlock.isEmpty() || ResearchUnlocks.isUnlocked(level, ownerRecord(), unlock.get())) {
+            return true;
+        }
+        waitForResearch(unlock.get());
+        return false;
     }
 
     /**

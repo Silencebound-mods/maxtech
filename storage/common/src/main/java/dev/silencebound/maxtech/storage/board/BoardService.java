@@ -1,7 +1,6 @@
 package dev.silencebound.maxtech.storage.board;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
@@ -13,21 +12,18 @@ import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
 import java.util.UUID;
-import net.minecraft.Util;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * What a request board does (M6e area G). A board shows the requests of its owner's team (the owner's research team,
- * else the owner alone): players with view access post requests for the item in their hand or one picked on the board's
- * grid, and players with full access fulfil them from the board's network into the poster's mail inbox, as far as the
- * inbox has room. The poster and players with full access can take a request down. A delivery to a poster in another
- * dimension (as mail sees it, {@link MailService#crosses}) needs a dimension bridge on the board's network and pays its
- * surcharge. Server thread.
+ * What a request board does (M6e area G). A board shows the requests of its owner's team (the owner's Lib team: a team
+ * mod's team, else the owner alone): players with view access post requests for the item in their hand or one picked on
+ * the board's grid, and players with full access fulfil them from the board's network into the poster's mail inbox, as
+ * far as the inbox has room. The poster and players with full access can take a request down. A delivery to a poster in
+ * another dimension (as mail sees it, {@link MailService#crosses}) needs a dimension bridge on the board's network and
+ * pays its surcharge. Server thread.
  */
 public final class BoardService {
     public static final String POSTED_KEY = "message." + MaxtechStorage.MOD_ID + ".board.posted";
@@ -43,14 +39,9 @@ public final class BoardService {
     private BoardService() {
     }
 
-    /** The team whose requests {@code board} shows: its owner's research team, else the owner alone. */
+    /** The team whose requests {@code board} shows: its owner's Lib team ({@link BoardTeams}). */
     public static UUID team(MinecraftServer server, StorageDeviceBlockEntity board) {
-        OwnerRecord owner = board.ownerRecord();
-        if (!owner.isOwned()) {
-            return Util.NIL_UUID;
-        }
-        ResearchTeam team = Research.data(server).team(server, owner);
-        return team != null ? team.anchor() : owner.owner();
+        return BoardTeams.team(server, board.ownerRecord());
     }
 
     /** Posts a request for {@code wanted} of the item in {@code player}'s main hand; returns the message key. */

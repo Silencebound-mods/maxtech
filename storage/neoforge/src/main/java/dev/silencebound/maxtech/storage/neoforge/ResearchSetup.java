@@ -1,54 +1,42 @@
 package dev.silencebound.maxtech.storage.neoforge;
 
 import com.mojang.serialization.MapCodec;
+import dev.silencebound.maxtech.lib.neoforge.api.research.ResearchLootModifier;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchNode;
-import net.minecraft.advancements.AdvancementHolder;
-import net.minecraft.server.level.ServerPlayer;
+import dev.silencebound.maxtech.storage.config.StorageServerConfig;
+import dev.silencebound.maxtech.storage.research.ResearchContent;
+import dev.silencebound.maxtech.storage.research.source.SourceContent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.loot.IGlobalLootModifier;
-import net.neoforged.neoforge.event.entity.player.AdvancementEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.registries.DataPackRegistryEvent;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
- * Loader glue for research: the tree's datapack registry (synced, so the research screen can draw it), the skip token
- * loot modifier's codec, advancement points, and a team check when a player logs in.
+ * Loader glue for research: Lib's research loot modifier registered under Storage's ids for the skip token
+ * ({@code research.skipTokens.lootChance}) and the research notes ({@code research.sources.notes.lootChance}), in every
+ * vanilla chest loot table. The tree's registry, advancement points and the login check are Lib's; the librarian trade
+ * is added by {@code shim.ResearchTrades}.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
-final class ResearchSetup {
-    private ResearchSetup() {
-    }
+public final class ResearchSetup {
+    /** A skip token in structure chests. */
+    public static final ResearchLootModifier.Kind SKIP_TOKEN = ResearchLootModifier.kind(ResearchContent.SKIP_TOKEN,
+            StorageServerConfig.RESEARCH_TOKEN_LOOT_CHANCE);
+    /** Research notes in structure chests. */
+    public static final ResearchLootModifier.Kind NOTES = ResearchLootModifier.kind(SourceContent.RESEARCH_NOTES,
+            StorageServerConfig.NOTES_LOOT_CHANCE);
 
-    @SubscribeEvent
-    static void registries(DataPackRegistryEvent.NewRegistry event) {
-        event.dataPackRegistry(ResearchNode.REGISTRY, ResearchNode.CODEC, ResearchNode.CODEC);
+    private ResearchSetup() {
     }
 
     @SubscribeEvent
     static void register(RegisterEvent event) {
         event.<MapCodec<? extends IGlobalLootModifier>>register(
                 NeoForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS, MaxtechStorage.id("skip_token"),
-                () -> SkipTokenLootModifier.CODEC);
-    }
-
-    @SubscribeEvent
-    static void advancementEarned(AdvancementEvent.AdvancementEarnEvent event) {
-        AdvancementHolder advancement = event.getAdvancement();
-        // Recipe unlocks and other hidden bookkeeping advancements have no display and give no points.
-        if (event.getEntity() instanceof ServerPlayer player && advancement.value().display().isPresent()) {
-            Research.advancementEarned(player, advancement.id());
-        }
-    }
-
-    @SubscribeEvent
-    static void loggedIn(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) {
-            Research.team(player, true);
-        }
+                SKIP_TOKEN::codec);
+        event.<MapCodec<? extends IGlobalLootModifier>>register(
+                NeoForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS, MaxtechStorage.id("research_notes"),
+                NOTES::codec);
     }
 }

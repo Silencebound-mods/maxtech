@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.crafting.stock;
 
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
+import dev.silencebound.maxtech.lib.api.research.ResearchTree;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
@@ -15,17 +17,14 @@ import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
-import dev.silencebound.maxtech.storage.research.Research;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
-import dev.silencebound.maxtech.storage.research.ResearchTree;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import org.jspecify.annotations.Nullable;
 
@@ -421,8 +420,8 @@ public final class StockKeeperWorker implements StorageTask, KeyListener {
      * keeper unlock gates a keeper (a refused request retries on its own timer), so only keepers owned by a member of
      * {@code team} wake, and only when the node grants that unlock; other keepers stay asleep.
      */
-    static void researchCompleted(MinecraftServer server, ResearchTeam team, ResearchTree.Entry node) {
-        if (!node.grants(ResearchGates.STOCK_KEEPER)) {
+    static void researchCompleted(ResearchState team, ResearchTree.Entry node) {
+        if (!StorageResearch.grants(node, ResearchGates.STOCK_KEEPER)) {
             return;
         }
         sweep();
@@ -430,7 +429,7 @@ public final class StockKeeperWorker implements StorageTask, KeyListener {
             StockKeeperWorker worker = STARTED.get(i);
             // Unowned keepers read every unlock as granted (ResearchUnlocks), so no completion changes them.
             OwnerRecord owner = worker.device.ownerRecord();
-            if (owner.isOwned() && Research.inTeam(server, owner, team)) {
+            if (owner.isOwned() && StorageResearch.inTeam(team, owner)) {
                 worker.request();
             }
         }

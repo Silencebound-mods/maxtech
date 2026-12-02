@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -51,8 +53,7 @@ import dev.silencebound.maxtech.storage.port.PortBlock;
 import dev.silencebound.maxtech.storage.port.PortBlockEntity;
 import dev.silencebound.maxtech.storage.port.PortContent;
 import dev.silencebound.maxtech.storage.port.PortMode;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -239,9 +240,9 @@ public final class LogicDebugGameTests {
     /** A condition switch in logic mode labelled {@code label}, owned by {@code owner}, whose team has the research. */
     private static ConditionSwitchBlockEntity lamp(GameTestHelper helper, BlockPos pos, ServerPlayer owner,
             String label) {
-        ResearchTeam team = Research.team(owner, true);
-        Research.addPoints(helper.getLevel().getServer(), team, 1000);
-        Research.spendPoints(helper.getLevel().getServer(), team, MaxtechStorage.id("condition_switch"));
+        ResearchState team = StorageResearch.team(owner);
+        Research.addPoints(team, 1000);
+        Research.spendPoints(team, MaxtechStorage.id("condition_switch"));
         helper.setBlock(pos, ConditionContent.SWITCH.get());
         ConditionSwitchBlockEntity entity = GameTestHelpers.getBlockEntity(helper, pos,
                 ConditionSwitchBlockEntity.class);

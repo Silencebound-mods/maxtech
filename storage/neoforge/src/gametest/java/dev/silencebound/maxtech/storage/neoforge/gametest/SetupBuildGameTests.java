@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
@@ -26,8 +28,7 @@ import dev.silencebound.maxtech.storage.port.PortContent;
 import dev.silencebound.maxtech.storage.port.PortMode;
 import dev.silencebound.maxtech.storage.port.PortPart;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import dev.silencebound.maxtech.storage.signal.SignalContent;
 import dev.silencebound.maxtech.storage.tool.blueprint.Blueprints;
 import dev.silencebound.maxtech.storage.tool.setup.SetupBlueprint;
@@ -188,12 +189,10 @@ public final class SetupBuildGameTests {
     }
 
     private static ServerPlayer builder(GameTestHelper helper, ServerPlayer player, boolean terminal) {
-        ServerLevel level = helper.getLevel();
-        ResearchTeam team = Research.team(player, true);
-        Research.addPoints(level.getServer(), team, 2000);
+        ResearchState team = StorageResearch.team(player);
+        Research.addPoints(team, 2000);
         for (String node : List.of("port_tier_2", "antennas", "wireless")) {
-            helper.assertValueEqual(Research.spendPoints(level.getServer(), team, MaxtechStorage.id(node)),
-                    Research.Result.DONE, node);
+            helper.assertValueEqual(Research.spendPoints(team, MaxtechStorage.id(node)), Research.Result.DONE, node);
         }
         player.getAbilities().instabuild = false;
         player.setPos(Vec3.atCenterOf(helper.absolutePos(CORE)));

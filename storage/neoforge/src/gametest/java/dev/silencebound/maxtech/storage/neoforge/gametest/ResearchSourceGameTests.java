@@ -1,6 +1,9 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.authlib.GameProfile;
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchData;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -14,15 +17,13 @@ import dev.silencebound.maxtech.storage.material.MaterialContent;
 import dev.silencebound.maxtech.storage.neoforge.datagen.ResearchSourceDatagen;
 import dev.silencebound.maxtech.storage.neoforge.shim.ResearchTrades;
 import dev.silencebound.maxtech.storage.network.NetworkContent;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import dev.silencebound.maxtech.storage.research.source.ItemAnalysis;
 import dev.silencebound.maxtech.storage.research.source.MachineObserverBlock;
 import dev.silencebound.maxtech.storage.research.source.MachineObserverBlockEntity;
 import dev.silencebound.maxtech.storage.research.source.MachineObserverItem;
 import dev.silencebound.maxtech.storage.research.source.ResearchScannerItem;
 import dev.silencebound.maxtech.storage.research.source.SourceContent;
-import dev.silencebound.maxtech.storage.research.source.SourceData;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -141,7 +142,7 @@ public final class ResearchSourceGameTests {
     private static void observerRuns(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer owner = NetworkGameTests.player(level, "source_observer");
-        ResearchTeam team = Research.team(owner, true);
+        ResearchState team = StorageResearch.team(owner);
         helper.setBlock(MACHINE, MachineContent.block(MachineKind.LITHOGRAPH));
         MachineObserverBlockEntity watching = observer(helper, MACHINE.east(), Direction.WEST, owner);
         MachineObserverBlockEntity away = observer(helper, MACHINE.above(), Direction.UP, owner);
@@ -170,7 +171,7 @@ public final class ResearchSourceGameTests {
     private static void observerCap(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer owner = NetworkGameTests.player(level, "source_capped");
-        ResearchTeam team = Research.team(owner, true);
+        ResearchState team = StorageResearch.team(owner);
         MachineObserverBlockEntity observer = observer(helper, MACHINE.east(), Direction.WEST, owner);
         long given = 0;
         for (int i = 0; i < 20 * 210; i++) {
@@ -227,7 +228,7 @@ public final class ResearchSourceGameTests {
     private static void scanner(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer player = connected(level, "source_scanner");
-        ResearchTeam team = Research.team(player, true);
+        ResearchState team = StorageResearch.team(player);
         helper.setBlock(MACHINE, Blocks.STONE);
         helper.setBlock(MACHINE.east(), Blocks.STONE);
         helper.setBlock(MACHINE.west(), Blocks.DIRT);
@@ -244,7 +245,7 @@ public final class ResearchSourceGameTests {
         scan(helper, player, MACHINE.west());
         helper.assertValueEqual(team.points(), 10L, "dirt is a new type");
         ServerPlayer other = NetworkGameTests.player(level, "source_scanner_other");
-        ResearchTeam otherTeam = Research.team(other, true);
+        ResearchState otherTeam = StorageResearch.team(other);
         helper.assertValueEqual(ResearchScannerItem.scan(other, Blocks.STONE), ResearchScannerItem.Result.NEW,
                 "another team's first stone");
         helper.assertValueEqual(otherTeam.points(), 5L, "another team's points");
@@ -259,7 +260,7 @@ public final class ResearchSourceGameTests {
         ServerPlayer player = NetworkGameTests.player(level, "source_notes");
         // GameTest players start with creative abilities, which keep used items (ItemStack.consume).
         player.getAbilities().instabuild = false;
-        ResearchTeam team = Research.team(player, true);
+        ResearchState team = StorageResearch.team(player);
         ItemStack notes = new ItemStack(SourceContent.RESEARCH_NOTES.get(), 3);
         player.setItemInHand(InteractionHand.MAIN_HAND, notes);
         helper.assertTrue(notes.getMaxStackSize() > 1, "notes stack");
@@ -326,7 +327,7 @@ public final class ResearchSourceGameTests {
     private static void analyzer(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer player = connected(level, "source_analyzer");
-        ResearchTeam team = Research.team(player, true);
+        ResearchState team = StorageResearch.team(player);
         ItemStack analyzer = new ItemStack(NetworkContent.NETWORK_ANALYZER.get());
         player.setItemInHand(InteractionHand.MAIN_HAND, analyzer);
         player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(MaterialContent.BASIC_LOGIC_PROCESSOR.get()));
@@ -388,18 +389,19 @@ public final class ResearchSourceGameTests {
     private static void saves(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "source_saved");
-        ResearchTeam team = Research.team(player, true);
+        ResearchState team = StorageResearch.team(player);
         ResourceLocation stone = ResourceLocation.withDefaultNamespace("stone");
         ResourceLocation processor = MaxtechStorage.id("basic_logic_processor");
-        SourceData data = SourceData.get(server);
-        data.scan(team, stone);
-        data.analyse(team, processor);
+        Research.see(team, StorageResearch.SCANNED, stone);
+        Research.see(team, StorageResearch.ANALYSED, processor);
         var ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
-        Tag saved = SourceData.CODEC.encodeStart(ops, data).getOrThrow();
-        SourceData loaded = SourceData.CODEC.parse(ops, saved).getOrThrow();
-        helper.assertTrue(loaded.scanned(team, stone), "scanned block");
-        helper.assertTrue(loaded.analysed(team, processor), "analysed item");
-        helper.assertFalse(loaded.scanned(team, processor), "nothing else");
+        var codec = StorageResearch.TREE.savedDataType().codec();
+        Tag saved = codec.encodeStart(ops, StorageResearch.data(server)).getOrThrow();
+        ResearchData loaded = codec.parse(ops, saved).getOrThrow();
+        ResearchState back = loaded.existing(team.team()).orElseThrow();
+        helper.assertTrue(back.seen(StorageResearch.SCANNED).contains(stone), "scanned block");
+        helper.assertTrue(back.seen(StorageResearch.ANALYSED).contains(processor), "analysed item");
+        helper.assertFalse(back.seen(StorageResearch.SCANNED).contains(processor), "nothing else");
         helper.succeed();
     }
 
@@ -407,7 +409,7 @@ public final class ResearchSourceGameTests {
     private static void relaxed(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer player = NetworkGameTests.player(level, "source_relaxed");
-        ResearchTeam team = Research.team(player, true);
+        ResearchState team = StorageResearch.team(player);
         ResearchScannerItem.scan(player, Blocks.STONE);
         helper.assertValueEqual(team.points(), 10L, "scan points");
         MachineObserverBlockEntity observer = observer(helper, MACHINE.east(), Direction.WEST, player);
@@ -423,7 +425,7 @@ public final class ResearchSourceGameTests {
     private static void expert(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer player = NetworkGameTests.player(level, "source_expert");
-        ResearchTeam team = Research.team(player, true);
+        ResearchState team = StorageResearch.team(player);
         ResearchScannerItem.scan(player, Blocks.STONE);
         helper.assertValueEqual(team.points(), 3L, "scan points");
         ItemAnalysis.analyse(player, new ItemStack(MaterialContent.BASIC_LOGIC_PROCESSOR.get()));
@@ -436,10 +438,9 @@ public final class ResearchSourceGameTests {
         ServerLevel level = helper.getLevel();
         ServerPlayer player = NetworkGameTests.player(level, "source_off");
         player.getAbilities().instabuild = false;
-        ResearchTeam team = Research.team(player, true);
+        ResearchState team = StorageResearch.team(player);
         helper.assertValueEqual(ResearchScannerItem.scan(player, Blocks.STONE), ResearchScannerItem.Result.OFF, "scan");
-        helper.assertFalse(
-                SourceData.get(level.getServer()).scanned(team, ResourceLocation.withDefaultNamespace("stone")),
+        helper.assertFalse(team.seen(StorageResearch.SCANNED).contains(ResourceLocation.withDefaultNamespace("stone")),
                 "nothing recorded");
         ItemStack notes = new ItemStack(SourceContent.RESEARCH_NOTES.get(), 2);
         player.setItemInHand(InteractionHand.MAIN_HAND, notes);

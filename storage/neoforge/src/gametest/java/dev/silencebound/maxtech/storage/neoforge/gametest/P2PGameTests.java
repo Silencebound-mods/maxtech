@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -31,8 +33,7 @@ import dev.silencebound.maxtech.storage.p2p.P2PRole;
 import dev.silencebound.maxtech.storage.p2p.P2PSettings;
 import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -430,7 +431,7 @@ public final class P2PGameTests {
     private static void researchGate(GameTestHelper helper) {
         network(helper, POWER);
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "p2p_research");
-        ResearchTeam team = Research.team(owner, true);
+        ResearchState team = StorageResearch.team(owner);
         P2PBlockEntity input = end(helper, P2PKind.REDSTONE, 3, new P2PSettings(P2PRole.INPUT, 14));
         P2PBlockEntity output = end(helper, P2PKind.REDSTONE, 6, new P2PSettings(P2PRole.OUTPUT, 14));
         for (int x : new int[]{3, 6}) {
@@ -438,14 +439,13 @@ public final class P2PGameTests {
             state.getBlock().setPlacedBy(helper.getLevel(), helper.absolutePos(at(x)), state, owner, ItemStack.EMPTY);
         }
         helper.setBlock(target(3), Blocks.REDSTONE_BLOCK);
-        MinecraftServer server = helper.getLevel().getServer();
         helper.startSequence().thenWaitUntil(() -> inNetwork(helper, input, output)).thenIdle(10).thenExecute(() -> {
             helper.assertValueEqual(input.endpoint().inputSignal(), 15, "the input reads the redstone block");
             helper.assertValueEqual(output.endpoint().outputSignal(), 0, "signal without research");
-            Research.addPoints(server, team, 5000);
+            Research.addPoints(team, 5000);
             for (String node : new String[]{"port_tier_2", "antennas", "p2p_links"}) {
-                helper.assertValueEqual(Research.spendPoints(server, team, MaxtechStorage.id(node)),
-                        Research.Result.DONE, node);
+                helper.assertValueEqual(Research.spendPoints(team, MaxtechStorage.id(node)), Research.Result.DONE,
+                        node);
             }
             helper.assertValueEqual(output.endpoint().outputSignal(), 15, "signal after research");
         }).thenSucceed();

@@ -169,7 +169,7 @@ public final class LogicKubeEvents {
             return (channels & LogicContext.CHANNEL_DISPLAYS) != 0;
         }
 
-        /** The team the notice went to: an FTB party, a research team, or the owner's own UUID. */
+        /** The team the notice went to: an FTB party, or the owner's own team id when alone. */
         public UUID getTeam() {
             return team;
         }

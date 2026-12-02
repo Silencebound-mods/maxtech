@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -31,8 +33,7 @@ import dev.silencebound.maxtech.storage.port.PortResearchWaits;
 import dev.silencebound.maxtech.storage.port.PortTier;
 import dev.silencebound.maxtech.storage.port.PortWorker;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -217,8 +218,7 @@ public final class PortTierGameTests {
     private static void researchGates(GameTestHelper helper) {
         TestStorage.TestDevice drive = network(helper);
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "port_gate_owner");
-        MinecraftServer server = helper.getLevel().getServer();
-        ResearchTeam team = Research.team(owner, true);
+        ResearchState team = StorageResearch.team(owner);
         ChestBlockEntity chest2 = chest(helper, INVENTORY, new ItemStack(Items.COBBLESTONE, 64));
         PortBlockEntity tier2 = port(helper, PortTier.TIER_2, PORT, Direction.EAST);
         tier2.setOwner(OwnerRecord.of(owner));
@@ -238,16 +238,16 @@ public final class PortTierGameTests {
                     Player viewer = helper.makeMockPlayer(GameType.SURVIVAL);
                     helper.assertTrue(PortMenu.forPort(1, viewer.getInventory(), tier2).waitsForResearch(),
                             "the menu does not show the wait");
-                    Research.addPoints(server, team, 150);
-                    helper.assertValueEqual(Research.spendPoints(server, team, MaxtechStorage.id("port_tier_2")),
+                    Research.addPoints(team, 150);
+                    helper.assertValueEqual(Research.spendPoints(team, MaxtechStorage.id("port_tier_2")),
                             Research.Result.DONE, "Port Tier 2 bought");
                 }).thenExecuteAfter(5, () -> {
                     helper.assertValueEqual(count(chest2), 0, "cobblestone left after Port Tier 2");
                     helper.assertValueEqual(drive.provider.amount(dirt), 0L, "the tier-3 port moved");
                     helper.assertTrue(tier3.worker().waitsForResearch(), "the tier-3 port stopped waiting");
-                    Research.addPoints(server, team, 100 + 250 + 500);
+                    Research.addPoints(team, 100 + 250 + 500);
                     for (String node : List.of("family_masks", "advanced_doping", "port_tier_3")) {
-                        helper.assertValueEqual(Research.spendPoints(server, team, MaxtechStorage.id(node)),
+                        helper.assertValueEqual(Research.spendPoints(team, MaxtechStorage.id(node)),
                                 Research.Result.DONE, node + " bought");
                     }
                 }).thenExecuteAfter(5, () -> {

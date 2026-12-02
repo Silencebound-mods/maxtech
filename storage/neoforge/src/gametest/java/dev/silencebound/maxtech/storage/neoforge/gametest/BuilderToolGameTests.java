@@ -4,6 +4,8 @@ import com.direwolf20.buildinggadgets2.setup.Registration;
 import com.direwolf20.buildinggadgets2.util.BuildingUtils;
 import com.direwolf20.buildinggadgets2.util.datatypes.StatePos;
 import com.mojang.authlib.GameProfile;
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.energy.FeBuffer;
@@ -24,8 +26,7 @@ import dev.silencebound.maxtech.storage.neoforge.compat.buildinggadgets.Building
 import dev.silencebound.maxtech.storage.neoforge.compat.constructionwand.ConstructionWandCompat;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import dev.silencebound.maxtech.storage.tool.uplink.UplinkContent;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
@@ -359,12 +360,10 @@ public final class BuilderToolGameTests {
 
     /** Gives {@code player}'s team the Wireless research and puts the player at the core. */
     private static <P extends ServerPlayer> P researched(GameTestHelper helper, P player) {
-        ServerLevel level = helper.getLevel();
-        ResearchTeam team = Research.team(player, true);
-        Research.addPoints(level.getServer(), team, 2000);
+        ResearchState team = StorageResearch.team(player);
+        Research.addPoints(team, 2000);
         for (String node : List.of("port_tier_2", "antennas", "wireless")) {
-            helper.assertValueEqual(Research.spendPoints(level.getServer(), team, MaxtechStorage.id(node)),
-                    Research.Result.DONE, node);
+            helper.assertValueEqual(Research.spendPoints(team, MaxtechStorage.id(node)), Research.Result.DONE, node);
         }
         player.setPos(Vec3.atCenterOf(helper.absolutePos(CORE)));
         return player;

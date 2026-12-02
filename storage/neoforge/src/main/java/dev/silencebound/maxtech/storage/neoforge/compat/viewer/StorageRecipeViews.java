@@ -7,7 +7,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.machine.MachineContent;
 import dev.silencebound.maxtech.storage.machine.MachineKind;
 import dev.silencebound.maxtech.storage.machine.StorageMachineRecipe;
-import dev.silencebound.maxtech.storage.research.ResearchNode;
+import dev.silencebound.maxtech.storage.research.ResearchTexts;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.network.chat.Component;
@@ -70,6 +70,6 @@ public final class StorageRecipeViews {
     public static MachineRecipeView view(StorageMachineRecipe recipe) {
         return new MachineRecipeView(recipe.inputs(), List.of(), recipe.outputs(), List.of(), recipe.energyPerTick(),
                 recipe.duration(), recipe.mode(), recipe.research().map(research -> Component.translatable(RESEARCH_KEY,
-                        Component.translatable(ResearchNode.unlockKey(research)))));
+                        Component.translatable(ResearchTexts.unlockKey(research)))));
     }
 }

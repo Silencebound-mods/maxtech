@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -22,8 +24,7 @@ import dev.silencebound.maxtech.storage.controller.recorder.RecordsView;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -101,12 +102,10 @@ public final class ControllerRecorderGameTests {
 
     /** Completes {@code nodes}, in order, for {@code player}'s team with skip tokens. */
     static void research(GameTestHelper helper, ServerPlayer player, String... nodes) {
-        MinecraftServer server = helper.getLevel().getServer();
-        ResearchTeam team = Research.team(player, true);
+        ResearchState team = StorageResearch.team(player);
         for (String node : nodes) {
-            Research.addToken(server, team);
-            helper.assertValueEqual(Research.useToken(server, team, MaxtechStorage.id(node)), Research.Result.DONE,
-                    node);
+            Research.addToken(team);
+            helper.assertValueEqual(Research.useToken(team, MaxtechStorage.id(node)), Research.Result.DONE, node);
         }
     }
 

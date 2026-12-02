@@ -1,12 +1,13 @@
 package dev.silencebound.maxtech.storage.condition;
 
+import dev.silencebound.maxtech.lib.api.research.ResearchEntry;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.label.LabelMenu;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.registry.ModMenus;
-import dev.silencebound.maxtech.storage.research.ResearchNode;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -126,8 +127,8 @@ public final class ConditionMenu extends AbstractContainerMenu implements LabelM
     /** Every research node, by id; the order the node button steps through, on both sides. */
     public static List<ResourceLocation> nodes(RegistryAccess registries) {
         List<ResourceLocation> nodes = new ArrayList<>();
-        for (ResourceKey<ResearchNode> key : registries.lookupOrThrow(ResearchNode.REGISTRY).listElementIds()
-                .toList()) {
+        for (ResourceKey<ResearchEntry> key : registries.lookupOrThrow(StorageResearch.TREE.registryKey())
+                .listElementIds().toList()) {
             nodes.add(key.location());
         }
         nodes.sort(Comparator.comparing(ResourceLocation::toString));

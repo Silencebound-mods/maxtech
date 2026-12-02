@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -22,8 +24,7 @@ import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -160,8 +161,7 @@ public final class CoProcessorGameTests {
      */
     private static void research(GameTestHelper helper) {
         ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "co_processor_locked");
-        ResearchTeam team = Research.team(player, true);
-        MinecraftServer server = helper.getLevel().getServer();
+        ResearchState team = StorageResearch.team(player);
         BlockPos core = new BlockPos(5, 2, 5);
         helper.setBlock(core, CpuContent.CORE_1.get());
         cpu(helper, core).setOwner(OwnerRecord.of(player));
@@ -176,17 +176,17 @@ public final class CoProcessorGameTests {
                     "the elite one is in the cluster");
             helper.assertValueEqual(cpu(helper, core).stats().coLanes(), basic, "only the basic one counts");
         }).thenExecute(() -> {
-            Research.addPoints(server, team, 1_000_000);
-            spend(helper, server, team, "family_masks", "advanced_doping", "elite_processors", "co_processor_advanced");
+            Research.addPoints(team, 1_000_000);
+            spend(helper, team, "family_masks", "advanced_doping", "elite_processors", "co_processor_advanced");
             helper.assertValueEqual(cpu(helper, core).stats().coLanes(), basic + advanced, "advanced researched");
-            spend(helper, server, team, "void_crystal", "co_processor_elite");
+            spend(helper, team, "void_crystal", "co_processor_elite");
             helper.assertValueEqual(cpu(helper, core).stats().coLanes(), basic + advanced + elite, "elite researched");
         }).thenSucceed();
     }
 
-    private static void spend(GameTestHelper helper, MinecraftServer server, ResearchTeam team, String... nodes) {
+    private static void spend(GameTestHelper helper, ResearchState team, String... nodes) {
         for (String node : nodes) {
-            helper.assertValueEqual(Research.spendPoints(server, team, MaxtechStorage.id(node)), Research.Result.DONE,
+            helper.assertValueEqual(Research.spendPoints(team, MaxtechStorage.id(node)), Research.Result.DONE,
                     "researching " + node);
         }
     }

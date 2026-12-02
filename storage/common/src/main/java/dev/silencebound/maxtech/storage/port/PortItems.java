@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.storage.redstone.RedstoneControl;
 import dev.silencebound.maxtech.storage.redstone.RedstoneMode;
 import dev.silencebound.maxtech.storage.redstone.RedstoneTexts;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import dev.silencebound.maxtech.storage.research.ResearchNode;
+import dev.silencebound.maxtech.storage.research.ResearchTexts;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -171,7 +171,8 @@ public final class PortItems {
 
     /** "Needs research: ..." with the unlock's name from the research lang keys. */
     public static Component researchLine(ResourceLocation unlock) {
-        return Component.translatable(PortContent.RESEARCH_KEY, Component.translatable(ResearchNode.unlockKey(unlock)));
+        return Component.translatable(PortContent.RESEARCH_KEY,
+                Component.translatable(ResearchTexts.unlockKey(unlock)));
     }
 
     /** The block port's item, with the settings summary in its tooltip. */

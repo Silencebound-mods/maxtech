@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.stock;
 
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
+import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.content.BlockModel;
@@ -10,7 +11,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.iface.InterfaceCrafting;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.registry.ModContent;
-import dev.silencebound.maxtech.storage.research.Research;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -58,7 +59,7 @@ public final class StockKeeperContent {
     /** Loads the class during mod construction, and wakes the keepers a research completion can start. */
     public static void init() {
         StockTexts.init();
-        Research.onCompleted(StockKeeperWorker::researchCompleted);
+        Research.addListener(StorageResearch.TREE, StockKeeperWorker::researchCompleted);
         InterfaceCrafting.setHandler(InterfaceCardCrafting.INSTANCE);
         StockPayloads.init();
         Platform.get().lifecycle().onServerStopped(server -> {

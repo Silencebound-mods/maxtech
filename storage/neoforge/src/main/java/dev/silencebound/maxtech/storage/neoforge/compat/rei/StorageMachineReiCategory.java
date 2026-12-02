@@ -9,7 +9,7 @@ import dev.silencebound.maxtech.storage.machine.MachineContent;
 import dev.silencebound.maxtech.storage.machine.MachineKind;
 import dev.silencebound.maxtech.storage.machine.StorageMachineRecipe;
 import dev.silencebound.maxtech.storage.neoforge.compat.viewer.StorageRecipeViews;
-import dev.silencebound.maxtech.storage.research.ResearchNode;
+import dev.silencebound.maxtech.storage.research.ResearchTexts;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -126,7 +126,7 @@ final class StorageMachineReiCategory implements DisplayCategory<StorageMachineD
         }
         if (researchLine >= 0 && recipe.research().isPresent()) {
             line(widgets, left, top, researchLine, Component.translatable(StorageRecipeViews.RESEARCH_KEY,
-                    Component.translatable(ResearchNode.unlockKey(recipe.research().get()))));
+                    Component.translatable(ResearchTexts.unlockKey(recipe.research().get()))));
         }
         return widgets;
     }

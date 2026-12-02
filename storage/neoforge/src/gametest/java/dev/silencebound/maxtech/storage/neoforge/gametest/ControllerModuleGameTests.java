@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -19,8 +21,7 @@ import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -287,7 +288,7 @@ public final class ControllerModuleGameTests {
     private static void modulesNeedResearch(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer player = NetworkGameTests.player(level, "module_research");
-        ResearchTeam team = Research.team(player, true);
+        ResearchState team = StorageResearch.team(player);
         BlockPos router = new BlockPos(3, 1, 3);
         BlockPos array = new BlockPos(6, 1, 3);
         helper.assertFalse(place(helper, player, ExpansionContent.ANTENNA_MOUNT.item().get(), router),
@@ -295,11 +296,11 @@ public final class ControllerModuleGameTests {
         helper.assertBlockNotPresent(ExpansionContent.ANTENNA_MOUNT.get(), router);
         helper.assertTrue(place(helper, player, ExpansionContent.BATCH_AMPLIFIER.item().get(), array),
                 "batch amplifier refused");
-        Research.addPoints(level.getServer(), team, 750);
-        helper.assertValueEqual(Research.spendPoints(level.getServer(), team, MaxtechStorage.id("port_tier_2")),
-                Research.Result.DONE, "port tier 2");
-        helper.assertValueEqual(Research.spendPoints(level.getServer(), team, MaxtechStorage.id("antennas")),
-                Research.Result.DONE, "antennas");
+        Research.addPoints(team, 750);
+        helper.assertValueEqual(Research.spendPoints(team, MaxtechStorage.id("port_tier_2")), Research.Result.DONE,
+                "port tier 2");
+        helper.assertValueEqual(Research.spendPoints(team, MaxtechStorage.id("antennas")), Research.Result.DONE,
+                "antennas");
         helper.assertTrue(place(helper, player, ExpansionContent.ANTENNA_MOUNT.item().get(), router),
                 "refused after research");
         helper.assertBlockPresent(ExpansionContent.ANTENNA_MOUNT.get(), router);

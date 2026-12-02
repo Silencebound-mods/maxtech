@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
@@ -15,8 +17,7 @@ import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import dev.silencebound.maxtech.storage.tool.canister.CanisterContent;
 import dev.silencebound.maxtech.storage.tool.canister.CanisterContents;
 import dev.silencebound.maxtech.storage.tool.canister.CanisterMoves;
@@ -485,11 +486,10 @@ public final class CanisterGameTests {
     private static ServerPlayer researched(GameTestHelper helper, String name) {
         ServerLevel level = helper.getLevel();
         ServerPlayer player = NetworkGameTests.player(level, name);
-        ResearchTeam team = Research.team(player, true);
-        Research.addPoints(level.getServer(), team, 2000);
+        ResearchState team = StorageResearch.team(player);
+        Research.addPoints(team, 2000);
         for (String node : List.of("port_tier_2", "antennas", "wireless")) {
-            helper.assertValueEqual(Research.spendPoints(level.getServer(), team, MaxtechStorage.id(node)),
-                    Research.Result.DONE, node);
+            helper.assertValueEqual(Research.spendPoints(team, MaxtechStorage.id(node)), Research.Result.DONE, node);
         }
         player.setPos(Vec3.atCenterOf(helper.absolutePos(CORE)));
         return player;

@@ -162,6 +162,24 @@ public final class BoardData extends CodecSavedData {
         return false;
     }
 
+    /**
+     * Moves every request of team {@code from} to team {@code to}, after {@code to}'s own: a team id of an earlier
+     * release (a research team's anchor) became a Lib team ({@code BoardTeams}). Whether anything moved.
+     */
+    public boolean moveTeam(UUID from, UUID to) {
+        List<Request> moving = from.equals(to) ? null : teams.remove(from);
+        if (moving == null) {
+            return false;
+        }
+        List<Request> into = teams.computeIfAbsent(to, key -> new ArrayList<>());
+        for (Request request : moving) {
+            into.add(new Request(request.id(), to, request.poster(), request.posterName(), request.item(),
+                    request.wanted(), request.delivered()));
+        }
+        changed();
+        return true;
+    }
+
     /** Bumped by every change. */
     public long version() {
         return version;

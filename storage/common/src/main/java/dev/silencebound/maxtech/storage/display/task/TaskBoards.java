@@ -1,27 +1,28 @@
 package dev.silencebound.maxtech.storage.display.task;
 
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
+import dev.silencebound.maxtech.lib.api.research.ResearchTree;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.storage.board.BoardTeams;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.NetworkState;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
-import dev.silencebound.maxtech.storage.research.ResearchTree;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
-import net.minecraft.Util;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import org.jspecify.annotations.Nullable;
 
 /**
  * Where task boards live and what reaches them from outside a screen (M7C item 15). A board is shared by everything
- * that names it the same way: by name within the team of the network's owner (the owner's research team, else the owner
- * alone), or by name within one network, which is its single controller's position. Logic Controllers read and set
- * tasks through the same keys, and crafting jobs and completed research reach the boards' screens through here. Server
- * thread.
+ * that names it the same way: by name within the team of the network's owner (the owner's Lib team: a team mod's team,
+ * else the owner alone), or by name within one network, which is its single controller's position. Logic Controllers
+ * read and set tasks through the same keys, and crafting jobs and completed research reach the boards' screens through
+ * here. Server thread.
  */
 public final class TaskBoards {
     /** Screens showing boards, told when research completes; cleared when the server stops. */
@@ -32,7 +33,7 @@ public final class TaskBoards {
 
     /** Hooks into research; once, during mod construction. */
     public static void init() {
-        Research.onCompleted((server, team, node) -> {
+        Research.addListener(StorageResearch.TREE, (team, node) -> {
             Runnable[] copy = RESEARCH_LISTENERS.toArray(new Runnable[0]);
             for (Runnable listener : copy) {
                 listener.run();
@@ -54,13 +55,9 @@ public final class TaskBoards {
         RESEARCH_LISTENERS.remove(listener);
     }
 
-    /** The team that owns {@code owner}'s boards: its research team's anchor, else the owner; nil when unowned. */
+    /** The team that owns {@code owner}'s boards: their Lib team ({@link BoardTeams}); nil when unowned. */
     public static UUID team(MinecraftServer server, OwnerRecord owner) {
-        if (!owner.isOwned()) {
-            return Util.NIL_UUID;
-        }
-        ResearchTeam team = Research.data(server).team(server, owner);
-        return team != null ? team.anchor() : owner.owner();
+        return BoardTeams.team(server, owner);
     }
 
     /**
@@ -118,7 +115,7 @@ public final class TaskBoards {
             return own;
         }
         Optional<ResourceLocation> node = goal.research();
-        if (node.isPresent() && Research.tree(server).node(node.get()) == null) {
+        if (node.isPresent() && StorageResearch.tree(server).entry(node.get()).isEmpty()) {
             return Optional.of(TaskTexts.NO_RESEARCH);
         }
         return Optional.empty();
@@ -131,8 +128,8 @@ public final class TaskBoards {
         if (node.isEmpty() || !network.owner().isOwned()) {
             return false;
         }
-        ResearchTree.Entry entry = Research.tree(server).node(node.get());
-        ResearchTeam team = Research.data(server).team(server, network.owner());
+        ResearchTree.Entry entry = StorageResearch.tree(server).entry(node.get()).orElse(null);
+        ResearchState team = StorageResearch.team(server, network.owner());
         return entry != null && team != null && Research.isComplete(team, entry);
     }
 

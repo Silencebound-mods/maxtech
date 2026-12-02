@@ -48,6 +48,7 @@ public final class TreeSpec {
     private final Map<ResourceLocation, ResourceLocation> renames;
     private final Map<ResourceLocation, ResourceLocation> gated;
     private final ResearchScope scope;
+    private final @Nullable LegacyImport legacyImport;
     private final Codec<ResearchOption> optionCodec;
     private final Codec<ResearchEntry> entryCodec;
     private final SavedDataType<ResearchData> savedDataType;
@@ -78,6 +79,7 @@ public final class TreeSpec {
         this.renames = Map.copyOf(builder.renames);
         this.gated = Map.copyOf(builder.gated);
         this.scope = builder.scope;
+        this.legacyImport = builder.legacyImport;
         Codec<ResearchOptionType<?>> types = Codec.STRING.flatXmap(name -> {
             ResearchOptionType<?> type = optionTypes.get(name);
             return type != null
@@ -88,7 +90,7 @@ public final class TreeSpec {
         this.entryCodec = ResearchEntry.codec(optionCodec, minTier, maxTier);
         ResourceLocation dataId = ResourceLocation.fromNamespaceAndPath("maxtech_lib",
                 "research/" + id.getNamespace() + "/" + id.getPath());
-        this.savedDataType = new SavedDataType<>(dataId, () -> new ResearchData(this, List.of()),
+        this.savedDataType = new SavedDataType<>(dataId, () -> ResearchData.fresh(this),
                 SAVE_FORMAT.codec(dataId, ResearchData.codec(this)));
         this.empty = ResearchTree.build(this, Map.of());
     }
@@ -182,6 +184,11 @@ public final class TreeSpec {
         return scope;
     }
 
+    /** What reads the progress the mod saved before its tree moved to Lib; empty when there is none. */
+    public Optional<LegacyImport> legacyImport() {
+        return Optional.ofNullable(legacyImport);
+    }
+
     /** The saved data type of the tree's progress. */
     public SavedDataType<ResearchData> savedDataType() {
         return savedDataType;
@@ -254,6 +261,7 @@ public final class TreeSpec {
         private final Map<ResourceLocation, ResourceLocation> renames = new HashMap<>();
         private final Map<ResourceLocation, ResourceLocation> gated = new HashMap<>();
         private ResearchScope scope = ResearchScope.TEAM;
+        private @Nullable LegacyImport legacyImport;
 
         private Builder(ResourceLocation id) {
             this.id = id;
@@ -320,6 +328,15 @@ public final class TreeSpec {
         /** Who shares progress; default {@link ResearchScope#TEAM}. */
         public Builder scope(ResearchScope value) {
             this.scope = value;
+            return this;
+        }
+
+        /**
+         * Reads the progress the mod saved on its own before this tree moved to Lib, imported once into a world without
+         * a Lib save of the tree ({@link LegacyImport}); default none.
+         */
+        public Builder legacyImport(LegacyImport value) {
+            this.legacyImport = value;
             return this;
         }
 

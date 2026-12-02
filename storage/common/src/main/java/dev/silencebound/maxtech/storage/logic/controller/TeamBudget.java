@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.api.team.Teams;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
@@ -17,10 +18,10 @@ import org.jspecify.annotations.Nullable;
  * action points ({@code logic.teamActionPointsPerSecond}, 600 by default; M7L2 chunk 5) for the actions graphs send,
  * about 1 point per microsecond of server time an action takes. The two are separate, since an action costs two to
  * three orders of magnitude more than a node. A team's networks share it: the team is the owner's FTB team when FTB
- * Teams is installed and the owner is in a party ({@link TeamSource}), else the owner's research team, else the owner
- * alone ({@link TeamCaps#team}). A device without an owner (placed by a machine, a command or a structure) counts
- * against its network's owner's team; on a network without one, all such devices share the {@link #UNOWNED} budget at
- * the same limit, so nothing runs unlimited.
+ * Teams is installed and the owner is in a party, else the owner alone: the owner's Lib team ({@link TeamCaps#team}). A
+ * device without an owner (placed by a machine, a command or a structure) counts against its network's owner's team; on
+ * a network without one, all such devices share the {@link #UNOWNED} budget at the same limit, so nothing runs
+ * unlimited.
  *
  * <p>
  * A graph's cost is known only after it ran, so a run may start while the team has any checks left ({@link #wait}) and
@@ -36,21 +37,8 @@ public final class TeamBudget {
     /** The shared budget of devices with no owner on networks with no owner. */
     public static final UUID UNOWNED = new UUID(0, 0);
     private static final Object2ObjectOpenHashMap<UUID, Window> WINDOWS = new Object2ObjectOpenHashMap<>();
-    /**
-     * How long (ticks) a {@link TeamSource} answer is kept. The FTB compat also forgets all answers when a team changes
-     * ({@link #forgetTeams}); this bound catches changes a team mod reports no event for. A performance bound, not a
-     * balance number.
-     */
-    public static final int TEAM_CACHE_TICKS = 200;
-    private static final Object2ObjectOpenHashMap<UUID, CachedTeam> TEAMS = new Object2ObjectOpenHashMap<>();
-    private static @Nullable TeamSource teamSource;
-
-    /** A team source's answer for one owner, reused in place so a graph run allocates nothing. */
-    private static final class CachedTeam {
-        @Nullable
-        UUID team;
-        long expires;
-    }
+    /** Each owner's Lib team, kept until {@link Teams} reports a change for that owner; no allocation per run. */
+    private static final Object2ObjectOpenHashMap<UUID, UUID> TEAMS = new Object2ObjectOpenHashMap<>();
 
     /**
      * One team's current second and the checks and action points used in it (more than the budget when a run
@@ -69,12 +57,13 @@ public final class TeamBudget {
     private TeamBudget() {
     }
 
-    /** Clears every team's count when the server stops. */
+    /** Clears every team's count when the server stops, and forgets an owner's team when it changes. */
     static void init() {
         Platform.get().lifecycle().onServerStopped(server -> {
             WINDOWS.clear();
             TEAMS.clear();
         });
+        Teams.addListener(TeamBudget::teamChanged);
     }
 
     /**
@@ -92,9 +81,8 @@ public final class TeamBudget {
     }
 
     /**
-     * The team {@code owner}'s logic counts against: the team mod's team when a {@link TeamSource} is installed and the
-     * owner is in one, else the owner's research team, else the owner alone; {@link #UNOWNED} for no owner. The
-     * source's answer is cached per owner for {@link #TEAM_CACHE_TICKS} or until {@link #forgetTeams}.
+     * The team {@code owner}'s logic counts against: the owner's Lib team ({@link Teams#teamOf}: a team mod's team,
+     * else the owner alone); {@link #UNOWNED} for no owner. Cached per owner until the owner's team changes.
      */
     public static UUID team(ServerLevel level, OwnerRecord owner) {
         UUID team = TeamCaps.team(level, owner);
@@ -102,42 +90,21 @@ public final class TeamBudget {
     }
 
     /**
-     * The installed {@link TeamSource}'s team for {@code player}, cached for {@link #TEAM_CACHE_TICKS} or until
-     * {@link #forgetTeams}; null without a source or when the player is in no team. The server caps use it too
-     * ({@link TeamCaps#team}).
+     * {@code player}'s team changed: their next lookup asks {@link Teams} again. Lib's team listener calls it; a
+     * listener of its own that reads the new team calls it first, since listeners run in the order they were added.
      */
-    public static @Nullable UUID sourceTeam(ServerLevel level, UUID player) {
-        TeamSource source = teamSource;
-        return source == null ? null : cachedTeam(source, level, player);
+    public static void teamChanged(UUID player) {
+        TEAMS.remove(player);
     }
 
-    /**
-     * Installs the team mod's {@link TeamSource} (FTB Teams' compat, or a test's fake); null removes it, so teams come
-     * from research teams again. Call during mod construction or, in tests, on the server thread.
-     */
-    public static void setTeamSource(@Nullable TeamSource source) {
-        TEAMS.clear();
-        teamSource = source;
-    }
-
-    /** Forgets every cached team answer; the team mod calls it when a player joins or leaves a team. Server thread. */
-    public static void forgetTeams() {
-        TEAMS.clear();
-    }
-
-    /** {@code source}'s team for {@code player}, asked again only when the cached answer expired or was forgotten. */
-    private static @Nullable UUID cachedTeam(TeamSource source, ServerLevel level, UUID player) {
-        long now = level.getGameTime();
-        CachedTeam cached = TEAMS.get(player);
-        if (cached == null) {
-            cached = new CachedTeam();
-            TEAMS.put(player, cached);
-        } else if (now < cached.expires && cached.expires - now <= TEAM_CACHE_TICKS) {
-            return cached.team;
+    /** {@code player}'s Lib team, asked from {@link Teams} again only after it reported a change. Server thread. */
+    public static UUID teamOf(UUID player) {
+        UUID team = TEAMS.get(player);
+        if (team == null) {
+            team = Teams.teamOf(player);
+            TEAMS.put(player, team);
         }
-        cached.team = source.team(level.getServer(), player);
-        cached.expires = now + TEAM_CACHE_TICKS;
-        return cached.team;
+        return team;
     }
 
     /** The checks a team may use per second. */

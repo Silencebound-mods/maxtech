@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.api.research;
 
+import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.net.Payloads;
 import dev.silencebound.maxtech.lib.api.team.Teams;
 import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
@@ -17,6 +18,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
 
 /**
  * The registered research trees. A mod registers its {@link TreeSpec} once during mod construction; Lib then registers
@@ -28,6 +30,7 @@ import org.jspecify.annotations.Nullable;
  */
 @ApiStatus.Experimental
 public final class ResearchTrees {
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static final Map<ResourceLocation, TreeSpec> TREES = new LinkedHashMap<>();
     private static volatile boolean closed;
     private static volatile BiFunction<MinecraftServer, SavedDataType<ResearchData>, ResearchData> dataSource = (server,
@@ -95,8 +98,34 @@ public final class ResearchTrees {
         }
         ResearchData data = dataSource.apply(server, tree.savedDataType());
         data.index(tree.index(server.registryAccess()));
+        if (data.takeImport()) {
+            importLegacy(server, tree, data);
+        }
+        // Deferred: a team takes legacy progress inside a lookup, which may run inside a machine's own check.
+        data.onAdopted(team -> server.execute(() -> Waiters.wakeTeam(team)));
         tree.live(new TreeSpec.Live(server, data));
         return data;
+    }
+
+    /** Reads {@code tree}'s legacy progress into {@code data}, new for a world without a save of the tree. */
+    private static void importLegacy(MinecraftServer server, TreeSpec tree, ResearchData data) {
+        LegacyImport legacy = tree.legacyImport().orElse(null);
+        if (legacy == null) {
+            return;
+        }
+        try {
+            List<LegacyImport.Team> teams = legacy.load(server);
+            data.importLegacy(teams);
+            data.importFailed(false);
+            if (!teams.isEmpty()) {
+                LOGGER.info("Imported the research progress of {} teams into tree {}", teams.size(), tree.id());
+            }
+        } catch (RuntimeException e) {
+            // The old files are only read, so they still hold the progress for another try on the next start.
+            data.importFailed(true);
+            LOGGER.error("Could not import the old research progress of tree {}; trying again on the next start",
+                    tree.id(), e);
+        }
     }
 
     /** Uses {@code data} as {@code tree}'s live data without a server; tests only. */

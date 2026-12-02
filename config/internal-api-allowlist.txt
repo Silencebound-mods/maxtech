@@ -5,3 +5,4 @@
 
 :storage:neoforge dev.silencebound.maxtech.lib.api.network.NetworkGraph#acquireProfiling -- GameTest environment: graph tick timing for the perf_* budgets, test code only
 :storage:neoforge dev.silencebound.maxtech.lib.api.network.NetworkGraph#releaseProfiling -- GameTest environment: ends the timing acquireProfiling started
+:storage:neoforge dev.silencebound.maxtech.lib.api.research.ResearchData#importLegacy -- GameTest: imports the beta research fixture into the running server's data

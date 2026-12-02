@@ -19,6 +19,7 @@ import dev.silencebound.maxtech.storage.network.ChannelMode;
 import dev.silencebound.maxtech.storage.network.Channels;
 import dev.silencebound.maxtech.storage.port.PortCards;
 import dev.silencebound.maxtech.storage.research.ResearchPreset;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -1341,6 +1342,8 @@ public final class StorageServerConfig {
         registered.onLoad(path -> {
             MovedKeys.refresh();
             Channels.modeLoaded(CHANNEL_MODE.get());
+            // The preset may have changed: machines waiting on research wake when it turned off.
+            StorageResearch.configLoaded();
             if (path != null) {
                 for (String warning : MovedKeys.warnings()) {
                     if (warned.add(warning)) {
@@ -1561,7 +1564,7 @@ public final class StorageServerConfig {
         builder.pop();
         builder.push("caps");
         CAP_DEVICES_PER_TEAM = builder
-                .comment("Devices the networks of one team (research team, else owner) may hold together in one",
+                .comment("Devices the networks of one team (a team mod's team, else owner) may hold together in one",
                         "level; devices over it are turned away until room frees. 0 turns the cap off.")
                 .defineInRange("devicesPerTeam", CONFIG.intDefault("caps.devicesPerTeam"), 0, 10_000_000);
         CAP_ZONES_PER_TEAM = builder

@@ -1,5 +1,8 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
+import dev.silencebound.maxtech.lib.api.research.ResearchTree;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -21,12 +24,10 @@ import dev.silencebound.maxtech.storage.port.PortBlockEntity;
 import dev.silencebound.maxtech.storage.port.PortContent;
 import dev.silencebound.maxtech.storage.port.PortMode;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import dev.silencebound.maxtech.storage.research.Research;
+import dev.silencebound.maxtech.storage.research.PuzzleOption;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
-import dev.silencebound.maxtech.storage.research.ResearchOption;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
-import dev.silencebound.maxtech.storage.research.ResearchTree;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -310,16 +311,15 @@ public final class StockKeepingGameTests {
     /** An owned keeper asks for nothing until its owner's team researches stock keeping. */
     private static void needsResearch(GameTestHelper helper) {
         ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "stock_locked");
-        ResearchTeam team = Research.team(player, true);
+        ResearchState team = StorageResearch.team(player);
         StockKeeperBlockEntity keeper = keeper(helper);
         keeper.setOwner(OwnerRecord.of(player));
-        MinecraftServer server = helper.getLevel().getServer();
         helper.startSequence().thenWaitUntil(() -> network(keeper))
                 .thenExecute(() -> keeper.worker().setRule(0, rule(COBBLE, 10, 0, 0))).thenIdle(20).thenExecute(() -> {
                     helper.assertValueEqual(QUEUE.calls(network(keeper)).size(), 0, "requests without research");
-                    Research.addPoints(server, team, 1_000_000);
+                    Research.addPoints(team, 1_000_000);
                     for (String node : List.of("port_tier_2", "interface", "stock_keeping")) {
-                        helper.assertValueEqual(Research.spendPoints(server, team, MaxtechStorage.id(node)),
+                        helper.assertValueEqual(Research.spendPoints(team, MaxtechStorage.id(node)),
                                 Research.Result.DONE, "researching " + node);
                     }
                 }).thenWaitUntil(() -> helper.assertValueEqual(QUEUE.calls(network(keeper)).size(), 1,
@@ -335,13 +335,12 @@ public final class StockKeepingGameTests {
     private static void ignoresOtherResearch(GameTestHelper helper) {
         ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "stock_quiet");
         ServerPlayer other = NetworkGameTests.player(helper.getLevel(), "stock_quiet_other");
-        MinecraftServer server = helper.getLevel().getServer();
-        ResearchTeam team = Research.team(player, true);
-        ResearchTeam otherTeam = Research.team(other, true);
-        Research.addPoints(server, team, 1_000_000);
-        Research.addPoints(server, otherTeam, 1_000_000);
+        ResearchState team = StorageResearch.team(player);
+        ResearchState otherTeam = StorageResearch.team(other);
+        Research.addPoints(team, 1_000_000);
+        Research.addPoints(otherTeam, 1_000_000);
         for (String node : List.of("port_tier_2", "interface", "stock_keeping")) {
-            Research.spendPoints(server, team, MaxtechStorage.id(node));
+            Research.spendPoints(team, MaxtechStorage.id(node));
         }
         StockKeeperBlockEntity keeper = keeper(helper);
         keeper.setOwner(OwnerRecord.of(player));
@@ -352,10 +351,10 @@ public final class StockKeepingGameTests {
         }).thenIdle(20).thenExecute(() -> {
             evaluations[0] = keeper.worker().evaluations();
             for (String node : List.of("port_tier_2", "interface", "stock_keeping")) {
-                helper.assertValueEqual(Research.spendPoints(server, otherTeam, MaxtechStorage.id(node)),
-                        Research.Result.DONE, "other team researching " + node);
+                helper.assertValueEqual(Research.spendPoints(otherTeam, MaxtechStorage.id(node)), Research.Result.DONE,
+                        "other team researching " + node);
             }
-            helper.assertValueEqual(Research.spendPoints(server, team, MaxtechStorage.id("condition_switch")),
+            helper.assertValueEqual(Research.spendPoints(team, MaxtechStorage.id("condition_switch")),
                     Research.Result.DONE, "own team's unrelated node");
         }).thenIdle(20).thenExecute(() -> {
             helper.assertValueEqual(keeper.worker().evaluations(), evaluations[0], "evaluations after the research");
@@ -387,19 +386,19 @@ public final class StockKeepingGameTests {
     private static void researchBranch(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "crafting_branch");
-        ResearchTeam team = Research.team(player, true);
-        ResearchTree tree = Research.tree(server);
-        helper.assertTrue(ResearchUnlocks.isUnlocked(server, team, ResearchGates.CPU_TIER_1), "CPU tier 1 open");
+        ResearchState team = StorageResearch.team(player);
+        ResearchTree tree = StorageResearch.tree(server);
+        helper.assertTrue(ResearchUnlocks.isUnlocked(team, ResearchGates.CPU_TIER_1), "CPU tier 1 open");
         for (ResourceLocation gate : List.of(ResearchGates.CPU_TIER_2, ResearchGates.CPU_TIER_3,
                 ResearchGates.STOCK_KEEPER, ResearchGates.CRAFTING_CARD, ResearchGates.PROVIDER_SLOTS)) {
-            helper.assertFalse(ResearchUnlocks.isUnlocked(server, team, gate), gate + " open without research");
+            helper.assertFalse(ResearchUnlocks.isUnlocked(team, gate), gate + " open without research");
             List<ResearchTree.Entry> granting = tree.granting(gate);
             helper.assertValueEqual(granting.size(), 1, "nodes granting " + gate);
             ResearchTree.Entry entry = granting.get(0);
-            helper.assertValueEqual(entry.node().branch(), "crafting", "branch of " + entry.id());
+            helper.assertValueEqual(entry.entry().branch(), "crafting", "branch of " + entry.id());
             helper.assertTrue(
-                    entry.node().anyOf().stream()
-                            .anyMatch(option -> option instanceof ResearchOption.Puzzle puzzle
+                    entry.entry().anyOf().stream()
+                            .anyMatch(option -> option instanceof PuzzleOption puzzle
                                     && (puzzle.puzzle().getPath().equals("mask_alignment")
                                             || puzzle.puzzle().getPath().equals("byte_packing"))),
                     entry.id() + " offers a mask or byte puzzle");
@@ -461,7 +460,7 @@ public final class StockKeepingGameTests {
         helper.startSequence().thenIdle(60).thenExecute(() -> {
             helper.assertValueEqual(QUEUE.calls(network(port)).size(), 0, "requests without a card");
             ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "card_locked");
-            Research.team(player, true);
+            StorageResearch.team(player);
             port.setOwner(OwnerRecord.of(player));
             port.worker().cards().setItem(0, new ItemStack(PortContent.CRAFTING_CARD.get()));
         }).thenIdle(150).thenExecute(

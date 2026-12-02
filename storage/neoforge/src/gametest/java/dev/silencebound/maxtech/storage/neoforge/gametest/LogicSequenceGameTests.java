@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -26,8 +28,7 @@ import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkNotices;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -94,9 +95,9 @@ public final class LogicSequenceGameTests {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, name);
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), name + "_owner");
         entity.setOwner(OwnerRecord.of(owner));
-        ResearchTeam team = Research.team(owner, true);
-        Research.addPoints(helper.getLevel().getServer(), team, 1000);
-        Research.spendPoints(helper.getLevel().getServer(), team, MaxtechStorage.id("condition_switch"));
+        ResearchState team = StorageResearch.team(owner);
+        Research.addPoints(team, 1000);
+        Research.spendPoints(team, MaxtechStorage.id("condition_switch"));
         ConditionSwitchBlockEntity[] switches = new ConditionSwitchBlockEntity[LABELS.length];
         for (int i = 0; i < LABELS.length; i++) {
             BlockPos pos = NetworkGameTests.at(4 + i);

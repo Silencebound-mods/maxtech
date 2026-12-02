@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.research.source;
 
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.api.save.SaveFormat;
 import dev.silencebound.maxtech.lib.save.VersionedBlockEntity;
@@ -10,8 +12,7 @@ import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -65,7 +66,7 @@ public final class MachineObserverBlockEntity extends VersionedBlockEntity {
      * points added. An unowned observer counts for nobody.
      */
     public long machineRan(ServerLevel level) {
-        if (!owner.isOwned() || !Research.active()) {
+        if (!owner.isOwned() || !StorageResearch.active()) {
             return 0;
         }
         double scale = SourcePoints.scale();
@@ -77,12 +78,9 @@ public final class MachineObserverBlockEntity extends VersionedBlockEntity {
             return 0;
         }
         MinecraftServer server = level.getServer();
-        ResearchTeam team = Research.data(server).team(server, owner);
-        if (team == null) {
-            return 0;
-        }
+        ResearchState team = StorageResearch.data(server).stateOf(owner.owner());
         // The preset already shortened or lengthened the runs per point, so each award is one whole point.
-        Research.addPoints(server, team, point);
+        Research.addPoints(team, point);
         return point;
     }
 

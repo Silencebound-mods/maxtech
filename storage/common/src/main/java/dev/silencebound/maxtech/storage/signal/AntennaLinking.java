@@ -4,7 +4,7 @@ import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
-import dev.silencebound.maxtech.storage.research.ResearchNode;
+import dev.silencebound.maxtech.storage.research.ResearchTexts;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import net.minecraft.core.BlockPos;
@@ -46,7 +46,7 @@ public final class AntennaLinking {
         }
         if (!ResearchUnlocks.isUnlocked(player, ResearchGates.ANTENNA)) {
             tell(player, Component.translatable(SignalContent.NEEDS_RESEARCH_KEY,
-                    Component.translatable(ResearchNode.unlockKey(ResearchGates.ANTENNA))));
+                    Component.translatable(ResearchTexts.unlockKey(ResearchGates.ANTENNA))));
             return InteractionResult.SUCCESS;
         }
         GlobalPos held = tool.get(ModDataComponents.ANTENNA_LINKER.get());

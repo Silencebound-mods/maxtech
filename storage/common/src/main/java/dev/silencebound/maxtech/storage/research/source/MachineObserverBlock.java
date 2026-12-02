@@ -62,7 +62,7 @@ public final class MachineObserverBlock extends Block implements EntityBlock {
         return state.rotate(mirror.getRotation(state.getValue(FACING)));
     }
 
-    /** The placer owns the observer; its points go to the placer's research team. */
+    /** The placer owns the observer; its points go to the placer's team. */
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer,
             ItemStack stack) {

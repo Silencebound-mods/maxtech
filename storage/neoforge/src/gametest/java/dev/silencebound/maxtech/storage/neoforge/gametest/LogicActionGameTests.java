@@ -1,6 +1,9 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.team.Teams;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
@@ -49,7 +52,6 @@ import dev.silencebound.maxtech.storage.logic.controller.LogicNoticePayload;
 import dev.silencebound.maxtech.storage.logic.controller.LogicWorker;
 import dev.silencebound.maxtech.storage.logic.controller.NoticeDelivery;
 import dev.silencebound.maxtech.storage.logic.controller.TeamBudget;
-import dev.silencebound.maxtech.storage.logic.controller.TeamSource;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkInfo;
@@ -62,8 +64,7 @@ import dev.silencebound.maxtech.storage.port.PortBlockEntity;
 import dev.silencebound.maxtech.storage.port.PortContent;
 import dev.silencebound.maxtech.storage.port.PortMode;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import dev.silencebound.maxtech.storage.storagechest.StorageChestBlockEntity;
 import dev.silencebound.maxtech.storage.storagechest.StorageChestContent;
 import dev.silencebound.maxtech.storage.terminal.NetworkLogPayloads;
@@ -358,9 +359,9 @@ public final class LogicActionGameTests {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "la_redstone_owner");
         // Logic changes only devices its owner may configure: the switches' owner owns the controller too.
         entity.setOwner(OwnerRecord.of(owner));
-        ResearchTeam team = Research.team(owner, true);
-        Research.addPoints(helper.getLevel().getServer(), team, 1000);
-        Research.spendPoints(helper.getLevel().getServer(), team, MaxtechStorage.id("condition_switch"));
+        ResearchState team = StorageResearch.team(owner);
+        Research.addPoints(team, 1000);
+        Research.spendPoints(team, MaxtechStorage.id("condition_switch"));
         ConditionSwitchBlockEntity logic = switchAt(helper, PORT, owner, ConditionType.LOGIC);
         ConditionSwitchBlockEntity counting = switchAt(helper, NetworkGameTests.at(5), owner, ConditionType.ITEM_COUNT);
         helper.setBlock(PORT.above(), Blocks.REDSTONE_LAMP);
@@ -809,60 +810,33 @@ public final class LogicActionGameTests {
                 }).thenSucceed();
     }
 
-    /** The fake team mod: player UUID to team id, for {@link #teamSource}; players not in it are in no team. */
-    static final Map<UUID, UUID> FAKE_TEAMS = new ConcurrentHashMap<>();
-    /** How often the fake was asked, per player. */
-    private static final Map<UUID, Integer> FAKE_LOOKUPS = new ConcurrentHashMap<>();
-    private static final TeamSource FAKE_SOURCE = (server, player) -> {
-        FAKE_LOOKUPS.merge(player, 1, Integer::sum);
-        return FAKE_TEAMS.get(player);
-    };
-
-    private static boolean fakeTeamsInstalled;
-
     /**
-     * Installs the fake team source once for the whole run: installing clears the team cache, which would disturb
-     * {@link #teamSourceCached} running beside another team test.
-     */
-    static void installFakeTeams() {
-        if (!fakeTeamsInstalled) {
-            fakeTeamsInstalled = true;
-            TeamBudget.setTeamSource(FAKE_SOURCE);
-        }
-    }
-
-    /**
-     * The team source's answer is cached per owner: repeated lookups (every graph run) ask it once, a team change seen
-     * through {@link TeamBudget#forgetTeams} (FTB's team events) asks again and applies the new team, and an answer
-     * older than {@link TeamBudget#TEAM_CACHE_TICKS} is asked again.
+     * The owner's team is cached: repeated lookups (every graph run) ask Lib's team sources once, and a team change a
+     * team mod reports ({@link FakeTeams}) asks again and applies the new team; leaving puts the owner alone.
      */
     private static void teamSourceCached(GameTestHelper helper) {
-        installFakeTeams();
         OwnerRecord owner = OwnerRecord.of(NetworkGameTests.player(helper.getLevel(), "la_team_cached"));
         UUID id = owner.owner();
         UUID first = UUID.randomUUID();
         UUID second = UUID.randomUUID();
-        FAKE_TEAMS.put(id, first);
-        FAKE_LOOKUPS.remove(id);
+        FakeTeams.join(id, first);
+        FakeTeams.LOOKUPS.remove(id);
         for (int i = 0; i < 5; i++) {
             helper.assertValueEqual(TeamBudget.team(helper.getLevel(), owner), first, "the team");
         }
-        helper.assertValueEqual(FAKE_LOOKUPS.getOrDefault(id, 0), 1, "lookups for five runs");
-        FAKE_TEAMS.put(id, second);
-        helper.assertValueEqual(TeamBudget.team(helper.getLevel(), owner), first, "the cached team");
-        TeamBudget.forgetTeams();
+        helper.assertValueEqual(FakeTeams.LOOKUPS.getOrDefault(id, 0), 1, "lookups for five runs");
+        FakeTeams.join(id, second);
         helper.assertValueEqual(TeamBudget.team(helper.getLevel(), owner), second, "the team after a change");
-        helper.assertValueEqual(FAKE_LOOKUPS.getOrDefault(id, 0), 2, "lookups after a change");
-        FAKE_TEAMS.remove(id);
-        helper.startSequence().thenIdle(TeamBudget.TEAM_CACHE_TICKS).thenExecute(() -> {
-            helper.assertValueEqual(TeamBudget.team(helper.getLevel(), owner), id, "the team after leaving");
-            helper.assertValueEqual(FAKE_LOOKUPS.getOrDefault(id, 0), 3, "lookups once expired");
-            FAKE_LOOKUPS.remove(id);
-        }).thenSucceed();
+        helper.assertValueEqual(FakeTeams.LOOKUPS.getOrDefault(id, 0), 2, "lookups after a change");
+        FakeTeams.leave(id);
+        helper.assertValueEqual(TeamBudget.team(helper.getLevel(), owner), Teams.soloTeam(id),
+                "the team after leaving");
+        FakeTeams.LOOKUPS.remove(id);
+        helper.succeed();
     }
 
     /**
-     * A team mod's team (FTB Teams through {@code compat.ftbteams}; here a fake {@link TeamSource}) decides the logic
+     * A team mod's team (FTB Teams through Lib's {@code compat.ftbteams}; here {@link FakeTeams}) decides the logic
      * team: the owner and a teammate in its team share it and both get a team toast, a player in no team keeps their
      * own (the research-team fallback) and gets nothing, and the run is charged to the team. The fake is installed for
      * the whole run and answers only for this test's players, so tests running beside it see no team mod.
@@ -870,19 +844,18 @@ public final class LogicActionGameTests {
     @SuppressWarnings("removal") // makeMockServerPlayerInLevel is the way to put a player on the player list
     private static void teamSource(GameTestHelper helper) {
         NoticeDelivery.setSender(RECORDER);
-        installFakeTeams();
         ServerPlayer owner = GameTestHelpers.makeMockServerPlayerInLevel(helper);
         ServerPlayer teammate = GameTestHelpers.makeMockServerPlayerInLevel(helper);
         ServerPlayer outsider = GameTestHelpers.makeMockServerPlayerInLevel(helper);
         UUID team = UUID.randomUUID();
-        FAKE_TEAMS.put(owner.getUUID(), team);
-        FAKE_TEAMS.put(teammate.getUUID(), team);
+        FakeTeams.join(owner.getUUID(), team);
+        FakeTeams.join(teammate.getUUID(), team);
         LogicControllerBlockEntity entity = setUp(helper, "la_team_source");
         entity.setOwner(OwnerRecord.of(owner));
         helper.assertValueEqual(TeamBudget.team(helper.getLevel(), entity), team, "the controller's team");
         helper.assertValueEqual(TeamBudget.team(helper.getLevel(), OwnerRecord.of(teammate)), team, "teammate's team");
-        helper.assertValueEqual(TeamBudget.team(helper.getLevel(), OwnerRecord.of(outsider)), outsider.getUUID(),
-                "the outsider's team");
+        helper.assertValueEqual(TeamBudget.team(helper.getLevel(), OwnerRecord.of(outsider)),
+                Teams.soloTeam(outsider.getUUID()), "the outsider's team");
         String text = "pump on";
         String expected = "toast:" + text;
         LogicGraph<LogicKey> graph = onPulse(NodeTypes.NOTIFY,
@@ -899,8 +872,8 @@ public final class LogicActionGameTests {
                     helper.assertValueEqual(received(owner), List.of(expected), "the owner got");
                     helper.assertValueEqual(received(outsider), List.of(), "the outsider got");
                     helper.assertTrue(TeamBudget.total(team) > before[0], "the run was not charged to the team");
-                    FAKE_TEAMS.remove(owner.getUUID());
-                    FAKE_TEAMS.remove(teammate.getUUID());
+                    FakeTeams.leave(owner.getUUID());
+                    FakeTeams.leave(teammate.getUUID());
                     helper.getLevel().getServer().getPlayerList().remove(owner);
                     helper.getLevel().getServer().getPlayerList().remove(teammate);
                     helper.getLevel().getServer().getPlayerList().remove(outsider);

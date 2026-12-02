@@ -1,17 +1,16 @@
 package dev.silencebound.maxtech.storage.research.source;
 
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import java.util.List;
-import java.util.Objects;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -74,16 +73,15 @@ public final class ResearchScannerItem extends Item {
 
     /** Scans {@code block} for {@code player}'s team; the cooldown is the caller's. Server thread. */
     public static Result scan(ServerPlayer player, Block block) {
-        if (!Research.active()) {
+        if (!StorageResearch.active()) {
             return Result.OFF;
         }
-        MinecraftServer server = Objects.requireNonNull(player.level().getServer());
-        ResearchTeam team = Research.team(player, false);
+        ResearchState team = StorageResearch.team(player);
         ResourceLocation id = BuiltInRegistries.BLOCK.getKey(block);
-        if (!SourceData.get(server).scan(team, id)) {
+        if (!Research.see(team, StorageResearch.SCANNED, id)) {
             return Result.KNOWN;
         }
-        SourcePoints.award(server, team, StorageServerConfig.SCANNER_POINTS.getAsLong());
+        SourcePoints.award(team, StorageServerConfig.SCANNER_POINTS.getAsLong());
         return Result.NEW;
     }
 

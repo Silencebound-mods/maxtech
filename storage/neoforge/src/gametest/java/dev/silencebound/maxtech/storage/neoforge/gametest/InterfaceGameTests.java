@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
@@ -31,8 +33,7 @@ import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -408,11 +409,10 @@ public final class InterfaceGameTests {
     private static void researchGate(GameTestHelper helper) {
         TestStorage.TestDevice drive = network(helper, POWER);
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "iface_research");
-        ResearchTeam team = Research.team(owner, true);
+        ResearchState team = StorageResearch.team(owner);
         InterfaceBlockEntity iface = interfaceBlock(helper);
         BlockState state = helper.getBlockState(INTERFACE);
         state.getBlock().setPlacedBy(helper.getLevel(), helper.absolutePos(INTERFACE), state, owner, ItemStack.EMPTY);
-        MinecraftServer server = helper.getLevel().getServer();
         long[] runs = new long[1];
         helper.startSequence().thenWaitUntil(() -> inNetwork(helper, drive, iface)).thenExecute(() -> {
             drive.provider.setDirect(COBBLE, 50);
@@ -425,11 +425,11 @@ public final class InterfaceGameTests {
         }).thenIdle(20).thenExecute(() -> {
             helper.assertValueEqual(NetworkGameTests.taskRuns(NetworkGameTests.net(helper, drive)), runs[0],
                     "task runs while locked");
-            Research.addPoints(server, team, 1000);
-            helper.assertValueEqual(Research.spendPoints(server, team, MaxtechStorage.id("port_tier_2")),
-                    Research.Result.DONE, "Port Tier 2");
-            helper.assertValueEqual(Research.spendPoints(server, team, MaxtechStorage.id("interface")),
-                    Research.Result.DONE, "Interface");
+            Research.addPoints(team, 1000);
+            helper.assertValueEqual(Research.spendPoints(team, MaxtechStorage.id("port_tier_2")), Research.Result.DONE,
+                    "Port Tier 2");
+            helper.assertValueEqual(Research.spendPoints(team, MaxtechStorage.id("interface")), Research.Result.DONE,
+                    "Interface");
         }).thenWaitUntil(() -> helper.assertValueEqual(iface.worker().itemStock().getAmountAsLong(0), 10L,
                 "stocked after research")).thenSucceed();
     }
