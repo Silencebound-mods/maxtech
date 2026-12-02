@@ -13,7 +13,6 @@ import dev.silencebound.maxtech.storage.shim.render.Material;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
@@ -27,13 +26,13 @@ import net.minecraft.world.phys.AABB;
  * renderer, nothing ticks; all parts are baked once when models bake.
  *
  * <p>
- * Each face is two quads. The plate ({@code controller/face/plate_<edges>}, cutout) lies on the block face; its grooves
- * are cut out and its 1 px frame drawn only on the edges {@link ControllerFace#edges} picks from the neighbours at
- * chunk meshing (16 sprites, one per edge mask). Behind it, {@link #GLOW_INSET} pixels into the block, lies the glow
- * plane ({@code glow_<status>_<phase>}), opaque and full-bright, seen through the grooves; it is never coplanar with
- * the plate. The glow sprites are vanilla texture animations that all run on the block atlas's one clock; each status
- * has {@link ControllerFace#PHASES} copies started at different frames, and every face takes the copy for its distance
- * from the multiblock's centre ({@link ControllerFace#phase}, from the block entity's synced
+ * Each face is two layers. The plate ({@code controller/face/plate}, cutout) is the block's datagen model, Lib's
+ * connected-texture model: its grooves are cut out and its 1 px frame drawn only on the multiblock's outer edges and
+ * inner corners, from the connections Lib keeps in the block states. Behind it, {@link #GLOW_INSET} pixels into the
+ * block, lies the glow plane ({@code glow_<status>_<phase>}), opaque and full-bright, seen through the grooves; it is
+ * never coplanar with the plate. The glow sprites are vanilla texture animations that all run on the block atlas's one
+ * clock; each status has {@link ControllerFace#PHASES} copies started at different frames, and every face takes the
+ * copy for its distance from the multiblock's centre ({@link ControllerFace#phase}, from the block entity's synced
  * {@link ControllerBlockEntity#GLOW_CENTRE}), so faces further out light up later and the waves travel outward block by
  * block. Off has one still, unlit glow plane.
  */
@@ -44,40 +43,39 @@ final class ControllerFaceModel implements DynamicBlockStateModel {
     private static final Direction[] FACES = Direction.values();
     private static final int FULL_BRIGHT = 15;
 
-    /** By face ({@link Direction#get3DDataValue()}) * 16 + edge mask. */
-    private final BlockStateModelPart[] plates = new BlockStateModelPart[FACES.length * 16];
-    /** Per status: by face * PHASES + phase (off: one per face). */
-    private final EnumMap<ControllerStatus, BlockStateModelPart[]> glows = new EnumMap<>(ControllerStatus.class);
-    private final Material.Baked particle;
+    private final BlockStateModel plate;
+    private final Glow glow;
 
     /**
-     * {@code plates} holds the 16 plate sprites by edge mask; {@code glows} the glow sprites per status, one per phase
-     * for an animated status, a single one for off.
+     * {@code plate} is the state's baked datagen model (Lib's connected-texture model); {@code glow} the glow planes.
      */
-    ControllerFaceModel(List<Material.Baked> plates, Map<ControllerStatus, List<Material.Baked>> glows) {
-        this.particle = plates.get(ControllerFace.ALL);
-        for (Direction face : FACES) {
-            for (int mask = 0; mask < 16; mask++) {
-                this.plates[face.get3DDataValue() * 16 + mask] = QuadBaking
-                        .part(List.of(new QuadBaking.Face(new AABB(0, 0, 0, 16, 16, 16), face, plates.get(mask), WHOLE,
-                                Quadrant.R0, -1, true)), particle);
-            }
-        }
-        for (ControllerStatus status : ControllerStatus.values()) {
-            List<Material.Baked> sprites = glows.get(status);
-            if (sprites == null) {
-                throw new IllegalArgumentException("No glow sprites for " + status);
-            }
-            int emission = status == ControllerStatus.OFF ? 0 : FULL_BRIGHT;
-            BlockStateModelPart[] parts = new BlockStateModelPart[FACES.length * sprites.size()];
-            for (Direction face : FACES) {
-                for (int phase = 0; phase < sprites.size(); phase++) {
-                    parts[face.get3DDataValue() * sprites.size() + phase] = QuadBaking
-                            .part(List.of(new QuadBaking.Face(inset(face), face, sprites.get(phase), WHOLE, Quadrant.R0,
-                                    -1, true, emission)), particle);
+    ControllerFaceModel(BlockStateModel plate, Glow glow) {
+        this.plate = plate;
+        this.glow = glow;
+    }
+
+    /** The glow planes, baked once for every controller state: per status, by face * phases + phase. */
+    static final class Glow {
+        private final EnumMap<ControllerStatus, BlockStateModelPart[]> parts = new EnumMap<>(ControllerStatus.class);
+
+        /** {@code sprites} holds the glow sprites per status: one per phase for an animated status, one for off. */
+        Glow(Map<ControllerStatus, List<Material.Baked>> sprites, Material.Baked particle) {
+            for (ControllerStatus status : ControllerStatus.values()) {
+                List<Material.Baked> list = sprites.get(status);
+                if (list == null) {
+                    throw new IllegalArgumentException("No glow sprites for " + status);
                 }
+                int emission = status == ControllerStatus.OFF ? 0 : FULL_BRIGHT;
+                BlockStateModelPart[] baked = new BlockStateModelPart[FACES.length * list.size()];
+                for (Direction face : FACES) {
+                    for (int phase = 0; phase < list.size(); phase++) {
+                        baked[face.get3DDataValue() * list.size() + phase] = QuadBaking
+                                .part(List.of(new QuadBaking.Face(inset(face), face, list.get(phase), WHOLE,
+                                        Quadrant.R0, -1, true, emission)), particle);
+                    }
+                }
+                parts.put(status, baked);
             }
-            this.glows.put(status, parts);
         }
     }
 
@@ -96,49 +94,26 @@ final class ControllerFaceModel implements DynamicBlockStateModel {
     @Override
     public void collectParts(BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random,
             List<BlockStateModelPart> output) {
-        int occupancy = occupancy(level, pos);
+        plate.collectParts(level, pos, state, random, output);
         Integer packed = level.getModelData(pos).get(ControllerBlockEntity.GLOW_CENTRE);
         int centre = packed == null ? 0 : packed;
         ControllerStatus status = state.hasProperty(ControllerBlock.STATUS)
                 ? state.getValue(ControllerBlock.STATUS)
                 : ControllerStatus.OFF;
-        BlockStateModelPart[] glow = glows.get(status);
-        if (glow == null) {
+        BlockStateModelPart[] parts = glow.parts.get(status);
+        if (parts == null) {
             return;
         }
-        int phases = glow.length / FACES.length;
+        int phases = parts.length / FACES.length;
         for (Direction face : FACES) {
-            output.add(plates[face.get3DDataValue() * 16 + ControllerFace.edges(face, occupancy)]);
             int phase = phases == 1 ? 0 : ControllerFace.phase(centre, face);
-            output.add(glow[face.get3DDataValue() * phases + phase]);
+            output.add(parts[face.get3DDataValue() * phases + phase]);
         }
-    }
-
-    /**
-     * The controller blocks among the 18 neighbours a face's edges read (the six beside the block and the twelve along
-     * its edges), as {@link ControllerFace}'s occupancy cube. Meshing reads a region one section around, so all lie
-     * inside it.
-     */
-    private static int occupancy(BlockAndTintGetter level, BlockPos pos) {
-        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
-        int bits = 0;
-        for (int dz = -1; dz <= 1; dz++) {
-            for (int dy = -1; dy <= 1; dy++) {
-                for (int dx = -1; dx <= 1; dx++) {
-                    int away = Math.abs(dx) + Math.abs(dy) + Math.abs(dz);
-                    if ((away == 1 || away == 2) && level.getBlockState(at.setWithOffset(pos, dx, dy, dz))
-                            .getBlock() instanceof ControllerBlock) {
-                        bits |= ControllerFace.bit(dx, dy, dz);
-                    }
-                }
-            }
-        }
-        return bits;
     }
 
     @Override
     public Material.Baked particleMaterial() {
-        return particle;
+        return plate.particleMaterial();
     }
 
     @Override

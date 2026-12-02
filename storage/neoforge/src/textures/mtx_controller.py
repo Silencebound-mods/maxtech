@@ -11,8 +11,8 @@ The connected-texture model from M7R item 7 (``ControllerFaceModel``) stays: emi
 cutout plate on the block face with a full-bright glow plane behind it.
 
 * ``block/controller/face/plate_<mask>``: the plate. Bit 1 top, 2 right, 4 bottom, 8 left set where the edge is open
-  (framed), so ``plate_15`` is a lone block's face. Cut out (alpha 0): the sigil, the accent line on an open bottom
-  edge, and the two middle pixels of every connected edge.
+  (framed); mask 15, a lone block's face, is ``plate`` (the names Lib's connected-texture model reads). Cut out
+  (alpha 0): the sigil, the accent line on an open bottom edge, and the two middle pixels of every connected edge.
 * ``block/controller/face/glow_<status>_<phase>``: the glow plane seen through the cuts, a 16-frame strip; phase ``p``
   starts ``2 p`` frames later, so faces further from the multiblock's centre light up later. The wave runs outward from
   the face's centre (``aeTile``'s ``cos(d * .35 - t)``); the line pixels on all four edges glow with it, brighter, as
@@ -143,7 +143,7 @@ def meta(frametime):
 
 def outputs():
     """(path relative to textures/, canvas, frametime or None) for every sprite."""
-    out = [(f"{FOLDER}/plate_{mask}", plate(mask), None) for mask in range(16)]
+    out = [(f"{FOLDER}/plate" if mask == 15 else f"{FOLDER}/plate_{mask}", plate(mask), None) for mask in range(16)]
     for status, (_, frametime) in STATUS.items():
         for phase in range(PHASES):
             out.append((f"{FOLDER}/glow_{status}_{phase}", glow_strip(status, phase), frametime))

@@ -12,6 +12,7 @@ import dev.silencebound.maxtech.lib.api.multiblock.MultiblockType;
 import dev.silencebound.maxtech.lib.api.multiblock.Need;
 import dev.silencebound.maxtech.lib.api.multiblock.PreviewSource;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.cluster.ClusterLines;
 import dev.silencebound.maxtech.storage.cluster.ClusterNeeds;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -220,10 +221,7 @@ public final class CpuCluster {
 
     /** {@code need} as a line of Lib's preview. */
     public static Need line(ClusterNeeds.Need need) {
-        BlockPos pos = BlockPos.of(need.pos());
-        return Need.of(need.kind().key(), BlockInfoSink.Tone.valueOf(need.kind().tone().name()), need.a(), need.b(),
-                need.c(), Component.literal(String.valueOf(pos.getX())), Component.literal(String.valueOf(pos.getY())),
-                Component.literal(String.valueOf(pos.getZ())));
+        return ClusterLines.line(need);
     }
 
     /**

@@ -12,8 +12,8 @@ import net.minecraft.core.Direction;
 import org.junit.jupiter.api.Test;
 
 /**
- * The controller face's connected-texture mask and glow phase (M7R item 7), and the committed sprites against the
- * design's pixel rules (design 1 "Runic sigil" in the family style 2a, MTX item 2).
+ * The controller face's glow phase (M7R item 7), and the committed sprites against the design's pixel rules (design 1
+ * "Runic sigil" in the family style 2a, MTX item 2). The frame's edge maths is Lib's ({@code ConnectedFacesTest}).
  */
 class ControllerFaceTest {
     /** One quarter of the sigil, pixels 1 to 7 from the top left; mirrored both ways it fills pixels 1 to 14. */
@@ -23,15 +23,6 @@ class ControllerFaceTest {
     private static final int PLATE = 0x1c2026;
     private static final int PLATE2 = 0x22272e;
     private static final String FOLDER = "/assets/maxtech_storage/textures/block/controller/face/";
-
-    private static int bit(Direction side) {
-        return ControllerFace.bit(side.getStepX(), side.getStepY(), side.getStepZ());
-    }
-
-    private static int bit(Direction side, Direction face) {
-        return ControllerFace.bit(side.getStepX() + face.getStepX(), side.getStepY() + face.getStepY(),
-                side.getStepZ() + face.getStepZ());
-    }
 
     private static boolean groove(int x, int y) {
         int mx = Math.min(x, 15 - x);
@@ -59,80 +50,16 @@ class ControllerFaceTest {
         return y == 15 && x >= 4 && x <= 11 && (mask & ControllerFace.BOTTOM) != 0;
     }
 
+    /** The plate sprite of edge mask {@code mask}, named as Lib's connected-texture model wants it. */
+    private static String plate(int mask) {
+        return mask == ControllerFace.ALL ? "plate" : "plate_" + mask;
+    }
+
     private static BufferedImage sprite(String name) throws IOException {
         try (InputStream in = ControllerFaceTest.class.getResourceAsStream(FOLDER + name + ".png")) {
             assertNotNull(in, name);
             return ImageIO.read(in);
         }
-    }
-
-    @Test
-    void loneBlockFramesEveryEdge() {
-        for (Direction face : Direction.values()) {
-            assertEquals(ControllerFace.ALL, ControllerFace.edges(face, 0), face.getName());
-        }
-    }
-
-    /** All 16 neighbour combinations in each face's plane: the frame stays only on the sides without a neighbour. */
-    @Test
-    void frameOnlyOnOpenSides() {
-        for (Direction face : Direction.values()) {
-            for (int present = 0; present < 16; present++) {
-                int occupancy = 0;
-                for (int i = 0; i < 4; i++) {
-                    if ((present & (1 << i)) != 0) {
-                        occupancy |= bit(ControllerFace.edge(face, i));
-                    }
-                }
-                // Blocks behind the face, and diagonal ones that cover no neighbour's face, change nothing.
-                occupancy |= bit(face.getOpposite());
-                assertEquals(ControllerFace.ALL & ~present, ControllerFace.edges(face, occupancy),
-                        face.getName() + " neighbours " + present);
-            }
-        }
-    }
-
-    /** A neighbour whose own face on this side is covered by a controller block is an inner corner: the frame stays. */
-    @Test
-    void coveredNeighbourKeepsTheFrame() {
-        for (Direction face : Direction.values()) {
-            for (int i = 0; i < 4; i++) {
-                Direction side = ControllerFace.edge(face, i);
-                int open = ControllerFace.edges(face, bit(side));
-                assertEquals(0, open & (1 << i), face.getName() + " joined to the " + side.getName());
-                int covered = ControllerFace.edges(face, bit(side) | bit(side, face));
-                assertEquals(1 << i, covered & (1 << i), face.getName() + " inner corner to the " + side.getName());
-            }
-        }
-    }
-
-    /**
-     * The edge table matches the full-face UVs of vanilla's {@code FaceBakery.defaultFaceUV}: edges lie in the face's
-     * plane, right x down points into the block (u right, v down seen from outside), and sides have their top up.
-     */
-    @Test
-    void edgesFollowTheTextureOrientation() {
-        for (Direction face : Direction.values()) {
-            Direction top = ControllerFace.edge(face, 0);
-            Direction right = ControllerFace.edge(face, 1);
-            Direction bottom = ControllerFace.edge(face, 2);
-            Direction left = ControllerFace.edge(face, 3);
-            assertEquals(top.getOpposite(), bottom, face.getName());
-            assertEquals(right.getOpposite(), left, face.getName());
-            assertTrue(top.getAxis() != face.getAxis() && right.getAxis() != face.getAxis(), face.getName());
-            int cx = right.getStepY() * bottom.getStepZ() - right.getStepZ() * bottom.getStepY();
-            int cy = right.getStepZ() * bottom.getStepX() - right.getStepX() * bottom.getStepZ();
-            int cz = right.getStepX() * bottom.getStepY() - right.getStepY() * bottom.getStepX();
-            Direction opposite = face.getOpposite();
-            assertEquals(opposite.getStepX(), cx, face.getName());
-            assertEquals(opposite.getStepY(), cy, face.getName());
-            assertEquals(opposite.getStepZ(), cz, face.getName());
-            if (face.getAxis().isHorizontal()) {
-                assertEquals(Direction.UP, top, face.getName());
-            }
-        }
-        assertEquals(Direction.NORTH, ControllerFace.edge(Direction.UP, 0));
-        assertEquals(Direction.SOUTH, ControllerFace.edge(Direction.DOWN, 0));
     }
 
     @Test
@@ -170,11 +97,11 @@ class ControllerFaceTest {
     @Test
     void platesFollowTheDesign() throws IOException {
         for (int mask = 0; mask < 16; mask++) {
-            BufferedImage plate = sprite("plate_" + mask);
+            BufferedImage plate = sprite(plate(mask));
             for (int y = 0; y < 16; y++) {
                 for (int x = 0; x < 16; x++) {
                     int argb = plate.getRGB(x, y);
-                    String at = "plate_" + mask + " at " + x + "," + y;
+                    String at = plate(mask) + " at " + x + "," + y;
                     boolean cut = groove(x, y) || joint(x, y, mask) || accentLine(x, y, mask);
                     assertEquals(cut, (argb >>> 24) == 0, at + " cut out");
                     if (cut) {

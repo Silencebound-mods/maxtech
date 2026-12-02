@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.info.BlockInfoProvider;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
+import dev.silencebound.maxtech.lib.api.multiblock.Multiblocks;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.research.Research;
@@ -28,6 +29,7 @@ import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
+import dev.silencebound.maxtech.storage.controller.ControllerMultiblock;
 import dev.silencebound.maxtech.storage.controller.ControllerStatus;
 import dev.silencebound.maxtech.storage.controller.card.CardKind;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionBlock;
@@ -63,6 +65,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -97,7 +100,7 @@ public final class ControllerClusterGameTests {
         register("controller_no_device_limit", ControllerClusterGameTests::noDeviceLimit);
         register("controller_break_middle_primary", ControllerClusterGameTests::breakMiddlePrimary);
         register("controller_break_primary_splits_groups", ControllerClusterGameTests::breakPrimarySplitsGroups);
-        register("controller_member_keeps_unloaded_primary", ControllerClusterGameTests::memberKeepsUnloadedPrimary);
+        register("controller_unloaded_primary_rejoins", ControllerClusterGameTests::unloadedPrimaryRejoins);
         register("controller_keeps_energy_in_item", ControllerClusterGameTests::keepsEnergyInItem);
         register("controller_multiblock_saves", ControllerClusterGameTests::multiblockSaves);
         register("controller_old_cluster_save_migrates", ControllerClusterGameTests::oldClusterSaveMigrates);
@@ -479,44 +482,88 @@ public final class ControllerClusterGameTests {
     }
 
     /**
-     * A member whose primary sits in an unloaded chunk (simulated: the block is loaded again from data that names a
-     * primary far away) stays a member when a nearby controller's fill passes it; it is not freed as if its primary
-     * were gone. Once it loads with its real primary again, that primary takes it back, and the FE is never doubled.
+     * A member whose primary unloads (taken out as an unload does) does nothing until the primary loads again: it forms
+     * no controller of its own and joins no other by itself. A controller placed next to it meanwhile takes it (Lib
+     * fills over blocks of no loaded multiblock); when the primary loads it takes its blocks back and, placed first,
+     * merges the newer controller: one controller of three blocks, with both FE and the newer one's card and name gone,
+     * nothing lost or doubled.
      */
-    private static void memberKeepsUnloadedPrimary(GameTestHelper helper) {
+    private static void unloadedPrimaryRejoins(GameTestHelper helper) {
         BlockPos core = new BlockPos(5, 1, 5);
         BlockPos member = core.east();
+        BlockPos stray = member.east();
         helper.setBlock(core, ControllerContent.CONTROLLER.get());
-        BlockPos far = helper.absolutePos(core).offset(100_000, 0, 0);
+        long corePos = helper.absolutePos(core).asLong();
+        CompoundTag[] saved = new CompoundTag[1];
         helper.startSequence().thenIdle(2).thenExecute(() -> placeAll(helper, List.of(member)))
                 .thenWaitUntil(() -> helper.assertValueEqual(block(helper, core).blockCount(), 2, "two blocks"))
                 .thenExecute(() -> {
-                    helper.assertFalse(helper.getLevel().isLoaded(far), "the far position is not loaded");
                     NetworkGameTests.power(helper, core, 5_000);
-                    reloadMember(helper, member, far.asLong());
-                    block(helper, core).detectNow();
-                    ControllerBlockEntity kept = block(helper, member);
-                    helper.assertFalse(kept.isPrimary(), "still a member");
-                    helper.assertValueEqual(kept.primaryPos(), far.asLong(), "of its unloaded primary");
-                    helper.assertValueEqual(block(helper, core).blockCount(), 1, "not taken by the other");
-                    helper.assertValueEqual(block(helper, core).buffer().stored() + kept.buffer().stored(), 5_000L,
-                            "no FE doubled");
-                    reloadMember(helper, member, helper.absolutePos(core).asLong());
-                    block(helper, core).detectNow();
-                    helper.assertValueEqual(block(helper, core).blockCount(), 2, "taken back");
+                    saved[0] = unload(helper, core);
+                    // In the same tick: a later lookup would make an empty block entity under the core's block.
+                    ControllerBlockEntity waiting = block(helper, member);
+                    waiting.detectNow();
+                    helper.assertFalse(waiting.isPrimary(), "no controller of its own");
+                    helper.assertValueEqual(waiting.primaryPos(), corePos, "still its primary's");
+                    helper.assertTrue(waiting.primary() == null, "its primary is not loaded");
+                    helper.assertTrue(Multiblocks
+                            .find(ControllerMultiblock.TYPE, helper.getLevel(), helper.absolutePos(member)).isEmpty(),
+                            "in no multiblock");
+                    helper.setBlock(stray, ControllerContent.CONTROLLER.get());
+                }).thenWaitUntil(() -> {
+                    // The core's block stays (a test cannot unload its chunk), so the fill takes its place too.
+                    helper.assertTrue(block(helper, stray).blockCount() >= 2, "the newer controller took it");
+                    helper.assertValueEqual(block(helper, member).primaryPos(), helper.absolutePos(stray).asLong(),
+                            "the member's new primary");
+                    helper.assertTrue(block(helper, stray).cards().usable() > 0, "card slots");
+                }).thenExecute(() -> {
+                    ControllerCardGameTests.install(helper, stray, CardKind.BATCH_AMPLIFIER, 1);
+                    NetworkGameTests.power(helper, stray, 3_000);
+                    helper.assertValueEqual(block(helper, stray).rename("Stray Net"), NetworkNames.Renamed.DONE,
+                            "named");
+                    load(helper, core, saved[0]);
+                }).thenWaitUntil(() -> {
+                    ControllerBlockEntity primary = block(helper, core);
+                    helper.assertTrue(primary.isPrimary(), "the primary, placed first, keeps its state");
+                    helper.assertValueEqual(primary.blockCount(), 3, "one controller of three blocks");
+                    helper.assertFalse(block(helper, stray).isPrimary(), "the newer controller merged");
+                    helper.assertValueEqual(block(helper, member).primaryPos(), corePos, "the member is back");
+                    helper.assertValueEqual(primary.buffer().stored(), 8_000L, "both FE in the primary");
+                }).thenExecute(() -> {
                     helper.assertValueEqual(
-                            block(helper, core).buffer().stored() + block(helper, member).buffer().stored(), 5_000L,
-                            "still no FE doubled");
+                            block(helper, member).buffer().stored() + block(helper, stray).buffer().stored(), 0L,
+                            "no FE left behind or doubled");
+                    helper.assertValueEqual(block(helper, core).cards(CardKind.BATCH_AMPLIFIER), 1, "the card moved");
+                    helper.assertValueEqual(ControllerCardGameTests.droppedCards(helper, stray), 0, "none dropped");
+                    helper.assertTrue(NetworkNames.get(helper.getLevel().getServer()).find("Stray Net").isEmpty(),
+                            "the newer name is free again");
+                    helper.assertValueEqual(NetworkGameTests.state(helper, core).controllerCount(), 1,
+                            "one controller");
                 }).thenSucceed();
     }
 
-    /** Replaces the block entity at {@code pos} with one loaded from its own data, pointing at {@code primary}. */
-    private static void reloadMember(GameTestHelper helper, BlockPos pos, long primary) {
-        CompoundTag tag = block(helper, pos).saveWithoutMetadata(helper.getLevel().registryAccess());
-        tag.putLong("primary", primary);
-        ControllerBlockEntity loaded = new ControllerBlockEntity(helper.absolutePos(pos), helper.getBlockState(pos));
-        loaded.loadCustomOnly(tag, helper.getLevel().registryAccess());
-        helper.getLevel().setBlockEntity(loaded);
+    /** Saves the block entity at {@code pos} and takes it out of its chunk, as an unload does. */
+    static CompoundTag unload(GameTestHelper helper, BlockPos pos) {
+        BlockPos abs = helper.absolutePos(pos);
+        BlockEntity entity = helper.getLevel().getBlockEntity(abs);
+        if (entity == null) {
+            throw new GameTestAssertException(("Nothing to unload at " + pos.toShortString()));
+        }
+        CompoundTag tag = entity.saveWithFullMetadata(helper.getLevel().registryAccess());
+        entity.onChunkUnloaded();
+        helper.getLevel().getChunkAt(abs).removeBlockEntity(abs);
+        return tag;
+    }
+
+    /** Loads the block entity at {@code pos} from {@code tag} into its chunk, as a chunk load does. */
+    static void load(GameTestHelper helper, BlockPos pos, CompoundTag tag) {
+        BlockPos abs = helper.absolutePos(pos);
+        BlockEntity loaded = BlockEntity.loadStatic(abs, helper.getLevel().getBlockState(abs), tag,
+                helper.getLevel().registryAccess());
+        if (loaded == null) {
+            throw new GameTestAssertException(("Nothing loaded at " + pos.toShortString()));
+        }
+        helper.getLevel().getChunkAt(abs).addAndRegisterBlockEntity(loaded);
     }
 
     /** 40 devices on a tier-4 trunk all join: the controller sets no device limit any more (M7R item 1). */

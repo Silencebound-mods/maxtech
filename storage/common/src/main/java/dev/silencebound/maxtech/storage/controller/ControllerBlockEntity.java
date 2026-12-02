@@ -12,6 +12,12 @@ import dev.silencebound.maxtech.lib.api.energy.EnergyPriority;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
+import dev.silencebound.maxtech.lib.api.multiblock.Multiblock;
+import dev.silencebound.maxtech.lib.api.multiblock.MultiblockCore;
+import dev.silencebound.maxtech.lib.api.multiblock.Multiblocks;
+import dev.silencebound.maxtech.lib.api.save.SaveViews;
+import it.unimi.dsi.fastutil.longs.LongCollection;
+import it.unimi.dsi.fastutil.longs.LongIterator;
 import dev.silencebound.maxtech.lib.api.network.NetworkManager;
 import dev.silencebound.maxtech.lib.api.network.NetworkType;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
@@ -105,6 +111,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import dev.silencebound.maxtech.lib.shim.transfer.TransferPreconditions;
 import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
@@ -155,12 +162,8 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
     private static final String SHEDDING_ARMED = "shedding_armed";
     private static final String MEMBERS = "members";
     private static final String KINDS = "kinds";
-    private static final String BLOCKS = "blocks";
-    private static final String DARK = "dark";
     private static final String PRIMARY = "primary";
     private static final String DARK_PART = "dark_part";
-    private static final String OVER = "over";
-    private static final String CAP = "cap";
     private static final String SECURITY = "security";
     private static final String NETWORK_NAME = "network_name";
     private static final String CRAFT_LIMITS = "craft_limits";
@@ -202,7 +205,10 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
     private @Nullable ControllerBlockEntity primaryCache;
     /** A member over the size cap: it belongs to the multiblock but adds nothing. Saved. */
     private boolean darkPart;
-    /** Primary only: the active member blocks in fill order, and the dark ones. Saved. */
+    /**
+     * Primary only: the active member blocks in fill order, and the dark ones, as Lib's view had them at the last
+     * settle or load (Lib saves them with the core). A cache for stats, routes and status.
+     */
     private final LongArrayList blocks = new LongArrayList();
     private final LongArrayList darkBlocks = new LongArrayList();
     /** Primary only: the attached modules in fill order, and their kinds' indices. Saved. */
@@ -216,10 +222,16 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
     private LongList exits = LongLists.EMPTY_LIST;
     private int[] counts = new int[ModuleKind.count()];
     private @Nullable ClusterStats stats;
-    /** Whether the last fill found more blocks than the size cap allows (the rest stay dark). */
+    /** Whether the last settle found more blocks than the size cap allows (the rest stay dark). */
     private boolean over;
-    /** The size cap at the last fill. */
+    /** The size cap at the last settle. */
     private int cap;
+    /** What Lib keeps for this block while it is its multiblock's core: saved, restored when the chunk loads. */
+    private final MultiblockCore<ControllerMultiblock.State> core = Multiblocks.newCore(ControllerMultiblock.TYPE);
+    /** A settle was asked for and runs on the next block tick. Not saved. */
+    private boolean settlePending;
+    /** This broken core handed its state to another block of the multiblock. Not saved. */
+    private boolean handedOver;
     /** Find the multiblock once after loading (an old save, {@link #REDETECT}). */
     private boolean redetect;
     /** Game time the block was placed at; saved, so which controller is in charge survives reloads. */
@@ -350,7 +362,10 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
         primaryCache = null;
         Level current = level;
         BlockPos at = BlockPos.of(primaryPos);
-        if (current != null && current.isLoaded(at) && current.getBlockEntity(at) instanceof ControllerBlockEntity p
+        // The chunk's own lookup: Level.getBlockEntity would make an empty one under a controller block without one.
+        if (current != null && current.isLoaded(at)
+                && current.getChunkAt(at).getBlockEntity(at,
+                        LevelChunk.EntityCreationType.CHECK) instanceof ControllerBlockEntity p
                 && p != this && p.isPrimary() && !p.isRemoved()) {
             primaryCache = p;
             return p;
@@ -978,34 +993,38 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
     }
 
     /**
-     * Finds the multiblock now rather than on the next tick (tests and diagnostics). Server side; does nothing on a
-     * client.
+     * Fills the multiblock again and settles it now rather than on the next tick (tests and diagnostics). Server side;
+     * does nothing on a client.
      */
     public void detectNow() {
-        if (level instanceof ServerLevel server) {
-            detectCluster(server);
+        if (level instanceof ServerLevel server && !isRemoved()) {
+            ControllerMultiblock.refill(server, worldPosition);
+            ControllerBlockEntity target = isPrimary() ? this : primary();
+            (target != null ? target : this).detectCluster(server);
         }
     }
 
     /**
-     * Asks the primary for a fill on its next tick; several asks in one tick cost one fill. A member whose primary is
+     * Asks the multiblock's core to settle on its next tick; several asks in one tick cost one. A block whose core is
      * not loaded checks itself on its own next tick. Server side.
      */
     public void requestDetect() {
-        if (!(level instanceof ServerLevel server) || isRemoved()) {
+        if (!(level instanceof ServerLevel) || isRemoved()) {
             return;
         }
         ControllerBlockEntity target = isPrimary() ? this : primary();
-        if (target == null) {
-            target = this;
-        }
-        Block block = target.getBlockState().getBlock();
-        if (!server.getBlockTicks().hasScheduledTick(target.worldPosition, block)) {
-            server.scheduleTick(target.worldPosition, block, 1);
+        (target != null ? target : this).requestSettle();
+    }
+
+    /** Has this block settle on its next tick (a core its multiblock, another block its membership). */
+    void requestSettle() {
+        if (level instanceof ServerLevel server && !isRemoved()) {
+            settlePending = true;
+            scheduleOwnTick(server);
         }
     }
 
-    /** Schedules this block's own tick (a member checking its primary). */
+    /** Schedules this block's own tick. */
     private void scheduleOwnTick(ServerLevel server) {
         Block block = getBlockState().getBlock();
         if (!server.getBlockTicks().hasScheduledTick(worldPosition, block)) {
@@ -1014,196 +1033,139 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
     }
 
     /**
-     * The block's scheduled tick. A primary finds its multiblock: a breadth-first fill over controller blocks touching
-     * it or each other, face to face, in loaded chunks, nearest first, up to {@code controller.size.max} blocks; the
-     * first blocks up to the size cap are active, the rest dark. A known member in an unloaded chunk stays a member.
-     * Meeting a block of another multiblock placed later (or a lone block) takes that one over; meeting one placed
-     * earlier leaves it to that one's fill. Nothing else attaches: network devices (M7R item 4) are network members, so
-     * a fill drops those an old save still lists. A member checks that its primary still claims it.
+     * The block's scheduled tick: Lib's waiting fill and connections first, then the settle this block asked for (a
+     * block that is no core always checks its membership), then the anchor.
+     */
+    void blockTick(ServerLevel server) {
+        ControllerMultiblock.tick(server, worldPosition);
+        if (isRemoved()) {
+            return;
+        }
+        // A block placed a tick ago settles before its onLoad has run, as the network may already count it.
+        if (settlePending || !isPrimary() || placedAt == UNPLACED) {
+            detectCluster(server);
+        }
+        updateAnchor(server);
+    }
+
+    /**
+     * Settles the multiblock this block is the core of after Lib changed it ({@link ControllerMultiblock}): the size
+     * cap the owner's research allows (Lib lights or darkens members to it), the active and dark members as Lib keeps
+     * them, the retired card and recorder expansion blocks next to any member (M7R items 2 and 3), the card slots, the
+     * FE in the members' buffers, the status and the glow. Nothing else attaches: network devices (M7R item 4) are
+     * network members, so a settle drops the modules an old save still lists. A block that is no core checks its
+     * membership.
      */
     void detectCluster(ServerLevel server) {
         if (isRemoved()) {
             return;
         }
+        settlePending = false;
         if (!isPrimary()) {
-            checkPrimary(server);
+            checkMembership(server);
+            return;
+        }
+        long self = worldPosition.asLong();
+        Multiblock<ControllerMultiblock.State> view = ControllerMultiblock.core(server, self);
+        if (view == null) {
+            checkMembership(server);
             return;
         }
         redetect = false;
-        long self = worldPosition.asLong();
-        ClusterStats.Size size = ClusterStats.Size.fromConfig();
-        int max = Math.max(1, size.max());
-        int newCap = researchCap(server, size);
-        LongArrayList found = new LongArrayList();
-        LongArrayList foundDark = new LongArrayList();
-        LongArrayList modules = new LongArrayList();
-        IntArrayList moduleKinds = new IntArrayList();
-        LongOpenHashSet seen = new LongOpenHashSet();
-        LongOpenHashSet controllers = new LongOpenHashSet();
-        LongOpenHashSet absorbed = new LongOpenHashSet();
-        // Card-kind expansion blocks met on the way: they become cards once the slots are known.
-        LongArrayList toCards = new LongArrayList();
-        // Old ledger and alarm modules met on the way that still hold rows or settings (M7R item 3).
-        LongArrayList toRecords = new LongArrayList();
-        LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
-        seen.add(self);
-        controllers.add(self);
-        queue.enqueue(self);
-        boolean overCap = false;
-        boolean keepModules = !standbyNow();
-        int blockCount = 1;
-        ControllerBlockEntity yieldTo = null;
-        while (!queue.isEmpty()) {
-            long pos = queue.dequeueLong();
-            boolean fromController = controllers.contains(pos);
-            for (Direction side : SIDES) {
-                long next = BlockPos.offset(pos, side);
-                if (seen.contains(next)) {
-                    continue;
-                }
-                BlockPos at = BlockPos.of(next);
-                if (!server.isLoaded(at)) {
-                    // A known member whose chunk is not loaded stays where it was.
-                    if (fromController && claims(next) && blockCount < max) {
-                        seen.add(next);
-                        blockCount++;
-                        (darkBlocks.contains(next) ? foundDark : found).add(next);
-                    }
-                    continue;
-                }
-                BlockEntity entity = server.getBlockEntity(at);
-                if (entity instanceof ControllerBlockEntity block) {
-                    if (!fromController) {
-                        // Controller blocks join face to face only.
-                        continue;
-                    }
-                    ControllerBlockEntity owner = block.primary();
-                    if (block.isPrimary() || owner != null) {
-                        ControllerBlockEntity other = block.isPrimary() ? block : owner;
-                        if (other != null && other != this && !absorbed.contains(other.worldPosition.asLong())) {
-                            if (other.placedBefore(this)) {
-                                // The other multiblock is older: it takes this one over in its own fill.
-                                if (yieldTo == null || other.placedBefore(yieldTo)) {
-                                    yieldTo = other;
-                                }
-                                continue;
-                            }
-                            absorbed.add(other.worldPosition.asLong());
-                        }
-                    } else if (!server.isLoaded(BlockPos.of(block.primaryPos))) {
-                        // A member of a multiblock whose primary is not loaded: not this fill's to take.
-                        continue;
-                    }
-                    seen.add(next);
-                    if (blockCount >= max) {
-                        overCap = true;
-                        continue;
-                    }
-                    blockCount++;
-                    controllers.add(next);
-                    if (blockCount <= newCap) {
-                        found.add(next);
-                    } else {
-                        overCap = true;
-                        foundDark.add(next);
-                    }
-                    queue.enqueue(next);
-                } else if (entity instanceof ExpansionBlockEntity expansion) {
-                    ModuleKind kind = expansion.kind();
-                    if (kind.card() && !foreign(server, entity, absorbed)) {
-                        seen.add(next);
-                        toCards.add(next);
-                        continue;
-                    }
-                    if (kind.builtIn() && keepModules && expansion.holdsRecords()
-                            && !foreign(server, entity, absorbed)) {
-                        seen.add(next);
-                        toRecords.add(next);
-                    }
-                    // Nothing else attaches (M7R items 1 to 5): retired kinds stay inert, and the network devices
-                    // are network members with block entities of their own, so a fill drops whatever an old save
-                    // still lists.
-                }
+        int newCap = researchCap(server, ClusterStats.Size.fromConfig());
+        if (view.state().cap() != newCap) {
+            view.state().setCap(newCap);
+            ControllerMultiblock.updateLimit(server, worldPosition);
+        }
+        LongArrayList found = new LongArrayList(view.members().size());
+        for (LongIterator it = view.members().iterator(); it.hasNext();) {
+            long pos = it.nextLong();
+            if (pos != self) {
+                found.add(pos);
             }
         }
-        apply(server, found, foundDark, modules, moduleKinds, newCap, overCap);
+        LongArrayList foundDark = new LongArrayList(view.darkMembers());
+        // Card-kind expansion blocks and old ledger and alarm modules next to any block (M7R items 2 and 3).
+        LongArrayList toCards = new LongArrayList();
+        LongArrayList toRecords = new LongArrayList();
+        LongOpenHashSet seen = new LongOpenHashSet();
+        boolean keepModules = !standbyNow();
+        scanExpansions(server, self, keepModules, seen, toCards, toRecords);
+        for (int i = 0; i < found.size(); i++) {
+            scanExpansions(server, found.getLong(i), keepModules, seen, toCards, toRecords);
+        }
+        for (int i = 0; i < foundDark.size(); i++) {
+            scanExpansions(server, foundDark.getLong(i), keepModules, seen, toCards, toRecords);
+        }
+        apply(server, found, foundDark, view.limit(), !foundDark.isEmpty());
         convertExpansions(server, toCards);
         absorbRecords(server, toRecords);
-        if (yieldTo != null) {
-            yieldTo.requestDetect();
-        }
     }
 
-    /**
-     * Whether this block was placed before {@code other} (then the lower position): the older one keeps its state. A
-     * block whose onLoad has not run yet counts as the newest.
-     */
-    private boolean placedBefore(ControllerBlockEntity other) {
-        long mine = placedAt == UNPLACED ? Long.MAX_VALUE : placedAt;
-        long theirs = other.placedAt == UNPLACED ? Long.MAX_VALUE : other.placedAt;
-        if (mine != theirs) {
-            return mine < theirs;
-        }
-        return worldPosition.asLong() < other.worldPosition.asLong();
-    }
-
-    /**
-     * A member's tick: when its primary's chunk is loaded and the primary does not claim it (yet), the primary looks
-     * again; when there is no primary there any more, this block becomes a controller of its own and finds its
-     * multiblock.
-     */
-    private void checkPrimary(ServerLevel server) {
-        BlockPos at = BlockPos.of(primaryPos);
-        if (!server.isLoaded(at)) {
+    /** Adds the retired expansion blocks next to the loaded block at {@code pos} that this controller takes. */
+    private void scanExpansions(ServerLevel server, long pos, boolean keepModules, LongOpenHashSet seen,
+            LongArrayList toCards, LongArrayList toRecords) {
+        if (!server.isLoaded(BlockPos.of(pos))) {
             return;
         }
-        ControllerBlockEntity p = primary();
-        if (p != null) {
-            if (!p.claims(worldPosition.asLong())) {
-                p.requestDetect();
+        for (Direction side : SIDES) {
+            long next = BlockPos.offset(pos, side);
+            BlockPos at = BlockPos.of(next);
+            if (!server.isLoaded(at) || !(server.getBlockEntity(at) instanceof ExpansionBlockEntity expansion)
+                    || !seen.add(next)) {
+                continue;
+            }
+            ModuleKind kind = expansion.kind();
+            if (kind.card() && !foreign(server, expansion)) {
+                toCards.add(next);
+            } else if (kind.builtIn() && keepModules && expansion.holdsRecords() && !foreign(server, expansion)) {
+                toRecords.add(next);
+            }
+            // Nothing else attaches (M7R items 1 to 5): retired kinds stay inert.
+        }
+    }
+
+    /**
+     * A block's check of its place, after loading or a change. When Lib knows its multiblock it takes that core, and
+     * asks the core to settle when the core does not count it yet. When Lib does not know it, it waits while its core's
+     * chunk is not loaded or its core has not loaded yet (that load takes it back), and does nothing meanwhile;
+     * otherwise it joins again as if placed: it joins the multiblock it touches, merges several or forms its own. A
+     * block over the size maximum waits until a fill has room for it.
+     */
+    private void checkMembership(ServerLevel server) {
+        long self = worldPosition.asLong();
+        Multiblock<ControllerMultiblock.State> view = ControllerMultiblock.find(server, self);
+        if (view != null) {
+            if (view.core() == self) {
+                if (!isPrimary()) {
+                    becomePrimary(server);
+                }
+                detectCluster(server);
+                return;
+            }
+            ControllerBlockEntity p = ControllerMultiblock.entity(server, view.core());
+            if (p != null && (primaryPos != view.core() || !p.claims(self))) {
+                p.requestSettle();
             }
             return;
         }
-        becomePrimary(server);
-        detectCluster(server);
-    }
-
-    /**
-     * Whether the fill meeting the module {@code entity} finds it attached to another working controller: one that is
-     * not on standby and not being taken over in this fill. Next to the multiblock such a module is passed over; the
-     * cluster preview (M7C item 22) uses it to leave out cells where a new module would not attach. Server thread.
-     */
-    public boolean foreign(ServerLevel server, @Nullable BlockEntity entity) {
-        return foreign(server, entity, new LongOpenHashSet());
-    }
-
-    private boolean foreign(ServerLevel server, @Nullable BlockEntity entity, LongOpenHashSet absorbed) {
-        if (entity instanceof ControllerBlockEntity other) {
-            ControllerBlockEntity p = other.primary();
-            return p != null && p != this && !p.standby && !absorbed.contains(p.worldPosition.asLong());
+        if (isLoose()) {
+            return;
         }
-        if (entity instanceof ExpansionBlockEntity expansion) {
-            long owner = expansion.core();
-            return owner != ExpansionBlockEntity.NO_CORE && owner != worldPosition.asLong() && !absorbed.contains(owner)
-                    && runsCluster(server, owner);
-        }
-        return false;
-    }
-
-    /** The attached modules as of the last fill, in fill order ({@link BlockPos#asLong()}); do not change it. */
-    public LongList members() {
-        return LongLists.unmodifiable(members);
-    }
-
-    /** The loaded primaries in {@code level} (a new list). Server thread. */
-    public static List<ControllerBlockEntity> loadedIn(ServerLevel level) {
-        List<ControllerBlockEntity> found = new ArrayList<>();
-        for (ControllerBlockEntity core : LOADED) {
-            if (level.equals(core.level) && !core.isRemoved() && core.isPrimary()) {
-                found.add(core);
+        if (!isPrimary()) {
+            BlockPos at = BlockPos.of(primaryPos);
+            if (!server.isLoaded(at)) {
+                return;
+            }
+            if (server.getBlockState(at).getBlock() instanceof ControllerBlock) {
+                ControllerBlockEntity core = ControllerMultiblock.entity(server, primaryPos);
+                if (core == null || !LOADED.contains(core)) {
+                    return;
+                }
             }
         }
-        return found;
+        // Lib's events make this block a member (its new core settles it) or a controller of its own.
+        ControllerMultiblock.onPlace(server, worldPosition);
     }
 
     /** Whether a working primary sits at {@code pos}; one in an unloaded chunk counts as working. */
@@ -1216,67 +1178,43 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
                 && !other.standby;
     }
 
-    private void apply(ServerLevel server, LongArrayList found, LongArrayList foundDark, LongArrayList modules,
-            IntArrayList moduleKinds, int newCap, boolean overCap) {
+    /** Whether the retired module {@code expansion} is attached to another working controller. */
+    private boolean foreign(ServerLevel server, ExpansionBlockEntity expansion) {
+        long owner = expansion.core();
+        return owner != ExpansionBlockEntity.NO_CORE && owner != worldPosition.asLong() && runsCluster(server, owner);
+    }
+
+    /** The attached modules an old save still lists, in order ({@link BlockPos#asLong()}); do not change it. */
+    public LongList members() {
+        return LongLists.unmodifiable(members);
+    }
+
+    private void apply(ServerLevel server, LongArrayList found, LongArrayList foundDark, int newCap, boolean overCap) {
         long self = worldPosition.asLong();
-        LongOpenHashSet taken = new LongOpenHashSet(found);
-        taken.addAll(foundDark);
-        // Blocks that left (cut off, or over the size maximum) become controllers of their own.
-        List<ControllerBlockEntity> released = new ArrayList<>();
-        collectReleased(server, blocks, taken, self, released);
-        collectReleased(server, darkBlocks, taken, self, released);
-        // Blocks that joined; primaries among them (a younger multiblock or a lone block) hand over afterwards.
-        List<ControllerBlockEntity> merged = new ArrayList<>();
-        join(server, found, false, merged);
-        join(server, foundDark, true, merged);
-        spreadGlowCentre(server, found, foundDark);
-        // Cards of merged controllers, and where each came from; they go in once the slots are known.
-        List<ItemStack> incoming = new ArrayList<>();
-        LongArrayList incomingAt = new LongArrayList();
-        for (ControllerBlockEntity other : merged) {
-            other.mergeInto(server, this, taken, incoming, incomingAt);
-        }
-        // Modules: those that left go dark, the rest light up and remember this primary.
-        LongOpenHashSet keptModules = new LongOpenHashSet(modules);
-        for (int i = 0; i < members.size(); i++) {
-            long pos = members.getLong(i);
-            if (!keptModules.contains(pos)) {
-                release(server, pos, self);
-            }
-        }
-        for (int i = 0; i < modules.size(); i++) {
-            BlockPos pos = BlockPos.of(modules.getLong(i));
-            if (server.getBlockEntity(pos) instanceof ExpansionBlockEntity expansion) {
-                expansion.join(self);
-            }
-        }
         int newSlots = cardSlots(server, 1 + found.size());
-        boolean changed = !blocks.equals(found) || !darkBlocks.equals(foundDark) || !members.equals(modules)
-                || !kinds.equals(moduleKinds) || cap != newCap || over != overCap || !merged.isEmpty()
-                || cards.usable() != newSlots;
+        // Every loaded member points to this core; a controller among them hands its state in.
+        syncMembers(server, found, false, newSlots);
+        syncMembers(server, foundDark, true, newSlots);
+        spreadGlowCentre(server, found, foundDark);
+        // Modules an old save lists: nothing attaches any more, so they all go dark.
+        for (int i = 0; i < members.size(); i++) {
+            release(server, members.getLong(i), self);
+        }
+        boolean changed = !blocks.equals(found) || !darkBlocks.equals(foundDark) || !members.isEmpty() || cap != newCap
+                || over != overCap || cards.usable() != newSlots;
         blocks.clear();
         blocks.addAll(found);
         darkBlocks.clear();
         darkBlocks.addAll(foundDark);
         members.clear();
-        members.addAll(modules);
         kinds.clear();
-        kinds.addAll(moduleKinds);
         cap = newCap;
         over = overCap;
         cards.setUsable(newSlots);
         long dropAt = cardDrop == NO_PRIMARY ? self : cardDrop;
         cardDrop = NO_PRIMARY;
         // Cards in slots the smaller multiblock no longer has move to free slots or drop where it lost the block.
-        ClusterStats.Cards limits = ClusterStats.Cards.fromConfig();
-        cards.rehome(limits, stack -> drop(server, dropAt, stack));
-        // A merged controller's cards take free slots within each kind's limit; the rest drop where it was.
-        for (int i = 0; i < incoming.size(); i++) {
-            ItemStack left = cards.insert(incoming.get(i), limits);
-            if (!left.isEmpty()) {
-                drop(server, incomingAt.getLong(i), left);
-            }
-        }
+        cards.rehome(ClusterStats.Cards.fromConfig(), stack -> drop(server, dropAt, stack));
         recount();
         pullEnergy(server);
         moveBankEnergy(server);
@@ -1287,11 +1225,8 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
             if (current != null && !current.isStandby(this)) {
                 current.clusterChanged();
             }
-            // A security module joined or left: rules on other networks that this one's access decides check again.
+            // Rules on other networks that this one's access decides check again.
             NetworkNames.changed();
-        }
-        for (ControllerBlockEntity block : released) {
-            block.requestDetect();
         }
         refreshStatus();
         showMemberStatus(desiredStatus());
@@ -1301,52 +1236,84 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
         }
     }
 
-    /** Adds to {@code out} the loaded blocks of {@code old} that are not {@code taken} and leaves them on their own. */
-    private static void collectReleased(ServerLevel server, LongList old, LongOpenHashSet taken, long self,
-            List<ControllerBlockEntity> out) {
-        for (int i = 0; i < old.size(); i++) {
-            long pos = old.getLong(i);
-            BlockPos at = BlockPos.of(pos);
-            // Still this primary's, or pointing at a primary that is really gone (its position loaded, no primary
-            // there): either way it is on its own now. A primary that is only unloaded is unknown, not gone
-            // (networks.unloadedChunkMode), so its member stays one.
-            if (!taken.contains(pos) && server.isLoaded(at)
-                    && server.getBlockEntity(at) instanceof ControllerBlockEntity block && !block.isRemoved()
-                    && !block.isPrimary() && (block.primaryPos == self
-                            || (server.isLoaded(BlockPos.of(block.primaryPos)) && block.primary() == null))) {
-                block.becomePrimary(server);
-                out.add(block);
+    /**
+     * Makes the loaded blocks at {@code positions} members of this core; a block that still holds a controller's state
+     * (placed from an item, or merged before Lib's event reached it) hands it in first, with {@code slots} card slots.
+     */
+    private void syncMembers(ServerLevel server, LongList positions, boolean dark, int slots) {
+        long self = worldPosition.asLong();
+        for (int i = 0; i < positions.size(); i++) {
+            ControllerBlockEntity block = ControllerMultiblock.entity(server, positions.getLong(i));
+            if (block == null || block == this || block.isRemoved()) {
+                continue;
+            }
+            if (block.isPrimary()) {
+                block.mergeInto(server, this, dark, slots);
+            } else if (block.primaryPos != self || block.darkPart != dark) {
+                block.primaryPos = self;
+                block.darkPart = dark;
+                block.primaryCache = null;
+                block.stats = null;
+                block.setChanged();
             }
         }
     }
 
-    /**
-     * Makes the loaded blocks at {@code positions} members of this primary; primaries among them go to {@code merged}.
-     */
-    private void join(ServerLevel server, LongList positions, boolean dark, List<ControllerBlockEntity> merged) {
+    /** This core's member lists, size cap and whether it is over it, from Lib's view. */
+    private void refreshMirror(Multiblock<ControllerMultiblock.State> view) {
         long self = worldPosition.asLong();
-        for (int i = 0; i < positions.size(); i++) {
-            BlockPos at = BlockPos.of(positions.getLong(i));
-            if (!server.isLoaded(at) || !(server.getBlockEntity(at) instanceof ControllerBlockEntity block)
-                    || block == this) {
-                continue;
-            }
-            if (block.isPrimary()) {
-                merged.add(block);
-                NetworkState current = block.network();
-                if (current != null) {
-                    // It joins again as a cluster block at the next rebuild.
-                    current.roleChanging(block);
-                }
-                block.primaryPos = self;
-                block.darkPart = dark;
-                block.setChanged();
-            } else if (block.primaryPos != self || block.darkPart != dark) {
-                block.primaryPos = self;
-                block.darkPart = dark;
-                block.setChanged();
+        blocks.clear();
+        for (LongIterator it = view.members().iterator(); it.hasNext();) {
+            long pos = it.nextLong();
+            if (pos != self) {
+                blocks.add(pos);
             }
         }
+        darkBlocks.clear();
+        darkBlocks.addAll(view.darkMembers());
+        cap = view.limit();
+        over = !darkBlocks.isEmpty();
+        recount();
+    }
+
+    /** Whether this block belongs to no controller: Lib let it go, over the size maximum. */
+    private boolean isLoose() {
+        return primaryPos == worldPosition.asLong();
+    }
+
+    /** Lib let this member go (over the size maximum): it belongs to no controller until a fill has room for it. */
+    void leftByLib(ServerLevel server) {
+        if (isPrimary() || isLoose()) {
+            return;
+        }
+        primaryPos = worldPosition.asLong();
+        darkPart = false;
+        primaryCache = null;
+        stats = null;
+        setChanged();
+        showStatus(server, worldPosition, ControllerStatus.OFF);
+    }
+
+    /** Lib formed a multiblock with this block as its core (split off, or alone after it joined again). */
+    void formedByLib(ServerLevel server) {
+        if (!isPrimary()) {
+            becomePrimary(server);
+        }
+        requestSettle();
+    }
+
+    /**
+     * Lib merged this core's multiblock into {@code survivor}'s, whose core is {@code winner}: its cards, records and
+     * recovery rows go there now; its FE stays in its buffer until the winner's settle draws it in. Without the
+     * winner's block entity (none yet) it keeps everything, and the winner's settle takes it.
+     */
+    void mergedByLib(ServerLevel server, @Nullable ControllerBlockEntity winner,
+            Multiblock<ControllerMultiblock.State> survivor) {
+        if (winner == null || !isPrimary()) {
+            return;
+        }
+        mergeInto(server, winner, survivor.darkMembers().contains(worldPosition.asLong()),
+                winner.cardSlots(server, survivor.members().size()));
     }
 
     /**
@@ -1446,19 +1413,28 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
     }
 
     /**
-     * This former primary was taken over by {@code winner} in a merge: its FE stays in its own buffer until the winner
-     * pulls it in, its recovery rows go to the winner, its modules go dark (the winner's fill takes those it reaches)
-     * and its blocks that the winner did not take become controllers of their own. Its name, settings, alarms and
-     * network boards go, like a broken controller's.
+     * This block, which held a controller's state, becomes a member of {@code winner}'s multiblock: its cards take free
+     * slots of the merged controller ({@code slots}) within each kind's limit or drop here, its ledger rows, alarm
+     * rules and recovery rows go to the winner, and its FE stays in its own buffer until the winner's settle draws it
+     * in. Its name, settings, alarms and network boards go, like a broken controller's.
      */
-    private void mergeInto(ServerLevel server, ControllerBlockEntity winner, LongOpenHashSet taken,
-            List<ItemStack> incoming, LongArrayList incomingAt) {
+    private void mergeInto(ServerLevel server, ControllerBlockEntity winner, boolean dark, int slots) {
         long self = worldPosition.asLong();
-        // Its cards go to the winner's fill, which installs them within the limits or drops them here.
-        cards.takeAll(stack -> {
-            incoming.add(stack);
-            incomingAt.add(self);
-        });
+        NetworkState current = network();
+        if (current != null) {
+            // It joins again as a cluster block at the next rebuild.
+            current.roleChanging(this);
+        }
+        if (cards.installed() > 0) {
+            ClusterStats.Cards limits = ClusterStats.Cards.fromConfig();
+            winner.cards.setUsable(slots);
+            cards.takeAll(stack -> {
+                ItemStack left = winner.cards.insert(stack, limits);
+                if (!left.isEmpty()) {
+                    drop(server, self, left);
+                }
+            });
+        }
         // Its ledger rows and alarm rules go to the winner; its history ends.
         recorders.mergeInto(winner.recorders);
         List<RecoveryBin.Row> rows = recovery.saved();
@@ -1478,18 +1454,12 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
             keptRecovery = List.of();
         }
         for (int i = 0; i < members.size(); i++) {
-            long pos = members.getLong(i);
-            if (!taken.contains(pos)) {
-                release(server, pos, self);
-            }
-        }
-        List<ControllerBlockEntity> released = new ArrayList<>();
-        collectReleased(server, blocks, taken, self, released);
-        collectReleased(server, darkBlocks, taken, self, released);
-        for (ControllerBlockEntity block : released) {
-            block.requestDetect();
+            release(server, members.getLong(i), self);
         }
         dropNetworkState(server);
+        primaryPos = winner.worldPosition.asLong();
+        darkPart = dark;
+        primaryCache = null;
         blocks.clear();
         darkBlocks.clear();
         members.clear();
@@ -1519,8 +1489,8 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
     }
 
     /**
-     * This member becomes a controller of its own, with nothing but its own FE and a fresh name: its primary let it go
-     * (cut off or over the size maximum) or is gone. Its next fill finds what it touches.
+     * This member becomes a controller of its own, with nothing but its own FE and a fresh name: Lib split it off with
+     * the blocks it still reaches, or it joined again alone. Its settle finds what it holds.
      */
     private void becomePrimary(ServerLevel server) {
         if (isPrimary()) {
@@ -1532,6 +1502,7 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
             current.roleChanging(this);
         }
         primaryPos = NO_PRIMARY;
+        primaryCache = null;
         darkPart = false;
         blocks.clear();
         darkBlocks.clear();
@@ -1676,14 +1647,17 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
         if (level instanceof ServerLevel server) {
             buffer.refreshCapacity();
             LOADED.add(this);
-            if (placedAt == UNPLACED) {
+            boolean placed = placedAt == UNPLACED;
+            if (placed) {
                 placedAt = server.getGameTime();
                 setChanged();
-                // Placed next to a multiblock: a member from the start (dark until the primary's fill counts it), so
-                // it never joins the network as a second controller. Not when an older fill already took it.
-                if (isPrimary()) {
-                    joinNeighbour(server);
-                }
+            }
+            // A core puts its saved multiblock back (which may merge it with one that took members meanwhile); a
+            // placed block is in Lib's index since its onPlace.
+            ControllerMultiblock.load(server, worldPosition, core);
+            Multiblock<ControllerMultiblock.State> view = ControllerMultiblock.find(server, worldPosition.asLong());
+            if (view != null) {
+                adopt(server, view);
             }
             if (isPrimary()) {
                 String claimed = claimName(server, networkName);
@@ -1702,40 +1676,42 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
                     anchorDirty = false;
                     markAnchorDirty();
                 }
-                if (redetect) {
-                    requestDetect();
+                if (placed || redetect || view == null) {
+                    // Placed, an old save, or a core Lib does not know (its saved multiblock is gone): its tick
+                    // settles it or finds it.
+                    requestSettle();
                 }
-            } else {
-                // A member checks once that its primary still claims it.
-                scheduleOwnTick(server);
             }
+            // A member checks once that its core counts it, or waits for its core to load; Lib writes the
+            // connections of a block loaded without them (an old save) on this tick too.
+            scheduleOwnTick(server);
         }
         super.onLoad();
     }
 
     /**
-     * A block placed next to controller blocks becomes a dark member of the oldest loaded multiblock it touches, when
-     * that one is older than this block, and asks that one's primary to find its blocks again. Blocks placed in the
-     * same tick sort by position; the merge in the fill settles them.
+     * Takes this block's place from Lib's {@code view} as it loads: a core gets its member lists; a member its core. A
+     * block that still holds a controller's state (placed from an item next to a multiblock) hands it to the core.
      */
-    private void joinNeighbour(ServerLevel server) {
-        ControllerBlockEntity best = null;
-        for (Direction side : SIDES) {
-            BlockPos next = worldPosition.relative(side);
-            if (server.isLoaded(next) && server.getBlockEntity(next) instanceof ControllerBlockEntity block
-                    && !block.isRemoved()) {
-                ControllerBlockEntity p = block.primary();
-                if (p != null && p != this && (best == null || p.placedBefore(best))) {
-                    best = p;
-                }
+    private void adopt(ServerLevel server, Multiblock<ControllerMultiblock.State> view) {
+        long self = worldPosition.asLong();
+        if (view.core() == self) {
+            if (!isPrimary()) {
+                becomePrimary(server);
             }
+            refreshMirror(view);
+            return;
         }
-        if (best != null && best.placedBefore(this)) {
-            primaryPos = best.worldPosition.asLong();
-            darkPart = true;
-            stats = null;
-            best.requestDetect();
+        boolean dark = view.darkMembers().contains(self);
+        ControllerBlockEntity owner = ControllerMultiblock.entity(server, view.core());
+        if (isPrimary() && owner != null) {
+            mergeInto(server, owner, dark, owner.cardSlots(server, view.members().size()));
+        } else {
+            primaryPos = view.core();
+            darkPart = dark;
+            primaryCache = null;
         }
+        stats = null;
     }
 
     @Override
@@ -1756,26 +1732,39 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
     @Override
     public void onChunkUnloaded() {
         unloading = true;
+        // A core takes its multiblock out of Lib's index; it is inactive until the chunk loads again.
+        core.onChunkUnloaded();
         super.onChunkUnloaded();
     }
 
     /**
-     * Broken (not unloaded). A member asks its primary to find the multiblock again; its FE stays in the primary. A
-     * primary hands its state to the nearest loaded member, which then finds the multiblock; without one, the item
-     * keeps the FE, the name and the settings, and the modules go dark.
+     * The block is being broken (from the block's {@code onRemove}, before Lib hears of it): a member's cards that lose
+     * their slot drop where it was.
+     */
+    void beginBreak() {
+        breaking = true;
+        if (!isPrimary()) {
+            ControllerBlockEntity p = primary();
+            if (p != null) {
+                p.cardDrop = worldPosition.asLong();
+            }
+        }
+    }
+
+    /**
+     * Broken (not unloaded). Lib has already handed a core's state to a loaded member ({@link #handOverByLib}) or let a
+     * member go; what is left here: without a hand-over the item keeps the FE, the name and the settings, the cards
+     * drop and the old modules go dark. A block entity replaced while the block stays (data put back) changes nothing.
      */
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         if (!(level instanceof ServerLevel server)) {
             return;
         }
+        if (!breaking && server.getBlockState(worldPosition).getBlock() instanceof ControllerBlock) {
+            return;
+        }
         breaking = true;
         if (!isPrimary()) {
-            ControllerBlockEntity p = primary();
-            if (p != null) {
-                // Cards that lose their slot with this block drop where it was.
-                p.cardDrop = worldPosition.asLong();
-                p.requestDetect();
-            }
             return;
         }
         long self = worldPosition.asLong();
@@ -1784,13 +1773,7 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
         }
         members.clear();
         kinds.clear();
-        ControllerBlockEntity successor = successor(server, blocks);
-        if (successor == null) {
-            successor = successor(server, darkBlocks);
-        }
-        if (successor != null) {
-            handOver(server, successor);
-        } else {
+        if (!handedOver) {
             // Broken, not unloaded: the name is free again (the dropped item keeps it for when it is placed again).
             NetworkNames.get(server.getServer()).release(networkName, server.dimension(), self);
             // The network's own task boards go with it (M7C item 15); a controller placed elsewhere starts without.
@@ -1809,43 +1792,52 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
     }
 
     /**
-     * Whether breaking this block hands the network's state to another block of the multiblock (a primary with a loaded
-     * member), so its item must carry none of it. Vanilla computes drops before the removal on some paths
-     * ({@code Level.destroyBlock}) and after it on others (a player's break), so the item data asks this instead of
-     * relying on {@link #preRemoveSideEffects} having run. Server side.
+     * Whether breaking this block hands the network's state to another block of the multiblock (Lib's core with a
+     * loaded member), so its item must carry none of it. Vanilla computes drops before the removal on some paths
+     * ({@code Level.destroyBlock}) and after it on others (a player's break, after {@link #handOverByLib}), so the item
+     * data asks this instead of relying on the removal having run. Server side.
      */
     public boolean handsOver() {
-        return isPrimary() && level instanceof ServerLevel server
-                && (successor(server, blocks) != null || successor(server, darkBlocks) != null);
+        if (handedOver || !isPrimary() || !(level instanceof ServerLevel server)) {
+            return false;
+        }
+        long self = worldPosition.asLong();
+        Multiblock<ControllerMultiblock.State> view = ControllerMultiblock.core(server, self);
+        return view != null && (anyLoaded(server, view.members(), self) || anyLoaded(server, view.darkMembers(), self));
     }
 
-    /** The first loaded block of {@code positions} that is still this primary's member, or null. */
-    private @Nullable ControllerBlockEntity successor(ServerLevel server, LongList positions) {
-        long self = worldPosition.asLong();
-        for (int i = 0; i < positions.size(); i++) {
-            BlockPos at = BlockPos.of(positions.getLong(i));
-            if (server.isLoaded(at) && server.getBlockEntity(at) instanceof ControllerBlockEntity block && block != this
-                    && block.primaryPos == self && !block.isRemoved()) {
-                return block;
+    /** Whether a member of {@code positions} other than {@code self} is loaded: Lib hands the core to the first. */
+    private static boolean anyLoaded(ServerLevel server, LongCollection positions, long self) {
+        for (LongIterator it = positions.iterator(); it.hasNext();) {
+            long pos = it.nextLong();
+            if (pos != self && server.isLoaded(BlockPos.of(pos))) {
+                return true;
             }
         }
-        return null;
+        return false;
     }
 
     /**
-     * Hands this broken primary's whole state to {@code successor}: FE, placement time (so the network keeps its
-     * controller), owner, name, settings, alarms, recovery rows and network boards. This block keeps only nothing, so
-     * its item is a plain one. The successor then finds the multiblock; the other members point to this position until
-     * then, which its fill takes as a primary that is gone.
+     * Lib handed this broken core to {@code successor}, the first loaded member of {@code view}: its whole state goes
+     * there: FE, placement time (so the network keeps its controller), owner, name, settings, alarms, recovery rows,
+     * cards and network boards. This block keeps nothing, so its item is a plain one. Every loaded member points to the
+     * successor at once; the successor settles after Lib's fill, which splits off what the break cut off.
      */
-    private void handOver(ServerLevel server, ControllerBlockEntity successor) {
+    void handOverByLib(ServerLevel server, ControllerBlockEntity successor,
+            Multiblock<ControllerMultiblock.State> view) {
         long self = worldPosition.asLong();
         long to = successor.worldPosition.asLong();
+        for (int i = 0; i < members.size(); i++) {
+            release(server, members.getLong(i), self);
+        }
+        members.clear();
+        kinds.clear();
         NetworkState current = successor.network();
         if (current != null) {
             current.roleChanging(successor);
         }
         successor.primaryPos = NO_PRIMARY;
+        successor.primaryCache = null;
         successor.darkPart = false;
         successor.buffer.load(successor.buffer.stored() + buffer.stored());
         buffer.load(0);
@@ -1859,28 +1851,15 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
         successor.keptRecovery = keptRecovery;
         // The history, the ledger and the alarm rules go on in the successor.
         recorders.handOver(successor.recorders);
-        // The cards move with the state, in the same slots while they work; the successor's fill finds slots for the
-        // smaller multiblock and drops what does not fit where this block was.
+        // The cards move with the state, in the same slots while they work; the successor's settle finds slots for
+        // the smaller multiblock and drops what does not fit where this block was.
         successor.cards.setUsable(cards.usable());
         for (int i = 0; i < cards.getContainerSize(); i++) {
             successor.cards.getItems().set(i, cards.getItem(i));
             cards.getItems().set(i, ItemStack.EMPTY);
         }
         successor.cardDrop = self;
-        successor.blocks.clear();
-        successor.darkBlocks.clear();
-        for (int i = 0; i < blocks.size(); i++) {
-            if (blocks.getLong(i) != to) {
-                successor.blocks.add(blocks.getLong(i));
-            }
-        }
-        for (int i = 0; i < darkBlocks.size(); i++) {
-            if (darkBlocks.getLong(i) != to) {
-                successor.darkBlocks.add(darkBlocks.getLong(i));
-            }
-        }
-        // Every loaded member points to the successor now, so its fill keeps those it reaches and lets the others (a
-        // group the break cut off) become a controller of their own; none is left pointing at this broken block.
+        successor.refreshMirror(view);
         repoint(server, successor.blocks, self, to);
         repoint(server, successor.darkBlocks, self, to);
         NetworkNames names = NetworkNames.get(server.getServer());
@@ -1895,19 +1874,19 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
         recovery.load(List.of());
         keptRecovery = List.of();
         alarms.load(List.of());
-        successor.recount();
+        handedOver = true;
         successor.setChanged();
         successor.alarms.start();
         successor.recorders.start();
-        successor.requestDetect();
+        successor.requestSettle();
     }
 
     private static void repoint(ServerLevel server, LongList positions, long from, long to) {
         for (int i = 0; i < positions.size(); i++) {
-            BlockPos at = BlockPos.of(positions.getLong(i));
-            if (server.isLoaded(at) && server.getBlockEntity(at) instanceof ControllerBlockEntity block
-                    && block.primaryPos == from) {
+            ControllerBlockEntity block = ControllerMultiblock.entity(server, positions.getLong(i));
+            if (block != null && block.primaryPos == from) {
                 block.primaryPos = to;
+                block.primaryCache = null;
                 block.setChanged();
             }
         }
@@ -2023,7 +2002,7 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
      * The block's item data ({@link dev.silencebound.maxtech.storage.network.StorageDeviceBlock} drops it): the FE in
      * this block's buffer, and the name and settings of a controller's only block. A primary that hands its state to
      * another block of the multiblock gives none of it, whether the drops are worked out before the removal
-     * ({@code Level.destroyBlock}, explosions) or after it (a player's break, when {@link #handOver} has run).
+     * ({@code Level.destroyBlock}, explosions) or after it (a player's break, when {@link #handOverByLib} has run).
      */
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
@@ -2096,16 +2075,14 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
             output.putLong(PRIMARY, primaryPos);
             output.putBoolean(DARK_PART, darkPart);
         }
+        // Lib's record of the multiblock while this block is its core: members, dark members, placed time, the cap.
+        core.save(SaveViews.output(output));
         // ValueOutput has no long arrays; the codec writes a long array tag.
-        output.store(BLOCKS, Codec.LONG_STREAM, LongStream.of(blocks.toLongArray()));
-        output.store(DARK, Codec.LONG_STREAM, LongStream.of(darkBlocks.toLongArray()));
         output.store(MEMBERS, Codec.LONG_STREAM, LongStream.of(members.toLongArray()));
         output.putIntArray(KINDS, kinds.toIntArray());
         if (!bankCells.isEmpty()) {
             output.store(StorageSaveFormats.BANK_CELLS, Codec.LONG_STREAM, LongStream.of(bankCells.toLongArray()));
         }
-        output.putBoolean(OVER, over);
-        output.putInt(CAP, cap);
         if (redetect) {
             output.putBoolean(REDETECT, true);
         }
@@ -2149,22 +2126,34 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
             darkPart = Nbt.getBooleanOr(input, DARK_PART, false);
             placedAt = Nbt.getLongOr(input, PLACED_AT, UNPLACED);
             glowCentre = Nbt.getIntOr(input, GLOW_CENTRE_KEY, 0);
+            core.load(SaveViews.input(input));
+            // Lib restores the multiblock when the block entity is in a level; until then the lists come from the save.
+            blocks.clear();
+            darkBlocks.clear();
+            ControllerMultiblock.Saved saved = input
+                    .read(ControllerMultiblock.SAVED_KEY, ControllerMultiblock.Saved.CODEC).orElse(null);
+            if (isPrimary() && saved != null && saved.core() == worldPosition.asLong()) {
+                for (int i = 0; i < saved.members().size(); i++) {
+                    if (saved.members().getLong(i) != saved.core()) {
+                        blocks.add(saved.members().getLong(i));
+                    }
+                }
+                darkBlocks.addAll(saved.dark());
+                cap = saved.limit();
+                over = !darkBlocks.isEmpty();
+            }
         }
-        blocks.clear();
-        darkBlocks.clear();
         members.clear();
         kinds.clear();
         bankCells.clear();
         if (isPrimary()) {
             bankCells.addElements(0, readLongs(input, StorageSaveFormats.BANK_CELLS));
-            blocks.addElements(0, readLongs(input, BLOCKS));
-            darkBlocks.addElements(0, readLongs(input, DARK));
             long[] savedMembers = readLongs(input, MEMBERS);
             int[] savedKinds = Nbt.getIntArray(input, KINDS).orElse(new int[0]);
             for (int i = 0; i < savedMembers.length && i < savedKinds.length; i++) {
                 // A deleted kind (the priority router and burst buffer, the status crown and light strip) or one
                 // from a later version: drop the module, keep the rest. It held no items, so nothing is lost.
-                // Retired kinds stay listed until the next fill lets them go.
+                // Retired kinds stay listed until the next settle lets them go.
                 if (ModuleKind.byIndex(savedKinds[i]) == null) {
                     LOGGER.debug("Controller at {} drops a saved module of unknown kind {}", worldPosition,
                             savedKinds[i]);
@@ -2174,8 +2163,6 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
                 kinds.add(savedKinds[i]);
             }
         }
-        over = Nbt.getBooleanOr(input, OVER, false);
-        cap = Nbt.getIntOr(input, CAP, 0);
         redetect = Nbt.getBooleanOr(input, REDETECT, false);
         security = input.read(SECURITY, SecuritySettings.CODEC).orElse(SecuritySettings.DEFAULT);
         craftLimits = input.read(CRAFT_LIMITS, CraftLimits.CODEC).orElse(CraftLimits.DEFAULT);
