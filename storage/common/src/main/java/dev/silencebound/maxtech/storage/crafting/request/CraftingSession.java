@@ -19,6 +19,7 @@ import dev.silencebound.maxtech.storage.crafting.pattern.NetworkPatterns;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.plan.PlanTree;
 import dev.silencebound.maxtech.storage.crafting.provider.ProviderLogic;
+import dev.silencebound.maxtech.storage.crafting.recipe.RecipeIndex;
 import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
@@ -88,6 +89,8 @@ public final class CraftingSession {
     private int nextCraftableId;
     private @Nullable NetworkState craftablesOf;
     private long craftablesGeneration;
+    /** The Recipe Book index the list was last built from; the same object while no book, worker or link changed. */
+    private RecipeIndex craftablesIndex = RecipeIndex.EMPTY;
     private boolean craftablesDumped;
 
     private boolean planning;
@@ -767,7 +770,7 @@ public final class CraftingSession {
         return job == null || step < 0 || step >= job.steps().size() ? null : job.steps().get(step).key();
     }
 
-    @SuppressWarnings("ReferenceEquality") // a network is one object until it is rebuilt
+    @SuppressWarnings("ReferenceEquality") // a network is one object until it is rebuilt; an index until it changes
     private void syncCraftables(@Nullable NetworkState net, long now) {
         boolean dump = !craftablesDumped || net != craftablesOf;
         if (net != craftablesOf) {
@@ -777,30 +780,28 @@ public final class CraftingSession {
         }
         // Not monotonic since linked networks count (M7c area A): compare for equality only.
         long generation = net == null ? -1 : net.patterns().generation();
-        if (!dump && generation == craftablesGeneration) {
+        // The same object while the books, their versions, the workers and the links stay (NetworkRecipes#snapshot).
+        RecipeIndex book = net == null ? RecipeIndex.EMPTY : net.recipes().snapshot();
+        if (!dump && generation == craftablesGeneration && book == craftablesIndex) {
             craftables.tick(now);
             return;
         }
         craftablesGeneration = generation;
-        // Only item and fluid outputs are craftable (NetworkPatterns), so nothing else is listed.
+        craftablesIndex = book;
+        // Only storable outputs are craftable (NetworkPatterns, RecipeIndex), so nothing else is listed.
         Set<StoredKey<?>> current = net == null ? Set.of() : net.patterns().craftableKeys();
+        Set<StoredKey<?>> booked = book.outputs();
         for (ObjectIterator<Object2IntMap.Entry<StoredKey<?>>> it = craftableIds.object2IntEntrySet().fastIterator(); it
                 .hasNext();) {
             Object2IntMap.Entry<StoredKey<?>> entry = it.next();
-            if (!current.contains(entry.getKey())) {
+            if (!current.contains(entry.getKey()) && !booked.contains(entry.getKey())) {
                 craftables.changed(entry.getIntValue(), 0);
                 craftableKeys.remove(entry.getIntValue());
                 it.remove();
             }
         }
-        for (StoredKey<?> key : current) {
-            if (!craftableIds.containsKey(key)) {
-                int id = nextCraftableId++;
-                craftableIds.put(key, id);
-                craftableKeys.put(id, key);
-                craftables.changed(id, 1);
-            }
-        }
+        addCraftables(current);
+        addCraftables(booked);
         if (dump) {
             craftablesDumped = true;
             Int2LongOpenHashMap all = new Int2LongOpenHashMap(craftableKeys.size());
@@ -810,6 +811,17 @@ public final class CraftingSession {
             craftables.open(all, now);
         } else {
             craftables.tick(now);
+        }
+    }
+
+    private void addCraftables(Set<StoredKey<?>> keys) {
+        for (StoredKey<?> key : keys) {
+            if (!craftableIds.containsKey(key)) {
+                int id = nextCraftableId++;
+                craftableIds.put(key, id);
+                craftableKeys.put(id, key);
+                craftables.changed(id, 1);
+            }
         }
     }
 

@@ -15,6 +15,7 @@ import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
+import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.controller.module.SecuritySettings;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
@@ -22,6 +23,7 @@ import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.JobRun;
 import dev.silencebound.maxtech.storage.crafting.job.JobState;
+import dev.silencebound.maxtech.storage.crafting.library.LibraryCoreBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
@@ -76,6 +78,7 @@ public final class CraftRequestGameTests {
     private static final String FURNACE = "craft_request_furnace_job";
     private static final String CRAFTABLES = "craft_request_craftables";
     private static final String PARTIAL = "craft_request_partial_start";
+    private static final String BOOK_CRAFTABLES = "craft_request_book_craftables";
     private static final StoredKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
     private static final StoredKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
     private static final StoredKey<ItemKey> LOG = StorageKeys.of(ItemKey.of(Items.OAK_LOG));
@@ -89,6 +92,7 @@ public final class CraftRequestGameTests {
         register(FURNACE, CraftRequestGameTests::furnaceJob);
         register(CRAFTABLES, CraftRequestGameTests::craftables);
         register(PARTIAL, CraftRequestGameTests::partialStart);
+        register(BOOK_CRAFTABLES, CraftRequestGameTests::bookCraftables);
     }
 
     private CraftRequestGameTests() {
@@ -106,6 +110,7 @@ public final class CraftRequestGameTests {
             StorageTests.test(event, environment, name, STRUCTURE, 300);
         }
         StorageTests.test(event, environment, FURNACE, STRUCTURE, 900);
+        StorageTests.test(event, environment, BOOK_CRAFTABLES, STRUCTURE, 600);
     }
 
     private static PatternInput in(PatternIngredient ingredient, long amount) {
@@ -556,6 +561,86 @@ public final class CraftRequestGameTests {
                         }
                     }
                     helper.assertValueEqual(keys, Set.of(PLANKS), "the client's craftable keys");
+                }).thenSucceed();
+    }
+
+    /** The keys a client's craftable list holds after every update recorded in {@code sent}. */
+    private static Set<StoredKey<?>> clientCraftables(GameTestHelper helper, List<CustomPacketPayload> sent) {
+        ClientSyncedList<StoredKey<?>> client = new ClientSyncedList<>();
+        for (SyncedListUpdate<StoredKey<?>> update : updates(helper, sent, RequestContent.CRAFTABLES)) {
+            client.apply(update);
+        }
+        Set<StoredKey<?>> keys = new ObjectOpenHashSet<>();
+        for (int id : client.ids()) {
+            StoredKey<?> key = client.entry(id);
+            if (key != null) {
+                keys.add(key);
+            }
+        }
+        return keys;
+    }
+
+    /**
+     * A Recipe Book recipe makes its output craftable from the terminal without any pattern provider: sticks are
+     * listed, a request plans and runs on the Crafter until the sticks are stored, and disabling the recipe or breaking
+     * the Crafter takes them off the list again. Layout: the terminal at x = 0, a CPU above the device, the Crafter at
+     * x = 3 and the library at x = 4.
+     */
+    private static void bookCraftables(GameTestHelper helper) {
+        BlockPos core = NetworkGameTests.controller(helper, 1);
+        NetworkGameTests.power(helper, core, 1_000_000);
+        NetworkGameTests.device(helper, NetworkGameTests.at(2));
+        helper.setBlock(NetworkGameTests.at(2).above(), CpuContent.CORE_1.get());
+        BlockPos crafterPos = NetworkGameTests.at(3);
+        BookCrafting.crafter(helper, crafterPos);
+        BlockPos library = NetworkGameTests.at(4);
+        BookCrafting.library(helper, library);
+        BlockPos terminalPos = NetworkGameTests.at(0);
+        helper.setBlock(terminalPos, TerminalContent.TERMINAL.get());
+        CraftingPattern sticks = new CraftingPattern(CraftingPattern.Kind.CRAFTING,
+                List.of(in(new PatternIngredient.Exact(PLANKS), 2)), List.of(new PatternOutput(STICK, 4, 1f)),
+                Optional.of(ResourceLocation.withDefaultNamespace("crafting")),
+                Optional.of(ResourceLocation.withDefaultNamespace("stick")));
+        Recipe recipe = BookCrafting.recipe(sticks);
+        Recipe disabled = new Recipe(recipe.id(), recipe.mode(), recipe.inputs(), recipe.picked(), recipe.outputs(),
+                recipe.recipeType(), recipe.recipe(), recipe.worker(), recipe.priority(), false, recipe.source(),
+                recipe.substitutes(), recipe.overrides());
+        ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "cr_book");
+        List<CustomPacketPayload> sent = new ArrayList<>();
+        TerminalMenu[] menu = new TerminalMenu[1];
+        helper.startSequence().thenWaitUntil(() -> BookCrafting.book(helper, library, List.of(recipe)))
+                .thenExecute(() -> {
+                    NetworkState network = network(helper, terminalPos);
+                    helper.assertValueEqual(network.patterns().providerCount(), 0, "no pattern providers");
+                    NetworkGameTests.insert(network, PLANKS, 2);
+                    menu[0] = open(helper, terminalPos, player, sent, 1);
+                    helper.assertTrue(clientCraftables(helper, sent).contains(STICK), "sticks listed as craftable");
+                    helper.assertTrue(session(menu[0]).handle(plan(menu[0], STICK, 4)), "plan");
+                }).thenWaitUntil(() -> helper.assertValueEqual(of(sent, RequestPayloads.Plan.class).size(), 1, "plans"))
+                .thenExecute(() -> {
+                    helper.assertTrue(of(sent, RequestPayloads.Plan.class).getFirst().view().complete(),
+                            "the plan is complete");
+                    helper.assertTrue(
+                            session(menu[0]).handle(
+                                    RequestPayloads.Request.of(menu[0].containerId, RequestPayloads.Action.START)),
+                            "start");
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(network(helper, terminalPos).contents().amount(STICK), 4L,
+                        "the sticks stored"))
+                .thenExecute(() -> GameTestHelpers.getBlockEntity(helper, library, LibraryCoreBlockEntity.class)
+                        .update(disabled))
+                .thenWaitUntil(() -> {
+                    menu[0].broadcastChanges();
+                    helper.assertFalse(clientCraftables(helper, sent).contains(STICK),
+                            "a disabled recipe is not listed");
+                }).thenExecute(() -> GameTestHelpers.getBlockEntity(helper, library, LibraryCoreBlockEntity.class)
+                        .update(recipe))
+                .thenWaitUntil(() -> {
+                    menu[0].broadcastChanges();
+                    helper.assertTrue(clientCraftables(helper, sent).contains(STICK), "enabled again, listed again");
+                }).thenExecute(() -> helper.setBlock(crafterPos, Blocks.AIR)).thenWaitUntil(() -> {
+                    menu[0].broadcastChanges();
+                    helper.assertFalse(clientCraftables(helper, sent).contains(STICK), "no worker, not listed");
                 }).thenSucceed();
     }
 }

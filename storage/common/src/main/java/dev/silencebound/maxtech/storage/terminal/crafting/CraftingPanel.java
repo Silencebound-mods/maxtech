@@ -9,6 +9,7 @@ import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalContent;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.NetworkActor;
+import dev.silencebound.maxtech.storage.crafting.Craftables;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.terminal.TerminalComfort;
 import dev.silencebound.maxtech.storage.terminal.TerminalLayout;
@@ -326,7 +327,7 @@ public final class CraftingPanel {
     private static @Nullable ItemKey craftable(NetworkState network, List<ItemStack> candidates) {
         for (ItemStack candidate : candidates) {
             ItemKey key = ItemKey.of(candidate);
-            if (network.patterns().isCraftable(StorageKeys.of(key))) {
+            if (Craftables.isCraftable(network, StorageKeys.of(key))) {
                 return key;
             }
         }

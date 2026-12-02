@@ -9,6 +9,7 @@ import dev.silencebound.maxtech.storage.api.StorageContents;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
+import dev.silencebound.maxtech.storage.crafting.Craftables;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingMode;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
@@ -16,6 +17,7 @@ import dev.silencebound.maxtech.storage.crafting.job.JobRun;
 import dev.silencebound.maxtech.storage.crafting.job.JobState;
 import dev.silencebound.maxtech.storage.crafting.job.QueueBackgroundCrafting;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
+import dev.silencebound.maxtech.storage.crafting.recipe.RecipeIndex;
 import dev.silencebound.maxtech.storage.crafting.request.CraftingSession;
 import dev.silencebound.maxtech.storage.crafting.request.RequestPayloads;
 import dev.silencebound.maxtech.storage.crafting.stock.BackgroundCrafting;
@@ -36,6 +38,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.function.BiConsumer;
@@ -180,7 +183,10 @@ public final class CcStorage {
         return page(snapshot.generation(), skip, more, items);
     }
 
-    /** One page of what the network can craft (some pattern or generator makes it), like {@link #list}. */
+    /**
+     * One page of what the network can craft (some pattern or generator or Recipe Book recipe makes it), like
+     * {@link #list}.
+     */
     public static Map<String, Object> listCraftable(ControllerBlockEntity host, int offset, int limit,
             @Nullable String kind) throws CcError {
         NetworkState network = network(host, AccessLevel.VIEW);
@@ -190,7 +196,15 @@ public final class CcStorage {
         List<Object> items = new ArrayList<>(Math.min(max, 64));
         boolean more = false;
         int seen = 0;
-        for (StoredKey<?> key : network.patterns().craftableKeys()) {
+        Set<StoredKey<?>> patterned = network.patterns().craftableKeys();
+        RecipeIndex book = network.recipes().snapshot();
+        List<StoredKey<?>> all = new ArrayList<>(patterned);
+        for (StoredKey<?> key : book.outputs()) {
+            if (!patterned.contains(key)) {
+                all.add(key);
+            }
+        }
+        for (StoredKey<?> key : all) {
             if (!listed(key, only)) {
                 continue;
             }
@@ -203,7 +217,8 @@ public final class CcStorage {
             }
             items.add(describe(key));
         }
-        return page(network.patterns().generation(), skip, more, items);
+        // The index is a new object whenever the book's recipes, workers or links change.
+        return page(31 * network.patterns().generation() + System.identityHashCode(book), skip, more, items);
     }
 
     /**
@@ -279,7 +294,7 @@ public final class CcStorage {
     /** Whether the network can craft the plain (no data components) item, fluid or other resource {@code name}. */
     public static boolean isCraftable(ControllerBlockEntity host, String name, @Nullable String kind) throws CcError {
         NetworkState network = network(host, AccessLevel.VIEW);
-        return network.patterns().isCraftable(key(name, kind));
+        return Craftables.isCraftable(network, key(name, kind));
     }
 
     // ---- crafting ----
@@ -300,7 +315,7 @@ public final class CcStorage {
             throw new CcError("amount must be between 1 and " + MAX_AMOUNT);
         }
         StoredKey<?> key = network.interned(key(name, kind));
-        if (!network.patterns().isCraftable(key)) {
+        if (!Craftables.isCraftable(network, key)) {
             return "not craftable: no pattern makes " + name;
         }
         if (!CraftingMode.current().extended()) {

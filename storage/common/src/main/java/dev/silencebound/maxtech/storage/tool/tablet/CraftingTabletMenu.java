@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridMenu;
 import dev.silencebound.maxtech.storage.terminal.crafting.CraftingRecipeChoice;
 import dev.silencebound.maxtech.lib.gui.transfer.IngredientSource;
 import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
+import dev.silencebound.maxtech.storage.crafting.Craftables;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.signal.SignalContent;
@@ -311,7 +312,7 @@ public final class CraftingTabletMenu extends AbstractContainerMenu implements C
         }
         for (ItemStack candidate : candidates) {
             ItemKey key = ItemKey.of(candidate);
-            if (network.patterns().isCraftable(StorageKeys.of(key))) {
+            if (Craftables.isCraftable(network, StorageKeys.of(key))) {
                 return key;
             }
         }

@@ -12,6 +12,7 @@ import dev.silencebound.maxtech.storage.display.RowFeed;
 import dev.silencebound.maxtech.storage.display.ScreenRows;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.KeyListener;
+import dev.silencebound.maxtech.storage.crafting.Craftables;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.terminal.AmountFormat;
 import java.util.ArrayList;
@@ -165,7 +166,7 @@ public final class MaterialFeed implements RowFeed, KeyListener {
         for (int i = 0; i < entries.size(); i++) {
             Entry entry = entries.get(i);
             long missing = entry.need() - network.amount(entry.key());
-            if (missing > 0 && network.patterns().isCraftable(entry.key())) {
+            if (missing > 0 && Craftables.isCraftable(network, entry.key())) {
                 out.add(new CraftingPlanner.Root(entry.key(), missing));
             }
         }
