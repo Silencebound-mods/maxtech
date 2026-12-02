@@ -30,6 +30,7 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
+import dev.silencebound.maxtech.storage.crafting.job.CraftingOutputs;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingRuns;
 import dev.silencebound.maxtech.storage.crafting.job.JobRun;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
@@ -816,8 +817,8 @@ public final class WorkerGameTests {
     }
 
     /**
-     * A lost batch with a returned input (the coal of this recipe, marked returned): the job stops expecting the coal
-     * back and takes another from storage for the retry, once, without counting the lost craft as sent.
+     * A lost batch whose returned input (the coal of this recipe) came back already: the CPU holds that coal, the job
+     * expects nothing more and takes no second one from storage; the lost craft does not count as sent.
      */
     private static void lostReturnedTool(GameTestHelper helper) {
         BlockPos controller = NetworkGameTests.controller(helper, 1);
@@ -847,6 +848,12 @@ public final class WorkerGameTests {
                 .thenExecute(() -> {
                     JobRun run = run(helper, id[0]);
                     helper.assertValueEqual(run.extras().getLong(COAL), 1L, "the job expects the coal back");
+                    // The coal comes back into storage first, as a machine that returns its tool would; the job
+                    // counts it and the CPU takes it into its buffer.
+                    CraftingOutputs.INSTANCE.delivered(network(iface), COAL, 1);
+                    helper.assertValueEqual(run.extras().getLong(COAL), 0L, "the coal came back");
+                    helper.assertValueEqual(run.pull().getLong(COAL) + run.buffer().getLong(COAL), 1L,
+                            "the CPU holds the coal");
                     helper.destroyBlock(FURNACE);
                 }).thenWaitUntil(() -> helper.assertValueEqual(run(helper, id[0]).sent(0), 0L,
                         "the lost craft counts as not sent"))
@@ -854,7 +861,7 @@ public final class WorkerGameTests {
                     JobRun run = run(helper, id[0]);
                     helper.assertValueEqual(run.extras().getLong(COAL), 0L, "the coal is no longer expected");
                     helper.assertValueEqual(run.pull().getLong(COAL) + run.buffer().getLong(COAL), 1L,
-                            "one coal again for the retry");
+                            "the coal that came back serves the retry, no second one is wanted");
                 }).thenSucceed();
     }
 
