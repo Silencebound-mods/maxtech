@@ -21,7 +21,6 @@ import dev.silencebound.maxtech.storage.crafting.library.LibraryCoreBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.library.LibraryShelfBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.library.RecipeBook;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
-import dev.silencebound.maxtech.storage.crafting.plan.PlanTree;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.subnet.SubnetBlockEntity;
@@ -92,7 +91,6 @@ public final class NetworkRecipeGameTests {
     private static final StoredKey<FluidKey> FLOWING_WATER = StorageKeys.of(FluidKey.of(Fluids.FLOWING_WATER));
     private static final WorkerType SMELTERS = new WorkerType.Machine(new WorkerType.Target.Group("smelters"));
     private static final BlockPos CORE = NetworkGameTests.at(3);
-    private static final BlockPos HOST = NetworkGameTests.at(2).north();
 
     static {
         TestStorage.init();
@@ -346,20 +344,15 @@ public final class NetworkRecipeGameTests {
     }
 
     /**
-     * Equal priorities: the recipe added first plans, and a book recipe goes before a provider's pattern of the same
-     * priority.
+     * Equal priorities: book order decides; the recipe added first plans, then the next once it is gone (owner
+     * 2026-12-02).
      */
     private static void tie(GameTestHelper helper) {
-        helper.setBlock(HOST, CraftingTestContent.HOST.get());
-        CraftingTestContent.Host host = GameTestHelpers.getBlockEntity(helper, HOST, CraftingTestContent.Host.class);
-        host.setPatterns(List.of(new CraftingPattern(CraftingPattern.Kind.PROCESSING,
-                List.of(new PatternInput(new PatternIngredient.Exact(DEEP_ORE), 1, Optional.empty(), false)),
-                List.of(new PatternOutput(INGOT, 1, 1f)), Optional.empty(), Optional.empty())));
         run(helper, network -> {
-            helper.assertTrue(network.patterns().isCraftable(INGOT), "the provider's pattern is registered");
             Recipe first = recipe(INGOT, 1).in(Slot.exact(RAW, 1)).build();
             Recipe second = recipe(INGOT, 1).in(Slot.exact(ORE, 1)).build();
-            add(helper, first, second);
+            Recipe third = recipe(INGOT, 1).in(Slot.exact(DEEP_ORE, 1)).build();
+            add(helper, first, second, third);
             NetworkGameTests.insert(network, RAW, 4);
             NetworkGameTests.insert(network, ORE, 4);
             NetworkGameTests.insert(network, DEEP_ORE, 4);
@@ -368,11 +361,12 @@ public final class NetworkRecipeGameTests {
                 helper.assertValueEqual(rootRecipe(result).id(), first.id(), "the first added, run " + i);
             }
             core(helper).remove(first.id());
+            helper.assertValueEqual(rootRecipe(CraftingPlanner.planNow(network, INGOT, 1)).id(), second.id(),
+                    "then the next in book order");
             core(helper).remove(second.id());
-            CraftingPlanner.Result provider = CraftingPlanner.planNow(network, INGOT, 1);
-            helper.assertTrue(provider.recipe(provider.plan().steps().getFirst().pattern()).isEmpty(),
-                    "the provider's pattern once the book has none");
-            helper.assertValueEqual(used(provider, DEEP_ORE), 1L, "the provider's input");
+            CraftingPlanner.Result last = CraftingPlanner.planNow(network, INGOT, 1);
+            helper.assertValueEqual(rootRecipe(last).id(), third.id(), "the last one left");
+            helper.assertValueEqual(used(last, DEEP_ORE), 1L, "its input");
         });
     }
 

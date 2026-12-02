@@ -15,7 +15,14 @@ import dev.silencebound.maxtech.storage.crafting.library.LibraryContent;
 import dev.silencebound.maxtech.storage.crafting.library.LibraryCoreBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.library.LibraryShelfBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.library.RecipeBook;
+import dev.silencebound.maxtech.storage.crafting.recipe.RecipePatterns;
+import dev.silencebound.maxtech.storage.crafting.worker.MachineWorker;
+import dev.silencebound.maxtech.storage.crafting.worker.WorkerDispatch;
+import dev.silencebound.maxtech.storage.iface.InterfaceBlockEntity;
+import dev.silencebound.maxtech.storage.iface.InterfaceContent;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import it.unimi.dsi.fastutil.objects.Object2LongMap;
+import net.minecraft.world.level.block.Block;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -111,5 +118,52 @@ final class BookCrafting {
         return new Recipe(UUID.nameUUIDFromBytes((pattern + " " + worker).getBytes(StandardCharsets.UTF_8)), mode,
                 pattern.inputs(), picked, pattern.outputs(), pattern.recipeType(), pattern.recipe(), worker, 0, true,
                 Recipe.Source.MANUAL, Recipe.Substitutes.NONE, Map.of());
+    }
+
+    /** Places an interface block at {@code pos} and returns it; it works every machine beside it. */
+    static InterfaceBlockEntity iface(GameTestHelper helper, BlockPos pos) {
+        helper.setBlock(pos, InterfaceContent.INTERFACE.get());
+        return GameTestHelpers.getBlockEntity(helper, pos, InterfaceBlockEntity.class);
+    }
+
+    /** {@code iface}'s worker for the machine on {@code side}; throws until it is registered on the network. */
+    static MachineWorker worker(InterfaceBlockEntity iface, Direction side) {
+        NetworkState network = iface.network();
+        for (MachineWorker worker : iface.craft().sides()) {
+            if (worker.side() == side) {
+                if (network == null || !network.recipes().workers().contains(worker)) {
+                    throw new GameTestAssertException("the worker on " + side + " is not registered yet");
+                }
+                return worker;
+            }
+        }
+        throw new GameTestAssertException("no worker on " + side);
+    }
+
+    /** {@code iface}'s network once its worker on {@code side} is registered; throws until then. */
+    static NetworkState network(InterfaceBlockEntity iface, Direction side) {
+        worker(iface, side);
+        NetworkState network = iface.network();
+        if (network == null) {
+            throw new GameTestAssertException("the interface is in no network");
+        }
+        return network;
+    }
+
+    /** The book recipe {@code pattern} becomes for the machines of block {@code machine}. */
+    static Recipe machineRecipe(CraftingPattern pattern, Block machine) {
+        return CraftingTestContent.recipe(pattern,
+                new WorkerType.Machine(new WorkerType.Target.Block(BuiltInRegistries.BLOCK.getKey(machine))),
+                WorkerType.crafter());
+    }
+
+    /**
+     * Hands {@code crafts} crafts of {@code pattern} with {@code inputs} to the network's workers of {@code machine}
+     * blocks, as a job's step does; returns the crafts handed over. What was handed over leaves {@code inputs}.
+     */
+    static int dispatch(NetworkState network, CraftingPattern pattern, Block machine, int crafts,
+            Object2LongMap<StoredKey<?>> inputs) {
+        Recipe recipe = machineRecipe(pattern, machine);
+        return WorkerDispatch.dispatch(network, recipe, RecipePatterns.of(recipe), crafts, inputs);
     }
 }

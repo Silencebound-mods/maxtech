@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.crafting.cpu;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
 import dev.silencebound.maxtech.storage.crafting.request.PlanView;
 import dev.silencebound.maxtech.storage.crafting.worker.WorkerCounts;
 import io.netty.buffer.ByteBuf;

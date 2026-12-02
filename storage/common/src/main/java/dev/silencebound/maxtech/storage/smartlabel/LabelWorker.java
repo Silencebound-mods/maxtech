@@ -5,11 +5,10 @@ import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.cable.StorageCableBlock;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
-import dev.silencebound.maxtech.storage.crafting.generator.GeneratorProviderBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderDevice;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderLogic;
-import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.api.crafting.Worker;
+import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
+import dev.silencebound.maxtech.storage.crafting.worker.WorkerHost;
+import dev.silencebound.maxtech.storage.crafting.worker.WorkerPlace;
 import dev.silencebound.maxtech.storage.display.DisplayViewers;
 import dev.silencebound.maxtech.storage.logic.controller.TeamBudget;
 import dev.silencebound.maxtech.storage.network.KeyListener;
@@ -29,7 +28,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.jspecify.annotations.Nullable;
@@ -44,9 +42,10 @@ import org.jspecify.annotations.Nullable;
  * <li>Everything read from the block the label sits on goes through a {@link MachineReader} (cached handler lookups,
  * the sensor's claim check and team budget). The reading is refreshed when the block or its handlers change and at most
  * once per update interval while someone sees the label, so a container that tells nobody still shows its contents.
- * <li>A machine's state comes from the pattern or generator provider facing it (item 9's stuck reasons), found among
- * the machine's neighbours when the label starts, its settings or neighbours change, and at most every
- * {@link #SCAN_TICKS} while seen without one; then from its {@code lit} block state.
+ * <li>A machine's state comes from the Recipe Book worker working it (item 9's stuck reasons): an interface beside it,
+ * or the block itself when it is a Crafter or generator provider, found among the machine's neighbours when the label
+ * starts, its settings or neighbours change, and at most every {@link #SCAN_TICKS} while seen without one; then from
+ * its {@code lit} block state.
  * </ul>
  *
  * The work runs as a task on the network's scheduler. A label links only to the block it sits on, so on a cable or a
@@ -54,7 +53,7 @@ import org.jspecify.annotations.Nullable;
  * counts the block's own inventory. Server thread.
  */
 public final class LabelWorker implements StorageTask, KeyListener, DisplayViewers.Screen {
-    /** Ticks between two searches for a provider facing the machine while seen without one. */
+    /** Ticks between two searches for a worker of the machine while seen without one. */
     static final int SCAN_TICKS = 100;
     private static final Direction[] SIDES = Direction.values();
 
@@ -67,8 +66,8 @@ public final class LabelWorker implements StorageTask, KeyListener, DisplayViewe
     private List<ServerPlayer> viewers = List.of();
     private @Nullable StoredKey<?> listened;
     private @Nullable SensorRef itemRef;
-    private @Nullable ProviderLogic provider;
-    private @Nullable GeneratorProviderBlockEntity generator;
+    private @Nullable WorkerPlace worker;
+    private @Nullable WorkerHost workerHost;
     private long nextScan = Long.MIN_VALUE;
     private long nextSend = Long.MIN_VALUE;
     private boolean sentAny;
@@ -125,8 +124,8 @@ public final class LabelWorker implements StorageTask, KeyListener, DisplayViewe
         }
         unsubscribe();
         subscribe();
-        provider = null;
-        generator = null;
+        worker = null;
+        workerHost = null;
         nextScan = Long.MIN_VALUE;
         resend();
     }
@@ -283,21 +282,20 @@ public final class LabelWorker implements StorageTask, KeyListener, DisplayViewe
         if (!loaded(level, target.asLong())) {
             return;
         }
-        if (!providerValid(target.asLong()) && gameTime >= nextScan) {
+        if (!workerValid(target.asLong()) && gameTime >= nextScan) {
             nextScan = gameTime + SCAN_TICKS;
             scan(level, target);
         }
-        ProviderLogic logic = providerValid(target.asLong()) ? provider : null;
-        GeneratorProviderBlockEntity gen = providerValid(target.asLong()) ? generator : null;
-        StuckReason reason = logic != null ? logic.stuck() : gen != null ? gen.logic().stuck() : null;
+        WorkerPlace place = workerValid(target.asLong()) ? worker : null;
+        StuckReason reason = place != null ? place.stuck() : null;
         if (reason != null) {
             show(LabelUpdate.STUCK, SmartLabelContent.reasonId(reason), 0);
             return;
         }
-        boolean working = (logic != null && logic.inFlight() > 0) || (gen != null && gen.logic().busy());
+        boolean working = place != null && place.status() == Worker.Status.BUSY;
         BlockState state = level.getBlockState(target);
         boolean lit = state.hasProperty(BlockStateProperties.LIT);
-        if (logic == null && gen == null && !lit) {
+        if (place == null && !lit) {
             return;
         }
         if (!working && lit) {
@@ -306,35 +304,23 @@ public final class LabelWorker implements StorageTask, KeyListener, DisplayViewe
         show(working ? LabelUpdate.WORKING : LabelUpdate.IDLE, 0, 0);
     }
 
-    /** Whether the provider found last still faces (or is) the block at {@code target}. */
-    private boolean providerValid(long target) {
-        ProviderLogic logic = provider;
-        if (logic != null) {
-            long at = logic.pos().asLong();
-            return !logic.device().isRemoved() && (at == target || BlockPos.offset(at, logic.facing()) == target);
-        }
-        GeneratorProviderBlockEntity gen = generator;
-        if (gen != null) {
-            long at = gen.getBlockPos().asLong();
-            return !gen.isRemoved() && (at == target || BlockPos.offset(at, gen.facing()) == target);
-        }
-        return false;
+    /** Whether the worker found last is still its host's and still works (or is) the block at {@code target}. */
+    private boolean workerValid(long target) {
+        WorkerPlace place = worker;
+        WorkerHost host = workerHost;
+        return place != null && host != null && !host.isRemoved() && place.pos().asLong() == target
+                && host.workers().contains(place);
     }
 
     /**
-     * Finds the provider to show: the block itself when it is one, else a provider block or a provider part on a
-     * neighbouring cable facing it. Looks at seven block entities, so it runs only as {@link #readMachine} allows.
+     * Finds the worker to show: one of the block's own when it is a worker host (a Crafter, a generator provider), else
+     * one of a worker host's beside it, block or part on a neighbouring cable, that works it (an interface). Looks at
+     * seven block entities, so it runs only as {@link #readMachine} allows.
      */
     private void scan(ServerLevel level, BlockPos target) {
-        provider = null;
-        generator = null;
-        BlockEntity at = level.getBlockEntity(target);
-        if (at instanceof ProviderDevice self) {
-            provider = self.logic();
-            return;
-        }
-        if (at instanceof GeneratorProviderBlockEntity self) {
-            generator = self;
+        worker = null;
+        workerHost = null;
+        if (level.getBlockEntity(target) instanceof WorkerHost self && pick(self, target)) {
             return;
         }
         for (Direction side : SIDES) {
@@ -342,22 +328,27 @@ public final class LabelWorker implements StorageTask, KeyListener, DisplayViewe
             if (!loaded(level, pos.asLong())) {
                 continue;
             }
-            Direction back = side.getOpposite();
-            BlockEntity entity = level.getBlockEntity(pos);
-            if (entity instanceof PatternProviderBlockEntity block && block.logic().facing() == back) {
-                provider = block.logic();
-                return;
-            }
-            if (entity instanceof GeneratorProviderBlockEntity block && block.facing() == back) {
-                generator = block;
+            if (level.getBlockEntity(pos) instanceof WorkerHost host && pick(host, target)) {
                 return;
             }
             CableParts parts = StorageCableBlock.parts(level, pos);
-            if (parts != null && parts.part(back) instanceof ProviderDevice part) {
-                provider = part.logic();
+            if (parts != null && parts.part(side.getOpposite()) instanceof WorkerHost part && pick(part, target)) {
                 return;
             }
         }
+    }
+
+    /** Takes {@code host}'s worker that works {@code target}, if it has one. */
+    private boolean pick(WorkerHost host, BlockPos target) {
+        List<? extends Worker> workers = host.workers();
+        for (int i = 0; i < workers.size(); i++) {
+            if (workers.get(i) instanceof WorkerPlace place && place.pos().equals(target)) {
+                worker = place;
+                workerHost = host;
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

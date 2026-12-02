@@ -15,14 +15,10 @@ import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.JobState;
-import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
 import dev.silencebound.maxtech.storage.display.template.Templates;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
@@ -105,12 +101,8 @@ public final class CraftingStatusGameTests {
                 chest.setItem(i, new ItemStack(Items.STONE, 64));
             }
         }
-        helper.setBlock(NetworkGameTests.at(3), ProviderContent.PROVIDER.get().defaultBlockState()
-                .setValue(PatternProviderBlock.FACING, Direction.EAST));
-        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
-                PatternProviderBlockEntity.class);
-        provider.logic().slots().setItem(0,
-                PatternItem.encode(new CraftingPattern(CraftingPattern.Kind.PROCESSING,
+        BookFeeds.provider(helper, NetworkGameTests.at(3), Direction.EAST,
+                List.of(new CraftingPattern(CraftingPattern.Kind.PROCESSING,
                         List.of(new PatternInput(new PatternIngredient.Exact(RAW_IRON), 1, Optional.empty(), false)),
                         List.of(new PatternOutput(IRON, 1, 1f)), Optional.empty(), Optional.empty())));
         helper.setBlock(NetworkGameTests.at(2).above(), CpuContent.CORE_1.get());
@@ -149,8 +141,8 @@ public final class CraftingStatusGameTests {
         panel.setOwner(OwnerRecord.of(owner));
         UUID[] id = new UUID[1];
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(
-                        panel.network() != null && panel.network().patterns().providerCount() > 0, "set up"))
+                .thenWaitUntil(() -> helper
+                        .assertTrue(panel.network() != null && panel.network().recipes().isCraftable(IRON), "set up"))
                 .thenExecute(() -> {
                     ScreenRows empty = feed(panel).rows(network(helper), 0);
                     helper.assertValueEqual(empty.rows().size(), 1, "one line");
@@ -187,8 +179,8 @@ public final class CraftingStatusGameTests {
         UUID[] id = new UUID[1];
         int[] sends = new int[1];
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(
-                        panel.network() != null && panel.network().patterns().providerCount() > 0, "set up"))
+                .thenWaitUntil(() -> helper
+                        .assertTrue(panel.network() != null && panel.network().recipes().isCraftable(IRON), "set up"))
                 .thenExecute(() -> id[0] = submit(helper)).thenIdle(100).thenExecute(() -> {
                     helper.assertValueEqual(panel.worker().rowSends(), 0, "nobody sees it, nothing sent");
                     DisplayViewers.watch(helper.getLevel(), owner, ChunkPos.asLong(panel.getBlockPos()));
@@ -232,8 +224,8 @@ public final class CraftingStatusGameTests {
         DisplayPanelBlockEntity panel = detailPanel(helper,
                 DisplaySettings.DEFAULT.withSource(DisplaySourceKind.CRAFTING_BLOCKERS));
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(
-                        panel.network() != null && panel.network().patterns().providerCount() > 0, "set up"))
+                .thenWaitUntil(() -> helper
+                        .assertTrue(panel.network() != null && panel.network().recipes().isCraftable(IRON), "set up"))
                 .thenExecute(() -> {
                     NetworkState network = network(helper);
                     CraftingPlanner.Result plan = CraftingPlanner.planNow(network, IRON, 3);
@@ -267,8 +259,8 @@ public final class CraftingStatusGameTests {
         DisplayPanelBlockEntity panel = detailPanel(helper,
                 DisplaySettings.DEFAULT.withSource(DisplaySourceKind.CRAFTING_STEPS));
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(
-                        panel.network() != null && panel.network().patterns().providerCount() > 0, "set up"))
+                .thenWaitUntil(() -> helper
+                        .assertTrue(panel.network() != null && panel.network().recipes().isCraftable(IRON), "set up"))
                 .thenExecute(() -> submit(helper)).thenWaitUntil(() -> {
                     ScreenRows blockers = CraftingDetail.rows(network(helper), CraftingDetail.View.BLOCKERS, null);
                     helper.assertValueEqual(blockers.rows().size(), 1, "one blocker");
@@ -325,8 +317,8 @@ public final class CraftingStatusGameTests {
                         .withTemplate("#script\nrow: big 1 | blockers minecraft:iron_ingot"));
         helper.assertTrue(Templates.firstProblem("#script\nblockers\nsteps") != null, "two job widgets are refused");
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(
-                        panel.network() != null && panel.network().patterns().providerCount() > 0, "set up"))
+                .thenWaitUntil(() -> helper
+                        .assertTrue(panel.network() != null && panel.network().recipes().isCraftable(IRON), "set up"))
                 .thenExecute(() -> {
                     detailFeed(panel);
                     submit(helper);

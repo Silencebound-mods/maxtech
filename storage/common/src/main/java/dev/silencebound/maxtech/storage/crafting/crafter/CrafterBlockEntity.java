@@ -9,7 +9,7 @@ import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
-import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
 import dev.silencebound.maxtech.storage.crafting.worker.WorkerHost;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;

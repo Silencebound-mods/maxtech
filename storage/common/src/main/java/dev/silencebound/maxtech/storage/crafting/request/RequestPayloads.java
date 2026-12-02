@@ -4,7 +4,7 @@ import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.job.JobState;
-import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
 import io.netty.buffer.ByteBuf;
 import java.util.List;
 import java.util.Optional;

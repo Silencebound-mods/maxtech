@@ -64,15 +64,6 @@ final class ReiTransferHandler implements TransferHandler {
         if (menu == null) {
             return Result.createNotApplicable();
         }
-        if (menu instanceof TerminalMenu terminal && terminal.patternPanel() != null) {
-            // The pattern terminal: a crafting recipe becomes a crafting draft, any other a processing one.
-            if (context.isActuallyCrafting() && display instanceof DefaultCraftingDisplay<?> crafting) {
-                sendGrid(menu, crafting, false);
-            } else if (context.isActuallyCrafting()) {
-                sendPattern(terminal, display);
-            }
-            return Result.createSuccessful().blocksFurtherHandling(true);
-        }
         if (menu instanceof TerminalMenu terminal && RecipeDrafts.open(terminal.containerId)) {
             // The Recipe Book editor has an open draft: the recipe fills it (batch C, commit 2).
             if (context.isActuallyCrafting()) {
@@ -184,18 +175,5 @@ final class ReiTransferHandler implements TransferHandler {
     private static void sendGrid(AbstractContainerMenu menu, DefaultCraftingDisplay<?> display, boolean maxTransfer) {
         Platform.get().network().sendToServer(new CraftingGridMenus.Transfer(menu.containerId,
                 ReiRecipeInputs.gridCells(display.getOrganisedInputEntries(3, 3)), maxTransfer));
-    }
-
-    /**
-     * Sends the display as a processing draft. Nothing is checked on the client; the server writes the grid. The recipe
-     * type and id go along for Storage's own recipes and for the vanilla types REI shows from a recipe.
-     */
-    private static void sendPattern(TerminalMenu menu, Display display) {
-        Optional<ResourceLocation> type = draftType(display);
-        Optional<ResourceLocation> id = draftId(display);
-        Platform.get().network()
-                .sendToServer(new PatternTransfer(menu.containerId, type, id,
-                        ReiRecipeInputs.patternEntries(display.getInputEntries(), PatternTransfer.MAX_INPUTS),
-                        ReiRecipeInputs.patternEntries(display.getOutputEntries(), PatternTransfer.MAX_ENTRIES)));
     }
 }

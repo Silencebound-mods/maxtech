@@ -2,12 +2,10 @@ package dev.silencebound.maxtech.storage.dev;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cell.CellCasing;
 import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
@@ -219,14 +217,13 @@ final class ShowcaseExtras {
         drive(pad, 3, "holds the raw iron");
         pad.cpu(6);
         pad.label(6, 2, "CPU", "runs the job");
-        pad.provider(9, Showcase.DEVICES, Direction.NORTH, PatternItem.encode(
-                Showcase.pattern(CraftingPattern.Kind.PROCESSING, Items.RAW_IRON, 1, Items.IRON_INGOT, 1, null)));
+        pad.worker(9, 0, Showcase.DEVICES);
         pad.set(9, 0, Showcase.DEVICES - 1,
                 Blocks.FURNACE.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH));
         if (pad.level.getBlockEntity(pad.pos(9, 0, Showcase.DEVICES - 1)) instanceof Container furnace) {
             furnace.setItem(1, new ItemStack(Items.COAL, 64));
         }
-        pad.label(9, 2, "Pattern provider", "raw iron to ingots");
+        pad.label(9, 2, "Interface", "raw iron to ingots");
         pad.stock(controller, StorageKeys.of(ItemKey.of(Items.RAW_IRON)), 5);
         BlockPos blockers = wall(pad, 4, 10, 4, 3, true);
         show(pad, blockers, DisplaySettings.DEFAULT.withSource(DisplaySourceKind.CRAFTING_BLOCKERS));
@@ -243,7 +240,7 @@ final class ShowcaseExtras {
     private static boolean request(Showcase.Pad pad, BlockPos controller) {
         NetworkState network = StorageNetworks.network(pad.level, StorageNetworks.ID, controller);
         if (network == null || !network.isPowered() || Showcase.stockPending(pad.level, network)
-                || network.patterns().providerCount() == 0) {
+                || network.recipes().workers().isEmpty()) {
             return false;
         }
         CraftingPlanner.Result plan = CraftingPlanner.planNow(network, StorageKeys.of(ItemKey.of(Items.IRON_INGOT)), 8);

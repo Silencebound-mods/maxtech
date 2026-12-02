@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.iface.InterfaceBlockEntity;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
@@ -15,19 +16,17 @@ import dev.silencebound.maxtech.storage.crafting.job.JobNotice;
 import dev.silencebound.maxtech.storage.crafting.job.JobNotices;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.JobToastPayload;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
-import dev.silencebound.maxtech.storage.crafting.provider.CraftingDeliveries;
-import dev.silencebound.maxtech.storage.crafting.provider.LockMode;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
+import dev.silencebound.maxtech.storage.crafting.worker.CraftingDeliveries;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.terminal.TerminalBlockEntity;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import dev.silencebound.maxtech.storage.crafting.worker.BlockingMode;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -40,8 +39,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -295,8 +292,9 @@ public final class JobNoticeGameTests {
     }
 
     /**
-     * A provider whose lock mode lets one batch through per redstone pulse holds the job twice: the requester hears it
-     * held each time but gets one toast, hears it running again after each pulse, then done.
+     * An interface waiting until its machine is empty holds the job while a stray log sits in its chest: the requester
+     * hears it held with one toast, hears it running again once the chest is cleared and the batch goes in, then done.
+     * The chest is worked by hand: its logs are swapped for the planks the interface pulls back.
      */
     private static void lock(GameTestHelper helper) {
         install();
@@ -305,38 +303,41 @@ public final class JobNoticeGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         helper.setBlock(NetworkGameTests.at(2).above(), CpuContent.CORE_1.get());
         BlockPos providerPos = NetworkGameTests.at(2).south();
-        BlockPos signal = providerPos.east();
-        helper.setBlock(providerPos.south(), ProviderTestContent.SAWMILL.get());
-        helper.setBlock(providerPos, ProviderContent.PROVIDER.get().defaultBlockState()
-                .setValue(PatternProviderBlock.FACING, Direction.SOUTH));
-        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, providerPos,
-                PatternProviderBlockEntity.class);
-        provider.logic().slots().setItem(0,
-                PatternItem.encode(new CraftingPattern(CraftingPattern.Kind.PROCESSING,
+        BlockPos chestPos = providerPos.south();
+        helper.setBlock(chestPos, Blocks.CHEST);
+        InterfaceBlockEntity provider = BookFeeds.provider(helper, providerPos, Direction.SOUTH,
+                List.of(new CraftingPattern(CraftingPattern.Kind.PROCESSING,
                         List.of(new PatternInput(new PatternIngredient.Exact(LOG), 1, Optional.empty(), false)),
                         List.of(new PatternOutput(PLANKS, 4, 1f)), Optional.empty(), Optional.empty())));
-        provider.logic().setLockMode(LockMode.UNTIL_PULSE);
+        provider.craft().setBlocking(BlockingMode.UNTIL_EMPTY);
         ServerPlayer requester = online(helper, "notice_locked");
+        // A stray log in the chest holds the batch until it is taken out.
+        GameTestHelpers.getBlockEntity(helper, chestPos, ChestBlockEntity.class).setItem(0,
+                new ItemStack(Items.OAK_LOG));
         helper.startSequence().thenWaitUntil(() -> {
             NetworkState network = provider.network();
-            helper.assertTrue(network != null && network.patterns().isCraftable(PLANKS), "the pattern joined");
+            helper.assertTrue(network != null && network.recipes().isCraftable(PLANKS), "the recipe joined");
         }).thenExecute(() -> {
             NetworkState network = Objects.requireNonNull(provider.network());
             NetworkGameTests.insert(network, LOG, 3);
             CraftingPlanner.Result plan = CraftingPlanner.planNow(network, PLANKS, 12);
             JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
                     JobQueue.Request.player(requester.getUUID()));
-        }).thenWaitUntil(
-                () -> helper.assertValueEqual(last(requester).notice(), JobNotice.PROVIDER_LOCKED, "held by the lock"))
+        }).thenWaitUntil(() -> helper.assertValueEqual(last(requester).notice(), JobNotice.PROVIDER_LOCKED,
+                "held by the full machine")).thenExecute(() -> {
+                    helper.assertTrue(last(requester).toast(), "the hold toasts");
+                    GameTestHelpers.getBlockEntity(helper, chestPos, ChestBlockEntity.class).clearContent();
+                    // Off, the rest of the job goes in without waiting for each craft to come back.
+                    provider.craft().setBlocking(BlockingMode.OFF);
+                })
+                .thenWaitUntil(
+                        () -> helper.assertTrue(GameTestHelpers.getBlockEntity(helper, chestPos, ChestBlockEntity.class)
+                                .countItem(Items.OAK_LOG) == 3, "the batch went in"))
                 .thenExecute(() -> {
-                    helper.assertTrue(last(requester).toast(), "the first hold toasts");
-                    helper.setBlock(signal, Blocks.REDSTONE_BLOCK);
-                }).thenWaitUntil(() -> helper.assertValueEqual(held(requester), 2, "held a second time"))
-                .thenExecute(() -> {
-                    helper.assertTrue(!last(requester).toast(), "the second hold of the same job is quiet");
-                    helper.setBlock(signal, Blocks.AIR);
-                }).thenIdle(5).thenExecute(() -> helper.setBlock(signal, Blocks.REDSTONE_BLOCK))
-                .thenWaitUntil(() -> helper.assertValueEqual(last(requester).notice(), JobNotice.DONE, "done"))
+                    ChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, chestPos, ChestBlockEntity.class);
+                    chest.clearContent();
+                    chest.setItem(0, new ItemStack(Items.OAK_PLANKS, 12));
+                }).thenWaitUntil(() -> helper.assertValueEqual(last(requester).notice(), JobNotice.DONE, "done"))
                 .thenExecute(() -> {
                     List<JobNotice> heard = notices(requester);
                     int first = heard.indexOf(JobNotice.PROVIDER_LOCKED);
@@ -346,6 +347,7 @@ public final class JobNoticeGameTests {
                         toasts += payload.notice() == JobNotice.PROVIDER_LOCKED && payload.toast() ? 1 : 0;
                     }
                     helper.assertValueEqual(toasts, 1, "one hold toast for the job: " + heard);
+                    helper.assertTrue(held(requester) >= 1, "heard held");
                     offline(requester);
                 }).thenSucceed();
     }

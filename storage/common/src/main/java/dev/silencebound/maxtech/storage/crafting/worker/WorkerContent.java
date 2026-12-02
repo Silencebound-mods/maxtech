@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.crafting.worker;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.crafting.provider.CraftingDeliveries;
+import dev.silencebound.maxtech.storage.crafting.worker.CraftingDeliveries;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 
 /** Workers' texts and listeners (recipe book PR 5). */

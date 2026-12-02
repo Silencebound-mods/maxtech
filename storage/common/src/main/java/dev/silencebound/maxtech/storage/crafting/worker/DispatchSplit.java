@@ -1,12 +1,12 @@
-package dev.silencebound.maxtech.storage.crafting.provider;
+package dev.silencebound.maxtech.storage.crafting.worker;
 
 import java.util.Arrays;
 import org.jspecify.annotations.Nullable;
 
 /**
  * The share of a batch each target gets under a {@link DispatchStrategy}. Pure arithmetic on arrays, so it is unit
- * tested on its own; {@link CraftingDispatcher} feeds it the providers' loads and durations. Targets are given in the
- * order round robin should serve them (longest since its last batch first).
+ * tested on its own; {@link WorkerDispatch} feeds it the workers' loads and durations. Targets are given in the order
+ * round robin should serve them.
  */
 public final class DispatchSplit {
     private DispatchSplit() {

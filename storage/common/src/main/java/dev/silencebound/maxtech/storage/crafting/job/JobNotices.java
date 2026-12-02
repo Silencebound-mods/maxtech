@@ -4,12 +4,12 @@ import com.mojang.authlib.GameProfile;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
-import dev.silencebound.maxtech.storage.crafting.pattern.NetworkPatterns;
+import dev.silencebound.maxtech.storage.api.crafting.Recipe;
+import dev.silencebound.maxtech.storage.api.crafting.Worker;
+import dev.silencebound.maxtech.storage.crafting.worker.WorkerPlace;
 import dev.silencebound.maxtech.storage.crafting.plan.PlanTree;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderLogic;
-import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.TeamCaps;
 import dev.silencebound.maxtech.storage.shim.NameCache;
@@ -151,7 +151,7 @@ public final class JobNotices {
         }
     }
 
-    /** How a job that ended in {@code state} reads, with the providers' causes when nothing was missing. */
+    /** How a job that ended in {@code state} reads, with the workers' causes when nothing was missing. */
     private static JobNotice stopped(JobState state, boolean failed, JobRun run, @Nullable NetworkState network,
             CraftingJob job) {
         boolean locked = false;
@@ -235,9 +235,8 @@ public final class JobNotices {
     }
 
     /**
-     * What the pattern providers of {@code job}'s owed steps on {@code network} report: {@link #LOCKED} when a land
-     * claim keeps one from its machine or its lock mode holds it, {@link #RECIPE} when one's recipe changed. Runs once
-     * per stopped job.
+     * What the workers of {@code job}'s owed steps on {@code network} report: {@link #LOCKED} when one is stuck (a land
+     * claim, a full machine, no power), {@link #RECIPE} when one's recipe changed. Runs once per stopped job.
      */
     private static int causes(NetworkState network, CraftingJob job, JobRun run) {
         int causes = 0;
@@ -246,16 +245,18 @@ public final class JobNotices {
             if (step.pattern() < 0 || step.pattern() == PlanTree.GENERATOR || run.received(i) >= step.toCraft()) {
                 continue;
             }
-            CraftingPattern pattern = job.patterns().get(step.pattern());
-            List<NetworkPatterns.Entry> entries = network.patterns().allPatternsFor(step.key());
-            for (int e = 0; e < entries.size(); e++) {
-                NetworkPatterns.Entry entry = entries.get(e);
-                if (entry.provider() instanceof ProviderLogic logic && entry.pattern().equals(pattern)) {
-                    if (logic.claimBlocked() || logic.locked() != null) {
-                        causes |= LOCKED;
-                    }
-                    if (logic.stuck() == StuckReason.RECIPE_CHANGED) {
+            Recipe recipe = job.recipeOf(step.pattern());
+            if (recipe == null) {
+                continue;
+            }
+            List<Worker> workers = network.recipes().workers();
+            for (int w = 0; w < workers.size(); w++) {
+                if (workers.get(w) instanceof WorkerPlace place && place.runs(recipe.worker())) {
+                    StuckReason reason = place.stuck();
+                    if (reason == StuckReason.RECIPE_CHANGED) {
                         causes |= RECIPE;
+                    } else if (reason != null) {
+                        causes |= LOCKED;
                     }
                 }
             }

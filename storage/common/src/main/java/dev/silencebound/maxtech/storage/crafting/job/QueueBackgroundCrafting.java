@@ -28,7 +28,7 @@ public final class QueueBackgroundCrafting implements BackgroundCrafting {
 
     /** Whether a pattern or a Recipe Book recipe with a worker on the network makes {@code key}. */
     private static boolean craftable(NetworkState network, StoredKey<?> key) {
-        return network.patterns().isCraftable(key) || !network.recipes().snapshot().recipesFor(key).isEmpty();
+        return network.recipes().isCraftable(key);
     }
 
     @Override

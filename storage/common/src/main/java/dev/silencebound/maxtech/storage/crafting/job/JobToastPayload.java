@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.crafting.job;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
+import dev.silencebound.maxtech.storage.crafting.pattern.PatternNames;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import java.util.ArrayList;
 import java.util.List;
@@ -118,7 +118,7 @@ public record JobToastPayload(UUID job, JobNotice notice, boolean toast, StoredK
      * fluids.
      */
     public static Component name(StoredKey<?> key) {
-        return PatternItem.name(key);
+        return PatternNames.name(key);
     }
 
 }

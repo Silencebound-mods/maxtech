@@ -1,4 +1,4 @@
-package dev.silencebound.maxtech.storage.crafting.provider;
+package dev.silencebound.maxtech.storage.crafting.worker;
 
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.network.NetworkState;

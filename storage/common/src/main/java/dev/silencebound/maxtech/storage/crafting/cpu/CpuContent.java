@@ -14,7 +14,7 @@ import dev.silencebound.maxtech.storage.crafting.job.CraftingOutputs;
 import dev.silencebound.maxtech.storage.crafting.job.JobNotice;
 import dev.silencebound.maxtech.storage.crafting.job.JobToastPayload;
 import dev.silencebound.maxtech.storage.crafting.job.QueueBackgroundCrafting;
-import dev.silencebound.maxtech.storage.crafting.provider.CraftingDeliveries;
+import dev.silencebound.maxtech.storage.crafting.worker.CraftingDeliveries;
 import dev.silencebound.maxtech.storage.crafting.stock.BackgroundCrafts;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.registry.ModContent;
@@ -163,7 +163,7 @@ public final class CpuContent {
         ModContent.CONTENT.translation(VIEW_WAITING_FOR, "Waiting: %s");
         ModContent.CONTENT.translation(VIEW_MISSING_INPUT, "missing input");
         ModContent.CONTENT.translation(VIEW_NO_POWER, "no power");
-        ModContent.CONTENT.translation(VIEW_PROVIDER_AT, "Provider at %s %s %s");
+        ModContent.CONTENT.translation(VIEW_PROVIDER_AT, "Worker at %s %s %s");
         ModContent.CONTENT.translation(VIEW_WORKERS, "%s of %s busy");
         ModContent.CONTENT.translation(VIEW_NO_WORKERS, "No worker");
         ModContent.CONTENT.translation(VIEW_WORKER_STUCK, "Stuck at %s %s %s: %s");
@@ -184,7 +184,8 @@ public final class CpuContent {
         ModContent.CONTENT.translation(TOAST_TEAM, "%s's job: %s");
         ModContent.CONTENT.translation(JobNotice.DONE.toastKey(), "Crafting done");
         ModContent.CONTENT.translation(JobNotice.MISSING.toastKey(), "Crafting stopped: %s x %s missing");
-        ModContent.CONTENT.translation(JobNotice.PROVIDER_LOCKED.toastKey(), "Crafting held up: a provider is locked");
+        ModContent.CONTENT.translation(JobNotice.PROVIDER_LOCKED.toastKey(),
+                "Crafting held up: its workers are busy or stuck");
         ModContent.CONTENT.translation(JobNotice.RECIPE_CHANGED.toastKey(), "Crafting stopped: a recipe changed");
         ModContent.CONTENT.translation(JobNotice.STOPPED.toastKey(), "Crafting stopped");
         ModContent.CONTENT.translation(JobNotice.CANCELLED.toastKey(), "Crafting cancelled");
@@ -192,7 +193,7 @@ public final class CpuContent {
         ModContent.CONTENT.translation(JobNotice.WAITING_POWER.reasonKey(), "A job of yours waits for power");
         ModContent.CONTENT.translation(JobNotice.MISSING.reasonKey(), "A job of yours stopped: items missing");
         ModContent.CONTENT.translation(JobNotice.PROVIDER_LOCKED.reasonKey(),
-                "A job of yours is held up by a locked provider");
+                "A job of yours is held up: its workers are busy or stuck");
         ModContent.CONTENT.translation(JobNotice.RECIPE_CHANGED.reasonKey(),
                 "A job of yours stopped: a recipe changed");
         ModContent.CONTENT.translation(JobNotice.STOPPED.reasonKey(), "A job of yours stopped");

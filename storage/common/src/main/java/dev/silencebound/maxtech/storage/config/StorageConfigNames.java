@@ -403,8 +403,6 @@ public final class StorageConfigNames {
         names.put("crafting.cardMaxRequest", "Crafting card request");
         names.put("crafting.automationMaxPerJob", "Automation job size");
         names.put("crafting.automationCpusKeptFree", "CPUs kept for players");
-        names.put("crafting.dispatchStrategy", "Dispatch strategy");
-        names.put("crafting.providerExtraSlots", "Provider extra slots");
         names.put("crafting.providerPullTicks", "Provider check (ticks)");
         names.put("crafting.crafterEnergyPerCraft", "Crafter MU per craft");
         names.put("crafting.crafterCraftsAtOnce", "Crafter crafts at once");
@@ -412,7 +410,6 @@ public final class StorageConfigNames {
         names.put("crafting.crafterSpeedCards.multiplier", "Crafts at once multiplier");
         names.put("crafting.crafterSpeedCards.slots", "Card slots");
         names.put("crafting.generatorTimeoutTicks", "Generator timeout (ticks)");
-        names.put("crafting.patternMaxInputs", "Most pattern inputs");
         names.put("crafting.tablet", "Crafting tablet");
         names.put("crafting.tablet.energyCapacity", "Battery (MU)");
         names.put("crafting.tablet.maxInput", "Charge per transfer (MU)");

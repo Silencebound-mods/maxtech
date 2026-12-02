@@ -23,8 +23,8 @@ import dev.silencebound.maxtech.storage.crafting.job.LostBatches;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternCodecs;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternFaces;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternReturns;
-import dev.silencebound.maxtech.storage.crafting.provider.CraftingDeliveries;
-import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.crafting.worker.CraftingDeliveries;
+import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
 import dev.silencebound.maxtech.storage.machine.StorageMachineRecipe;
 import dev.silencebound.maxtech.storage.network.DeviceLink;
 import dev.silencebound.maxtech.storage.network.FacingAccess;
@@ -428,6 +428,20 @@ public final class MachineRun {
         return key == null ? null : kindStorage(face, key.type());
     }
 
+    /**
+     * Whether {@code face} of the target has a handler of a stored kind other than items, fluids and energy (a chemical
+     * tank, a store of another mod's kind). Looks through every registered kind; called when a side is looked at again,
+     * never per tick.
+     */
+    public boolean anyOtherKind(Direction face) {
+        for (int i = 0; i < ResourceTypes.count(); i++) {
+            if (kindStorage(face, ResourceTypes.byIndex(i)) != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Whether some input of {@code filled} (faces filled) has a handler to go into. */
     public boolean anyHandler(CraftingPattern filled) {
         for (PatternInput input : filled.inputs()) {
@@ -755,6 +769,12 @@ public final class MachineRun {
      */
     public boolean idle() {
         return batches.isEmpty() && expected.isEmpty() && returns.isEmpty() && host.bufferEmpty();
+    }
+
+    /** Whether it keeps saved entries it cannot read until their mod is back; they are saved again unchanged. */
+    public boolean keepsUnread() {
+        return !keptBatches.isEmpty() || !keptExpected.isEmpty() || !keptChanceExpected.isEmpty()
+                || !keptReturns.isEmpty();
     }
 
     /** How much of {@code key} the run still means to take back as a returned input; for tests. */

@@ -18,9 +18,9 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.level.ServerLevel;
 
 /**
- * The open orders of one {@link dev.silencebound.maxtech.storage.crafting.pattern.GeneratorSource}: units still owed
- * per crafting job, oldest order first. Shared by the generator provider (M7C item 11) and the condition switch's
- * request mode (B09 item 14), which differ only in how they make the units arrive. Mutable, server thread only.
+ * The open orders of one {@link dev.silencebound.maxtech.storage.crafting.recipe.GeneratorSource}: units still owed per
+ * crafting job, oldest order first. Shared by the generator provider (M7C item 11) and the condition switch's request
+ * mode (B09 item 14), which differ only in how they make the units arrive. Mutable, server thread only.
  */
 public final class GeneratorOrders {
     /** One open order, for saving. */

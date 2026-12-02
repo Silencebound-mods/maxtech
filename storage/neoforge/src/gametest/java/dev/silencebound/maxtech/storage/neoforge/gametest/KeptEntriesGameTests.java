@@ -14,9 +14,9 @@ import dev.silencebound.maxtech.lib.shim.gametest.TestData;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.iface.InterfaceBlockEntity;
+import dev.silencebound.maxtech.storage.iface.InterfaceContent;
 import dev.silencebound.maxtech.storage.bridge.BridgeBlockEntity;
 import dev.silencebound.maxtech.storage.bridge.BridgeContent;
 import dev.silencebound.maxtech.storage.bulk.BulkContent;
@@ -34,8 +34,6 @@ import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.controller.recovery.RecoveryBin;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingRuns;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
 import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
 import dev.silencebound.maxtech.storage.mail.MailData;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
@@ -51,7 +49,6 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -59,7 +56,6 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -68,7 +64,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 
@@ -78,6 +73,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class KeptEntriesGameTests {
+    /** Where an interface block saves its east side's worker. */
+    private static final String SIDE_EAST = "craft_east";
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     /** An item id no mod registers. */
@@ -426,15 +423,16 @@ public final class KeptEntriesGameTests {
         ListTag expectedList = new ListTag();
         expectedList.add(expected);
         BlockPos providerPos = new BlockPos(5, 1, 1);
-        helper.setBlock(providerPos, ProviderContent.PROVIDER.get());
-        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, providerPos,
-                PatternProviderBlockEntity.class);
+        helper.setBlock(providerPos, InterfaceContent.INTERFACE.get());
+        InterfaceBlockEntity provider = GameTestHelpers.getBlockEntity(helper, providerPos, InterfaceBlockEntity.class);
         CompoundTag providerTag = provider.saveWithoutMetadata(helper.getLevel().registryAccess());
-        providerTag.put("expected", expectedList);
+        CompoundTag side = new CompoundTag();
+        side.put("expected", expectedList);
+        providerTag.put(SIDE_EAST, side);
         load(helper, provider, providerTag);
-        helper.assertValueEqual(
-                Nbt.getListOrEmpty(provider.saveWithoutMetadata(helper.getLevel().registryAccess()), "expected"),
-                expectedList, "expected outputs saved back");
+        helper.assertValueEqual(Nbt.getListOrEmpty(
+                provider.saveWithoutMetadata(helper.getLevel().registryAccess()).getCompound(SIDE_EAST), "expected"),
+                expectedList, "a worker's expected outputs saved back");
         helper.succeed();
     }
 

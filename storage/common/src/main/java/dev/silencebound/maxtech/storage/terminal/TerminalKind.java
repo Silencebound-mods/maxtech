@@ -5,15 +5,14 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Which terminal screen is open, as far as the client can tell from the menu: a plain terminal (block, part, wireless
- * terminal, portable cell, chest and tablet share it), a crafting terminal or a pattern terminal. Each keeps its own
- * {@link TerminalSize}.
+ * terminal, portable cell, chest and tablet share it) or a crafting terminal. Each keeps its own {@link TerminalSize}.
  */
 public enum TerminalKind {
-    TERMINAL, CRAFTING, PATTERN;
+    TERMINAL, CRAFTING;
 
-    /** The kind of a menu with a crafting panel ({@code crafting}) or a pattern panel ({@code pattern}). */
-    public static TerminalKind of(boolean crafting, boolean pattern) {
-        return pattern ? PATTERN : crafting ? CRAFTING : TERMINAL;
+    /** The kind of a menu with a crafting panel ({@code crafting}) or without. */
+    public static TerminalKind of(boolean crafting) {
+        return crafting ? CRAFTING : TERMINAL;
     }
 
     /** The name saved in the prefs file. */

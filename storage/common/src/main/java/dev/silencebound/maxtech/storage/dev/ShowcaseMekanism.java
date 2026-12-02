@@ -10,19 +10,13 @@ import dev.silencebound.maxtech.lib.platform.ResourceStorage;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
-import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
-import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
-import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cable.StorageCableBlock;
 import dev.silencebound.maxtech.storage.cell.CellCasing;
 import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.cell.ResourceGhostItem;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalContent;
 import dev.silencebound.maxtech.storage.dev.ShowcaseSteps.Check;
 import dev.silencebound.maxtech.storage.dev.ShowcaseSteps.Step;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
@@ -277,8 +271,6 @@ final class ShowcaseMekanism {
         pad.label(3, 2, "Drive", "chemicals and items");
         pad.place(6, 0, Showcase.DEVICES, TerminalContent.TERMINAL.get(), Direction.NORTH);
         pad.label(6, 2, "Terminal", "types tab: Chemicals");
-        pad.place(9, 0, Showcase.DEVICES, PatternTerminalContent.TERMINAL.get(), Direction.NORTH);
-        pad.label(9, 2, "Pattern terminal", "shift-click a tank");
         tanks(pad, 12, Showcase.DEVICES, 3, filledTank(pad, "brine", 8_000));
         pad.label(12, 2, "Chest", "a full brine tank");
         stock(pad, controller, "hydrogen", 32_000);
@@ -309,29 +301,22 @@ final class ShowcaseMekanism {
         if (hydrogen.isEmpty() || chlorine.isEmpty() || product.isEmpty() || faces.size() < 2) {
             pad.warnings.add("the infuser takes chemicals on " + faces.size() + " face(s)");
         } else {
-            CraftingPattern pattern = new CraftingPattern(CraftingPattern.Kind.PROCESSING,
-                    List.of(input(hydrogen.get(), faces.get(0)), input(chlorine.get(), faces.get(1))),
-                    List.of(new PatternOutput(product.get(), 100, 1f)), Optional.empty(), Optional.empty());
-            pad.provider(10, Showcase.DEVICES, Direction.NORTH, PatternItem.encode(pattern));
+            pad.worker(10, 0, Showcase.DEVICES);
             StoredKey<?> wanted = product.get();
             Showcase.later(pad.level, pad.pos(10, 0, Showcase.DEVICES), () -> request(pad, controller, wanted));
         }
-        pad.label(10, 2, "Pattern provider", "feeds the infuser");
+        pad.label(10, 2, "Interface", "feeds the infuser");
         pad.place(9, 0, Showcase.SPINE + 1, TerminalContent.TERMINAL.get(), Direction.SOUTH);
         pad.labelAt(8, 1, Showcase.SPINE + 1, 2, "Terminal", "request more");
         stock(pad, controller, "hydrogen", 20_000);
         stock(pad, controller, "chlorine", 20_000);
     }
 
-    private static PatternInput input(StoredKey<?> key, Direction face) {
-        return new PatternInput(new PatternIngredient.Exact(key), 100, Optional.of(face), false);
-    }
-
     /** Asks for {@link #JOB} mB of {@code key} once the network is up and stocked; true once asked or refused. */
     private static boolean request(Showcase.Pad pad, BlockPos controller, StoredKey<?> key) {
         NetworkState network = StorageNetworks.network(pad.level, StorageNetworks.ID, controller);
         if (network == null || !network.isPowered() || Showcase.stockPending(pad.level, network)
-                || network.patterns().providerCount() == 0) {
+                || network.recipes().workers().isEmpty()) {
             return false;
         }
         CraftingPlanner.Result plan = CraftingPlanner.planNow(network, key, JOB);
@@ -713,9 +698,8 @@ final class ShowcaseMekanism {
                             "tick Chemicals only: only chemicals listed"),
                     ShowcaseSteps.auto("Click the terminal with the full brine " + tank + " tank",
                             "brine shows up in the network", ShowcaseSteps.rises(chemical("brine").orElse(h), 0)),
-                    ShowcaseSteps.manual(
-                            "Shift-click a full tank into the "
-                                    + ShowcaseSteps.icon(PatternTerminalContent.TERMINAL.get()) + " pattern terminal",
+                    ShowcaseSteps.manual("Shift-click a full tank into the "
+                            + ShowcaseSteps.icon(TerminalContent.TERMINAL.get()) + " terminal",
                             "its chemical becomes an ingredient"));
             case MEKANISM_CRAFTING -> List.of(ShowcaseSteps.online(),
                     ShowcaseSteps.auto("Watch the " + icon("chemical_infuser") + " infuser",

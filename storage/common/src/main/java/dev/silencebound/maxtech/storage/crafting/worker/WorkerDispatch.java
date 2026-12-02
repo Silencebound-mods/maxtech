@@ -5,8 +5,8 @@ import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.api.crafting.Worker;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternReturns;
-import dev.silencebound.maxtech.storage.crafting.provider.DispatchSplit;
-import dev.silencebound.maxtech.storage.crafting.provider.DispatchStrategy;
+import dev.silencebound.maxtech.storage.crafting.worker.DispatchSplit;
+import dev.silencebound.maxtech.storage.crafting.worker.DispatchStrategy;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
@@ -16,13 +16,13 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Sends a Recipe Book step to the group of its recipe's worker type (recipe book PR 5; replaces
- * {@code crafting.dispatchStrategy} for workers): every worker on the network that {@linkplain Worker#runs runs} the
- * type and can take the batch now, stuck ones skipped. Idle workers come first, then the least busy (crafts in flight
- * against parallel crafts), and the batch is spread with {@link DispatchSplit}'s levelling so each worker ends with
- * about the same load for its parallel crafts. A recipe with a returned input goes to one worker only, since the job
- * holds one of it. Each share is pushed whole; a refused share is halved until a push passes or one craft is refused,
- * and whatever is not handed over stays with the caller to try again later.
+ * Sends a Recipe Book step to the group of its recipe's worker type (recipe book PR 5; replaced
+ * {@code crafting.dispatchStrategy}): every worker on the network that {@linkplain Worker#runs runs} the type and can
+ * take the batch now, stuck ones skipped. Idle workers come first, then the least busy (crafts in flight against
+ * parallel crafts), and the batch is spread with {@link DispatchSplit}'s levelling so each worker ends with about the
+ * same load for its parallel crafts. A recipe with a returned input goes to one worker only, since the job holds one of
+ * it. Each share is pushed whole; a refused share is halved until a push passes or one craft is refused, and whatever
+ * is not handed over stays with the caller to try again later.
  *
  * <p>
  * Called by the job executor on its cadence, never per tick; server thread. Reuses its scratch arrays, so a dispatch

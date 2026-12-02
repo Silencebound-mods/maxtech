@@ -1,11 +1,11 @@
 {
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_blank_pattern": {
+    "has_basic_memory_processor": {
       "conditions": {
         "items": [
           {
-            "items": "maxtech_storage:blank_pattern"
+            "items": "#maxtech_storage:basic_memory_processor"
           }
         ]
       },
@@ -21,7 +21,7 @@
   "requirements": [
     [
       "has_the_recipe",
-      "has_blank_pattern"
+      "has_basic_memory_processor"
     ]
   ],
   "rewards": {

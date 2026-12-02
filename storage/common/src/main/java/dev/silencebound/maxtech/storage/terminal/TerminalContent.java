@@ -18,7 +18,6 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.BlockItem;
@@ -42,6 +41,8 @@ public final class TerminalContent {
             MaxtechStorage.id("terminal_contents"), StoredKey.CLIENTBOUND_STREAM_CODEC);
 
     public static final String DENIED_KEY = "message.maxtech_storage.terminal.denied";
+    /** Told to a player without the craft access level who asks for crafts. */
+    public static final String CRAFT_DENIED_KEY = "message.maxtech_storage.terminal.craft_denied";
     public static final String SEARCH_KEY = key("search");
     public static final String SEARCH_HELP_KEY = key("search.help");
     public static final String VIEW_KEY = key("view");
@@ -170,6 +171,7 @@ public final class TerminalContent {
         ModContent.CONTENT.translation(LOG_EMPTY_KEY, "Nothing logged yet");
         ModContent.CONTENT.translation(LOG_HINT_KEY, "Notices from logic graphs, newest at the bottom");
         ModContent.CONTENT.translation(DENIED_KEY, "The network's owner has not given you access");
+        ModContent.CONTENT.translation(CRAFT_DENIED_KEY, "You need craft access to this network");
         ModContent.CONTENT.translation(SEARCH_KEY, "Search");
         ModContent.CONTENT.translation(SEARCH_HELP_KEY,
                 "Words match the name; @mod the mod, #tag a tag, $text the tooltip. All words must match.");

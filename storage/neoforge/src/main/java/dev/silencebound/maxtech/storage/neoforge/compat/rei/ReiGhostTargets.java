@@ -6,11 +6,9 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.board.client.BoardScreen;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternPanel;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.port.PortFilter;
 import dev.silencebound.maxtech.storage.port.client.PortScreen;
-import dev.silencebound.maxtech.storage.terminal.client.TerminalScreen;
 import dev.silencebound.maxtech.storage.terminal.filter.client.ViewFilterScreen;
 import java.util.ArrayList;
 import java.util.List;
@@ -46,22 +44,6 @@ final class ReiGhostTargets {
     }
 
     static void register(ScreenRegistry registry) {
-        registry.registerDraggableStackVisitor(new Visitor<>(TerminalScreen.class, screen -> {
-            List<Target> targets = new ArrayList<>();
-            for (int slot = 0; slot < PatternPanel.SLOTS; slot++) {
-                Rect2i area = screen.patternSlotArea(slot);
-                if (area != null) {
-                    int target = slot;
-                    targets.add(new Target(area, v -> key(v) != null, v -> {
-                        StoredKey<?> key = key(v);
-                        if (key != null) {
-                            screen.dropOnPattern(target, key);
-                        }
-                    }));
-                }
-            }
-            return targets;
-        }));
         registry.registerDraggableStackVisitor(new Visitor<>(RecipeEditorScreen.class, screen -> {
             List<Target> targets = new ArrayList<>();
             for (RecipeEditorScreen.DropTarget slot : screen.dropTargets()) {

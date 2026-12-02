@@ -1,4 +1,4 @@
-package dev.silencebound.maxtech.storage.crafting.provider;
+package dev.silencebound.maxtech.storage.crafting.worker;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;

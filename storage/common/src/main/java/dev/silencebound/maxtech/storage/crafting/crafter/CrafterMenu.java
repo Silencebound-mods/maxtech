@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.crafter;
 
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.api.crafting.Worker;
-import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
 import dev.silencebound.maxtech.storage.devicetab.DeviceTabLayout;
 import dev.silencebound.maxtech.storage.devicetab.UpgradeSlot;
 import dev.silencebound.maxtech.storage.label.LabelMenu;

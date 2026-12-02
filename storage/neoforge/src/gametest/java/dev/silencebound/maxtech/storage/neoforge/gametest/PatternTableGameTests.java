@@ -2,7 +2,6 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
-import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -16,56 +15,37 @@ import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternCodecs;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternContent;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
-import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
 import dev.silencebound.maxtech.storage.crafting.worker.WorkerDispatch;
 import dev.silencebound.maxtech.storage.crafting.crafter.CrafterBlockEntity;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternDraft;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternEncoder;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternPanel;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternPanel.Action;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalContent;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternTransfer;
 import dev.silencebound.maxtech.storage.network.NetworkState;
-import dev.silencebound.maxtech.storage.terminal.TerminalAction;
-import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
- * Pattern amounts and table patterns (B09 item 16): x2 / /2 (x8 / /8 with shift) on a processing draft and the refused
- * cases, stonecutting and smithing drafts filled from a recipe viewer and encoded, and both kinds crafted by a Crafter
- * from the Recipe Book through a job. Jobs run on a controller at x = 1, a storage device at x = 2 with a CPU above it,
- * the Crafter at x = 3 and the library at x = 4.
+ * Table recipes (B09 item 16): stonecutting and smithing crafted by a Crafter from the Recipe Book through a job, and a
+ * table recipe whose game recipe changed refused. The pattern terminal's draft tests went with the terminal; the Recipe
+ * Book editor's tests cover table drafts. Jobs run on a controller at x = 1, a storage device at x = 2 with a CPU above
+ * it, the Crafter at x = 3 and the library at x = 4.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class PatternTableGameTests {
-    private static final String[] NAMES = {"pattern_scale_amounts", "pattern_stonecutting_transfer",
-            "pattern_smithing_transfer", "pattern_stonecutting_job", "pattern_smithing_job",
+    private static final String[] NAMES = {"pattern_stonecutting_job", "pattern_smithing_job",
             "pattern_table_recipe_changed"};
     private static final StoredKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
     private static final StoredKey<ItemKey> SLAB = StorageKeys.of(ItemKey.of(Items.STONE_SLAB));
@@ -87,12 +67,9 @@ public final class PatternTableGameTests {
         TestStorage.init();
         StorageTestEnvironment.init();
         CraftingTestContent.init();
-        register(NAMES[0], PatternTableGameTests::scaleAmounts);
-        register(NAMES[1], PatternTableGameTests::stonecuttingTransfer);
-        register(NAMES[2], PatternTableGameTests::smithingTransfer);
-        register(NAMES[3], helper -> job(helper, stonecuttingPattern(), SLAB, 6, List.of(STONE), 3));
-        register(NAMES[5], PatternTableGameTests::recipeChanged);
-        register(NAMES[4], helper -> job(helper, smithingPattern(), NETHERITE_SWORD, 1,
+        register(NAMES[0], helper -> job(helper, stonecuttingPattern(), SLAB, 6, List.of(STONE), 3));
+        register(NAMES[2], PatternTableGameTests::recipeChanged);
+        register(NAMES[1], helper -> job(helper, smithingPattern(), NETHERITE_SWORD, 1,
                 List.of(TEMPLATE, DIAMOND_SWORD, NETHERITE), 1));
     }
 
@@ -112,13 +89,13 @@ public final class PatternTableGameTests {
         }
     }
 
-    /** What the terminal encodes for the stone slab stonecutter recipe: one stone to two slabs. */
+    /** The stone slab stonecutter recipe as a pattern: one stone to two slabs. */
     static CraftingPattern stonecuttingPattern() {
         return new CraftingPattern(CraftingPattern.Kind.CRAFTING, List.of(exact(STONE)),
                 List.of(new PatternOutput(SLAB, 2, 1f)), Optional.of(STONECUTTING), Optional.of(SLAB_RECIPE));
     }
 
-    /** What the terminal encodes for the netherite sword: template, diamond sword, a netherite ingot (by tag). */
+    /** The netherite sword recipe as a pattern: template, diamond sword, a netherite ingot (by tag). */
     static CraftingPattern smithingPattern() {
         return new CraftingPattern(CraftingPattern.Kind.CRAFTING,
                 List.of(exact(TEMPLATE), exact(DIAMOND_SWORD),
@@ -129,199 +106,6 @@ public final class PatternTableGameTests {
 
     private static PatternInput exact(StoredKey<?> key) {
         return new PatternInput(new PatternIngredient.Exact(key), 1, Optional.empty(), false);
-    }
-
-    private static TerminalMenu menu(GameTestHelper helper, ServerPlayer player) {
-        BlockPos pos = NetworkGameTests.at(2);
-        helper.setBlock(pos, PatternTerminalContent.TERMINAL.get());
-        return TerminalMenu.server(1, player.getInventory(),
-                GameTestHelpers.getBlockEntity(helper, pos, PatternTerminalBlockEntity.class), update -> {
-                });
-    }
-
-    /** The pattern terminal menu's panel. */
-    static PatternPanel panel(TerminalMenu menu) {
-        PatternPanel panel = menu.patternPanel();
-        if (panel == null) {
-            throw new IllegalStateException("not a pattern terminal menu");
-        }
-        return panel;
-    }
-
-    private static void click(TerminalMenu menu, ServerPlayer player, Action action, int slot) {
-        menu.clickMenuButton(player, action.button(slot));
-    }
-
-    private static void set(TerminalMenu menu, ServerPlayer player, int slot, Item item, int count) {
-        menu.setCarried(new ItemStack(item, count));
-        click(menu, player, Action.SET, slot);
-        menu.setCarried(ItemStack.EMPTY);
-    }
-
-    private static long input(TerminalMenu menu, int slot) {
-        return panel(menu).draft().inputs().get(slot).orElseThrow().amount();
-    }
-
-    private static long output(TerminalMenu menu, int slot) {
-        return panel(menu).draft().outputs().get(slot).orElseThrow().amount();
-    }
-
-    /** Encodes the menu's draft onto a fresh blank and returns the pattern. */
-    private static CraftingPattern encode(GameTestHelper helper, TerminalMenu menu, ServerPlayer player) {
-        player.getInventory().clearContent();
-        player.getInventory().add(new ItemStack(PatternContent.BLANK_PATTERN.get()));
-        click(menu, player, Action.ENCODE, 0);
-        helper.assertTrue(panel(menu).result() == PatternEncoder.Result.ENCODED, "encoded");
-        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
-            CraftingPattern pattern = PatternItem.pattern(player.getInventory().getItem(i));
-            if (pattern != null) {
-                return pattern;
-            }
-        }
-        throw new GameTestAssertException("no encoded pattern");
-    }
-
-    /**
-     * Processing amounts: x2 doubles every input and output (items and mB), /2 halves them back, x8 and /8 are the
-     * shift buttons; /2 is refused with nothing changed while an amount is odd, x2 while an amount would pass the
-     * largest, and both on a crafting draft.
-     */
-    private static void scaleAmounts(GameTestHelper helper) {
-        ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "pattern_scale");
-        TerminalMenu menu = menu(helper, player);
-        click(menu, player, Action.MODE_PROCESSING, 0);
-        set(menu, player, 0, Items.IRON_ORE, 4);
-        menu.setCarried(new ItemStack(Items.WATER_BUCKET));
-        click(menu, player, Action.SET_FLUID, 1);
-        set(menu, player, PatternDraft.INPUTS, Items.IRON_INGOT, 2);
-        set(menu, player, PatternDraft.INPUTS + 1, Items.COBBLESTONE, 6);
-
-        click(menu, player, Action.MULTIPLY, 0);
-        helper.assertValueEqual(input(menu, 0), 8L, "ore doubled");
-        helper.assertValueEqual(input(menu, 1), 2000L, "water doubled");
-        helper.assertValueEqual(output(menu, 0), 4L, "ingots doubled");
-        helper.assertValueEqual(output(menu, 1), 12L, "byproduct doubled");
-        click(menu, player, Action.DIVIDE, 0);
-        click(menu, player, Action.DIVIDE, 0);
-        helper.assertValueEqual(input(menu, 0), 2L, "ore halved twice");
-        helper.assertValueEqual(input(menu, 1), 500L, "water halved twice");
-        helper.assertValueEqual(output(menu, 0), 1L, "ingots halved twice");
-        helper.assertValueEqual(output(menu, 1), 3L, "byproduct halved twice");
-
-        PatternDraft odd = panel(menu).draft();
-        helper.assertTrue(odd.scaleBlock(2, false) == PatternDraft.ScaleBlock.NOT_WHOLE, "an odd amount");
-        click(menu, player, Action.DIVIDE, 0);
-        helper.assertValueEqual(panel(menu).draft(), odd, "a refused /2 changes nothing");
-
-        click(menu, player, Action.MULTIPLY, 1);
-        helper.assertValueEqual(input(menu, 0), 16L, "ore x8");
-        helper.assertValueEqual(output(menu, 1), 24L, "byproduct x8");
-        click(menu, player, Action.DIVIDE, 1);
-        helper.assertValueEqual(input(menu, 0), 2L, "ore /8");
-        helper.assertValueEqual(input(menu, 1), 500L, "water /8");
-
-        PatternDraft large = panel(menu).draft().withOutput(0,
-                new PatternDraft.Output(StorageKeys.of(ItemKey.of(Items.IRON_INGOT)), PatternCodecs.MAX_AMOUNT, 1f));
-        helper.assertTrue(large.scaleBlock(2, true) == PatternDraft.ScaleBlock.TOO_LARGE, "past the largest");
-        helper.assertValueEqual(large.scaled(2, true), large, "a refused x2 changes nothing");
-        helper.assertTrue(PatternDraft.EMPTY.withMode(PatternDraft.Mode.PROCESSING).scaleBlock(2,
-                true) == PatternDraft.ScaleBlock.EMPTY, "nothing to scale");
-
-        click(menu, player, Action.MODE_CRAFTING, 0);
-        PatternDraft crafting = panel(menu).draft();
-        helper.assertTrue(crafting.scaleBlock(2, true) == PatternDraft.ScaleBlock.NOT_PROCESSING,
-                "crafting has no amounts");
-        click(menu, player, Action.MULTIPLY, 0);
-        helper.assertValueEqual(panel(menu).draft(), crafting, "x2 on crafting changes nothing");
-        helper.assertTrue(
-                !menu.clickMenuButton(player, new TerminalAction(TerminalAction.Kind.PATTERN, 31 * 16).buttonId()),
-                "an unknown action");
-        helper.succeed();
-    }
-
-    /**
-     * A recipe viewer's stonecutter recipe becomes a stonecutting draft whose output and count come from the recipe;
-     * encoding writes a crafting-kind pattern naming the stonecutting type, the same record the job test runs. Clicking
-     * the output steps through the stone's other stonecutter recipes and back. A processing transfer of another type
-     * stays processing.
-     */
-    private static void stonecuttingTransfer(GameTestHelper helper) {
-        ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "pattern_stonecut");
-        TerminalMenu menu = menu(helper, player);
-        panel(menu).receiveProcessing(player,
-                new PatternTransfer(menu.containerId, Optional.of(STONECUTTING), Optional.of(SLAB_RECIPE),
-                        List.of(new PatternTransfer.Entry(STONE, 1, Optional.empty(), 1f)),
-                        List.of(new PatternTransfer.Entry(SLAB, 2, Optional.empty(), 1f))));
-        helper.assertValueEqual(panel(menu).draft().mode(), PatternDraft.Mode.STONECUTTING, "a stonecutting draft");
-        helper.assertValueEqual(panel(menu).draft().outputs().getFirst().orElseThrow().key(), SLAB, "slabs");
-        helper.assertValueEqual(output(menu, 0), 2L, "two per stone");
-        helper.assertValueEqual(encode(helper, menu, player), stonecuttingPattern(), "the encoded pattern");
-
-        click(menu, player, Action.MORE, PatternDraft.INPUTS);
-        StoredKey<?> other = panel(menu).draft().outputs().getFirst().orElseThrow().key();
-        helper.assertTrue(!other.equals(SLAB), "another stonecutter recipe for stone");
-        helper.assertTrue(!panel(menu).draft().recipe().equals(Optional.of(SLAB_RECIPE)), "its recipe named");
-        click(menu, player, Action.LESS, PatternDraft.INPUTS);
-        helper.assertValueEqual(panel(menu).draft().outputs().getFirst().orElseThrow().key(), SLAB, "back to slabs");
-
-        menu.setCarried(PatternItem.encode(stonecuttingPattern()));
-        click(menu, player, Action.MODE_PROCESSING, 0);
-        click(menu, player, Action.LOAD, 0);
-        menu.setCarried(ItemStack.EMPTY);
-        helper.assertValueEqual(panel(menu).draft().mode(), PatternDraft.Mode.STONECUTTING, "loads as stonecutting");
-
-        helper.startSequence().thenIdle(1).thenExecute(() -> {
-            panel(menu).receiveProcessing(player,
-                    new PatternTransfer(menu.containerId,
-                            Optional.of(ResourceLocation.withDefaultNamespace("smelting")), Optional.empty(),
-                            List.of(new PatternTransfer.Entry(STONE, 1, Optional.empty(), 1f)),
-                            List.of(new PatternTransfer.Entry(StorageKeys.of(FluidKey.of(Fluids.LAVA)), 100,
-                                    Optional.empty(), 1f))));
-            helper.assertValueEqual(panel(menu).draft().mode(), PatternDraft.Mode.PROCESSING,
-                    "smelting stays processing");
-        }).thenSucceed();
-    }
-
-    /**
-     * A recipe viewer's smithing recipe, its inputs in any order, lands as template, base and addition by the recipe's
-     * ingredients and encodes to the smithing pattern; the addition keeps the tag it came from. By hand, the smithing
-     * tab fills the output as soon as the three inputs match.
-     */
-    private static void smithingTransfer(GameTestHelper helper) {
-        ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "pattern_smith");
-        TerminalMenu menu = menu(helper, player);
-        panel(menu).receiveProcessing(player,
-                new PatternTransfer(menu.containerId, Optional.of(SMITHING), Optional.of(SWORD_RECIPE),
-                        List.of(new PatternTransfer.Entry(DIAMOND_SWORD, 1, Optional.empty(), 1f),
-                                new PatternTransfer.Entry(NETHERITE, 1, Optional.of(NETHERITE_TAG), 1f),
-                                new PatternTransfer.Entry(TEMPLATE, 1, Optional.empty(), 1f)),
-                        List.of(new PatternTransfer.Entry(NETHERITE_SWORD, 1, Optional.empty(), 1f))));
-        PatternDraft draft = panel(menu).draft();
-        helper.assertValueEqual(draft.mode(), PatternDraft.Mode.SMITHING, "a smithing draft");
-        helper.assertValueEqual(draft.inputs().get(0).orElseThrow().key(), TEMPLATE, "template first");
-        helper.assertValueEqual(draft.inputs().get(1).orElseThrow().key(), DIAMOND_SWORD, "base second");
-        helper.assertValueEqual(draft.inputs().get(2).orElseThrow().key(), NETHERITE, "addition third");
-        helper.assertValueEqual(encode(helper, menu, player), smithingPattern(), "the encoded pattern");
-
-        click(menu, player, Action.CLEAR, 0);
-        helper.assertValueEqual(panel(menu).draft().mode(), PatternDraft.Mode.SMITHING, "clear keeps the mode");
-        click(menu, player, Action.MODE_CRAFTING, 0);
-        click(menu, player, Action.MODE_SMITHING, 0);
-        set(menu, player, 0, Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE, 1);
-        set(menu, player, 1, Items.DIAMOND_SWORD, 1);
-        helper.assertTrue(panel(menu).draft().outputs().getFirst().isEmpty(), "no output before the addition");
-        set(menu, player, 2, Items.NETHERITE_INGOT, 1);
-        helper.assertValueEqual(panel(menu).draft().outputs().getFirst().orElseThrow().key(), NETHERITE_SWORD,
-                "the output from the recipe");
-        CraftingPattern byHand = encode(helper, menu, player);
-        helper.assertValueEqual(byHand.recipe(), Optional.of(SWORD_RECIPE), "the recipe named");
-        helper.assertValueEqual(byHand.recipeType(), Optional.of(SMITHING), "the smithing type");
-
-        menu.setCarried(PatternItem.encode(smithingPattern()));
-        click(menu, player, Action.LOAD, 0);
-        menu.setCarried(ItemStack.EMPTY);
-        helper.assertValueEqual(panel(menu).draft().inputs().get(2).orElseThrow().key(), NETHERITE, "loads in place");
-        helper.succeed();
     }
 
     /**

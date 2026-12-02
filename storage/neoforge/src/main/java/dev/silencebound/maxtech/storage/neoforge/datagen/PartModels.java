@@ -2,8 +2,6 @@ package dev.silencebound.maxtech.storage.neoforge.datagen;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.condition.ConditionContent;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalContent;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
 import dev.silencebound.maxtech.storage.iface.InterfaceContent;
 import dev.silencebound.maxtech.storage.p2p.P2PContent;
@@ -82,11 +80,6 @@ final class PartModels {
                 MaxtechStorage.id("block/world/placer_front"), MaxtechStorage.id("block/port/side"), false);
         item(itemModels, WorldContent.BREAKER_PART_ITEM.get(), WorldContent.BREAKER_PART,
                 MaxtechStorage.id("block/world/breaker_front"), MaxtechStorage.id("block/port/side"), false);
-        item(itemModels, ProviderContent.PROVIDER_PART_ITEM.get(), ProviderContent.PROVIDER_PART,
-                MaxtechStorage.id("block/pattern_provider_face"), MaxtechStorage.id("block/pattern_provider_side"),
-                false);
-        item(itemModels, PatternTerminalContent.TERMINAL_PART_ITEM.get(), PatternTerminalContent.TERMINAL_PART,
-                MaxtechStorage.id("block/pattern_terminal_front"), MaxtechStorage.id("block/terminal/bezel"), false);
         item(itemModels, CraftingTerminalContent.TERMINAL_PART_ITEM.get(), CraftingTerminalContent.TERMINAL_PART,
                 MaxtechStorage.id("block/crafting_terminal_front"), MaxtechStorage.id("block/terminal/bezel"), false);
     }

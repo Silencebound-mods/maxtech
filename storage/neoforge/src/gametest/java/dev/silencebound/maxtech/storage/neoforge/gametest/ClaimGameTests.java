@@ -16,16 +16,13 @@ import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.crafting.worker.MachineWorker;
+import dev.silencebound.maxtech.storage.iface.InterfaceBlockEntity;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.cable.CableContent;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderMenu;
 import dev.silencebound.maxtech.storage.network.FacingAccess;
 import dev.silencebound.maxtech.storage.network.NetworkInfo;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -52,6 +49,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -62,9 +60,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -112,7 +108,7 @@ public final class ClaimGameTests {
         register("claim_unowned_port_not_asked", ClaimGameTests::unownedPort);
         register("claim_port_logic_move_blocked", ClaimGameTests::logicMove);
         register("claim_sensor_reads_nothing", ClaimGameTests::sensor);
-        register("claim_provider_accepts_nothing", ClaimGameTests::provider);
+        register("claim_interface_accepts_nothing", ClaimGameTests::provider);
         register("claim_p2p_output_blocked_then_lifted", ClaimGameTests::p2pOutput);
         register("claim_sensor_plain_block_not_clicked", ClaimGameTests::plainBlock);
         kept(CACHED, ClaimGameTests::keptAnswer);
@@ -306,7 +302,10 @@ public final class ClaimGameTests {
                 }).thenSucceed();
     }
 
-    /** An owned pattern provider facing a claimed chest accepts no batch; after the lift it does. */
+    /**
+     * An owned interface working a claimed chest accepts no batch and says it is blocked; after the lift it accepts.
+     * Its owner's team has the Interface research, which the craft role needs.
+     */
     private static void provider(GameTestHelper helper) {
         network(helper);
         chest(helper);
@@ -314,24 +313,26 @@ public final class ClaimGameTests {
         CraftingPattern pattern = new CraftingPattern(CraftingPattern.Kind.PROCESSING,
                 List.of(new PatternInput(new PatternIngredient.Exact(COBBLE), 1, Optional.empty(), false)),
                 List.of(new PatternOutput(STONE, 1, 1f)), Optional.empty(), Optional.empty());
-        helper.setBlock(PORT, ProviderContent.PROVIDER.get().defaultBlockState().setValue(PatternProviderBlock.FACING,
-                Direction.EAST));
-        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, PORT,
-                PatternProviderBlockEntity.class);
-        provider.setOwner(owner(helper, "claim_provider_owner"));
-        provider.logic().slots().setItem(0, PatternItem.encode(pattern));
-        ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "claim_provider_viewer");
-        helper.startSequence().thenIdle(5).thenExecute(() -> {
-            helper.assertFalse(provider.logic().canAccept(pattern), "a batch accepted for a claimed chest");
-            helper.assertTrue(provider.claimBlocked(), "the provider is blocked");
-            helper.assertTrue(ProviderMenu.forDevice(0, viewer.getInventory(), provider).claimBlocked(),
-                    "the screen shows the claim");
-            assertInfo(helper, PORT, true);
-            lift(helper, TARGET);
-        }).thenIdle(25).thenExecute(() -> {
-            helper.assertTrue(provider.logic().canAccept(pattern), "a batch accepted after the lift");
-            helper.assertFalse(provider.claimBlocked(), "the provider is no longer blocked");
-        }).thenSucceed();
+        ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "claim_provider_owner");
+        ResearchState team = StorageResearch.team(player);
+        Research.addPoints(team, 1000);
+        Research.spendPoints(team, MaxtechStorage.id("port_tier_2"));
+        Research.spendPoints(team, MaxtechStorage.id("interface"));
+        InterfaceBlockEntity provider = BookCrafting.iface(helper, PORT);
+        provider.setOwner(OwnerRecord.of(player));
+        helper.startSequence().thenWaitUntil(() -> BookCrafting.network(provider, Direction.EAST)).thenIdle(5)
+                .thenExecute(() -> {
+                    MachineWorker worker = BookCrafting.worker(provider, Direction.EAST);
+                    helper.assertFalse(worker.canAccept(BookCrafting.machineRecipe(pattern, Blocks.CHEST)),
+                            "a batch accepted for a claimed chest");
+                    helper.assertTrue(worker.run().claimBlocked(), "the interface is blocked");
+                    lift(helper, TARGET);
+                }).thenIdle(25).thenExecute(() -> {
+                    MachineWorker worker = BookCrafting.worker(provider, Direction.EAST);
+                    helper.assertTrue(worker.canAccept(BookCrafting.machineRecipe(pattern, Blocks.CHEST)),
+                            "a batch accepted after the lift");
+                    helper.assertFalse(worker.run().claimBlocked(), "the interface is no longer blocked");
+                }).thenSucceed();
     }
 
     /**

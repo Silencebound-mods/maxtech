@@ -316,18 +316,6 @@ def window_inner():
     return c
 
 
-def pattern_provider_face(line):
-    """A pattern sheet with lines on a dark window."""
-    c = face(line)
-    window(c, 3, 2, 12, 12)
-    c.rect(5, 4, 10, 11, INSET)
-    c.rect(5, 4, 10, 4, HI)
-    for y in (6, 8, 10):
-        c.rect(6, y, 9 if y != 8 else 8, y, DIM)
-    c.put(6, 6, A)
-    return c
-
-
 def facing_side():
     """A side of a device that faces a block: plain base with a dim arrow towards the texture's top (the model turns
     the face so it points at the front)."""
@@ -405,7 +393,6 @@ def outputs():
         ("block/crafting_assembler", crafting_assembler(NO_LINE)),  # top and bottom; also the crafter's top
         ("block/crafter_front", glass_window(FRONT)),
         ("block/crafting_window_inner", window_inner()),
-        ("block/pattern_provider_face", pattern_provider_face(FRONT)),
         ("block/pattern_provider_side", facing_side()),
         ("block/generator_provider_face", generator_provider_face(FRONT)),
     ]

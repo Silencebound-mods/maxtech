@@ -6,10 +6,10 @@ import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridFill;
 import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridMenu;
 import dev.silencebound.maxtech.lib.gui.transfer.IngredientSource;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalContent;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.NetworkActor;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import dev.silencebound.maxtech.storage.terminal.TerminalComfort;
 import dev.silencebound.maxtech.storage.terminal.TerminalLayout;
 import dev.silencebound.maxtech.storage.terminal.TerminalSource;
@@ -295,7 +295,7 @@ public final class CraftingPanel {
         lastRequest = now;
         NetworkState network = from.network();
         if (network == null || !network.accessLevel(player).atLeast(AccessLevel.CRAFT)) {
-            tell(player, Component.translatable(PatternTerminalContent.DENIED_KEY));
+            tell(player, Component.translatable(TerminalContent.CRAFT_DENIED_KEY));
             return false;
         }
         Object2LongMap<ItemKey> missing = new Object2LongLinkedOpenHashMap<>();
@@ -326,7 +326,7 @@ public final class CraftingPanel {
     private static @Nullable ItemKey craftable(NetworkState network, List<ItemStack> candidates) {
         for (ItemStack candidate : candidates) {
             ItemKey key = ItemKey.of(candidate);
-            if (network.patterns().isCraftable(StorageKeys.of(key))) {
+            if (network.recipes().isCraftable(StorageKeys.of(key))) {
                 return key;
             }
         }

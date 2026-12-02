@@ -11,8 +11,6 @@ import dev.silencebound.maxtech.storage.condition.ConditionContent;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.crafter.CrafterContent;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalContent;
 import dev.silencebound.maxtech.storage.creative.CreativeEnergyContent;
 import dev.silencebound.maxtech.storage.energy.EnergyContent;
 import dev.silencebound.maxtech.storage.hub.HubContent;
@@ -195,7 +193,6 @@ public final class GuideScenes {
         }
         pad.place(1, 0, 0, TerminalContent.TERMINAL.get(), Direction.NORTH);
         pad.place(2, 0, 0, CraftingTerminalContent.TERMINAL.get(), Direction.NORTH);
-        pad.place(3, 0, 0, PatternTerminalContent.TERMINAL.get(), Direction.NORTH);
     }
 
     /** An import port on a chest, an export port on a furnace and a storage bus (port part) on a barrel. */
@@ -225,14 +222,14 @@ public final class GuideScenes {
         }
     }
 
-    /** A pattern provider, a provider part on a furnace, and a Crafter. */
+    /** An interface, an interface part on a furnace, and a Crafter (stand-ins until the scene is rebuilt). */
     private static void providers(Showcase.Pad pad) {
         for (int x = 1; x <= 3; x++) {
             cable(pad, x, 0, 2, 1);
         }
-        pad.place(1, 0, 1, ProviderContent.PROVIDER.get(), Direction.NORTH);
-        pad.part(2, 0, 2, Direction.NORTH, ProviderContent.PROVIDER_PART,
-                new ItemStack(ProviderContent.PROVIDER_PART_ITEM.get()));
+        pad.place(1, 0, 1, InterfaceContent.INTERFACE.get(), null);
+        pad.part(2, 0, 2, Direction.NORTH, InterfaceContent.INTERFACE_PART,
+                new ItemStack(InterfaceContent.INTERFACE_PART_ITEM.get()));
         pad.set(2, 0, 1, Blocks.FURNACE.defaultBlockState());
         pad.place(3, 0, 1, CrafterContent.CRAFTER.get(), Direction.NORTH);
     }

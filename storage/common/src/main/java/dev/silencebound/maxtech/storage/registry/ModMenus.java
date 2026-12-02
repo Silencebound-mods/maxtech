@@ -12,8 +12,6 @@ import dev.silencebound.maxtech.storage.controller.module.SecurityMenu;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuMenu;
 import dev.silencebound.maxtech.storage.crafting.crafter.CrafterMenu;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorMenu;
-import dev.silencebound.maxtech.storage.crafting.overview.CrafterManagerMenu;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderMenu;
 import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperMenu;
 import dev.silencebound.maxtech.storage.display.DisplayMenu;
 import dev.silencebound.maxtech.storage.iface.InterfaceMenu;
@@ -88,18 +86,6 @@ public final class ModMenus {
     /** A request board's list. */
     public static final RegistryEntry<MenuType<?>, MenuType<BoardMenu>> REQUEST_BOARD = MENUS.register("request_board",
             () -> Platform.get().menus().menuType(BoardMenu::fromNetwork));
-
-    /** The pattern terminal: the terminal with the pattern panel (M7a; a terminal menu since B09 item 30). */
-    public static final RegistryEntry<MenuType<?>, MenuType<TerminalMenu>> PATTERN_TERMINAL = MENUS
-            .register("pattern_terminal", () -> Platform.get().menus().menuType(TerminalMenu::fromNetworkPattern));
-
-    /** The pattern provider's slots and blocking toggle (M7c). */
-    public static final RegistryEntry<MenuType<?>, MenuType<ProviderMenu>> PATTERN_PROVIDER = MENUS
-            .register("pattern_provider", () -> Platform.get().menus().menuType(ProviderMenu::fromNetwork));
-
-    /** The crafter manager: every provider of a network and one provider's pattern slots (B09 item 23). */
-    public static final RegistryEntry<MenuType<?>, MenuType<CrafterManagerMenu>> CRAFTER_MANAGER = MENUS
-            .register("crafter_manager", () -> Platform.get().menus().menuType(CrafterManagerMenu::fromNetwork));
 
     /** The Crafter's status and label (recipe book PR 6). */
     public static final RegistryEntry<MenuType<?>, MenuType<CrafterMenu>> CRAFTER = MENUS.register("crafter",

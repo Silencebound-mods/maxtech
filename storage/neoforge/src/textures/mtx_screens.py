@@ -165,7 +165,6 @@ def smart_label_front():
 OUTPUTS = (
     ("block/terminal/screen", lambda: screen_face("term", SCREEN_COLOURS["cyan"])),
     ("block/terminal/bezel", plain_casing),
-    ("block/pattern_terminal_front", lambda: screen_face("recipe", SCREEN_COLOURS["teal"])),
     ("block/crafting_terminal_front", lambda: screen_face("craft2", SCREEN_COLOURS["cyan"])),
     ("block/research_terminal_front", lambda: screen_face("grid", SCREEN_COLOURS["blue"])),
     ("block/request_board_front", lambda: screen_face("list", SCREEN_COLOURS["teal"])),

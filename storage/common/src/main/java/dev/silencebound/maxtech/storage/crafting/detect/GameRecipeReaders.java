@@ -102,7 +102,7 @@ public final class GameRecipeReaders {
     }
 
     /** One of Storage's machine recipes: catalysts come back out, chance outputs keep their chance. */
-    static @Nullable DetectedRecipe machine(RecipeHolder<?> holder, ServerLevel level) {
+    public static @Nullable DetectedRecipe machine(RecipeHolder<?> holder, ServerLevel level) {
         if (!(holder.value() instanceof StorageMachineRecipe recipe)) {
             return null;
         }

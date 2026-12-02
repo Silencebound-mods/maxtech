@@ -8,8 +8,6 @@ import dev.silencebound.maxtech.storage.condition.ConditionContent;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.controller.ControllerFace;
 import dev.silencebound.maxtech.storage.controller.ControllerStatus;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalContent;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
 import dev.silencebound.maxtech.storage.drive.DriveBays;
 import dev.silencebound.maxtech.storage.drive.DriveContent;
@@ -171,11 +169,6 @@ final class StorageModels {
                 .panel(new Material.Baked[]{sprite(atlas, "world/placer_front")}, sprite(atlas, "port/side"), false));
         bakers.put(WorldContent.BREAKER_PART.id(), PartBaker
                 .panel(new Material.Baked[]{sprite(atlas, "world/breaker_front")}, sprite(atlas, "port/side"), false));
-        bakers.put(ProviderContent.PROVIDER_PART.id(),
-                PartBaker.panel(new Material.Baked[]{sprite(atlas, "pattern_provider_face")},
-                        sprite(atlas, "pattern_provider_side"), false));
-        bakers.put(PatternTerminalContent.TERMINAL_PART.id(), PartBaker.panel(
-                new Material.Baked[]{sprite(atlas, "pattern_terminal_front")}, sprite(atlas, "terminal/bezel"), false));
         bakers.put(CraftingTerminalContent.TERMINAL_PART.id(),
                 PartBaker.panel(new Material.Baked[]{sprite(atlas, "crafting_terminal_front")},
                         sprite(atlas, "terminal/bezel"), false));

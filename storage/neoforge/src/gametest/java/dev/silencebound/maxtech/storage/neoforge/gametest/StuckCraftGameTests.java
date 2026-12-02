@@ -7,6 +7,10 @@ import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import it.unimi.dsi.fastutil.objects.Object2LongMap;
+import dev.silencebound.maxtech.storage.api.crafting.Recipe;
+import dev.silencebound.maxtech.storage.crafting.worker.MachineWorker;
+import dev.silencebound.maxtech.storage.iface.InterfaceBlockEntity;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
@@ -18,14 +22,8 @@ import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.JobRun;
 import dev.silencebound.maxtech.storage.crafting.job.JobState;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
-import dev.silencebound.maxtech.storage.crafting.provider.CraftingDispatcher;
-import dev.silencebound.maxtech.storage.crafting.provider.DispatchStrategy;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
-import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
 import dev.silencebound.maxtech.storage.crafting.request.CraftingSession;
 import dev.silencebound.maxtech.storage.crafting.request.RequestPayloads;
 import dev.silencebound.maxtech.storage.machine.MachineContent;
@@ -42,10 +40,8 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
-import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -63,7 +59,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class StuckCraftGameTests {
     private static final String[] NAMES = {"stuck_machine_full_in_job_view", "stuck_output_blocked",
-            "stuck_machine_without_energy", "stuck_network_without_power"};
+            "stuck_machine_without_energy"};
     private static final StoredKey<ItemKey> RAW_IRON = StorageKeys.of(ItemKey.of(Items.RAW_IRON));
     private static final StoredKey<ItemKey> COAL = StorageKeys.of(ItemKey.of(Items.COAL));
     private static final StoredKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
@@ -74,7 +70,6 @@ public final class StuckCraftGameTests {
         register(NAMES[0], StuckCraftGameTests::machineFullInJobView);
         register(NAMES[1], StuckCraftGameTests::outputBlocked);
         register(NAMES[2], StuckCraftGameTests::machineWithoutEnergy);
-        register(NAMES[3], StuckCraftGameTests::networkWithoutPower);
     }
 
     private StuckCraftGameTests() {
@@ -102,9 +97,8 @@ public final class StuckCraftGameTests {
                 Optional.empty(), Optional.empty());
     }
 
-    /** Controller (powered when {@code fe} > 0), storage unless {@code storage} is false, provider and its pattern. */
-    private static PatternProviderBlockEntity setUp(GameTestHelper helper, long fe, boolean storage,
-            CraftingPattern pattern) {
+    /** Controller (powered when {@code fe} > 0), storage unless {@code storage} is false, and the interface. */
+    private static InterfaceBlockEntity setUp(GameTestHelper helper, long fe, boolean storage) {
         BlockPos core = NetworkGameTests.controller(helper, 1);
         if (fe > 0) {
             NetworkGameTests.power(helper, core, fe);
@@ -114,22 +108,32 @@ public final class StuckCraftGameTests {
         } else {
             NetworkGameTests.cables(helper, 2, 2, CableContent.STORAGE_CABLE_TIER_1.type().get());
         }
-        helper.setBlock(NetworkGameTests.at(3), ProviderContent.PROVIDER.get().defaultBlockState()
-                .setValue(PatternProviderBlock.FACING, Direction.EAST));
-        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
-                PatternProviderBlockEntity.class);
-        provider.logic().slots().setItem(0, PatternItem.encode(pattern));
-        return provider;
+        return BookCrafting.iface(helper, NetworkGameTests.at(3));
     }
 
-    private static NetworkState network(PatternProviderBlockEntity provider) {
-        NetworkState network = provider.network();
-        if (network == null || network.patterns().providerCount() == 0) {
-            throw new GameTestAssertException("the provider is in no network");
-        }
-        return network;
+    private static NetworkState network(InterfaceBlockEntity provider) {
+        return BookCrafting.network(provider, Direction.EAST);
     }
 
+    /** The interface's worker for the machine at {@code NetworkGameTests.at(4)}; throws until it is registered. */
+    private static MachineWorker worker(InterfaceBlockEntity iface) {
+        return BookCrafting.worker(iface, Direction.EAST);
+    }
+
+    /** The book recipe {@code pattern} becomes for the machine at {@code NetworkGameTests.at(4)}. */
+    private static Recipe recipe(GameTestHelper helper, CraftingPattern pattern) {
+        return BookCrafting.machineRecipe(pattern, helper.getBlockState(NetworkGameTests.at(4)).getBlock());
+    }
+
+    /**
+     * Hands {@code crafts} crafts of {@code pattern} to the network's workers of the machine at
+     * {@code NetworkGameTests.at(4)}.
+     */
+    private static int dispatch(GameTestHelper helper, NetworkState network, CraftingPattern pattern, int crafts,
+            Object2LongMap<StoredKey<?>> inputs) {
+        return BookCrafting.dispatch(network, pattern, helper.getBlockState(NetworkGameTests.at(4)).getBlock(), crafts,
+                inputs);
+    }
     private static Object2LongOpenHashMap<StoredKey<?>> inputs(StoredKey<?> key, long amount) {
         Object2LongOpenHashMap<StoredKey<?>> map = new Object2LongOpenHashMap<>();
         map.put(key, amount);
@@ -137,9 +141,9 @@ public final class StuckCraftGameTests {
     }
 
     /**
-     * A chest full of stone takes no raw iron: the provider says the machine is full, and the job, which stopped
-     * partial since nothing could be sent, names the provider and the reason in its status; once the chest has room a
-     * resume sends the batch and the line is gone.
+     * A chest full of stone takes no raw iron: the interface says the machine is full, and the job, held since nothing
+     * could be sent, names the worker and the reason in its status; once the chest has room the batch goes and the line
+     * is gone.
      */
     private static void machineFullInJobView(GameTestHelper helper) {
         helper.setBlock(NetworkGameTests.at(4), Blocks.CHEST);
@@ -147,10 +151,16 @@ public final class StuckCraftGameTests {
         for (int i = 0; i < chest.getContainerSize(); i++) {
             chest.setItem(i, new ItemStack(Items.STONE, 64));
         }
-        PatternProviderBlockEntity provider = setUp(helper, 1_000_000, true, processing(List.of(in(RAW_IRON)), IRON));
+        CraftingPattern pattern = processing(List.of(in(RAW_IRON)), IRON);
+        InterfaceBlockEntity provider = setUp(helper, 1_000_000, true);
         helper.setBlock(NetworkGameTests.at(2).above(), CpuContent.CORE_1.get());
+        BlockPos library = NetworkGameTests.at(2).below();
+        BookCrafting.library(helper, library);
         UUID[] id = new UUID[1];
-        helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> {
+            network(provider);
+            BookCrafting.book(helper, library, List.of(recipe(helper, pattern)));
+        }).thenExecute(() -> {
             NetworkState network = network(provider);
             NetworkGameTests.insert(network, RAW_IRON, 1);
             CraftingPlanner.Result plan = CraftingPlanner.planNow(network, IRON, 1);
@@ -161,9 +171,10 @@ public final class StuckCraftGameTests {
             CraftingJob job = Objects.requireNonNull(CraftingJobs.get(helper.getLevel()).get(id[0]));
             JobRun run = JobQueue.progress(helper.getLevel(), id[0]);
             List<RequestPayloads.Stuck> stuck = CraftingSession.stuck(network, job, run);
-            helper.assertValueEqual(stuck.size(), 1, "one stuck provider");
+            helper.assertValueEqual(stuck.size(), 1, "one stuck worker");
             helper.assertValueEqual(stuck.getFirst().reason(), StuckReason.MACHINE_FULL, "the machine is full");
-            helper.assertValueEqual(stuck.getFirst().pos(), helper.absolutePos(NetworkGameTests.at(3)), "where");
+            helper.assertValueEqual(stuck.getFirst().pos(), helper.absolutePos(NetworkGameTests.at(4)),
+                    "where: the machine");
             helper.assertValueEqual(stuck.getFirst().key(), IRON, "the held-up step");
             RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(),
                     helper.getLevel().registryAccess());
@@ -171,11 +182,11 @@ public final class StuckCraftGameTests {
             RequestPayloads.JobStatus.CODEC.encode(buffer, status);
             helper.assertValueEqual(RequestPayloads.JobStatus.CODEC.decode(buffer), status, "status codec");
         }).thenExecute(() -> {
-            // Nothing could be sent, so the job stopped partial; with room in the chest a resume sends the batch.
+            // Nothing could be sent: the job waits for its worker (held, not partial); with room in the chest the
+            // worker's next look frees it and the batch goes.
             helper.assertValueEqual(Objects.requireNonNull(CraftingJobs.get(helper.getLevel()).get(id[0])).state(),
-                    JobState.PARTIAL, "stopped partial");
+                    JobState.RUNNING, "held, still running");
             chest.setItem(0, ItemStack.EMPTY);
-            helper.assertTrue(JobQueue.resume(helper.getLevel(), id[0]), "resumed");
         }).thenWaitUntil(() -> {
             NetworkState network = network(provider);
             helper.assertTrue(chest.getItem(0).is(Items.RAW_IRON), "the batch went in");
@@ -189,41 +200,31 @@ public final class StuckCraftGameTests {
     /** Smelted iron in the furnace with no storage on the network: the output is blocked. */
     private static void outputBlocked(GameTestHelper helper) {
         helper.setBlock(NetworkGameTests.at(4), Blocks.FURNACE);
-        PatternProviderBlockEntity provider = setUp(helper, 1_000_000, false,
-                processing(List.of(in(RAW_IRON), in(COAL)), IRON));
+        CraftingPattern pattern = processing(List.of(in(RAW_IRON), in(COAL)), IRON);
+        InterfaceBlockEntity provider = setUp(helper, 1_000_000, false);
         helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
             Object2LongOpenHashMap<StoredKey<?>> given = inputs(RAW_IRON, 1);
             given.put(COAL, 1);
-            helper.assertValueEqual(CraftingDispatcher.dispatch(network(provider),
-                    provider.logic().patterns().getFirst(), 1, given, DispatchStrategy.FASTEST), 1, "one craft in");
+            helper.assertValueEqual(dispatch(helper, network(provider), pattern, 1, given), 1, "one craft in");
             FurnaceBlockEntity furnace = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4),
                     FurnaceBlockEntity.class);
             furnace.setItem(2, new ItemStack(Items.IRON_INGOT));
-        }).thenWaitUntil(() -> helper.assertTrue(provider.logic().stuck() == StuckReason.OUTPUT_BLOCKED,
-                "the output is blocked" + ": " + provider.logic().stuck())).thenSucceed();
+        }).thenWaitUntil(() -> helper.assertTrue(worker(provider).stuck() == StuckReason.OUTPUT_BLOCKED,
+                "the output is blocked" + ": " + worker(provider).stuck())).thenSucceed();
     }
 
     /** Silicon in a lithograph without FE: once the provider looks for the output, it says there is no power. */
     private static void machineWithoutEnergy(GameTestHelper helper) {
         helper.setBlock(NetworkGameTests.at(4), MachineContent.block(MachineKind.LITHOGRAPH));
         StoredKey<ItemKey> silicon = StorageKeys.of(ItemKey.of(MaterialContent.SILICON.get()));
-        PatternProviderBlockEntity provider = setUp(helper, 1_000_000, true,
-                processing(List.of(in(silicon)), StorageKeys.of(ItemKey.of(Items.STONE))));
+        CraftingPattern pattern = processing(List.of(in(silicon)), StorageKeys.of(ItemKey.of(Items.STONE)));
+        InterfaceBlockEntity provider = setUp(helper, 1_000_000, true);
         helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
-            helper.assertTrue(provider.logic().stuck() == null,
-                    "nothing stuck before" + ": " + provider.logic().stuck());
-            helper.assertValueEqual(CraftingDispatcher.dispatch(network(provider),
-                    provider.logic().patterns().getFirst(), 1, inputs(silicon, 1), DispatchStrategy.FASTEST), 1,
+            helper.assertTrue(worker(provider).stuck() == null,
+                    "nothing stuck before" + ": " + worker(provider).stuck());
+            helper.assertValueEqual(dispatch(helper, network(provider), pattern, 1, inputs(silicon, 1)), 1,
                     "one craft in");
-        }).thenWaitUntil(() -> helper.assertTrue(provider.logic().stuck() == StuckReason.NO_POWER,
-                "the machine has no power" + ": " + provider.logic().stuck())).thenSucceed();
-    }
-
-    /** A network whose controller has no FE: its providers say there is no power. */
-    private static void networkWithoutPower(GameTestHelper helper) {
-        PatternProviderBlockEntity provider = setUp(helper, 0, true, processing(List.of(in(RAW_IRON)), IRON));
-        helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(
-                () -> helper.assertTrue(provider.logic().stuck() == StuckReason.NO_POWER, "no power on the network"))
-                .thenSucceed();
+        }).thenWaitUntil(() -> helper.assertTrue(worker(provider).stuck() == StuckReason.NO_POWER,
+                "the machine has no power" + ": " + worker(provider).stuck())).thenSucceed();
     }
 }

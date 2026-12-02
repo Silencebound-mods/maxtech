@@ -6,9 +6,11 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import it.unimi.dsi.fastutil.objects.Object2LongMap;
+import dev.silencebound.maxtech.storage.api.crafting.Recipe;
+import dev.silencebound.maxtech.storage.crafting.worker.MachineWorker;
+import dev.silencebound.maxtech.storage.iface.InterfaceBlockEntity;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
@@ -18,18 +20,14 @@ import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.JobState;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternReturns;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.plan.PlanTree;
-import dev.silencebound.maxtech.storage.crafting.provider.CraftingDispatcher;
-import dev.silencebound.maxtech.storage.crafting.provider.DispatchStrategy;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import java.util.List;
+import java.util.WeakHashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -40,7 +38,6 @@ import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -112,30 +109,66 @@ public final class CatalystGameTests {
         return processing(List.of(in(RAW_IRON, false), in(SHEARS, false)), List.of(out(IRON), out(SHEARS)));
     }
 
-    /** Controller, storage device, a CPU, the provider with {@code pattern} and the test machine. */
-    private static PatternProviderBlockEntity setUp(GameTestHelper helper, CraftingPattern pattern) {
+    /** The library under the storage device, which holds each test's book recipe. */
+    private static final BlockPos LIBRARY = NetworkGameTests.at(2).below();
+    /** The pattern each test's interface runs, made a book recipe once the network is up. */
+    private static final Map<InterfaceBlockEntity, CraftingPattern> PATTERNS = new WeakHashMap<>();
+
+    /**
+     * Controller, storage device, a CPU, the library, the interface and the test machine; {@code pattern} is booked.
+     */
+    private static InterfaceBlockEntity setUp(GameTestHelper helper, CraftingPattern pattern) {
         BlockPos core = NetworkGameTests.controller(helper, 1);
         NetworkGameTests.power(helper, core, 1_000_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         helper.setBlock(NetworkGameTests.at(2).above(), CpuContent.CORE_1.get());
+        BookCrafting.library(helper, LIBRARY);
         helper.setBlock(NetworkGameTests.at(4), CatalystTestContent.ITEM_MACHINE.get());
-        BlockPos pos = NetworkGameTests.at(3);
-        helper.setBlock(pos, ProviderContent.PROVIDER.get().defaultBlockState().setValue(PatternProviderBlock.FACING,
-                Direction.EAST));
-        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, pos,
-                PatternProviderBlockEntity.class);
-        provider.logic().slots().setItem(0, PatternItem.encode(pattern));
+        InterfaceBlockEntity provider = BookCrafting.iface(helper, NetworkGameTests.at(3));
+        PATTERNS.put(provider, pattern);
         return provider;
     }
 
-    private static NetworkState network(PatternProviderBlockEntity provider) {
-        NetworkState network = provider.network();
-        if (network == null || network.patterns().providerCount() == 0) {
-            throw new GameTestAssertException("the provider is in no network");
-        }
+    /** The network once the interface works the machine and the book holds the pattern's recipe; throws until then. */
+    private static NetworkState network(GameTestHelper helper, InterfaceBlockEntity provider) {
+        NetworkState network = BookCrafting.network(provider, Direction.EAST);
+        BookCrafting.book(helper, LIBRARY, List.of(recipe(helper, pattern(provider))));
         return network;
     }
 
+    private static CraftingPattern pattern(InterfaceBlockEntity provider) {
+        return Objects.requireNonNull(PATTERNS.get(provider));
+    }
+
+    /** The interface's side towards the machine, also on a copy that is in no level. */
+    private static MachineWorker side(InterfaceBlockEntity iface) {
+        for (MachineWorker worker : iface.craft().sides()) {
+            if (worker.side() == Direction.EAST) {
+                return worker;
+            }
+        }
+        throw new GameTestAssertException("no east side");
+    }
+
+    /** The interface's worker for the machine at {@code NetworkGameTests.at(4)}; throws until it is registered. */
+    private static MachineWorker worker(InterfaceBlockEntity iface) {
+        return BookCrafting.worker(iface, Direction.EAST);
+    }
+
+    /** The book recipe {@code pattern} becomes for the machine at {@code NetworkGameTests.at(4)}. */
+    private static Recipe recipe(GameTestHelper helper, CraftingPattern pattern) {
+        return BookCrafting.machineRecipe(pattern, helper.getBlockState(NetworkGameTests.at(4)).getBlock());
+    }
+
+    /**
+     * Hands {@code crafts} crafts of {@code pattern} to the network's workers of the machine at
+     * {@code NetworkGameTests.at(4)}.
+     */
+    private static int dispatch(GameTestHelper helper, NetworkState network, CraftingPattern pattern, int crafts,
+            Object2LongMap<StoredKey<?>> inputs) {
+        return BookCrafting.dispatch(network, pattern, helper.getBlockState(NetworkGameTests.at(4)).getBlock(), crafts,
+                inputs);
+    }
     private static CatalystTestContent.ItemMachine machine(GameTestHelper helper) {
         return GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4), CatalystTestContent.ItemMachine.class);
     }
@@ -159,18 +192,17 @@ public final class CatalystGameTests {
      * so the batch ends during the pull pass, and the cobblestone must still go to storage.
      */
     private static void byproductPulled(GameTestHelper helper) {
-        PatternProviderBlockEntity provider = setUp(helper,
+        InterfaceBlockEntity provider = setUp(helper,
                 processing(List.of(in(RAW_IRON, false)), List.of(out(IRON), out(COBBLE))));
-        helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> network(helper, provider)).thenExecute(() -> {
             Object2LongOpenHashMap<StoredKey<?>> inputs = new Object2LongOpenHashMap<>();
             inputs.put(RAW_IRON, 2);
-            CraftingPattern pattern = provider.logic().patterns().getFirst();
-            helper.assertValueEqual(
-                    CraftingDispatcher.dispatch(network(provider), pattern, 2, inputs, DispatchStrategy.FASTEST), 2,
+            CraftingPattern pattern = pattern(provider);
+            helper.assertValueEqual(dispatch(helper, network(helper, provider), pattern, 2, inputs), 2,
                     "two crafts handed over");
             machine(helper).process(Items.RAW_IRON, null, true, Items.IRON_INGOT, Items.COBBLESTONE);
         }).thenWaitUntil(() -> {
-            NetworkState network = network(provider);
+            NetworkState network = network(helper, provider);
             helper.assertValueEqual(network.contents().amount(IRON), 2L, "iron in storage");
             helper.assertValueEqual(network.contents().amount(COBBLE), 2L, "the byproduct in storage");
             helper.assertTrue(machine(helper).empty(), "the machine is empty");
@@ -181,9 +213,9 @@ public final class CatalystGameTests {
      * Eight iron need the listed catalyst once: the plan takes one pair of shears and is complete.
      */
     private static void plannedOnce(GameTestHelper helper) {
-        PatternProviderBlockEntity provider = setUp(helper, listedCatalyst());
-        helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
-            NetworkState network = network(provider);
+        InterfaceBlockEntity provider = setUp(helper, listedCatalyst());
+        helper.startSequence().thenWaitUntil(() -> network(helper, provider)).thenExecute(() -> {
+            NetworkState network = network(helper, provider);
             NetworkGameTests.insert(network, RAW_IRON, 8);
             NetworkGameTests.insert(network, SHEARS, 1);
             PlanTree<StoredKey<?>> tree = CraftingPlanner.planNow(network, IRON, 8).plan();
@@ -198,10 +230,10 @@ public final class CatalystGameTests {
      * sends one craft at a time, takes the shears back each time and ends with the shears in storage.
      */
     private static void throughOutput(GameTestHelper helper) {
-        PatternProviderBlockEntity provider = setUp(helper, listedCatalyst());
+        InterfaceBlockEntity provider = setUp(helper, listedCatalyst());
         UUID[] id = new UUID[1];
-        helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
-            NetworkState network = network(provider);
+        helper.startSequence().thenWaitUntil(() -> network(helper, provider)).thenExecute(() -> {
+            NetworkState network = network(helper, provider);
             NetworkGameTests.insert(network, RAW_IRON, 3);
             NetworkGameTests.insert(network, SHEARS, 1);
             id[0] = submit(helper, network, IRON, 3);
@@ -209,7 +241,7 @@ public final class CatalystGameTests {
             machine(helper).process(Items.RAW_IRON, Items.SHEARS, true, Items.IRON_INGOT, Items.SHEARS);
             helper.assertValueEqual(state(helper, id[0]), JobState.DONE, "job done");
         }).thenExecute(() -> {
-            NetworkState network = network(provider);
+            NetworkState network = network(helper, provider);
             helper.assertValueEqual(network.contents().amount(IRON), 3L, "three iron");
             helper.assertValueEqual(network.contents().amount(SHEARS), 1L, "the shears back");
             helper.assertValueEqual(network.contents().amount(RAW_IRON), 0L, "raw iron used");
@@ -222,11 +254,11 @@ public final class CatalystGameTests {
      * the provider takes them back from the face they went into, and they end in storage.
      */
     private static void keptInMachine(GameTestHelper helper) {
-        PatternProviderBlockEntity provider = setUp(helper,
+        InterfaceBlockEntity provider = setUp(helper,
                 processing(List.of(in(RAW_IRON, false), in(SHEARS, true)), List.of(out(IRON))));
         UUID[] id = new UUID[1];
-        helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
-            NetworkState network = network(provider);
+        helper.startSequence().thenWaitUntil(() -> network(helper, provider)).thenExecute(() -> {
+            NetworkState network = network(helper, provider);
             NetworkGameTests.insert(network, RAW_IRON, 3);
             NetworkGameTests.insert(network, SHEARS, 1);
             id[0] = submit(helper, network, IRON, 3);
@@ -234,7 +266,7 @@ public final class CatalystGameTests {
             machine(helper).process(Items.RAW_IRON, Items.SHEARS, false, Items.IRON_INGOT, null);
             helper.assertValueEqual(state(helper, id[0]), JobState.DONE, "job done");
         }).thenExecute(() -> {
-            NetworkState network = network(provider);
+            NetworkState network = network(helper, provider);
             helper.assertValueEqual(network.contents().amount(IRON), 3L, "three iron");
             helper.assertValueEqual(network.contents().amount(SHEARS), 1L, "the shears back");
             helper.assertTrue(machine(helper).empty(), "the machine is empty");
@@ -280,10 +312,10 @@ public final class CatalystGameTests {
      * partial; nothing is made out of thin air.
      */
     private static void eatenByMachine(GameTestHelper helper) {
-        PatternProviderBlockEntity provider = setUp(helper, listedCatalyst());
+        InterfaceBlockEntity provider = setUp(helper, listedCatalyst());
         UUID[] id = new UUID[1];
-        helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
-            NetworkState network = network(provider);
+        helper.startSequence().thenWaitUntil(() -> network(helper, provider)).thenExecute(() -> {
+            NetworkState network = network(helper, provider);
             NetworkGameTests.insert(network, RAW_IRON, 2);
             NetworkGameTests.insert(network, SHEARS, 1);
             id[0] = submit(helper, network, IRON, 2);
@@ -291,29 +323,28 @@ public final class CatalystGameTests {
             machine(helper).process(Items.RAW_IRON, Items.SHEARS, true, Items.IRON_INGOT, null);
             helper.assertValueEqual(state(helper, id[0]), JobState.PARTIAL, "stopped partial");
         }).thenExecute(() -> {
-            NetworkState network = network(provider);
+            NetworkState network = network(helper, provider);
             helper.assertValueEqual(network.contents().amount(IRON), 1L, "one iron");
             helper.assertValueEqual(network.contents().amount(SHEARS), 0L, "the shears are gone");
             helper.assertValueEqual(machine(helper).count(Items.SHEARS), 0, "none in the machine");
         }).thenSucceed();
     }
 
-    /** A returned input still owed survives saving and loading the provider. */
+    /** A returned input still owed survives saving and loading the interface. */
     private static void returnsSaved(GameTestHelper helper) {
-        PatternProviderBlockEntity provider = setUp(helper,
+        InterfaceBlockEntity provider = setUp(helper,
                 processing(List.of(in(RAW_IRON, false), in(SHEARS, true)), List.of(out(IRON))));
-        helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> network(helper, provider)).thenExecute(() -> {
             Object2LongOpenHashMap<StoredKey<?>> inputs = new Object2LongOpenHashMap<>();
             inputs.put(RAW_IRON, 1);
             inputs.put(SHEARS, 1);
-            helper.assertValueEqual(CraftingDispatcher.dispatch(network(provider),
-                    provider.logic().patterns().getFirst(), 1, inputs, DispatchStrategy.FASTEST), 1, "one craft in");
-            helper.assertValueEqual(provider.logic().returnOwed(SHEARS), 1L, "the shears owed");
+            helper.assertValueEqual(dispatch(helper, network(helper, provider), pattern(provider), 1, inputs), 1,
+                    "one craft in");
+            helper.assertValueEqual(worker(provider).run().returnOwed(SHEARS), 1L, "the shears owed");
             CompoundTag saved = provider.saveWithoutMetadata(helper.getLevel().registryAccess());
-            PatternProviderBlockEntity copy = new PatternProviderBlockEntity(provider.getBlockPos(),
-                    provider.getBlockState());
+            InterfaceBlockEntity copy = new InterfaceBlockEntity(provider.getBlockPos(), provider.getBlockState());
             copy.loadWithComponents(saved, helper.getLevel().registryAccess());
-            helper.assertValueEqual(copy.logic().returnOwed(SHEARS), 1L, "owed after a reload");
+            helper.assertValueEqual(side(copy).run().returnOwed(SHEARS), 1L, "owed after a reload");
         }).thenSucceed();
     }
 
@@ -322,22 +353,23 @@ public final class CatalystGameTests {
      * there.
      */
     private static void chanceByproductNotKept(GameTestHelper helper) {
-        PatternProviderBlockEntity provider = setUp(helper,
+        InterfaceBlockEntity provider = setUp(helper,
                 processing(List.of(in(RAW_IRON, false)), List.of(out(IRON), new PatternOutput(COBBLE, 1, 0.5f))));
-        helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> network(helper, provider)).thenExecute(() -> {
             Object2LongOpenHashMap<StoredKey<?>> inputs = new Object2LongOpenHashMap<>();
             inputs.put(RAW_IRON, 1);
-            helper.assertValueEqual(CraftingDispatcher.dispatch(network(provider),
-                    provider.logic().patterns().getFirst(), 1, inputs, DispatchStrategy.FASTEST), 1, "one craft in");
+            helper.assertValueEqual(dispatch(helper, network(helper, provider), pattern(provider), 1, inputs), 1,
+                    "one craft in");
             machine(helper).process(Items.RAW_IRON, null, true, Items.IRON_INGOT, null);
-        }).thenWaitUntil(() -> helper.assertValueEqual(network(provider).contents().amount(IRON), 1L, "the iron in"))
+        }).thenWaitUntil(
+                () -> helper.assertValueEqual(network(helper, provider).contents().amount(IRON), 1L, "the iron in"))
                 .thenExecute(() -> {
                     for (int i = 0; i < 3; i++) {
                         machine(helper).addSecond(Items.COBBLESTONE);
                     }
                 }).thenIdle(80).thenExecute(() -> {
                     helper.assertValueEqual(machine(helper).count(Items.COBBLESTONE), 3, "left in the machine");
-                    helper.assertValueEqual(network(provider).contents().amount(COBBLE), 0L, "none taken");
+                    helper.assertValueEqual(network(helper, provider).contents().amount(COBBLE), 0L, "none taken");
                 }).thenSucceed();
     }
 
@@ -346,24 +378,24 @@ public final class CatalystGameTests {
      * five, also after the batch.
      */
     private static void sharedMachine(GameTestHelper helper) {
-        PatternProviderBlockEntity provider = setUp(helper,
+        InterfaceBlockEntity provider = setUp(helper,
                 processing(List.of(in(RAW_IRON, false)), List.of(out(IRON), out(COBBLE))));
-        helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> network(helper, provider)).thenExecute(() -> {
             for (int i = 0; i < 5; i++) {
                 machine(helper).addSecond(Items.COBBLESTONE);
             }
             Object2LongOpenHashMap<StoredKey<?>> inputs = new Object2LongOpenHashMap<>();
             inputs.put(RAW_IRON, 2);
-            helper.assertValueEqual(CraftingDispatcher.dispatch(network(provider),
-                    provider.logic().patterns().getFirst(), 2, inputs, DispatchStrategy.FASTEST), 2, "two crafts in");
+            helper.assertValueEqual(dispatch(helper, network(helper, provider), pattern(provider), 2, inputs), 2,
+                    "two crafts in");
             machine(helper).process(Items.RAW_IRON, null, true, Items.IRON_INGOT, Items.COBBLESTONE);
         }).thenWaitUntil(() -> {
-            NetworkState network = network(provider);
+            NetworkState network = network(helper, provider);
             helper.assertValueEqual(network.contents().amount(IRON), 2L, "two iron");
             helper.assertValueEqual(network.contents().amount(COBBLE), 2L, "the batch's two cobblestone");
         }).thenIdle(80).thenExecute(() -> {
             helper.assertValueEqual(machine(helper).count(Items.COBBLESTONE), 5, "the other five left");
-            helper.assertValueEqual(network(provider).contents().amount(COBBLE), 2L, "still two");
+            helper.assertValueEqual(network(helper, provider).contents().amount(COBBLE), 2L, "still two");
         }).thenSucceed();
     }
 }

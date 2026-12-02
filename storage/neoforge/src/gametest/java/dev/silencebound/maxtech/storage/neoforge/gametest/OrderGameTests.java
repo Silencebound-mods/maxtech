@@ -22,12 +22,8 @@ import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.JobState;
 import dev.silencebound.maxtech.storage.crafting.job.JobToastPayload;
 import dev.silencebound.maxtech.storage.crafting.order.OrderList;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.plan.PlanTree;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
 import dev.silencebound.maxtech.storage.crafting.request.CraftingSession;
 import dev.silencebound.maxtech.storage.crafting.request.RequestPayloads;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -121,13 +117,9 @@ public final class OrderGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         helper.setBlock(NetworkGameTests.at(2).above(), CpuContent.CORE_1.get());
         helper.setBlock(NetworkGameTests.at(4), ProviderTestContent.SAWMILL.get());
-        helper.setBlock(NetworkGameTests.at(3), ProviderContent.PROVIDER.get().defaultBlockState()
-                .setValue(PatternProviderBlock.FACING, Direction.EAST));
-        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
-                PatternProviderBlockEntity.class);
-        provider.logic().slots().setItem(0, PatternItem.encode(crafting(List.of(in(LOG)), PLANKS, 4, "oak_planks")));
-        provider.logic().slots().setItem(1,
-                PatternItem.encode(crafting(List.of(in(PLANKS), in(PLANKS)), STICK, 4, "stick")));
+        BookFeeds.provider(helper, NetworkGameTests.at(3), Direction.EAST,
+                List.of(crafting(List.of(in(LOG)), PLANKS, 4, "oak_planks"),
+                        crafting(List.of(in(PLANKS), in(PLANKS)), STICK, 4, "stick")));
         BlockPos terminal = NetworkGameTests.at(0);
         helper.setBlock(terminal, TerminalContent.TERMINAL.get());
         return terminal;
@@ -135,7 +127,7 @@ public final class OrderGameTests {
 
     private static NetworkState network(GameTestHelper helper, BlockPos terminal) {
         NetworkState network = GameTestHelpers.getBlockEntity(helper, terminal, TerminalBlockEntity.class).network();
-        if (network == null || !network.patterns().isCraftable(STICK)) {
+        if (network == null || !network.recipes().isCraftable(STICK)) {
             throw new GameTestAssertException("the patterns are not on the terminal's network");
         }
         return network;

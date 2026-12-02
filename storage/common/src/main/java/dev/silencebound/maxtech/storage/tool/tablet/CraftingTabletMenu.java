@@ -311,7 +311,7 @@ public final class CraftingTabletMenu extends AbstractContainerMenu implements C
         }
         for (ItemStack candidate : candidates) {
             ItemKey key = ItemKey.of(candidate);
-            if (network.patterns().isCraftable(StorageKeys.of(key))) {
+            if (network.recipes().isCraftable(StorageKeys.of(key))) {
                 return key;
             }
         }

@@ -1,32 +1,40 @@
 package dev.silencebound.maxtech.storage.crafting.recipe;
 
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.api.crafting.Worker;
 import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
 import dev.silencebound.maxtech.storage.crafting.detect.WorkerRecipeIndex;
 import dev.silencebound.maxtech.storage.crafting.worker.WorkerHost;
 import dev.silencebound.maxtech.storage.crafting.library.RecipeBook;
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
+import it.unimi.dsi.fastutil.objects.Object2IntMaps;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ReferenceLinkedOpenHashSet;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
 import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The recipes one storage network plans with (recipe book design, "Planner changes"; replaces {@code NetworkPatterns}
- * once providers go): its Recipe Book, the workers registered on it, and the {@link RecipeIndex} built from both.
- * Nothing is copied per plan: the index is built again only after the book, the workers or the links changed (the
- * book's {@link RecipeBook#version() version}, a worker registration, another library taking over), and the planner
- * takes it as it is. Like the network it belongs to it is rebuilt with the network and never saved; the book is saved
- * by its library.
+ * The recipes one storage network plans with (recipe book design, "Planner changes"; replaced {@code NetworkPatterns}
+ * with the pattern providers): its Recipe Book, the workers registered on it, and the {@link RecipeIndex} built from
+ * both, plus its {@link GeneratorSource}s, no-input workers listed by the output they make, which counts as craftable
+ * without a recipe. Nothing is copied per plan: the index is built again only after the book, the workers or the links
+ * changed (the book's {@link RecipeBook#version() version}, a worker registration, another library taking over), and
+ * the planner takes it as it is. Like the network it belongs to it is rebuilt with the network and never saved; the
+ * book is saved by its library.
  *
  * <p>
- * A network that sees another through a subnet view (M7 C30) also plans with that network's book and counts its
- * workers, one level deep, as {@code NetworkPatterns} does for patterns.
+ * A network that sees another through a subnet view (M7 C30) also plans with that network's book and counts its workers
+ * and generators, one level deep.
  *
  * <p>
  * Devices register their workers as a group under the device ({@link #registerHost}): the network does so when a worker
@@ -54,6 +62,13 @@ public final class NetworkRecipes {
     /** How many workers of this network wait for a result; lets deliveries skip the workers while none do. */
     private int resultWaiters;
     private Supplier<List<NetworkRecipes>> links = List::of;
+    /** Generator sources by the output they make; a registered source is in at most one list. */
+    private final Object2ObjectOpenHashMap<StoredKey<?>, ObjectArrayList<GeneratorSource>> generators = new Object2ObjectOpenHashMap<>();
+    /** The output each registered generator was listed under, to drop it again. */
+    private final Reference2ObjectOpenHashMap<GeneratorSource, StoredKey<?>> generatorKeys = new Reference2ObjectOpenHashMap<>();
+    private long generatorGeneration;
+    /** Bumped whenever {@link #index} is built again. */
+    private long indexGeneration;
 
     private RecipeIndex index = RecipeIndex.EMPTY;
     /** What {@link #index} was built from: the book and its version, the worker generation, and the same per link. */
@@ -165,6 +180,126 @@ public final class NetworkRecipes {
         return false;
     }
 
+    /**
+     * Adds {@code source} under its current output, or lists it again under a new one if it is registered already. A
+     * source without an output is kept out of the lists.
+     */
+    public void registerGenerator(GeneratorSource source) {
+        unregisterGenerator(source);
+        if (source.output().isPresent()) {
+            StoredKey<?> key = source.output().get();
+            generators.computeIfAbsent(key, k -> new ObjectArrayList<>()).add(source);
+            generatorKeys.put(source, key);
+        }
+        generatorGeneration++;
+    }
+
+    /** Drops {@code source}; nothing happens for one never registered. */
+    public void unregisterGenerator(GeneratorSource source) {
+        StoredKey<?> key = generatorKeys.remove(source);
+        if (key == null) {
+            return;
+        }
+        ObjectArrayList<GeneratorSource> list = generators.get(key);
+        if (list != null) {
+            list.remove(source);
+            if (list.isEmpty()) {
+                generators.remove(key);
+            }
+        }
+        generatorGeneration++;
+    }
+
+    /** The generator sources making {@code key} on this network, empty when none; read-only. */
+    public List<GeneratorSource> generatorsFor(StoredKey<?> key) {
+        ObjectArrayList<GeneratorSource> list = generators.get(key);
+        return list == null ? List.of() : Collections.unmodifiableList(list);
+    }
+
+    /**
+     * Every key a generator here or on a linked network makes, with the highest priority among the generators making
+     * it, as a copy the planner may read on any thread. Priorities are read live, so a change in a generator's screen
+     * counts from the next plan. Allocates; called once per plan.
+     */
+    public Object2IntMap<StoredKey<?>> generatorPriorities() {
+        List<NetworkRecipes> linked = links.get();
+        if (generators.isEmpty() && linked.isEmpty()) {
+            return Object2IntMaps.emptyMap();
+        }
+        Object2IntOpenHashMap<StoredKey<?>> all = new Object2IntOpenHashMap<>();
+        addGeneratorPriorities(generators, all);
+        for (int i = 0; i < linked.size(); i++) {
+            addGeneratorPriorities(linked.get(i).generators, all);
+        }
+        return Object2IntMaps.unmodifiable(all);
+    }
+
+    private static void addGeneratorPriorities(
+            Object2ObjectOpenHashMap<StoredKey<?>, ObjectArrayList<GeneratorSource>> generators,
+            Object2IntOpenHashMap<StoredKey<?>> into) {
+        for (var entry : generators.object2ObjectEntrySet()) {
+            ObjectArrayList<GeneratorSource> list = entry.getValue();
+            for (int i = 0; i < list.size(); i++) {
+                int priority = list.get(i).priority();
+                if (!into.containsKey(entry.getKey()) || into.getInt(entry.getKey()) < priority) {
+                    into.put(entry.getKey(), priority);
+                }
+            }
+        }
+    }
+
+    /**
+     * Whether the network or a linked one can craft {@code key}: an enabled recipe with a worker makes it, or a
+     * generator does. Builds the index again only after a change.
+     */
+    public boolean isCraftable(StoredKey<?> key) {
+        if (!snapshot().recipesFor(key).isEmpty() || generators.containsKey(key)) {
+            return true;
+        }
+        List<NetworkRecipes> linked = links.get();
+        for (int i = 0; i < linked.size(); i++) {
+            if (linked.get(i).generators.containsKey(key)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Every key {@link #isCraftable} is true for; read-only, a copy when generators or links add keys. */
+    public Set<StoredKey<?>> craftableKeys() {
+        Set<StoredKey<?>> outputs = snapshot().outputs();
+        List<NetworkRecipes> linked = links.get();
+        if (generators.isEmpty() && linked.isEmpty()) {
+            return outputs;
+        }
+        ObjectOpenHashSet<StoredKey<?>> all = new ObjectOpenHashSet<>(outputs);
+        all.addAll(generators.keySet());
+        for (int i = 0; i < linked.size(); i++) {
+            all.addAll(linked.get(i).generators.keySet());
+        }
+        return Collections.unmodifiableSet(all);
+    }
+
+    /**
+     * Changes whenever what {@link #craftableKeys()} returns may have changed: the index was built again, or a
+     * generator here or on a linked network came, went or changed its output. Terminals compare it for equality to
+     * refresh their craftable marks.
+     */
+    public long craftableGeneration() {
+        snapshot();
+        long total = indexGeneration + generatorGeneration;
+        List<NetworkRecipes> linked = links.get();
+        for (int i = 0; i < linked.size(); i++) {
+            total += linked.get(i).generatorGeneration;
+        }
+        return total;
+    }
+
+    /** The set of linked registries may have changed (a view joined or left): craftable keys are read again. */
+    public void linksChanged() {
+        generatorGeneration++;
+    }
+
     /** What a worker matches changed (its device's group label): recipes plan against it again. */
     public void workersChanged() {
         workerGeneration++;
@@ -261,6 +396,7 @@ public final class NetworkRecipes {
             all.addAll(other.workers);
         }
         index = books.isEmpty() ? RecipeIndex.EMPTY : RecipeIndex.build(books, all);
+        indexGeneration++;
         indexedBook = own;
         indexedVersion = own == null ? 0 : own.version();
         indexedWorkers = workerGeneration;

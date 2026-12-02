@@ -12,12 +12,11 @@ import dev.silencebound.maxtech.lib.shim.gametest.TestData;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
 import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
@@ -26,32 +25,25 @@ import dev.silencebound.maxtech.storage.bulk.BulkContent;
 import dev.silencebound.maxtech.storage.bulk.BulkContents;
 import dev.silencebound.maxtech.storage.bulk.BulkDriveBlockEntity;
 import dev.silencebound.maxtech.storage.cell.StorageCellItem;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternCodecs;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternContent;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderLogic;
 import dev.silencebound.maxtech.storage.iface.FluidStock;
 import dev.silencebound.maxtech.storage.iface.InterfaceBlockEntity;
 import dev.silencebound.maxtech.storage.iface.InterfaceContent;
 import dev.silencebound.maxtech.storage.iface.InterfaceItems;
 import dev.silencebound.maxtech.storage.iface.InterfaceWorker;
-import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.save.KeptValue;
 import java.util.ArrayList;
 import java.util.List;
+import dev.silencebound.maxtech.storage.save.KeptList;
+import dev.silencebound.maxtech.storage.crafting.recipe.RecipeCodecs;
+import com.mojang.serialization.Codec;
 import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -72,7 +64,6 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
@@ -106,7 +97,7 @@ public final class KeptComponentsGameTests {
         StorageTestEnvironment.init();
         test("kept_components_in_container", KeptComponentsGameTests::inContainer);
         test("kept_components_placed", KeptComponentsGameTests::placed);
-        test("kept_pattern_never_crafts", KeptComponentsGameTests::patternNeverCrafts);
+        test("kept_recipe_never_crafts", KeptComponentsGameTests::patternNeverCrafts);
         test("kept_interface_stock_saved", KeptComponentsGameTests::interfaceStockSaved);
         test("kept_components_dropped", KeptComponentsGameTests::dropped);
         test("kept_interface_stock_comes_back", KeptComponentsGameTests::stockComesBack);
@@ -140,20 +131,6 @@ public final class KeptComponentsGameTests {
     }
 
     /** Raw gold into gold, saved and then its raw gold renamed to an item no mod registers. */
-    private static Tag unknownPatternTag(RegistryOps<Tag> ops) {
-        Tag saved = PatternCodecs.PATTERN.encodeStart(ops, processing(RAW_GOLD, GOLD)).getOrThrow();
-        return rename(saved, "minecraft:raw_gold", MISSING);
-    }
-
-    /** An encoded pattern whose input names an item of a removed mod, as loading it gives. */
-    private static ItemStack unknownPattern(GameTestHelper helper, RegistryOps<Tag> ops) {
-        KeptValue<CraftingPattern> read = PatternCodecs.KEPT_PATTERN.parse(ops, unknownPatternTag(ops)).getOrThrow();
-        helper.assertTrue(read.isKept(), "a pattern with an unknown input was read");
-        ItemStack stack = new ItemStack(PatternContent.ENCODED_PATTERN.get());
-        stack.set(ModDataComponents.ENCODED_PATTERN.get(), read);
-        return stack;
-    }
-
     private static CompoundTag unknownBulkTag() {
         CompoundTag key = new CompoundTag();
         key.putString("id", MISSING);
@@ -176,39 +153,29 @@ public final class KeptComponentsGameTests {
     }
 
     /**
-     * An encoded pattern, a bulk drive and an interface item naming entries of a removed mod sit in a chest; saved and
-     * loaded, the chest still holds them with the unknown parts kept, and saving again writes identical items. The
-     * readable parts read as before: the interface's water tank, a plain pattern next to them.
+     * A bulk drive and an interface item naming entries of a removed mod sit in a chest; saved and loaded, the chest
+     * still holds them with the unknown parts kept, and saving again writes identical items. The readable parts read as
+     * before: the interface's water tank.
      */
     private static void inContainer(GameTestHelper helper) {
         RegistryOps<Tag> ops = CellGameTests.ops(helper);
-        ItemStack pattern = unknownPattern(helper, ops);
         ItemStack bulk = new ItemStack(BulkContent.BULK_DRIVE.get());
         bulk.set(BulkContent.CONTENTS.get(), BulkContents.KEPT_CODEC.parse(ops, unknownBulkTag()).getOrThrow());
         ItemStack iface = new ItemStack(InterfaceContent.INTERFACE.get());
         iface.set(ModDataComponents.INTERFACE_FLUIDS.get(),
                 FluidStock.LIST_CODEC.parse(ops, tanksTag(ops)).getOrThrow());
-        CraftingPattern plain = processing(RAW_IRON, IRON);
 
         BlockPos pos = new BlockPos(1, 1, 1);
         helper.setBlock(pos, Blocks.CHEST);
         ChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, pos, ChestBlockEntity.class);
-        chest.setItem(0, pattern);
         chest.setItem(1, bulk);
         chest.setItem(2, iface);
-        chest.setItem(3, PatternItem.encode(plain));
         CompoundTag saved = chest.saveWithoutMetadata(helper.getLevel().registryAccess());
 
         BlockPos other = new BlockPos(3, 1, 1);
         helper.setBlock(other, Blocks.CHEST);
         ChestBlockEntity loaded = GameTestHelpers.getBlockEntity(helper, other, ChestBlockEntity.class);
         load(helper, loaded, saved);
-        ItemStack patternBack = loaded.getItem(0);
-        helper.assertTrue(patternBack.is(PatternContent.ENCODED_PATTERN.get()), "the kept pattern is in the chest");
-        helper.assertTrue(PatternItem.unreadable(patternBack), "the pattern is unreadable");
-        helper.assertTrue(PatternItem.pattern(patternBack) == null, "an unreadable pattern offers a pattern");
-        KeptValue<CraftingPattern> keptPattern = patternBack.get(ModDataComponents.ENCODED_PATTERN.get());
-        same(keptPattern == null ? null : keptPattern.kept(), unknownPatternTag(ops), "the pattern's kept data");
         KeptValue<BulkContents> keptBulk = loaded.getItem(1).get(BulkContent.CONTENTS.get());
         same(keptBulk == null ? null : keptBulk.kept(), unknownBulkTag(), "the bulk drive's kept contents");
         List<KeptValue<FluidStock>> tanks = loaded.getItem(2).get(ModDataComponents.INTERFACE_FLUIDS.get());
@@ -217,7 +184,6 @@ public final class KeptComponentsGameTests {
         }
         same(tanks.get(0).value(), new FluidStock(FluidResource.of(Fluids.WATER), 1000), "the readable tank");
         helper.assertTrue(tanks.get(1).isKept(), "the unknown tank is kept");
-        same(PatternItem.pattern(loaded.getItem(3)), plain, "the plain pattern");
 
         CompoundTag again = loaded.saveWithoutMetadata(helper.getLevel().registryAccess());
         helper.assertValueEqual(Nbt.getListOrEmpty(again, "Items"), Nbt.getListOrEmpty(saved, "Items"),
@@ -277,41 +243,22 @@ public final class KeptComponentsGameTests {
     }
 
     /**
-     * A pattern provider holding a pattern whose input names an item of a removed mod never offers it: its output is
-     * not craftable, while the plain pattern next to it is. The pattern item does not go into a pattern slot, and the
-     * provider saves it back unchanged.
+     * A Recipe Book whose recipe names an item of a removed mod keeps it unread: the book's codec reads the plain
+     * recipe, keeps the other as saved, and writes both back unchanged, so the unreadable one is never planned and
+     * never lost.
      */
     private static void patternNeverCrafts(GameTestHelper helper) {
         RegistryOps<Tag> ops = CellGameTests.ops(helper);
-        ItemStack kept = unknownPattern(helper, ops);
-        helper.assertTrue(!ProviderLogic.accepts(kept), "a pattern slot takes an unreadable pattern");
-        BlockPos core = NetworkGameTests.controller(helper, 1);
-        NetworkGameTests.power(helper, core, 1_000_000);
-        NetworkGameTests.device(helper, NetworkGameTests.at(2));
-        BlockPos pos = NetworkGameTests.at(3);
-        helper.setBlock(pos, ProviderContent.PROVIDER.get().defaultBlockState().setValue(PatternProviderBlock.FACING,
-                Direction.EAST));
-        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, pos,
-                PatternProviderBlockEntity.class);
-        provider.logic().slots().setItem(0, PatternItem.encode(processing(RAW_IRON, IRON)));
-        provider.logic().slots().setItem(1, kept);
-        helper.startSequence().thenWaitUntil(() -> {
-            NetworkState network = provider.network();
-            helper.assertTrue(network != null && network.patterns().isCraftable(IRON), "the plain pattern joined");
-        }).thenExecute(() -> {
-            NetworkState network = provider.network();
-            helper.assertTrue(network != null && !network.patterns().isCraftable(GOLD),
-                    "the unreadable pattern's output is craftable");
-            helper.assertTrue(network != null && network.patterns().allPatternsFor(GOLD).isEmpty(),
-                    "the unreadable pattern is offered");
-            CompoundTag saved = provider.saveWithoutMetadata(helper.getLevel().registryAccess());
-            PatternProviderBlockEntity copy = new PatternProviderBlockEntity(provider.getBlockPos(),
-                    provider.getBlockState());
-            load(helper, copy, saved);
-            KeptValue<CraftingPattern> back = copy.logic().slots().getItem(1)
-                    .get(ModDataComponents.ENCODED_PATTERN.get());
-            same(back == null ? null : back.kept(), unknownPatternTag(ops), "the unreadable pattern after a reload");
-        }).thenSucceed();
+        Recipe plain = BookCrafting.machineRecipe(processing(RAW_IRON, IRON), Blocks.FURNACE);
+        Recipe gold = BookCrafting.machineRecipe(processing(RAW_GOLD, GOLD), Blocks.FURNACE);
+        Codec<KeptList<Recipe>> codec = KeptList.codec(RecipeCodecs.RECIPE);
+        Tag saved = codec.encodeStart(ops, KeptList.of(List.of(plain, gold))).getOrThrow();
+        Tag renamed = rename(saved, "minecraft:raw_gold", MISSING);
+        KeptList<Recipe> read = codec.parse(ops, renamed).getOrThrow();
+        helper.assertValueEqual(read.known(), List.of(plain), "the plain recipe is read");
+        helper.assertValueEqual(read.kept().size(), 1, "the unreadable recipe is kept");
+        same(codec.encodeStart(ops, read).getOrThrow(), renamed, "the book saved back unchanged");
+        helper.succeed();
     }
 
     /**

@@ -10,7 +10,6 @@ import dev.silencebound.maxtech.storage.crafting.generator.GeneratorDispatch;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternReturns;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternTable;
 import dev.silencebound.maxtech.storage.crafting.plan.PlanTree;
-import dev.silencebound.maxtech.storage.crafting.provider.CraftingDispatcher;
 import dev.silencebound.maxtech.storage.crafting.worker.WorkerDispatch;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -29,14 +28,14 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Works one running job a step further (M7c area A): the job start takes what the plan needs from storage, then each
- * run pays the CPU's FE for its active lanes, sends what the CPU's buffer allows, from the leaves up, to a provider
- * that has the step's pattern, and finishes the job once every step's output came back. Finished outputs stay in
- * storage as they arrive; only what later steps take comes into the buffer. Outputs are counted by
- * {@link CraftingOutputs}. Called by a CPU's task on its network's scheduler, never per tick; server thread.
+ * run pays the CPU's FE for its active lanes, sends what the CPU's buffer allows, from the leaves up, to the workers
+ * that run the step's recipe, and finishes the job once every step's output came back. Finished outputs stay in storage
+ * as they arrive; only what later steps take comes into the buffer. Outputs are counted by {@link CraftingOutputs}.
+ * Called by a CPU's task on its network's scheduler, never per tick; server thread.
  *
  * <p>
  * The CPU's own moves (the start's extraction, the delivery) are instant, like a player's: they pay the network's FE
- * per operation, and the items never travel a cable to a device. The dispatch to a provider is the provider's business.
+ * per operation, and the items never travel a cable to a device. What a worker does with a batch is its business.
  */
 public final class JobDriver {
     /** Ticks between runs while steps are out or can be sent; a performance bound, not a balance value. */
@@ -65,10 +64,10 @@ public final class JobDriver {
     }
 
     private final Object2LongOpenHashMap<StoredKey<?>> inputs = new Object2LongOpenHashMap<>();
-    /** What one dispatch offered, kept to count what the providers took; reused, as a run may dispatch per lane. */
+    /** What one dispatch offered, kept to count what the workers took; reused, as a run may dispatch per lane. */
     private final Object2LongOpenHashMap<StoredKey<?>> wanted = new Object2LongOpenHashMap<>();
     private long seenVersion = -1;
-    /** Set by a dispatch pass when a step had inputs but its providers were locked (B09 item 26). */
+    /** Set by a dispatch pass when a step had inputs but its workers were busy, blocked or stuck. */
     private boolean lockHeld;
 
     /** The network a job's storage belongs to, or null while its origin node is in none (unloaded). */
@@ -150,7 +149,7 @@ public final class JobDriver {
         }
         if (sent > 0) {
             run.lastProgress = gameTime;
-            // A job a provider's lock held runs again: its requester's notice says so (B09 item 21d).
+            // A job its workers held runs again: its requester's notice says so (B09 item 21d).
             JobNotices.progressed(level, job, run);
             return RUN_TICKS;
         }
@@ -158,9 +157,8 @@ public final class JobDriver {
             return RUN_TICKS;
         }
         if (lockHeld) {
-            // A provider's lock mode holds the next batch: the job waits and names the lock as its stuck reason. A
-            // provider on the network wakes it when its lock lets go or when it finishes its batches and may take
-            // work again (B09 item 26; CraftingRuns.wakeHeld).
+            // The workers hold the next batch: the job waits and says so. A worker wakes it when its status frees it
+            // or a worker joins (CraftingRuns.wakeHeld).
             run.lockHeld = true;
             JobNotices.changed(level, job, run);
             return WAIT;
@@ -353,26 +351,25 @@ public final class JobDriver {
             fillInputs(job, i, pattern, batch);
             wanted.clear();
             wanted.putAll(inputs);
-            // A Recipe Book step goes to the group of its recipe's workers (recipe book PR 5), a pattern's to the
-            // providers holding it; either way the network's own first, then the linked ones.
+            // A step goes to the group of its recipe's workers (recipe book PR 5), the network's own first, then the
+            // linked ones. A step without a recipe (a job saved while pattern providers ran it) has nowhere to go.
             Recipe recipe = job.recipeOf(step.pattern());
-            int done = recipe != null
-                    ? WorkerDispatch.dispatch(network, recipe, pattern, batch, inputs, job.id(), i)
-                    : CraftingDispatcher.dispatch(network, pattern, batch, inputs);
-            List<NetworkState> linked = done > 0 ? List.of() : network.linkedNetworks();
-            for (int l = 0; l < linked.size() && done == 0; l++) {
-                done = recipe != null
-                        ? WorkerDispatch.dispatch(linked.get(l), recipe, pattern, batch, inputs, job.id(), i)
-                        : CraftingDispatcher.dispatch(linked.get(l), pattern, batch, inputs);
-            }
-            if (done <= 0) {
-                // Held by a provider's lock, or by workers that run the recipe but are busy, blocked or stuck: the job
-                // waits for one to free up, which wakes it. A book step with no worker left (its machines broke) waits
-                // too, for a worker to join (owner decision 2026-12-02).
-                lockHeld |= recipe != null || CraftingDispatcher.locked(network, pattern);
+            if (recipe == null) {
                 continue;
             }
-            // What the providers took leaves the CPU's buffer; the rest stays for a later run.
+            int done = WorkerDispatch.dispatch(network, recipe, pattern, batch, inputs, job.id(), i);
+            List<NetworkState> linked = done > 0 ? List.of() : network.linkedNetworks();
+            for (int l = 0; l < linked.size() && done == 0; l++) {
+                done = WorkerDispatch.dispatch(linked.get(l), recipe, pattern, batch, inputs, job.id(), i);
+            }
+            if (done <= 0) {
+                // Held by workers that run the recipe but are busy, blocked or stuck: the job waits for one to free
+                // up, which wakes it. A step with no worker left (its machines broke) waits too, for a worker to join
+                // (owner decision 2026-12-02).
+                lockHeld = true;
+                continue;
+            }
+            // What the workers took leaves the CPU's buffer; the rest stays for a later run.
             for (Object2LongMap.Entry<StoredKey<?>> entry : wanted.object2LongEntrySet()) {
                 long handed = entry.getLongValue() - inputs.getLong(entry.getKey());
                 if (handed > 0) {
@@ -392,12 +389,12 @@ public final class JobDriver {
     }
 
     /**
-     * Orders what a generator step still needs (M7C item 11) from the network's generator providers for the step's key,
-     * counted as sent and in flight. The whole rest goes in one order, not the CPU's batch: an order holds no inputs,
-     * and the generator collects only what its machine makes, so the machine's speed is the only limit. A step whose
-     * units are all ordered but still out while the generators no longer owe them to the job lost them (a generator
-     * gave up, or another job counted the arrivals first): it orders them again, without counting them twice. Returns
-     * the units newly sent.
+     * Orders what a generator step still needs (M7C item 11) from the network's generators for the step's key, counted
+     * as sent and in flight. The whole rest goes in one order, not the CPU's batch: an order holds no inputs, and the
+     * generator collects only what its machine makes, so the machine's speed is the only limit. A step whose units are
+     * all ordered but still out while the generators no longer owe them to the job lost them (a generator gave up, or
+     * another job counted the arrivals first): it orders them again, without counting them twice. Returns the units
+     * newly sent.
      */
     private static long orderGenerated(CraftingJob job, CraftingJob.Step step, JobRun run, int index,
             NetworkState network) {

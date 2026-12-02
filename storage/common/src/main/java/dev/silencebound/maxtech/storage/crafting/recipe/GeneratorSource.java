@@ -1,4 +1,4 @@
-package dev.silencebound.maxtech.storage.crafting.pattern;
+package dev.silencebound.maxtech.storage.crafting.recipe;
 
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -6,18 +6,18 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * A provider that makes one output without inputs by switching a machine on (M7C item 11, the generator provider): a
- * cobblestone generator, an infinite water source. Internal, not part of the public api: the planner treats such an
- * output as an infinite source without inputs, and the executor orders amounts from it, per job, instead of pushing
- * pattern inputs. Its {@link PatternProvider#patterns() patterns} stay empty. Server thread only.
+ * A no-input worker of the Recipe Book (M7C item 11, the generator provider): it makes one output by switching a
+ * machine on: a cobblestone generator, an infinite water source. Internal: the planner treats such an output as an
+ * infinite source without inputs, and the executor orders amounts from it, per job, instead of pushing inputs.
+ * {@link NetworkRecipes} lists it by its output. Server thread only.
  */
 public interface GeneratorSource {
     /** What it makes, an item or a fluid, or empty while it is not set up. */
     Optional<StoredKey<?>> output();
 
     /**
-     * Its priority among the patterns making the same output (owner decision 2026-10-10): the planner tries higher ones
-     * first, and on a tie the generator before the patterns.
+     * Its priority among the recipes making the same output (owner decision 2026-10-10): the planner tries higher ones
+     * first, and on a tie the generator before the recipes.
      */
     int priority();
 

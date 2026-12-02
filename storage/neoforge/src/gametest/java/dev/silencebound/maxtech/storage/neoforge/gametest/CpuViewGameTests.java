@@ -175,7 +175,10 @@ public final class CpuViewGameTests {
         ServerPlayer player = GameTestHelpers.makeMockServerPlayerInLevel(helper);
         ChannelAttributes.getOrCreateAdHocChannels(player.connection.getConnection())
                 .add(ResourceLocation.fromNamespaceAndPath("neoforge", "advanced_open_screen"));
-        helper.startSequence().thenWaitUntil(() -> core(helper, setup)).thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> {
+            core(helper, setup);
+            network(setup);
+        }).thenExecute(() -> {
             BlockPos top = parts[parts.length - 1];
             BlockPos abs = helper.absolutePos(top);
             player.setPos(abs.getX() + 0.5, abs.getY() + 1, abs.getZ() + 0.5);
@@ -245,7 +248,10 @@ public final class CpuViewGameTests {
      */
     private static void startTimeSaved(GameTestHelper helper) {
         Setup setup = setUp(helper);
-        helper.startSequence().thenWaitUntil(() -> core(helper, setup)).thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> {
+            core(helper, setup);
+            network(setup);
+        }).thenExecute(() -> {
             NetworkState network = network(setup);
             NetworkGameTests.insert(network, PLANKS, 8);
             long before = helper.getLevel().getGameTime();
@@ -275,7 +281,10 @@ public final class CpuViewGameTests {
         ServerPlayer stranger = NetworkGameTests.connectedPlayer(helper.getLevel(), "cpu_view_stranger");
         Setup setup = setUp(helper);
         NetworkGameTests.controllerEntity(helper, setup.controller()).setOwner(OwnerRecord.of(owner));
-        helper.startSequence().thenWaitUntil(() -> core(helper, setup)).thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> {
+            core(helper, setup);
+            network(setup);
+        }).thenExecute(() -> {
             CpuCoreBlockEntity core = core(helper, setup);
             near(helper, stranger, setup);
             near(helper, owner, setup);
@@ -297,7 +306,10 @@ public final class CpuViewGameTests {
     private static void idleOpens(GameTestHelper helper) {
         Setup setup = setUp(helper);
         ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "cpu_view_idle");
-        helper.startSequence().thenWaitUntil(() -> core(helper, setup)).thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> {
+            core(helper, setup);
+            network(setup);
+        }).thenExecute(() -> {
             CpuCoreBlockEntity core = core(helper, setup);
             near(helper, player, setup);
             // A mock connection refuses NeoForge's open-screen payload, so the server menu is built directly.
@@ -332,7 +344,10 @@ public final class CpuViewGameTests {
         List<CustomPacketPayload> sent = new ArrayList<>();
         CraftingJob[] jobs = new CraftingJob[2];
         CpuMenu[] menu = new CpuMenu[1];
-        helper.startSequence().thenWaitUntil(() -> core(helper, setup)).thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> {
+            core(helper, setup);
+            network(setup);
+        }).thenExecute(() -> {
             NetworkState network = network(setup);
             NetworkGameTests.insert(network, PLANKS, 8);
             jobs[0] = submit(network, 16);

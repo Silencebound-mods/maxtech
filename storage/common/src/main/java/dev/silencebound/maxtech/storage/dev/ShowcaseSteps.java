@@ -12,7 +12,6 @@ import dev.silencebound.maxtech.storage.condition.ConditionContent;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperContent;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalContent;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
 import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
 import dev.silencebound.maxtech.storage.drive.DriveContent;
@@ -192,8 +191,6 @@ public final class ShowcaseSteps {
         return List.of(online(),
                 manual("Open the " + icon(TerminalContent.TERMINAL.get()) + " terminal",
                         "every item and fluid of the network"),
-                manual("Open the " + icon(PatternTerminalContent.TERMINAL.get()) + " pattern terminal",
-                        "encode a pattern"),
                 manual("Open the crafting terminal", "a crafting grid fed from the network"));
     }
 
