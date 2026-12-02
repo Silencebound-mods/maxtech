@@ -68,6 +68,11 @@ public final class StorageServerConfig {
     public static final LongSupplier ENERGY_PER_UNIT;
     /** mB of fluid that count as one unit for {@link #ENERGY_PER_UNIT} ({@code network.energy.fluidMbPerUnit}). */
     public static final IntSupplier ENERGY_FLUID_MB_PER_UNIT;
+    /**
+     * Source (Ars Nouveau compat) that count as one unit of an item: for {@link #ENERGY_PER_UNIT}, a batch and a port
+     * rate ({@code network.energy.sourcePerUnit}).
+     */
+    public static final IntSupplier ENERGY_SOURCE_PER_UNIT;
     /** Most nodes in one zone ({@code network.zoneSize}). */
     public static final IntSupplier ZONE_SIZE;
     /**
@@ -112,6 +117,10 @@ public final class StorageServerConfig {
                 .defineInRange("perUnit", CONFIG.longDefault("network.energy.perUnit"), 0L, 1_000_000L);
         ENERGY_FLUID_MB_PER_UNIT = BUILDER.comment("mB of fluid that cost as much as one item.")
                 .defineInRange("fluidMbPerUnit", CONFIG.intDefault("network.energy.fluidMbPerUnit"), 1, 1_000_000);
+        ENERGY_SOURCE_PER_UNIT = BUILDER
+                .comment("Source that cost as much as one item, and that a batch or a port's",
+                        "item rate counts as one item.")
+                .defineInRange("sourcePerUnit", CONFIG.intDefault("network.energy.sourcePerUnit"), 1, 1_000_000);
         BUILDER.pop();
         ZONE_SIZE = BUILDER
                 .comment("Most nodes (cables and devices) in one zone. A larger network is split into",

@@ -23,7 +23,9 @@ import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.cell.CellInventory;
 import dev.silencebound.maxtech.storage.cell.CellStorage;
 import dev.silencebound.maxtech.storage.cell.CellType;
+import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.OperationCost;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.neoforge.compat.arsnouveau.SourceCellContent;
 import dev.silencebound.maxtech.storage.port.PortBlock;
@@ -74,6 +76,7 @@ public final class ArsSourceGameTests {
         if (ModList.get().isLoaded(SourceCellContent.ARS_NOUVEAU)) {
             test("ars_source_codecs", ArsSourceGameTests::codecs);
             test("ars_source_cell", ArsSourceGameTests::cell);
+            test("ars_source_scale", ArsSourceGameTests::scale);
             test("ars_source_universal_cell", ArsSourceGameTests::universalCell);
             test("ars_port_import_jar", ArsSourceGameTests::importJar);
             test("ars_port_bus_jar", ArsSourceGameTests::busJar);
@@ -206,8 +209,32 @@ public final class ArsSourceGameTests {
     }
 
     /**
-     * An import port on a Source jar takes all of its 100 Source (ports count Source like items); jar and network hold
-     * 100 at every look.
+     * Source scales like a fluid: with the default 100 Source per unit, a full jar (10,000 Source) costs 100 units of
+     * energy and the operation's batch and port rate count in hundreds, where an item-like kind would cost 10,000.
+     */
+    private static void scale(GameTestHelper helper) {
+        StoredKey<?> source = source(helper);
+        int perUnit = StorageServerConfig.ENERGY_SOURCE_PER_UNIT.getAsInt();
+        helper.assertValueEqual(perUnit, 100, "Source per energy unit");
+        helper.assertValueEqual(StorageKeys.energyPortion(source.type()), 100, "energy portion");
+        helper.assertValueEqual(StorageKeys.itemScale(source.type()), 100, "batch and rate scale");
+        helper.assertTrue(StorageKeys.portioned(source.type()), "Source counts in portions");
+        helper.assertValueEqual(StorageKeys.itemScale(COBBLE.type()), 1, "items are not scaled");
+        helper.assertFalse(StorageKeys.portioned(COBBLE.type()), "items count one by one");
+        long jar = 10_000;
+        // Fixed prices: the test world may run with the energy costs switched off.
+        long operation = 2;
+        long unit = 1;
+        long before = OperationCost.energyCost(false, jar, operation, unit, 1);
+        long cost = OperationCost.energyCost(StorageKeys.portioned(source.type()), jar, operation, unit,
+                StorageKeys.energyPortion(source.type()));
+        helper.assertValueEqual(cost, operation + 100 * unit, "a jar of Source costs 100 units");
+        helper.assertValueEqual(before - operation, (cost - operation) * 100, "100 times less than counted per item");
+        helper.succeed();
+    }
+
+    /**
+     * An import port on a Source jar takes all of its 100 Source ; jar and network hold 100 at every look.
      */
     private static void importJar(GameTestHelper helper) {
         TestStorage.TestDevice drive = ForeignBus.network(helper);

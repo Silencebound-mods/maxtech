@@ -171,10 +171,10 @@ public final class PortableCellSource implements TerminalSource {
         if (closed || amount <= 0) {
             return 0;
         }
-        boolean fluid = StorageKeys.fluid(key);
+        boolean fluid = StorageKeys.portioned(key.type());
         long perOperation = StorageServerConfig.ENERGY_PER_OPERATION.getAsLong();
         long perUnit = StorageServerConfig.ENERGY_PER_UNIT.getAsLong();
-        int mbPerUnit = StorageServerConfig.ENERGY_FLUID_MB_PER_UNIT.getAsInt();
+        int mbPerUnit = StorageKeys.energyPortion(key.type());
         long limit = Math.min(amount, OperationCost.affordable(fluid, energy(), perOperation, perUnit, mbPerUnit));
         if (limit <= 0) {
             return 0;

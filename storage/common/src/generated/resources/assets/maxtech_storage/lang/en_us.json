@@ -3771,6 +3771,8 @@
   "maxtech_storage.configuration.network.energy.perOperation.tooltip": "MU every operation costs, whatever it moves. Idle networks pay nothing.",
   "maxtech_storage.configuration.network.energy.perUnit": "MU per item moved",
   "maxtech_storage.configuration.network.energy.perUnit.tooltip": "MU per item an operation moves, or per fluidMbPerUnit mB of fluid.",
+  "maxtech_storage.configuration.network.energy.sourcePerUnit": "Source counted as one item",
+  "maxtech_storage.configuration.network.energy.sourcePerUnit.tooltip": "Source that cost as much as one item, and that a batch or a port's item rate counts as one item.",
   "maxtech_storage.configuration.network.subnet": "Subnets",
   "maxtech_storage.configuration.network.subnet.bufferFe": "Old buffer key (deprecated)",
   "maxtech_storage.configuration.network.subnet.bufferFe.tooltip": "Deprecated: use network.subnet.bufferMu. -1 leaves it to the new key.",

@@ -165,6 +165,8 @@ public final class ScoreboardTeamGameTests {
     private static void leaveAndRejoin(GameTestHelper helper) {
         Fixture f = new Fixture(helper);
         try {
+            // Points another mod's login advancement gave b are b's own too.
+            long own = f.state(f.b).points();
             Research.addPoints(f.state(f.b), 3);
             PlayerTeam team = f.addTeam();
             f.join(f.a, team);
@@ -178,7 +180,7 @@ public final class ScoreboardTeamGameTests {
             helper.assertFalse(f.changed.contains(f.a.getUUID()), "a stayed");
             helper.assertValueEqual(f.state(f.b).team(), Teams.soloTeam(f.b.getUUID()), "b is alone again");
             helper.assertFalse(f.alphaOpen(f.b), "the team's unlock stays with the team");
-            helper.assertValueEqual(f.state(f.b).points(), 3L, "b's own progress is back");
+            helper.assertValueEqual(f.state(f.b).points(), own + 3L, "b's own progress is back");
             helper.assertTrue(f.alphaOpen(f.a), "a keeps the team's progress");
             f.join(f.b, team);
             helper.assertTrue(f.alphaOpen(f.b), "rejoining shares it again");
