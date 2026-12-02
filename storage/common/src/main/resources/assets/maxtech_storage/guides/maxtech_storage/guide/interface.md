@@ -32,3 +32,10 @@ runs out. Needs [research](research.md).
 
 **Redstone** (mode tab): ignore, active with a signal or active without one. Inactive, it stocks nothing and takes no
 inserts or pulls.
+
+**Machines:** an interface also works machines for the network's Recipe Book: it puts a recipe's inputs in and takes
+the outputs back. The part works the block it faces; the block works every machine beside it. Interfaces with the same
+label form a group that shares a recipe's crafts, idle ones first.
+
+**Blocking** (mode tab): off, wait until the machine's inputs are empty, full sets only (never next to a broken set), or
+one batch until its result is back.

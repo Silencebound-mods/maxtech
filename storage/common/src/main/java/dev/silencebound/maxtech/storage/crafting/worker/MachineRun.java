@@ -1,0 +1,1158 @@
+package dev.silencebound.maxtech.storage.crafting.worker;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.silencebound.maxtech.lib.api.resource.FluidKey;
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.platform.CachedBlockLookup;
+import dev.silencebound.maxtech.lib.platform.KindStorage;
+import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.lib.resource.StackKeys;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
+import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
+import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
+import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
+import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
+import dev.silencebound.maxtech.storage.config.StorageServerConfig;
+import dev.silencebound.maxtech.storage.crafting.pattern.PatternCodecs;
+import dev.silencebound.maxtech.storage.crafting.pattern.PatternFaces;
+import dev.silencebound.maxtech.storage.crafting.pattern.PatternReturns;
+import dev.silencebound.maxtech.storage.crafting.provider.CraftingDeliveries;
+import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.machine.StorageMachineRecipe;
+import dev.silencebound.maxtech.storage.network.DeviceLink;
+import dev.silencebound.maxtech.storage.network.FacingAccess;
+import dev.silencebound.maxtech.storage.network.NetworkDevice;
+import dev.silencebound.maxtech.storage.network.OperationMoves;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
+import dev.silencebound.maxtech.storage.network.StorageTask;
+import dev.silencebound.maxtech.storage.network.StorageTransfer;
+import dev.silencebound.maxtech.storage.save.KeptList;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2LongLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2LongMap;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.crafting.AbstractCookingRecipe;
+import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.level.block.Block;
+// PLATFORM-LEAK: a worker puts inputs into its machine and pulls outputs through NeoForge transfer handlers in
+// transactions (PRD 7.2: every transfer is a transaction against the real handlers).
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
+// PLATFORM-LEAK: see above; FE is the transfer API's energy handler, read to tell a machine without power (M7C item 9).
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
+// PLATFORM-LEAK: see above.
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
+// PLATFORM-LEAK: see above.
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+// PLATFORM-LEAK: see above.
+import dev.silencebound.maxtech.lib.shim.transfer.resource.Resource;
+// PLATFORM-LEAK: see above.
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * One machine worked by a device on the block it faces (recipe book PR 5; moved out of the pattern provider): the push
+ * of a batch's inputs and the pull of its outputs, shared by pattern providers and by interfaces in their craft role.
+ *
+ * <p>
+ * A push puts every input of the batch into its face of the machine (the input's face, filled from {@link PatternFaces}
+ * for known blocks, else the face touching the device; fluids into that face's tank) in one transaction, all or
+ * nothing. After a push the run waits for the batch's outputs: its task on the network's scheduler pulls the expected
+ * outputs from the machine's output face into the network, one operation per kind and run, every
+ * {@code crafting.providerPullTicks} or sooner when the machine reports a change, and reports them to
+ * {@link CraftingDeliveries}. Pulls are transactions too (network insert, then machine extract of exactly that much),
+ * so a machine emptied behind the network's back yields nothing. A batch whose outputs never show up is given up after
+ * twice its estimated time without progress, and the task sleeps again without a timer.
+ *
+ * <p>
+ * Handler lookups are cached per face and dropped when the machine changes. Never ticks; server thread.
+ */
+public final class MachineRun {
+    /** Ticks per craft assumed for a pattern whose recipe gives no duration (a vanilla furnace's). */
+    public static final int DEFAULT_TICKS = 200;
+    /** Ticks byproducts are still pulled after the last batch's main output came. */
+    static final int LINGER_TICKS = 40;
+    /**
+     * The longest wait between retries for results left in a buffer that the network had no room for (B09 item 29): the
+     * wait doubles from {@code crafting.providerPullTicks} on each run that moves nothing. A cadence, not a balance
+     * number.
+     */
+    public static final int MAX_LEFTOVER_TICKS = 100;
+    /** The least time without progress before a batch is given up. */
+    public static final int MIN_GIVE_UP_TICKS = 200;
+    private static final long[] NO_NEEDS = new long[0];
+    private static final String BATCHES = "batches";
+    private static final String EXPECTED = "expected";
+    private static final String LAST_DISPATCH = "last_dispatch";
+    private static final String RETURNS = "returns";
+    private static final String CHANCE_EXPECTED = "chance_expected";
+
+    /** What the owner of a run adds to it: saving, wake-ups and, for the crafter, its own buffer. */
+    public interface Host {
+        /** Marks the holder for saving. */
+        void saved();
+
+        /** The run may take work again: its last batch came back, a buffer emptied or its batches were given up. */
+        void freed();
+
+        /** The machine changed or was replaced; caches of the owner's own go. */
+        default void targetChanged() {
+        }
+
+        /**
+         * The batches in flight were dropped ({@link #clearPending()}); returns whether that let go of a hold of the
+         * owner's own (a result lock), which then counts as freeing the run.
+         */
+        default boolean cleared() {
+            return false;
+        }
+
+        /** Whether the run works a block it faces; false for the crafter, which crafts in its own buffer. */
+        default boolean facesBlock() {
+            return true;
+        }
+
+        /** Where item outputs come from instead of the machine (the crafter's buffer), or null. */
+        default @Nullable ResourceHandler<ItemResource> ownOutput() {
+            return null;
+        }
+
+        /** Whether a pull takes everything the item source holds (an assembler's or crafter's buffer). */
+        default boolean everything() {
+            return false;
+        }
+
+        /** Whether the owner's own buffer is empty; the run is idle only then. */
+        default boolean bufferEmpty() {
+            return true;
+        }
+
+        /** One run of the scheduled task; by default {@link MachineRun#pull}. */
+        default int runTask(MachineRun run, StorageTransfer transfer, long gameTime) {
+            return run.pull(transfer, gameTime);
+        }
+    }
+
+    /** One pushed batch waiting for its main output. */
+    record Batch(CraftingPattern pattern, int crafts, long remaining) {
+        static final Codec<Batch> CODEC = RecordCodecBuilder
+                .create(instance -> instance
+                        .group(PatternCodecs.PATTERN.fieldOf("pattern").forGetter(Batch::pattern),
+                                Codec.INT.fieldOf("crafts").forGetter(Batch::crafts),
+                                Codec.LONG.fieldOf("remaining").forGetter(Batch::remaining))
+                        .apply(instance, Batch::new));
+    }
+
+    /**
+     * One output key still expected, for saving. Keys saved before they were kind keys load through
+     * {@link StorageKeys#CODEC}.
+     */
+    public record Expected(KindKey<?> key, long amount) {
+        public static final Codec<Expected> CODEC = RecordCodecBuilder
+                .create(instance -> instance
+                        .group(StorageKeys.CODEC.fieldOf("key").forGetter(Expected::key),
+                                Codec.LONG.fieldOf("amount").forGetter(Expected::amount))
+                        .apply(instance, Expected::new));
+    }
+
+    /**
+     * A returned input of a processing batch (M7C item 3) to take back once the batch's outputs are in: from the
+     * machine's output face, else from the face it went into.
+     */
+    record Returned(KindKey<?> key, long amount, Direction face) {
+        static final Codec<Returned> CODEC = RecordCodecBuilder
+                .create(instance -> instance
+                        .group(StorageKeys.CODEC.fieldOf("key").forGetter(Returned::key),
+                                Codec.LONG.fieldOf("amount").forGetter(Returned::amount),
+                                Direction.CODEC.fieldOf("face").forGetter(Returned::face))
+                        .apply(instance, Returned::new));
+    }
+
+    private static final Codec<KeptList<Batch>> BATCHES_CODEC = KeptList.codec(Batch.CODEC);
+    private static final Codec<KeptList<Expected>> EXPECTED_CODEC = KeptList.codec(Expected.CODEC);
+    private static final Codec<KeptList<Returned>> RETURNS_CODEC = KeptList.codec(Returned.CODEC);
+
+    private final NetworkDevice device;
+    private final DeviceLink link;
+    private final Host host;
+    private final Supplier<BlockPos> pos;
+    private final Supplier<Direction> facing;
+    private final Task task = new Task();
+    private final FacingAccess access = new FacingAccess();
+    private final ObjectArrayList<Batch> batches = new ObjectArrayList<>();
+    /** Saved batches, expected outputs and returns that no longer load (a removed mod), written back unchanged. */
+    private List<Tag> keptBatches = List.of();
+    private List<Tag> keptExpected = List.of();
+    private List<Tag> keptChanceExpected = List.of();
+    private List<Tag> keptReturns = List.of();
+    /**
+     * Guaranteed outputs still due from the batches pushed, by key; never more than they declared. Kept in insertion
+     * order: a hash order varies between runs and made saves differ.
+     */
+    private final Object2LongLinkedOpenHashMap<KindKey<?>> expected = new Object2LongLinkedOpenHashMap<>();
+    /** Chance outputs that may still come while a batch is in flight; dropped once none is. */
+    private final Object2LongLinkedOpenHashMap<KindKey<?>> chanceExpected = new Object2LongLinkedOpenHashMap<>();
+    /**
+     * Game time until which guaranteed byproducts are still pulled after the last batch's main output came (M7C item
+     * 3), -1 while a batch is in flight or before the first pull after it.
+     */
+    private long lingerUntil = -1;
+    /** Returned inputs to take back once no batch is in flight. */
+    private final ObjectArrayList<Returned> returns = new ObjectArrayList<>();
+    private final Object2IntOpenHashMap<CraftingPattern> ticks = new Object2IntOpenHashMap<>();
+    @SuppressWarnings("unchecked")
+    private final @Nullable CachedBlockLookup<ResourceHandler<ItemResource>>[] itemFaces = new CachedBlockLookup[6];
+    @SuppressWarnings("unchecked")
+    private final @Nullable CachedBlockLookup<ResourceHandler<FluidResource>>[] fluidFaces = new CachedBlockLookup[6];
+    /** The machine's handlers of every other stored kind (Mekanism's chemicals, say), per face. */
+    private final MachineKinds kinds;
+    /** Whether an expected output is of a kind {@link #kinds} pulls; only then does a pull look at those handlers. */
+    private boolean kindOutputsDue;
+    /** The expected keys of {@link #kinds}' kinds a pull goes through; reused. */
+    private final ObjectArrayList<KindKey<?>> kindPulls = new ObjectArrayList<>();
+    /** Set by an output pass when the network could operate but took nothing. */
+    private boolean refused;
+    /** What the last item output operation moved, credited once it committed; reused by every pass. */
+    private final OperationMoves<KindKey<?>> outputMoves = new OperationMoves<>();
+    private int inFlight;
+    private long lastProgress;
+    private long lastDispatch;
+    /** The current wait between retries for buffered leftovers; 0 after a move or a push. */
+    private int leftoverDelay;
+    private @Nullable ServerLevel level;
+    /** Why the last batch could not go in (M7C item 9); cleared by the next batch that does. */
+    private @Nullable StuckReason dispatchStuck;
+    /** Why the last output pass moved nothing while outputs were due; cleared by a pass that moves something. */
+    private @Nullable StuckReason outputStuck;
+    /**
+     * Whether the last batch went in short: a machine without transactions took less than it promised and kept it, so
+     * the batch's outputs will not all come. Cleared by the next batch that goes in whole.
+     */
+    private boolean shortBatch;
+    private @Nullable CachedBlockLookup<EnergyHandler> machineEnergy;
+
+    /**
+     * @param pos
+     *            the device's block position (a part's cable)
+     * @param facing
+     *            the side the machine is on
+     */
+    public MachineRun(NetworkDevice device, Supplier<BlockPos> pos, Supplier<Direction> facing, Host host) {
+        this.device = device;
+        this.link = device.deviceLink();
+        this.pos = pos;
+        this.facing = facing;
+        this.host = host;
+        this.kinds = new MachineKinds(() -> !device.isRemoved(), this::targetChanged);
+        ticks.defaultReturnValue(-1);
+    }
+
+    /** Starts work in {@code level}: forgets cached lookups and schedules the output task. */
+    public void start(ServerLevel level) {
+        this.level = level;
+        access.forget();
+        kinds.forget();
+        link.schedule(task);
+    }
+
+    /** The scheduled output task, for tests and diagnostics. */
+    public StorageTask task() {
+        return task;
+    }
+
+    /** Wakes the output task now. */
+    public void wake() {
+        link.wake(task);
+    }
+
+    /** The machine changed or was replaced: the owner forgets its caches and the task looks at the machine again. */
+    public void targetChanged() {
+        access.targetChanged();
+        host.targetChanged();
+        if (!batches.isEmpty()) {
+            link.wake(task);
+        }
+    }
+
+    /** Crafts pushed and not yet come back. */
+    public int inFlight() {
+        return inFlight;
+    }
+
+    /** Game time of the last push, for round robin; 0 before the first. */
+    public long lastDispatch() {
+        return lastDispatch;
+    }
+
+    /** The side the machine is on. */
+    public Direction facing() {
+        return facing.get();
+    }
+
+    /** The position of the block worked. */
+    public BlockPos target() {
+        return pos.get().relative(facing.get());
+    }
+
+    /** The face of the machine that touches the device. */
+    public Direction deviceFace() {
+        return facing.get().getOpposite();
+    }
+
+    /**
+     * Whether the run can work now: on the server thread, the device still there, and no land claim keeps its owner
+     * from the target ({@link FacingAccess}). A refused run accepts no batch and pulls nothing until a later check
+     * allows it.
+     */
+    public boolean ready() {
+        ServerLevel current = level;
+        return current != null && current.getServer().isSameThread() && !device.isRemoved()
+                && (!host.facesBlock() || access.allowed(current, pos.get(), facing.get(), device.ownerRecord()));
+    }
+
+    /** Whether a land claim keeps the device from the block it faces, at the last check. */
+    public boolean claimBlocked() {
+        return access.blocked();
+    }
+
+    /** The claim check; tests read it. */
+    public FacingAccess access() {
+        return access;
+    }
+
+    /** The rule of the machine faced, or null for an unknown or unloaded one. */
+    public PatternFaces.@Nullable Rule rule() {
+        ServerLevel current = level;
+        if (!host.facesBlock() || current == null || !current.isLoaded(target())) {
+            return null;
+        }
+        Block block = current.getBlockState(target()).getBlock();
+        return PatternFaces.forBlock(block);
+    }
+
+    /** {@code pattern} with the faces of the machine faced filled in. */
+    public CraftingPattern fill(CraftingPattern pattern) {
+        return PatternFaces.fill(pattern, rule());
+    }
+
+    /** The machine's item handler on {@code face}, or null; looked up through a cache. */
+    public @Nullable ResourceHandler<ItemResource> items(Direction face) {
+        ServerLevel current = level;
+        if (current == null) {
+            return null;
+        }
+        CachedBlockLookup<ResourceHandler<ItemResource>> cache = itemFaces[face.get3DDataValue()];
+        if (cache == null) {
+            cache = Platform.get().transfer().items().cache(current, target(), face, () -> !device.isRemoved(),
+                    this::targetChanged);
+            itemFaces[face.get3DDataValue()] = cache;
+        }
+        return cache.find();
+    }
+
+    /** The machine's fluid handler on {@code face}, or null; looked up through a cache. */
+    public @Nullable ResourceHandler<FluidResource> fluids(Direction face) {
+        ServerLevel current = level;
+        if (current == null) {
+            return null;
+        }
+        CachedBlockLookup<ResourceHandler<FluidResource>> cache = fluidFaces[face.get3DDataValue()];
+        if (cache == null) {
+            cache = Platform.get().transfer().fluids().cache(current, target(), face, () -> !device.isRemoved(),
+                    this::targetChanged);
+            fluidFaces[face.get3DDataValue()] = cache;
+        }
+        return cache.find();
+    }
+
+    private @Nullable KindStorage<?> kindStorage(Direction face, ResourceKind<?> kind) {
+        ServerLevel current = level;
+        if (current == null) {
+            return null;
+        }
+        return kinds.storage(current, target(), face, kind);
+    }
+
+    /** The other-kind handler input {@code input} would go into, or null when it is an item or fluid input. */
+    private @Nullable KindStorage<?> otherStorage(PatternInput input, Direction face) {
+        KindKey<?> key = input.ingredient() instanceof PatternIngredient.Exact exact
+                && MachineKinds.handles(exact.key()) ? exact.key() : null;
+        return key == null ? null : kindStorage(face, key.kind());
+    }
+
+    /** Whether some input of {@code filled} (faces filled) has a handler to go into. */
+    public boolean anyHandler(CraftingPattern filled) {
+        for (PatternInput input : filled.inputs()) {
+            Direction face = input.face().orElse(deviceFace());
+            if (items(face) != null || fluids(face) != null || otherStorage(input, face) != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether a face an input of {@code filled} goes into holds anything any of its inputs accepts. */
+    public boolean holdsInput(CraftingPattern filled) {
+        for (PatternInput input : filled.inputs()) {
+            Direction face = input.face().orElse(deviceFace());
+            KindKey<?> otherKey = input.ingredient() instanceof PatternIngredient.Exact exact
+                    && MachineKinds.handles(exact.key()) ? exact.key() : null;
+            KindStorage<?> other = otherKey == null ? null : kindStorage(face, otherKey.kind());
+            if (holdsInput(items(face), filled) || holdsInput(fluids(face), filled)
+                    || (other != null && otherKey != null && MachineKinds.holds(other, otherKey))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static <T extends Resource> boolean holdsInput(@Nullable ResourceHandler<T> handler,
+            CraftingPattern pattern) {
+        if (handler == null) {
+            return false;
+        }
+        for (int i = 0; i < handler.size(); i++) {
+            T resource = handler.getResource(i);
+            if (resource.isEmpty() || handler.getAmountAsLong(i) <= 0) {
+                continue;
+            }
+            KindKey<?> key = StorageKeys.of(resource);
+            for (PatternInput input : pattern.inputs()) {
+                if (input.ingredient().matches(key)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether the input faces of the machine hold only whole crafts of {@code filled}: every input the same number of
+     * times over (none at all counts as whole). Leftovers short of a craft, or one input without the others, are a
+     * broken set. An input of another kind with no amount to read counts as broken while the machine holds any of it.
+     */
+    public boolean wholeSets(CraftingPattern filled) {
+        long sets = -1;
+        for (int i = 0; i < filled.inputs().size(); i++) {
+            PatternInput input = filled.inputs().get(i);
+            if (PatternReturns.returned(filled, i) || input.amount() <= 0) {
+                continue;
+            }
+            Direction face = input.face().orElse(deviceFace());
+            long held = held(items(face), input) + held(fluids(face), input);
+            KindStorage<?> other = otherStorage(input, face);
+            if (other != null && input.ingredient() instanceof PatternIngredient.Exact exact) {
+                held += MachineKinds.amount(other, exact.key());
+            }
+            if (held % input.amount() != 0) {
+                return false;
+            }
+            long these = held / input.amount();
+            if (sets >= 0 && these != sets) {
+                return false;
+            }
+            sets = these;
+        }
+        return true;
+    }
+
+    private static <T extends Resource> long held(@Nullable ResourceHandler<T> handler, PatternInput input) {
+        if (handler == null) {
+            return 0;
+        }
+        long total = 0;
+        for (int i = 0; i < handler.size(); i++) {
+            T resource = handler.getResource(i);
+            long amount = handler.getAmountAsLong(i);
+            if (!resource.isEmpty() && amount > 0 && input.ingredient().matches(StorageKeys.of(resource))) {
+                total += amount;
+            }
+        }
+        return total;
+    }
+
+    /**
+     * Puts the batch's inputs into their faces in one transaction; the key used for each input, or null for none. Must
+     * be called outside any open transaction: it commits its own.
+     */
+    public KindKey<?> @Nullable [] insertAll(CraftingPattern filled, int crafts, Object2LongMap<KindKey<?>> inputs) {
+        KindKey<?>[] keys = InputAssignment.assign(filled, crafts, inputs);
+        if (keys == null) {
+            return null;
+        }
+        // Inputs into handlers without transactions, by input; made only for a batch that has one.
+        @Nullable
+        KindStorage<?>[] foreign = null;
+        long[] needs = NO_NEEDS;
+        try (Transaction root = Transaction.openRoot()) {
+            for (int i = 0; i < keys.length; i++) {
+                PatternInput input = filled.inputs().get(i);
+                long need = InputAssignment.need(filled, i, crafts);
+                if (need > Integer.MAX_VALUE) {
+                    return null;
+                }
+                Direction face = input.face().orElse(deviceFace());
+                long put;
+                switch (keys[i].key()) {
+                    case ItemKey item -> {
+                        ResourceHandler<ItemResource> handler = items(face);
+                        put = handler == null ? 0 : handler.insert(StackKeys.toResource(item), (int) need, root);
+                    }
+                    case FluidKey fluid -> {
+                        ResourceHandler<FluidResource> handler = fluids(face);
+                        put = handler == null ? 0 : handler.insert(StackKeys.toResource(fluid), (int) need, root);
+                    }
+                    default -> {
+                        // Energy, an unknown resource or a kind the machine has no handler of refuses the batch whole.
+                        KindStorage<?> handler = MachineKinds.handles(keys[i])
+                                ? kindStorage(face, keys[i].kind())
+                                : null;
+                        if (handler == null) {
+                            put = -1;
+                        } else if (handler.transactional()) {
+                            put = MachineKinds.insertTransactional(handler, keys[i], need, root) ? need : -1;
+                        } else if (MachineKinds.promises(handler, keys[i], need, root)) {
+                            // Goes last, after everything that rolls back went in.
+                            if (foreign == null) {
+                                foreign = new KindStorage<?>[keys.length];
+                                needs = new long[keys.length];
+                            }
+                            foreign[i] = handler;
+                            needs[i] = need;
+                            put = need;
+                        } else {
+                            put = -1;
+                        }
+                    }
+                }
+                if (put != need) {
+                    return null;
+                }
+            }
+            int foreignMoves = foreign == null
+                    ? MachineKinds.WHOLE
+                    : MachineKinds.insertForeign(foreign, keys, needs, link.network(), root);
+            if (foreignMoves == MachineKinds.REFUSED) {
+                return null;
+            }
+            root.commit();
+            shortBatch = foreignMoves == MachineKinds.SHORT;
+            return keys;
+        }
+    }
+
+    /**
+     * Remembers the batch's returned inputs (M7C item 3) to take back once no batch is in flight. A catalyst the
+     * pattern lists as an output too is taken back the same way and no longer expected as an output, so the run never
+     * pulls it out of the machine while the craft still needs it.
+     */
+    public void expectReturns(CraftingPattern filled, int crafts, KindKey<?>[] keys) {
+        for (int i = 0; i < keys.length; i++) {
+            if (!PatternReturns.returned(filled, i)) {
+                continue;
+            }
+            long amount = InputAssignment.need(filled, i, crafts);
+            int catalyst = PatternReturns.catalystOutput(filled, i);
+            if (catalyst >= 0) {
+                KindKey<?> output = filled.outputs().get(catalyst).key();
+                long left = expected.getLong(output) - amount;
+                if (left > 0) {
+                    expected.put(output, left);
+                } else {
+                    expected.removeLong(output);
+                }
+            }
+            returns.add(new Returned(keys[i], amount, filled.inputs().get(i).face().orElse(deviceFace())));
+        }
+        if (!returns.isEmpty()) {
+            host.saved();
+        }
+    }
+
+    /**
+     * A batch of {@code crafts} crafts of {@code pattern} went in at {@code now}: its outputs are expected, the
+     * dispatch stuck reason is cleared and the task wakes.
+     */
+    public void pushed(CraftingPattern pattern, int crafts, long now) {
+        PatternOutput main = pattern.mainOutput();
+        batches.add(new Batch(pattern, crafts, main.guaranteed() ? main.amount() * crafts : 0));
+        for (PatternOutput output : pattern.outputs()) {
+            // Chance outputs are pulled only while a batch is in flight; they never linger after it.
+            (output.guaranteed() ? expected : chanceExpected).addTo(output.key(), output.amount() * crafts);
+            kindOutputsDue |= MachineKinds.handles(output.key());
+        }
+        lingerUntil = -1;
+        leftoverDelay = 0;
+        inFlight += crafts;
+        lastProgress = now;
+        lastDispatch = now;
+        dispatchStuck = null;
+        // A batch whose main output is only a chance cannot be waited for; it counts until its time runs out.
+        host.saved();
+        link.wake(task);
+    }
+
+    /** Ticks one craft of {@code pattern} takes by its recipe, or {@link #DEFAULT_TICKS} when unknown. */
+    public int ticksPerCraft(CraftingPattern pattern) {
+        int known = ticks.getInt(pattern);
+        if (known >= 0) {
+            return known;
+        }
+        int found = pattern.kind() == CraftingPattern.Kind.CRAFTING ? 1 : DEFAULT_TICKS;
+        ServerLevel current = level;
+        if (current != null && pattern.recipe().isPresent()) {
+            Optional<RecipeHolder<?>> holder = current.getRecipeManager().byKey(pattern.recipe().get());
+            if (holder.isPresent()) {
+                Recipe<?> recipe = holder.get().value();
+                found = switch (recipe) {
+                    case AbstractCookingRecipe cooking -> cooking.getCookingTime();
+                    case StorageMachineRecipe machine -> machine.duration();
+                    case CraftingRecipe crafting -> 1;
+                    default -> found;
+                };
+            }
+        }
+        found = Math.max(1, found);
+        ticks.put(pattern, found);
+        return found;
+    }
+
+    /** Forgets the durations read from recipes (the patterns changed). */
+    public void forgetTicks() {
+        ticks.clear();
+    }
+
+    /** One run of the output task: pulls what the machine has of the expected outputs. */
+    public int pull(StorageTransfer transfer, long now) {
+        if (idle()) {
+            return StorageTask.WAIT;
+        }
+        if (!ready()) {
+            return StorageTask.IDLE;
+        }
+        if (!transfer.canOperate()) {
+            return Math.max(2, transfer.retryTicks());
+        }
+        boolean everything = host.everything();
+        PatternFaces.@Nullable Rule rule = rule();
+        Direction face = rule == null ? deviceFace() : rule.outputFace().orElse(deviceFace());
+        refused = false;
+        ResourceHandler<ItemResource> own = host.ownOutput();
+        boolean moved = pullFrom(own != null ? own : items(face), everything, transfer);
+        if (own == null) {
+            moved |= pullFrom(fluids(face), everything, transfer);
+            if (kindOutputsDue) {
+                moved |= pullKinds(face, transfer);
+            }
+        }
+        if (batches.isEmpty() && !returns.isEmpty()) {
+            // Only once no craft is running: a returned input may sit in the machine's input until the craft is done.
+            moved |= pullReturns(face, transfer);
+        }
+        if (batches.isEmpty()) {
+            // Byproducts of the finished batches may come a moment after the main output: pulled for a short while,
+            // never more than they declared, never a chance output; then forgotten, so items the machine gets from
+            // elsewhere are left alone.
+            chanceExpected.clear();
+            if (lingerUntil < 0) {
+                lingerUntil = now + LINGER_TICKS;
+            } else if (now >= lingerUntil) {
+                expected.clear();
+            }
+        }
+        outputStuck = moved
+                ? null
+                : refused ? StuckReason.OUTPUT_BLOCKED : machineUnpowered() ? StuckReason.NO_POWER : null;
+        if (moved) {
+            lastProgress = now;
+            leftoverDelay = 0;
+            host.saved();
+            if (idle()) {
+                // Nothing left in the machine or the buffer: an assembler or a crafter has room again.
+                host.freed();
+                return StorageTask.WAIT;
+            }
+            return StorageTask.NEXT_TICK;
+        }
+        if (now - lastProgress > giveUpTicks()) {
+            clearPending();
+            if (idle()) {
+                return StorageTask.WAIT;
+            }
+        }
+        int pullTicks = Math.max(1, StorageServerConfig.CRAFTING_PROVIDER_PULL_TICKS.getAsInt());
+        if (batches.isEmpty() && expected.isEmpty() && returns.isEmpty()) {
+            // Only results left in a buffer the network has no room for: retry less often while nothing moves.
+            leftoverDelay = leftoverDelay == 0 ? pullTicks : Math.min(MAX_LEFTOVER_TICKS, leftoverDelay * 2);
+            return Math.max(pullTicks, leftoverDelay);
+        }
+        return pullTicks;
+    }
+
+    /** The delay before the next retry for results left in a buffer, 0 while none is due; for tests. */
+    public int leftoverDelay() {
+        return leftoverDelay;
+    }
+
+    /**
+     * Nothing left to take from the machine: no batch in flight, no byproduct still expected, no returned input to take
+     * back and nothing in the owner's buffer. Byproducts and returned inputs that come out after the main output keep
+     * the task running until they are in or the give-up time ran out; results in a buffer keep it running until they
+     * are in.
+     */
+    public boolean idle() {
+        return batches.isEmpty() && expected.isEmpty() && returns.isEmpty() && host.bufferEmpty();
+    }
+
+    /** How much of {@code key} the run still means to take back as a returned input; for tests. */
+    public long returnOwed(KindKey<?> key) {
+        long total = 0;
+        for (int i = 0; i < returns.size(); i++) {
+            if (returns.get(i).key().equals(key)) {
+                total += returns.get(i).amount();
+            }
+        }
+        return total;
+    }
+
+    /** Takes returned inputs back: from {@code outputFace}, else from the face each went into. */
+    private boolean pullReturns(Direction outputFace, StorageTransfer transfer) {
+        boolean moved = false;
+        for (int i = returns.size() - 1; i >= 0 && transfer.canOperate(); i--) {
+            Returned owed = returns.get(i);
+            long got = pullKey(owed.key(), owed.amount(), outputFace, transfer);
+            if (got < owed.amount() && owed.face() != outputFace) {
+                got += pullKey(owed.key(), owed.amount() - got, owed.face(), transfer);
+            }
+            if (got > 0) {
+                moved = true;
+                CraftingDeliveries.delivered(transfer.network(), owed.key(), got);
+                if (got >= owed.amount()) {
+                    returns.remove(i);
+                } else {
+                    returns.set(i, new Returned(owed.key(), owed.amount() - got, owed.face()));
+                }
+            }
+        }
+        return moved;
+    }
+
+    /** Moves up to {@code amount} of {@code key} from {@code face} of the machine into the network; returns it. */
+    private long pullKey(KindKey<?> key, long amount, Direction face, StorageTransfer transfer) {
+        return switch (key.key()) {
+            case ItemKey item -> pullKey(items(face), key, amount, transfer);
+            case FluidKey fluid -> pullKey(fluids(face), key, amount, transfer);
+            default -> {
+                KindStorage<?> handler = MachineKinds.handles(key) ? kindStorage(face, key.kind()) : null;
+                yield handler == null
+                        ? 0
+                        : Math.max(0, MachineKinds.pull(handler, key, Math.min(amount, transfer.batchLimit(key.kind())),
+                                transfer));
+            }
+        };
+    }
+
+    /**
+     * Pulls the expected outputs of other stored kinds (Mekanism's chemicals, say) from {@code face}, one operation per
+     * key, crediting each; returns whether anything moved.
+     */
+    private boolean pullKinds(Direction face, StorageTransfer transfer) {
+        kindPulls.clear();
+        addKindKeys(expected, kindPulls);
+        addKindKeys(chanceExpected, kindPulls);
+        if (kindPulls.isEmpty()) {
+            kindOutputsDue = false;
+            return false;
+        }
+        boolean moved = false;
+        for (int i = 0; i < kindPulls.size() && transfer.canOperate(); i++) {
+            KindKey<?> key = kindPulls.get(i);
+            long want = Math.min(expected.getLong(key) + chanceExpected.getLong(key), transfer.batchLimit(key.kind()));
+            KindStorage<?> handler = want <= 0 ? null : kindStorage(face, key.kind());
+            if (handler == null) {
+                continue;
+            }
+            long got = MachineKinds.pull(handler, key, want, transfer);
+            if (got > 0) {
+                moved = true;
+                credit(key, got);
+                CraftingDeliveries.delivered(transfer.network(), key, got);
+            } else if (got < 0) {
+                // The machine has some, and the network took none: storage is full for it.
+                refused = true;
+            }
+        }
+        kindPulls.clear();
+        return moved;
+    }
+
+    private static void addKindKeys(Object2LongMap<KindKey<?>> map, ObjectArrayList<KindKey<?>> into) {
+        for (KindKey<?> key : map.keySet()) {
+            if (MachineKinds.handles(key) && !into.contains(key)) {
+                into.add(key);
+            }
+        }
+    }
+
+    private static <T extends Resource> long pullKey(@Nullable ResourceHandler<T> handler, KindKey<?> key, long amount,
+            StorageTransfer transfer) {
+        if (handler == null) {
+            return 0;
+        }
+        long total = 0;
+        for (int i = 0; i < handler.size() && total < amount; i++) {
+            T resource = handler.getResource(i);
+            if (resource.isEmpty() || handler.getAmountAsLong(i) <= 0 || !StackKeys.of(resource).equals(key.key())) {
+                continue;
+            }
+            long want = Math.min(Math.min(handler.getAmountAsLong(i), amount - total),
+                    Math.min(transfer.batchLimit(key.kind()), Integer.MAX_VALUE));
+            if (want <= 0) {
+                break;
+            }
+            long got = move(handler, i, resource, key, (int) want, transfer);
+            if (got <= 0) {
+                break;
+            }
+            total += got;
+        }
+        return total;
+    }
+
+    /** Why the last output pass moved nothing while outputs were due, or null. */
+    public @Nullable StuckReason outputStuck() {
+        return outputStuck;
+    }
+
+    /** Why the last batch could not go in, or null; cleared by the next batch that goes in. */
+    public @Nullable StuckReason dispatchStuck() {
+        return dispatchStuck;
+    }
+
+    /** Sets or clears why a batch could not go in. */
+    public void setDispatchStuck(@Nullable StuckReason reason) {
+        dispatchStuck = reason;
+    }
+
+    /** Whether the last batch went in short and crafts are still in flight. */
+    public boolean shortBatch() {
+        return shortBatch && inFlight > 0;
+    }
+
+    /** Whether the machine has an FE store and it is empty; looked up through a cache, only while outputs are due. */
+    private boolean machineUnpowered() {
+        ServerLevel current = level;
+        if (current == null || !host.facesBlock()) {
+            return false;
+        }
+        CachedBlockLookup<EnergyHandler> cache = machineEnergy;
+        if (cache == null) {
+            cache = Platform.get().capabilities()
+                    .sided(ResourceLocation.fromNamespaceAndPath("maxtech_lib", "energy_handler"), EnergyHandler.class)
+                    .cache(current, target(), null, () -> !device.isRemoved(), () -> {
+                    });
+            machineEnergy = cache;
+        }
+        EnergyHandler energy = cache.find();
+        return energy != null && energy.getCapacityAsLong() > 0 && energy.getAmountAsLong() <= 0;
+    }
+
+    /** Twice the in-flight crafts' estimated time, at least {@link #MIN_GIVE_UP_TICKS}. */
+    public long giveUpTicks() {
+        long total = 0;
+        for (int i = 0; i < batches.size(); i++) {
+            Batch batch = batches.get(i);
+            total += (long) batch.crafts() * ticksPerCraft(batch.pattern());
+        }
+        return Math.max(MIN_GIVE_UP_TICKS, 2 * total);
+    }
+
+    /**
+     * Forgets every batch in flight: what comes out later stays in the machine. The owner drops holds of its own that
+     * wait for those batches ({@link Host#cleared()}).
+     */
+    public void clearPending() {
+        shortBatch = false;
+        outputStuck = null;
+        boolean held = host.cleared();
+        boolean wasBusy = held || inFlight > 0;
+        batches.clear();
+        expected.clear();
+        chanceExpected.clear();
+        lingerUntil = -1;
+        returns.clear();
+        inFlight = 0;
+        host.saved();
+        if (wasBusy) {
+            host.freed();
+        }
+    }
+
+    private <T extends Resource> boolean pullFrom(@Nullable ResourceHandler<T> handler, boolean everything,
+            StorageTransfer transfer) {
+        if (handler == null) {
+            return false;
+        }
+        if (handler.size() > 0 && handler.getResource(0) instanceof ItemResource) {
+            return pullItems(handler, everything, transfer);
+        }
+        boolean moved = false;
+        for (int i = 0; i < handler.size(); i++) {
+            T resource = handler.getResource(i);
+            long amount = handler.getAmountAsLong(i);
+            if (resource.isEmpty() || amount <= 0) {
+                continue;
+            }
+            // The network's interned key: no kind key per slot for what the network holds.
+            KindKey<?> key = transfer.kindKey(resource);
+            long want = everything ? amount : Math.min(amount, expected.getLong(key) + chanceExpected.getLong(key));
+            want = Math.min(Math.min(want, transfer.batchLimit(key.kind())), Integer.MAX_VALUE);
+            if (want <= 0) {
+                continue;
+            }
+            long got = move(handler, i, resource, key, (int) want, transfer);
+            if (got > 0) {
+                moved = true;
+                credit(key, got);
+                CraftingDeliveries.delivered(transfer.network(), key, got);
+            } else if (!transfer.canOperate()) {
+                break;
+            } else {
+                // The network could operate but took none of an output it waits for: storage is full for it.
+                refused = true;
+            }
+        }
+        return moved;
+    }
+
+    /**
+     * The machine's item outputs in one operation per batch, whatever their kinds (M7E follow-up): each slot moves in
+     * its own nested transaction (into the network first, then exactly that much out of the machine), the energy is
+     * paid once at the end, and the outputs are credited only after the root transaction commits. Runs at most one
+     * operation per slot, as the per-slot pass did, and stops once one moves less than a full batch. Returns whether
+     * anything moved.
+     */
+    private <T extends Resource> boolean pullItems(ResourceHandler<T> handler, boolean everything,
+            StorageTransfer transfer) {
+        boolean movedAny = false;
+        boolean missed = false;
+        for (int run = 0; run < handler.size(); run++) {
+            outputMoves.clear();
+            long budget = transfer.beginOperation(ResourceKinds.ITEM);
+            if (budget <= 0) {
+                break;
+            }
+            boolean paid;
+            long moved = 0;
+            try (Transaction root = Transaction.openRoot()) {
+                try {
+                    for (int i = 0; i < handler.size() && moved < budget; i++) {
+                        T resource = handler.getResource(i);
+                        long amount = handler.getAmountAsLong(i);
+                        if (resource.isEmpty() || amount <= 0) {
+                            continue;
+                        }
+                        KindKey<?> key = transfer.kindKey(resource);
+                        // What this operation took of the key already counts against what is expected of it.
+                        long want = everything
+                                ? amount
+                                : Math.min(amount, expected.getLong(key) + chanceExpected.getLong(key)
+                                        - outputMoves.amountOf(key));
+                        want = Math.min(Math.min(want, budget - moved), Integer.MAX_VALUE);
+                        if (want <= 0) {
+                            continue;
+                        }
+                        long got = movePart(handler, i, resource, key, (int) want, transfer, root);
+                        if (got > 0) {
+                            moved += got;
+                            outputMoves.add(key, got, i);
+                        } else {
+                            missed = true;
+                        }
+                    }
+                } finally {
+                    paid = transfer.finishOperation(ResourceKinds.ITEM, moved, root);
+                }
+                if (paid) {
+                    root.commit();
+                }
+            }
+            if (!paid) {
+                break;
+            }
+            movedAny = true;
+            for (int i = 0; i < outputMoves.size(); i++) {
+                credit(outputMoves.key(i), outputMoves.amount(i));
+                CraftingDeliveries.delivered(transfer.network(), outputMoves.key(i), outputMoves.amount(i));
+            }
+            if (moved < budget) {
+                break;
+            }
+        }
+        if (missed && transfer.canOperate()) {
+            // The network could operate but took none of an output it waits for: storage is full for it.
+            refused = true;
+        }
+        return movedAny;
+    }
+
+    /** One slot's share of {@link #pullItems} in a transaction nested in {@code root}; what it moved. */
+    private static <T extends Resource> long movePart(ResourceHandler<T> handler, int index, T resource, KindKey<?> key,
+            int amount, StorageTransfer transfer, Transaction root) {
+        try (Transaction part = Transaction.open(root)) {
+            long stored = transfer.insert(key, amount, part);
+            if (stored <= 0) {
+                return 0;
+            }
+            int taken = handler.extract(index, resource, (int) stored, part);
+            if (taken != stored) {
+                return 0;
+            }
+            part.commit();
+            return stored;
+        }
+    }
+
+    /** One operation: into the network first, then exactly that much out of the machine, or nothing. */
+    private static <T extends Resource> long move(ResourceHandler<T> handler, int index, T resource, KindKey<?> key,
+            int amount, StorageTransfer transfer) {
+        try (Transaction root = Transaction.openRoot()) {
+            long stored = transfer.insert(key, amount, root);
+            if (stored <= 0) {
+                return 0;
+            }
+            int taken = handler.extract(index, resource, (int) stored, root);
+            if (taken != stored) {
+                return 0;
+            }
+            root.commit();
+            return stored;
+        }
+    }
+
+    /**
+     * Counts {@code amount} of {@code key} against the expected outputs and the batches' main outputs, oldest first.
+     */
+    private void credit(KindKey<?> key, long amount) {
+        long fromGuaranteed = Math.min(amount, expected.getLong(key));
+        reduce(expected, key, fromGuaranteed);
+        reduce(chanceExpected, key, amount - fromGuaranteed);
+        long rest = amount;
+        for (int i = 0; i < batches.size() && rest > 0; i++) {
+            Batch batch = batches.get(i);
+            if (batch.remaining() > 0 && batch.pattern().mainOutput().key().equals(key)) {
+                long take = Math.min(rest, batch.remaining());
+                rest -= take;
+                batches.set(i, new Batch(batch.pattern(), batch.crafts(), batch.remaining() - take));
+            }
+        }
+        for (int i = batches.size() - 1; i >= 0; i--) {
+            Batch batch = batches.get(i);
+            if (batch.remaining() <= 0 && batch.pattern().mainOutput().guaranteed()) {
+                batches.remove(i);
+                inFlight = Math.max(0, inFlight - batch.crafts());
+            }
+        }
+        if (batches.isEmpty()) {
+            // Byproducts may still be on their way (a later slot, a later tick): see pull (M7C item 3).
+            boolean wasBusy = inFlight > 0;
+            shortBatch = false;
+            inFlight = 0;
+            if (wasBusy) {
+                host.freed();
+            }
+        }
+    }
+
+    private static void reduce(Object2LongMap<KindKey<?>> map, KindKey<?> key, long amount) {
+        if (amount <= 0) {
+            return;
+        }
+        long left = map.getLong(key) - amount;
+        if (left > 0) {
+            map.put(key, left);
+        } else {
+            map.removeLong(key);
+        }
+    }
+
+    /** Writes the batches in flight, what they still owe and the last dispatch time. */
+    public void save(ValueOutput output) {
+        output.putLong(LAST_DISPATCH, lastDispatch);
+        if (!batches.isEmpty() || !keptBatches.isEmpty()) {
+            output.store(BATCHES, BATCHES_CODEC, KeptList.of(List.copyOf(batches), keptBatches));
+        }
+        store(output, EXPECTED, expected, keptExpected);
+        store(output, CHANCE_EXPECTED, chanceExpected, keptChanceExpected);
+        if (!returns.isEmpty() || !keptReturns.isEmpty()) {
+            output.store(RETURNS, RETURNS_CODEC, KeptList.of(List.copyOf(returns), keptReturns));
+        }
+    }
+
+    private static void store(ValueOutput output, String name, Object2LongMap<KindKey<?>> map, List<Tag> kept) {
+        if (!map.isEmpty() || !kept.isEmpty()) {
+            List<Expected> keys = new ArrayList<>(map.size());
+            for (Object2LongMap.Entry<KindKey<?>> entry : map.object2LongEntrySet()) {
+                keys.add(new Expected(entry.getKey(), entry.getLongValue()));
+            }
+            output.store(name, EXPECTED_CODEC, KeptList.of(keys, kept));
+        }
+    }
+
+    /** Reads what {@link #save} wrote, without saving or telling anyone. */
+    public void load(ValueInput input) {
+        lastDispatch = Nbt.getLongOr(input, LAST_DISPATCH, 0L);
+        batches.clear();
+        expected.clear();
+        kindOutputsDue = false;
+        inFlight = 0;
+        KeptList<Batch> savedBatches = input.read(BATCHES, BATCHES_CODEC).orElse(KeptList.of(List.of()));
+        keptBatches = savedBatches.kept();
+        for (Batch batch : savedBatches.known()) {
+            batches.add(batch);
+            inFlight += batch.crafts();
+        }
+        KeptList<Expected> savedExpected = input.read(EXPECTED, EXPECTED_CODEC).orElse(KeptList.of(List.of()));
+        keptExpected = savedExpected.kept();
+        for (Expected entry : savedExpected.known()) {
+            expected.put(entry.key(), entry.amount());
+            kindOutputsDue |= MachineKinds.handles(entry.key());
+        }
+        chanceExpected.clear();
+        KeptList<Expected> savedChance = input.read(CHANCE_EXPECTED, EXPECTED_CODEC).orElse(KeptList.of(List.of()));
+        keptChanceExpected = savedChance.kept();
+        for (Expected entry : savedChance.known()) {
+            chanceExpected.put(entry.key(), entry.amount());
+            kindOutputsDue |= MachineKinds.handles(entry.key());
+        }
+        lingerUntil = -1;
+        returns.clear();
+        KeptList<Returned> savedReturns = input.read(RETURNS, RETURNS_CODEC).orElse(KeptList.of(List.of()));
+        keptReturns = savedReturns.kept();
+        returns.addAll(savedReturns.known());
+    }
+
+    /** The run's output work on the network's scheduler; scheduled when the run starts. */
+    private final class Task implements StorageTask {
+        @Override
+        public int run(StorageTransfer transfer, long gameTime) {
+            return host.runTask(MachineRun.this, transfer, gameTime);
+        }
+    }
+}

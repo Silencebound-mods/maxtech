@@ -12,6 +12,7 @@ import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternReturns;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternTable;
 import dev.silencebound.maxtech.storage.crafting.recipe.RecipeIndex;
+import dev.silencebound.maxtech.storage.crafting.recipe.RecipePatterns;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -157,18 +158,9 @@ final class BookRoutes implements Function<KindKey<?>, List<Planner.Pattern<Kind
         return out == null ? List.of() : out;
     }
 
-    /** The pattern a book recipe runs as, for the job; a recipe of a Crafter table names its table's recipe type. */
+    /** The pattern a book recipe runs as, for the job. */
     static CraftingPattern pattern(Recipe recipe) {
-        return switch (recipe.mode()) {
-            case PROCESSING -> new CraftingPattern(CraftingPattern.Kind.PROCESSING, recipe.inputs(), recipe.outputs(),
-                    recipe.recipeType(), recipe.recipe());
-            case CRAFTING -> new CraftingPattern(CraftingPattern.Kind.CRAFTING, recipe.inputs(), recipe.outputs(),
-                    Optional.of(PatternTable.CRAFTING.recipeType()), recipe.recipe());
-            case SMITHING -> new CraftingPattern(CraftingPattern.Kind.CRAFTING, recipe.inputs(), recipe.outputs(),
-                    Optional.of(PatternTable.SMITHING.recipeType()), recipe.recipe());
-            case STONECUTTING -> new CraftingPattern(CraftingPattern.Kind.CRAFTING, recipe.inputs(), recipe.outputs(),
-                    Optional.of(PatternTable.STONECUTTING.recipeType()), recipe.recipe());
-        };
+        return RecipePatterns.of(recipe);
     }
 
     /** The keys input {@code slot} of {@code recipe} may take, its picked key first. */

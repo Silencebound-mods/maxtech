@@ -16,6 +16,7 @@ import dev.silencebound.maxtech.storage.crafting.crafter.CrafterContent;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorContent;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternContent;
 import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
+import dev.silencebound.maxtech.storage.crafting.worker.WorkerContent;
 import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperContent;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalContent;
 import dev.silencebound.maxtech.storage.creative.CreativeEnergyContent;
@@ -164,6 +165,7 @@ public final class ModContent {
         PatternTerminalContent.init();
         StockKeeperContent.init();
         ProviderContent.init();
+        WorkerContent.init();
         GeneratorContent.init();
         AssemblerContent.init();
         CrafterContent.init();

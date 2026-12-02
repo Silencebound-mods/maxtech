@@ -11,6 +11,8 @@ import dev.silencebound.maxtech.storage.crafting.pattern.PatternReturns;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternTable;
 import dev.silencebound.maxtech.storage.crafting.plan.PlanTree;
 import dev.silencebound.maxtech.storage.crafting.provider.CraftingDispatcher;
+import dev.silencebound.maxtech.storage.crafting.worker.WorkerDispatch;
+import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.shim.Remainders;
@@ -350,13 +352,24 @@ public final class JobDriver {
             fillInputs(job, i, pattern, batch);
             wanted.clear();
             wanted.putAll(inputs);
-            int done = CraftingDispatcher.dispatch(network, pattern, batch, inputs);
+            // A Recipe Book step goes to the group of its recipe's workers (recipe book PR 5), a pattern's to the
+            // providers holding it; either way the network's own first, then the linked ones.
+            Recipe recipe = job.recipeOf(step.pattern());
+            int done = recipe != null
+                    ? WorkerDispatch.dispatch(network, recipe, pattern, batch, inputs)
+                    : CraftingDispatcher.dispatch(network, pattern, batch, inputs);
             List<NetworkState> linked = done > 0 ? List.of() : network.linkedNetworks();
             for (int l = 0; l < linked.size() && done == 0; l++) {
-                done = CraftingDispatcher.dispatch(linked.get(l), pattern, batch, inputs);
+                done = recipe != null
+                        ? WorkerDispatch.dispatch(linked.get(l), recipe, pattern, batch, inputs)
+                        : CraftingDispatcher.dispatch(linked.get(l), pattern, batch, inputs);
             }
             if (done <= 0) {
-                lockHeld |= CraftingDispatcher.locked(network, pattern);
+                // Held by a provider's lock, or by workers that run the recipe but are busy, blocked or stuck: the job
+                // waits for one to free up, which wakes it.
+                lockHeld |= recipe != null
+                        ? WorkerDispatch.held(network, recipe)
+                        : CraftingDispatcher.locked(network, pattern);
                 continue;
             }
             // What the providers took leaves the CPU's buffer; the rest stays for a later run.

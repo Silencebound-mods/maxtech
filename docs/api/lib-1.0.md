@@ -45,6 +45,7 @@ packages don't edit the same file. A new package gets its own page and one line 
 - [`lib.api.inventory`, `lib.neoforge.api.inventory`](lib/inventory.md)
 - [`lib.api.machine`](lib/machine.md)
 - [`lib.api.menu`](lib/menu.md)
+- [`lib.api.multiblock`, `lib.neoforge.api.multiblock`](lib/multiblock.md)
 - [`lib.api.net`](lib/net.md)
 - [`lib.api.network`](lib/network.md)
 - [`lib.neoforge.api.perf`](lib/perf.md)

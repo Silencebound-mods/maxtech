@@ -2024,7 +2024,10 @@ public final class StorageServerConfig {
      * ({@code crafting.automationCpusKeptFree}); a network's controller can set its own.
      */
     public static final IntSupplier CRAFTING_AUTOMATION_CPUS_KEPT_FREE;
-    /** How a crafting step is shared among providers that have its pattern ({@code crafting.dispatchStrategy}). */
+    /**
+     * How a crafting step is shared among providers that have its pattern ({@code crafting.dispatchStrategy}); Recipe
+     * Book workers use the group rule instead (recipe book PR 5), and the key goes with the providers (PR 12).
+     */
     public static final Supplier<DispatchStrategy> CRAFTING_DISPATCH_STRATEGY;
     /** Pattern slots a provider gains with its research ({@code crafting.providerExtraSlots}). */
     public static final IntSupplier CRAFTING_PROVIDER_EXTRA_SLOTS;
@@ -2069,7 +2072,8 @@ public final class StorageServerConfig {
                         CONFIG.intDefault("crafting.automationCpusKeptFree"), 0, CraftLimits.MAX_KEPT_FREE);
         CRAFTING_DISPATCH_STRATEGY = builder.comment(
                 "How a crafting step is shared among pattern providers that have its pattern: fastest (earliest",
-                "estimated finish), round_robin (even shares in turn) or lowest_load (fewest crafts in flight).")
+                "estimated finish), round_robin (even shares in turn) or lowest_load (fewest crafts in flight).",
+                "Recipe Book workers ignore it: idle workers first, then the least busy, stuck ones skipped.")
                 .defineEnum("dispatchStrategy",
                         CONFIG.enumDefault("crafting.dispatchStrategy", DispatchStrategy.class));
         CRAFTING_PROVIDER_EXTRA_SLOTS = builder
