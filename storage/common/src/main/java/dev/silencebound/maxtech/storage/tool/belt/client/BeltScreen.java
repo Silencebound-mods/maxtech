@@ -58,11 +58,13 @@ public final class BeltScreen extends ExtractContainerScreen<BeltMenu> {
             BeltMarks.Mark mark = marks.at(slot.getContainerSlot());
             if (mark != null) {
                 String label = Integer.toString(mark.count());
+                graphics.pushOverItems();
                 graphics.pose().pushMatrix();
                 graphics.pose().translate(slot.x, slot.y - 1);
                 graphics.pose().scale(0.5F, 0.5F);
                 TextScale.text(graphics, font, label, 0, 0, AccentFrame.TEXT, true);
                 graphics.pose().popMatrix();
+                graphics.popOverItems();
             }
         }
     }

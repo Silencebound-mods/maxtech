@@ -1163,3 +1163,5 @@ Facts found while working on the guide that are not about GuideME:
 - GameTest structures have solid blocks above their top (seen with `empty_42x4x27`: cells at y 4 touch something
   solid at y 5), so tests that read "touches a solid face" keep a block of room below the top. `helper.relativePos`
   gave negated x/z for positions from `helper.absolutePos` in the same test; compare absolute positions instead.
+
+- **GUI z order on 1.21.1 (verified in GuiGraphics 21.1.268 sources):** `renderItem`/`renderFakeItem` draw at z +150 plus the model's depth (block models reach about +158); `renderItemDecorations` draws the count at z +200. Text, fills and blits drawn at z 0 after an item land behind block models (flat items hide it less), unlike 26.1 where call order decides. Draw custom counts, marks and badges over an item between `GuiGraphicsExtractor.pushOverItems()` and `popOverItems()` (z +200). Not checkable by GameTest or headless; look in a client.

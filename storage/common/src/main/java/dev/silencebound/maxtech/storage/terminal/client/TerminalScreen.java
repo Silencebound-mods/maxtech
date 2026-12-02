@@ -710,6 +710,12 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         } else {
             graphics.item(icon.stack(), x + 1, y + 1);
         }
+        graphics.pushOverItems();
+        renderCellOverlay(graphics, icon, id, x, y);
+        graphics.popOverItems();
+    }
+
+    private void renderCellOverlay(GuiGraphicsExtractor graphics, Icon icon, int id, int x, int y) {
         if (id <= CRAFT_ONLY) {
             // Not stored, only craftable: a greyed icon with the craftable mark and "craftable" under it.
             graphics.fill(x + 1, y + 1, x + 17, y + 17, 0x90101215);

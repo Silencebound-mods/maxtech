@@ -206,11 +206,13 @@ public final class BoardScreen extends DeviceScreen<BoardMenu> {
             if (stored > 0) {
                 // How many the network holds, in half-size cyan text under the item.
                 String label = AmountFormat.compact(stored);
+                graphics.pushOverItems();
                 graphics.pose().pushMatrix();
                 graphics.pose().translate(LIST_X + 17 - font.width(label) / 2.0F, y + 13);
                 graphics.pose().scale(0.5F, 0.5F);
                 TextScale.text(graphics, font, label, 0, 0, AccentFrame.BAR_TOP, true);
                 graphics.pose().popMatrix();
+                graphics.popOverItems();
             }
             Component text = Component.translatable(BoardContent.ROW_KEY,
                     Integer.toString(Math.max(0, entry.wanted() - entry.delivered())), entry.item().getHoverName(),
@@ -358,11 +360,13 @@ public final class BoardScreen extends DeviceScreen<BoardMenu> {
         ItemStack stack = item.toStack(1);
         graphics.item(stack, x + 1, y + 1);
         String label = AmountFormat.compact(menu.clientList().count(id));
+        graphics.pushOverItems();
         graphics.pose().pushMatrix();
         graphics.pose().translate(x + 17 - font.width(label) / 2.0F, y + 13);
         graphics.pose().scale(0.5F, 0.5F);
         TextScale.text(graphics, font, label, 0, 0, 0xFFFFFFFF, true);
         graphics.pose().popMatrix();
+        graphics.popOverItems();
         if (picked != null && item.equals(picked)) {
             graphics.fill(x + 1, y + 1, x + 17, y + 17, 0x6046B2BD);
         }
