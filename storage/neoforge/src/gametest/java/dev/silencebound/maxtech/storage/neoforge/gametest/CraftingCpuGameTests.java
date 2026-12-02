@@ -13,6 +13,7 @@ import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.iface.InterfaceBlockEntity;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
@@ -20,7 +21,6 @@ import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.controller.module.AlarmSettings;
-import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.controller.recorder.AlarmWorker;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuCluster;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
@@ -34,12 +34,8 @@ import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.JobRun;
 import dev.silencebound.maxtech.storage.crafting.job.JobState;
 import dev.silencebound.maxtech.storage.crafting.job.QueueBackgroundCrafting;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
-import dev.silencebound.maxtech.storage.crafting.provider.CraftingDeliveries;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
+import dev.silencebound.maxtech.storage.crafting.worker.CraftingDeliveries;
 import dev.silencebound.maxtech.storage.crafting.stock.BackgroundCrafting;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.subnet.SubnetBlockEntity;
@@ -55,7 +51,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -609,25 +604,25 @@ public final class CraftingCpuGameTests {
             NetworkState parent = NetworkGameTests.state(helper, controller);
             NetworkState child = childHost.network();
             helper.assertTrue(
-                    child != null && parent.patterns().isCraftable(STICK) && child.patterns().isCraftable(TORCH),
+                    child != null && parent.recipes().isCraftable(STICK) && child.recipes().isCraftable(TORCH),
                     "merged: both ways");
-            helper.assertValueEqual(parent.patterns().snapshot().patterns().size(), 2, "the parent plans with both");
-            generation[0] = parent.patterns().generation();
+            helper.assertValueEqual(parent.recipes().snapshot().size(), 2, "the parent plans with both");
+            generation[0] = parent.recipes().craftableGeneration();
             subnet.setMode(SubnetMode.ISOLATED);
         }).thenIdle(2).thenExecute(() -> {
             NetworkState parent = NetworkGameTests.state(helper, controller);
             NetworkState child = childHost.network();
             helper.assertTrue(
-                    child != null && !parent.patterns().isCraftable(STICK) && !child.patterns().isCraftable(TORCH),
+                    child != null && !parent.recipes().isCraftable(STICK) && !child.recipes().isCraftable(TORCH),
                     "isolated: own patterns only");
-            helper.assertTrue(parent.patterns().generation() != generation[0], "the generation moved");
-            helper.assertValueEqual(parent.patterns().snapshot().patterns().size(), 1, "the parent's own only");
+            helper.assertTrue(parent.recipes().craftableGeneration() != generation[0], "the generation moved");
+            helper.assertValueEqual(parent.recipes().snapshot().size(), 1, "the parent's own only");
             subnet.setMode(SubnetMode.SHARES_UP);
         }).thenIdle(2).thenExecute(() -> {
             NetworkState parent = NetworkGameTests.state(helper, controller);
             NetworkState child = childHost.network();
             helper.assertTrue(
-                    child != null && parent.patterns().isCraftable(STICK) && !child.patterns().isCraftable(TORCH),
+                    child != null && parent.recipes().isCraftable(STICK) && !child.recipes().isCraftable(TORCH),
                     "sharing up: the parent sees the subnet's");
             NetworkGameTests.insert(parent, PLANKS, 2);
             CraftingJob job = submit(parent, STICK, 4, JobQueue.Request.player(UUID.randomUUID()));
@@ -678,17 +673,13 @@ public final class CraftingCpuGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         helper.setBlock(NetworkGameTests.at(4), Blocks.FURNACE);
         BlockPos providerPos = NetworkGameTests.at(3);
-        helper.setBlock(providerPos, ProviderContent.PROVIDER.get().defaultBlockState()
-                .setValue(PatternProviderBlock.FACING, Direction.EAST));
-        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, providerPos,
-                PatternProviderBlockEntity.class);
-        provider.logic().slots().setItem(0, PatternItem.encode(smelt));
+        InterfaceBlockEntity provider = BookFeeds.provider(helper, providerPos, Direction.EAST, List.of(smelt));
         BlockPos cpu = NetworkGameTests.at(2).above();
         helper.setBlock(cpu, CpuContent.CORE_1.get());
         UUID[] id = new UUID[1];
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(
-                        provider.network() != null && provider.network().patterns().isCraftable(iron),
+                        provider.network() != null && provider.network().recipes().isCraftable(iron),
                         "the provider's pattern on the network"))
                 .thenExecute(() -> {
                     NetworkState network = Objects.requireNonNull(provider.network());

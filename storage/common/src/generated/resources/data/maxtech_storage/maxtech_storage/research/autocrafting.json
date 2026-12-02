@@ -1,6 +1,6 @@
 {
   "branch": "crafting",
-  "icon": "maxtech_storage:blank_pattern",
+  "icon": "maxtech_storage:recipe_library_core",
   "requires": [
     "maxtech_storage:logic_mask"
   ],

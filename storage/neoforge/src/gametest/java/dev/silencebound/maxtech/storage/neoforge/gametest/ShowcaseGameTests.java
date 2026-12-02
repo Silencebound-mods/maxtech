@@ -12,8 +12,6 @@ import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
 import dev.silencebound.maxtech.lib.conduit.ConduitData;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.bulk.BulkContents;
@@ -32,7 +30,6 @@ import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
 import dev.silencebound.maxtech.storage.dev.LogicExamples;
 import dev.silencebound.maxtech.storage.dev.Showcase;
 import dev.silencebound.maxtech.storage.dev.ShowcaseBoards;
@@ -66,6 +63,7 @@ import dev.silencebound.maxtech.storage.port.PortBlockEntity;
 import dev.silencebound.maxtech.storage.research.StorageResearch;
 import dev.silencebound.maxtech.storage.subnet.SubnetBlockEntity;
 import dev.silencebound.maxtech.storage.subnet.SubnetContent;
+import dev.silencebound.maxtech.storage.iface.InterfaceContent;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -703,7 +701,7 @@ public final class ShowcaseGameTests {
             }
             case CRAFTING -> expect(helper, pad.offset(12, 0, 6), CrafterContent.CRAFTER.get(), station);
             case CARD -> {
-                expect(helper, pad.offset(9, 0, 6), ProviderContent.PROVIDER.get(), station);
+                expect(helper, pad.offset(9, 0, 6), InterfaceContent.INTERFACE.get(), station);
                 expect(helper, pad.offset(9, 0, 5), Blocks.FURNACE, station);
             }
             case PRIORITY -> {

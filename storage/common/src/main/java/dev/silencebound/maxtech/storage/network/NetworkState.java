@@ -29,8 +29,7 @@ import dev.silencebound.maxtech.storage.cable.SmartCables;
 import dev.silencebound.maxtech.storage.cable.StorageCableConduitType;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.crafting.library.RecipeLibraries;
-import dev.silencebound.maxtech.storage.crafting.pattern.NetworkPatterns;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternHost;
+import dev.silencebound.maxtech.storage.crafting.recipe.GeneratorHost;
 import dev.silencebound.maxtech.storage.crafting.recipe.NetworkRecipes;
 import dev.silencebound.maxtech.storage.api.crafting.Worker;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingRuns;
@@ -49,7 +48,6 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
-import it.unimi.dsi.fastutil.ints.IntArrays;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
@@ -185,11 +183,9 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
     private final ObjectArrayList<Runnable> sheddingWatchers = new ObjectArrayList<>(0);
     /** Load shedding armed on a network without a controller; see {@link #sheddingArmed()}. */
     private boolean adHocArmed;
-    /** Patterns of the members that run them (M7a); empty and untouched on networks without any. */
-    private final NetworkPatterns patterns = new NetworkPatterns();
     /** The Recipe Book's recipes and the workers that run them (recipe book PR 4). */
     private final NetworkRecipes recipes = new NetworkRecipes(() -> RecipeLibraries.servedBook(this));
-    /** The members' providers that show another network; usually empty (M7 C30, patterns and CPUs follow them). */
+    /** The members' providers that show another network; usually empty (M7 C30, recipes and CPUs follow them). */
     private final ObjectArrayList<NetworkView> views = new ObjectArrayList<>(0);
     private final EnergyTally energy = new EnergyTally();
     /** Devices in this network, with the index entries of their providers; several may share a node (cable parts). */
@@ -379,7 +375,6 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
                 }
             }
         };
-        patterns.link(this::linkedPatterns);
         recipes.link(this::linkedRecipes);
     }
 
@@ -1776,8 +1771,8 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
             cells.add(cell.cellStore());
             mu().cellJoined(cell.cellStore());
         }
-        if (device instanceof PatternHost host) {
-            patterns.register(host.patternProvider());
+        if (device instanceof GeneratorHost host) {
+            recipes.registerGenerator(host.generatorSource());
         }
         if (device instanceof WorkerHost host) {
             registerWorkers(host);
@@ -1854,8 +1849,8 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
                 current.cellLeft(cell.cellStore());
             }
         }
-        if (device instanceof PatternHost host) {
-            patterns.unregister(host.patternProvider());
+        if (device instanceof GeneratorHost host) {
+            recipes.unregisterGenerator(host.generatorSource());
         }
         if (device instanceof WorkerHost host) {
             recipes.unregisterHost(host);
@@ -2183,7 +2178,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
                 }
                 own.add(view);
                 views.add(view);
-                patterns.linksChanged();
+                recipes.linksChanged();
             }
         }
     }
@@ -2195,13 +2190,13 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
                 views.remove(own.get(i));
             }
             own.clear();
-            patterns.linksChanged();
+            recipes.linksChanged();
         }
     }
 
     /**
      * The other networks this one sees through its members' views (subnet mounts, M7 C30): where items are shared,
-     * patterns and crafting CPUs are too. Each network once, this one never; empty without views. Allocates a list when
+     * recipes and crafting CPUs are too. Each network once, this one never; empty without views. Allocates a list when
      * there are views, so call it per request or job run, not per item moved. Server thread.
      */
     public List<NetworkState> linkedNetworks() {
@@ -2276,23 +2271,10 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         return out;
     }
 
-    /** The pattern registries of {@link #linkedNetworks()}, which this network's own registry includes. */
-    private List<NetworkPatterns> linkedPatterns() {
-        if (views.isEmpty()) {
-            return List.of();
-        }
-        List<NetworkState> linked = linkedNetworks();
-        ObjectArrayList<NetworkPatterns> out = new ObjectArrayList<>(linked.size());
-        for (int i = 0; i < linked.size(); i++) {
-            out.add(linked.get(i).patterns);
-        }
-        return out;
-    }
-
-    /** Re-reads the patterns of {@code device} after it reported a change. */
-    void repattern(NetworkDevice device) {
-        if (device instanceof PatternHost host && members.containsKey(device)) {
-            patterns.register(host.patternProvider());
+    /** Re-reads what {@code device} generates after it reported a change. */
+    void regenerate(NetworkDevice device) {
+        if (device instanceof GeneratorHost host && members.containsKey(device)) {
+            recipes.registerGenerator(host.generatorSource());
         }
     }
 
@@ -2315,11 +2297,6 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
     /** The network's Recipe Book recipes and workers, which the planner reads (recipe book PR 4). */
     public NetworkRecipes recipes() {
         return recipes;
-    }
-
-    /** The patterns of this network's pattern hosts and the craftable-key index (M7a). */
-    public NetworkPatterns patterns() {
-        return patterns;
     }
 
     /** Hands every device to {@code survivor} (a merge) or to none, and drops the scheduler. */

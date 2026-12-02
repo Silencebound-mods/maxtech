@@ -8,7 +8,6 @@ import dev.silencebound.maxtech.lib.content.ContentRecipe;
 import dev.silencebound.maxtech.lib.content.ItemModel;
 import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternContent;
 import dev.silencebound.maxtech.storage.iface.InterfaceCrafting;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.part.ComponentCopyingRecipe;
@@ -113,16 +112,17 @@ public final class PortContent {
 
     /**
      * The crafting card (M7 C21): in an export port it requests a craft of a filtered key the network has run out of,
-     * at most once per {@code crafting.cardIntervalTicks}. A pattern on a card: blank pattern, logic processor, plates.
+     * at most once per {@code crafting.cardIntervalTicks}. A memory and a logic processor on a card.
      */
     public static final RegistryEntry<Item, Item> CRAFTING_CARD = ModContent.CONTENT.item("crafting_card", Item::new)
             .model(ItemModel.flat(MaxtechStorage.id("item/crafting_card"))).lang("Crafting Card")
             .tag(InterfaceCrafting.CARDS)
             .recipe((recipes, item) -> recipes.shaped(RecipeCategory.REDSTONE, item).pattern(" B ").pattern("RLR")
-                    .pattern("PPP").define('B', PatternContent.BLANK_PATTERN.get()).define('R', MaterialTags.REDSTONE)
-                    .define('L', MaterialTags.component("basic_logic_processor"))
+                    .pattern("PPP").define('B', MaterialTags.component("basic_memory_processor"))
+                    .define('R', MaterialTags.REDSTONE).define('L', MaterialTags.component("basic_logic_processor"))
                     .define('P', MaterialTags.SIGNAL_ALLOY_PLATE)
-                    .unlockedBy("has_blank_pattern", recipes.has(PatternContent.BLANK_PATTERN.get()))
+                    .unlockedBy("has_basic_memory_processor",
+                            recipes.has(MaterialTags.component("basic_memory_processor")))
                     .save(recipes.output()))
             .creativeTab().register();
 

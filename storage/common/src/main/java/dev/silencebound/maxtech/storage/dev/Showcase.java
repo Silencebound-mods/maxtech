@@ -23,6 +23,9 @@ import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
+import dev.silencebound.maxtech.storage.crafting.detect.DetectedRecipe;
+import dev.silencebound.maxtech.storage.crafting.detect.WorkerRecipeIndex;
+import dev.silencebound.maxtech.storage.crafting.detect.WorkerRecipeTypes;
 import dev.silencebound.maxtech.storage.crafting.library.LibraryContent;
 import dev.silencebound.maxtech.storage.crafting.library.LibraryCoreBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.library.LibraryShelfBlockEntity;
@@ -50,13 +53,9 @@ import dev.silencebound.maxtech.storage.energy.EnergyContent;
 import dev.silencebound.maxtech.storage.crafting.crafter.CrafterContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.job.CraftLimits;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
 import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperContent;
 import dev.silencebound.maxtech.storage.crafting.stock.StockRule;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalContent;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
 import dev.silencebound.maxtech.storage.display.DisplayMode;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
@@ -132,12 +131,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -680,8 +681,6 @@ public final class Showcase {
         pad.label(3, 2, "Drive", "holds the items");
         pad.place(6, 0, DEVICES, TerminalContent.TERMINAL.get(), Direction.NORTH);
         pad.label(6, 2, "Terminal", "browse and take");
-        pad.place(9, 0, DEVICES, PatternTerminalContent.TERMINAL.get(), Direction.NORTH);
-        pad.label(9, 2, "Pattern terminal", "encode patterns");
         pad.place(12, 0, DEVICES, CraftingTerminalContent.TERMINAL.get(), Direction.NORTH);
         pad.label(12, 2, "Crafting terminal", "craft from the net");
         pad.stock(controller, COBBLE, 500);
@@ -1128,21 +1127,23 @@ public final class Showcase {
         return controller;
     }
 
-    /** An export port with a crafting card: it smelts iron ingots into its chest through a provider and a furnace. */
+    /**
+     * An export port with a crafting card: it smelts iron ingots into its chest through an interface and a furnace,
+     * with the furnace's detected recipe in the station's Recipe Book.
+     */
     private static BlockPos card(Pad pad) {
         BlockPos controller = pad.hub(13);
         pad.drive(3, DEVICES, cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
         pad.label(3, 2, "Drive", "holds the raw iron");
         pad.cpu(6);
         pad.label(6, 2, "CPU", "runs the jobs");
-        pad.provider(9, DEVICES, Direction.NORTH, PatternItem
-                .encode(pattern(CraftingPattern.Kind.PROCESSING, Items.RAW_IRON, 1, Items.IRON_INGOT, 1, null)));
+        pad.worker(9, 0, DEVICES);
         pad.set(9, 0, DEVICES - 1,
                 Blocks.FURNACE.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH));
         if (pad.level.getBlockEntity(pad.pos(9, 0, DEVICES - 1)) instanceof Container furnace) {
             furnace.setItem(1, new ItemStack(Items.COAL, 64));
         }
-        pad.label(9, 2, "Pattern provider", "raw iron to ingots");
+        pad.label(9, 2, "Interface", "raw iron to ingots");
         PortBlockEntity export = pad.entity(pad.place(12, 0, DEVICES, PortContent.PORT.get(), Direction.NORTH),
                 PortBlockEntity.class);
         if (export != null) {
@@ -1154,6 +1155,7 @@ public final class Showcase {
         }
         pad.chest(12, 0, DEVICES - 1);
         pad.label(12, 2, "Export port", "crafting card: ingots");
+        pad.library(13, DEVICES, () -> pad.smelting());
         pad.limitJobs(controller);
         pad.stock(controller, StorageKeys.of(ItemKey.of(Items.RAW_IRON)), 256);
         pad.stock(controller, StorageKeys.of(ItemKey.of(Items.COAL)), 64);
@@ -1344,7 +1346,7 @@ public final class Showcase {
     }
 
     /** Two oak planks to four sticks for any Crafter, as the crafting stations' Recipe Book holds it. */
-    private static final Recipe STICKS = new Recipe(UUID.nameUUIDFromBytes("showcase sticks".getBytes(UTF_8)),
+    static final Recipe STICKS = new Recipe(UUID.nameUUIDFromBytes("showcase sticks".getBytes(UTF_8)),
             Recipe.Mode.CRAFTING,
             List.of(new PatternInput(new PatternIngredient.Exact(StorageKeys.of(ItemKey.of(Items.OAK_PLANKS))), 2,
                     Optional.empty(), false)),
@@ -1630,20 +1632,29 @@ public final class Showcase {
             set(x, y + 1, z, Blocks.REDSTONE_LAMP.defaultBlockState());
         }
 
-        void provider(int x, int z, Direction facing, ItemStack pattern) {
-            provider(x, 0, z, facing, pattern);
-        }
-
         /**
-         * A Crafter at ({@code x}, {@code z}) and the Recipe Library at ({@code libraryX}, {@code z}) with a shelf
-         * north of it holding recipe memory; once the library works, its book gets the sticks recipe. Both must touch
-         * the station's cable.
+         * A Crafter at ({@code x}, {@code z}) and the Recipe Library at ({@code libraryX}, {@code z}) whose book gets
+         * the sticks recipe ({@link #library}). Both must touch the station's cable.
          */
         void bookCrafter(int x, int z, int libraryX) {
             place(x, 0, z, CrafterContent.CRAFTER.get(), Direction.NORTH);
-            BlockPos core = place(libraryX, 0, z, LibraryContent.CORE.get(), null);
-            LibraryShelfBlockEntity shelf = entity(place(libraryX, 0, z - 1, LibraryContent.SHELF.get(), null),
-                    LibraryShelfBlockEntity.class);
+            library(libraryX, z, () -> List.of(STICKS));
+        }
+
+        /**
+         * A Recipe Library core at ({@code x}, {@code z}) with a shelf north of it holding recipe memory; once the
+         * library works, its book gets {@code recipes}, asked for only then so detected recipes can be read. The core
+         * must touch the station's cable.
+         */
+        void library(int x, int z, Supplier<List<Recipe>> recipes) {
+            library(x, 0, z, Direction.NORTH, recipes);
+        }
+
+        /** {@link #library(int, int, Supplier)} at height {@code y}, with the shelf on side {@code shelfSide}. */
+        void library(int x, int y, int z, Direction shelfSide, Supplier<List<Recipe>> recipes) {
+            BlockPos core = place(x, y, z, LibraryContent.CORE.get(), null);
+            LibraryShelfBlockEntity shelf = entity(place(x + shelfSide.getStepX(), y + shelfSide.getStepY(),
+                    z + shelfSide.getStepZ(), LibraryContent.SHELF.get(), null), LibraryShelfBlockEntity.class);
             if (shelf != null) {
                 shelf.insert(new ItemStack(LibraryContent.MEMORY_1.get()));
             }
@@ -1655,18 +1666,44 @@ public final class Showcase {
                 if (!library.formed() || !library.inCharge() || library.capacity() == 0) {
                     return false;
                 }
-                library.add(STICKS);
+                for (Recipe recipe : recipes.get()) {
+                    library.add(recipe);
+                }
                 return true;
             });
         }
 
-        /** A pattern provider facing the machine it feeds, holding {@code pattern}. */
-        void provider(int x, int y, int z, Direction facing, ItemStack pattern) {
-            PatternProviderBlockEntity provider = entity(place(x, y, z, ProviderContent.PROVIDER.get(), facing),
-                    PatternProviderBlockEntity.class);
-            if (provider != null) {
-                provider.logic().slots().setItem(0, pattern);
+        /** An interface block, which works the machines beside it for the network's Recipe Book. */
+        void worker(int x, int y, int z) {
+            place(x, y, z, InterfaceContent.INTERFACE.get(), null);
+        }
+
+        /**
+         * The detected recipe of {@code machine} that makes {@code output} from {@code input} (any input when null), as
+         * the Recipe Book enables it for that block; empty, with a warning, when the game has none.
+         */
+        List<Recipe> detected(Block machine, StoredKey<?> output, @Nullable StoredKey<?> input) {
+            ResourceLocation block = BuiltInRegistries.BLOCK.getKey(machine);
+            WorkerRecipeIndex index = WorkerRecipeIndex.of(level.getServer());
+            for (ResourceLocation type : WorkerRecipeTypes.types(block)) {
+                for (DetectedRecipe recipe : index.type(type).recipes()) {
+                    if (recipe.outputs().getFirst().key().equals(output)
+                            && (input == null || recipe.picked().contains(input))) {
+                        Optional<Recipe> found = recipe.toRecipe(recipe.worker(block));
+                        if (found.isPresent()) {
+                            return List.of(found.get());
+                        }
+                    }
+                }
             }
+            warnings.add("no detected " + block + " recipe makes " + output);
+            return List.of();
+        }
+
+        /** The furnace's detected raw iron to iron ingot recipe. */
+        List<Recipe> smelting() {
+            return detected(Blocks.FURNACE, StorageKeys.of(ItemKey.of(Items.IRON_INGOT)),
+                    StorageKeys.of(ItemKey.of(Items.RAW_IRON)));
         }
 
         void chest(int x, int y, int z, ItemStack... stacks) {

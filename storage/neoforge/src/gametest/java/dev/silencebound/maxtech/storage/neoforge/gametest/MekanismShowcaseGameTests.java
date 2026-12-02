@@ -7,8 +7,6 @@ import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import dev.silencebound.maxtech.lib.neoforge.api.transfer.ResourceBridges;
 import dev.silencebound.maxtech.lib.neoforge.api.transfer.TypeHandler;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalContent;
 import dev.silencebound.maxtech.storage.dev.Showcase;
 import dev.silencebound.maxtech.storage.dev.ShowcaseBoards;
 import dev.silencebound.maxtech.storage.dev.ShowcaseMods;
@@ -19,6 +17,7 @@ import dev.silencebound.maxtech.storage.network.ResourcePicks;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.storage.iface.InterfaceContent;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -119,7 +118,6 @@ public final class MekanismShowcaseGameTests {
             }
             case MEKANISM_BUS -> mek(helper, station, pad.offset(6, 0, 5), "basic_chemical_tank");
             case MEKANISM_TERMINAL -> {
-                ShowcaseGameTests.expect(helper, pad.offset(9, 0, 6), PatternTerminalContent.TERMINAL.get(), station);
                 Container chest = (Container) Objects
                         .requireNonNull(helper.getLevel().getBlockEntity(pad.offset(12, 0, 6)));
                 helper.assertTrue(
@@ -129,7 +127,7 @@ public final class MekanismShowcaseGameTests {
             }
             case MEKANISM_CRAFTING -> {
                 mek(helper, station, pad.offset(10, 0, 5), "chemical_infuser");
-                ShowcaseGameTests.expect(helper, pad.offset(10, 0, 6), ProviderContent.PROVIDER.get(), station);
+                ShowcaseGameTests.expect(helper, pad.offset(10, 0, 6), InterfaceContent.INTERFACE.get(), station);
             }
             case MEKANISM_DISPLAY -> {
                 ShowcaseGameTests.expect(helper, pad.offset(9, 0, 6), LogicContent.CONTROLLER.get(), station);

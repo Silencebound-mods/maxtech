@@ -24,7 +24,7 @@ import dev.silencebound.maxtech.storage.crafting.job.JobRun;
 import dev.silencebound.maxtech.storage.crafting.job.QueueBackgroundCrafting;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.plan.PlanTree;
-import dev.silencebound.maxtech.storage.crafting.provider.CraftingDeliveries;
+import dev.silencebound.maxtech.storage.crafting.worker.CraftingDeliveries;
 import dev.silencebound.maxtech.storage.crafting.stock.BackgroundCrafting;
 import dev.silencebound.maxtech.storage.crafting.stock.BackgroundCrafts;
 import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperBlockEntity;

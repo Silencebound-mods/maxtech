@@ -33,8 +33,8 @@ class TerminalPrefsFileTest {
         ResourceTypeChoice chemicalsOnly = ResourceTypeChoice.only(Set.of(CHEMICAL));
         ResourceTypeChoice noFluids = ResourceTypeChoice.hiding(Set.of(FLUID));
         saved.setChoice(TerminalKind.TERMINAL, chemicalsOnly);
-        saved.setChoice(TerminalKind.PATTERN, noFluids);
-        saved.setSize(TerminalKind.PATTERN, TerminalSize.FIT);
+        saved.setChoice(TerminalKind.CRAFTING, noFluids);
+        saved.setSize(TerminalKind.CRAFTING, TerminalSize.FIT);
         saved.setSize(TerminalKind.TERMINAL, TerminalSize.TALL);
         JsonObject json = TerminalPrefsFile.write(saved, JsonOps.INSTANCE);
         assertFalse(json.has("view"), "the old shared view is no longer written");
@@ -42,12 +42,10 @@ class TerminalPrefsFileTest {
         TerminalPrefs<StoredKey<?>> loaded = new TerminalPrefs<>();
         TerminalPrefsFile.read(JsonParser.parseString(json.toString()).getAsJsonObject(), JsonOps.INSTANCE, loaded);
         assertEquals(chemicalsOnly, loaded.choice(TerminalKind.TERMINAL));
-        assertEquals(noFluids, loaded.choice(TerminalKind.PATTERN));
-        assertEquals(ResourceTypeChoice.ALL, loaded.choice(TerminalKind.CRAFTING));
+        assertEquals(noFluids, loaded.choice(TerminalKind.CRAFTING));
         assertEquals(List.of("@minecraft"), loaded.tabs());
-        assertEquals(TerminalSize.FIT, loaded.size(TerminalKind.PATTERN));
+        assertEquals(TerminalSize.FIT, loaded.size(TerminalKind.CRAFTING));
         assertEquals(TerminalSize.TALL, loaded.size(TerminalKind.TERMINAL));
-        assertEquals(TerminalSize.SMALL, loaded.size(TerminalKind.CRAFTING));
     }
 
     /** The rail starts expanded; a collapse is saved, and a file without the key stays expanded. */
@@ -114,12 +112,12 @@ class TerminalPrefsFileTest {
             assertFalse(choice.shows(CHEMICAL), kind + ": no chemicals");
         }
         TerminalPrefsFile.read(JsonParser
-                .parseString("{\"view\":\"fluids\",\"kinds\":{\"pattern\":{\"only\":[\"maxtech_lib:item\"]}}}")
+                .parseString("{\"view\":\"fluids\",\"kinds\":{\"crafting\":{\"only\":[\"maxtech_lib:item\"]}}}")
                 .getAsJsonObject(), JsonOps.INSTANCE, loaded);
         ResourceTypeChoice terminal = loaded.choice(TerminalKind.TERMINAL);
         assertFalse(terminal.shows(ResourceTypeChoice.ITEM), "fluids view: no items");
         assertTrue(terminal.shows(FLUID) && terminal.shows(CHEMICAL), "fluids view: every other kind");
-        assertEquals(ResourceTypeChoice.only(Set.of(ResourceTypeChoice.ITEM)), loaded.choice(TerminalKind.PATTERN),
+        assertEquals(ResourceTypeChoice.only(Set.of(ResourceTypeChoice.ITEM)), loaded.choice(TerminalKind.CRAFTING),
                 "a saved choice wins over the old view");
     }
 
@@ -128,11 +126,10 @@ class TerminalPrefsFileTest {
     void oldSizesMapToTheNearestPreset() {
         TerminalPrefs<StoredKey<?>> loaded = new TerminalPrefs<>();
         TerminalPrefsFile.read(JsonParser
-                .parseString("{\"sizes\":{\"terminal\":\"tall\",\"crafting\":\"small\",\"pattern\":\"fill\"}}")
+                .parseString("{\"sizes\":{\"terminal\":\"tall\",\"crafting\":\"fill\",\"pattern\":\"small\"}}")
                 .getAsJsonObject(), JsonOps.INSTANCE, loaded);
         assertEquals(TerminalSize.MEDIUM, loaded.size(TerminalKind.TERMINAL));
-        assertEquals(TerminalSize.SMALL, loaded.size(TerminalKind.CRAFTING));
-        assertEquals(TerminalSize.FIT, loaded.size(TerminalKind.PATTERN));
+        assertEquals(TerminalSize.FIT, loaded.size(TerminalKind.CRAFTING));
         assertEquals(TerminalSize.MEDIUM, TerminalSize.fromLegacy("tall"));
     }
 
@@ -140,10 +137,10 @@ class TerminalPrefsFileTest {
     void unknownSizesAreSkipped() {
         TerminalPrefs<StoredKey<?>> loaded = new TerminalPrefs<>();
         TerminalPrefsFile.read(JsonParser
-                .parseString("{\"sizes\":{\"crafting\":\"fill\",\"robot\":\"tall\",\"pattern\":3}}").getAsJsonObject(),
+                .parseString("{\"sizes\":{\"crafting\":\"fill\",\"robot\":\"tall\",\"terminal\":3}}").getAsJsonObject(),
                 JsonOps.INSTANCE, loaded);
         assertEquals(TerminalSize.FIT, loaded.size(TerminalKind.CRAFTING));
-        assertEquals(TerminalSize.SMALL, loaded.size(TerminalKind.PATTERN), "a size that is not a string");
+        assertEquals(TerminalSize.SMALL, loaded.size(TerminalKind.TERMINAL), "a size that is not a string");
         assertEquals(1, loaded.sizes().size(), "an unknown kind is skipped");
     }
 

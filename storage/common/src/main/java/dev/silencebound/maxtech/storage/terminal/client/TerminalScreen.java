@@ -30,8 +30,6 @@ import dev.silencebound.maxtech.storage.crafting.client.CraftRequestScreen;
 import dev.silencebound.maxtech.storage.crafting.client.JobToastPanel;
 import dev.silencebound.maxtech.storage.crafting.cpu.client.JobToasts;
 import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternPanel;
-import dev.silencebound.maxtech.storage.crafting.terminal.client.PatternPanelView;
 import dev.silencebound.maxtech.storage.label.client.LabelTab;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.terminal.AmountFormat;
@@ -67,14 +65,11 @@ import java.util.UUID;
 import java.util.function.Predicate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.AbstractButton;
-import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -99,13 +94,10 @@ import org.jspecify.annotations.Nullable;
  * with the craftable filter), to request crafting. The rail left of the panel holds the kinds and craftable filters and
  * the registered {@link TerminalTab}s. A crafting terminal's menu shows its crafting panel in place of the grid's last
  * three rows ({@link TerminalLayout}): the 3 x 3 grid with a clear button left of it, the result, and the request
- * button under the result. A pattern terminal's menu shows its {@link PatternPanelView} there instead; with a draft
- * slot selected, a left click on an entry sets that slot to it, and an entry dragged from the grid onto a draft slot
- * does the same (both only name the key; no item moves). The size button right of the sort buttons picks small, tall or
- * fill ({@link TerminalSize}, kept per {@link TerminalKind}); the screen is made again with the menu's slots moved
- * whenever the size or the window's height changes the layout. A terminal block or part has four view filter slots in a
- * strip left of the panel, under the saved search tabs ({@link ViewFilters}): the grid lists only what their filters
- * show. Client only.
+ * button under the result. The size button right of the sort buttons picks small, tall or fill ({@link TerminalSize},
+ * kept per {@link TerminalKind}); the screen is made again with the menu's slots moved whenever the size or the
+ * window's height changes the layout. A terminal block or part has four view filter slots in a strip left of the panel,
+ * under the saved search tabs ({@link ViewFilters}): the grid lists only what their filters show. Client only.
  */
 public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> implements JobToasts.Host {
     public static final int WIDTH = 186;
@@ -216,21 +208,14 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     private final @Nullable CellFilter[] shownFilters = new CellFilter[TerminalLayout.FILTER_SLOTS];
     private @Nullable ResourceTypeChoice filterView;
     private @Nullable Predicate<StoredKey<?>> gridFilter;
-    /** The pattern terminal's panel; null for other terminals. */
-    private final @Nullable PatternPanelView patternView;
-    /**
-     * A pattern terminal's entry the mouse went down on with an empty hand and no slot selected, -1 for none: let go
-     * over a draft slot it sets that slot, let go over the entry it takes a stack as on any terminal.
-     */
-    private int pressedEntry = -1;
     /** The {@link TerminalTooltips#generation} the indexes' tooltips were built in. */
     private int tooltipGeneration = TerminalTooltips.generation();
 
     /**
-     * The client-only state a size change or window resize carries into the rebuilt screen: the grid's scroll row, the
-     * pattern panel's selected slot and whether the search box had focus.
+     * The client-only state a size change or window resize carries into the rebuilt screen: the grid's scroll row and
+     * whether the search box had focus.
      */
-    private record Carried(int scroll, int patternSelected, boolean searchFocused) {
+    private record Carried(int scroll, boolean searchFocused) {
     }
 
     /** A cached icon for one list entry; rebuilt when the id names another key. */
@@ -250,8 +235,6 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         this.kind = kind(menu);
         this.rows = menu.layout().itemRows();
         this.statusY = menu.layout().statusY();
-        PatternPanel pattern = menu.patternPanel();
-        this.patternView = pattern == null ? null : new PatternPanelView(menu, pattern);
         this.index = new SyncedListIndex<>(menu.clientList(), TerminalTooltips.INSTANCE);
         this.craftIndex = new SyncedListIndex<>(menu.craftingData().craftables(), TerminalTooltips.INSTANCE);
         storedIds.defaultReturnValue(-1);
@@ -262,13 +245,12 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     }
 
     private static TerminalKind kind(TerminalMenu menu) {
-        return TerminalKind.of(menu.craftingPanel() != null, menu.patternPanel() != null);
+        return TerminalKind.of(menu.craftingPanel() != null);
     }
 
     /** The layout of the player's size for this kind in a window {@code windowHeight} high. */
     private static TerminalLayout layoutFor(TerminalMenu menu, TerminalPrefs<StoredKey<?>> prefs, int windowHeight) {
-        return TerminalLayout.of(prefs.size(kind(menu)), windowHeight,
-                menu.craftingPanel() != null || menu.patternPanel() != null);
+        return TerminalLayout.of(prefs.size(kind(menu)), windowHeight, menu.craftingPanel() != null);
     }
 
     /** Moves the menu's slots to the layout this screen will have, before the screen takes its height from it. */
@@ -288,15 +270,13 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         }
     }
 
-    /** Makes the screen again, keeping the grid's scroll, the pattern panel's slot and the search focus. */
+    /** Makes the screen again, keeping the grid's scroll and the search focus. */
     private void remake() {
         if (minecraft != null) {
             VirtualGrid current = grid;
             EditBox box = search;
-            PatternPanelView pattern = patternView;
             // The search text, sort, view and craftable filter are kept between screens already.
-            Carried state = new Carried(current == null ? 0 : current.scroll(),
-                    pattern == null ? -1 : pattern.selected(), box != null && box.isFocused());
+            Carried state = new Carried(current == null ? 0 : current.scroll(), box != null && box.isFocused());
             minecraft.setScreen(new TerminalScreen(menu, inventory, title, height, state));
         }
     }
@@ -381,17 +361,10 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
                     menu::networked, () -> send(TerminalAction.Kind.GRID_REQUEST, -1))
                     .tooltip(Component.translatable(CraftingTabletContent.REQUEST_TOOLTIP_KEY)));
         }
-        PatternPanelView pattern = patternView;
-        if (pattern != null) {
-            pattern.init(leftPos, topPos, this::addRenderableWidget);
-        }
         Carried state = carried;
         if (state != null) {
             carried = null;
             pendingScroll = state.scroll();
-            if (pattern != null) {
-                pattern.select(state.patternSelected());
-            }
             if (state.searchFocused()) {
                 setFocused(search);
             }
@@ -421,9 +394,6 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         if (rail != null && rail.listsSearches() && prefs.tabs().size() != railSearches) {
             // The rail lists the saved searches, so its height changes with them.
             remake();
-        }
-        if (patternView != null) {
-            patternView.tick();
         }
         Predicate<StoredKey<?>> filter = gridFilter(prefs.choice(kind));
         index.setFilter(filter);
@@ -523,9 +493,6 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
             TerminalLayout layout = menu.layout();
             drawArrow(graphics, leftPos + layout.arrowX(), topPos + layout.arrowY(), !panel.result().isEmpty());
         }
-        if (patternView != null) {
-            patternView.background(graphics);
-        }
         VirtualGrid current = grid;
         if (current != null) {
             current.setEntries(arranged());
@@ -624,23 +591,6 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     /** The title of the terminal screen opened last; a crafting screen opened from a recipe viewer goes back to it. */
     public static Component lastTitle() {
         return lastTitle;
-    }
-
-    /**
-     * Where draft slot {@code slot} of a pattern terminal is on the screen, for a recipe viewer's drag; null on other
-     * terminals and for slots the draft's mode does not use.
-     */
-    public @Nullable Rect2i patternSlotArea(int slot) {
-        PatternPanelView pattern = patternView;
-        return pattern == null ? null : pattern.slotArea(slot);
-    }
-
-    /** A recipe viewer's ingredient dropped on draft slot {@code slot}: the slot is set to it, no item moves. */
-    public void dropOnPattern(int slot, StoredKey<?> key) {
-        PatternPanelView pattern = patternView;
-        if (pattern != null) {
-            pattern.ghost(slot, key);
-        }
     }
 
     /** The areas the terminal draws outside its panel (the tab strips), for recipe viewers to keep clear. */
@@ -791,14 +741,6 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
 
     private void cellClicked(int id, MouseButtonEvent event) {
         StoredKey<?> clicked = keyOf(id);
-        PatternPanelView pattern = patternView;
-        if (pattern != null && clicked != null && pattern.selected() >= 0 && plainLeft(event)) {
-            // A draft slot is selected: the entry only names what goes there.
-            if (StorageKeys.storable(clicked)) {
-                pattern.ghostSelected(clicked);
-            }
-            return;
-        }
         if (clicked != null && menu.getCarried().isEmpty() && requests(id, clicked, event)) {
             request(clicked);
             return;
@@ -921,16 +863,9 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
                 (int) mouseY);
     }
 
-    /** A left click with an empty hand and no modifier keys. */
-    private boolean plainLeft(MouseButtonEvent event) {
-        return event.button() == 0 && menu.getCarried().isEmpty() && !event.hasShiftDown() && !event.hasControlDown()
-                && !event.hasAltDown();
-    }
-
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         dragFromSlot = false;
-        pressedEntry = -1;
         LocatePanel located = locatePanel;
         if (located != null && entryMenu == null) {
             if (located.contains(event.x(), event.y())) {
@@ -977,25 +912,6 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
                 && jobToast.clicked(this, menu, font, leftPos, topPos, imageWidth, imageHeight, event.x(), event.y())) {
             return true;
         }
-        PatternPanelView pattern = patternView;
-        if (pattern != null && pattern.mouseClicked(event)) {
-            return true;
-        }
-        if (pattern != null && grid != null && plainLeft(event) && overCells(event.x(), event.y())) {
-            int entry = grid.entryAt(event.x(), event.y());
-            StoredKey<?> key = entry == -1 ? null : keyOf(entry);
-            if (key != null && pattern.selected() >= 0) {
-                if (StorageKeys.storable(key)) {
-                    pattern.ghostSelected(key);
-                }
-                return true;
-            }
-            if (key != null && entry >= 0) {
-                // Taken on release, unless it is let go over a draft slot.
-                pressedEntry = entry;
-                return true;
-            }
-        }
         if (!menu.getCarried().isEmpty() && overCells(event.x(), event.y())) {
             // Empty cells too: the grid only reports clicks on entries.
             VirtualGrid current = grid;
@@ -1016,30 +932,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        PatternPanelView pattern = patternView;
-        if (pattern != null && pattern.mouseScrolled(mouseX, mouseY, scrollY)) {
-            return true;
-        }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
-    }
-
-    @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        int pressed = pressedEntry;
-        PatternPanelView pattern = patternView;
-        if (pressed >= 0 && pattern != null) {
-            pressedEntry = -1;
-            StoredKey<?> key = keyOf(pressed);
-            int slot = pattern.slotAt(event.x(), event.y());
-            if (key != null && StorageKeys.storable(key) && slot >= 0) {
-                pattern.ghost(slot, key);
-            } else if (grid != null && overCells(event.x(), event.y())
-                    && grid.entryAt(event.x(), event.y()) == pressed) {
-                cellClicked(pressed, event);
-            }
-            return true;
-        }
         boolean handled = super.mouseReleased(event);
         if (dragFromSlot && !menu.getCarried().isEmpty() && overCells(event.x(), event.y())) {
             send(TerminalAction.Kind.DEPOSIT_ALL, -1);
@@ -1119,20 +1012,13 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         TextScale.text(graphics, font, state, GRID_X, statusY,
                 status == TerminalStatus.ONLINE || status == TerminalStatus.LOCAL ? AccentFrame.TEXT : 0xFFD9A05B,
                 false);
-        Component summary = patternView != null && patternView.result() != null
-                ? patternView.result()
-                : summary(status);
+        Component summary = summary(status);
         if (summary != null) {
             // Right-aligned in the room the status leaves; the tooltip over the line has the details.
             int left = GRID_X + font.width(state) + 6;
             int width = Math.min(font.width(summary), imageWidth - 8 - left);
-            int colour = patternView != null && patternView.result() != null
-                    ? patternView.encoded() ? AccentFrame.TEXT : AccentFrame.BAR_TOP
-                    : AccentFrame.LABEL;
-            AccentFrame.text(graphics, font, summary, imageWidth - 8 - width, statusY, width, colour, xm, ym);
-        }
-        if (patternView != null) {
-            patternView.labels(graphics);
+            AccentFrame.text(graphics, font, summary, imageWidth - 8 - width, statusY, width, AccentFrame.LABEL, xm,
+                    ym);
         }
     }
 
@@ -1187,20 +1073,6 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
             portGraphics.pose().translate(0.0F, 0.0F, 400.0F);
             entries.render(graphics, font, mouseX, mouseY);
             portGraphics.pose().popPose();
-        }
-        PatternPanelView pattern = patternView;
-        if (pressedEntry >= 0) {
-            // The entry being dragged towards a draft slot follows the mouse.
-            Icon dragged = icon(pressedEntry);
-            if (dragged != null) {
-                graphics.item(dragged.stack(), mouseX - 8, mouseY - 8);
-            }
-            return;
-        }
-        List<Component> patternLines = pattern == null ? null : pattern.tooltip(mouseX, mouseY);
-        if (patternLines != null) {
-            ScreenComponents.tooltip(graphics, font, patternLines, mouseX, mouseY);
-            return;
         }
         Slot slot = hoveredSlot;
         if (slot != null && !slot.hasItem() && menu.getCarried().isEmpty() && menu.hasViewFilters()

@@ -14,6 +14,9 @@ import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
+import dev.silencebound.maxtech.storage.crafting.detect.DetectBuilder;
+import dev.silencebound.maxtech.storage.crafting.detect.DetectReason;
+import dev.silencebound.maxtech.storage.crafting.detect.DetectedRecipe;
 import dev.silencebound.maxtech.storage.crafting.library.LibraryContent;
 import dev.silencebound.maxtech.storage.crafting.library.LibraryCoreBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.library.LibraryShelfBlockEntity;
@@ -21,9 +24,12 @@ import dev.silencebound.maxtech.storage.crafting.library.LibraryShelfMenu;
 import dev.silencebound.maxtech.storage.crafting.library.RecipeBook;
 import dev.silencebound.maxtech.storage.crafting.library.RecipeBooks;
 import dev.silencebound.maxtech.storage.crafting.library.RecipeLibraries;
+import dev.silencebound.maxtech.storage.crafting.pattern.PatternCodecs;
+import dev.silencebound.maxtech.storage.crafting.recipe.RecipeCodecs;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
+import dev.silencebound.maxtech.storage.save.KeptList;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -38,9 +44,11 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.RegistryOps;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemContainerContents;
@@ -53,17 +61,21 @@ import net.neoforged.fml.common.EventBusSubscriber;
  * The Recipe Library (recipe book PR 3): capacity is the sum of the memory on the shelves by tier, adds over it are
  * refused, taking memory out of a full book is refused (by a click and through the menu), a second core on a network
  * does nothing for it, the book survives a save and its core being broken and placed again, and a broken shelf drops
- * its memory but leaves every recipe in a book now over capacity. Runs with small recipes per tier (2, 3, 5, 7).
+ * its memory but leaves every recipe in a book now over capacity, and a recipe with more outputs than the save holds
+ * never gets in nor fails the save. Runs with small recipes per tier (2, 3, 5, 7).
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class RecipeLibraryGameTests {
     private static final String[] NAMES = {"recipe_library_capacity_sums", "recipe_library_add_refused",
             "recipe_library_take_refused", "recipe_library_second_core", "recipe_library_book_saved",
-            "recipe_library_shelf_break"};
+            "recipe_library_shelf_break", "recipe_library_too_many_outputs"};
     private static final int[] RECIPES = {2, 3, 5, 7};
     private static final BlockPos CORE = new BlockPos(2, 1, 2);
     private static final StoredKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
     private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    /** One more output each than a recipe holds. */
+    private static final Item[] OUTPUTS = {Items.STONE, Items.DIRT, Items.SAND, Items.GRAVEL, Items.CLAY_BALL,
+            Items.FLINT, Items.BONE};
 
     static {
         TestStorage.init();
@@ -74,6 +86,7 @@ public final class RecipeLibraryGameTests {
         register(NAMES[3], RecipeLibraryGameTests::secondCore);
         register(NAMES[4], RecipeLibraryGameTests::bookSaved);
         register(NAMES[5], RecipeLibraryGameTests::shelfBreak);
+        register(NAMES[6], RecipeLibraryGameTests::tooManyOutputs);
     }
 
     private RecipeLibraryGameTests() {
@@ -325,5 +338,61 @@ public final class RecipeLibraryGameTests {
                     helper.assertFalse(core.overCapacity(), "fits again");
                     helper.assertValueEqual(core.add(recipe()), RecipeBook.AddResult.FULL, "exactly full");
                 }).thenSucceed();
+    }
+
+    /** {@link #recipe()} with {@code outputs} outputs of different items. */
+    private static Recipe recipe(int outputs) {
+        Recipe base = recipe();
+        List<PatternOutput> made = new ArrayList<>();
+        for (int i = 0; i < outputs; i++) {
+            made.add(new PatternOutput(StorageKeys.of(ItemKey.of(OUTPUTS[i])), 1, 1f));
+        }
+        return new Recipe(base.id(), base.mode(), base.inputs(), base.picked(), made, base.recipeType(), base.recipe(),
+                base.worker(), base.priority(), base.enabled(), base.source(), base.substitutes(), base.overrides());
+    }
+
+    /**
+     * A recipe with 7 outputs (the save holds 6) used to get into a book through code and then fail every save of the
+     * world: now the book refuses it on add and update, the save writes the rest when one slips into a list anyway, and
+     * detection lists such a game recipe greyed with its first 6 outputs instead of offering it.
+     */
+    private static void tooManyOutputs(GameTestHelper helper) {
+        List<BlockPos> shelves = library(helper, 1);
+        helper.startSequence().thenWaitUntil(() -> formed(helper, CORE)).thenExecute(() -> {
+            shelf(helper, shelves.get(0)).insert(memory(4));
+            LibraryCoreBlockEntity core = core(helper, CORE);
+            Recipe six = recipe(PatternCodecs.MAX_OUTPUTS);
+            helper.assertValueEqual(core.add(six), RecipeBook.AddResult.ADDED, "six outputs fit");
+            Recipe seven = recipe(PatternCodecs.MAX_OUTPUTS + 1);
+            helper.assertValueEqual(core.add(seven), RecipeBook.AddResult.TOO_LARGE, "seven refused");
+            Recipe grown = new Recipe(six.id(), six.mode(), six.inputs(), six.picked(), seven.outputs(),
+                    six.recipeType(), six.recipe(), six.worker(), six.priority(), six.enabled(), six.source(),
+                    six.substitutes(), six.overrides());
+            helper.assertFalse(core.update(grown), "update to seven refused");
+            helper.assertValueEqual(List.copyOf(core.book().recipes()), List.of(six), "book unchanged");
+
+            RegistryOps<Tag> ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+            int index = RecipeBooks.shardOf(core.libraryId());
+            RecipeBooks.Shard shard = RecipeBooks.shard(helper.getLevel().getServer(), index);
+            helper.assertTrue(RecipeBooks.shardType(index).codec().encodeStart(ops, shard).isSuccess(), "book saves");
+            helper.assertTrue(RecipeCodecs.RECIPE.encodeStart(ops, seven).isError(), "the codec refuses seven");
+            Tag list = KeptList.codec(RecipeCodecs.RECIPE).encodeStart(ops, KeptList.of(List.of(six, seven)))
+                    .getOrThrow();
+            KeptList<Recipe> read = KeptList.codec(RecipeCodecs.RECIPE).parse(ops, list).getOrThrow();
+            helper.assertValueEqual(read.known(), List.of(six), "the list saves the rest");
+
+            DetectBuilder builder = new DetectBuilder().item(new ItemStack(Items.COBBLESTONE), 1);
+            for (Item output : OUTPUTS) {
+                builder.output(new ItemStack(output));
+            }
+            DetectedRecipe detected = builder.build(MaxtechStorage.id("seven_outputs"),
+                    ResourceLocation.withDefaultNamespace("smelting"), Recipe.Mode.PROCESSING);
+            if (detected == null) {
+                throw new GameTestAssertException("seven outputs not detected at all");
+            }
+            helper.assertValueEqual(detected.blocked(), DetectReason.TOO_MANY_OUTPUTS, "detected greyed");
+            helper.assertValueEqual(detected.outputs().size(), PatternCodecs.MAX_OUTPUTS, "first six shown");
+            helper.assertTrue(detected.toRecipe(WorkerType.crafter()).isEmpty(), "cannot be enabled");
+        }).thenSucceed();
     }
 }

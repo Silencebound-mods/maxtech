@@ -7,6 +7,7 @@ import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
+import dev.silencebound.maxtech.storage.crafting.pattern.PatternCodecs;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.ArrayList;
 import java.util.List;
@@ -146,6 +147,12 @@ public final class DetectBuilder {
         if ((mode == Recipe.Mode.SMITHING && inputs.size() != 3)
                 || (mode == Recipe.Mode.STONECUTTING && inputs.size() != 1)) {
             return null;
+        }
+        if (outputs.size() > PatternCodecs.MAX_OUTPUTS) {
+            // Listed greyed with the first outputs only: a book recipe and the book's payloads hold no more.
+            blocked(DetectReason.TOO_MANY_OUTPUTS);
+            return new DetectedRecipe(id, type, mode, inputs, picked, outputs.subList(0, PatternCodecs.MAX_OUTPUTS),
+                    blocked);
         }
         return new DetectedRecipe(id, type, mode, inputs, picked, outputs, blocked);
     }

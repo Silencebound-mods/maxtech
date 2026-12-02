@@ -1,140 +1,121 @@
 package dev.silencebound.maxtech.storage.machine;
 
 import dev.silencebound.maxtech.lib.api.recipe.ItemInput;
-import dev.silencebound.maxtech.lib.api.recipe.ItemOutput;
-import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.security.OwnerSecurity;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
-import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
-import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternContent;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternDraft;
+import dev.silencebound.maxtech.storage.api.crafting.Recipe;
+import dev.silencebound.maxtech.storage.crafting.detect.DetectReason;
+import dev.silencebound.maxtech.storage.crafting.detect.DetectedRecipe;
+import dev.silencebound.maxtech.storage.crafting.detect.GameRecipeReaders;
+import dev.silencebound.maxtech.storage.crafting.library.LibraryCoreBlockEntity;
+import dev.silencebound.maxtech.storage.crafting.library.RecipeBook;
+import dev.silencebound.maxtech.storage.crafting.library.RecipeLibraries;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.part.CableParts;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.TagKey;
-import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The export button of Storage's processing machines (M7 C20): writes the machine's recipe, the one it has selected by
- * its slots or the last it ran, as a processing pattern onto a blank pattern from the player's inventory. The pattern
- * goes through {@link PatternDraft#toPattern} and {@link PatternItem#encode}, the pattern terminal's own route, so a
- * recipe exported here and the same recipe sent from a recipe viewer give the identical pattern: tag inputs keep their
- * tag, amounts and the main output first, then byproducts, the recipe type and id, and the faces of
- * {@code PatternFaces} (any face for Storage's machines). Two differences make it more exact than a viewer transfer: a
- * catalyst (an input the recipe does not consume, the lithograph's mask) is marked returned, and a chance output keeps
- * its chance.
+ * The export button of Storage's processing machines (M7 C20): adds the machine's recipe, the one it has selected by
+ * its slots or the last it ran, to the Recipe Book of every network the machine touches, as the enabled detected recipe
+ * auto-detect lists for this machine ({@link GameRecipeReaders#machine}): the same book id, so exporting a recipe that
+ * is enabled already changes nothing. Catalysts (an input the recipe does not consume, the lithograph's mask) come back
+ * and chance outputs keep their chance.
  *
  * <p>
- * Access: when the machine touches a storage network (an interface or port block, or a part on a cable, on any side),
- * the player needs the craft access level on every network it touches; a machine on no network needs the owner's
- * permission, as for any Storage device. Server thread.
+ * Access: the player needs the craft access level on every network the machine touches (an interface or port block, or
+ * a part on a cable, on any side); a machine on no network needs the owner's permission, as for any Storage device, and
+ * has no book to export into. Server thread.
  */
 public final class MachineExport {
     /** What an export did. */
     public enum Result {
-        EXPORTED, NO_RECIPE, NO_BLANK, DENIED
+        /** The recipe went into at least one book. */
+        EXPORTED,
+        /** Every book the machine reaches holds the recipe already. */
+        ALREADY, NO_RECIPE,
+        /** No network the machine touches has a working Recipe Library. */
+        NO_LIBRARY,
+        /** Every book that lacks the recipe is full. */
+        FULL, DENIED,
+        /** The recipe makes more outputs than a book recipe holds. */
+        TOO_MANY_OUTPUTS
     }
 
     private MachineExport() {
     }
 
-    /**
-     * Writes {@code machine}'s recipe onto one blank pattern from {@code player}'s inventory and gives the encoded
-     * pattern to the player (dropped when the inventory is full). Takes exactly one blank on success, nothing
-     * otherwise.
-     */
+    /** Adds {@code machine}'s recipe to the books of the networks it touches; see the class comment. */
     public static Result export(ServerPlayer player, ProcessingMachineBlockEntity machine) {
         if (!allowed(player, machine)) {
             return Result.DENIED;
         }
         RecipeHolder<StorageMachineRecipe> holder = machine.exportRecipe();
-        CraftingPattern pattern = holder == null ? null : pattern(holder);
-        if (pattern == null) {
-            return Result.NO_RECIPE;
+        Recipe recipe = holder == null || !(machine.getLevel() instanceof ServerLevel level)
+                ? null
+                : recipe(holder, level, BuiltInRegistries.BLOCK.getKey(machine.getBlockState().getBlock()));
+        if (recipe == null) {
+            return holder != null && machine.getLevel() instanceof ServerLevel level && tooManyOutputs(holder, level)
+                    ? Result.TOO_MANY_OUTPUTS
+                    : Result.NO_RECIPE;
         }
-        Inventory inventory = player.getInventory();
-        int blank = -1;
-        for (int i = 0; i < inventory.getContainerSize() && blank < 0; i++) {
-            if (inventory.getItem(i).is(PatternContent.BLANK_PATTERN.get())) {
-                blank = i;
+        boolean library = false;
+        boolean full = false;
+        boolean added = false;
+        for (NetworkState network : networks(machine)) {
+            LibraryCoreBlockEntity core = RecipeLibraries.inCharge(network);
+            if (core == null || core.conflict() || !core.formed()) {
+                continue;
             }
+            library = true;
+            RecipeBook.AddResult result = core.add(recipe);
+            added |= result == RecipeBook.AddResult.ADDED;
+            full |= result == RecipeBook.AddResult.FULL;
         }
-        if (blank < 0) {
-            return Result.NO_BLANK;
+        if (added) {
+            return Result.EXPORTED;
         }
-        inventory.removeItem(blank, 1);
-        ItemStack encoded = PatternItem.encode(pattern);
-        if (!inventory.add(encoded)) {
-            player.drop(encoded, false);
-        }
-        return Result.EXPORTED;
+        return !library ? Result.NO_LIBRARY : full ? Result.FULL : Result.ALREADY;
     }
 
-    /** The processing pattern of {@code holder}'s recipe; null when it has no inputs or outputs the draft can hold. */
-    public static @Nullable CraftingPattern pattern(RecipeHolder<StorageMachineRecipe> holder) {
-        StorageMachineRecipe recipe = holder.value();
-        List<Optional<PatternDraft.Input>> inputs = new ArrayList<>();
-        for (ItemInput input : recipe.inputs()) {
-            PatternDraft.Input converted = input(input);
-            if (converted == null) {
-                // An ingredient that matches no item (an empty tag) cannot be written as a pattern.
+    /**
+     * The book recipe of {@code holder}'s recipe run by the machine block {@code block}; null when an input matches no
+     * item or it has nothing a recipe can hold.
+     */
+    public static @Nullable Recipe recipe(RecipeHolder<StorageMachineRecipe> holder, ServerLevel level,
+            ResourceLocation block) {
+        for (ItemInput input : holder.value().inputs()) {
+            if (input.ingredient().hasNoItems()) {
+                // An ingredient that matches no item (an empty tag) cannot be planned.
                 return null;
             }
-            inputs.add(Optional.of(converted));
         }
-        List<Optional<PatternDraft.Output>> outputs = new ArrayList<>();
-        for (ItemOutput output : recipe.outputs()) {
-            ItemStack stack = output.item().create();
-            outputs.add(Optional.of(new PatternDraft.Output(StorageKeys.of(ItemKey.of(stack.copyWithCount(1))),
-                    stack.getCount(), output.guaranteed() ? 1f : (float) output.chance() / ItemOutput.ALWAYS)));
-        }
-        if (inputs.size() > PatternDraft.INPUTS || outputs.size() > PatternDraft.OUTPUTS) {
+        DetectedRecipe detected = GameRecipeReaders.machine(holder, level);
+        if (detected == null) {
             return null;
         }
-        ResourceLocation type = BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType());
-        return new PatternDraft(PatternDraft.Mode.PROCESSING, inputs, outputs, Optional.ofNullable(type),
-                Optional.of(holder.id())).toPattern().orElse(null);
+        Optional<Recipe> recipe = detected.toRecipe(detected.worker(block));
+        return recipe.orElse(null);
     }
 
-    /** One recipe input as a draft input: the tag it came from, else its first item; a catalyst comes back. */
-    private static PatternDraft.@Nullable Input input(ItemInput input) {
-        Optional<Holder<Item>> holder = (input.ingredient().hasNoItems()
-                ? Optional.<ItemStack>empty()
-                : Arrays.stream(input.ingredient().getItems()).findFirst()).map(ItemStack::getItemHolder);
-        if (holder.isEmpty()) {
-            return null;
-        }
-        Item first = holder.get().value();
-        Optional<PatternIngredient> tag = Optional.empty();
-        if (input.ingredient().getValues().length == 1
-                && input.ingredient().getValues()[0] instanceof Ingredient.TagValue(TagKey<Item> key)) {
-            tag = Optional.of(new PatternIngredient.ItemTag(key));
-        }
-        return new PatternDraft.Input(StorageKeys.of(ItemKey.of(first)), input.count(), tag, false, Optional.empty(),
-                !input.consumed());
+    private static boolean tooManyOutputs(RecipeHolder<StorageMachineRecipe> holder, ServerLevel level) {
+        DetectedRecipe detected = GameRecipeReaders.machine(holder, level);
+        return detected != null && detected.blocked() == DetectReason.TOO_MANY_OUTPUTS;
     }
 
     /** Whether {@code player} may export from {@code machine}; see the class comment. Server thread. */

@@ -6,9 +6,8 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
@@ -22,13 +21,9 @@ import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.JobState;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.plan.PlanTree;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
-import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
 import dev.silencebound.maxtech.storage.crafting.request.CraftingSession;
 import dev.silencebound.maxtech.storage.crafting.request.RequestPayloads;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -44,7 +39,6 @@ import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -103,6 +97,16 @@ public final class GeneratorGameTests {
         }
     }
 
+    /** Where the tests that plan with book recipes put the Recipe Library: under the storage device. */
+    private static final BlockPos LIBRARY = NetworkGameTests.at(2).below();
+
+    /** {@code recipe} with priority {@code priority}. */
+    private static Recipe prioritized(Recipe recipe, int priority) {
+        return new Recipe(recipe.id(), recipe.mode(), recipe.inputs(), recipe.picked(), recipe.outputs(),
+                recipe.recipeType(), recipe.recipe(), recipe.worker(), priority, recipe.enabled(), recipe.source(),
+                recipe.substitutes(), recipe.overrides());
+    }
+
     /** Controller with FE, storage, a CPU when asked, the generator set to cobblestone and the empty chest. */
     private static GeneratorProviderBlockEntity setUp(GameTestHelper helper, boolean cpu) {
         BlockPos core = NetworkGameTests.controller(helper, 1);
@@ -122,7 +126,7 @@ public final class GeneratorGameTests {
 
     private static NetworkState network(GeneratorProviderBlockEntity generator) {
         NetworkState network = generator.network();
-        if (network == null || !network.patterns().isCraftable(COBBLE)) {
+        if (network == null || !network.recipes().isCraftable(COBBLE)) {
             throw new GameTestAssertException("the generator is in no network");
         }
         return network;
@@ -317,30 +321,30 @@ public final class GeneratorGameTests {
     }
 
     /**
-     * One job with a generator step and a real pattern: stone smelted in a furnace from cobblestone the generator
+     * One job with a generator step and a book recipe: stone smelted in a furnace from cobblestone the generator
      * collects. The plan uses both, and the job finishes with exactly the two stone it asked for.
      */
     private static void mixedPlan(GameTestHelper helper) {
         GeneratorProviderBlockEntity generator = setUp(helper, true);
-        BlockPos providerAt = NetworkGameTests.at(2).north();
-        helper.setBlock(providerAt.north(), Blocks.FURNACE);
-        helper.setBlock(providerAt, ProviderContent.PROVIDER.get().defaultBlockState()
-                .setValue(PatternProviderBlock.FACING, Direction.NORTH));
-        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, providerAt,
-                PatternProviderBlockEntity.class);
-        provider.logic().slots().setItem(0,
-                PatternItem.encode(new CraftingPattern(CraftingPattern.Kind.PROCESSING, List.of(in(COBBLE), in(COAL)),
-                        List.of(new PatternOutput(STONE, 1, 1f)), Optional.empty(), Optional.empty())));
-        // Two real cobblestone patterns, one with a higher priority than the generator: the priority order runs for
-        // the key with the generator in it, and the gravel pattern, short of gravel, falls back to the generator.
-        ItemStack fromGravel = PatternItem.encode(cobbleFrom(StorageKeys.of(ItemKey.of(Items.GRAVEL))));
-        PatternItem.setPriority(fromGravel, 9);
-        provider.logic().slots().setItem(1, fromGravel);
-        provider.logic().slots().setItem(2, PatternItem.encode(cobbleFrom(StorageKeys.of(ItemKey.of(Items.ANDESITE)))));
+        BlockPos ifaceAt = NetworkGameTests.at(2).north();
+        helper.setBlock(ifaceAt.north(), Blocks.FURNACE);
+        BookCrafting.iface(helper, ifaceAt);
+        BookCrafting.library(helper, LIBRARY);
+        Recipe stone = BookCrafting
+                .machineRecipe(
+                        new CraftingPattern(CraftingPattern.Kind.PROCESSING, List.of(in(COBBLE), in(COAL)),
+                                List.of(new PatternOutput(STONE, 1, 1f)), Optional.empty(), Optional.empty()),
+                        Blocks.FURNACE);
+        // Two real cobblestone recipes, one with a higher priority than the generator: the priority order runs for
+        // the key with the generator in it, and the gravel recipe, short of gravel, falls back to the generator.
+        Recipe fromGravel = prioritized(
+                BookCrafting.machineRecipe(cobbleFrom(StorageKeys.of(ItemKey.of(Items.GRAVEL))), Blocks.FURNACE), 9);
+        Recipe fromAndesite = BookCrafting.machineRecipe(cobbleFrom(StorageKeys.of(ItemKey.of(Items.ANDESITE))),
+                Blocks.FURNACE);
         UUID[] id = new UUID[1];
         helper.startSequence().thenWaitUntil(() -> {
-            NetworkState network = network(generator);
-            helper.assertTrue(network.patterns().isCraftable(STONE), "the stone pattern is on the network");
+            network(generator);
+            BookCrafting.book(helper, LIBRARY, List.of(stone, fromGravel, fromAndesite));
         }).thenExecute(() -> {
             NetworkState network = network(generator);
             helper.assertValueEqual(NetworkGameTests.insert(network, COAL, 2), 2L, "coal stored");
@@ -352,7 +356,7 @@ public final class GeneratorGameTests {
                 generated |= step.pattern() == PlanTree.GENERATOR && step.key().equals(COBBLE);
                 patterned |= step.pattern() >= 0 && step.key().equals(STONE);
             }
-            helper.assertTrue(generated && patterned, "a generator step and a pattern step");
+            helper.assertTrue(generated && patterned, "a generator step and a recipe step");
             id[0] = submit(network, STONE, 2);
         }).thenWaitUntil(() -> helper.assertTrue(signal(helper), "signal on for the cobblestone"))
                 .thenExecute(() -> chest(helper).setItem(0, new ItemStack(Items.COBBLESTONE, 64)))
@@ -386,39 +390,36 @@ public final class GeneratorGameTests {
     }
 
     /**
-     * A generator and a real cobblestone pattern (from gravel, which is stored) for the same output, with the given
+     * A generator and a book recipe for cobblestone (from gravel, which is stored) for the same output, with the given
      * priorities (owner decision 2026-10-10): the higher one makes the cobblestone, and on a tie the generator does.
      */
     private static void priorityOrder(GameTestHelper helper, int patternPriority, int generatorPriority,
             boolean generatorWins) {
         GeneratorProviderBlockEntity generator = setUp(helper, false);
         generator.setPriority(generatorPriority);
-        BlockPos providerAt = NetworkGameTests.at(2).north();
-        helper.setBlock(providerAt.north(), Blocks.CHEST);
-        helper.setBlock(providerAt, ProviderContent.PROVIDER.get().defaultBlockState()
-                .setValue(PatternProviderBlock.FACING, Direction.NORTH));
-        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, providerAt,
-                PatternProviderBlockEntity.class);
-        ItemStack fromGravel = PatternItem.encode(cobbleFrom(StorageKeys.of(ItemKey.of(Items.GRAVEL))));
-        PatternItem.setPriority(fromGravel, patternPriority);
-        provider.logic().slots().setItem(0, fromGravel);
-        helper.startSequence()
-                .thenWaitUntil(() -> helper.assertFalse(network(generator).patterns().patternsFor(COBBLE).isEmpty(),
-                        "the pattern is on the network"))
-                .thenExecute(() -> {
-                    NetworkState network = network(generator);
-                    helper.assertValueEqual(
-                            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.GRAVEL)), 4), 4L,
-                            "gravel stored");
-                    CraftingPlanner.Result plan = CraftingPlanner.planNow(network, COBBLE, 4);
-                    helper.assertTrue(plan.plan().complete(), "nothing missing: " + plan.plan().missing());
-                    int root = plan.plan().steps().getFirst().pattern();
-                    if (generatorWins) {
-                        helper.assertValueEqual(root, PlanTree.GENERATOR, "the generator makes it");
-                    } else {
-                        helper.assertTrue(root >= 0, "the pattern makes it, not " + root);
-                    }
-                }).thenSucceed();
+        BlockPos ifaceAt = NetworkGameTests.at(2).north();
+        helper.setBlock(ifaceAt.north(), Blocks.CHEST);
+        BookCrafting.iface(helper, ifaceAt);
+        BookCrafting.library(helper, LIBRARY);
+        Recipe fromGravel = prioritized(
+                BookCrafting.machineRecipe(cobbleFrom(StorageKeys.of(ItemKey.of(Items.GRAVEL))), Blocks.CHEST),
+                patternPriority);
+        helper.startSequence().thenWaitUntil(() -> {
+            network(generator);
+            BookCrafting.book(helper, LIBRARY, List.of(fromGravel));
+        }).thenExecute(() -> {
+            NetworkState network = network(generator);
+            helper.assertValueEqual(NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.GRAVEL)), 4), 4L,
+                    "gravel stored");
+            CraftingPlanner.Result plan = CraftingPlanner.planNow(network, COBBLE, 4);
+            helper.assertTrue(plan.plan().complete(), "nothing missing: " + plan.plan().missing());
+            int root = plan.plan().steps().getFirst().pattern();
+            if (generatorWins) {
+                helper.assertValueEqual(root, PlanTree.GENERATOR, "the generator makes it");
+            } else {
+                helper.assertTrue(root >= 0, "the pattern makes it, not " + root);
+            }
+        }).thenSucceed();
     }
 
     /** The priority is kept by a save and load of the block and in the item it drops. */

@@ -11,7 +11,6 @@ import dev.silencebound.maxtech.storage.condition.ConditionMenu;
 import dev.silencebound.maxtech.storage.controller.ControllerMenu;
 import dev.silencebound.maxtech.storage.controller.module.SecurityMenu;
 import dev.silencebound.maxtech.storage.controller.recorder.client.RecordsScreen;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderMenu;
 import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperMenu;
 import dev.silencebound.maxtech.storage.crafting.stock.client.StockTabScreen;
 import dev.silencebound.maxtech.storage.display.DisplayMenu;
@@ -59,7 +58,6 @@ class PanelFitTest {
             new Panel("condition switch", ConditionMenu.WIDTH, ConditionMenu.HEIGHT, true),
             new Panel("controller", ControllerMenu.WIDTH, ControllerMenu.HEIGHT, true),
             new Panel("security", SecurityMenu.WIDTH, SecurityMenu.HEIGHT, true),
-            new Panel("provider", ProviderMenu.WIDTH, ProviderMenu.HEIGHT, true),
             new Panel("stock keeper", StockKeeperMenu.WIDTH, StockKeeperMenu.HEIGHT, true),
             new Panel("display", DisplayMenu.WIDTH, DisplayMenu.HEIGHT, true),
             new Panel("drive", DriveMenu.WIDTH, DriveMenu.HEIGHT, true),

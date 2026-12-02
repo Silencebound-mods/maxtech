@@ -8,7 +8,7 @@ import dev.silencebound.maxtech.storage.crafting.job.JobEvents;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.JobRun;
 import dev.silencebound.maxtech.storage.crafting.job.JobState;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
+import dev.silencebound.maxtech.storage.crafting.pattern.PatternNames;
 import dev.silencebound.maxtech.storage.crafting.request.CraftingSession;
 import dev.silencebound.maxtech.storage.crafting.request.RequestPayloads;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;
@@ -447,7 +447,7 @@ public final class AlarmCenter implements StorageTask, EnergyWatcher, ContentsWa
         boolean running = false;
         for (int j = 0; j < jobs.size(); j++) {
             CraftingJob job = jobs.get(j);
-            // A job stopped partial still waits on its stuck provider until resumed; only running ones are rechecked
+            // A job stopped partial still waits on its stuck worker until resumed; only running ones are rechecked
             // on a timer, a partial one is looked at again when a job event comes.
             if (job.state() != JobState.RUNNING && job.state() != JobState.PARTIAL) {
                 continue;
@@ -457,14 +457,10 @@ public final class AlarmCenter implements StorageTask, EnergyWatcher, ContentsWa
                     JobQueue.progress(network.level(), job.id()));
             for (int s = 0; s < stuck.size(); s++) {
                 RequestPayloads.Stuck one = stuck.get(s);
-                if (one.reason().lock()) {
-                    // A lock mode the player chose (B09 item 26) is not a fault; the job view still names it.
-                    continue;
-                }
                 String key = STUCK_PREFIX + one.pos().asLong() + "/" + one.reason().name();
                 if (found.add(key)) {
                     changed |= holds(network, AlarmKind.CRAFT_STUCK, key,
-                            Component.translatable(AlarmTexts.CRAFT_STUCK, PatternItem.name(one.key()),
+                            Component.translatable(AlarmTexts.CRAFT_STUCK, PatternNames.name(one.key()),
                                     position(one.pos()), Component.translatable(one.reason().translationKey())),
                             now);
                 }

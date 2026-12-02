@@ -210,7 +210,8 @@ public final class InterfaceCraft {
             output.putInt(BLOCKING, blocking.id());
         }
         for (MachineWorker side : sides) {
-            if (side.active() || !side.run().idle() || side.status() != Worker.Status.IDLE) {
+            if (side.active() || !side.run().idle() || side.run().keepsUnread()
+                    || side.status() != Worker.Status.IDLE) {
                 side.save(output.child(SIDE + side.side().getSerializedName()));
             }
         }

@@ -11,8 +11,6 @@ import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.api.StorageContents;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
-import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternProvider;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorDispatch;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorOrders;
@@ -21,9 +19,9 @@ import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingRuns;
 import dev.silencebound.maxtech.storage.crafting.job.JobDriver;
 import dev.silencebound.maxtech.storage.crafting.job.JobRun;
-import dev.silencebound.maxtech.storage.crafting.pattern.GeneratorSource;
+import dev.silencebound.maxtech.storage.crafting.recipe.GeneratorSource;
 import dev.silencebound.maxtech.storage.crafting.plan.PlanTree;
-import dev.silencebound.maxtech.storage.crafting.provider.CraftingDeliveries;
+import dev.silencebound.maxtech.storage.crafting.worker.CraftingDeliveries;
 import dev.silencebound.maxtech.storage.network.ContentsWatcher;
 import dev.silencebound.maxtech.storage.network.EnergyWatcher;
 import dev.silencebound.maxtech.storage.network.KeyListener;
@@ -42,7 +40,6 @@ import dev.silencebound.maxtech.storage.world.WorldActors;
 import it.unimi.dsi.fastutil.ints.Int2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2LongMap;
 import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
-import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
@@ -383,7 +380,7 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
             // The orders were for the old item; the network re-reads what the switch offers.
             orders.clear();
             leaveDispatch();
-            device.deviceLink().patternsChanged();
+            device.deviceLink().generatorChanged();
         }
         if (started) {
             listenKey(settings);
@@ -753,7 +750,7 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
     }
 
     /** What the switch offers its network's planner: the item in request mode, nothing in other modes. */
-    public PatternProvider craftSource() {
+    public GeneratorSource craftSource() {
         return craftSource;
     }
 
@@ -825,10 +822,10 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
     }
 
     /**
-     * The switch in request mode as the planner and executor see it: a generator source for the item in its slot, with
-     * no patterns. Offers nothing in other modes.
+     * The switch in request mode as the planner and executor see it: a generator source for the item in its slot,
+     * Offers nothing in other modes.
      */
-    private final class CraftSource implements PatternProvider, GeneratorSource {
+    private final class CraftSource implements GeneratorSource {
         @Override
         public Optional<StoredKey<?>> output() {
             Optional<ItemKey> item = settings.item();
@@ -837,7 +834,7 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
                     : Optional.empty();
         }
 
-        /** No priority of its own: on a tie the planner takes generators before patterns, as AE2 takes emitters. */
+        /** No priority of its own: on a tie the planner takes generators before recipes, as AE2 takes emitters. */
         @Override
         public int priority() {
             return 0;
@@ -910,21 +907,6 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
         @Override
         public long ticksPerThousand() {
             return 0;
-        }
-
-        @Override
-        public List<CraftingPattern> patterns() {
-            return List.of();
-        }
-
-        @Override
-        public boolean canAccept(CraftingPattern pattern) {
-            return false;
-        }
-
-        @Override
-        public boolean pushKinds(CraftingPattern pattern, int crafts, Object2LongMap<StoredKey<?>> inputs) {
-            return false;
         }
     }
 

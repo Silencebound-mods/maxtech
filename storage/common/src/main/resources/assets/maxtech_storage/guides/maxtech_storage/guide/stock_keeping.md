@@ -11,7 +11,7 @@ item_ids:
 # Stock keeping
 
 The <ItemLink id="maxtech_storage:stock_keeper" /> keeps items stocked: when the network runs low, it asks autocrafting
-for more. Needs [research](research.md), patterns and a crafting CPU.
+for more. Needs [research](research.md), a [Recipe Book](recipe_library.md) recipe for the item and a crafting CPU.
 
 <RecipeFor id="maxtech_storage:stock_keeper" />
 

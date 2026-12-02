@@ -25,7 +25,7 @@ redstone through the network's 16 colour channels. **Inverted** flips the signal
 as a step on the way: run a farm only while its product is being crafted.
 
 **Request on signal** lists the item in the slot as craftable, like a
-[generator provider](pattern_providers.md#generator-provider). When a job needs it, the switch gives the signal until the
+[generator provider](recipe_library.md#generator-provider). When a job needs it, the switch gives the signal until the
 job's amount has arrived in the network or the job ends, so a machine on redstone makes it on demand. The machine's
 output has to reach storage, through an [import port](ports.md) or an [interface](interface.md). Like AE2, the switch
 cannot tell where the item came from: any of it put into the network while the job waits counts.

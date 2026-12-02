@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.job;
 
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorDispatch;
-import dev.silencebound.maxtech.storage.crafting.provider.CraftingDeliveries;
+import dev.silencebound.maxtech.storage.crafting.worker.CraftingDeliveries;
 import dev.silencebound.maxtech.storage.display.production.ProductionStats;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import net.minecraft.server.level.ServerLevel;

@@ -18,7 +18,6 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.BlockItem;
@@ -42,6 +41,8 @@ public final class TerminalContent {
             MaxtechStorage.id("terminal_contents"), StoredKey.CLIENTBOUND_STREAM_CODEC);
 
     public static final String DENIED_KEY = "message.maxtech_storage.terminal.denied";
+    /** Told to a player without the craft access level who asks for crafts. */
+    public static final String CRAFT_DENIED_KEY = "message.maxtech_storage.terminal.craft_denied";
     public static final String SEARCH_KEY = key("search");
     public static final String SEARCH_HELP_KEY = key("search.help");
     public static final String VIEW_KEY = key("view");
@@ -76,16 +77,15 @@ public final class TerminalContent {
      * Short names of the registered screens for the rail's rows, by tab id path; their tooltips keep the long names.
      */
     private static final String RAIL_LABEL_JOBS = key("rail.label.jobs");
-    private static final String RAIL_LABEL_PATTERNS = key("rail.label.patterns");
     private static final String RAIL_LABEL_ORDERS = key("rail.label.orders");
     private static final String RAIL_LABEL_STOCK = key("rail.label.stock");
     private static final String RAIL_LABEL_LOG = key("rail.label.log");
     private static final String RAIL_LABEL_HISTORY = key("rail.label.history");
     private static final String RAIL_LABEL_EXPORT = key("rail.label.export");
     public static final java.util.Map<String, String> RAIL_LABELS = java.util.Map.of("crafting_jobs", RAIL_LABEL_JOBS,
-            "pattern_overview", RAIL_LABEL_PATTERNS, "order_list", RAIL_LABEL_ORDERS, "stock_keepers", RAIL_LABEL_STOCK,
-            "network_log", RAIL_LABEL_LOG, "network_history", RAIL_LABEL_HISTORY, "export", RAIL_LABEL_EXPORT,
-            "recipe_book", dev.silencebound.maxtech.storage.crafting.book.BookContent.RAIL_LABEL);
+            "order_list", RAIL_LABEL_ORDERS, "stock_keepers", RAIL_LABEL_STOCK, "network_log", RAIL_LABEL_LOG,
+            "network_history", RAIL_LABEL_HISTORY, "export", RAIL_LABEL_EXPORT, "recipe_book",
+            dev.silencebound.maxtech.storage.crafting.book.BookContent.RAIL_LABEL);
     public static final String SIZE_KEY = key("size");
     public static final String SIZE_SMALL_KEY = key("size.small");
     public static final String SIZE_MEDIUM_KEY = key("size.medium");
@@ -170,6 +170,7 @@ public final class TerminalContent {
         ModContent.CONTENT.translation(LOG_EMPTY_KEY, "Nothing logged yet");
         ModContent.CONTENT.translation(LOG_HINT_KEY, "Notices from logic graphs, newest at the bottom");
         ModContent.CONTENT.translation(DENIED_KEY, "The network's owner has not given you access");
+        ModContent.CONTENT.translation(CRAFT_DENIED_KEY, "You need craft access to this network");
         ModContent.CONTENT.translation(SEARCH_KEY, "Search");
         ModContent.CONTENT.translation(SEARCH_HELP_KEY,
                 "Words match the name; @mod the mod, #tag a tag, $text the tooltip. All words must match.");
@@ -197,7 +198,6 @@ public final class TerminalContent {
         ModContent.CONTENT.translation(RAIL_SEARCHES_KEY, "Searches");
         ModContent.CONTENT.translation(RAIL_SAVE_KEY, "+ Save search");
         ModContent.CONTENT.translation(RAIL_LABEL_JOBS, "Jobs");
-        ModContent.CONTENT.translation(RAIL_LABEL_PATTERNS, "Patterns");
         ModContent.CONTENT.translation(RAIL_LABEL_ORDERS, "Orders");
         ModContent.CONTENT.translation(RAIL_LABEL_STOCK, "Stock");
         ModContent.CONTENT.translation(RAIL_LABEL_LOG, "Log");

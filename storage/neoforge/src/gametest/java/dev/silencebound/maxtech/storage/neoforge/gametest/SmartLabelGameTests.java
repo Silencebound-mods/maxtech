@@ -7,11 +7,11 @@ import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.crafting.worker.MachineWorker;
+import dev.silencebound.maxtech.storage.iface.InterfaceBlockEntity;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cell.CellContent;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
-import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
 import dev.silencebound.maxtech.storage.display.DisplayViewers;
 import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -24,6 +24,11 @@ import dev.silencebound.maxtech.storage.smartlabel.SmartLabelBlock;
 import dev.silencebound.maxtech.storage.smartlabel.SmartLabelBlockEntity;
 import dev.silencebound.maxtech.storage.smartlabel.SmartLabelContent;
 import io.netty.buffer.Unpooled;
+import dev.silencebound.maxtech.storage.crafting.worker.BlockingMode;
+import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
+import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
+import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
+import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -34,11 +39,9 @@ import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -75,7 +78,7 @@ public final class SmartLabelGameTests {
         register("smart_label_network_count", SmartLabelGameTests::networkCount);
         register("smart_label_chest_fill_and_count", SmartLabelGameTests::chestFillAndCount);
         register("smart_label_machine_lit", SmartLabelGameTests::machineLit);
-        register("smart_label_machine_stuck_provider", SmartLabelGameTests::machineStuckProvider);
+        register("smart_label_machine_stuck_worker", SmartLabelGameTests::machineStuckProvider);
         register("smart_label_clicks", SmartLabelGameTests::clicks);
         register("smart_label_drops_with_settings", SmartLabelGameTests::dropsWithSettings);
     }
@@ -231,19 +234,30 @@ public final class SmartLabelGameTests {
     }
 
     /**
-     * A pattern provider on an unpowered network facing a chest; a label on the chest's top names the provider's stuck
-     * reason (no power).
+     * An interface working a chest that still holds a batch's input, in wait-until-empty mode with nothing in flight:
+     * the worker is stuck as the machine is full, and a label on the chest's top names that reason.
      */
     private static void machineStuckProvider(GameTestHelper helper) {
-        NetworkGameTests.controller(helper, 1);
-        helper.setBlock(NetworkGameTests.at(2), ProviderContent.PROVIDER.get().defaultBlockState()
-                .setValue(PatternProviderBlock.FACING, Direction.EAST));
+        BlockPos core = NetworkGameTests.controller(helper, 1);
+        NetworkGameTests.power(helper, core, 1_000_000);
+        InterfaceBlockEntity iface = BookCrafting.iface(helper, NetworkGameTests.at(2));
+        iface.craft().setBlocking(BlockingMode.UNTIL_EMPTY);
         chest(helper, NetworkGameTests.at(3), 1);
+        CraftingPattern smelt = new CraftingPattern(CraftingPattern.Kind.PROCESSING,
+                List.of(new PatternInput(new PatternIngredient.Exact(StorageKeys.of(ItemKey.of(Items.COBBLESTONE))), 1,
+                        Optional.empty(), false)),
+                List.of(new PatternOutput(StorageKeys.of(ItemKey.of(Items.STONE)), 1, 1f)), Optional.empty(),
+                Optional.empty());
         SmartLabelBlockEntity label = label(helper, NetworkGameTests.at(3).above(), Direction.UP,
                 LabelSettings.DEFAULT.withMode(LabelMode.MACHINE));
         ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "label_viewer");
-        helper.startSequence().thenWaitUntil(() -> watch(helper, viewer, label)).thenWaitUntil(
-                () -> assertSent(helper, label, LabelUpdate.STUCK, SmartLabelContent.reasonId(StuckReason.NO_POWER), 0))
+        helper.startSequence().thenWaitUntil(() -> BookCrafting.network(iface, Direction.EAST)).thenExecute(() -> {
+            MachineWorker worker = BookCrafting.worker(iface, Direction.EAST);
+            helper.assertFalse(worker.canAccept(BookCrafting.machineRecipe(smelt, Blocks.CHEST)), "held");
+            helper.assertValueEqual(worker.stuck(), StuckReason.MACHINE_FULL, "stuck as full");
+        }).thenWaitUntil(() -> watch(helper, viewer, label))
+                .thenWaitUntil(() -> assertSent(helper, label, LabelUpdate.STUCK,
+                        SmartLabelContent.reasonId(StuckReason.MACHINE_FULL), 0))
                 .thenExecute(() -> unwatch(helper, viewer, label)).thenSucceed();
     }
 

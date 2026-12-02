@@ -290,11 +290,11 @@ public final class DeviceLink {
         return holdsChannel;
     }
 
-    /** Tells the network that the device's patterns changed (a pattern went in or out of a provider). */
-    public void patternsChanged() {
+    /** Tells the network that what the device generates changed (a generator's output was set). */
+    public void generatorChanged() {
         NetworkState current = network;
         if (current != null) {
-            current.repattern(device);
+            current.regenerate(device);
         }
     }
 

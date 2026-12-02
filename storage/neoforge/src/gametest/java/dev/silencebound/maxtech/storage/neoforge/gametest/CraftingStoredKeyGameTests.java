@@ -5,30 +5,20 @@ import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.iface.InterfaceBlockEntity;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternProvider;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternCodecs;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternContent;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.plan.PlanTree;
-import dev.silencebound.maxtech.storage.crafting.provider.CraftingDispatcher;
-import dev.silencebound.maxtech.storage.crafting.provider.DispatchStrategy;
-import dev.silencebound.maxtech.storage.crafting.provider.LockMode;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
-import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.save.KeptValue;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
@@ -48,10 +38,10 @@ import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.ItemTags;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -77,7 +67,6 @@ public final class CraftingStoredKeyGameTests {
     private static final StoredKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
     private static final StoredKey<ItemKey> RAW_IRON = StorageKeys.of(ItemKey.of(Items.RAW_IRON));
     private static final StoredKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
-    private static final StoredKey<ItemKey> SHEARS = StorageKeys.of(ItemKey.of(Items.SHEARS));
     private static final StoredKey<ItemKey> GOLD = StorageKeys.of(ItemKey.of(Items.GOLD_INGOT));
 
     static {
@@ -87,12 +76,10 @@ public final class CraftingStoredKeyGameTests {
         ProviderTestContent.init();
         CatalystTestContent.init();
         register("kindkey_crafting_old_pattern_loads", CraftingStoredKeyGameTests::oldPatternLoads);
-        register("kindkey_crafting_old_provider_loads", CraftingStoredKeyGameTests::oldProviderLoads);
-        register("kindkey_crafting_provider_save_order", CraftingStoredKeyGameTests::providerSaveOrder);
+        register("kindkey_crafting_worker_save_order", CraftingStoredKeyGameTests::providerSaveOrder);
         register("kindkey_crafting_plans_items_and_fluids", CraftingStoredKeyGameTests::plansItemsAndFluids);
         register("kindkey_crafting_energy_unknown_never_planned", CraftingStoredKeyGameTests::neverPlanned);
         register("kindkey_crafting_stack_key_overloads", CraftingStoredKeyGameTests::stackKeyOverloads);
-        register("kindkey_crafting_old_push_provider", CraftingStoredKeyGameTests::oldPushProvider);
         register("kindkey_crafting_dispatch_fluid", CraftingStoredKeyGameTests::dispatchFluid);
     }
 
@@ -162,24 +149,23 @@ public final class CraftingStoredKeyGameTests {
         return host;
     }
 
-    /** Controller, storage device and a pattern provider facing east holding {@code stacks}. */
-    private static PatternProviderBlockEntity provider(GameTestHelper helper, List<ItemStack> stacks) {
+    /** Controller, storage device and an interface at x = 3 working the machine east of it with {@code patterns}. */
+    private static InterfaceBlockEntity provider(GameTestHelper helper, List<CraftingPattern> patterns) {
         BlockPos core = NetworkGameTests.controller(helper, 1);
         NetworkGameTests.power(helper, core, 1_000_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
-        BlockPos pos = NetworkGameTests.at(3);
-        helper.setBlock(pos, ProviderContent.PROVIDER.get().defaultBlockState().setValue(PatternProviderBlock.FACING,
-                Direction.EAST));
-        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, pos,
-                PatternProviderBlockEntity.class);
-        for (int i = 0; i < stacks.size(); i++) {
-            provider.logic().slots().setItem(i, stacks.get(i));
-        }
-        return provider;
+        return BookFeeds.provider(helper, NetworkGameTests.at(3), Direction.EAST, patterns);
+    }
+
+    /** Hands {@code crafts} crafts of {@code pattern} to the workers of the machine at x = 4. */
+    private static int dispatch(GameTestHelper helper, NetworkState network, CraftingPattern pattern, int crafts,
+            Object2LongMap<StoredKey<?>> inputs) {
+        return BookCrafting.dispatch(network, pattern, helper.getBlockState(NetworkGameTests.at(4)).getBlock(), crafts,
+                inputs);
     }
 
     private static NetworkState network(@Nullable NetworkState network) {
-        if (network == null || network.patterns().providerCount() == 0) {
+        if (network == null || network.recipes().workers().isEmpty()) {
             throw new GameTestAssertException("the patterns are in no network");
         }
         return network;
@@ -249,66 +235,36 @@ public final class CraftingStoredKeyGameTests {
     }
 
     /**
-     * A pattern provider saved with stack keys (its pattern items, a batch, the outputs it expects, a returned input
-     * and the result lock's key) loads to the same state: saving it again gives exactly what saving the original gave.
+     * An interface's expected outputs save in the order the recipe lists them, not in a hash order, and load back the
+     * same.
      */
-    private static void oldProviderLoads(GameTestHelper helper) {
-        CraftingPattern pattern = pattern(CraftingPattern.Kind.PROCESSING,
-                List.of(exact(RAW_IRON, 1), in(new PatternIngredient.Exact(SHEARS), 1, true)),
-                List.of(out(IRON, 1), out(GOLD, 1)));
-        PatternProviderBlockEntity provider = provider(helper, List.of(PatternItem.encode(pattern)));
-        provider.logic().setLockMode(LockMode.UNTIL_RESULT);
-        helper.setBlock(NetworkGameTests.at(4), CatalystTestContent.ITEM_MACHINE.get());
-        helper.startSequence().thenWaitUntil(() -> network(provider.network())).thenExecute(() -> {
-            Object2LongOpenHashMap<StoredKey<?>> inputs = new Object2LongOpenHashMap<>();
-            inputs.put(RAW_IRON, 1);
-            inputs.put(SHEARS, 1);
-            helper.assertValueEqual(CraftingDispatcher.dispatch(network(provider.network()), pattern, 1, inputs,
-                    DispatchStrategy.FASTEST), 1, "one craft in");
-            CompoundTag saved = provider.saveWithoutMetadata(helper.getLevel().registryAccess());
-            int[] converted = new int[1];
-            CompoundTag old = (CompoundTag) LogicStoredKeyGameTests.oldFormat(CellGameTests.ops(helper), saved,
-                    converted);
-            // The pattern item's 4 keys and the batch's 4, the 2 expected outputs, the returned shears, the lock.
-            helper.assertValueEqual(converted[0], 12, "old-format keys");
-            PatternProviderBlockEntity copy = new PatternProviderBlockEntity(provider.getBlockPos(),
-                    provider.getBlockState());
-            copy.loadWithComponents(old, helper.getLevel().registryAccess());
-            helper.assertValueEqual(copy.saveWithoutMetadata(helper.getLevel().registryAccess()), saved,
-                    "saved again as the original saved");
-            helper.assertValueEqual(PatternItem.pattern(copy.logic().slots().getItem(0)), pattern, "the pattern");
-            helper.assertValueEqual(copy.logic().returnOwed(SHEARS), 1L, "the shears owed");
-        }).thenSucceed();
-    }
-
-    /** The expected outputs save in the order the pattern lists them, not in a hash order, and load back the same. */
     private static void providerSaveOrder(GameTestHelper helper) {
-        // Keys hash by identity, so 8 outputs only come out in pattern order by saving it: 1 chance in 40320 otherwise.
+        // Keys hash by identity, so 6 outputs (the most a recipe holds) only come out in recipe order by saving it: 1
+        // chance in 720 otherwise.
         List<Item> items = List.of(Items.IRON_INGOT, Items.GOLD_INGOT, Items.COPPER_INGOT, Items.DIAMOND, Items.EMERALD,
-                Items.COAL, Items.REDSTONE, Items.LAPIS_LAZULI);
+                Items.COAL);
         List<PatternOutput> outputs = new ArrayList<>();
         for (Item item : items) {
             outputs.add(out(StorageKeys.of(ItemKey.of(item)), 1));
         }
         CraftingPattern ironFirst = pattern(CraftingPattern.Kind.PROCESSING, List.of(exact(RAW_IRON, 1)), outputs);
-        PatternProviderBlockEntity a = provider(helper, List.of(PatternItem.encode(ironFirst)));
+        // Dispatched straight to the worker, without a book.
+        InterfaceBlockEntity a = provider(helper, List.of());
         helper.setBlock(NetworkGameTests.at(4), CatalystTestContent.ITEM_MACHINE.get());
         helper.startSequence().thenWaitUntil(() -> network(a.network())).thenExecute(() -> {
             Object2LongOpenHashMap<StoredKey<?>> inputs = new Object2LongOpenHashMap<>();
             inputs.put(RAW_IRON, 1);
             var access = helper.getLevel().registryAccess();
-            helper.assertValueEqual(
-                    CraftingDispatcher.dispatch(network(a.network()), ironFirst, 1, inputs, DispatchStrategy.FASTEST),
-                    1, "one craft in");
+            helper.assertValueEqual(dispatch(helper, network(a.network()), ironFirst, 1, inputs), 1, "one craft in");
             CompoundTag saved = a.saveWithoutMetadata(access);
-            String list = String.valueOf(saved.get("expected"));
+            String list = String.valueOf(saved);
             int last = -1;
             for (Item item : items) {
                 int at = list.indexOf(BuiltInRegistries.ITEM.getKey(item).getPath());
                 helper.assertTrue(at > last, "pattern order: " + list);
                 last = at;
             }
-            PatternProviderBlockEntity copy = new PatternProviderBlockEntity(a.getBlockPos(), a.getBlockState());
+            InterfaceBlockEntity copy = new InterfaceBlockEntity(a.getBlockPos(), a.getBlockState());
             copy.loadWithComponents(saved, access);
             helper.assertValueEqual(copy.saveWithoutMetadata(access), saved, "saved again as loaded");
         }).thenSucceed();
@@ -356,9 +312,8 @@ public final class CraftingStoredKeyGameTests {
     }
 
     /**
-     * No pattern holds energy or an unknown resource: the api refuses both, and a pattern item with a key of a missing
-     * kind stays kept in its provider. Its output is not craftable and plans as missing, while the provider's other
-     * pattern plans.
+     * No pattern holds energy or an unknown resource: the api refuses both, and an output nothing makes plans as
+     * missing, while the network's recipe plans.
      */
     private static void neverPlanned(GameTestHelper helper) {
         RegistryOps<Tag> ops = CellGameTests.ops(helper);
@@ -383,29 +338,24 @@ public final class CraftingStoredKeyGameTests {
             }
         }
 
-        Tag missing = withMissingKind(PatternCodecs.PATTERN
-                .encodeStart(ops,
-                        pattern(CraftingPattern.Kind.PROCESSING, List.of(exact(RAW_IRON, 1)), List.of(out(GOLD, 1))))
-                .getOrThrow());
-        ItemStack keptItem = new ItemStack(PatternContent.ENCODED_PATTERN.get());
-        keptItem.set(ModDataComponents.ENCODED_PATTERN.get(),
-                PatternCodecs.KEPT_PATTERN.parse(ops, missing).getOrThrow());
         CraftingPattern iron = pattern(CraftingPattern.Kind.PROCESSING, List.of(exact(RAW_IRON, 1)),
                 List.of(out(IRON, 1)));
-        PatternProviderBlockEntity provider = provider(helper, List.of(keptItem, PatternItem.encode(iron)));
-        helper.startSequence().thenWaitUntil(() -> network(provider.network())).thenExecute(() -> {
-            NetworkState network = network(provider.network());
-            NetworkGameTests.insert(network, RAW_IRON, 4);
-            helper.assertValueEqual(provider.logic().patterns(), List.of(iron), "only the readable pattern runs");
-            helper.assertTrue(!network.patterns().isCraftable(GOLD), "gold is not craftable");
-            PlanTree<StoredKey<?>> gold = CraftingPlanner.planNow(network, GOLD, 1).plan();
-            helper.assertValueEqual(gold.missing().getLong(GOLD), 1L, "gold missing");
-            for (PlanTree.Step<StoredKey<?>> step : gold.steps()) {
-                helper.assertTrue(step.pattern() == PlanTree.NO_PATTERN, "a step crafting " + step.key());
-            }
-            helper.assertTrue(CraftingPlanner.planNow(network, IRON, 2).plan().complete(), "iron plans");
-            helper.assertValueEqual(network.amount(energy), 0L, "energy is no stored resource");
-        }).thenSucceed();
+        InterfaceBlockEntity provider = provider(helper, List.of(iron));
+        helper.setBlock(NetworkGameTests.at(4), Blocks.FURNACE);
+        helper.startSequence().thenWaitUntil(() -> helper
+                .assertTrue(network(provider.network()).recipes().isCraftable(IRON), "the iron recipe on the network"))
+                .thenExecute(() -> {
+                    NetworkState network = network(provider.network());
+                    NetworkGameTests.insert(network, RAW_IRON, 4);
+                    helper.assertTrue(!network.recipes().isCraftable(GOLD), "gold is not craftable");
+                    PlanTree<StoredKey<?>> gold = CraftingPlanner.planNow(network, GOLD, 1).plan();
+                    helper.assertValueEqual(gold.missing().getLong(GOLD), 1L, "gold missing");
+                    for (PlanTree.Step<StoredKey<?>> step : gold.steps()) {
+                        helper.assertTrue(step.pattern() == PlanTree.NO_PATTERN, "a step crafting " + step.key());
+                    }
+                    helper.assertTrue(CraftingPlanner.planNow(network, IRON, 2).plan().complete(), "iron plans");
+                    helper.assertValueEqual(network.amount(energy), 0L, "energy is no stored resource");
+                }).thenSucceed();
     }
 
     /**
@@ -433,82 +383,16 @@ public final class CraftingStoredKeyGameTests {
         CraftingTestContent.Host host = host(helper, itemAndFluidPatterns());
         helper.startSequence().thenWaitUntil(() -> network(host.network())).thenExecute(() -> {
             NetworkState network = network(host.network());
-            helper.assertTrue(network.patterns().isCraftable(MUD), "mud craftable");
-            helper.assertValueEqual(network.patterns().patternsFor(WATER).size(), 1, "water patterns");
-            helper.assertTrue(network.patterns().craftableKeys().containsAll(List.of(STICK, PLANKS, WATER, MUD)),
+            helper.assertTrue(network.recipes().isCraftable(MUD), "mud craftable");
+            helper.assertValueEqual(network.recipes().snapshot().recipesFor(WATER).size(), 1, "water recipes");
+            helper.assertTrue(network.recipes().craftableKeys().containsAll(List.of(STICK, PLANKS, WATER, MUD)),
                     "craftable keys");
         }).thenSucceed();
     }
 
-    /** A provider written before Storage 0.10.0: it implements only the stack key {@code push}. */
-    @SuppressWarnings("deprecation") // the old method is what such a provider overrides
-    private static final class OldPushProvider implements PatternProvider {
-        private final List<CraftingPattern> patterns;
-        private final List<Map<StackKey, Long>> received = new ArrayList<>();
-
-        OldPushProvider(List<CraftingPattern> patterns) {
-            this.patterns = patterns;
-        }
-
-        @Override
-        public List<CraftingPattern> patterns() {
-            return patterns;
-        }
-
-        @Override
-        public boolean canAccept(CraftingPattern pattern) {
-            return patterns.contains(pattern);
-        }
-
-        @Override
-        public boolean push(CraftingPattern pattern, int crafts, Object2LongMap<StackKey> inputs) {
-            received.add(Map.copyOf(inputs));
-            return true;
-        }
-    }
-
     /**
-     * An addon provider that only overrides the old stack key {@code push} still gets the network's work: an item
-     * pattern's and a fluid pattern's inputs arrive as stack keys and leave the caller.
-     */
-    private static void oldPushProvider(GameTestHelper helper) {
-        ItemKey coal = ItemKey.of(Items.COAL);
-        FluidKey lava = FluidKey.of(Fluids.LAVA);
-        CraftingPattern torches = pattern(CraftingPattern.Kind.CRAFTING,
-                List.of(exact(StorageKeys.of(coal), 1), exact(STICK, 1)),
-                List.of(out(StorageKeys.of(ItemKey.of(Items.TORCH)), 4)));
-        CraftingPattern obsidian = pattern(CraftingPattern.Kind.PROCESSING, List.of(exact(StorageKeys.of(lava), 1_000)),
-                List.of(out(StorageKeys.of(ItemKey.of(Items.OBSIDIAN)), 1)));
-        OldPushProvider old = new OldPushProvider(List.of(torches, obsidian));
-        CraftingTestContent.Host host = host(helper, itemAndFluidPatterns());
-        helper.startSequence().thenWaitUntil(() -> network(host.network())).thenExecute(() -> {
-            NetworkState network = network(host.network());
-            network.patterns().register(old);
-            try {
-                Object2LongOpenHashMap<StoredKey<?>> items = new Object2LongOpenHashMap<>();
-                items.put(StorageKeys.of(coal), 2);
-                items.put(STICK, 2);
-                helper.assertValueEqual(
-                        CraftingDispatcher.dispatch(network, torches, 2, items, DispatchStrategy.FASTEST), 2,
-                        "torch crafts handed over");
-                helper.assertTrue(items.isEmpty(), "the item inputs left the caller");
-                Object2LongOpenHashMap<StoredKey<?>> fluid = new Object2LongOpenHashMap<>();
-                fluid.put(StorageKeys.of(lava), 1_000);
-                helper.assertValueEqual(
-                        CraftingDispatcher.dispatch(network, obsidian, 1, fluid, DispatchStrategy.FASTEST), 1,
-                        "obsidian craft handed over");
-                helper.assertTrue(fluid.isEmpty(), "the lava left the caller");
-                helper.assertValueEqual(old.received, List.of(Map.of(coal, 2L, STICK.key(), 2L), Map.of(lava, 1_000L)),
-                        "what the old push got");
-            } finally {
-                network.patterns().unregister(old);
-            }
-        }).thenSucceed();
-    }
-
-    /**
-     * The job driver's dispatch takes what the provider took out of its own map and leaves the rest: two crafts of
-     * 1,000 mB of water go into a fluid machine, 500 mB and an unused item stay with the caller.
+     * The job driver's dispatch takes what the worker took out of its own map and leaves the rest: two crafts of 1,000
+     * mB of water go into a fluid machine, 500 mB and an unused item stay with the caller.
      */
     private static void dispatchFluid(GameTestHelper helper) {
         StoredKey<FluidKey> lava = StorageKeys.of(FluidKey.of(Fluids.LAVA));
@@ -516,12 +400,12 @@ public final class CraftingStoredKeyGameTests {
                 List.of(new PatternInput(new PatternIngredient.Exact(WATER), 1_000, Optional.of(Direction.UP), false)),
                 List.of(out(lava, 1_000)), Optional.empty(), Optional.empty());
         helper.setBlock(NetworkGameTests.at(4), ProviderTestContent.FLUID_MACHINE.get());
-        PatternProviderBlockEntity provider = provider(helper, List.of(PatternItem.encode(pattern)));
+        InterfaceBlockEntity provider = provider(helper, List.of(pattern));
         helper.startSequence().thenWaitUntil(() -> network(provider.network())).thenExecute(() -> {
             Object2LongOpenHashMap<StoredKey<?>> inputs = new Object2LongOpenHashMap<>();
             inputs.put(WATER, 2_500);
             inputs.put(DIRT, 3);
-            helper.assertValueEqual(CraftingDispatcher.dispatch(network(provider.network()), pattern, 2, inputs), 2,
+            helper.assertValueEqual(dispatch(helper, network(provider.network()), pattern, 2, inputs), 2,
                     "two crafts handed over");
             helper.assertValueEqual(Map.copyOf(inputs), Map.of(WATER, 500L, DIRT, 3L), "what stays with the caller");
             ProviderTestContent.FluidMachine machine = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4),

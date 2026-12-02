@@ -4,7 +4,6 @@ import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.board.client.BoardScreen;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternPanel;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
 import dev.silencebound.maxtech.storage.cell.FilterKeys;
 import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.ChemicalCellContent;
@@ -12,7 +11,6 @@ import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.ChemicalIngredi
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.port.PortFilter;
 import dev.silencebound.maxtech.storage.port.client.PortScreen;
-import dev.silencebound.maxtech.storage.terminal.client.TerminalScreen;
 import dev.silencebound.maxtech.storage.terminal.filter.client.ViewFilterScreen;
 import dev.silencebound.maxtech.storage.tool.wheel.WheelPins;
 import dev.silencebound.maxtech.storage.tool.wheel.client.WheelScreen;
@@ -148,43 +146,6 @@ final class GhostTargets {
                         }
                     }
                 });
-            }
-            return targets;
-        }
-
-        @Override
-        public void onComplete() {
-        }
-    }
-
-    /** The pattern terminal's draft slots the draft's mode uses. */
-    static final class Pattern implements IGhostIngredientHandler<TerminalScreen> {
-        @Override
-        public <I> List<Target<I>> getTargetsTyped(TerminalScreen gui, ITypedIngredient<I> ingredient,
-                boolean doStart) {
-            List<Target<I>> targets = new ArrayList<>();
-            if (key(ingredient.getIngredient()) == null) {
-                return targets;
-            }
-            for (int slot = 0; slot < PatternPanel.SLOTS; slot++) {
-                Rect2i area = gui.patternSlotArea(slot);
-                if (area != null) {
-                    int target = slot;
-                    targets.add(new Target<>() {
-                        @Override
-                        public Rect2i getArea() {
-                            return area;
-                        }
-
-                        @Override
-                        public void accept(I dropped) {
-                            StoredKey<?> key = key(dropped);
-                            if (key != null) {
-                                gui.dropOnPattern(target, key);
-                            }
-                        }
-                    });
-                }
             }
             return targets;
         }

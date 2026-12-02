@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.JobRun;
 import dev.silencebound.maxtech.storage.crafting.job.JobState;
 import dev.silencebound.maxtech.storage.crafting.job.JobToastPayload;
-import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
 import dev.silencebound.maxtech.storage.crafting.request.CraftingSession;
 import dev.silencebound.maxtech.storage.crafting.request.RequestPayloads;
 import dev.silencebound.maxtech.storage.display.RowFeed;
@@ -107,7 +107,7 @@ public final class CraftingFeed implements RowFeed {
             List<RequestPayloads.Stuck> stuck = CraftingSession.stuck(network, job, run);
             if (!stuck.isEmpty()) {
                 StuckReason reason = stuck.getFirst().reason();
-                row = ScreenRows.Row.of(reason.lock() ? ScreenRows.WARN : ScreenRows.BAD, text,
+                row = ScreenRows.Row.of(ScreenRows.BAD, text,
                         Component.translatable(CraftingTexts.STUCK, Component.translatable(reason.translationKey())));
             } else if (run.stalled()) {
                 row = ScreenRows.Row.of(ScreenRows.BAD, text, Component.translatable(CraftingTexts.STUCK,

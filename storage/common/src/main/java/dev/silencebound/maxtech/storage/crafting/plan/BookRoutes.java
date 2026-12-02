@@ -13,15 +13,14 @@ import dev.silencebound.maxtech.storage.crafting.pattern.PatternReturns;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternTable;
 import dev.silencebound.maxtech.storage.crafting.recipe.RecipeIndex;
 import dev.silencebound.maxtech.storage.crafting.recipe.RecipePatterns;
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
-import java.util.function.ToIntFunction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -31,11 +30,11 @@ import net.minecraft.world.level.material.Fluid;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The routes of one plan (recipe book PR 4): for each key the Recipe Book's recipes making it and the providers'
- * patterns, in the order the planner tries them. Highest priority first; at equal priority book recipes go before
- * providers' patterns (providers are removed later), and book recipes keep the {@link RecipeIndex}'s order. A key's
- * routes are worked out the first time the planner asks for them, so a plan converts only the recipes its tree touches,
- * whatever the book's size.
+ * The routes of one plan (recipe book PR 4): for each key the Recipe Book's recipes making it and, when a generator
+ * makes it, one generator route, in the order the planner tries them. Highest priority first; at equal priority the
+ * generator goes first (owner decision 2026-10-10: it never runs short) and book recipes keep the {@link RecipeIndex}'s
+ * order, which is book order (owner 2026-12-02). A key's routes are worked out the first time the planner asks for
+ * them, so a plan converts only the recipes its tree touches, whatever the book's size.
  *
  * <p>
  * Substitutes resolve here, into the planner's candidate list per input: a pinned slot takes its pin, a slot opened to
@@ -47,30 +46,25 @@ import org.jspecify.annotations.Nullable;
  * the key it took.
  *
  * <p>
- * Book recipes get pattern ids from {@code firstId} on, in the order they are converted, and their patterns and recipes
- * are kept for the result. A generator recipe plans as a {@link PlanTree#GENERATOR generator} step. Not thread-safe:
- * one instance serves one plan on its worker thread.
+ * Book recipes get pattern ids from 0 on, in the order they are converted, and their patterns and recipes are kept for
+ * the result. A generator recipe and a generator route plan as a {@link PlanTree#GENERATOR generator} step. Not
+ * thread-safe: one instance serves one plan on its worker thread.
  */
 final class BookRoutes implements Function<StoredKey<?>, List<Planner.Pattern<StoredKey<?>>>> {
     private final RecipeIndex index;
     private final Object2LongMap<StoredKey<?>> stock;
-    private final Map<StoredKey<?>, List<Planner.Pattern<StoredKey<?>>>> providers;
-    private final ToIntFunction<Planner.Pattern<StoredKey<?>>> providerPriority;
-    private final int firstId;
+    /** Keys generators make, with their highest priority; read-only. */
+    private final Object2IntMap<StoredKey<?>> generators;
     private final Object2ObjectOpenHashMap<StoredKey<?>, List<Planner.Pattern<StoredKey<?>>>> routes = new Object2ObjectOpenHashMap<>();
     private final ObjectArrayList<CraftingPattern> patterns = new ObjectArrayList<>();
     private final ObjectArrayList<Recipe> recipes = new ObjectArrayList<>();
     /** Stored keys per tag, worked out once per plan. */
     private final Object2ObjectOpenHashMap<TagKey<?>, List<StoredKey<?>>> tagged = new Object2ObjectOpenHashMap<>();
 
-    BookRoutes(RecipeIndex index, Object2LongMap<StoredKey<?>> stock,
-            Map<StoredKey<?>, List<Planner.Pattern<StoredKey<?>>>> providers,
-            ToIntFunction<Planner.Pattern<StoredKey<?>>> providerPriority, int firstId) {
+    BookRoutes(RecipeIndex index, Object2LongMap<StoredKey<?>> stock, Object2IntMap<StoredKey<?>> generators) {
         this.index = index;
         this.stock = stock;
-        this.providers = providers;
-        this.providerPriority = providerPriority;
-        this.firstId = firstId;
+        this.generators = generators;
     }
 
     @Override
@@ -83,7 +77,7 @@ final class BookRoutes implements Function<StoredKey<?>, List<Planner.Pattern<St
         return known;
     }
 
-    /** The book recipes the routes converted so far, by pattern id minus {@code firstId}. */
+    /** The book recipes the routes converted so far, by pattern id. */
     List<Recipe> recipes() {
         return recipes;
     }
@@ -94,24 +88,30 @@ final class BookRoutes implements Function<StoredKey<?>, List<Planner.Pattern<St
     }
 
     private List<Planner.Pattern<StoredKey<?>>> merge(StoredKey<?> key) {
-        List<Planner.Pattern<StoredKey<?>>> theirs = providers.getOrDefault(key, List.of());
         List<Recipe> book = index.recipesFor(key);
-        if (book.isEmpty()) {
-            return theirs;
+        boolean generated = generators.containsKey(key);
+        if (book.isEmpty() && !generated) {
+            return List.of();
         }
-        List<Planner.Pattern<StoredKey<?>>> merged = new ArrayList<>(book.size() + theirs.size());
-        int p = 0;
+        List<Planner.Pattern<StoredKey<?>>> merged = new ArrayList<>(book.size() + 1);
+        int generatorPriority = generated ? generators.getInt(key) : 0;
         for (int b = 0; b < book.size(); b++) {
             Recipe recipe = book.get(b);
-            while (p < theirs.size() && providerPriority.applyAsInt(theirs.get(p)) > recipe.priority()) {
-                merged.add(theirs.get(p++));
+            if (generated && generatorPriority >= recipe.priority()) {
+                merged.add(generator(key));
+                generated = false;
             }
             merged.add(convert(recipe));
         }
-        while (p < theirs.size()) {
-            merged.add(theirs.get(p++));
+        if (generated) {
+            merged.add(generator(key));
         }
         return merged;
+    }
+
+    /** A generator step makes one unit per craft and has no inputs. */
+    private static Planner.Pattern<StoredKey<?>> generator(StoredKey<?> key) {
+        return new Planner.Pattern<>(PlanTree.GENERATOR, key, 1, 1f, List.of(), List.of());
     }
 
     private Planner.Pattern<StoredKey<?>> convert(Recipe recipe) {
@@ -121,7 +121,7 @@ final class BookRoutes implements Function<StoredKey<?>, List<Planner.Pattern<St
             return new Planner.Pattern<>(PlanTree.GENERATOR, main.key(), 1, 1f, List.of(), List.of());
         }
         CraftingPattern pattern = pattern(recipe);
-        int id = firstId + patterns.size();
+        int id = patterns.size();
         patterns.add(pattern);
         recipes.add(recipe);
         List<Planner.Input<StoredKey<?>>> inputs = new ArrayList<>(recipe.inputs().size());

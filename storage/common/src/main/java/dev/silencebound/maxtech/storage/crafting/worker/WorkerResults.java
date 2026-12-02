@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.worker;
 
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.api.crafting.Worker;
-import dev.silencebound.maxtech.storage.crafting.provider.CraftingDeliveries;
+import dev.silencebound.maxtech.storage.crafting.worker.CraftingDeliveries;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import java.util.List;
 

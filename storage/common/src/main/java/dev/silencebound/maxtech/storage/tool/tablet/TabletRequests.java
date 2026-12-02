@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
 import dev.silencebound.maxtech.storage.crafting.job.JobState;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
+import dev.silencebound.maxtech.storage.crafting.pattern.PatternNames;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.plan.PlanTree;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -69,8 +69,8 @@ public final class TabletRequests {
                     Component.translatable(CraftingTabletContent.failureKey(tree.failure().get()))));
         } else if (!tree.complete()) {
             Object2LongMap.Entry<StoredKey<?>> first = tree.missing().object2LongEntrySet().iterator().next();
-            tell(player, Component.translatable(CraftingTabletContent.PLAN_MISSING_KEY, PatternItem.name(result.key()),
-                    AmountFormat.compact(first.getLongValue()), PatternItem.name(first.getKey())));
+            tell(player, Component.translatable(CraftingTabletContent.PLAN_MISSING_KEY, PatternNames.name(result.key()),
+                    AmountFormat.compact(first.getLongValue()), PatternNames.name(first.getKey())));
         } else {
             CraftingJobs jobs = CraftingJobs.get(level);
             // Asking again for the same item replaces the waiting job; other planned jobs of the player are capped.
@@ -94,7 +94,7 @@ public final class TabletRequests {
             }
             jobs.put(CraftingJob.planned(result, Optional.of(requester), level.getGameTime()));
             tell(player, Component.translatable(CraftingTabletContent.QUEUED_KEY, AmountFormat.compact(result.amount()),
-                    PatternItem.name(result.key())));
+                    PatternNames.name(result.key())));
         }
     }
 

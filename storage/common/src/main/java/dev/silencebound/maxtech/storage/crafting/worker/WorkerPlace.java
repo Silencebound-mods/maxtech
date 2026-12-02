@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.worker;
 
 import dev.silencebound.maxtech.storage.api.crafting.Worker;
 import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
-import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;

@@ -1,13 +1,12 @@
 package dev.silencebound.maxtech.storage.dev;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cell.CellCasing;
 import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
@@ -91,8 +90,8 @@ final class ShowcaseExtras {
         Map<String, String> out = new LinkedHashMap<>();
         out.put(KEY + "emi1", "EMI is loaded:");
         out.put(KEY + "emi2", "the + in a recipe");
-        out.put(KEY + "emi3", "fills the crafting");
-        out.put(KEY + "emi4", "and pattern grids");
+        out.put(KEY + "emi3", "fills the grid");
+        out.put(KEY + "emi4", "and recipe editor");
         out.put(KEY + "create1", "Create stock link");
         out.put(KEY + "create2", "Open the ticker:");
         out.put(KEY + "create3", "it lists the net");
@@ -211,22 +210,24 @@ final class ShowcaseExtras {
     }
 
     /**
-     * The crafting progress station: a job for 8 iron ingots with only 5 raw iron stocked, smelted through a pattern
-     * provider and a furnace, with a blockers wall and a steps wall. The job is queued once the network is up.
+     * The crafting progress station: a job for 8 iron ingots with only 5 raw iron stocked, smelted through an interface
+     * and a furnace with the furnace's detected recipe in the Recipe Book, with a blockers wall and a steps wall. The
+     * job is queued once the network is up.
      */
     static BlockPos progress(Showcase.Pad pad) {
         BlockPos controller = pad.hub(13);
         drive(pad, 3, "holds the raw iron");
         pad.cpu(6);
         pad.label(6, 2, "CPU", "runs the job");
-        pad.provider(9, Showcase.DEVICES, Direction.NORTH, PatternItem.encode(
-                Showcase.pattern(CraftingPattern.Kind.PROCESSING, Items.RAW_IRON, 1, Items.IRON_INGOT, 1, null)));
+        pad.worker(9, 0, Showcase.DEVICES);
         pad.set(9, 0, Showcase.DEVICES - 1,
                 Blocks.FURNACE.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH));
         if (pad.level.getBlockEntity(pad.pos(9, 0, Showcase.DEVICES - 1)) instanceof Container furnace) {
             furnace.setItem(1, new ItemStack(Items.COAL, 64));
         }
-        pad.label(9, 2, "Pattern provider", "raw iron to ingots");
+        pad.label(9, 2, "Interface", "raw iron to ingots");
+        pad.library(12, Showcase.DEVICES, () -> pad.smelting());
+        pad.label(12, 2, "Recipe Library", "the furnace's recipe");
         pad.stock(controller, StorageKeys.of(ItemKey.of(Items.RAW_IRON)), 5);
         BlockPos blockers = wall(pad, 4, 10, 4, 3, true);
         show(pad, blockers, DisplaySettings.DEFAULT.withSource(DisplaySourceKind.CRAFTING_BLOCKERS));
@@ -239,14 +240,18 @@ final class ShowcaseExtras {
         return controller;
     }
 
-    /** Asks for 8 ingots once the network is powered, stocked and has its provider; true once asked or refused. */
+    /**
+     * Asks for 8 ingots once the network is powered, stocked and an interface runs the book's smelting recipe; true
+     * once asked or refused.
+     */
     private static boolean request(Showcase.Pad pad, BlockPos controller) {
         NetworkState network = StorageNetworks.network(pad.level, StorageNetworks.ID, controller);
+        StoredKey<?> ingot = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
         if (network == null || !network.isPowered() || Showcase.stockPending(pad.level, network)
-                || network.patterns().providerCount() == 0) {
+                || network.recipes().snapshot().recipesFor(ingot).isEmpty()) {
             return false;
         }
-        CraftingPlanner.Result plan = CraftingPlanner.planNow(network, StorageKeys.of(ItemKey.of(Items.IRON_INGOT)), 8);
+        CraftingPlanner.Result plan = CraftingPlanner.planNow(network, ingot, 8);
         JobQueue.Submission sent = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
                 JobQueue.Request.player(UUID.randomUUID()));
         if (sent.job().isEmpty()) {

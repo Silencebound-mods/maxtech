@@ -105,12 +105,11 @@ public final class StorageJeiPlugin implements IModPlugin {
     }
 
     /**
-     * JEI's "+" on the pattern terminal for every recipe type (it writes the draft), and on the storage terminal, where
-     * it pulls ingredients or requests crafting of a missing input.
+     * JEI's "+" on the storage terminal, where it pulls ingredients, requests crafting of a missing input or fills an
+     * open Recipe Book editor.
      */
     @Override
     public void registerRecipeTransferHandlers(IRecipeTransferRegistration registration) {
-        registration.addUniversalRecipeTransferHandler(new PatternTransferHandler());
         TerminalTransferHandlers.register(registration);
         // The crafting grid "+" for menus registered with CraftingGridMenus (the crafting tablet).
         for (CraftingGridMenus.Entry<?> menu : CraftingGridMenus.menus()) {
@@ -149,7 +148,6 @@ public final class StorageJeiPlugin implements IModPlugin {
                 return screen.extraAreas();
             }
         });
-        registration.addGhostIngredientHandler(TerminalScreen.class, new GhostTargets.Pattern());
         registration.addGhostIngredientHandler(BoardScreen.class, new GhostTargets.Board());
         registration.addGhostIngredientHandler(ViewFilterScreen.class, new GhostTargets.ViewFilter());
         registration.addGhostIngredientHandler(PortScreen.class, new GhostTargets.Port());

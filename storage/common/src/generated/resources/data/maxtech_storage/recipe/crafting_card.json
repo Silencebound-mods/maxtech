@@ -3,7 +3,7 @@
   "category": "redstone",
   "key": {
     "B": {
-      "item": "maxtech_storage:blank_pattern"
+      "tag": "maxtech_storage:basic_memory_processor"
     },
     "L": {
       "tag": "maxtech_storage:basic_logic_processor"

@@ -14,10 +14,6 @@ import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.controller.module.SecuritySettings;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
 import dev.silencebound.maxtech.storage.crafting.request.CraftingSession;
 import dev.silencebound.maxtech.storage.crafting.stock.BackgroundCrafting;
 import dev.silencebound.maxtech.storage.crafting.stock.InterfaceCardCrafting;
@@ -51,7 +47,6 @@ import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -264,11 +259,7 @@ public final class StockCardGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         helper.setBlock(NetworkGameTests.at(4), Blocks.FURNACE);
         BlockPos providerPos = NetworkGameTests.at(3);
-        helper.setBlock(providerPos, ProviderContent.PROVIDER.get().defaultBlockState()
-                .setValue(PatternProviderBlock.FACING, Direction.EAST));
-        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, providerPos,
-                PatternProviderBlockEntity.class);
-        provider.logic().slots().setItem(0, PatternItem.encode(smelt));
+        InterfaceBlockEntity provider = BookFeeds.provider(helper, providerPos, Direction.EAST, List.of(smelt));
         helper.setBlock(NetworkGameTests.at(2).above(), CpuContent.CORE_1.get());
         helper.setBlock(NetworkGameTests.at(3).above(), StockKeeperContent.KEEPER.get());
         StockKeeperBlockEntity keeper = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3).above(),
@@ -276,7 +267,7 @@ public final class StockCardGameTests {
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(
                         keeper.network() != null && keeper.network() == provider.network()
-                                && keeper.network().patterns().isCraftable(IRON),
+                                && keeper.network().recipes().isCraftable(IRON),
                         "the keeper and the provider's pattern on one network"))
                 .thenExecute(() -> {
                     NetworkState network = Objects.requireNonNull(keeper.network());

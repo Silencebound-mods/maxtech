@@ -4,7 +4,7 @@ import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
+import dev.silencebound.maxtech.storage.crafting.pattern.PatternNames;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import java.util.List;
@@ -100,7 +100,7 @@ public final class StockTexts {
     }
 
     private static Component name(StoredKey<?> key) {
-        return PatternItem.name(key);
+        return PatternNames.name(key);
     }
 
     /** "Keeps 64 of Iron Ingot". */

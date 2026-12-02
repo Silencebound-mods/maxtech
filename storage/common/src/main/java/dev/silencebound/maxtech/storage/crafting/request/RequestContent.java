@@ -8,9 +8,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.JobState;
 import dev.silencebound.maxtech.storage.crafting.order.OrderList;
-import dev.silencebound.maxtech.storage.crafting.overview.CrafterManager;
-import dev.silencebound.maxtech.storage.crafting.overview.PatternOverview;
-import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import dev.silencebound.maxtech.storage.terminal.RemoteCost;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
@@ -201,8 +199,6 @@ public final class RequestContent {
     /** Registers the payloads; called once during mod construction. */
     public static void init() {
         JobQueue.listen(CraftingSession::jobChanged);
-        PatternOverview.init();
-        CrafterManager.init();
         OrderList.init();
         CraftDestinations.register();
         // Loads the stuck reasons' texts before datagen runs.

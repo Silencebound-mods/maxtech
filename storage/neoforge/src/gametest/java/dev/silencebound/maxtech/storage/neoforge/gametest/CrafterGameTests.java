@@ -26,7 +26,7 @@ import dev.silencebound.maxtech.storage.crafting.job.CraftingRuns;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.JobRun;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
-import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
 import dev.silencebound.maxtech.storage.crafting.worker.MachineRun;
 import dev.silencebound.maxtech.storage.crafting.worker.WorkerDispatch;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;

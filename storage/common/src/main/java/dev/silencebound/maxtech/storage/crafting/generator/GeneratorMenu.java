@@ -4,8 +4,8 @@ import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
-import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.crafting.book.BookList;
+import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
 import dev.silencebound.maxtech.storage.label.LabelMenu;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
@@ -27,7 +27,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.ContainerData;
-import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.BucketItem;
@@ -196,7 +195,7 @@ public final class GeneratorMenu extends AbstractContainerMenu implements LabelM
         return data.get(DATA_CLAIM) != 0;
     }
 
-    /** The priority among patterns for the same output, from the priority tab's data slot. */
+    /** The priority among recipes for the same output, from the priority tab's data slot. */
     @Override
     public int priority() {
         return PriorityControl.read(priority);
@@ -233,12 +232,12 @@ public final class GeneratorMenu extends AbstractContainerMenu implements LabelM
 
     @Override
     public int minPriority() {
-        return PatternItem.MIN_PRIORITY;
+        return BookList.MIN_PRIORITY;
     }
 
     @Override
     public int maxPriority() {
-        return PatternItem.MAX_PRIORITY;
+        return BookList.MAX_PRIORITY;
     }
 
     @Override

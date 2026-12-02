@@ -12,8 +12,6 @@ import dev.silencebound.maxtech.lib.sync.SyncedListHolder;
 import dev.silencebound.maxtech.lib.sync.SyncedListType;
 import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridMenu;
 import dev.silencebound.maxtech.lib.gui.transfer.IngredientSource;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternPanel;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminal;
 import dev.silencebound.maxtech.storage.terminal.crafting.CraftingPanel;
 import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminal;
 import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalContent;
@@ -71,11 +69,9 @@ import org.jspecify.annotations.Nullable;
  * transaction each, after an access check; shift-clicking an inventory slot stores the stack. Status values travel as
  * data slots. A network terminal's menu also runs a {@link CraftingSession} for autocrafting requests (M7c). A crafting
  * terminal's menu ({@link CraftingTerminal}, its own menu type) adds the {@link CraftingPanel}: the grid's nine slots
- * and the result after the player's inventory, filled by a recipe viewer's "+" instead of the inventory. A pattern
- * terminal's menu ({@link PatternTerminal}, its own menu type) adds the {@link PatternPanel} instead: a draft without
- * slots, edited through {@link TerminalAction.Kind#PATTERN} buttons and ghost payloads, never through items. A source
- * with view filter slots ({@link TerminalSource#viewFilters}) adds them last; their filters reach the client through
- * the slot sync and only the client filters with them (B09 item 24). The client's slots follow the screen's size
+ * and the result after the player's inventory, filled by a recipe viewer's "+" instead of the inventory. A source with
+ * view filter slots ({@link TerminalSource#viewFilters}) adds them last; their filters reach the client through the
+ * slot sync and only the client filters with them (B09 item 24). The client's slots follow the screen's size
  * ({@link #relayout}).
  */
 public final class TerminalMenu extends AbstractContainerMenu
@@ -122,7 +118,6 @@ public final class TerminalMenu extends AbstractContainerMenu
     private final UpgradeSlot.Shown filtersShown = new UpgradeSlot.Shown();
     /** Whether the client's menu was opened from a universal terminal; read from the open buffer. */
     private boolean universal;
-    private final @Nullable PatternPanel patternPanel;
     /**
      * Whether the source tells this menu about changes. Set by the client's first refresh, not in the constructor: a
      * menu that never reaches the player never gets {@link #removed}, and would stay in the source's list.
@@ -135,13 +130,12 @@ public final class TerminalMenu extends AbstractContainerMenu
     private TerminalMenu(MenuType<?> type, int containerId, Inventory inventory, @Nullable TerminalSource source,
             ContainerData data, ServerSyncedList.@Nullable Sink<StoredKey<?>> sink,
             @Nullable Consumer<CustomPacketPayload> payloads, @Nullable TerminalGrid grid,
-            @Nullable PatternPanel pattern, @Nullable Container filters) {
+            @Nullable Container filters) {
         super(type, containerId);
         this.source = source;
         this.data = data;
-        this.patternPanel = pattern;
         // Slot positions matter only on the client, which moves them to its screen's size; the server keeps the base.
-        this.layout = new TerminalLayout(0, grid != null || pattern != null);
+        this.layout = new TerminalLayout(0, grid != null);
         {
             Container portInventory = inventory;
             int portLeft = INVENTORY_X;
@@ -222,14 +216,10 @@ public final class TerminalMenu extends AbstractContainerMenu
         };
         if (source instanceof CraftingTerminal terminal) {
             return new TerminalMenu(CraftingTerminalContent.MENU.get(), containerId, inventory, source, data, sink,
-                    payloads, terminal.grid(), null, source.viewFilters());
-        }
-        if (source instanceof PatternTerminal terminal) {
-            return new TerminalMenu(ModMenus.PATTERN_TERMINAL.get(), containerId, inventory, source, data, sink,
-                    payloads, null, new PatternPanel(terminal), source.viewFilters());
+                    payloads, terminal.grid(), source.viewFilters());
         }
         return new TerminalMenu(ModMenus.TERMINAL.get(), containerId, inventory, source, data, sink, payloads, null,
-                null, source.viewFilters());
+                source.viewFilters());
     }
 
     /**
@@ -305,16 +295,11 @@ public final class TerminalMenu extends AbstractContainerMenu
         return panel;
     }
 
-    /** The pattern terminal's draft; null for every other terminal. */
-    public @Nullable PatternPanel patternPanel() {
-        return patternPanel;
-    }
-
     /** The client's menu; its list and status are filled from the server. */
     public static TerminalMenu fromNetwork(int containerId, Inventory inventory, RegistryFriendlyByteBuf buffer) {
         buffer.readBlockPos();
         return new TerminalMenu(ModMenus.TERMINAL.get(), containerId, inventory, null, new SimpleContainerData(DATA),
-                null, null, null, null, clientFilters(buffer)).readUniversal(buffer);
+                null, null, null, clientFilters(buffer)).readUniversal(buffer);
     }
 
     private TerminalMenu readUniversal(RegistryFriendlyByteBuf buffer) {
@@ -341,16 +326,7 @@ public final class TerminalMenu extends AbstractContainerMenu
             RegistryFriendlyByteBuf buffer) {
         buffer.readBlockPos();
         return new TerminalMenu(CraftingTerminalContent.MENU.get(), containerId, inventory, null,
-                new SimpleContainerData(DATA), null, null, TerminalGrid.detached(), null, clientFilters(buffer))
-                .readUniversal(buffer);
-    }
-
-    /** The client's pattern terminal menu: a terminal menu with a pattern panel the server's drafts fill. */
-    public static TerminalMenu fromNetworkPattern(int containerId, Inventory inventory,
-            RegistryFriendlyByteBuf buffer) {
-        buffer.readBlockPos();
-        return new TerminalMenu(ModMenus.PATTERN_TERMINAL.get(), containerId, inventory, null,
-                new SimpleContainerData(DATA), null, null, null, new PatternPanel(null), clientFilters(buffer))
+                new SimpleContainerData(DATA), null, null, TerminalGrid.detached(), clientFilters(buffer))
                 .readUniversal(buffer);
     }
 
@@ -491,10 +467,6 @@ public final class TerminalMenu extends AbstractContainerMenu
             gridPanel.refresh(viewer);
         }
         super.broadcastChanges();
-        PatternPanel pattern = patternPanel;
-        if (pattern != null && viewer instanceof ServerPlayer serverPlayer) {
-            pattern.broadcast(serverPlayer, containerId);
-        }
         ServerSyncedList<StoredKey<?>> current = list;
         TerminalSource from = source;
         if (current == null || from == null || viewer == null) {
@@ -560,8 +532,6 @@ public final class TerminalMenu extends AbstractContainerMenu
                 panel != null && clicker instanceof ServerPlayer serverPlayer && panel.clear(serverPlayer);
             case GRID_REQUEST ->
                 panel != null && clicker instanceof ServerPlayer serverPlayer && panel.requestMissing(serverPlayer);
-            case PATTERN -> patternPanel != null && clicker instanceof ServerPlayer serverPlayer
-                    && patternPanel.click(serverPlayer, action.keyId(), getCarried());
             case REFRESH -> false;
         };
     }
@@ -737,10 +707,6 @@ public final class TerminalMenu extends AbstractContainerMenu
     /** The crafting terminal's grid slots; a plain terminal has no grid and is never filled through them. */
     @Override
     public int gridSlot(int cell) {
-        if (patternPanel != null) {
-            // No real slots: receiveRecipe hands the recipe to the pattern panel, so Lib's fill never asks.
-            return cell;
-        }
         if (panel == null) {
             throw new UnsupportedOperationException("A terminal has no crafting grid");
         }
@@ -762,12 +728,6 @@ public final class TerminalMenu extends AbstractContainerMenu
     public void receiveRecipe(ServerPlayer player, List<List<ItemStack>> cells, boolean maxTransfer) {
         TerminalSource from = source;
         CraftingPanel gridPanel = panel;
-        PatternPanel pattern = patternPanel;
-        if (pattern != null) {
-            // The recipe becomes a crafting draft; no items move.
-            pattern.receiveCrafting(player, cells);
-            return;
-        }
         if (gridPanel != null) {
             if (from != null && from.canAccess(player)) {
                 gridPanel.receiveRecipe(this, player, cells, maxTransfer);
@@ -845,9 +805,7 @@ public final class TerminalMenu extends AbstractContainerMenu
     @Override
     public boolean stillValid(Player viewer) {
         TerminalSource from = source;
-        PatternPanel pattern = patternPanel;
-        return from == null
-                || (from.stillValid(viewer) && from.canAccess(viewer) && (pattern == null || pattern.usable(viewer)));
+        return from == null || (from.stillValid(viewer) && from.canAccess(viewer));
     }
 
     @Override

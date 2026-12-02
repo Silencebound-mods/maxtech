@@ -20,7 +20,7 @@ import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuCoreBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuMenu;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuStatus;
-import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
 import dev.silencebound.maxtech.storage.crafting.worker.WorkerCounts;
 import dev.silencebound.maxtech.storage.display.ScreenRows;
 import dev.silencebound.maxtech.storage.display.crafting.CpuRows;

@@ -6,8 +6,6 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.condition.ConditionContent;
@@ -24,10 +22,10 @@ import dev.silencebound.maxtech.storage.crafting.generator.GeneratorSettings;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingDemand;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
-import dev.silencebound.maxtech.storage.crafting.pattern.GeneratorSource;
+import dev.silencebound.maxtech.storage.crafting.recipe.GeneratorSource;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.plan.PlanTree;
-import dev.silencebound.maxtech.storage.crafting.provider.CraftingDeliveries;
+import dev.silencebound.maxtech.storage.crafting.worker.CraftingDeliveries;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.tool.blueprint.DeviceSettings;
@@ -41,7 +39,6 @@ import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -207,7 +204,7 @@ public final class ConditionCraftingGameTests {
         UUID[] id = new UUID[1];
         helper.startSequence().thenWaitUntil(() -> network(entity)).thenExecute(() -> {
             NetworkState network = network(entity);
-            helper.assertTrue(network.patterns().isCraftable(COBBLE), "cobblestone shows as craftable");
+            helper.assertTrue(network.recipes().isCraftable(COBBLE), "cobblestone shows as craftable");
             CraftingPlanner.Result plan = CraftingPlanner.planNow(network, COBBLE, 10);
             helper.assertTrue(plan.plan().complete(), "nothing missing: " + plan.plan().missing());
             helper.assertValueEqual(plan.plan().steps().getFirst().pattern(), PlanTree.GENERATOR, "made on request");
@@ -472,9 +469,6 @@ public final class ConditionCraftingGameTests {
     }
 
     private static GeneratorSource source(ConditionSwitchBlockEntity entity) {
-        if (entity.patternProvider() instanceof GeneratorSource source) {
-            return source;
-        }
-        throw new GameTestAssertException("the switch is no generator source");
+        return entity.generatorSource();
     }
 }

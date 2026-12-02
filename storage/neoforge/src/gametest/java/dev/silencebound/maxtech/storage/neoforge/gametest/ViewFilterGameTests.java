@@ -8,13 +8,9 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalBlock;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalContent;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.part.PartType;
@@ -46,7 +42,6 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -75,7 +70,7 @@ import org.jspecify.annotations.Nullable;
 public final class ViewFilterGameTests {
     private static final String[] NAMES = {"view_filter_matching", "view_filter_menu_edits",
             "view_filter_slots_persist_and_drop", "view_filter_crafting_slots_persist_and_drop",
-            "view_filter_pattern_slots_persist_and_drop", "terminal_relayout_keeps_slots"};
+            "terminal_relayout_keeps_slots"};
     private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     private static final StoredKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
     private static final StoredKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
@@ -98,14 +93,7 @@ public final class ViewFilterGameTests {
             persistAndDrop(helper, pos, CraftingTerminalContent.TERMINAL_PART,
                     CraftingTerminalContent.TERMINAL_PART_ITEM.get());
         });
-        register(NAMES[4], helper -> {
-            BlockPos pos = new BlockPos(2, 1, 2);
-            helper.setBlock(pos, PatternTerminalContent.TERMINAL.get().defaultBlockState()
-                    .setValue(PatternTerminalBlock.FACING, Direction.SOUTH));
-            persistAndDrop(helper, pos, PatternTerminalContent.TERMINAL_PART,
-                    PatternTerminalContent.TERMINAL_PART_ITEM.get());
-        });
-        register(NAMES[5], ViewFilterGameTests::relayoutKeepsSlots);
+        register(NAMES[4], ViewFilterGameTests::relayoutKeepsSlots);
     }
 
     private ViewFilterGameTests() {
@@ -353,7 +341,7 @@ public final class ViewFilterGameTests {
     @SuppressWarnings("ReferenceEquality") // the same container object, not an equal one
     private static void relayoutKeepsSlots(GameTestHelper helper) {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
-        for (int kind = 0; kind < 3; kind++) {
+        for (int kind = 0; kind < 2; kind++) {
             RegistryFriendlyByteBuf open = new RegistryFriendlyByteBuf(Unpooled.buffer(),
                     helper.getLevel().registryAccess());
             open.writeBlockPos(BlockPos.ZERO);
@@ -362,8 +350,7 @@ public final class ViewFilterGameTests {
             open.writeBoolean(false);
             TerminalMenu menu = switch (kind) {
                 case 0 -> TerminalMenu.fromNetwork(1, player.getInventory(), open);
-                case 1 -> TerminalMenu.fromNetworkCrafting(1, player.getInventory(), open);
-                default -> TerminalMenu.fromNetworkPattern(1, player.getInventory(), open);
+                default -> TerminalMenu.fromNetworkCrafting(1, player.getInventory(), open);
             };
             boolean panel = kind > 0;
             List<Slot> before = List.copyOf(menu.slots);

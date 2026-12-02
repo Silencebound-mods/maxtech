@@ -5,8 +5,8 @@ import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
 import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternProvider;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternHost;
+import dev.silencebound.maxtech.storage.crafting.recipe.GeneratorHost;
+import dev.silencebound.maxtech.storage.crafting.recipe.GeneratorSource;
 import dev.silencebound.maxtech.storage.crafting.worker.WorkerHost;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import java.util.List;
@@ -26,7 +26,7 @@ import net.minecraft.world.level.block.state.BlockState;
 /** The generator provider's block entity: a {@link GeneratorLogic} and the signal it gives. Never ticks. */
 public final class GeneratorProviderBlockEntity extends StorageDeviceBlockEntity
         implements
-            PatternHost,
+            GeneratorHost,
             Prioritized,
             WorkerHost {
     /** How far beyond block reach the menu stays usable, as for vanilla containers. */
@@ -90,7 +90,7 @@ public final class GeneratorProviderBlockEntity extends StorageDeviceBlockEntity
         return workers;
     }
 
-    /** Where the planner tries it among patterns for the same output; read live by the next plan. */
+    /** Where the planner tries it among recipes for the same output; read live by the next plan. */
     @Override
     public int priority() {
         return logic.settings().priority();
@@ -102,7 +102,7 @@ public final class GeneratorProviderBlockEntity extends StorageDeviceBlockEntity
     }
 
     @Override
-    public PatternProvider patternProvider() {
+    public GeneratorSource generatorSource() {
         return logic;
     }
 

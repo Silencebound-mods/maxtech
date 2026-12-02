@@ -3,25 +3,21 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.recipe.ItemInput;
 import dev.silencebound.maxtech.lib.api.recipe.ItemOutput;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
-import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
+import dev.silencebound.maxtech.storage.api.crafting.Recipe;
+import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.controller.module.SecuritySettings;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternContent;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternDraft;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternEncoder;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternTransfer;
+import dev.silencebound.maxtech.storage.crafting.detect.DetectedRecipe;
+import dev.silencebound.maxtech.storage.crafting.library.LibraryCoreBlockEntity;
 import dev.silencebound.maxtech.storage.iface.InterfaceContent;
 import dev.silencebound.maxtech.storage.machine.MachineContent;
 import dev.silencebound.maxtech.storage.machine.MachineExport;
@@ -32,8 +28,8 @@ import dev.silencebound.maxtech.storage.machine.StorageMachineRecipe;
 import dev.silencebound.maxtech.storage.material.MaterialContent;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
@@ -41,15 +37,11 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -59,19 +51,19 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
- * The export button of Storage's machines (M7c): the pattern it writes equals what the pattern terminal encodes for the
- * same recipe, the button takes one blank and gives the pattern, it exports the recipe of the last run, and it follows
- * the access rules for a machine on a network (block or part) and one on none.
+ * The export button of Storage's machines (M7c): it adds the machine's recipe to the Recipe Book of the networks it
+ * touches as the recipe auto-detect lists for that machine (same book id), it exports the recipe of the last run, and
+ * it follows the access rules for a machine on a network (block or part) and one on none.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class MachineExportGameTests {
-    private static final String[] NAMES = {"machine_export_matches_terminal", "machine_export_button",
+    private static final String[] NAMES = {"machine_export_matches_detect", "machine_export_button",
             "machine_export_last_run", "machine_export_owner_access", "machine_export_network_access"};
     private static final BlockPos MACHINE = new BlockPos(2, 1, 1);
 
     static {
         TestStorage.init();
-        register(NAMES[0], MachineExportGameTests::matchesTerminal);
+        register(NAMES[0], MachineExportGameTests::matchesDetect);
         register(NAMES[1], MachineExportGameTests::button);
         register(NAMES[2], MachineExportGameTests::lastRun);
         register(NAMES[3], MachineExportGameTests::ownerAccess);
@@ -99,92 +91,37 @@ public final class MachineExportGameTests {
         return GameTestHelpers.getBlockEntity(helper, pos, ProcessingMachineBlockEntity.class);
     }
 
-    private static CraftingPattern exported(RecipeHolder<StorageMachineRecipe> holder) {
-        CraftingPattern pattern = MachineExport.pattern(holder);
-        if (pattern == null) {
-            throw new GameTestAssertException((holder.id() + " does not export"));
-        }
-        return pattern;
+    private static ResourceLocation blockId(MachineKind kind) {
+        return BuiltInRegistries.BLOCK.getKey(MachineContent.block(kind));
     }
 
-    private static RecipeHolder<StorageMachineRecipe> recipe(ProcessingMachineBlockEntity machine) {
-        RecipeHolder<StorageMachineRecipe> holder = machine.exportRecipe();
-        if (holder == null) {
-            throw new GameTestAssertException("the machine has no recipe to export");
+    private static Recipe exported(ServerLevel level, RecipeHolder<StorageMachineRecipe> holder, MachineKind kind) {
+        Recipe recipe = MachineExport.recipe(holder, level, blockId(kind));
+        if (recipe == null) {
+            throw new GameTestAssertException(holder.id() + " does not export");
         }
-        return holder;
+        return recipe;
     }
 
-    private static CraftingPattern patternOn(ItemStack stack) {
-        CraftingPattern pattern = PatternItem.pattern(stack);
-        if (pattern == null) {
-            throw new GameTestAssertException(("no pattern on " + stack));
-        }
-        return pattern;
+    private static void fill(ProcessingMachineBlockEntity machine) {
+        MachineGameTests.insert(machine, MachineGameTests.stack(MaterialContent.LOGIC_DIE.get(), 1));
+        MachineGameTests.insert(machine, MachineGameTests.stack(MaterialContent.INSULATED_COPPER_WIRE.get(), 2));
+        MachineGameTests.insert(machine, MachineGameTests.stack(MaterialContent.OSCILLATOR.get(), 1));
+        MachineGameTests.insert(machine, MachineGameTests.stack(MaterialContent.CIRCUIT_BOARD.get(), 1));
     }
 
-    private static int count(ServerPlayer player, Item item) {
-        int total = 0;
-        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
-            ItemStack stack = player.getInventory().getItem(i);
-            if (stack.is(item)) {
-                total += stack.getCount();
-            }
-        }
-        return total;
+    /** Whether an export went through the access check: added, or already in every book. */
+    private static boolean allowed(MachineExport.Result result) {
+        return result == MachineExport.Result.EXPORTED || result == MachineExport.Result.ALREADY;
     }
 
     /**
-     * What a recipe viewer's transfer would send for {@code recipe}, turned into a pattern by the terminal's own route
-     * ({@link PatternEncoder#receiveProcessing}): each input as its first item with the tag it came from, each output
-     * with chance 1.
+     * Every recipe of every processing machine exports to the recipe auto-detect lists for the machine: the same book
+     * id, so exporting a detected recipe is a duplicate, a processing recipe for that machine block, with its recipe
+     * id. A catalyst comes back and a chance output keeps its chance (a hand-made recipe with both shows them); an
+     * input matching no item exports nothing.
      */
-    private static CraftingPattern terminalPattern(ServerLevel level, RecipeHolder<StorageMachineRecipe> holder) {
-        StorageMachineRecipe recipe = holder.value();
-        List<PatternTransfer.Entry> inputs = new ArrayList<>();
-        for (ItemInput input : recipe.inputs()) {
-            Item first = input.ingredient().getItems()[0].getItem();
-            Optional<ResourceLocation> tag = Optional.empty();
-            if (input.ingredient().getValues().length == 1
-                    && input.ingredient().getValues()[0] instanceof Ingredient.TagValue(TagKey<Item> key)) {
-                tag = Optional.of(key.location());
-            }
-            inputs.add(new PatternTransfer.Entry(StorageKeys.of(ItemKey.of(first)), input.count(), tag, 1f));
-        }
-        List<PatternTransfer.Entry> outputs = new ArrayList<>();
-        for (ItemOutput output : recipe.outputs()) {
-            ItemStack stack = output.item().create();
-            outputs.add(new PatternTransfer.Entry(StorageKeys.of(ItemKey.of(stack.copyWithCount(1))), stack.getCount(),
-                    Optional.empty(), 1f));
-        }
-        PatternEncoder encoder = new PatternEncoder(() -> {
-        });
-        encoder.receiveProcessing(level,
-                new PatternTransfer(0, Optional.ofNullable(BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType())),
-                        Optional.of(holder.id()), inputs, outputs),
-                PatternDraft.INPUTS);
-        return encoder.draft().toPattern().orElseThrow();
-    }
-
-    /** The export's pattern with catalysts and chances put back to what a viewer transfer carries. */
-    private static CraftingPattern asTransfer(CraftingPattern pattern) {
-        List<PatternInput> inputs = new ArrayList<>();
-        for (PatternInput input : pattern.inputs()) {
-            inputs.add(new PatternInput(input.ingredient(), input.amount(), input.face(), false));
-        }
-        List<PatternOutput> outputs = new ArrayList<>();
-        for (PatternOutput output : pattern.outputs()) {
-            outputs.add(new PatternOutput(output.key(), output.amount(), 1f));
-        }
-        return new CraftingPattern(pattern.kind(), inputs, outputs, pattern.recipeType(), pattern.recipe());
-    }
-
-    /**
-     * Every recipe of every processing machine exports to what the terminal encodes for it, apart from the two things
-     * the export knows better: a catalyst is returned and a chance output keeps its chance. A hand-made recipe with
-     * both shows those.
-     */
-    private static void matchesTerminal(GameTestHelper helper) {
+    private static void matchesDetect(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         int compared = 0;
         int catalysts = 0;
@@ -193,12 +130,14 @@ public final class MachineExportGameTests {
                 continue;
             }
             int ofKind = 0;
+            WorkerType worker = new WorkerType.Machine(new WorkerType.Target.Block(blockId(kind)));
             for (RecipeHolder<StorageMachineRecipe> holder : level.getRecipeManager()
                     .getAllRecipesFor(MachineContent.recipeType(kind))) {
-                CraftingPattern exported = exported(holder);
-                helper.assertValueEqual(asTransfer(exported), terminalPattern(helper.getLevel(), holder),
-                        holder.id() + " as the terminal");
-                helper.assertTrue(exported.kind() == CraftingPattern.Kind.PROCESSING, "processing");
+                Recipe exported = exported(level, holder, kind);
+                helper.assertValueEqual(exported.id(), DetectedRecipe.bookId(holder.id(), worker),
+                        holder.id() + " has auto-detect's book id");
+                helper.assertValueEqual(exported.worker(), worker, "for the machine block");
+                helper.assertTrue(exported.mode() == Recipe.Mode.PROCESSING, "processing");
                 helper.assertValueEqual(exported.recipe(), Optional.of(holder.id()), "recipe id");
                 for (int i = 0; i < holder.value().inputs().size(); i++) {
                     boolean catalyst = !holder.value().inputs().get(i).consumed();
@@ -220,14 +159,13 @@ public final class MachineExportGameTests {
                         new ItemOutput(new ItemStackTemplate(Items.COAL), 2500)),
                 1, 10, Optional.empty());
         RecipeHolder<StorageMachineRecipe> holder = new RecipeHolder<>(MaxtechStorage.id("export_test"), made);
-        CraftingPattern pattern = exported(holder);
-        helper.assertValueEqual(pattern.inputs().get(0).amount(), 3L, "iron amount");
-        helper.assertTrue(!pattern.inputs().get(0).returned() && pattern.inputs().get(1).returned(), "shears returned");
-        helper.assertValueEqual(pattern.mainOutput(),
+        Recipe recipe = exported(level, holder, MachineKind.LITHOGRAPH);
+        helper.assertValueEqual(recipe.inputs().get(0).amount(), 3L, "iron amount");
+        helper.assertTrue(!recipe.inputs().get(0).returned() && recipe.inputs().get(1).returned(), "shears returned");
+        helper.assertValueEqual(recipe.mainOutput(),
                 new PatternOutput(StorageKeys.of(ItemKey.of(Items.GOLD_INGOT)), 2, 1f), "main output first");
-        helper.assertValueEqual(pattern.outputs().get(1).chance(), 0.25f, "byproduct chance");
+        helper.assertValueEqual(recipe.outputs().get(1).chance(), 0.25f, "byproduct chance");
 
-        // An input that matches no item cannot be written: no pattern, so the button reports no recipe.
         HolderSet.Named<Item> emptyTag = null;
         for (HolderSet.Named<Item> tag : (Iterable<HolderSet.Named<Item>>) BuiltInRegistries.ITEM.getTags()
                 .map(pair -> pair.getSecond())::iterator) {
@@ -242,15 +180,15 @@ public final class MachineExportGameTests {
         StorageMachineRecipe empty = new StorageMachineRecipe(MachineKind.ASSEMBLER, Optional.empty(),
                 List.of(new ItemInput(Ingredient.of(emptyTag.key()), 1)),
                 List.of(new ItemOutput(new ItemStackTemplate(Items.COAL), ItemOutput.ALWAYS)), 1, 10, Optional.empty());
-        helper.assertTrue(
-                MachineExport.pattern(new RecipeHolder<>(MaxtechStorage.id("export_test_empty"), empty)) == null,
-                "an empty tag gives no pattern");
+        helper.assertTrue(MachineExport.recipe(new RecipeHolder<>(MaxtechStorage.id("export_test_empty"), empty), level,
+                blockId(MachineKind.ASSEMBLER)) == null, "an empty tag gives no recipe");
         helper.succeed();
     }
 
     /**
-     * The button on a machine whose slots select a recipe: exportable, takes exactly one blank and hands over the
-     * pattern the export builds; with no blank it takes nothing.
+     * The button on a machine whose slots select a recipe: nothing to export while empty; on no network there is no
+     * book to export into; beside a controller of a network with a library it adds the recipe to the book once, and a
+     * second press finds it there.
      */
     private static void button(GameTestHelper helper) {
         ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "export_button");
@@ -261,88 +199,71 @@ public final class MachineExportGameTests {
         helper.assertTrue(!menu.exportable(), "an empty machine has nothing to export");
         helper.assertTrue(!menu.clickMenuButton(player, StorageMachineMenu.EXPORT_PATTERN), "no recipe, no export");
         helper.assertValueEqual(MachineExport.export(player, assembler), MachineExport.Result.NO_RECIPE, "no recipe");
-        MachineGameTests.insert(assembler, MachineGameTests.stack(MaterialContent.LOGIC_DIE.get(), 1));
-        MachineGameTests.insert(assembler, MachineGameTests.stack(MaterialContent.INSULATED_COPPER_WIRE.get(), 2));
-        MachineGameTests.insert(assembler, MachineGameTests.stack(MaterialContent.OSCILLATOR.get(), 1));
-        MachineGameTests.insert(assembler, MachineGameTests.stack(MaterialContent.CIRCUIT_BOARD.get(), 1));
+        fill(assembler);
+        BlockPos core = NetworkGameTests.at(1);
+        BlockPos library = core.below();
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(assembler.exportRecipe() != null, "recipe matched"))
                 .thenExecute(() -> {
                     helper.assertTrue(menu.exportable(), "exportable once matched");
-                    helper.assertValueEqual(MachineExport.export(player, assembler), MachineExport.Result.NO_BLANK,
-                            "no blank pattern");
-                    helper.assertValueEqual(count(player, PatternContent.ENCODED_PATTERN.get()), 0, "nothing given");
-                    player.getInventory().add(new ItemStack(PatternContent.BLANK_PATTERN.get(), 2));
+                    helper.assertValueEqual(MachineExport.export(player, assembler), MachineExport.Result.NO_LIBRARY,
+                            "no book on no network");
+                    // The controller beside the machine puts it on a network; the player owns it.
+                    NetworkGameTests.controller(helper, 1);
+                    NetworkGameTests.controllerEntity(helper, core).setOwner(OwnerRecord.of(player));
+                    BookCrafting.library(helper, library);
+                }).thenWaitUntil(() -> BookCrafting.book(helper, library, List.of())).thenExecute(() -> {
                     helper.assertTrue(menu.clickMenuButton(player, StorageMachineMenu.EXPORT_PATTERN), "the button");
-                    helper.assertValueEqual(count(player, PatternContent.BLANK_PATTERN.get()), 1, "one blank used");
-                    ItemStack encoded = player.getInventory().getItem(findEncoded(player));
-                    CraftingPattern pattern = patternOn(encoded);
-                    helper.assertValueEqual(pattern.mainOutput().key(),
+                    LibraryCoreBlockEntity core1 = GameTestHelpers.getBlockEntity(helper, library,
+                            LibraryCoreBlockEntity.class);
+                    Recipe expected = exported(helper.getLevel(), Objects.requireNonNull(assembler.exportRecipe()),
+                            MachineKind.ASSEMBLER);
+                    helper.assertValueEqual(core1.book().get(expected.id()), Optional.of(expected), "in the book");
+                    helper.assertValueEqual(expected.mainOutput().key(),
                             StorageKeys.of(ItemKey.of(MaterialContent.BASIC_LOGIC_PROCESSOR.get())), "main output");
-                    helper.assertValueEqual(pattern.recipeType(),
-                            Optional.ofNullable(
-                                    BuiltInRegistries.RECIPE_TYPE.getKey(recipe(assembler).value().getType())),
-                            "recipe type");
-                    helper.assertValueEqual(pattern, exported(recipe(assembler)), "the export's pattern");
+                    helper.assertValueEqual(MachineExport.export(player, assembler), MachineExport.Result.ALREADY,
+                            "a second press finds it there");
                     helper.assertTrue(!menu.clickMenuButton(player, 7), "an unknown button");
                 }).thenSucceed();
-    }
-
-    private static int findEncoded(ServerPlayer player) {
-        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
-            if (player.getInventory().getItem(i).is(PatternContent.ENCODED_PATTERN.get())) {
-                return i;
-            }
-        }
-        return 0;
     }
 
     /** After a run used up its inputs the machine still exports the recipe it ran. */
     private static void lastRun(GameTestHelper helper) {
         ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "export_last_run");
-        player.getInventory().add(new ItemStack(PatternContent.BLANK_PATTERN.get()));
         ProcessingMachineBlockEntity assembler = machine(helper, MachineKind.ASSEMBLER, MACHINE);
-        MachineGameTests.insert(assembler, MachineGameTests.stack(MaterialContent.LOGIC_DIE.get(), 1));
-        MachineGameTests.insert(assembler, MachineGameTests.stack(MaterialContent.INSULATED_COPPER_WIRE.get(), 2));
-        MachineGameTests.insert(assembler, MachineGameTests.stack(MaterialContent.OSCILLATOR.get(), 1));
-        MachineGameTests.insert(assembler, MachineGameTests.stack(MaterialContent.CIRCUIT_BOARD.get(), 1));
+        fill(assembler);
         MachineGameTests.charge(assembler, 20_000);
         helper.startSequence()
                 .thenWaitUntil(
                         () -> helper.assertValueEqual(assembler.outputs().stack(0).getCount(), 1, "one processor"))
                 .thenWaitUntil(() -> helper.assertTrue(assembler.currentRecipe() == null, "nothing selected now"))
                 .thenExecute(() -> {
-                    helper.assertValueEqual(MachineExport.export(player, assembler), MachineExport.Result.EXPORTED,
-                            "exports the last run");
+                    RecipeHolder<StorageMachineRecipe> holder = assembler.exportRecipe();
+                    helper.assertTrue(holder != null, "the last run's recipe");
                     helper.assertValueEqual(
-                            patternOn(player.getInventory().getItem(findEncoded(player))).mainOutput().key(),
+                            exported(helper.getLevel(), Objects.requireNonNull(holder), MachineKind.ASSEMBLER)
+                                    .mainOutput().key(),
                             StorageKeys.of(ItemKey.of(MaterialContent.BASIC_LOGIC_PROCESSOR.get())),
                             "the last run's output");
+                    helper.assertValueEqual(MachineExport.export(player, assembler), MachineExport.Result.NO_LIBRARY,
+                            "exportable, though no book is in reach");
                 }).thenSucceed();
     }
 
-    /**
-     * A machine on no network follows its owner: a stranger is refused, the owner is not, and a refusal costs nothing.
-     */
+    /** A machine on no network follows its owner: a stranger is refused, the owner is not. */
     private static void ownerAccess(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer owner = NetworkGameTests.player(level, "export_owner");
         ServerPlayer stranger = NetworkGameTests.player(level, "export_stranger");
         ProcessingMachineBlockEntity assembler = machine(helper, MachineKind.ASSEMBLER, MACHINE);
         assembler.setOwner(OwnerRecord.of(owner));
-        MachineGameTests.insert(assembler, MachineGameTests.stack(MaterialContent.LOGIC_DIE.get(), 1));
-        MachineGameTests.insert(assembler, MachineGameTests.stack(MaterialContent.INSULATED_COPPER_WIRE.get(), 2));
-        MachineGameTests.insert(assembler, MachineGameTests.stack(MaterialContent.OSCILLATOR.get(), 1));
-        MachineGameTests.insert(assembler, MachineGameTests.stack(MaterialContent.CIRCUIT_BOARD.get(), 1));
-        stranger.getInventory().add(new ItemStack(PatternContent.BLANK_PATTERN.get()));
-        owner.getInventory().add(new ItemStack(PatternContent.BLANK_PATTERN.get()));
+        fill(assembler);
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(assembler.exportRecipe() != null, "matched"))
                 .thenExecute(() -> {
                     helper.assertValueEqual(MachineExport.export(stranger, assembler), MachineExport.Result.DENIED,
                             "a stranger");
-                    helper.assertValueEqual(count(stranger, PatternContent.BLANK_PATTERN.get()), 1, "blank kept");
-                    helper.assertValueEqual(MachineExport.export(owner, assembler), MachineExport.Result.EXPORTED,
-                            "the owner");
+                    helper.assertValueEqual(MachineExport.export(owner, assembler), MachineExport.Result.NO_LIBRARY,
+                            "the owner passes the check");
                 }).thenSucceed();
     }
 
@@ -357,6 +278,8 @@ public final class MachineExportGameTests {
         ServerPlayer depositor = NetworkGameTests.player(level, "export_depositor");
         ServerPlayer crafter = NetworkGameTests.player(level, "export_crafter");
         BlockPos core = NetworkGameTests.controller(helper, 1);
+        BlockPos library = core.below();
+        BookCrafting.library(helper, library);
         NetworkGameTests.controllerEntity(helper, core).setOwner(OwnerRecord.of(owner));
         // A cable with an interface part facing up at x = 2, an interface block at x = 3; a machine above each.
         NetworkGameTests.cables(helper, 2, 2, CableContent.STORAGE_CABLE_TIER_1.type().get());
@@ -369,18 +292,13 @@ public final class MachineExportGameTests {
         ProcessingMachineBlockEntity assembler = machine(helper, MachineKind.ASSEMBLER, NetworkGameTests.at(3).above());
         for (ProcessingMachineBlockEntity machine : List.of(assembler, partMachine)) {
             machine.setOwner(OwnerRecord.of(depositor));
-            MachineGameTests.insert(machine, MachineGameTests.stack(MaterialContent.LOGIC_DIE.get(), 1));
-            MachineGameTests.insert(machine, MachineGameTests.stack(MaterialContent.INSULATED_COPPER_WIRE.get(), 2));
-            MachineGameTests.insert(machine, MachineGameTests.stack(MaterialContent.OSCILLATOR.get(), 1));
-            MachineGameTests.insert(machine, MachineGameTests.stack(MaterialContent.CIRCUIT_BOARD.get(), 1));
-        }
-        for (ServerPlayer player : List.of(depositor, crafter, owner)) {
-            player.getInventory().add(new ItemStack(PatternContent.BLANK_PATTERN.get(), 3));
+            fill(machine);
         }
         BlockPos module = core.above();
         helper.startSequence().thenWaitUntil(() -> {
             helper.assertTrue(assembler.exportRecipe() != null && partMachine.exportRecipe() != null, "matched");
             helper.assertTrue(NetworkGameTests.network(helper, NetworkGameTests.at(3)) != null, "interface joined");
+            BookCrafting.book(helper, library, List.of());
         }).thenExecute(() -> {
             helper.assertValueEqual(MachineExport.export(depositor, assembler), MachineExport.Result.DENIED,
                     "the machine's owner is not the network's owner");
@@ -396,14 +314,10 @@ public final class MachineExportGameTests {
                 .thenExecute(() -> {
                     helper.assertValueEqual(MachineExport.export(depositor, assembler), MachineExport.Result.DENIED,
                             "deposit access is not enough");
-                    helper.assertValueEqual(MachineExport.export(crafter, assembler), MachineExport.Result.EXPORTED,
-                            "craft access");
+                    helper.assertTrue(allowed(MachineExport.export(crafter, assembler)), "craft access");
                     helper.assertValueEqual(MachineExport.export(depositor, partMachine), MachineExport.Result.DENIED,
                             "deposit access at a part");
-                    helper.assertValueEqual(MachineExport.export(crafter, partMachine), MachineExport.Result.EXPORTED,
-                            "craft access at a part");
-                    helper.assertValueEqual(count(depositor, PatternContent.BLANK_PATTERN.get()), 3,
-                            "a refusal keeps the blank");
+                    helper.assertTrue(allowed(MachineExport.export(crafter, partMachine)), "craft access at a part");
                 }).thenSucceed();
     }
 }

@@ -128,8 +128,6 @@ public final class ResearchGates {
     public static final ResourceLocation CO_PROCESSOR_ADVANCED = MaxtechStorage.id("co_processor_advanced");
     /** Elite CPU co-processors count towards their CPU's lanes. */
     public static final ResourceLocation CO_PROCESSOR_ELITE = MaxtechStorage.id("co_processor_elite");
-    /** The pattern provider's slots past its first nine (M7 area B). */
-    public static final ResourceLocation PROVIDER_SLOTS = MaxtechStorage.id("provider_slots");
     /** The stock keeper: without it a stock keeper requests nothing (M7 area D). */
     public static final ResourceLocation STOCK_KEEPER = MaxtechStorage.id("stock_keeper");
     /** The crafting card: without it a port's card requests nothing (M7 area D). */

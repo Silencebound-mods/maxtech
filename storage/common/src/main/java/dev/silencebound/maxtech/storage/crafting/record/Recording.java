@@ -52,6 +52,8 @@ final class Recording {
     private final MachineLook look = new MachineLook();
     final Task task = new Task();
     private boolean started;
+    /** Whether the last {@link #recipe()} left outputs out over {@link PatternCodecs#MAX_OUTPUTS}. */
+    private boolean outputsCut;
     private long lastChange;
     /** The server tick at which it times out, checked every server tick so a stopped interface cannot hold it. */
     long deadline;
@@ -99,6 +101,7 @@ final class Recording {
      * interface's group label or else that machine; empty when no machine did both.
      */
     Optional<Recipe> recipe() {
+        outputsCut = false;
         for (int i = 0; i < sides.size(); i++) {
             Optional<Recipe> recipe = recipe(tallies.get(i), sides.get(i));
             if (recipe.isPresent()) {
@@ -119,18 +122,30 @@ final class Recording {
             }
         }
         List<PatternOutput> outputs = new ArrayList<>();
+        boolean cut = false;
         for (Map.Entry<StoredKey<?>, Long> entry : tally.outputs()) {
-            if (outputs.size() < PatternCodecs.MAX_OUTPUTS && usable(entry.getKey())) {
+            if (!usable(entry.getKey())) {
+                continue;
+            }
+            if (outputs.size() < PatternCodecs.MAX_OUTPUTS) {
                 outputs.add(new PatternOutput(entry.getKey(), amount(entry.getValue()), 1f));
+            } else {
+                cut = true;
             }
         }
         Optional<WorkerType> worker = worker(side);
         if (inputs.isEmpty() || outputs.isEmpty() || worker.isEmpty()) {
             return Optional.empty();
         }
+        outputsCut = cut;
         return Optional.of(new Recipe(UUID.randomUUID(), Recipe.Mode.PROCESSING, inputs, picked, outputs,
                 Optional.empty(), Optional.empty(), worker.get(), 0, true, Recipe.Source.RECORDED,
                 Recipe.Substitutes.NONE, Map.of()));
+    }
+
+    /** Whether the last {@link #recipe()} kept only the first {@link PatternCodecs#MAX_OUTPUTS} outputs. */
+    boolean outputsCut() {
+        return outputsCut;
     }
 
     /** The interface's group label (batch D decision 5), or the machine on {@code side}. */

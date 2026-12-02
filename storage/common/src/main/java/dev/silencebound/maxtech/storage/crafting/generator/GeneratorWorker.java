@@ -7,7 +7,7 @@ import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingRuns;
-import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
 import dev.silencebound.maxtech.storage.crafting.worker.WorkerDispatch;
 import dev.silencebound.maxtech.storage.crafting.worker.WorkerPlace;
 import net.minecraft.core.BlockPos;

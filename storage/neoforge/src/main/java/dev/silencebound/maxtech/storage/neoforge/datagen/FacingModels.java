@@ -3,7 +3,6 @@ package dev.silencebound.maxtech.storage.neoforge.datagen;
 import dev.silencebound.maxtech.lib.shim.client.render.Quadrant;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorContent;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
 import dev.silencebound.maxtech.storage.p2p.P2PContent;
 import dev.silencebound.maxtech.storage.p2p.P2PKind;
 import dev.silencebound.maxtech.storage.research.source.SourceContent;
@@ -42,7 +41,6 @@ final class FacingModels {
         block(blockModels, SensorContent.SENSOR.get(), id("sensor/front"), id("sensor/side"));
         block(blockModels, WorldContent.PLACER.get(), id("world/placer_front"), id("world/side"));
         block(blockModels, WorldContent.BREAKER.get(), id("world/breaker_front"), id("world/side"));
-        block(blockModels, ProviderContent.PROVIDER.get(), id("pattern_provider_face"), id("pattern_provider_side"));
         block(blockModels, GeneratorContent.GENERATOR.get(), id("generator_provider_face"),
                 id("pattern_provider_side"));
         block(blockModels, SourceContent.MACHINE_OBSERVER.get(), id("machine_observer_front"),

@@ -9,15 +9,13 @@ import dev.silencebound.maxtech.storage.api.StorageContents;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.Craftables;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingMode;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.JobRun;
 import dev.silencebound.maxtech.storage.crafting.job.JobState;
 import dev.silencebound.maxtech.storage.crafting.job.QueueBackgroundCrafting;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
-import dev.silencebound.maxtech.storage.crafting.recipe.RecipeIndex;
+import dev.silencebound.maxtech.storage.crafting.pattern.PatternNames;
 import dev.silencebound.maxtech.storage.crafting.request.CraftingSession;
 import dev.silencebound.maxtech.storage.crafting.request.RequestPayloads;
 import dev.silencebound.maxtech.storage.crafting.stock.BackgroundCrafting;
@@ -38,7 +36,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.function.BiConsumer;
@@ -58,11 +55,11 @@ import org.jspecify.annotations.Nullable;
  * Every method takes the controller block the computer touches and works as that block's owner would at a terminal: the
  * network's {@link NetworkState#accessLevel} for the owner's stand-in player ({@link WorldActors}), which is the
  * security module's rule when the network has one and owner security otherwise. Reading needs {@link AccessLevel#VIEW},
- * requesting a craft {@link AccessLevel#CRAFT}. Reads come from the network's index snapshot and pattern registry:
- * taking the snapshot copies the totals once after a change (shared with other readers), and a page then walks it only
- * as far as it returns. Crafts go through Storage's background crafting ({@link QueueBackgroundCrafting}, the path
- * stock keepers and logic controllers use), so they plan on the worker pool, honour the network's automation limits and
- * queue as ordinary jobs. Server thread only; nothing here ticks.
+ * requesting a craft {@link AccessLevel#CRAFT}. Reads come from the network's index snapshot and Recipe Book: taking
+ * the snapshot copies the totals once after a change (shared with other readers), and a page then walks it only as far
+ * as it returns. Crafts go through Storage's background crafting ({@link QueueBackgroundCrafting}, the path stock
+ * keepers and logic controllers use), so they plan on the worker pool, honour the network's automation limits and queue
+ * as ordinary jobs. Server thread only; nothing here ticks.
  */
 // Items and fluids are registry singletons.
 @SuppressWarnings("ReferenceEquality")
@@ -184,7 +181,7 @@ public final class CcStorage {
     }
 
     /**
-     * One page of what the network can craft (some pattern or generator or Recipe Book recipe makes it), like
+     * One page of what the network can craft (an enabled recipe with a worker or a generator makes it), like
      * {@link #list}.
      */
     public static Map<String, Object> listCraftable(ControllerBlockEntity host, int offset, int limit,
@@ -196,15 +193,7 @@ public final class CcStorage {
         List<Object> items = new ArrayList<>(Math.min(max, 64));
         boolean more = false;
         int seen = 0;
-        Set<StoredKey<?>> patterned = network.patterns().craftableKeys();
-        RecipeIndex book = network.recipes().snapshot();
-        List<StoredKey<?>> all = new ArrayList<>(patterned);
-        for (StoredKey<?> key : book.outputs()) {
-            if (!patterned.contains(key)) {
-                all.add(key);
-            }
-        }
-        for (StoredKey<?> key : all) {
+        for (StoredKey<?> key : network.recipes().craftableKeys()) {
             if (!listed(key, only)) {
                 continue;
             }
@@ -217,8 +206,7 @@ public final class CcStorage {
             }
             items.add(describe(key));
         }
-        // The index is a new object whenever the book's recipes, workers or links change.
-        return page(31 * network.patterns().generation() + System.identityHashCode(book), skip, more, items);
+        return page(network.recipes().craftableGeneration(), skip, more, items);
     }
 
     /**
@@ -294,7 +282,7 @@ public final class CcStorage {
     /** Whether the network can craft the plain (no data components) item, fluid or other resource {@code name}. */
     public static boolean isCraftable(ControllerBlockEntity host, String name, @Nullable String kind) throws CcError {
         NetworkState network = network(host, AccessLevel.VIEW);
-        return Craftables.isCraftable(network, key(name, kind));
+        return network.recipes().isCraftable(key(name, kind));
     }
 
     // ---- crafting ----
@@ -315,7 +303,7 @@ public final class CcStorage {
             throw new CcError("amount must be between 1 and " + MAX_AMOUNT);
         }
         StoredKey<?> key = network.interned(key(name, kind));
-        if (!Craftables.isCraftable(network, key)) {
+        if (!network.recipes().isCraftable(key)) {
             return "not craftable: no pattern makes " + name;
         }
         if (!CraftingMode.current().extended()) {
@@ -447,7 +435,7 @@ public final class CcStorage {
     static Map<String, Object> describe(StoredKey<?> key) {
         Map<String, Object> row = new HashMap<>(8);
         row.put("name", name(key));
-        row.put("displayName", PatternItem.name(key).getString());
+        row.put("displayName", PatternNames.name(key).getString());
         row.put("kind",
                 key.type() == ResourceTypes.ITEM
                         ? "item"

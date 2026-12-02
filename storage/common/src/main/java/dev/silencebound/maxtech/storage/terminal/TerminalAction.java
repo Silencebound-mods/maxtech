@@ -45,9 +45,7 @@ public record TerminalAction(Kind kind, int keyId) {
         /** Return the crafting terminal's grid to the network (the clear button). */
         GRID_CLEAR(11),
         /** Order crafting jobs for what the crafting terminal's grid lacks of the last transferred recipe. */
-        GRID_REQUEST(12),
-        /** A pattern terminal's draft edit; the key id carries the pattern action and slot (PatternPanel). */
-        PATTERN(13);
+        GRID_REQUEST(12);
 
         private final int code;
 

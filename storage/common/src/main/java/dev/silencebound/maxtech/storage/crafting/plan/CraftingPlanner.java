@@ -1,6 +1,5 @@
 package dev.silencebound.maxtech.storage.crafting.plan;
 
-import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
@@ -8,34 +7,21 @@ import dev.silencebound.maxtech.lib.concurrent.BackgroundJob;
 import dev.silencebound.maxtech.lib.concurrent.WorkerPool;
 import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
-import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
-import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
-import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
-import dev.silencebound.maxtech.storage.crafting.pattern.NetworkPatterns;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternReturns;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternTable;
 import dev.silencebound.maxtech.storage.crafting.recipe.RecipeIndex;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.shim.Remainders;
 import it.unimi.dsi.fastutil.ints.Int2LongMap;
-import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
-import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import net.minecraft.core.Holder;
-import net.minecraft.core.HolderSet;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.level.material.Fluid;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -48,13 +34,13 @@ import org.jspecify.annotations.Nullable;
  * runs once per request, not per tick.
  *
  * <p>
- * Routes come from the network's Recipe Book ({@code NetworkRecipes}, recipe book PR 4) and its pattern providers, by
- * priority, book recipes first at equal priority; see {@link BookRoutes}. Providers go in a later step.
+ * Routes come from the network's Recipe Book ({@code NetworkRecipes}, recipe book PR 4) and its generators, by
+ * priority, book order at equal priority; see {@link BookRoutes}.
  *
  * <p>
  * The planner works on the network index's interned {@link StoredKey}s (ADR-0017). Every stored kind is planned: a
- * pattern with energy or an unknown resource never is (neither is ever in a pattern), and a request for one gets a
- * failed result ({@link PlanTree.Failure#ERROR}), so no job is ever made for it.
+ * recipe with energy or an unknown resource never is (neither is ever in a recipe), and a request for one gets a failed
+ * result ({@link PlanTree.Failure#ERROR}), so no job is ever made for it.
  */
 public final class CraftingPlanner {
     /** Re-plans when the stock moved while planning, before the result is handed over as it is. */
@@ -271,9 +257,7 @@ public final class CraftingPlanner {
         private final StoredKey<?>[] reservedKeys;
         private final StoredKey<?>[] keys;
         private final long[] amounts;
-        private final List<CraftingPattern> patterns;
-        private final IntList priorities;
-        /** Keys generator providers make (M7C item 11), with their highest priority; read-only. */
+        /** Keys generators make (M7C item 11), with their highest priority; read-only. */
         private final Object2IntMap<StoredKey<?>> generators;
         /** The Recipe Book's recipes the network can run, as of the request. */
         private final RecipeIndex recipes;
@@ -313,10 +297,7 @@ public final class CraftingPlanner {
                     n++;
                 }
             }
-            NetworkPatterns.Snapshot snapshot = network.patterns().snapshot();
-            this.patterns = snapshot.patterns();
-            this.priorities = snapshot.priorities();
-            this.generators = network.patterns().generatorPriorities();
+            this.generators = network.recipes().generatorPriorities();
             this.recipes = network.recipes().snapshot();
             this.nodeCap = StorageServerConfig.CRAFTING_PLANNER_NODE_CAP.getAsInt();
             this.timeLimitNanos = StorageServerConfig.CRAFTING_PLANNER_TIME_LIMIT_MS.getAsInt() * 1_000_000L;
@@ -339,37 +320,9 @@ public final class CraftingPlanner {
                 StoredKey<?> held = reservedKeys[i];
                 stock.put(held, Math.max(0, stock.getLong(held) - reserved.get(i).amount()));
             }
-            Object2ObjectOpenHashMap<StoredKey<?>, List<Planner.Pattern<StoredKey<?>>>> byOutput = new Object2ObjectOpenHashMap<>();
-            for (int i = 0; i < patterns.size(); i++) {
-                Planner.Pattern<StoredKey<?>> pattern = convert(i, patterns.get(i), stock);
-                if (pattern != null) {
-                    byOutput.computeIfAbsent(pattern.output(), k -> new ArrayList<>()).add(pattern);
-                }
-            }
-            // A generator provider is an infinite source without inputs. It joins its output's list first, so the
-            // stable priority sort below keeps it ahead of real patterns with the same priority (owner decision
-            // 2026-10-10: generators have a priority; on a tie the generator goes first, it never runs short).
-            for (Object2IntMap.Entry<StoredKey<?>> generated : generators.object2IntEntrySet()) {
-                List<Planner.Pattern<StoredKey<?>>> options = new ArrayList<>(
-                        byOutput.getOrDefault(generated.getKey(), List.of()));
-                options.addFirst(
-                        new Planner.Pattern<>(PlanTree.GENERATOR, generated.getKey(), 1, 1f, List.of(), List.of()));
-                byOutput.put(generated.getKey(), options);
-            }
-            // Highest priority first, each pattern once (M7C item 2); the planner falls back down the list. The
-            // generator entry's id is not a pattern index: its priority comes from the generators by its output.
-            for (var entries = byOutput.object2ObjectEntrySet().fastIterator(); entries.hasNext();) {
-                var entry = entries.next();
-                if (entry.getValue().size() > 1) {
-                    entry.setValue(PatternOrder.order(entry.getValue(), this::priority, this::samePattern));
-                }
-            }
-            // The Recipe Book's recipes join each key's routes when the planner first asks for the key.
-            BookRoutes book = recipes.isEmpty()
-                    ? null
-                    : new BookRoutes(recipes, stock, byOutput, this::priority, patterns.size());
-            Planner<StoredKey<?>> planner = new Planner<>(stock,
-                    book != null ? book : k -> byOutput.getOrDefault(k, List.of()),
+            // The Recipe Book's recipes and the generators join each key's routes when the planner first asks for it.
+            BookRoutes book = new BookRoutes(recipes, stock, generators);
+            Planner<StoredKey<?>> planner = new Planner<>(stock, book,
                     new Planner.Limits(nodeCap, start + timeLimitNanos, chanceCap, System::nanoTime));
             PlanTree<StoredKey<?>> tree;
             if (more.isEmpty()) {
@@ -382,109 +335,7 @@ public final class CraftingPlanner {
                 }
                 tree = planner.plan(List.of(rootKeys), amounts, craftRoot);
             }
-            if (book == null || book.recipes().isEmpty()) {
-                return new Result(key, amount, tree, patterns, false, more);
-            }
-            List<CraftingPattern> all = new ArrayList<>(patterns.size() + book.patterns().size());
-            all.addAll(patterns);
-            all.addAll(book.patterns());
-            return new Result(key, amount, tree, all, false, more, book.recipes(), patterns.size());
-        }
-
-        /** The priority of a planner entry: a real pattern's own, or for the generator entry its generators'. */
-        private int priority(Planner.Pattern<StoredKey<?>> pattern) {
-            return pattern.id() == PlanTree.GENERATOR
-                    ? generators.getInt(pattern.output())
-                    : priorities.getInt(pattern.id());
-        }
-
-        /** Whether two entries for one output are the same pattern; the generator entry is only itself. */
-        private boolean samePattern(Planner.Pattern<StoredKey<?>> a, Planner.Pattern<StoredKey<?>> b) {
-            if (a.id() < 0 || b.id() < 0) {
-                return a.id() == b.id();
-            }
-            return patterns.get(a.id()).equals(patterns.get(b.id()));
-        }
-
-        /**
-         * The planner's view of pattern {@code id}; null when a tag input matches nothing at all, or when the pattern
-         * makes or takes a key the network does not store (energy, an unknown resource).
-         */
-        private static Planner.@Nullable Pattern<StoredKey<?>> convert(int id, CraftingPattern pattern,
-                Object2LongMap<StoredKey<?>> stock) {
-            PatternOutput main = pattern.mainOutput();
-            if (!StorageKeys.storable(main.key())) {
-                return null;
-            }
-            List<Planner.Input<StoredKey<?>>> inputs = new ArrayList<>(pattern.inputs().size());
-            // Most patterns leave no remainder: the list is made for the first one.
-            @Nullable
-            List<Planner.Remainder<StoredKey<?>>> remainders = null;
-            for (int i = 0; i < pattern.inputs().size(); i++) {
-                PatternInput input = pattern.inputs().get(i);
-                if (input.ingredient() instanceof PatternIngredient.Exact exact && !StorageKeys.storable(exact.key())) {
-                    return null;
-                }
-                List<StoredKey<?>> candidates = candidates(input.ingredient(), stock);
-                if (candidates.isEmpty()) {
-                    return null;
-                }
-                // Marked returned, or a catalyst the recipe lists as an output too (M7C item 3).
-                boolean returned = PatternReturns.returned(pattern, i);
-                inputs.add(new Planner.Input<>(candidates, input.amount(), returned));
-                if (!returned && PatternTable.hasRemainders(pattern)) {
-                    Planner.Remainder<StoredKey<?>> remainder = remainder(candidates.getFirst(), input.amount());
-                    if (remainder != null) {
-                        if (remainders == null) {
-                            remainders = new ArrayList<>(1);
-                        }
-                        remainders.add(remainder);
-                    }
-                }
-            }
-            return new Planner.Pattern<>(id, main.key(), main.amount(), main.chance(), inputs,
-                    remainders == null ? List.of() : remainders);
-        }
-
-        /**
-         * The keys {@code ingredient} accepts: the exact key, or for a tag every stored key that matches, else the
-         * tag's first entry, so a shortfall names something. Tag checks read the registries' bound tags, which do not
-         * change outside a reload.
-         */
-        private static List<StoredKey<?>> candidates(PatternIngredient ingredient, Object2LongMap<StoredKey<?>> stock) {
-            if (ingredient instanceof PatternIngredient.Exact exact) {
-                return List.of(exact.key());
-            }
-            List<StoredKey<?>> matches = new ArrayList<>();
-            for (StoredKey<?> stored : stock.keySet()) {
-                if (ingredient.matches(stored)) {
-                    matches.add(stored);
-                }
-            }
-            Optional<StoredKey<?>> first = firstOfTag(ingredient);
-            if (first.isPresent() && !matches.contains(first.get())) {
-                matches.add(first.get());
-            }
-            return matches;
-        }
-
-        private static Optional<StoredKey<?>> firstOfTag(PatternIngredient ingredient) {
-            if (ingredient instanceof PatternIngredient.ItemTag tag) {
-                Optional<HolderSet.Named<Item>> set = BuiltInRegistries.ITEM.getTag(tag.tag());
-                if (set.isPresent()) {
-                    for (Holder<Item> holder : set.get()) {
-                        return Optional.of(new StoredKey<>(ResourceTypes.ITEM, ItemKey.of(holder.value())));
-                    }
-                }
-            } else if (ingredient instanceof PatternIngredient.FluidTag tag) {
-                Optional<HolderSet.Named<Fluid>> set = BuiltInRegistries.FLUID.getTag(tag.tag());
-                if (set.isPresent()) {
-                    for (Holder<Fluid> holder : set.get()) {
-                        return Optional.of(new StoredKey<>(ResourceTypes.FLUID, FluidKey.of(holder.value())));
-                    }
-                }
-            }
-            return Optional.empty();
+            return new Result(key, amount, tree, List.copyOf(book.patterns()), false, more, book.recipes(), 0);
         }
 
         /** Whether everything the plan takes from stock is still there. */

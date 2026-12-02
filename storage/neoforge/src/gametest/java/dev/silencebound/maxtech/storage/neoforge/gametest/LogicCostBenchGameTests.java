@@ -23,11 +23,7 @@ import dev.silencebound.maxtech.storage.condition.ConditionType;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.job.QueueBackgroundCrafting;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
 import dev.silencebound.maxtech.storage.crafting.stock.BackgroundCrafting;
 import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperContent;
@@ -227,8 +223,8 @@ public final class LogicCostBenchGameTests {
     /**
      * Row at z 1: core controller (x 1), test storage (x 2), logic controller (x 3), port "box" (x 4) into a chest (x
      * 5). Above: condition switch "lamp" in logic mode (x 1), drive "bank" (x 2), a sensor on a furnace (x 3) and one
-     * on a chest (x 4), both facing south. South: pattern provider (x 1) facing a furnace, a crafting CPU (x 2), a
-     * stock keeper "keeper" (x 3). North of the logic controller: a display panel "panel".
+     * on a chest (x 4), both facing south. South: an interface (x 1) working a furnace, a crafting CPU (x 2), a stock
+     * keeper "keeper" (x 3). North of the logic controller: a display panel "panel".
      */
     private static void bench(GameTestHelper helper) {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "bench_owner");
@@ -265,10 +261,7 @@ public final class LogicCostBenchGameTests {
                 List.of(in(Items.RAW_IRON, 1), in(Items.COAL, 1)), List.of(new PatternOutput(IRON, 1, 1f)),
                 Optional.empty(), Optional.empty());
         BlockPos providerPos = NetworkGameTests.at(1).south();
-        helper.setBlock(providerPos, ProviderContent.PROVIDER.get().defaultBlockState()
-                .setValue(PatternProviderBlock.FACING, Direction.SOUTH));
-        GameTestHelpers.getBlockEntity(helper, providerPos, PatternProviderBlockEntity.class).logic().slots().setItem(0,
-                PatternItem.encode(smelt));
+        BookFeeds.provider(helper, providerPos, Direction.SOUTH, List.of(smelt));
         helper.setBlock(providerPos.south(), Blocks.FURNACE);
         helper.setBlock(NetworkGameTests.at(2).south(), CpuContent.CORE_1.get());
         helper.setBlock(NetworkGameTests.at(3).south(), StockKeeperContent.KEEPER.get());
@@ -289,7 +282,7 @@ public final class LogicCostBenchGameTests {
         Moves moves = new Moves();
         helper.startSequence().thenWaitUntil(() -> {
             NetworkState network = LogicControllerGameTests.network(helper, entity);
-            helper.assertTrue(network.patterns().isCraftable(IRON), "pattern not on the network yet");
+            helper.assertTrue(network.recipes().isCraftable(IRON), "pattern not on the network yet");
             helper.assertTrue(
                     network.labels().has("box") && network.labels().has("lamp") && network.labels().has("bank")
                             && network.labels().has("keeper") && network.labels().has("panel"),

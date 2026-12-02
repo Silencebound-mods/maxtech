@@ -10,8 +10,6 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.crafter.CrafterCards;
 import dev.silencebound.maxtech.storage.crafting.job.CraftLimits;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingMode;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternCodecs;
-import dev.silencebound.maxtech.storage.crafting.provider.DispatchStrategy;
 import dev.silencebound.maxtech.storage.logic.ForEach;
 import dev.silencebound.maxtech.storage.logic.controller.GraphSlot;
 import dev.silencebound.maxtech.storage.logic.controller.HistoryEntry;
@@ -927,7 +925,7 @@ public final class StorageServerConfig {
         ConfigBuilder builder = BUILDER;
         builder.push("claims");
         CLAIMS_ENABLED = builder
-                .comment("Whether ports, sensors, pattern providers and P2P outputs ask land claim and protection",
+                .comment("Whether ports, sensors, interfaces and P2P outputs ask land claim and protection",
                         "mods before using the block they face, as their owner right-clicking it. A refused device",
                         "leaves that block alone. Only blocks with a block entity or an item, fluid or FE handler are",
                         "asked about, since other mods also react to the right-click; plain blocks are always allowed.",
@@ -2042,14 +2040,7 @@ public final class StorageServerConfig {
      * ({@code crafting.automationCpusKeptFree}); a network's controller can set its own.
      */
     public static final IntSupplier CRAFTING_AUTOMATION_CPUS_KEPT_FREE;
-    /**
-     * How a crafting step is shared among providers that have its pattern ({@code crafting.dispatchStrategy}); Recipe
-     * Book workers use the group rule instead (recipe book PR 5), and the key goes with the providers (PR 12).
-     */
-    public static final Supplier<DispatchStrategy> CRAFTING_DISPATCH_STRATEGY;
-    /** Pattern slots a provider gains with its research ({@code crafting.providerExtraSlots}). */
-    public static final IntSupplier CRAFTING_PROVIDER_EXTRA_SLOTS;
-    /** Ticks between a provider's looks at its machine's output while it waits ({@code crafting.providerPullTicks}). */
+    /** Ticks between a worker's looks at its machine's output while it waits ({@code crafting.providerPullTicks}). */
     public static final IntSupplier CRAFTING_PROVIDER_PULL_TICKS;
     /** MU the network pays for each craft of a crafter ({@code crafting.crafterEnergyPerCraft}; B09 item 29). */
     public static final LongSupplier CRAFTING_CRAFTER_ENERGY_PER_CRAFT;
@@ -2066,11 +2057,6 @@ public final class StorageServerConfig {
      * the order up ({@code crafting.generatorTimeoutTicks}).
      */
     public static final IntSupplier CRAFTING_GENERATOR_TIMEOUT_TICKS;
-    /**
-     * Most inputs the pattern terminal encodes into one processing pattern ({@code crafting.patternMaxInputs});
-     * patterns above a lowered cap keep working.
-     */
-    public static final IntSupplier CRAFTING_PATTERN_MAX_INPUTS;
 
     static {
         ConfigBuilder builder = BUILDER;
@@ -2094,17 +2080,8 @@ public final class StorageServerConfig {
                 "Free crafting CPUs automated jobs never take, so a player's request finds one. The default for",
                 "networks whose controller has no setting of its own.").defineInRange("automationCpusKeptFree",
                         CONFIG.intDefault("crafting.automationCpusKeptFree"), 0, CraftLimits.MAX_KEPT_FREE);
-        CRAFTING_DISPATCH_STRATEGY = builder.comment(
-                "How a crafting step is shared among pattern providers that have its pattern: fastest (earliest",
-                "estimated finish), round_robin (even shares in turn) or lowest_load (fewest crafts in flight).",
-                "Recipe Book workers ignore it: idle workers first, then the least busy, stuck ones skipped.")
-                .defineEnum("dispatchStrategy",
-                        CONFIG.enumDefault("crafting.dispatchStrategy", DispatchStrategy.class));
-        CRAFTING_PROVIDER_EXTRA_SLOTS = builder
-                .comment("Pattern slots a pattern provider gains on top of its nine once its owner has the research.")
-                .defineInRange("providerExtraSlots", CONFIG.intDefault("crafting.providerExtraSlots"), 0, 27);
         CRAFTING_PROVIDER_PULL_TICKS = builder
-                .comment("Ticks between a pattern provider's looks at its machine's output while it waits for results;",
+                .comment("Ticks between an interface's looks at its machine's output while it waits for results;",
                         "the machine's own change events wake it sooner.")
                 .defineInRange("providerPullTicks", CONFIG.intDefault("crafting.providerPullTicks"), 1, 1200);
         CRAFTING_CRAFTER_ENERGY_PER_CRAFT = builder
@@ -2126,11 +2103,6 @@ public final class StorageServerConfig {
                         "reports the craft as stuck and gives the order up; the running job orders again.")
                 .defineInRange("generatorTimeoutTicks", CONFIG.intDefault("crafting.generatorTimeoutTicks"), 20,
                         72_000);
-        CRAFTING_PATTERN_MAX_INPUTS = builder
-                .comment("Most inputs the pattern terminal encodes into one processing pattern. Patterns encoded",
-                        "before a lower cap keep working; the terminal only refuses to encode new ones above it.")
-                .defineInRange("patternMaxInputs", CONFIG.intDefault("crafting.patternMaxInputs"), 1,
-                        PatternCodecs.MAX_INPUTS);
         builder.pop();
     }
 

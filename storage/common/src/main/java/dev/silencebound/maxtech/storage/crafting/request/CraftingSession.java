@@ -2,7 +2,8 @@ package dev.silencebound.maxtech.storage.crafting.request;
 
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.sync.ServerSyncedList;
-import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
+import dev.silencebound.maxtech.storage.api.crafting.Recipe;
+import dev.silencebound.maxtech.storage.api.crafting.Worker;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorDispatch;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorLogic;
 import dev.silencebound.maxtech.storage.crafting.job.CraftDeliveries;
@@ -14,13 +15,11 @@ import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.JobRun;
 import dev.silencebound.maxtech.storage.crafting.job.JobState;
 import dev.silencebound.maxtech.storage.crafting.job.QueueBackgroundCrafting;
-import dev.silencebound.maxtech.storage.crafting.pattern.GeneratorSource;
-import dev.silencebound.maxtech.storage.crafting.pattern.NetworkPatterns;
+import dev.silencebound.maxtech.storage.crafting.recipe.GeneratorSource;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.plan.PlanTree;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderLogic;
-import dev.silencebound.maxtech.storage.crafting.recipe.RecipeIndex;
-import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.crafting.worker.WorkerPlace;
+import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -55,7 +54,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The crafting side of one player's open network terminal (M7c area C), owned by its menu on the server. It keeps the
- * client's list of craftable keys current (a Lib synced list with ids of its own, updated when the network's pattern
+ * client's list of craftable keys current (a Lib synced list with ids of its own, updated when the network's recipe
  * generation moves), plans requests on the worker pool ({@link CraftingPlanner#submitCrafted}) and starts the last plan
  * as a job through the CPU's {@link JobQueue} (on the CPU tier the client names; with missing leaves only in extended
  * mode, as a partial job), lists the network's jobs while the jobs screen is open and streams one watched job's
@@ -89,8 +88,6 @@ public final class CraftingSession {
     private int nextCraftableId;
     private @Nullable NetworkState craftablesOf;
     private long craftablesGeneration;
-    /** The Recipe Book index the list was last built from; the same object while no book, worker or link changed. */
-    private RecipeIndex craftablesIndex = RecipeIndex.EMPTY;
     private boolean craftablesDumped;
 
     private boolean planning;
@@ -113,7 +110,7 @@ public final class CraftingSession {
     private long[] remaining = new long[0];
     private boolean statusDirty;
     private long nextStatus;
-    /** The stuck providers the client was last told about (M7C item 9). */
+    /** The stuck workers the client was last told about (M7C item 9). */
     private List<RequestPayloads.Stuck> lastStuck = List.of();
 
     /**
@@ -494,11 +491,10 @@ public final class CraftingSession {
     }
 
     /**
-     * The providers holding up {@code job} (M7C item 9): for each step still owed its output, the providers with the
-     * step's pattern on {@code net} and linked networks that report a {@link StuckReason}, and for a generator step
-     * (M7C item 11) the generator providers for its key that report one; each provider once, at most
-     * {@link RequestPayloads#MAX_STUCK}. Empty for a job without progress. Called every status interval while a player
-     * watches the job, not per tick.
+     * The workers holding up {@code job} (M7C item 9): for each step still owed its output, the workers that run the
+     * step's recipe on {@code net} and linked networks and report a {@link StuckReason}, and for a generator step (M7C
+     * item 11) the generators for its key that report one; each worker once, at most {@link RequestPayloads#MAX_STUCK}.
+     * Empty for a job without progress. Called every status interval while a player watches the job, not per tick.
      */
     public static List<RequestPayloads.Stuck> stuck(NetworkState net, CraftingJob job, @Nullable JobRun run) {
         if (run == null) {
@@ -523,23 +519,9 @@ public final class CraftingSession {
             if (step.pattern() < 0 || run.received(i) >= step.toCraft()) {
                 continue;
             }
-            CraftingPattern pattern = job.patterns().get(step.pattern());
-            List<NetworkPatterns.Entry> entries = net.patterns().allPatternsFor(step.key());
-            for (int e = 0; e < entries.size(); e++) {
-                NetworkPatterns.Entry entry = entries.get(e);
-                if (!(entry.provider() instanceof ProviderLogic logic) || !entry.pattern().equals(pattern)) {
-                    continue;
-                }
-                StuckReason reason = logic.stuck();
-                if (reason == null) {
-                    continue;
-                }
-                if (seen.add(logic)) {
-                    out.add(new RequestPayloads.Stuck(logic.pos(), stepKey, reason));
-                    if (out.size() >= RequestPayloads.MAX_STUCK) {
-                        return out;
-                    }
-                }
+            Recipe recipe = job.recipeOf(step.pattern());
+            if (recipe != null && stuckWorkers(net, recipe, stepKey, seen, out)) {
+                return out;
             }
         }
         return out;
@@ -559,7 +541,7 @@ public final class CraftingSession {
         List<NetworkState> linked = net.linkedNetworks();
         for (int n = -1; n < linked.size(); n++) {
             NetworkState network = n < 0 ? net : linked.get(n);
-            List<GeneratorSource> generators = network.patterns().generatorsFor(key);
+            List<GeneratorSource> generators = network.recipes().generatorsFor(key);
             for (int g = 0; g < generators.size(); g++) {
                 if (!(generators.get(g) instanceof GeneratorLogic logic)) {
                     continue;
@@ -567,6 +549,32 @@ public final class CraftingSession {
                 StuckReason reason = logic.stuck();
                 if (reason != null && seen.add(logic)) {
                     out.add(new RequestPayloads.Stuck(logic.pos(), key, reason));
+                    if (out.size() >= RequestPayloads.MAX_STUCK) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Adds the workers on {@code net} and linked networks that run {@code recipe} and report a reason, each once;
+     * returns true once {@code out} is full.
+     */
+    private static boolean stuckWorkers(NetworkState net, Recipe recipe, StoredKey<?> key,
+            ReferenceOpenHashSet<Object> seen, List<RequestPayloads.Stuck> out) {
+        List<NetworkState> linked = net.linkedNetworks();
+        for (int n = -1; n < linked.size(); n++) {
+            NetworkState network = n < 0 ? net : linked.get(n);
+            List<Worker> workers = network.recipes().workers();
+            for (int w = 0; w < workers.size(); w++) {
+                if (!(workers.get(w) instanceof WorkerPlace place) || !place.runs(recipe.worker())) {
+                    continue;
+                }
+                StuckReason reason = place.stuck();
+                if (reason != null && seen.add(place)) {
+                    out.add(new RequestPayloads.Stuck(place.pos(), key, reason));
                     if (out.size() >= RequestPayloads.MAX_STUCK) {
                         return true;
                     }
@@ -671,7 +679,7 @@ public final class CraftingSession {
                 }
             }
             if (now >= nextStatus) {
-                // A provider can get stuck or free again without the job moving (M7C item 9).
+                // A worker can get stuck or free again without the job moving (M7C item 9).
                 List<RequestPayloads.Stuck> stuck = stuck(net, job, run);
                 if (statusDirty || !stuck.equals(lastStuck)) {
                     statusDirty = false;
@@ -770,7 +778,7 @@ public final class CraftingSession {
         return job == null || step < 0 || step >= job.steps().size() ? null : job.steps().get(step).key();
     }
 
-    @SuppressWarnings("ReferenceEquality") // a network is one object until it is rebuilt; an index until it changes
+    @SuppressWarnings("ReferenceEquality") // a network is one object until it is rebuilt
     private void syncCraftables(@Nullable NetworkState net, long now) {
         boolean dump = !craftablesDumped || net != craftablesOf;
         if (net != craftablesOf) {
@@ -779,29 +787,31 @@ public final class CraftingSession {
             craftableKeys.clear();
         }
         // Not monotonic since linked networks count (M7c area A): compare for equality only.
-        long generation = net == null ? -1 : net.patterns().generation();
-        // The same object while the books, their versions, the workers and the links stay (NetworkRecipes#snapshot).
-        RecipeIndex book = net == null ? RecipeIndex.EMPTY : net.recipes().snapshot();
-        if (!dump && generation == craftablesGeneration && book == craftablesIndex) {
+        long generation = net == null ? -1 : net.recipes().craftableGeneration();
+        if (!dump && generation == craftablesGeneration) {
             craftables.tick(now);
             return;
         }
         craftablesGeneration = generation;
-        craftablesIndex = book;
-        // Only storable outputs are craftable (NetworkPatterns, RecipeIndex), so nothing else is listed.
-        Set<StoredKey<?>> current = net == null ? Set.of() : net.patterns().craftableKeys();
-        Set<StoredKey<?>> booked = book.outputs();
+        // Only item and fluid outputs are craftable (the recipe index), so nothing else is listed.
+        Set<StoredKey<?>> current = net == null ? Set.of() : net.recipes().craftableKeys();
         for (ObjectIterator<Object2IntMap.Entry<StoredKey<?>>> it = craftableIds.object2IntEntrySet().fastIterator(); it
                 .hasNext();) {
             Object2IntMap.Entry<StoredKey<?>> entry = it.next();
-            if (!current.contains(entry.getKey()) && !booked.contains(entry.getKey())) {
+            if (!current.contains(entry.getKey())) {
                 craftables.changed(entry.getIntValue(), 0);
                 craftableKeys.remove(entry.getIntValue());
                 it.remove();
             }
         }
-        addCraftables(current);
-        addCraftables(booked);
+        for (StoredKey<?> key : current) {
+            if (!craftableIds.containsKey(key)) {
+                int id = nextCraftableId++;
+                craftableIds.put(key, id);
+                craftableKeys.put(id, key);
+                craftables.changed(id, 1);
+            }
+        }
         if (dump) {
             craftablesDumped = true;
             Int2LongOpenHashMap all = new Int2LongOpenHashMap(craftableKeys.size());
@@ -811,17 +821,6 @@ public final class CraftingSession {
             craftables.open(all, now);
         } else {
             craftables.tick(now);
-        }
-    }
-
-    private void addCraftables(Set<StoredKey<?>> keys) {
-        for (StoredKey<?> key : keys) {
-            if (!craftableIds.containsKey(key)) {
-                int id = nextCraftableId++;
-                craftableIds.put(key, id);
-                craftableKeys.put(id, key);
-                craftables.changed(id, 1);
-            }
         }
     }
 

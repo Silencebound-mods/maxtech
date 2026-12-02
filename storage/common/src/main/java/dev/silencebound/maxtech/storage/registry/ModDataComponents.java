@@ -5,7 +5,6 @@ import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.cell.CellContents;
 import dev.silencebound.maxtech.storage.cell.CellData;
 import dev.silencebound.maxtech.storage.condition.ConditionSettings;
@@ -15,9 +14,6 @@ import dev.silencebound.maxtech.storage.controller.recorder.ControllerRecorders;
 import dev.silencebound.maxtech.storage.crafting.crafter.CrafterCards;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorSettings;
 import dev.silencebound.maxtech.storage.crafting.job.CraftLimits;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternCodecs;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
-import dev.silencebound.maxtech.storage.crafting.provider.LockMode;
 import dev.silencebound.maxtech.storage.crafting.share.RecipeDataRef;
 import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperWorker;
 import dev.silencebound.maxtech.storage.crafting.stock.StockRule;
@@ -237,15 +233,6 @@ public final class ModDataComponents {
             .register("trace_start", () -> DataComponentType.<GlobalPos>builder().persistent(GlobalPos.CODEC)
                     .networkSynchronized(GlobalPos.STREAM_CODEC).build());
 
-    /**
-     * The pattern an encoded pattern carries (M7a), kept as saved when it no longer loads (an ingredient or output of a
-     * removed mod). Synced for its tooltip.
-     */
-    public static final RegistryEntry<DataComponentType<?>, DataComponentType<KeptValue<CraftingPattern>>> ENCODED_PATTERN = COMPONENTS
-            .register("encoded_pattern",
-                    () -> DataComponentType.<KeptValue<CraftingPattern>>builder().persistent(PatternCodecs.KEPT_PATTERN)
-                            .networkSynchronized(PatternCodecs.KEPT_STREAM_CODEC).build());
-
     /** Whether a port item holds a crafting card (M7c area D); only when it does. */
     public static final RegistryEntry<DataComponentType<?>, DataComponentType<Boolean>> PORT_CRAFTING_CARD = COMPONENTS
             .register("port_crafting_card", () -> DataComponentType.<Boolean>builder().persistent(Codec.BOOL)
@@ -254,14 +241,6 @@ public final class ModDataComponents {
     public static final RegistryEntry<DataComponentType<?>, DataComponentType<List<StockRule>>> STOCK_RULES = COMPONENTS
             .register("stock_rules", () -> DataComponentType.<List<StockRule>>builder()
                     .persistent(StockRule.CODEC.listOf(0, StockKeeperWorker.MAX_RULES)).build());
-    /** A pattern provider item whose blocking mode is off (M7c); absent means on, the default. */
-    public static final RegistryEntry<DataComponentType<?>, DataComponentType<Boolean>> PATTERN_PROVIDER_NON_BLOCKING = COMPONENTS
-            .register("pattern_provider_non_blocking", () -> DataComponentType.<Boolean>builder().persistent(Codec.BOOL)
-                    .networkSynchronized(ByteBufCodecs.BOOL).build());
-    /** A pattern provider's or crafter's lock mode (B09 item 26); only when it is not the default. */
-    public static final RegistryEntry<DataComponentType<?>, DataComponentType<LockMode>> PATTERN_PROVIDER_LOCK = COMPONENTS
-            .register("pattern_provider_lock", () -> DataComponentType.<LockMode>builder().persistent(LockMode.CODEC)
-                    .networkSynchronized(LockMode.STREAM_CODEC).build());
     /** An interface's blocking mode for its craft role (recipe book PR 5); only when it is not the default. */
     public static final RegistryEntry<DataComponentType<?>, DataComponentType<BlockingMode>> INTERFACE_BLOCKING = COMPONENTS
             .register("interface_blocking",
@@ -336,16 +315,6 @@ public final class ModDataComponents {
                             .networkSynchronized(
                                     NetworkNotices.Notice.STREAM_CODEC.apply(ByteBufCodecs.list(REMOTE_NOTICE_LIMIT)))
                             .build());
-
-    /**
-     * An encoded pattern's priority (M7C item 2), -999 to 999; only when not 0. Among patterns making the same item the
-     * planner tries the highest first. Synced for its tooltip.
-     */
-    public static final RegistryEntry<DataComponentType<?>, DataComponentType<Integer>> PATTERN_PRIORITY = COMPONENTS
-            .register("pattern_priority",
-                    () -> DataComponentType.<Integer>builder()
-                            .persistent(Codec.intRange(PatternItem.MIN_PRIORITY, PatternItem.MAX_PRIORITY))
-                            .networkSynchronized(ByteBufCodecs.VAR_INT).build());
 
     /**
      * The results a crafter (B09 item 29) still held in its buffer when it was broken; its patterns are vanilla's

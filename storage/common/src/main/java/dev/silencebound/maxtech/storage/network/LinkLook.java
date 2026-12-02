@@ -27,17 +27,16 @@ public enum LinkLook implements StringRepresentable {
      * fronts, whose line shows that the machine works, are not on it.
      */
     public static final List<String> FRONT_TEXTURES = List.of("block/bulk_drive_front", "block/drive/front",
-            "block/network_chest_front", "block/pattern_provider_face", "block/generator_provider_face",
-            "block/pattern_terminal_front", "block/crafting_terminal_front", "block/research_terminal_front",
-            "block/request_board_front", "block/mail_port_front", "block/terminal/screen", "block/sensor/front",
-            "block/interface/face", "block/condition_switch/front_off", "block/condition_switch/front_on",
-            "block/world/placer_front", "block/world/breaker_front", "block/world/collector", "block/p2p/item",
-            "block/p2p/fluid", "block/p2p/energy", "block/p2p/redstone", "block/bridge/face_tier_1",
-            "block/bridge/face_tier_2", "block/bridge/face_tier_3", "block/display/part_screen",
-            "block/port/front_import", "block/port/front_import_tier_2", "block/port/front_import_tier_3",
-            "block/port/front_export", "block/port/front_export_tier_2", "block/port/front_export_tier_3",
-            "block/io_port_front", "block/storage_block/front_tier_1", "block/storage_block/front_tier_2",
-            "block/storage_block/front_tier_3", "block/crafter_front");
+            "block/network_chest_front", "block/generator_provider_face", "block/crafting_terminal_front",
+            "block/research_terminal_front", "block/request_board_front", "block/mail_port_front",
+            "block/terminal/screen", "block/sensor/front", "block/interface/face", "block/condition_switch/front_off",
+            "block/condition_switch/front_on", "block/world/placer_front", "block/world/breaker_front",
+            "block/world/collector", "block/p2p/item", "block/p2p/fluid", "block/p2p/energy", "block/p2p/redstone",
+            "block/bridge/face_tier_1", "block/bridge/face_tier_2", "block/bridge/face_tier_3",
+            "block/display/part_screen", "block/port/front_import", "block/port/front_import_tier_2",
+            "block/port/front_import_tier_3", "block/port/front_export", "block/port/front_export_tier_2",
+            "block/port/front_export_tier_3", "block/io_port_front", "block/storage_block/front_tier_1",
+            "block/storage_block/front_tier_2", "block/storage_block/front_tier_3", "block/crafter_front");
 
     /** The overlay texture (under {@code textures/}) that draws this look's line, empty for online (no overlay). */
     public String overlayTexture() {

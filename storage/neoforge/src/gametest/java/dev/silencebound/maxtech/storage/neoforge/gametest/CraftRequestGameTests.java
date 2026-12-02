@@ -11,24 +11,20 @@ import dev.silencebound.maxtech.lib.sync.ClientSyncedList;
 import dev.silencebound.maxtech.lib.sync.SyncedListType;
 import dev.silencebound.maxtech.lib.sync.SyncedListUpdate;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
-import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.controller.module.SecuritySettings;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
+import dev.silencebound.maxtech.storage.crafting.library.LibraryCoreBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.JobRun;
 import dev.silencebound.maxtech.storage.crafting.job.JobState;
-import dev.silencebound.maxtech.storage.crafting.library.LibraryCoreBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
 import dev.silencebound.maxtech.storage.crafting.request.CraftingSession;
 import dev.silencebound.maxtech.storage.crafting.request.PlanView;
 import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
@@ -77,8 +73,8 @@ public final class CraftRequestGameTests {
     private static final String ROUND_TRIP = "craft_request_plan_round_trip";
     private static final String FURNACE = "craft_request_furnace_job";
     private static final String CRAFTABLES = "craft_request_craftables";
+    private static final String BOOK = "craft_request_book_crafter";
     private static final String PARTIAL = "craft_request_partial_start";
-    private static final String BOOK_CRAFTABLES = "craft_request_book_craftables";
     private static final StoredKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
     private static final StoredKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
     private static final StoredKey<ItemKey> LOG = StorageKeys.of(ItemKey.of(Items.OAK_LOG));
@@ -91,8 +87,8 @@ public final class CraftRequestGameTests {
         register(ROUND_TRIP, CraftRequestGameTests::roundTrip);
         register(FURNACE, CraftRequestGameTests::furnaceJob);
         register(CRAFTABLES, CraftRequestGameTests::craftables);
+        register(BOOK, CraftRequestGameTests::bookCrafter);
         register(PARTIAL, CraftRequestGameTests::partialStart);
-        register(BOOK_CRAFTABLES, CraftRequestGameTests::bookCraftables);
     }
 
     private CraftRequestGameTests() {
@@ -106,11 +102,10 @@ public final class CraftRequestGameTests {
     static void register(RegisterGameTestsEvent event) {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechStorage.id("craft_request"),
                 StorageTestEnvironment.plain());
-        for (String name : List.of(PERMISSIONS, ROUND_TRIP, CRAFTABLES, PARTIAL)) {
+        for (String name : List.of(PERMISSIONS, ROUND_TRIP, CRAFTABLES, PARTIAL, BOOK)) {
             StorageTests.test(event, environment, name, STRUCTURE, 300);
         }
         StorageTests.test(event, environment, FURNACE, STRUCTURE, 900);
-        StorageTests.test(event, environment, BOOK_CRAFTABLES, STRUCTURE, 600);
     }
 
     private static PatternInput in(PatternIngredient ingredient, long amount) {
@@ -153,6 +148,11 @@ public final class CraftRequestGameTests {
         NetworkState network = terminal(helper, terminal).network();
         if (network == null) {
             throw new GameTestAssertException("the terminal is in no network");
+        }
+        // A test host's recipes reach the book a few ticks after it joins: its network() is null until then.
+        if (helper.getBlockEntity(NetworkGameTests.at(3)) instanceof CraftingTestContent.Host host
+                && host.network() == null) {
+            throw new GameTestAssertException("the host's recipes are not planned yet");
         }
         return network;
     }
@@ -403,11 +403,7 @@ public final class CraftRequestGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         helper.setBlock(NetworkGameTests.at(4), Blocks.FURNACE);
         BlockPos providerPos = NetworkGameTests.at(3);
-        helper.setBlock(providerPos, ProviderContent.PROVIDER.get().defaultBlockState()
-                .setValue(PatternProviderBlock.FACING, Direction.EAST));
-        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, providerPos,
-                PatternProviderBlockEntity.class);
-        provider.logic().slots().setItem(0, PatternItem.encode(smelt));
+        BookFeeds.provider(helper, providerPos, Direction.EAST, List.of(smelt));
         helper.setBlock(NetworkGameTests.at(2).above(), CpuContent.CORE_1.get());
         BlockPos terminalPos = NetworkGameTests.at(0);
         helper.setBlock(terminalPos, TerminalContent.TERMINAL.get());
@@ -415,7 +411,7 @@ public final class CraftRequestGameTests {
         List<CustomPacketPayload> sent = new ArrayList<>();
         TerminalMenu[] menu = new TerminalMenu[1];
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(network(helper, terminalPos).patterns().isCraftable(iron),
+                .thenWaitUntil(() -> helper.assertTrue(network(helper, terminalPos).recipes().isCraftable(iron),
                         "the provider's pattern on the terminal's network"))
                 .thenExecute(() -> {
                     NetworkState network = network(helper, terminalPos);
@@ -532,7 +528,7 @@ public final class CraftRequestGameTests {
         List<CustomPacketPayload> sent = new ArrayList<>();
         TerminalMenu[] menu = new TerminalMenu[1];
         helper.startSequence().thenWaitUntil(() -> network(helper)).thenWaitUntil(() -> helper
-                .assertTrue(network(helper).patterns().isCraftable(STICK), "the host's pattern is registered"))
+                .assertTrue(network(helper).recipes().isCraftable(STICK), "the host's pattern is registered"))
                 .thenExecute(() -> {
                     menu[0] = open(helper, player, sent, 1);
                     List<SyncedListUpdate<StoredKey<?>>> updates = updates(helper, sent, RequestContent.CRAFTABLES);
@@ -564,7 +560,7 @@ public final class CraftRequestGameTests {
                 }).thenSucceed();
     }
 
-    /** The keys a client's craftable list holds after every update recorded in {@code sent}. */
+    /** The craftable keys a client holds after replaying every craftable update in {@code sent}. */
     private static Set<StoredKey<?>> clientCraftables(GameTestHelper helper, List<CustomPacketPayload> sent) {
         ClientSyncedList<StoredKey<?>> client = new ClientSyncedList<>();
         for (SyncedListUpdate<StoredKey<?>> update : updates(helper, sent, RequestContent.CRAFTABLES)) {
@@ -581,66 +577,57 @@ public final class CraftRequestGameTests {
     }
 
     /**
-     * A Recipe Book recipe makes its output craftable from the terminal without any pattern provider: sticks are
-     * listed, a request plans and runs on the Crafter until the sticks are stored, and disabling the recipe or breaking
-     * the Crafter takes them off the list again. Layout: the terminal at x = 0, a CPU above the device, the Crafter at
-     * x = 3 and the library at x = 4.
+     * A Recipe Book recipe for sticks with a Crafter on the network: the terminal lists sticks as craftable, a request
+     * plans and runs through the Crafter and stores the sticks; switching the recipe off takes sticks off the list and
+     * on again puts them back, and breaking the Crafter takes them off again.
      */
-    private static void bookCraftables(GameTestHelper helper) {
+    private static void bookCrafter(GameTestHelper helper) {
         BlockPos core = NetworkGameTests.controller(helper, 1);
         NetworkGameTests.power(helper, core, 1_000_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
-        helper.setBlock(NetworkGameTests.at(2).above(), CpuContent.CORE_1.get());
-        BlockPos crafterPos = NetworkGameTests.at(3);
-        BookCrafting.crafter(helper, crafterPos);
-        BlockPos library = NetworkGameTests.at(4);
+        BlockPos library = NetworkGameTests.at(2).below();
         BookCrafting.library(helper, library);
-        BlockPos terminalPos = NetworkGameTests.at(0);
-        helper.setBlock(terminalPos, TerminalContent.TERMINAL.get());
-        CraftingPattern sticks = new CraftingPattern(CraftingPattern.Kind.CRAFTING,
+        BlockPos crafterPos = NetworkGameTests.at(3);
+        var crafter = BookCrafting.crafter(helper, crafterPos);
+        helper.setBlock(NetworkGameTests.at(4), TerminalContent.TERMINAL.get());
+        helper.setBlock(NetworkGameTests.at(2).above(), CpuContent.CORE_1.get());
+        Recipe sticks = BookCrafting.recipe(new CraftingPattern(CraftingPattern.Kind.CRAFTING,
                 List.of(in(new PatternIngredient.Exact(PLANKS), 2)), List.of(new PatternOutput(STICK, 4, 1f)),
-                Optional.of(ResourceLocation.withDefaultNamespace("crafting")),
-                Optional.of(ResourceLocation.withDefaultNamespace("stick")));
-        Recipe recipe = BookCrafting.recipe(sticks);
-        Recipe disabled = new Recipe(recipe.id(), recipe.mode(), recipe.inputs(), recipe.picked(), recipe.outputs(),
-                recipe.recipeType(), recipe.recipe(), recipe.worker(), recipe.priority(), false, recipe.source(),
-                recipe.substitutes(), recipe.overrides());
+                Optional.empty(), Optional.of(ResourceLocation.withDefaultNamespace("stick"))));
+        Recipe off = new Recipe(sticks.id(), sticks.mode(), sticks.inputs(), sticks.picked(), sticks.outputs(),
+                sticks.recipeType(), sticks.recipe(), sticks.worker(), sticks.priority(), false, sticks.source(),
+                sticks.substitutes(), sticks.overrides());
         ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "cr_book");
         List<CustomPacketPayload> sent = new ArrayList<>();
         TerminalMenu[] menu = new TerminalMenu[1];
-        helper.startSequence().thenWaitUntil(() -> BookCrafting.book(helper, library, List.of(recipe)))
-                .thenExecute(() -> {
-                    NetworkState network = network(helper, terminalPos);
-                    helper.assertValueEqual(network.patterns().providerCount(), 0, "no pattern providers");
-                    NetworkGameTests.insert(network, PLANKS, 2);
-                    menu[0] = open(helper, terminalPos, player, sent, 1);
-                    helper.assertTrue(clientCraftables(helper, sent).contains(STICK), "sticks listed as craftable");
-                    helper.assertTrue(session(menu[0]).handle(plan(menu[0], STICK, 4)), "plan");
-                }).thenWaitUntil(() -> helper.assertValueEqual(of(sent, RequestPayloads.Plan.class).size(), 1, "plans"))
-                .thenExecute(() -> {
-                    helper.assertTrue(of(sent, RequestPayloads.Plan.class).getFirst().view().complete(),
-                            "the plan is complete");
-                    helper.assertTrue(
-                            session(menu[0]).handle(
-                                    RequestPayloads.Request.of(menu[0].containerId, RequestPayloads.Action.START)),
-                            "start");
-                })
-                .thenWaitUntil(() -> helper.assertValueEqual(network(helper, terminalPos).contents().amount(STICK), 4L,
-                        "the sticks stored"))
-                .thenExecute(() -> GameTestHelpers.getBlockEntity(helper, library, LibraryCoreBlockEntity.class)
-                        .update(disabled))
+        UUID[] id = new UUID[1];
+        helper.startSequence().thenWaitUntil(() -> {
+            BookCrafting.network(crafter);
+            BookCrafting.book(helper, library, List.of(sticks));
+        }).thenExecute(() -> {
+            menu[0] = open(helper, player, sent, 1);
+            helper.assertValueEqual(clientCraftables(helper, sent), Set.of(STICK), "sticks listed craftable");
+            NetworkState network = network(helper);
+            NetworkGameTests.insert(network, PLANKS, 2);
+            CraftingPlanner.Result plan = CraftingPlanner.planNow(network, STICK, 4);
+            helper.assertTrue(plan.plan().complete(), "planned through the Crafter: " + plan.plan().missing());
+            JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
+                    JobQueue.Request.player(player.getUUID()));
+            id[0] = submission.job().orElseThrow(() -> new GameTestAssertException("refused")).id();
+        }).thenWaitUntil(() -> helper.assertValueEqual(network(helper).contents().amount(STICK), 4L, "four sticks"))
+                .thenExecute(
+                        () -> GameTestHelpers.getBlockEntity(helper, library, LibraryCoreBlockEntity.class).update(off))
                 .thenWaitUntil(() -> {
                     menu[0].broadcastChanges();
-                    helper.assertFalse(clientCraftables(helper, sent).contains(STICK),
-                            "a disabled recipe is not listed");
+                    helper.assertValueEqual(clientCraftables(helper, sent), Set.of(), "switched off, not craftable");
                 }).thenExecute(() -> GameTestHelpers.getBlockEntity(helper, library, LibraryCoreBlockEntity.class)
-                        .update(recipe))
+                        .update(sticks))
                 .thenWaitUntil(() -> {
                     menu[0].broadcastChanges();
-                    helper.assertTrue(clientCraftables(helper, sent).contains(STICK), "enabled again, listed again");
-                }).thenExecute(() -> helper.setBlock(crafterPos, Blocks.AIR)).thenWaitUntil(() -> {
+                    helper.assertValueEqual(clientCraftables(helper, sent), Set.of(STICK), "on again, craftable");
+                }).thenExecute(() -> helper.destroyBlock(crafterPos)).thenWaitUntil(() -> {
                     menu[0].broadcastChanges();
-                    helper.assertFalse(clientCraftables(helper, sent).contains(STICK), "no worker, not listed");
+                    helper.assertValueEqual(clientCraftables(helper, sent), Set.of(), "no Crafter, not craftable");
                 }).thenSucceed();
     }
 }

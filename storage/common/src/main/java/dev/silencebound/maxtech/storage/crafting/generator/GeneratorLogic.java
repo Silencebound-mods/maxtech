@@ -7,20 +7,16 @@ import dev.silencebound.maxtech.lib.platform.CachedBlockLookup;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
-import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternProvider;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
-import dev.silencebound.maxtech.storage.crafting.pattern.GeneratorSource;
-import dev.silencebound.maxtech.storage.crafting.provider.CraftingDeliveries;
-import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.crafting.recipe.GeneratorSource;
+import dev.silencebound.maxtech.storage.crafting.worker.CraftingDeliveries;
+import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
 import dev.silencebound.maxtech.storage.network.DeviceLink;
 import dev.silencebound.maxtech.storage.network.FacingAccess;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
-import it.unimi.dsi.fastutil.objects.Object2LongMap;
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -60,7 +56,7 @@ import org.jspecify.annotations.Nullable;
  * {@link StuckReason#NOTHING_ARRIVED}, switches off and gives every order up; a job still running orders again on its
  * next run. Measures its rate while it works. Never ticks; server thread.
  */
-public final class GeneratorLogic implements PatternProvider, GeneratorSource {
+public final class GeneratorLogic implements GeneratorSource {
     private static final String SETTINGS = "settings";
     private static final String ORDERS = "orders";
     private static final String RATE = "ticks_per_thousand";
@@ -178,7 +174,7 @@ public final class GeneratorLogic implements PatternProvider, GeneratorSource {
             stuck = null;
             ticksPerThousand = 0;
             signal.apply(false);
-            link.patternsChanged();
+            link.generatorChanged();
         } else if (signalOn()) {
             signal.refresh();
         }
@@ -326,22 +322,6 @@ public final class GeneratorLogic implements PatternProvider, GeneratorSource {
             return StuckReason.NO_POWER;
         }
         return stuck;
-    }
-
-    /** Patterns: none; the network lists the generator by its output instead. */
-    @Override
-    public List<CraftingPattern> patterns() {
-        return List.of();
-    }
-
-    @Override
-    public boolean canAccept(CraftingPattern pattern) {
-        return false;
-    }
-
-    @Override
-    public boolean pushKinds(CraftingPattern pattern, int crafts, Object2LongMap<StoredKey<?>> inputs) {
-        return false;
     }
 
     /** One run of the pull task. */

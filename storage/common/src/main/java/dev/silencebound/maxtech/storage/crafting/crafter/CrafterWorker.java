@@ -12,7 +12,7 @@ import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingRuns;
-import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
 import dev.silencebound.maxtech.storage.crafting.recipe.RecipePatterns;
 import dev.silencebound.maxtech.storage.crafting.worker.BoundedWorker;
 import dev.silencebound.maxtech.storage.crafting.worker.MachineRun;

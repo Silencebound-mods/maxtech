@@ -88,15 +88,18 @@ public final class MachineContent {
         ModContent.CONTENT.translation(MachineTexts.ENERGY_KEY, "%s / %s MU");
         ModContent.CONTENT.translation(MachineTexts.PROGRESS_KEY, "%s / %s ticks");
         ModContent.CONTENT.translation(MachineTexts.MODE_KEY, "Mode: %s");
-        ModContent.CONTENT.translation(MachineTexts.EXPORT_KEY, "Export pattern");
+        ModContent.CONTENT.translation(MachineTexts.EXPORT_KEY, "Export to Recipe Book");
         ModContent.CONTENT.translation(MachineTexts.EXPORT_TOOLTIP_KEY,
-                "Writes the recipe in the slots, or the last one run, onto a blank pattern from your inventory");
+                "Adds the recipe in the slots, or the last one run, to the Recipe Book of the networks this machine touches");
         for (MachineExport.Result result : MachineExport.Result.values()) {
             ModContent.CONTENT.translation(MachineTexts.exportKey(result), switch (result) {
-                case EXPORTED -> "Pattern exported";
+                case EXPORTED -> "Recipe added to the Recipe Book";
+                case ALREADY -> "The Recipe Book has this recipe already";
+                case NO_LIBRARY -> "No Recipe Library on a network this machine touches";
+                case FULL -> "The Recipe Book is full";
                 case NO_RECIPE -> "The machine has no recipe to export";
-                case NO_BLANK -> "No blank pattern in your inventory";
                 case DENIED -> "You need craft access to this network, or to own the machine";
+                case TOO_MANY_OUTPUTS -> "The recipe has more than 6 outputs; a Recipe Book recipe holds 6";
             });
         }
     }

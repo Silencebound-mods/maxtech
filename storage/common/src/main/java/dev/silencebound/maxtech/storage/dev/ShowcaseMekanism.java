@@ -10,19 +10,18 @@ import dev.silencebound.maxtech.lib.platform.ResourceStorage;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
-import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
-import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
-import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cable.StorageCableBlock;
 import dev.silencebound.maxtech.storage.cell.CellCasing;
 import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.cell.ResourceGhostItem;
+import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
+import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
+import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
+import dev.silencebound.maxtech.storage.api.crafting.Recipe;
+import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalContent;
 import dev.silencebound.maxtech.storage.dev.ShowcaseSteps.Check;
 import dev.silencebound.maxtech.storage.dev.ShowcaseSteps.Step;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
@@ -45,6 +44,8 @@ import dev.silencebound.maxtech.storage.port.PortDevice;
 import dev.silencebound.maxtech.storage.port.PortMode;
 import dev.silencebound.maxtech.storage.storageblock.StorageBlockContent;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
+import static java.nio.charset.StandardCharsets.UTF_8;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -270,15 +271,13 @@ final class ShowcaseMekanism {
         stock(pad, controller, "hydrogen", 4_000);
     }
 
-    /** A terminal and a pattern terminal on chemicals, with a chest of a full brine tank and empty ones. */
+    /** A terminal on chemicals, with a chest of a full brine tank and empty ones. */
     private static void terminal(Showcase.Pad pad, BlockPos controller) {
         pad.drive(3, Showcase.DEVICES, chemicalCell(CellCasing.LARGE), chemicalCell(CellCasing.LARGE),
                 Showcase.cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
         pad.label(3, 2, "Drive", "chemicals and items");
         pad.place(6, 0, Showcase.DEVICES, TerminalContent.TERMINAL.get(), Direction.NORTH);
         pad.label(6, 2, "Terminal", "types tab: Chemicals");
-        pad.place(9, 0, Showcase.DEVICES, PatternTerminalContent.TERMINAL.get(), Direction.NORTH);
-        pad.label(9, 2, "Pattern terminal", "shift-click a tank");
         tanks(pad, 12, Showcase.DEVICES, 3, filledTank(pad, "brine", 8_000));
         pad.label(12, 2, "Chest", "a full brine tank");
         stock(pad, controller, "hydrogen", 32_000);
@@ -291,9 +290,9 @@ final class ShowcaseMekanism {
     }
 
     /**
-     * A pattern provider feeding a chemical infuser hydrogen and chlorine, each into a face the infuser takes it on,
-     * and taking the hydrogen chloride from the infuser's front, which faces the provider. A job starts once the
-     * network is up.
+     * An interface feeding a chemical infuser hydrogen and chlorine, each into a face the infuser takes it on, and
+     * taking the hydrogen chloride from the infuser's front, which faces the interface; the station's Recipe Book holds
+     * the recipe with each input's face. A job starts once the network is up.
      */
     private static void crafting(Showcase.Pad pad, BlockPos controller) {
         pad.drive(3, Showcase.DEVICES, chemicalCell(CellCasing.LARGE));
@@ -309,14 +308,22 @@ final class ShowcaseMekanism {
         if (hydrogen.isEmpty() || chlorine.isEmpty() || product.isEmpty() || faces.size() < 2) {
             pad.warnings.add("the infuser takes chemicals on " + faces.size() + " face(s)");
         } else {
-            CraftingPattern pattern = new CraftingPattern(CraftingPattern.Kind.PROCESSING,
-                    List.of(input(hydrogen.get(), faces.get(0)), input(chlorine.get(), faces.get(1))),
-                    List.of(new PatternOutput(product.get(), 100, 1f)), Optional.empty(), Optional.empty());
-            pad.provider(10, Showcase.DEVICES, Direction.NORTH, PatternItem.encode(pattern));
+            pad.worker(10, 0, Showcase.DEVICES);
             StoredKey<?> wanted = product.get();
+            // Added by hand, not detected: each chemical goes into its own face, as the infuser's sides decide.
+            Recipe recipe = new Recipe(UUID.nameUUIDFromBytes("showcase hydrogen chloride".getBytes(UTF_8)),
+                    Recipe.Mode.PROCESSING,
+                    List.of(input(hydrogen.get(), faces.get(0)), input(chlorine.get(), faces.get(1))),
+                    List.of(hydrogen.get(), chlorine.get()), List.of(new PatternOutput(wanted, 100, 1f)),
+                    Optional.empty(), Optional.empty(),
+                    new WorkerType.Machine(new WorkerType.Target.Block(
+                            BuiltInRegistries.BLOCK.getKey(pad.level.getBlockState(infuser).getBlock()))),
+                    0, true, Recipe.Source.MANUAL, Recipe.Substitutes.NONE, Map.of());
+            pad.library(13, Showcase.DEVICES, () -> List.of(recipe));
+            pad.label(12, 2, "Recipe Library", "the infuser's recipe");
             Showcase.later(pad.level, pad.pos(10, 0, Showcase.DEVICES), () -> request(pad, controller, wanted));
         }
-        pad.label(10, 2, "Pattern provider", "feeds the infuser");
+        pad.label(10, 2, "Interface", "feeds the infuser");
         pad.place(9, 0, Showcase.SPINE + 1, TerminalContent.TERMINAL.get(), Direction.SOUTH);
         pad.labelAt(8, 1, Showcase.SPINE + 1, 2, "Terminal", "request more");
         stock(pad, controller, "hydrogen", 20_000);
@@ -331,7 +338,7 @@ final class ShowcaseMekanism {
     private static boolean request(Showcase.Pad pad, BlockPos controller, StoredKey<?> key) {
         NetworkState network = StorageNetworks.network(pad.level, StorageNetworks.ID, controller);
         if (network == null || !network.isPowered() || Showcase.stockPending(pad.level, network)
-                || network.patterns().providerCount() == 0) {
+                || network.recipes().snapshot().recipesFor(key).isEmpty()) {
             return false;
         }
         CraftingPlanner.Result plan = CraftingPlanner.planNow(network, key, JOB);
@@ -713,9 +720,8 @@ final class ShowcaseMekanism {
                             "tick Chemicals only: only chemicals listed"),
                     ShowcaseSteps.auto("Click the terminal with the full brine " + tank + " tank",
                             "brine shows up in the network", ShowcaseSteps.rises(chemical("brine").orElse(h), 0)),
-                    ShowcaseSteps.manual(
-                            "Shift-click a full tank into the "
-                                    + ShowcaseSteps.icon(PatternTerminalContent.TERMINAL.get()) + " pattern terminal",
+                    ShowcaseSteps.manual("Shift-click a full tank into the "
+                            + ShowcaseSteps.icon(TerminalContent.TERMINAL.get()) + " terminal",
                             "its chemical becomes an ingredient"));
             case MEKANISM_CRAFTING -> List.of(ShowcaseSteps.online(),
                     ShowcaseSteps.auto("Watch the " + icon("chemical_infuser") + " infuser",

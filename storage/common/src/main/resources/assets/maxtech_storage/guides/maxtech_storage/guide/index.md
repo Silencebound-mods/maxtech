@@ -16,8 +16,8 @@ Hold <KeyBind id="key.guideme.guide" /> over an item to open its page. This book
 - Start: [getting started](getting_started.md), [materials](materials.md), [machines](machines.md).
 - Build: [cables](cables.md), [parts](parts.md), [hubs](hubs.md), [controller](controller.md), [energy](energy.md).
 - Store: [drives and cells](cells.md), [IO port](io_port.md), [terminals](terminals.md), [ports](ports.md), [interface](interface.md).
-- Craft: [patterns](patterns.md), [pattern providers](pattern_providers.md), [Recipe Library](recipe_library.md),
-  [Crafter](crafter.md), [crafting CPU](crafting_cpu.md), [stock keeping](stock_keeping.md).
+- Craft: [Recipe Library](recipe_library.md), [recipe data](recipe_data.md), [record once](recipe_recorder.md),
+  [Crafter](crafter.md), [crafting CPU](crafting_cpu.md), [requests](crafting_requests.md), [stock keeping](stock_keeping.md).
 - Automate: [Logic Controller](logic_controller.md), [P2P links](p2p.md), [antennas](signal.md).
 - Manage: [research](research.md), [security](security.md), [network devices](network_devices.md),
   [subnets](subnets.md), [services](network_services.md), [server tools](server_tools.md).

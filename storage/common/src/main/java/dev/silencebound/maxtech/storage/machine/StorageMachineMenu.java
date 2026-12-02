@@ -24,8 +24,8 @@ import org.jspecify.annotations.Nullable;
  * The menu of every Storage machine: its input, catalyst, output and module slots, laid out by {@link MachineLayout},
  * and the player's inventory. Progress, energy, mode and state travel as data slots, sent only when they change and
  * only to the player who has the menu open. On the client the menu is built from the machine's kind with empty stand-in
- * storages that vanilla's slot sync fills. One button cycles the mode, another exports the machine's recipe as a
- * pattern ({@link MachineExport}).
+ * storages that vanilla's slot sync fills. One button cycles the mode, another adds the machine's recipe to the Recipe
+ * Book ({@link MachineExport}).
  */
 public final class StorageMachineMenu extends AbstractContainerMenu {
     /** How far beyond block reach the menu stays usable, as for vanilla containers. */
@@ -40,7 +40,7 @@ public final class StorageMachineMenu extends AbstractContainerMenu {
     private static final int DATA = 7;
     /** The button id {@link #clickMenuButton} takes for the mode. */
     public static final int CYCLE_MODE = 0;
-    /** The button id that exports the machine's recipe as a pattern ({@link MachineExport}). */
+    /** The button id that adds the machine's recipe to the Recipe Book ({@link MachineExport}). */
     public static final int EXPORT_PATTERN = 1;
 
     private final @Nullable StorageMachineBlockEntity machine;

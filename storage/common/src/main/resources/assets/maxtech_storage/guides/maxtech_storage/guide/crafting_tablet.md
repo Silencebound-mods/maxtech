@@ -1,6 +1,6 @@
 ---
 navigation:
-  title: Crafting tablet and pattern export
+  title: Crafting tablet
   icon: maxtech_storage:crafting_tablet
   position: 101
 item_ids:
@@ -22,8 +22,3 @@ It runs on its own charge (<Config key="crafting.tablet.energyCapacity" unit="MU
 - The + button in JEI fills the grid from the network, then your inventory.
 - **Request missing** orders a [crafting job](crafting_requests.md) for missing ingredients (craft access).
 - **Jobs** shows the network's crafting jobs, as the terminal's jobs tab does (craft access).
-
-## Pattern export
-
-The lithograph, fabricator and assembler have an Export pattern button. It writes the recipe the machine ran onto a
-blank pattern from your inventory, with catalysts marked as returned and chances kept. See [patterns](patterns.md).

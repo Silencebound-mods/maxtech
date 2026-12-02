@@ -5,7 +5,7 @@ import dev.silencebound.maxtech.storage.crafting.book.RecipeChecks;
 import dev.silencebound.maxtech.storage.crafting.book.RecipeSelection;
 import dev.silencebound.maxtech.storage.crafting.library.LibraryCoreBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.library.RecipeBook;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
+import dev.silencebound.maxtech.storage.crafting.pattern.PatternNames;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import java.util.ArrayList;
@@ -166,7 +166,7 @@ public final class RecipeShare {
             }
             switch (core.add(recipe)) {
                 case ADDED -> added++;
-                case DUPLICATE -> skipped++;
+                case DUPLICATE, TOO_LARGE -> skipped++;
                 case FULL -> {
                     return new Result(Outcome.FULL, added, skipped, data.size() - added - skipped);
                 }
@@ -206,7 +206,7 @@ public final class RecipeShare {
                 break;
             }
             if (!recipe.outputs().isEmpty()) {
-                names.add(PatternItem.name(recipe.outputs().getFirst().key()));
+                names.add(PatternNames.name(recipe.outputs().getFirst().key()));
             }
         }
         return names;

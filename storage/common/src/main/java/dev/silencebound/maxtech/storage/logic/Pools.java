@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.logic;
 
-import dev.silencebound.maxtech.storage.crafting.provider.DispatchSplit;
-import dev.silencebound.maxtech.storage.crafting.provider.DispatchStrategy;
+import dev.silencebound.maxtech.storage.crafting.worker.DispatchSplit;
+import dev.silencebound.maxtech.storage.crafting.worker.DispatchStrategy;
 import java.util.Arrays;
 
 /**

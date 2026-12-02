@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.crafting.generator;
 
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
-import dev.silencebound.maxtech.storage.crafting.pattern.GeneratorSource;
+import dev.silencebound.maxtech.storage.crafting.recipe.GeneratorSource;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
@@ -88,7 +88,7 @@ public final class GeneratorDispatch {
     }
 
     private static long orderOn(NetworkState network, StoredKey<?> key, UUID job, long amount) {
-        GeneratorSource pick = pick(network.patterns().generatorsFor(key));
+        GeneratorSource pick = pick(network.recipes().generatorsFor(key));
         return pick == null ? 0 : pick.order(job, amount);
     }
 
@@ -112,10 +112,10 @@ public final class GeneratorDispatch {
 
     /** What the generators for {@code key} on the network and linked ones still owe job {@code job}. */
     public static long owed(NetworkState network, StoredKey<?> key, UUID job) {
-        long total = owed(network.patterns().generatorsFor(key), job);
+        long total = owed(network.recipes().generatorsFor(key), job);
         List<NetworkState> linked = network.linkedNetworks();
         for (int i = 0; i < linked.size(); i++) {
-            total += owed(linked.get(i).patterns().generatorsFor(key), job);
+            total += owed(linked.get(i).recipes().generatorsFor(key), job);
         }
         return total;
     }
@@ -133,7 +133,7 @@ public final class GeneratorDispatch {
      * left it in storage as finished outputs ({@link GeneratorSource#stayed}).
      */
     public static void stayed(NetworkState network, StoredKey<?> key, long amount) {
-        List<GeneratorSource> generators = network.patterns().generatorsFor(key);
+        List<GeneratorSource> generators = network.recipes().generatorsFor(key);
         for (int i = 0; i < generators.size(); i++) {
             generators.get(i).stayed(network, amount);
         }
@@ -141,12 +141,12 @@ public final class GeneratorDispatch {
 
     /** Whether some generator for {@code key} is on the network or a linked one, whether or not it can work now. */
     public static boolean present(NetworkState network, StoredKey<?> key) {
-        if (!network.patterns().generatorsFor(key).isEmpty()) {
+        if (!network.recipes().generatorsFor(key).isEmpty()) {
             return true;
         }
         List<NetworkState> linked = network.linkedNetworks();
         for (int i = 0; i < linked.size(); i++) {
-            if (!linked.get(i).patterns().generatorsFor(key).isEmpty()) {
+            if (!linked.get(i).recipes().generatorsFor(key).isEmpty()) {
                 return true;
             }
         }
@@ -158,7 +158,7 @@ public final class GeneratorDispatch {
      * none has measured one yet.
      */
     public static long ticksPerThousand(NetworkState network, StoredKey<?> key) {
-        List<GeneratorSource> generators = network.patterns().generatorsFor(key);
+        List<GeneratorSource> generators = network.recipes().generatorsFor(key);
         long best = 0;
         for (int i = 0; i < generators.size(); i++) {
             long ticks = generators.get(i).ticksPerThousand();

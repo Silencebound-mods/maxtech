@@ -10,7 +10,7 @@ import mekanism.api.chemical.ChemicalStack;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Recipe viewers' chemical ingredients as stored keys, for ghost drags onto filter and pattern slots: JEI shows
+ * Recipe viewers' chemical ingredients as stored keys, for ghost drags onto filter and recipe editor slots: JEI shows
  * Mekanism's chemicals as {@link ChemicalStack}s, EMI's chemical stacks have the {@link Chemical} as their key. Both
  * are api classes, so this needs only Mekanism's api. Load only with Mekanism: callers check that it is loaded first.
  */

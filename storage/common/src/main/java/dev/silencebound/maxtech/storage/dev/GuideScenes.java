@@ -11,10 +11,9 @@ import dev.silencebound.maxtech.storage.condition.ConditionContent;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.crafter.CrafterContent;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalContent;
 import dev.silencebound.maxtech.storage.creative.CreativeEnergyContent;
 import dev.silencebound.maxtech.storage.energy.EnergyContent;
+import dev.silencebound.maxtech.storage.crafting.library.LibraryContent;
 import dev.silencebound.maxtech.storage.hub.HubContent;
 import dev.silencebound.maxtech.storage.iface.InterfaceContent;
 import dev.silencebound.maxtech.storage.ioport.IoPortContent;
@@ -61,9 +60,9 @@ public final class GuideScenes {
         FIRST_NETWORK("first_network", 4, 2, 3, 1), // getting_started.md
         CABLES("cables", 7, 1, 2, 1), // cables.md
         DRIVES("drives", 3, 2, 1, 0), // cells.md
-        TERMINALS("terminals", 4, 1, 2, 1), // terminals.md
+        TERMINALS("terminals", 3, 1, 2, 1), // terminals.md
         PORTS("ports", 4, 1, 3, 2), // ports.md
-        PROVIDERS("providers", 4, 1, 3, 2), // pattern_providers.md
+        WORKERS("workers", 5, 2, 3, 2), // recipe_library.md
         CPU("crafting_cpu", 4, 2, 2, 1), // crafting_cpu.md
         IO_PORT("io_port", 3, 1, 2, 1), // io_port.md
         INTERFACE("interface", 2, 2, 2, 1), // interface.md
@@ -110,7 +109,7 @@ public final class GuideScenes {
             case DRIVES -> drives(pad);
             case TERMINALS -> terminals(pad);
             case PORTS -> ports(pad);
-            case PROVIDERS -> providers(pad);
+            case WORKERS -> workers(pad);
             case CPU -> cpu(pad);
             case IO_PORT -> ioPort(pad);
             case INTERFACE -> iface(pad);
@@ -188,14 +187,13 @@ public final class GuideScenes {
         pad.place(0, 1, 0, TerminalContent.TERMINAL.get(), Direction.NORTH);
     }
 
-    /** A cable along the controller with the three terminals on its north side. */
+    /** A cable along the controller with the two terminals on its north side. */
     private static void terminals(Showcase.Pad pad) {
-        for (int x = 1; x <= 3; x++) {
+        for (int x = 1; x <= 2; x++) {
             cable(pad, x, 0, 1, 1);
         }
         pad.place(1, 0, 0, TerminalContent.TERMINAL.get(), Direction.NORTH);
         pad.place(2, 0, 0, CraftingTerminalContent.TERMINAL.get(), Direction.NORTH);
-        pad.place(3, 0, 0, PatternTerminalContent.TERMINAL.get(), Direction.NORTH);
     }
 
     /** An import port on a chest, an export port on a furnace and a storage bus (port part) on a barrel. */
@@ -225,16 +223,22 @@ public final class GuideScenes {
         }
     }
 
-    /** A pattern provider, a provider part on a furnace, and a Crafter. */
-    private static void providers(Showcase.Pad pad) {
+    /**
+     * The Recipe Book's workers: an interface on a furnace, an interface part on a smoker and a Crafter along a cable,
+     * with a Recipe Library (core and a shelf on top) at its end.
+     */
+    private static void workers(Showcase.Pad pad) {
         for (int x = 1; x <= 3; x++) {
             cable(pad, x, 0, 2, 1);
         }
-        pad.place(1, 0, 1, ProviderContent.PROVIDER.get(), Direction.NORTH);
-        pad.part(2, 0, 2, Direction.NORTH, ProviderContent.PROVIDER_PART,
-                new ItemStack(ProviderContent.PROVIDER_PART_ITEM.get()));
-        pad.set(2, 0, 1, Blocks.FURNACE.defaultBlockState());
+        pad.place(1, 0, 1, InterfaceContent.INTERFACE.get(), null);
+        pad.set(1, 0, 0, Blocks.FURNACE.defaultBlockState());
+        pad.part(2, 0, 2, Direction.NORTH, InterfaceContent.INTERFACE_PART,
+                new ItemStack(InterfaceContent.INTERFACE_PART_ITEM.get()));
+        pad.set(2, 0, 1, Blocks.SMOKER.defaultBlockState());
         pad.place(3, 0, 1, CrafterContent.CRAFTER.get(), Direction.NORTH);
+        pad.place(4, 0, 2, LibraryContent.CORE.get(), null);
+        pad.place(4, 1, 2, LibraryContent.SHELF.get(), null);
     }
 
     /**

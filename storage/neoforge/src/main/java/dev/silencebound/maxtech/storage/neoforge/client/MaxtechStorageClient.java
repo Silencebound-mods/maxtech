@@ -15,8 +15,6 @@ import dev.silencebound.maxtech.storage.crafting.client.CraftingScreens;
 import dev.silencebound.maxtech.storage.crafting.cpu.client.CpuScreen;
 import dev.silencebound.maxtech.storage.crafting.crafter.client.CrafterScreen;
 import dev.silencebound.maxtech.storage.crafting.generator.client.GeneratorScreen;
-import dev.silencebound.maxtech.storage.crafting.overview.client.CrafterManagerScreen;
-import dev.silencebound.maxtech.storage.crafting.provider.client.ProviderScreen;
 import dev.silencebound.maxtech.storage.crafting.stock.client.StockKeeperScreen;
 import dev.silencebound.maxtech.storage.crafting.stock.client.StockTab;
 import dev.silencebound.maxtech.storage.display.client.DisplayScreen;
@@ -111,12 +109,8 @@ public final class MaxtechStorageClient {
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ViewFilterContent.MENU, ViewFilterScreen::new);
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ModMenus.PROBE, ProbeScreen::new);
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ModMenus.MAIL_PORT, MailScreen::new);
-        Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ModMenus.PATTERN_PROVIDER, ProviderScreen::new);
-        Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ModMenus.CRAFTER_MANAGER,
-                CrafterManagerScreen::new);
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ModMenus.GENERATOR_PROVIDER, GeneratorScreen::new);
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ModMenus.CRAFTER, CrafterScreen::new);
-        Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ModMenus.PATTERN_TERMINAL, TerminalScreen::new);
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ModMenus.REQUEST_BOARD, BoardScreen::new);
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, BulkContent.MENU, BulkDriveScreen::new);
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, StorageBlockContent.MENU, StorageBlockScreen::new);

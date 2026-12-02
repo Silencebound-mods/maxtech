@@ -14,7 +14,7 @@ import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.crafting.detect.WorkerRecipeTypes;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingRuns;
-import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
 import dev.silencebound.maxtech.storage.crafting.recipe.NetworkRecipes;
 import dev.silencebound.maxtech.storage.crafting.recipe.RecipePatterns;
 import dev.silencebound.maxtech.storage.network.DeviceLink;
@@ -163,6 +163,8 @@ public final class MachineWorker implements WorkerPlace {
             return false;
         }
         seen = now;
+        // A new block gets a fresh claim check before its handlers are asked for.
+        run.access().targetChanged();
         Block next = machine(current, target, state) ? now : null;
         if (Objects.equals(next, block)) {
             return false;
@@ -189,15 +191,17 @@ public final class MachineWorker implements WorkerPlace {
     }
 
     /**
-     * Whether the block at {@code target} is a machine: not air, not part of a storage network, and it has an item or
-     * fluid handler on the face touching the interface.
+     * Whether the block at {@code target} is a machine: not air, not part of a storage network, and it has an item,
+     * fluid or other kind's handler (a chemical tank) on the face touching the interface, as a pattern provider took
+     * any of them.
      */
     private boolean machine(ServerLevel current, BlockPos target, BlockState state) {
         if (state.isAir() || current.getBlockEntity(target) instanceof NetworkDevice
                 || state.getBlock() instanceof ConduitBlock) {
             return false;
         }
-        return run.items(run.deviceFace()) != null || run.fluids(run.deviceFace()) != null;
+        return run.items(run.deviceFace()) != null || run.fluids(run.deviceFace()) != null
+                || run.anyOtherKind(run.deviceFace());
     }
 
     @Override

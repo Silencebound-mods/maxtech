@@ -5,7 +5,6 @@ import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
-import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.board.BoardContent;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cable.CableLook;
@@ -18,10 +17,8 @@ import dev.silencebound.maxtech.storage.crafting.crafter.CrafterContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuCoreBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.creative.CreativeEnergyContent;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalContent;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
 import dev.silencebound.maxtech.storage.display.DisplayMode;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
@@ -45,6 +42,7 @@ import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -606,9 +604,10 @@ public final class ShowcaseScenes {
     }
 
     /**
-     * The crafting room: controller, two drives and an energy cell, a 3 x 3 tier-3 CPU cluster, pattern providers
-     * behind two furnaces (raw iron to ingots) and a Crafter, each fed by a cable dropping from the run along the wall;
-     * a pattern terminal and the request board on the west counter.
+     * The crafting room: controller, two drives and an energy cell, a 3 x 3 tier-3 CPU cluster, interfaces behind two
+     * furnaces (raw iron to ingots) and a Crafter, each fed by a cable dropping from the run along the wall, and a
+     * Recipe Library between the drops whose book holds the furnace's detected recipe and planks to sticks; a terminal
+     * and the request board on the west counter.
      */
     private static void crafting(Showcase.Pad pad) {
         room(pad, Blocks.POLISHED_ANDESITE, Blocks.STONE_BRICKS, Blocks.SMOOTH_STONE, 5);
@@ -630,10 +629,8 @@ public final class ShowcaseScenes {
         for (int x = 2; x <= 11; x++) {
             cable(pad, x, 3, 1);
         }
-        ItemStack ingots = PatternItem.encode(
-                Showcase.pattern(CraftingPattern.Kind.PROCESSING, Items.RAW_IRON, 1, Items.IRON_INGOT, 1, null));
         for (int x : new int[]{7, 9}) {
-            pad.provider(x, 0, 1, Direction.SOUTH, ingots.copy());
+            pad.worker(x, 0, 1);
             pad.set(x, 0, 2, Blocks.FURNACE.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,
                     Direction.SOUTH));
         }
@@ -642,11 +639,16 @@ public final class ShowcaseScenes {
             cable(pad, x, 1, 1);
             cable(pad, x, 2, 1);
         }
+        pad.library(8, 1, 1, Direction.UP, () -> {
+            List<Recipe> recipes = new ArrayList<>(pad.smelting());
+            recipes.add(Showcase.STICKS);
+            return recipes;
+        });
         for (int z = 1; z <= 6; z++) {
             cable(pad, 1, 2, z);
         }
         pad.fill(1, 0, 2, 1, 0, 6, Blocks.SMOOTH_STONE.defaultBlockState());
-        pad.place(1, 1, 3, PatternTerminalContent.TERMINAL.get(), Direction.EAST);
+        pad.place(1, 1, 3, TerminalContent.TERMINAL.get(), Direction.EAST);
         pad.place(1, 1, 5, BoardContent.REQUEST_BOARD.get(), Direction.EAST);
     }
 

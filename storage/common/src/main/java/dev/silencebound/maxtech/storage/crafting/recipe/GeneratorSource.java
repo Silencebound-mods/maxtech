@@ -1,0 +1,64 @@
+package dev.silencebound.maxtech.storage.crafting.recipe;
+
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.storage.network.NetworkState;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * A no-input worker of the Recipe Book (M7C item 11, the generator provider): it makes one output by switching a
+ * machine on: a cobblestone generator, an infinite water source. Internal: the planner treats such an output as an
+ * infinite source without inputs, and the executor orders amounts from it, per job, instead of pushing inputs.
+ * {@link NetworkRecipes} lists it by its output. Server thread only.
+ */
+public interface GeneratorSource {
+    /** What it makes, an item or a fluid, or empty while it is not set up. */
+    Optional<StoredKey<?>> output();
+
+    /**
+     * Its priority among the recipes making the same output (owner decision 2026-10-10): the planner tries higher ones
+     * first, and on a tie the generator before the recipes.
+     */
+    int priority();
+
+    /** Whether it can take an order now: set up, still there, allowed to reach its machine and not stopped. */
+    boolean canGenerate();
+
+    /** Whether it still works on any order. */
+    boolean busy();
+
+    /** What it still owes job {@code job}; 0 when it holds no order for it. */
+    long owed(UUID job);
+
+    /**
+     * Orders {@code amount} more of its output for job {@code job}: it switches its machine on and collects that much
+     * into the network, reporting each arrival to the crafting deliveries. Returns what it took on: 0 or
+     * {@code amount}.
+     */
+    long order(UUID job, long amount);
+
+    /**
+     * Withdraws job {@code job}'s order (the job ended or was cancelled); with no order left the signal goes off at
+     * once and nothing more is pulled. Nothing happens without an order for it.
+     */
+    void cancel(UUID job);
+
+    /**
+     * Whether the source's device is gone (broken or unloaded); the dispatch then drops it if its own unregister was
+     * missed. False by default.
+     */
+    default boolean gone() {
+        return false;
+    }
+
+    /**
+     * {@code amount} of its output arrived in {@code network}'s storage, was counted by a job and stays there as a
+     * finished output: a source that counts arrivals by the network's total takes them as accounted for, so it does not
+     * report them again. Nothing by default.
+     */
+    default void stayed(NetworkState network, long amount) {
+    }
+
+    /** Measured ticks per 1,000 units (items or mB) while its machine runs, or 0 while it has measured nothing. */
+    long ticksPerThousand();
+}

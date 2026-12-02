@@ -8,7 +8,7 @@ import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import java.util.List;
@@ -87,10 +87,6 @@ public final class SmartLabelContent {
         ModContent.CONTENT.translation(reasonKey(StuckReason.NO_POWER), "No power");
         ModContent.CONTENT.translation(reasonKey(StuckReason.NOTHING_ARRIVED), "Nothing arrived");
         ModContent.CONTENT.translation(reasonKey(StuckReason.RECIPE_CHANGED), "Recipe changed");
-        ModContent.CONTENT.translation(reasonKey(StuckReason.LOCKED_SIGNAL), "Locked by signal");
-        ModContent.CONTENT.translation(reasonKey(StuckReason.LOCKED_NO_SIGNAL), "Locked, no signal");
-        ModContent.CONTENT.translation(reasonKey(StuckReason.LOCKED_PULSE), "Waits for pulse");
-        ModContent.CONTENT.translation(reasonKey(StuckReason.LOCKED_RESULT), "Waits for result");
         ModContent.CONTENT.translation(reasonKey(StuckReason.SHORT_BATCH), "Batch went short");
         ModContent.CONTENT.translation(reasonKey(StuckReason.MACHINE_LOST), "Machine lost");
     }
@@ -115,10 +111,6 @@ public final class SmartLabelContent {
             case NO_POWER -> 2;
             case NOTHING_ARRIVED -> 3;
             case RECIPE_CHANGED -> 4;
-            case LOCKED_SIGNAL -> 5;
-            case LOCKED_NO_SIGNAL -> 6;
-            case LOCKED_PULSE -> 7;
-            case LOCKED_RESULT -> 8;
             case SHORT_BATCH -> 9;
             case MACHINE_LOST -> 10;
         };

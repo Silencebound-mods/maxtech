@@ -5,14 +5,13 @@ import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.QueueBackgroundCrafting;
 import dev.silencebound.maxtech.storage.crafting.order.OrderList;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
+import dev.silencebound.maxtech.storage.crafting.pattern.PatternNames;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.display.DisplayTerminal;
 import dev.silencebound.maxtech.storage.display.RowFeed;
 import dev.silencebound.maxtech.storage.display.ScreenRows;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.KeyListener;
-import dev.silencebound.maxtech.storage.crafting.Craftables;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.terminal.AmountFormat;
 import java.util.ArrayList;
@@ -154,7 +153,7 @@ public final class MaterialFeed implements RowFeed, KeyListener {
     private static ScreenRows.Row row(Entry entry, long have) {
         boolean done = have >= entry.need();
         ScreenRows.Row row = ScreenRows.Row
-                .of(done ? ScreenRows.GOOD : ScreenRows.WARN, PatternItem.name(entry.key()), Component.translatable(
+                .of(done ? ScreenRows.GOOD : ScreenRows.WARN, PatternNames.name(entry.key()), Component.translatable(
                         MaterialTexts.HAVE_NEED, AmountFormat.compact(have), AmountFormat.compact(entry.need())))
                 .withFill(ScreenRows.perMille(have, entry.need()));
         return entry.key().key() instanceof ItemKey item ? row.withIcon(item.item()) : row;
@@ -166,7 +165,7 @@ public final class MaterialFeed implements RowFeed, KeyListener {
         for (int i = 0; i < entries.size(); i++) {
             Entry entry = entries.get(i);
             long missing = entry.need() - network.amount(entry.key());
-            if (missing > 0 && Craftables.isCraftable(network, entry.key())) {
+            if (missing > 0 && network.recipes().isCraftable(entry.key())) {
                 out.add(new CraftingPlanner.Root(entry.key(), missing));
             }
         }

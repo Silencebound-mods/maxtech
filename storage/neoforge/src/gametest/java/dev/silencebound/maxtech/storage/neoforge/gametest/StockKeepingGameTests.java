@@ -41,7 +41,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -390,7 +389,7 @@ public final class StockKeepingGameTests {
         ResearchTree tree = StorageResearch.tree(server);
         helper.assertTrue(ResearchUnlocks.isUnlocked(team, ResearchGates.CPU_TIER_1), "CPU tier 1 open");
         for (ResourceLocation gate : List.of(ResearchGates.CPU_TIER_2, ResearchGates.CPU_TIER_3,
-                ResearchGates.STOCK_KEEPER, ResearchGates.CRAFTING_CARD, ResearchGates.PROVIDER_SLOTS)) {
+                ResearchGates.STOCK_KEEPER, ResearchGates.CRAFTING_CARD)) {
             helper.assertFalse(ResearchUnlocks.isUnlocked(team, gate), gate + " open without research");
             List<ResearchTree.Entry> granting = tree.granting(gate);
             helper.assertValueEqual(granting.size(), 1, "nodes granting " + gate);

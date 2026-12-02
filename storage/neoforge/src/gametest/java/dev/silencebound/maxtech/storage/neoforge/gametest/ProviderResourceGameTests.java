@@ -1,18 +1,17 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
-import dev.silencebound.maxtech.lib.api.resource.EnergyKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceType;
-import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.neoforge.api.transfer.ResourceBridges;
 import dev.silencebound.maxtech.lib.neoforge.api.transfer.TypeHandler;
-import dev.silencebound.maxtech.lib.platform.ResourceStorage;
-import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.api.crafting.Recipe;
+import dev.silencebound.maxtech.storage.crafting.worker.MachineWorker;
+import dev.silencebound.maxtech.storage.iface.InterfaceBlockEntity;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
@@ -23,19 +22,10 @@ import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.JobState;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
-import dev.silencebound.maxtech.storage.crafting.provider.LockMode;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
-import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternDraft;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternEncoder;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternPanel;
+import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
 import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.ChemicalCellContent;
 import dev.silencebound.maxtech.storage.network.NetworkState;
-import io.netty.buffer.Unpooled;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import java.util.List;
 import java.util.Objects;
@@ -48,9 +38,6 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.Tag;
-import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -75,12 +62,11 @@ import org.jspecify.annotations.Nullable;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class ProviderResourceGameTests {
-    private static final String[] NAMES = {"provider_kind_push_and_pull", "provider_kind_refused_full",
-            "provider_kind_refused_execute_only", "provider_kind_short_undone", "provider_kind_short_kept",
-            "pattern_kind_draft_and_ghost", "provider_kind_execute_only_pull_waits", "provider_kind_output_blocked",
-            "provider_kind_mixed_short_kept", "provider_kind_mixed_short_undone", "provider_kind_short_then_locked"};
-    private static final String MEKANISM = "mekanism_provider_infuser_job";
-    private static final String MEKANISM_TANK = "mekanism_pattern_tank_sets_chemical";
+    private static final String[] NAMES = {"worker_kind_push_and_pull", "worker_kind_refused_full",
+            "worker_kind_refused_execute_only", "worker_kind_short_undone", "worker_kind_short_kept",
+            "worker_kind_execute_only_pull_waits", "worker_kind_output_blocked", "worker_kind_mixed_short_kept",
+            "worker_kind_mixed_short_undone"};
+    private static final String MEKANISM = "mekanism_worker_infuser_job";
     private static final int KEY = 7;
     private static final int PRODUCT = 8;
     private static final BlockPos MACHINE = NetworkGameTests.at(4);
@@ -94,15 +80,12 @@ public final class ProviderResourceGameTests {
         register(NAMES[2], helper -> refused(helper, true));
         register(NAMES[3], helper -> shortInsert(helper, false));
         register(NAMES[4], helper -> shortInsert(helper, true));
-        register(NAMES[5], ProviderResourceGameTests::draftAndGhost);
-        register(NAMES[6], ProviderResourceGameTests::executeOnlyPullWaits);
-        register(NAMES[7], ProviderResourceGameTests::outputBlocked);
-        register(NAMES[8], ProviderResourceGameTests::mixedShortKept);
-        register(NAMES[9], ProviderResourceGameTests::mixedShortUndone);
-        register(NAMES[10], ProviderResourceGameTests::shortThenLocked);
+        register(NAMES[5], ProviderResourceGameTests::executeOnlyPullWaits);
+        register(NAMES[6], ProviderResourceGameTests::outputBlocked);
+        register(NAMES[7], ProviderResourceGameTests::mixedShortKept);
+        register(NAMES[8], ProviderResourceGameTests::mixedShortUndone);
         if (ModList.get().isLoaded(ChemicalCellContent.MEKANISM)) {
             register(MEKANISM, ProviderResourceGameTests::mekanismInfuser);
-            register(MEKANISM_TANK, ProviderResourceGameTests::mekanismTank);
         }
     }
 
@@ -122,7 +105,6 @@ public final class ProviderResourceGameTests {
         }
         if (ModList.get().isLoaded(ChemicalCellContent.MEKANISM)) {
             StorageTests.test(event, environment, MEKANISM, MaxtechStorage.id("empty_16x12x16"), 900);
-            StorageTests.test(event, environment, MEKANISM_TANK, MaxtechStorage.id("empty_16x12x16"), 100);
         }
     }
 
@@ -141,28 +123,27 @@ public final class ProviderResourceGameTests {
         return map;
     }
 
-    /** Controller, storage device and a provider at x = 3 facing east holding {@code patterns}. */
-    private static PatternProviderBlockEntity provider(GameTestHelper helper, List<CraftingPattern> patterns) {
+    /** Controller, storage device and an interface at x = 3 working the machine east of it. */
+    private static InterfaceBlockEntity provider(GameTestHelper helper) {
         BlockPos core = NetworkGameTests.controller(helper, 1);
         NetworkGameTests.power(helper, core, 1_000_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
-        BlockPos pos = NetworkGameTests.at(3);
-        helper.setBlock(pos, ProviderContent.PROVIDER.get().defaultBlockState().setValue(PatternProviderBlock.FACING,
-                Direction.EAST));
-        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, pos,
-                PatternProviderBlockEntity.class);
-        for (int i = 0; i < patterns.size(); i++) {
-            provider.logic().slots().setItem(i, PatternItem.encode(patterns.get(i)));
-        }
-        return provider;
+        return BookCrafting.iface(helper, NetworkGameTests.at(3));
     }
 
-    private static NetworkState network(PatternProviderBlockEntity provider) {
-        NetworkState network = provider.network();
-        if (network == null) {
-            throw new GameTestAssertException("the provider is in no network");
-        }
-        return network;
+    /** The interface's network once its worker for the machine is registered; throws until then. */
+    private static NetworkState network(InterfaceBlockEntity provider) {
+        return BookCrafting.network(provider, Direction.EAST);
+    }
+
+    /** The interface's worker for the machine at {@code MACHINE}; throws until it is registered. */
+    private static MachineWorker worker(InterfaceBlockEntity iface) {
+        return BookCrafting.worker(iface, Direction.EAST);
+    }
+
+    /** The book recipe {@code pattern} becomes for the machine at {@code MACHINE}. */
+    private static Recipe recipe(GameTestHelper helper, CraftingPattern pattern) {
+        return BookCrafting.machineRecipe(pattern, helper.getBlockState(MACHINE).getBlock());
     }
 
     private static ResourceTestContent.Store store(GameTestHelper helper, int amount) {
@@ -183,18 +164,19 @@ public final class ProviderResourceGameTests {
         StoredKey<Integer> product = new StoredKey<>(ResourceTestContent.SIMULATING, PRODUCT);
         CraftingPattern pattern = processing(List.of(in(input, 100, Optional.empty())), product, 40);
         ResourceTestContent.Store store = store(helper, 0);
-        PatternProviderBlockEntity provider = provider(helper, List.of(pattern));
+        InterfaceBlockEntity provider = provider(helper);
         helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
-            helper.assertTrue(provider.logic().canAccept(pattern), "the store takes the pattern");
-            helper.assertTrue(provider.logic().pushKinds(pattern, 3, inputs(input, 300)), "three crafts handed over");
+            helper.assertTrue(worker(provider).canAccept(recipe(helper, pattern)), "the store takes the pattern");
+            helper.assertTrue(worker(provider).push(recipe(helper, pattern), 3, inputs(input, 300)),
+                    "three crafts handed over");
             helper.assertValueEqual(store.amount, 300, "all of the input in the store");
-            helper.assertValueEqual(provider.logic().inFlight(), 3, "three crafts in flight");
+            helper.assertValueEqual(worker(provider).inFlight(), 3, "three crafts in flight");
             store.key = PRODUCT;
             store.amount = 120;
         }).thenWaitUntil(() -> helper.assertValueEqual(network(provider).contents().amount(product), 120L,
                 "the product pulled into the network")).thenExecute(() -> {
                     helper.assertValueEqual(store.amount, 0, "the store gave all of it");
-                    helper.assertValueEqual(provider.logic().inFlight(), 0, "the batch is done");
+                    helper.assertValueEqual(worker(provider).inFlight(), 0, "the batch is done");
                 }).thenSucceed();
     }
 
@@ -210,15 +192,15 @@ public final class ProviderResourceGameTests {
         ResourceTestContent.Store store = store(helper, executeOnly ? 0 : ResourceTestContent.CAPACITY - 50);
         store.executeOnly = executeOnly;
         int before = store.amount;
-        PatternProviderBlockEntity provider = provider(helper, List.of(pattern));
+        InterfaceBlockEntity provider = provider(helper);
         // Blocking mode would hold the batch already, as the store holds some of the input.
-        provider.logic().setBlocking(false);
         helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
-            helper.assertFalse(provider.logic().pushKinds(pattern, 1, inputs(input, 100)), "the batch is refused");
+            helper.assertFalse(worker(provider).push(recipe(helper, pattern), 1, inputs(input, 100)),
+                    "the batch is refused");
             helper.assertValueEqual(store.executes, 0, "the store was not touched");
             helper.assertValueEqual(store.amount, before, "the store holds what it held");
             helper.assertValueEqual(network(provider).contents().amount(input), 0L, "nothing in the network");
-            helper.assertValueEqual(provider.logic().inFlight(), 0, "nothing in flight");
+            helper.assertValueEqual(worker(provider).inFlight(), 0, "nothing in flight");
         }).thenSucceed();
     }
 
@@ -235,58 +217,29 @@ public final class ProviderResourceGameTests {
         ResourceTestContent.Store store = store(helper, 0);
         store.lies = true;
         store.oneWay = oneWay;
-        PatternProviderBlockEntity provider = provider(helper, List.of(pattern));
+        InterfaceBlockEntity provider = provider(helper);
         helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
-            helper.assertTrue(provider.logic().pushKinds(pattern, 1, inputs(input, 100)),
+            helper.assertTrue(worker(provider).push(recipe(helper, pattern), 1, inputs(input, 100)),
                     "the batch went, as some of it stayed in the store");
             long stored = network(provider).contents().amount(input);
             helper.assertValueEqual(store.amount + stored, 100L,
                     "nothing made or lost (store " + store.amount + ", network " + stored + ")");
             helper.assertValueEqual(store.amount, oneWay ? 50 : 25, "the store kept what it did not give back");
-            helper.assertTrue(provider.logic().stuck() == StuckReason.SHORT_BATCH,
-                    "the short batch is reported: " + provider.logic().stuck());
+            helper.assertTrue(worker(provider).stuck() == StuckReason.SHORT_BATCH,
+                    "the short batch is reported: " + worker(provider).stuck());
             // Ending the job (nothing in flight) drops the report, so it neither lingers nor masks other reasons.
-            provider.logic().clearPending();
-            helper.assertTrue(provider.logic().stuck() == null,
-                    "no report once nothing is in flight: " + provider.logic().stuck());
+            worker(provider).run().clearPending();
+            helper.assertTrue(worker(provider).stuck() == null,
+                    "no report once nothing is in flight: " + worker(provider).stuck());
             // A batch that goes in whole clears the report.
             store.lies = false;
             store.oneWay = false;
             store.amount = 0;
-            provider.logic().setBlocking(false);
-            helper.assertTrue(provider.logic().pushKinds(pattern, 1, inputs(input, 100)), "the next batch went whole");
-            helper.assertTrue(provider.logic().stuck() == null,
-                    "nothing to report after a whole batch: " + provider.logic().stuck());
+            helper.assertTrue(worker(provider).push(recipe(helper, pattern), 1, inputs(input, 100)),
+                    "the next batch went whole");
+            helper.assertTrue(worker(provider).stuck() == null,
+                    "nothing to report after a whole batch: " + worker(provider).stuck());
         }).thenSucceed();
-    }
-
-    /**
-     * A provider locked until a pulse sends a batch that goes short: while it is in flight the short batch is reported;
-     * once its output came back and nothing is in flight, the lock shows, not the old report.
-     */
-    private static void shortThenLocked(GameTestHelper helper) {
-        StoredKey<Integer> input = new StoredKey<>(ResourceTestContent.SIMULATING, KEY);
-        StoredKey<Integer> product = new StoredKey<>(ResourceTestContent.SIMULATING, PRODUCT);
-        CraftingPattern pattern = processing(List.of(in(input, 100, Optional.empty())), product, 40);
-        ResourceTestContent.Store store = store(helper, 0);
-        store.lies = true;
-        store.oneWay = true;
-        PatternProviderBlockEntity provider = provider(helper, List.of(pattern));
-        provider.logic().setLockMode(LockMode.UNTIL_PULSE);
-        helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
-            helper.assertTrue(provider.logic().pushKinds(pattern, 1, inputs(input, 100)), "the batch went short");
-            helper.assertTrue(provider.logic().stuck() == StuckReason.SHORT_BATCH,
-                    "the short batch is reported: " + provider.logic().stuck());
-            store.lies = false;
-            store.oneWay = false;
-            store.key = PRODUCT;
-            store.amount = 40;
-        }).thenWaitUntil(() -> helper.assertValueEqual(provider.logic().inFlight(), 0, "the batch is done"))
-                .thenExecute(() -> {
-                    helper.assertValueEqual(network(provider).contents().amount(product), 40L, "the product pulled");
-                    helper.assertTrue(provider.logic().stuck() == StuckReason.LOCKED_PULSE,
-                            "the lock shows once the batch ended: " + provider.logic().stuck());
-                }).thenSucceed();
     }
 
     private static ResourceTestContent.StoreEntity storeEntity(GameTestHelper helper) {
@@ -303,22 +256,23 @@ public final class ProviderResourceGameTests {
         StoredKey<Integer> product = new StoredKey<>(ResourceTestContent.EXECUTE_ONLY, PRODUCT);
         CraftingPattern pattern = processing(List.of(in(input, 100, Optional.empty())), product, 40);
         ResourceTestContent.Store store = store(helper, 0);
-        PatternProviderBlockEntity provider = provider(helper, List.of(pattern));
+        InterfaceBlockEntity provider = provider(helper);
         helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
-            helper.assertTrue(provider.logic().pushKinds(pattern, 1, inputs(input, 100)), "the batch went in");
+            helper.assertTrue(worker(provider).push(recipe(helper, pattern), 1, inputs(input, 100)),
+                    "the batch went in");
             // From now on the store answers as the kind that only executes; it still holds the input.
             store.executeOnly = true;
         }).thenIdle(30).thenExecute(() -> {
-            helper.assertTrue(provider.logic().stuck() == null,
-                    "waiting for the output is not blocked: " + provider.logic().stuck());
-            helper.assertValueEqual(provider.logic().inFlight(), 1, "still in flight");
+            helper.assertTrue(worker(provider).stuck() == null,
+                    "waiting for the output is not blocked: " + worker(provider).stuck());
+            helper.assertValueEqual(worker(provider).inFlight(), 1, "still in flight");
             store.key = PRODUCT;
             store.amount = 40;
         }).thenWaitUntil(
                 () -> helper.assertValueEqual(network(provider).contents().amount(product), 40L, "the product pulled"))
                 .thenExecute(() -> {
                     helper.assertValueEqual(store.amount, 0, "the store gave all of it");
-                    helper.assertValueEqual(provider.logic().inFlight(), 0, "the batch is done");
+                    helper.assertValueEqual(worker(provider).inFlight(), 0, "the batch is done");
                 }).thenSucceed();
     }
 
@@ -328,17 +282,18 @@ public final class ProviderResourceGameTests {
         StoredKey<Integer> product = new StoredKey<>(ResourceTestContent.SIMULATING, PRODUCT);
         CraftingPattern pattern = processing(List.of(in(input, 100, Optional.empty())), product, 40);
         ResourceTestContent.Store store = store(helper, 0);
-        PatternProviderBlockEntity provider = provider(helper, List.of(pattern));
+        InterfaceBlockEntity provider = provider(helper);
         helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
-            helper.assertTrue(provider.logic().pushKinds(pattern, 1, inputs(input, 100)), "the batch went in");
+            helper.assertTrue(worker(provider).push(recipe(helper, pattern), 1, inputs(input, 100)),
+                    "the batch went in");
             NetworkState network = network(provider);
             StoredKey<Integer> filler = new StoredKey<>(ResourceTestContent.SIMULATING, 99);
             helper.assertValueEqual(NetworkGameTests.insert(network, filler, TestStorage.DEVICE_CAPACITY),
                     TestStorage.DEVICE_CAPACITY, "the network filled");
             store.key = PRODUCT;
             store.amount = 40;
-        }).thenWaitUntil(() -> helper.assertTrue(provider.logic().stuck() == StuckReason.OUTPUT_BLOCKED,
-                "the full network reported: " + provider.logic().stuck())).thenExecute(() -> {
+        }).thenWaitUntil(() -> helper.assertTrue(worker(provider).stuck() == StuckReason.OUTPUT_BLOCKED,
+                "the full network reported: " + worker(provider).stuck())).thenExecute(() -> {
                     helper.assertValueEqual(store.amount, 40, "the product stays in the store");
                     helper.assertValueEqual(network(provider).contents().amount(product), 0L, "none in the network");
                 }).thenSucceed();
@@ -362,21 +317,21 @@ public final class ProviderResourceGameTests {
         store.oneWay = true;
         ResourceTestContent.StoreEntity entity = storeEntity(helper);
         entity.txSide = true;
-        PatternProviderBlockEntity provider = provider(helper, List.of(pattern));
+        InterfaceBlockEntity provider = provider(helper);
         Object2LongOpenHashMap<StoredKey<?>> batch = inputs(tx, 100);
         batch.put(first, 100);
         batch.put(second, 100);
         helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
-            helper.assertTrue(provider.logic().pushKinds(pattern, 1, batch), "the batch stays pushed");
+            helper.assertTrue(worker(provider).push(recipe(helper, pattern), 1, batch), "the batch stays pushed");
             NetworkState network = network(provider);
             helper.assertValueEqual(entity.tx.amount, 100, "the transactional input stays in");
             helper.assertValueEqual(network.contents().amount(tx), 0L, "none of it in the network");
             helper.assertValueEqual(store.amount, 50, "the store kept half of the short input");
             helper.assertValueEqual(network.contents().amount(first), 50L, "the rest of it in the network");
             helper.assertValueEqual(network.contents().amount(second), 100L, "the input after it in the network");
-            helper.assertValueEqual(provider.logic().inFlight(), 1, "the batch in flight");
-            helper.assertTrue(provider.logic().stuck() == StuckReason.SHORT_BATCH,
-                    "the short batch reported: " + provider.logic().stuck());
+            helper.assertValueEqual(worker(provider).inFlight(), 1, "the batch in flight");
+            helper.assertTrue(worker(provider).stuck() == StuckReason.SHORT_BATCH,
+                    "the short batch reported: " + worker(provider).stuck());
         }).thenSucceed();
     }
 
@@ -393,84 +348,20 @@ public final class ProviderResourceGameTests {
         store.shortInserts = true;
         ResourceTestContent.StoreEntity entity = storeEntity(helper);
         entity.txSide = true;
-        PatternProviderBlockEntity provider = provider(helper, List.of(pattern));
+        InterfaceBlockEntity provider = provider(helper);
         Object2LongOpenHashMap<StoredKey<?>> batch = inputs(tx, 100);
         batch.put(first, 100);
         helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
-            helper.assertFalse(provider.logic().pushKinds(pattern, 1, batch), "the batch is refused");
+            helper.assertFalse(worker(provider).push(recipe(helper, pattern), 1, batch), "the batch is refused");
             NetworkState network = network(provider);
             helper.assertValueEqual(entity.tx.executes, 1, "the transactional input went in");
             helper.assertValueEqual(entity.tx.amount, 0, "and rolled back");
             helper.assertValueEqual(store.amount, 0, "the store gave back all it took");
             helper.assertValueEqual(network.contents().amount(first), 0L, "nothing in the network");
-            helper.assertValueEqual(provider.logic().inFlight(), 0, "nothing in flight");
-            helper.assertTrue(provider.logic().stuck() == StuckReason.MACHINE_FULL,
-                    "a refused batch: " + provider.logic().stuck());
+            helper.assertValueEqual(worker(provider).inFlight(), 0, "nothing in flight");
+            helper.assertTrue(worker(provider).stuck() == StuckReason.MACHINE_FULL,
+                    "a refused batch: " + worker(provider).stuck());
         }).thenSucceed();
-    }
-
-    /**
-     * The pattern terminal takes a key of another kind: a ghost sets a bucket of it (1,000 of a kind counted in mB),
-     * adjusting steps by a bucket, the draft saves and loads with it, encodes into a pattern that reads back the same,
-     * and the ghost payload carries it while energy is still refused.
-     */
-    private static void draftAndGhost(GameTestHelper helper) {
-        StoredKey<Integer> input = new StoredKey<>(ResourceTestContent.SIMULATING, KEY);
-        StoredKey<Integer> product = new StoredKey<>(ResourceTestContent.SIMULATING, PRODUCT);
-        PatternEncoder encoder = new PatternEncoder(() -> {
-        });
-        encoder.setMode(PatternDraft.Mode.PROCESSING);
-        encoder.setKey(0, input);
-        encoder.setKey(PatternDraft.INPUTS, product);
-        encoder.adjust(helper.getLevel(), 0, true);
-        PatternDraft draft = encoder.draft();
-        helper.assertValueEqual(draft.inputs().getFirst().map(PatternDraft.Input::amount).orElse(0L), 2_000L,
-                "a bucket, and a bucket more");
-        helper.assertValueEqual(draft.outputs().getFirst().map(PatternDraft.Output::key).orElse(null), product,
-                "the output");
-        Tag saved = PatternDraft.CODEC.encodeStart(NbtOps.INSTANCE, draft).getOrThrow();
-        helper.assertValueEqual(PatternDraft.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow(), draft,
-                "the draft read back");
-        CraftingPattern pattern = draft.toPattern().orElseThrow();
-        helper.assertValueEqual(PatternItem.pattern(PatternItem.encode(pattern)), pattern, "the pattern read back");
-        RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(),
-                helper.getLevel().registryAccess());
-        PatternPanel.Ghost.CODEC.encode(buffer, new PatternPanel.Ghost(1, 2, input));
-        helper.assertValueEqual(PatternPanel.Ghost.CODEC.decode(buffer).key(), input, "the ghost read back");
-        boolean refused = false;
-        try {
-            PatternPanel.Ghost.CODEC.encode(buffer,
-                    new PatternPanel.Ghost(1, 2, new StoredKey<>(ResourceTypes.ENERGY, EnergyKey.INSTANCE)));
-        } catch (IllegalArgumentException e) {
-            refused = true;
-        }
-        helper.assertTrue(refused, "energy is never sent as a ghost");
-        helper.succeed();
-    }
-
-    /** A shift-click on a pattern slot with a hydrogen tank sets a bucket of hydrogen, not the tank. */
-    private static void mekanismTank(GameTestHelper helper) {
-        StoredKey<?> hydrogen = PortResourceGameTests.chemical(helper, "mekanism:hydrogen");
-        ItemStack tank = new ItemStack(
-                BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("mekanism", "basic_chemical_tank")));
-        helper.assertValueEqual(fill(tank, hydrogen, 500), 500L, "filled the tank");
-        PatternEncoder encoder = new PatternEncoder(() -> {
-        });
-        encoder.setMode(PatternDraft.Mode.PROCESSING);
-        encoder.set(0, tank, true);
-        helper.assertValueEqual(encoder.draft().inputs().getFirst().orElse(null),
-                PatternDraft.Input.of(hydrogen, 1_000), "a bucket of hydrogen");
-        helper.succeed();
-    }
-
-    private static <K> long fill(ItemStack tank, StoredKey<K> key, long amount) {
-        ResourceStorage<K> storage = Platform.get().transfer().kind(key.type()).flatMap(lookup -> lookup.item(tank))
-                .orElseThrow();
-        try (Transaction transaction = Transaction.openRoot()) {
-            long in = storage.insert(key.key(), amount, transaction);
-            transaction.commit();
-            return in;
-        }
     }
 
     /**
@@ -506,12 +397,17 @@ public final class ProviderResourceGameTests {
         CraftingPattern pattern = processing(
                 List.of(in(hydrogen, 100, Optional.of(faces[0])), in(chlorine, 100, Optional.of(faces[1]))), product,
                 100);
-        PatternProviderBlockEntity provider = provider(helper, List.of(pattern));
+        InterfaceBlockEntity provider = provider(helper);
         BlockPos cpu = NetworkGameTests.at(2).above();
         helper.setBlock(cpu, CpuContent.CORE_1.get());
+        BlockPos library = NetworkGameTests.at(2).below();
+        BookCrafting.library(helper, library);
         UUID[] id = new UUID[1];
-        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(network(provider).patterns().isCraftable(product),
-                "the provider's chemical pattern on the network")).thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> {
+            network(provider);
+            BookCrafting.book(helper, library, List.of(recipe(helper, pattern)));
+        }).thenWaitUntil(() -> helper.assertTrue(network(provider).recipes().isCraftable(product),
+                "the chemical recipe on the network")).thenExecute(() -> {
                     NetworkState network = network(provider);
                     helper.assertValueEqual(NetworkGameTests.insert(network, hydrogen, 100), 100L, "hydrogen stored");
                     helper.assertValueEqual(NetworkGameTests.insert(network, chlorine, 100), 100L, "chlorine stored");

@@ -28,6 +28,7 @@ public final class RecordContent {
     public static final String DONE_KEY = "message." + PREFIX + ".done";
     public static final String TIMED_OUT_KEY = "message." + PREFIX + ".timed_out";
     public static final String NOTHING_KEY = "message." + PREFIX + ".nothing";
+    public static final String OUTPUTS_CUT_KEY = "message." + PREFIX + ".outputs_cut";
     public static final String CANCELLED_KEY = "message." + PREFIX + ".cancelled";
     public static final String NO_MACHINE_KEY = "message." + PREFIX + ".no_machine";
     public static final String NO_NETWORK_KEY = "message." + PREFIX + ".no_network";
@@ -43,6 +44,7 @@ public final class RecordContent {
         ModContent.CONTENT.translation(STARTED_KEY, "Recording: craft once by hand in the machine");
         ModContent.CONTENT.translation(DONE_KEY, "Recorded: review and save it in a terminal's Recipe Book tab");
         ModContent.CONTENT.translation(TIMED_OUT_KEY, "Recording timed out");
+        ModContent.CONTENT.translation(OUTPUTS_CUT_KEY, "(only the first 6 outputs: a recipe holds 6)");
         ModContent.CONTENT.translation(NOTHING_KEY, "Nothing recorded: it needs an input and an output");
         ModContent.CONTENT.translation(CANCELLED_KEY, "Recording cancelled: the interface is gone");
         ModContent.CONTENT.translation(NO_MACHINE_KEY, "The interface faces no machine");

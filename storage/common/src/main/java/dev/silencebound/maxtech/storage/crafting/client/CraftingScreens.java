@@ -6,7 +6,6 @@ import dev.silencebound.maxtech.storage.crafting.book.client.RecipeBookScreen;
 import dev.silencebound.maxtech.storage.crafting.cpu.client.JobToasts;
 import dev.silencebound.maxtech.storage.crafting.order.OrderList;
 import dev.silencebound.maxtech.storage.crafting.order.client.OrderScreen;
-import dev.silencebound.maxtech.storage.crafting.overview.client.PatternOverviewScreen;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
 import dev.silencebound.maxtech.storage.terminal.TerminalAction;
@@ -32,7 +31,6 @@ public final class CraftingScreens {
                 Component.translatable(RequestContent.JOBS_TITLE_KEY), TerminalMenu::networked,
                 (parent, menu) -> new CraftingJobsScreen(menu, parent, parent.getTitle()).focus(JobToasts.badgeJob()),
                 JobToasts::jobsBadge).inGroup(TerminalTabs.CRAFTING, 0));
-        PatternOverviewScreen.registerTab();
         OrderScreen.registerTab();
         RecipeBookScreen.registerTab();
     }

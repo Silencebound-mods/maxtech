@@ -6,8 +6,6 @@ import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
@@ -23,11 +21,7 @@ import dev.silencebound.maxtech.storage.controller.alarm.AlarmTabPayload;
 import dev.silencebound.maxtech.storage.controller.alarm.AlarmTexts;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
@@ -377,8 +371,8 @@ public final class AlarmPanelGameTests {
     }
 
     /**
-     * A job whose provider faces a full chest raises a craft stuck alarm naming the machine full; with room and the job
-     * resumed, the batch goes in and the alarm clears.
+     * A job whose interface works a full chest raises a craft stuck alarm naming the machine full; with room in it the
+     * batch goes in (the held job takes it once the worker looks again) and the alarm clears.
      */
     private static void stuckCraft(GameTestHelper helper) {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "alarm_crafter");
@@ -388,19 +382,14 @@ public final class AlarmPanelGameTests {
         for (int i = 0; i < chest.getContainerSize(); i++) {
             chest.setItem(i, new ItemStack(Items.STONE, 64));
         }
-        helper.setBlock(NetworkGameTests.at(3), ProviderContent.PROVIDER.get().defaultBlockState()
-                .setValue(PatternProviderBlock.FACING, Direction.EAST));
-        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
-                PatternProviderBlockEntity.class);
-        provider.logic().slots().setItem(0,
-                PatternItem.encode(new CraftingPattern(CraftingPattern.Kind.PROCESSING,
+        BookFeeds.provider(helper, NetworkGameTests.at(3), Direction.EAST,
+                List.of(new CraftingPattern(CraftingPattern.Kind.PROCESSING,
                         List.of(new PatternInput(new PatternIngredient.Exact(RAW_IRON), 1, Optional.empty(), false)),
                         List.of(new PatternOutput(IRON, 1, 1f)), Optional.empty(), Optional.empty())));
         helper.setBlock(NetworkGameTests.at(2).above(), CpuContent.CORE_1.get());
         UUID[] id = new UUID[1];
         helper.startSequence().thenWaitUntil(() -> owned(helper, core, owner))
-                .thenWaitUntil(
-                        () -> helper.assertTrue(network(core).patterns().providerCount() > 0, "the provider joined"))
+                .thenWaitUntil(() -> helper.assertTrue(network(core).recipes().isCraftable(IRON), "the recipe joined"))
                 .thenExecute(() -> {
                     NetworkState network = network(core);
                     NetworkGameTests.insert(network, RAW_IRON, 1);
@@ -414,7 +403,6 @@ public final class AlarmPanelGameTests {
                     helper.assertTrue(present(core, AlarmKind.CRAFT_STUCK).key().endsWith("/MACHINE_FULL"),
                             "the machine is full");
                     chest.setItem(0, ItemStack.EMPTY);
-                    helper.assertTrue(JobQueue.resume(helper.getLevel(), id[0]), "resumed");
                 })
                 .thenWaitUntil(() -> helper.assertTrue(!present(core, AlarmKind.CRAFT_STUCK).active(),
                         "cleared once the batch went in"))

@@ -4,7 +4,6 @@ import dev.emi.emi.api.EmiDragDropHandler;
 import dev.emi.emi.api.EmiRegistry;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
-import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.board.client.BoardScreen;
@@ -12,11 +11,9 @@ import dev.silencebound.maxtech.storage.cell.CellFilter;
 import dev.silencebound.maxtech.storage.cell.FilterKeys;
 import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.ChemicalCellContent;
 import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.ChemicalIngredients;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternPanel;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.port.PortFilter;
 import dev.silencebound.maxtech.storage.port.client.PortScreen;
-import dev.silencebound.maxtech.storage.terminal.client.TerminalScreen;
 import dev.silencebound.maxtech.storage.terminal.filter.client.ViewFilterScreen;
 import java.util.ArrayList;
 import java.util.List;
@@ -41,21 +38,6 @@ final class EmiGhostTargets {
     }
 
     static void register(EmiRegistry registry) {
-        registry.addDragDropHandler(TerminalScreen.class, new Targets<TerminalScreen>() {
-            @Override
-            List<Drop> drops(TerminalScreen screen, EmiIngredient dragged) {
-                List<Drop> drops = new ArrayList<>();
-                StoredKey<?> key = key(dragged);
-                for (int slot = 0; key != null && slot < PatternPanel.SLOTS; slot++) {
-                    Rect2i area = screen.patternSlotArea(slot);
-                    if (area != null) {
-                        int target = slot;
-                        drops.add(new Drop(area, () -> screen.dropOnPattern(target, key)));
-                    }
-                }
-                return drops;
-            }
-        });
         registry.addDragDropHandler(BoardScreen.class, new Targets<BoardScreen>() {
             @Override
             List<Drop> drops(BoardScreen screen, EmiIngredient dragged) {

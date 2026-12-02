@@ -81,12 +81,12 @@ class TerminalPrefsTest {
         prefs.markSaved();
         prefs.setChoice(TerminalKind.CRAFTING, ResourceTypeChoice.of(TerminalView.ITEMS));
         assertFalse(prefs.isDirty(), "an equal choice again changes nothing");
-        prefs.load(List.of(), List.of(), Map.of(TerminalKind.PATTERN, ResourceTypeChoice.NONE),
-                Map.of(TerminalKind.PATTERN, TerminalSize.FIT));
-        assertEquals(ResourceTypeChoice.NONE, prefs.choice(TerminalKind.PATTERN));
+        prefs.load(List.of(), List.of(), Map.of(TerminalKind.TERMINAL, ResourceTypeChoice.NONE),
+                Map.of(TerminalKind.TERMINAL, TerminalSize.FIT));
+        assertEquals(ResourceTypeChoice.NONE, prefs.choice(TerminalKind.TERMINAL));
         assertEquals(ResourceTypeChoice.ALL, prefs.choice(TerminalKind.CRAFTING), "a kind not loaded lists everything");
-        assertEquals(TerminalSize.FIT, prefs.size(TerminalKind.PATTERN));
-        assertEquals(TerminalSize.SMALL, prefs.size(TerminalKind.TERMINAL), "a kind not loaded is small");
+        assertEquals(TerminalSize.FIT, prefs.size(TerminalKind.TERMINAL));
+        assertEquals(TerminalSize.SMALL, prefs.size(TerminalKind.CRAFTING), "a kind not loaded is small");
     }
 
     /** Each terminal kind keeps its own size (B09 item 21c). */
@@ -100,7 +100,6 @@ class TerminalPrefsTest {
         assertTrue(prefs.isDirty(), "a size is saved with pins and tabs");
         assertEquals(TerminalSize.TALL, prefs.size(TerminalKind.CRAFTING));
         assertEquals(TerminalSize.SMALL, prefs.size(TerminalKind.TERMINAL), "other kinds keep theirs");
-        assertEquals(TerminalSize.SMALL, prefs.size(TerminalKind.PATTERN));
         prefs.markSaved();
         prefs.setSize(TerminalKind.CRAFTING, TerminalSize.TALL);
         assertFalse(prefs.isDirty(), "the same size again changes nothing");
