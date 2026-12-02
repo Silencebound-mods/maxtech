@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.terminal.client;
 
+import dev.silencebound.maxtech.lib.client.gui.OverItems;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentToast;
 import dev.silencebound.maxtech.lib.api.client.gui.IconButton;
@@ -710,9 +711,9 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         } else {
             graphics.item(icon.stack(), x + 1, y + 1);
         }
-        graphics.pushOverItems();
+        OverItems.push(graphics);
         renderCellOverlay(graphics, icon, id, x, y);
-        graphics.popOverItems();
+        OverItems.pop(graphics);
     }
 
     private void renderCellOverlay(GuiGraphicsExtractor graphics, Icon icon, int id, int x, int y) {

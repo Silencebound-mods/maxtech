@@ -89,9 +89,6 @@ public class GuiGraphicsExtractor {
         return graphics.guiHeight();
     }
 
-    /** Vanilla's z for item counts ({@code GuiGraphics.renderItemDecorations}): above {@code renderItem}'s +150. */
-    private static final float OVER_ITEMS_Z = 200.0F;
-
     public Matrix3x2fStack pose() {
         return pose.sync();
     }
@@ -275,21 +272,6 @@ public class GuiGraphicsExtractor {
 
     public void fakeItem(ItemStack itemStack, int x, int y, int seed) {
         graphics.renderFakeItem(itemStack, x, y, seed);
-    }
-
-    /**
-     * Starts drawing over items. {@code renderItem} draws at z +150 plus the model's depth, so in 1.21.1 counts, marks
-     * and badges drawn at z 0 after an item hide behind block models (26.1 draws in call order). Everything between
-     * this and {@link #popOverItems()} is lifted to vanilla's count z of +200.
-     */
-    public void pushOverItems() {
-        graphics.pose().pushPose();
-        graphics.pose().translate(0.0F, 0.0F, OVER_ITEMS_Z);
-    }
-
-    /** Ends {@link #pushOverItems()}. */
-    public void popOverItems() {
-        graphics.pose().popPose();
     }
 
     public void itemDecorations(Font font, ItemStack itemStack, int x, int y) {
