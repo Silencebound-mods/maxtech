@@ -1,22 +1,28 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.logging.LogUtils;
+import dev.silencebound.maxtech.lib.api.multiblock.Multiblocks;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.crafting.cpu.CpuCluster;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuConnections;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuCoreBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuPart;
+import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import org.slf4j.Logger;
@@ -25,7 +31,8 @@ import org.slf4j.Logger;
  * The crafting CPU's connected textures (B09 item 28): the block states that tell the client model which faces touch
  * the same formed cluster, after placing and breaking cluster blocks. Only blocks of one formed cluster connect; a core
  * next to another core, loose parts and a conflicted cluster connect to nothing. Also the other core's conflict when a
- * core is placed or broken, clusters saved before the connections existed, and the cost of breaking a full cluster.
+ * core is placed or broken, a core that loads again (alone or from a conflict), and the cost of breaking a full
+ * cluster.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class CpuConnectionGameTests {
@@ -33,6 +40,7 @@ public final class CpuConnectionGameTests {
     private static final String CLUSTER = "cpu_connect_cluster";
     private static final String CONFLICT = "cpu_connect_core_conflict";
     private static final String LOAD = "cpu_connect_old_cluster_on_load";
+    private static final String CONFLICT_RELOAD = "cpu_connect_conflict_core_reload";
     private static final String PERF = "perf_storage_cpu_mass_break";
     /** One part broken off a 64-part cluster (the default part limit), mean. */
     private static final long BREAK_BUDGET_NANOS = 500_000;
@@ -42,6 +50,7 @@ public final class CpuConnectionGameTests {
         register(CLUSTER, CpuConnectionGameTests::cluster);
         register(CONFLICT, CpuConnectionGameTests::coreConflict);
         register(LOAD, CpuConnectionGameTests::oldClusterOnLoad);
+        register(CONFLICT_RELOAD, CpuConnectionGameTests::conflictCoreReload);
         register(PERF, CpuConnectionGameTests::massBreak);
     }
 
@@ -56,7 +65,7 @@ public final class CpuConnectionGameTests {
     static void register(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(MaxtechStorage.id("cpu_connections"),
                 StorageTestEnvironment.plain());
-        for (String name : new String[]{CLUSTER, CONFLICT, LOAD}) {
+        for (String name : new String[]{CLUSTER, CONFLICT, LOAD, CONFLICT_RELOAD}) {
             StorageTests.test(event, environment, name, MaxtechStorage.id("empty_16x12x16"), 200);
         }
         StorageTests.test(event, event.registerEnvironment(MaxtechStorage.id(PERF), StorageTestEnvironment.plain()),
@@ -150,21 +159,91 @@ public final class CpuConnectionGameTests {
     }
 
     /**
-     * A cluster whose blocks were placed without their placement hooks, as a cluster saved before connected textures
-     * existed: the core's load connects it.
+     * Saves the core at {@code pos}, takes it out of its chunk as an unload does and loads it back from the save, in
+     * one go (a block entity lookup in between would make a fresh one); its {@code onLoad} runs on the next level tick.
+     */
+    static void reloadCore(GameTestHelper helper, BlockPos pos) {
+        CpuCoreBlockEntity entity = cpu(helper, pos);
+        CompoundTag tag = entity.saveWithFullMetadata(helper.getLevel().registryAccess());
+        entity.onChunkUnloaded();
+        BlockPos abs = helper.absolutePos(pos);
+        helper.getLevel().getChunkAt(abs).removeBlockEntity(abs);
+        BlockEntity loaded = BlockEntity.loadStatic(abs, helper.getLevel().getBlockState(abs), tag,
+                helper.getLevel().registryAccess());
+        if (loaded == null) {
+            throw new GameTestAssertException("the core did not load");
+        }
+        helper.getLevel().getChunkAt(abs).addAndRegisterBlockEntity(loaded);
+    }
+
+    /**
+     * Asserts that the core at {@code pos} ran its {@code onLoad} (it is in the job queue), as before a real unload.
+     */
+    static void assertLoaded(GameTestHelper helper, BlockPos pos) {
+        helper.assertTrue(JobQueue.cpusIn(helper.getLevel()).contains(cpu(helper, pos)), "the core has loaded");
+    }
+
+    private static boolean known(GameTestHelper helper, BlockPos core) {
+        return Multiblocks.core(CpuCluster.TYPE, helper.getLevel(), helper.absolutePos(core)).isPresent();
+    }
+
+    /**
+     * A cluster whose core loads from its chunk (nothing about the cluster is saved): the parts lose their connections
+     * while the core is away, and the core finds its parts again and connects them on the tick after its load.
      */
     private static void oldClusterOnLoad(GameTestHelper helper) {
         BlockPos core = new BlockPos(5, 2, 5);
         BlockPos storage = core.east();
         BlockPos lane = core.above();
-        int quiet = Block.UPDATE_CLIENTS;
-        helper.getLevel().setBlock(helper.absolutePos(storage), CpuContent.STORAGE.get().defaultBlockState(), quiet);
-        helper.getLevel().setBlock(helper.absolutePos(lane), CpuContent.LANE.get().defaultBlockState(), quiet);
-        helper.getLevel().setBlock(helper.absolutePos(core), CpuContent.CORE_1.get().defaultBlockState(), quiet);
+        helper.setBlock(core, CpuContent.CORE_1.get());
+        helper.setBlock(storage, CpuContent.STORAGE.get());
+        helper.setBlock(lane, CpuContent.LANE.get());
         helper.startSequence().thenWaitUntil(() -> {
+            expect(helper, storage, bits(Direction.WEST), "storage");
+            assertLoaded(helper, core);
+        }).thenExecute(() -> {
+            reloadCore(helper, core);
+            helper.assertFalse(known(helper, core), "the unloaded cluster left Lib's index");
+            int quiet = Block.UPDATE_CLIENTS;
+            helper.getLevel().setBlock(helper.absolutePos(storage), CpuContent.STORAGE.get().defaultBlockState(),
+                    quiet);
+            helper.getLevel().setBlock(helper.absolutePos(lane), CpuContent.LANE.get().defaultBlockState(), quiet);
+        }).thenWaitUntil(() -> {
+            helper.assertTrue(known(helper, core), "the core joined again");
             expect(helper, core, bits(Direction.EAST, Direction.UP), "core");
             expect(helper, storage, bits(Direction.WEST), "storage");
             expect(helper, lane, bits(Direction.DOWN), "lane");
+            helper.assertValueEqual(cpu(helper, core).count(CpuPart.STORAGE), 1, "counted again");
+        }).thenSucceed();
+    }
+
+    /**
+     * A core in a conflict whose chunk alone unloads and loads again: its position stays a part of the other core's
+     * cluster meanwhile, and on its load it takes itself back, back in the conflict; once the other core is broken it
+     * works.
+     */
+    private static void conflictCoreReload(GameTestHelper helper) {
+        BlockPos first = new BlockPos(5, 2, 5);
+        BlockPos storage = first.east();
+        BlockPos second = storage.east();
+        helper.setBlock(first, CpuContent.CORE_1.get());
+        helper.setBlock(storage, CpuContent.STORAGE.get());
+        helper.setBlock(second, CpuContent.CORE_2.get());
+        helper.startSequence().thenWaitUntil(() -> {
+            helper.assertTrue(cpu(helper, second).conflict(), "conflict");
+            assertLoaded(helper, second);
+        }).thenExecute(() -> {
+            reloadCore(helper, second);
+            helper.assertFalse(known(helper, second), "unloaded");
+            helper.assertFalse(cpu(helper, first).conflict(), "the first core runs alone meanwhile");
+        }).thenWaitUntil(() -> {
+            helper.assertTrue(known(helper, second), "the reloaded core is a core again");
+            helper.assertTrue(cpu(helper, second).conflict(), "back in the conflict");
+            helper.assertTrue(cpu(helper, first).conflict(), "for both");
+        }).thenExecute(() -> helper.destroyBlock(first)).thenWaitUntil(() -> {
+            helper.assertFalse(cpu(helper, second).conflict(), "the conflict ends");
+            helper.assertValueEqual(cpu(helper, second).count(CpuPart.STORAGE), 1, "the part counts");
+            helper.assertTrue(cpu(helper, second).capacity() > 0, "it runs again");
         }).thenSucceed();
     }
 

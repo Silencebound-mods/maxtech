@@ -653,4 +653,19 @@ class MultiblockIndexTest {
         assertTrue(first.contains(at(2)), "its position stays a part until it loads again");
         assertTrue(index.core(at(2)).isEmpty());
     }
+
+    @Test
+    void unloadedConflictingCoreTakesItselfBackWhenPlacedAgain() {
+        MultiblockIndex<State> index = index(CoreMode.DESIGNATED, ConflictRule.NONE_WORK);
+        placeCore(index, 0);
+        place(index, 1);
+        placeCore(index, 2);
+        index.unload(at(2));
+        // A type that saves nothing joins a loaded core through the place hook.
+        index.placed(at(2), 5);
+        Multiblock<State> second = index.core(at(2)).orElseThrow();
+        assertTrue(second.conflict(), "back in the conflict");
+        assertFalse(index.core(at(0)).orElseThrow().formed());
+        assertEquals(3, second.size());
+    }
 }

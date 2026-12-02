@@ -6,7 +6,6 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cluster.ClusterNeeds;
 import dev.silencebound.maxtech.storage.cluster.ClusterPreview;
 import dev.silencebound.maxtech.storage.controller.ControllerBlock;
-import dev.silencebound.maxtech.storage.crafting.cpu.CpuPartBlock;
 import dev.silencebound.maxtech.storage.palette.StatusPalette;
 import it.unimi.dsi.fastutil.longs.LongList;
 import java.util.List;
@@ -23,12 +22,12 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The client side of the cluster ghost preview (M7C item 22). While the player holds a controller block or a CPU part,
- * it asks the server every {@link ClusterPreview#REQUEST_TICKS} ticks and shows the answer through Lib's
- * {@link GhostBlocks}: the cluster's blocks outlined (red in a conflict), the cells where the held block would join it
- * as translucent cubes, green when one more raises what the cluster can do and amber when it would add nothing. The
- * ghost cells are built only when a new answer arrives; when the cluster's first need changes it is shown in the action
- * bar. Without such a block held the tick reads the two held stacks and does nothing else. Client thread.
+ * The client side of the controller's ghost preview (M7C item 22); crafting CPUs use Lib's. While the player holds a
+ * controller block, it asks the server every {@link ClusterPreview#REQUEST_TICKS} ticks and shows the answer through
+ * Lib's {@link GhostBlocks}: the cluster's blocks outlined (red in a conflict), the cells where the held block would
+ * join it as translucent cubes, green when one more raises what the cluster can do and amber when it would add nothing.
+ * The ghost cells are built only when a new answer arrives; when the cluster's first need changes it is shown in the
+ * action bar. Without such a block held the tick reads the two held stacks and does nothing else. Client thread.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID, value = Dist.CLIENT)
 final class ClusterPreviewClient {
@@ -85,8 +84,7 @@ final class ClusterPreviewClient {
     }
 
     private static boolean clusterBlock(ItemStack stack) {
-        return stack.getItem() instanceof BlockItem item
-                && (item.getBlock() instanceof ControllerBlock || item.getBlock() instanceof CpuPartBlock);
+        return stack.getItem() instanceof BlockItem item && item.getBlock() instanceof ControllerBlock;
     }
 
     private static void show(Minecraft minecraft, ClusterPreview.Preview preview) {

@@ -8,16 +8,12 @@ import dev.silencebound.maxtech.storage.controller.ControllerBlock;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuCluster;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuCoreBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.cpu.CpuPart;
-import dev.silencebound.maxtech.storage.crafting.cpu.CpuPartBlock;
-import dev.silencebound.maxtech.storage.crafting.cpu.CpuStats;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import io.netty.handler.codec.DecoderException;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongList;
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -34,19 +30,17 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
-import org.jspecify.annotations.Nullable;
 
 /**
- * Ghost preview for clusters (M7C item 22), server side. While a player holds a controller block or a crafting CPU
- * part, the client asks with {@link Request} every {@link #REQUEST_TICKS} ticks; the server answers with a
- * {@link Preview} of the nearest cluster of that kind that has a block within {@link #NEAR} blocks of the player: its
- * blocks, the free cells where the held block would join it (the face-to-face shape rule of {@link ClusterGrowth} with
- * the cluster's own conflict rules: {@link ControllerBlockEntity#foreign} and {@link CpuCluster#canGrowInto}), whether
- * one more such block raises what the cluster can do, and its {@link ClusterNeeds}. A controller's blocks come from its
- * primary's saved lists (M7R); a CPU cluster is filled once with {@link CpuCluster#scan}. Nothing runs unless a player
- * holds such a block, and at most once per {@link #REQUEST_TICKS} per player. Server thread.
+ * Ghost preview for the controller's cluster (M7C item 22), server side, and the lang keys of every cluster line
+ * ({@link ClusterNeeds}). While a player holds a controller block, the client asks with {@link Request} every
+ * {@link #REQUEST_TICKS} ticks; the server answers with a {@link Preview} of the nearest controller that has a block
+ * within {@link #NEAR} blocks of the player: its blocks from its primary's saved lists (M7R), the free cells where the
+ * held block would join it (the face-to-face shape rule of {@link ClusterGrowth}, not touching another controller:
+ * {@link ControllerBlockEntity#foreign}), whether one more block counts, and its {@link ClusterNeeds}. Crafting CPUs
+ * use Lib's multiblock preview ({@link CpuCluster#PREVIEW}). Nothing runs unless a player holds a controller block, and
+ * at most once per {@link #REQUEST_TICKS} per player. Server thread.
  */
 public final class ClusterPreview {
     /** How close (blocks, to a block's centre) a cluster must be to the player to be previewed. */
@@ -91,7 +85,7 @@ public final class ClusterPreview {
 
     /** What the preview is of. */
     public enum Mode {
-        NONE, CONTROLLER, CPU
+        NONE, CONTROLLER
     }
 
     /** Client to server: preview the cluster near me for the block I hold. */
@@ -219,28 +213,16 @@ public final class ClusterPreview {
         }
     }
 
-    /** The preview for the cluster block {@code player} holds (main hand first), or {@link Preview#NONE}. */
+    /** The preview for the controller block {@code player} holds (either hand), or {@link Preview#NONE}. */
     public static Preview compute(ServerPlayer player) {
-        Block held = held(player.getMainHandItem());
-        if (held == null) {
-            held = held(player.getOffhandItem());
-        }
-        ServerLevel level = (ServerLevel) player.level();
-        if (held instanceof ControllerBlock) {
-            return controller(level, player.position());
-        }
-        if (held instanceof CpuPartBlock part) {
-            return cpu(level, player.position(), part.part());
+        if (held(player.getMainHandItem()) || held(player.getOffhandItem())) {
+            return controller((ServerLevel) player.level(), player.position());
         }
         return Preview.NONE;
     }
 
-    private static @Nullable Block held(ItemStack stack) {
-        if (stack.getItem() instanceof BlockItem item
-                && (item.getBlock() instanceof ControllerBlock || item.getBlock() instanceof CpuPartBlock)) {
-            return item.getBlock();
-        }
-        return null;
+    private static boolean held(ItemStack stack) {
+        return stack.getItem() instanceof BlockItem item && item.getBlock() instanceof ControllerBlock;
     }
 
     /**
@@ -289,81 +271,10 @@ public final class ClusterPreview {
         }
     }
 
-    /** The preview of the nearest CPU cluster for a held part of kind {@code part}. */
-    public static Preview cpu(ServerLevel level, Vec3 at, CpuPart part) {
-        int maxParts = StorageServerConfig.CPU_MAX_PARTS.getAsInt();
-        CpuCoreBlockEntity best = null;
-        LongArrayList bestMembers = null;
-        CpuCluster.Scan bestScan = null;
-        double bestDistance = (double) NEAR * NEAR;
-        List<JobQueue.Cpu> cpus = JobQueue.cpusIn(level);
-        for (int i = 0; i < cpus.size(); i++) {
-            if (!(cpus.get(i) instanceof CpuCoreBlockEntity core) || core.isRemoved()
-                    || core.getBlockPos().distToCenterSqr(at) > (double) SEARCH * SEARCH) {
-                continue;
-            }
-            LongArrayList members = new LongArrayList();
-            CpuCluster.Scan scan = CpuCluster.scan(level, core.getBlockPos(), maxParts, members);
-            double distance = nearest(core.getBlockPos().asLong(), members, at);
-            if (distance <= bestDistance) {
-                bestDistance = distance;
-                best = core;
-                bestMembers = members;
-                bestScan = scan;
-            }
-        }
-        if (best == null || bestMembers == null || bestScan == null) {
-            return Preview.NONE;
-        }
-        long corePos = best.getBlockPos().asLong();
-        LongArrayList cluster = new LongArrayList();
-        cluster.add(corePos);
-        for (int i = 0; i < bestMembers.size() && cluster.size() < MAX_MEMBERS; i++) {
-            cluster.add(bestMembers.getLong(i));
-        }
-        LongOpenHashSet set = new LongOpenHashSet(bestMembers);
-        LongArrayList growth = new LongArrayList();
-        boolean conflict = bestScan.conflict();
-        if (!conflict) {
-            ClusterGrowth.frontier(cluster,
-                    cell -> free(level, cell) && CpuCluster.canGrowInto(level, cell, corePos, set), growth, MAX_GROWTH);
-        }
-        CpuStats.Caps caps = CpuStats.Caps.of(best.cpuTier());
-        CpuStats.Parts parts = CpuStats.Parts.fromConfig();
-        int total = bestScan.total();
-        ClusterNeeds.CoProcessors co = coProcessors(best, bestScan);
-        boolean helps = !conflict && (part.coProcessor()
-                ? total < maxParts && co.lanes() < co.cap() && best.counts(part)
-                : ClusterNeeds.helps(bestScan.count(part), total, maxParts, caps, parts, part));
-        List<ClusterNeeds.Need> needs = new ArrayList<>();
-        ClusterNeeds.cpu(corePos, best.cpuTier().level(), bestScan.storage(), bestScan.lanes(), bestScan.caches(),
-                conflict, maxParts, caps, parts, co, needs);
-        return new Preview(Mode.CPU, corePos, cluster, growth, helps, conflict, needs);
-    }
-
     /** Adds the controller cluster's line of {@code core} to {@code out}. Server thread. */
     public static void controllerNeeds(ControllerBlockEntity core, List<ClusterNeeds.Need> out) {
         ClusterNeeds.controller(core.getBlockPos().asLong(), core.blockCount(), core.cap(),
                 StorageServerConfig.SIZE_MAX.getAsInt(), core.overCapacity(), core.isIdle(), out);
-    }
-
-    /** Adds the lines of {@code core} from its last count to {@code out}. Server thread. */
-    public static void cpuNeeds(CpuCoreBlockEntity core, List<ClusterNeeds.Need> out) {
-        ClusterNeeds.cpu(core.getBlockPos().asLong(), core.cpuTier().level(), core.count(CpuPart.STORAGE),
-                core.count(CpuPart.LANE), core.count(CpuPart.CACHE), core.conflict(),
-                StorageServerConfig.CPU_MAX_PARTS.getAsInt(), CpuStats.Caps.of(core.cpuTier()),
-                CpuStats.Parts.fromConfig(), coProcessors(core, core.cluster()), out);
-    }
-
-    /** The co-processor numbers of {@code scan} for the cluster of {@code core}, research checked. Server thread. */
-    private static ClusterNeeds.CoProcessors coProcessors(CpuCoreBlockEntity core, CpuCluster.Scan scan) {
-        CpuStats.CoProcessors config = CpuStats.CoProcessors.fromConfig();
-        int basic = core.counted(scan, CpuPart.CO_PROCESSOR_BASIC);
-        int advanced = core.counted(scan, CpuPart.CO_PROCESSOR_ADVANCED);
-        int elite = core.counted(scan, CpuPart.CO_PROCESSOR_ELITE);
-        int blocks = scan.basic() + scan.advanced() + scan.elite();
-        return new ClusterNeeds.CoProcessors(blocks, blocks - basic - advanced - elite,
-                config.lanes(basic, advanced, elite), config.uncapped(basic, advanced, elite), config.max());
     }
 
     /**
@@ -376,7 +287,7 @@ public final class ClusterPreview {
         List<JobQueue.Cpu> cpus = JobQueue.cpusIn(network.level());
         for (int i = 0; i < cpus.size() && out.size() < ClusterNeeds.MAX; i++) {
             if (cpus.get(i) instanceof CpuCoreBlockEntity cpu && cpu.network() == network) {
-                cpuNeeds(cpu, out);
+                CpuCluster.needs(cpu, out);
             }
         }
         return out.size() > ClusterNeeds.MAX ? new ArrayList<>(out.subList(0, ClusterNeeds.MAX)) : out;
