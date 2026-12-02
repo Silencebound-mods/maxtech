@@ -1,5 +1,11 @@
 package dev.silencebound.maxtech.storage.research;
 
+import dev.silencebound.maxtech.lib.api.research.CounterOption;
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchData;
+import dev.silencebound.maxtech.lib.api.research.ResearchOption;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
+import dev.silencebound.maxtech.lib.api.research.ResearchTree;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
@@ -8,6 +14,7 @@ import dev.silencebound.maxtech.storage.api.StorageDevice;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.network.NetworkObserver;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -28,14 +35,13 @@ import org.jspecify.annotations.Nullable;
 final class NetworkResearch implements NetworkObserver {
     private final NetworkState network;
     private final MinecraftServer server;
-    private final ResearchTree tree;
-    private final int storeItems;
-    private final int storeKinds;
-    private final int cellFill;
-    private final int drivesRunning;
-    private final int portsThroughput;
+    private final boolean storeItems;
+    private final boolean storeKinds;
+    private final boolean cellFill;
+    private final boolean drivesRunning;
+    private final boolean portsThroughput;
     /** Filtered store tasks: their counters, items or tags, and this network's sums. */
-    private final int[] filterCounters;
+    private final String[] filterCounters;
     private final @Nullable Item[] filterItems;
     private final @Nullable TagKey<Item>[] filterTags;
     private final long[] filtered;
@@ -46,7 +52,7 @@ final class NetworkResearch implements NetworkObserver {
     private long reportedDrives;
     private long reportedFill;
     private @Nullable ResearchData data;
-    private @Nullable ResearchTeam team;
+    private @Nullable ResearchState team;
     private @Nullable UUID teamOwner;
     private int teamVersion = -1;
 
@@ -55,41 +61,44 @@ final class NetworkResearch implements NetworkObserver {
     NetworkResearch(NetworkState network) {
         this.network = network;
         this.server = network.level().getServer();
-        this.tree = ResearchTree.of(server.registryAccess());
-        this.storeItems = tree.counterIndex(TaskType.STORE_ITEMS.getSerializedName());
-        this.storeKinds = tree.counterIndex(TaskType.STORE_KINDS.getSerializedName());
-        this.cellFill = tree.counterIndex(TaskType.CELL_FILL.getSerializedName());
-        this.drivesRunning = tree.counterIndex(TaskType.DRIVES_RUNNING.getSerializedName());
-        this.portsThroughput = tree.counterIndex(TaskType.PORTS_THROUGHPUT.getSerializedName());
-        List<ResearchTree.Counter> counters = tree.counters();
-        int count = 0;
-        for (ResearchTree.Counter counter : counters) {
-            if (filteredStore(counter)) {
-                count++;
+        ResearchTree tree = StorageResearch.tree(server);
+        this.storeItems = tree.counterIndex(TaskType.STORE_ITEMS.getSerializedName()) >= 0;
+        this.storeKinds = tree.counterIndex(TaskType.STORE_KINDS.getSerializedName()) >= 0;
+        this.cellFill = tree.counterIndex(TaskType.CELL_FILL.getSerializedName()) >= 0;
+        this.drivesRunning = tree.counterIndex(TaskType.DRIVES_RUNNING.getSerializedName()) >= 0;
+        this.portsThroughput = tree.counterIndex(TaskType.PORTS_THROUGHPUT.getSerializedName()) >= 0;
+        List<TaskOption> filters = new ArrayList<>();
+        for (ResearchTree.Counter counter : tree.counters()) {
+            TaskOption task = filteredStore(counter);
+            if (task != null) {
+                filters.add(task);
             }
         }
-        filterCounters = new int[count];
+        int count = filters.size();
+        filterCounters = new String[count];
         filterItems = new Item[count];
         filterTags = new TagKey[count];
         filtered = new long[count];
         reportedFiltered = new long[count];
-        int at = 0;
-        for (int i = 0; i < counters.size(); i++) {
-            ResearchTree.Counter counter = counters.get(i);
-            if (filteredStore(counter)) {
-                filterCounters[at] = i;
-                ResearchOption.Task task = counter.task();
-                ResourceLocation item = task.item().orElse(null);
-                filterItems[at] = item == null ? null : BuiltInRegistries.ITEM.get(item);
-                filterTags[at] = task.tag().orElse(null);
-                at++;
-            }
+        for (int i = 0; i < count; i++) {
+            TaskOption task = filters.get(i);
+            filterCounters[i] = task.counter();
+            ResourceLocation item = task.item().orElse(null);
+            filterItems[i] = item == null ? null : BuiltInRegistries.ITEM.get(item);
+            filterTags[i] = task.tag().orElse(null);
         }
     }
 
-    private static boolean filteredStore(ResearchTree.Counter counter) {
-        ResearchOption.Task task = counter.task();
-        return task.task() == TaskType.STORE_ITEMS && (task.item().isPresent() || task.tag().isPresent());
+    /** The filtered store task reading {@code counter}, the first that names it; null for any other counter. */
+    private static @Nullable TaskOption filteredStore(ResearchTree.Counter counter) {
+        for (ResearchTree.Entry reader : counter.readers()) {
+            for (ResearchOption option : reader.entry().anyOf()) {
+                if (option instanceof CounterOption read && read.counter().equals(counter.name())) {
+                    return option instanceof TaskOption task && task.filteredStore() ? task : null;
+                }
+            }
+        }
+        return null;
     }
 
     @Override
@@ -102,29 +111,29 @@ final class NetworkResearch implements NetworkObserver {
                 }
             }
         }
-        if (delta <= 0 || !Research.active()) {
+        if (delta <= 0 || !StorageResearch.active()) {
             return;
         }
-        ResearchTeam current = team();
+        ResearchState current = team();
         if (current == null) {
             return;
         }
         if (total == delta) {
-            Research.entered(server, current, key);
+            StorageResearch.entered(current, key);
         }
-        if (storeItems >= 0 && items > reportedItems) {
+        if (storeItems && items > reportedItems) {
             reportedItems = items;
-            Research.count(server, current, storeItems, items);
+            Research.count(current, TaskType.STORE_ITEMS.getSerializedName(), items);
         }
         long kinds = network.contents().size();
-        if (storeKinds >= 0 && kinds > reportedKinds) {
+        if (storeKinds && kinds > reportedKinds) {
             reportedKinds = kinds;
-            Research.count(server, current, storeKinds, kinds);
+            Research.count(current, TaskType.STORE_KINDS.getSerializedName(), kinds);
         }
         for (int i = 0; i < filterCounters.length; i++) {
             if (filtered[i] > reportedFiltered[i]) {
                 reportedFiltered[i] = filtered[i];
-                Research.count(server, current, filterCounters[i], filtered[i]);
+                Research.count(current, filterCounters[i], filtered[i]);
             }
         }
     }
@@ -140,39 +149,39 @@ final class NetworkResearch implements NetworkObserver {
 
     @Override
     public void devicesChanged() {
-        if (drivesRunning < 0 || !Research.active()) {
+        if (!drivesRunning || !StorageResearch.active()) {
             return;
         }
         long drives = network.status() == StorageNetwork.Status.ONLINE && network.isPowered()
                 ? network.deviceCount(StorageDevice.Role.STORAGE)
                 : 0;
-        ResearchTeam current = team();
+        ResearchState current = team();
         if (current != null && drives > reportedDrives) {
             reportedDrives = drives;
-            Research.count(server, current, drivesRunning, drives);
+            Research.count(current, TaskType.DRIVES_RUNNING.getSerializedName(), drives);
         }
     }
 
     @Override
     public void transferred(KindKey<?> key, long amount) {
-        if (portsThroughput < 0 || key.kind() != ResourceKinds.ITEM || !Research.active()) {
+        if (!portsThroughput || key.kind() != ResourceKinds.ITEM || !StorageResearch.active()) {
             return;
         }
-        ResearchTeam current = team();
+        ResearchState current = team();
         if (current != null) {
-            Research.count(server, current, portsThroughput, amount);
+            Research.count(current, TaskType.PORTS_THROUGHPUT.getSerializedName(), amount);
         }
     }
 
     @Override
     public void cellFilled(int percent) {
-        if (cellFill < 0 || percent <= reportedFill || !Research.active()) {
+        if (!cellFill || percent <= reportedFill || !StorageResearch.active()) {
             return;
         }
-        ResearchTeam current = team();
+        ResearchState current = team();
         if (current != null) {
             reportedFill = percent;
-            Research.count(server, current, cellFill, percent);
+            Research.count(current, TaskType.CELL_FILL.getSerializedName(), percent);
         }
     }
 
@@ -180,18 +189,18 @@ final class NetworkResearch implements NetworkObserver {
      * The owner's team, looked up again when the owner or any team membership changed; the levels this network reported
      * start over then, since they were reported to another team.
      */
-    private @Nullable ResearchTeam team() {
+    private @Nullable ResearchState team() {
         OwnerRecord owner = network.owner();
         if (!owner.isOwned()) {
             return null;
         }
         ResearchData current = data;
         if (current == null) {
-            current = Research.data(server);
+            current = StorageResearch.data(server);
             data = current;
         }
-        if (team == null || teamVersion != current.version() || !owner.owner().equals(teamOwner)) {
-            ResearchTeam found = current.team(server, owner);
+        if (team == null || teamVersion != current.membershipVersion() || !owner.owner().equals(teamOwner)) {
+            ResearchState found = current.stateOf(owner.owner());
             if (found != team) {
                 reportedItems = 0;
                 reportedKinds = 0;
@@ -201,7 +210,7 @@ final class NetworkResearch implements NetworkObserver {
             }
             team = found;
             teamOwner = owner.owner();
-            teamVersion = current.version();
+            teamVersion = current.membershipVersion();
         }
         return team;
     }

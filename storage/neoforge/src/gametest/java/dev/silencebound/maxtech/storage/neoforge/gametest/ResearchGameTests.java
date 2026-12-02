@@ -1,6 +1,16 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import com.mojang.authlib.GameProfile;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import dev.silencebound.maxtech.lib.api.research.LegacyImport;
+import dev.silencebound.maxtech.lib.api.research.PointsOption;
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchData;
+import dev.silencebound.maxtech.lib.api.research.ResearchOption;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
+import dev.silencebound.maxtech.lib.api.research.ResearchTree;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.save.SavedDataFiles;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -16,35 +26,45 @@ import dev.silencebound.maxtech.storage.material.MaterialContent;
 import dev.silencebound.maxtech.storage.material.TierTwoMaterialContent;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
-import dev.silencebound.maxtech.storage.research.Research;
+import dev.silencebound.maxtech.storage.research.LegacyResearchImport;
+import dev.silencebound.maxtech.storage.research.PuzzleOption;
 import dev.silencebound.maxtech.storage.research.ResearchContent;
-import dev.silencebound.maxtech.storage.research.ResearchData;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
-import dev.silencebound.maxtech.storage.research.ResearchOption;
 import dev.silencebound.maxtech.storage.research.ResearchPreset;
 import dev.silencebound.maxtech.storage.research.ResearchScaling;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
-import dev.silencebound.maxtech.storage.research.ResearchTree;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
+import dev.silencebound.maxtech.storage.research.TaskOption;
 import dev.silencebound.maxtech.storage.research.TaskType;
 import dev.silencebound.maxtech.storage.research.puzzle.PuzzlePayloads;
 import dev.silencebound.maxtech.storage.research.puzzle.PuzzleSessions;
 import dev.silencebound.maxtech.storage.research.puzzle.PuzzleType;
 import dev.silencebound.maxtech.storage.research.puzzle.PuzzleTypes;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.TagParser;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -57,14 +77,12 @@ import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.scores.PlayerTeam;
-import net.minecraft.world.scores.Scoreboard;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * Research (M6b area C): tasks counted from real network, machine and port events; kind targets scaling with the pack;
- * any one option completing a node; points, skip tokens and the token item; presets; teams shared through scoreboard
+ * any one option completing a node; points, skip tokens and the token item; presets; teams shared through a team mod's
  * teams with an outsider kept apart; the save codec; the unlock checks; puzzles through area D's sessions; and the skip
  * token in structure chests. Every test makes its own players, so each has a fresh team.
  */
@@ -91,6 +109,9 @@ public final class ResearchGameTests {
         plain("research_saves_and_loads", ResearchGameTests::savesAndLoads);
         plain("research_unlock_checks", ResearchGameTests::unlockChecks);
         plain("research_puzzle_completes_node", ResearchGameTests::puzzle);
+        plain("research_legacy_save_imports", ResearchGameTests::legacyImport);
+        plain("research_legacy_save_backup", ResearchGameTests::legacyBackup);
+        function("research_off_by_config_wakes_machine", ResearchGameTests::offWakesMachine);
         function("research_preset_expert", ResearchGameTests::expert);
         function("research_preset_off", ResearchGameTests::off);
         function("research_token_in_chest_loot", helper -> chestLoot(helper, true));
@@ -118,6 +139,11 @@ public final class ResearchGameTests {
         }
         env(event, "research_preset_expert", "research.preset", "expert");
         env(event, "research_preset_off", "research.preset", "off");
+        // A batch of its own: the test turns research off for the whole server for a moment.
+        StorageTests.test(event,
+                event.registerEnvironment(MaxtechStorage.id("research_off_by_config_wakes_machine"),
+                        new StorageTestEnvironment("research.preset", "standard", false)),
+                "research_off_by_config_wakes_machine", STRUCTURE, 400);
         env(event, "research_token_in_chest_loot", "research.skipTokens.lootChance", "1.0");
         env(event, "research_no_token_without_chance", "research.skipTokens.lootChance", "0.0");
     }
@@ -136,7 +162,7 @@ public final class ResearchGameTests {
     private static void storeTasks(GameTestHelper helper) {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "research_store");
         NetworkState[] network = new NetworkState[1];
-        ResearchTeam team = ownedNetwork(helper, owner);
+        ResearchState team = ownedNetwork(helper, owner);
         ItemKey cobble = ItemKey.of(Items.COBBLESTONE);
         helper.startSequence().thenWaitUntil(() -> network[0] = NetworkGameTests.state(helper, NetworkGameTests.at(2)))
                 .thenExecute(() -> {
@@ -163,15 +189,14 @@ public final class ResearchGameTests {
     private static void kindsScale(GameTestHelper helper) {
         int items = BuiltInRegistries.ITEM.size();
         long target = ResearchScaling.kinds(0.01, 100, items);
-        helper.assertValueEqual(Research.target(ResearchOption.Task.kinds(0.01, 100)), target, "kind target");
+        helper.assertValueEqual(TaskOption.kinds(0.01, 100).target(StorageResearch.scale()), target, "kind target");
         helper.assertTrue(target == Math.min(100, (long) Math.ceil(items * 0.01)), "1 % of the pack, capped");
-        helper.assertValueEqual(Research.target(ResearchOption.Task.kinds(0.5, 100)), 100L, "the cap");
+        helper.assertValueEqual(TaskOption.kinds(0.5, 100).target(StorageResearch.scale()), 100L, "the cap");
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "research_kinds");
         NetworkState[] network = new NetworkState[1];
-        ResearchTeam team = ownedNetwork(helper, owner);
-        MinecraftServer server = helper.getLevel().getServer();
-        Research.addToken(server, team);
-        helper.assertValueEqual(Research.useToken(server, team, MEMORY_2), Research.Result.DONE, "token on Memory II");
+        ResearchState team = ownedNetwork(helper, owner);
+        Research.addToken(team);
+        helper.assertValueEqual(Research.useToken(team, MEMORY_2), Research.Result.DONE, "token on Memory II");
         List<Item> kinds = new ArrayList<>();
         for (Item item : BuiltInRegistries.ITEM) {
             if (!new ItemStack(item).isEmpty() && kinds.size() < target) {
@@ -199,7 +224,7 @@ public final class ResearchGameTests {
         state.getBlock().setPlacedBy(helper.getLevel(), helper.absolutePos(pos), state, owner, ItemStack.EMPTY);
         StorageMachineBlockEntity machine = GameTestHelpers.getBlockEntity(helper, pos,
                 StorageMachineBlockEntity.class);
-        ResearchTeam team = Research.team(owner, true);
+        ResearchState team = StorageResearch.team(owner);
         MachineGameTests.insert(machine, new ItemStack(MaterialContent.SILICON.get()));
         MachineGameTests.charge(machine, 5_000);
         helper.startSequence().thenWaitUntil(() -> {
@@ -215,46 +240,45 @@ public final class ResearchGameTests {
      */
     private static void wakesMachine(GameTestHelper helper) {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "research_waiting");
-        ResearchTeam team = Research.team(owner, true);
+        ResearchState team = StorageResearch.team(owner);
         StorageMachineBlockEntity machine = waitingLithograph(helper, owner);
-        MinecraftServer server = helper.getLevel().getServer();
         helper.startSequence().thenWaitUntil(() -> {
             helper.assertValueEqual(machine.state(), MachineState.RESEARCH_NEEDED, "state");
             helper.assertFalse(machine.isAwake(), "asleep while waiting");
         }).thenExecute(() -> {
-            Research.addPoints(server, team, 100);
-            helper.assertValueEqual(Research.spendPoints(server, team, FAMILY_MASKS), Research.Result.DONE, "paid");
+            Research.addPoints(team, 100);
+            helper.assertValueEqual(Research.spendPoints(team, FAMILY_MASKS), Research.Result.DONE, "paid");
             helper.assertTrue(machine.isAwake(), "woken by the research");
         }).thenWaitUntil(() -> helper.assertValueEqual(machine.outputs().stack(0).getCount(), 2, "memory dies"))
                 .thenSucceed();
     }
 
     /**
-     * A player's lithograph waits for Family Masks; when the player joins a team that has it (an older team, through a
-     * scoreboard team), the machine wakes and prints.
+     * A player's lithograph waits for Family Masks; when the player joins a team that has it (a team mod's,
+     * {@link FakeTeams}), the machine wakes and prints.
      */
     private static void teamChangeWakesMachine(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        MinecraftServer server = level.getServer();
         ServerPlayer mentor = NetworkGameTests.player(level, "rw_mentor");
         ServerPlayer owner = NetworkGameTests.player(level, "rw_owner");
-        ResearchTeam mentors = Research.team(mentor, true);
-        Research.addPoints(server, mentors, 100);
-        Research.spendPoints(server, mentors, FAMILY_MASKS);
+        UUID shared = UUID.randomUUID();
+        FakeTeams.join(mentor.getUUID(), shared);
+        ResearchState mentors = StorageResearch.team(mentor);
+        Research.addPoints(mentors, 100);
+        Research.spendPoints(mentors, FAMILY_MASKS);
         StorageMachineBlockEntity machine = waitingLithograph(helper, owner);
-        Scoreboard scoreboard = level.getScoreboard();
-        PlayerTeam shared = scoreboard.addPlayerTeam("research_wake");
         helper.startSequence().thenWaitUntil(() -> {
             helper.assertValueEqual(machine.state(), MachineState.RESEARCH_NEEDED, "state");
             helper.assertFalse(machine.isAwake(), "asleep while waiting");
         }).thenExecute(() -> {
-            scoreboard.addPlayerToTeam(mentor.getScoreboardName(), shared);
-            scoreboard.addPlayerToTeam(owner.getScoreboardName(), shared);
-            helper.assertTrue(Research.team(owner, true) == mentors, "joined the older team");
-            scoreboard.removePlayerTeam(shared);
+            FakeTeams.join(owner.getUUID(), shared);
+            helper.assertTrue(StorageResearch.team(owner) == mentors, "joined the team");
             helper.assertTrue(machine.isAwake(), "woken by the team change");
         }).thenWaitUntil(() -> helper.assertValueEqual(machine.outputs().stack(0).getCount(), 2, "memory dies"))
-                .thenSucceed();
+                .thenExecute(() -> {
+                    FakeTeams.leave(mentor.getUUID());
+                    FakeTeams.leave(owner.getUUID());
+                }).thenSucceed();
     }
 
     /** A lithograph owned by {@code owner}, set to print with the memory mask, a doped wafer and energy. */
@@ -279,27 +303,26 @@ public final class ResearchGameTests {
      * team.
      */
     private static void pointsAndTokens(GameTestHelper helper) {
-        MinecraftServer server = helper.getLevel().getServer();
         ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "research_points");
-        ResearchTeam team = Research.team(player, true);
-        Research.addPoints(server, team, 249);
+        ResearchState team = StorageResearch.team(player);
+        Research.addPoints(team, 249);
         helper.assertValueEqual(team.tokens(), 0, "no token at 249 points");
-        Research.addPoints(server, team, 1);
+        Research.addPoints(team, 1);
         helper.assertValueEqual(team.tokens(), 1, "a token at 250 points");
-        helper.assertValueEqual(Research.spendPoints(server, team, MEMORY_3), Research.Result.REQUIRES_OTHERS,
+        helper.assertValueEqual(Research.spendPoints(team, MEMORY_3), Research.Result.REQUIRES_OTHERS,
                 "Memory III waits for its requirements");
-        helper.assertValueEqual(Research.spendPoints(server, team, FAMILY_MASKS), Research.Result.DONE, "paid");
+        helper.assertValueEqual(Research.spendPoints(team, FAMILY_MASKS), Research.Result.DONE, "paid");
         helper.assertValueEqual(team.points(), 150L, "100 points spent");
-        helper.assertValueEqual(Research.spendPoints(server, team, FAMILY_MASKS), Research.Result.ALREADY_COMPLETE,
+        helper.assertValueEqual(Research.spendPoints(team, FAMILY_MASKS), Research.Result.ALREADY_COMPLETE,
                 "paid once");
-        helper.assertValueEqual(Research.useToken(server, team, MEMORY_3), Research.Result.REQUIRES_OTHERS,
+        helper.assertValueEqual(Research.useToken(team, MEMORY_3), Research.Result.REQUIRES_OTHERS,
                 "a token needs the requirements too");
-        helper.assertValueEqual(Research.useToken(server, team, ADVANCED_DOPING), Research.Result.DONE, "token used");
+        helper.assertValueEqual(Research.useToken(team, ADVANCED_DOPING), Research.Result.DONE, "token used");
         helper.assertValueEqual(team.tokens(), 0, "token spent");
         helper.assertTrue(complete(helper, team, ADVANCED_DOPING), "skipped node complete");
-        helper.assertValueEqual(Research.useToken(server, team, MEMORY_2), Research.Result.NOT_ENOUGH, "no tokens");
-        helper.assertValueEqual(Research.spendPoints(server, team, MaxtechStorage.id("no_such_node")),
-                Research.Result.UNKNOWN_NODE, "unknown node");
+        helper.assertValueEqual(Research.useToken(team, MEMORY_2), Research.Result.NOT_ENOUGH, "no tokens");
+        helper.assertValueEqual(Research.spendPoints(team, MaxtechStorage.id("no_such_node")),
+                Research.Result.UNKNOWN_ENTRY, "unknown node");
         ItemStack tokens = new ItemStack(ResearchContent.SKIP_TOKEN.get(), 2);
         player.setItemInHand(InteractionHand.MAIN_HAND, tokens);
         tokens.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
@@ -311,59 +334,62 @@ public final class ResearchGameTests {
     }
 
     /**
-     * Two players on one scoreboard team share research and an outsider does not: what the first completes unlocks for
-     * the second, through the player and the owner-record checks, and stays locked for the outsider.
+     * Two players on one Lib team (a team mod's, here {@link FakeTeams}) share research and an outsider does not: what
+     * the first completes unlocks for the second, through the player and the owner-record checks, and stays locked for
+     * the outsider; leaving the team leaves its research.
      */
     private static void teamSharing(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        MinecraftServer server = level.getServer();
         ServerPlayer first = NetworkGameTests.player(level, "rs_first");
         ServerPlayer second = NetworkGameTests.player(level, "rs_second");
         ServerPlayer outsider = NetworkGameTests.player(level, "rs_outsider");
-        Scoreboard scoreboard = level.getScoreboard();
-        PlayerTeam shared = scoreboard.addPlayerTeam("research_shared");
+        UUID shared = UUID.randomUUID();
         try {
-            scoreboard.addPlayerToTeam(first.getScoreboardName(), shared);
-            scoreboard.addPlayerToTeam(second.getScoreboardName(), shared);
-            ResearchTeam team = Research.team(first, true);
-            helper.assertTrue(Research.team(second, true) == team, "teammates share one team");
-            helper.assertFalse(Research.team(outsider, true) == team, "an outsider has their own");
+            FakeTeams.join(first.getUUID(), shared);
+            FakeTeams.join(second.getUUID(), shared);
+            ResearchState team = StorageResearch.team(first);
+            helper.assertTrue(StorageResearch.team(second) == team, "teammates share one team");
+            helper.assertFalse(StorageResearch.team(outsider) == team, "an outsider has their own");
             helper.assertFalse(ResearchUnlocks.isUnlocked(second, ResearchGates.MEMORY_MODULE_2), "locked at first");
-            Research.addToken(server, team);
-            Research.useToken(server, team, MEMORY_2);
+            Research.addToken(team);
+            Research.useToken(team, MEMORY_2);
             helper.assertTrue(ResearchUnlocks.isUnlocked(second, ResearchGates.MEMORY_MODULE_2), "shared unlock");
             helper.assertTrue(ResearchUnlocks.isUnlocked(level, OwnerRecord.of(second), ResearchGates.MEMORY_MODULE_2),
                     "shared unlock by owner record");
             helper.assertFalse(ResearchUnlocks.isUnlocked(outsider, ResearchGates.MEMORY_MODULE_2), "outsider");
-            scoreboard.removePlayerFromTeam(second.getScoreboardName(), shared);
-            helper.assertFalse(Research.team(second, true) == team, "leaving the team leaves its research");
+            FakeTeams.leave(second.getUUID());
+            helper.assertFalse(StorageResearch.team(second) == team, "leaving the team leaves its research");
         } finally {
-            scoreboard.removePlayerTeam(shared);
+            FakeTeams.leave(first.getUUID());
+            FakeTeams.leave(second.getUUID());
         }
         helper.succeed();
     }
 
-    /** A team's progress survives the save codec: members, nodes, counters, points, tokens and discoveries. */
+    /** A team's progress survives the save codec: nodes, counters, points, tokens and discoveries. */
     private static void savesAndLoads(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "research_saved");
-        ResearchTeam team = Research.team(player, true);
-        Research.addPoints(server, team, 260);
-        Research.useToken(server, team, MEMORY_2);
-        Research.count(server, team, Research.tree(server).counterIndex("store_items"), 1234);
+        ResearchState team = StorageResearch.team(player);
+        Research.addPoints(team, 260);
+        Research.useToken(team, MEMORY_2);
+        Research.count(team, "store_items", 1234);
+        Research.see(team, StorageResearch.SCANNED, ResourceLocation.withDefaultNamespace("stone"));
         var ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
-        Tag saved = ResearchData.CODEC.encodeStart(ops, Research.data(server)).getOrThrow();
-        ResearchData loaded = ResearchData.CODEC.parse(ops, saved).getOrThrow();
-        ResearchTeam back = loaded.anchoredOn(player.getUUID());
+        var codec = StorageResearch.TREE.savedDataType().codec();
+        Tag saved = codec.encodeStart(ops, StorageResearch.data(server)).getOrThrow();
+        ResearchData loaded = codec.parse(ops, saved).getOrThrow();
+        ResearchState back = loaded.existing(team.team()).orElse(null);
         if (back == null) {
             throw new GameTestAssertException("team not saved");
         }
-        helper.assertValueEqual(back.members(), team.members(), "members");
         helper.assertTrue(back.completed(MEMORY_2), "completed node");
         helper.assertValueEqual(back.counter("store_items"), 1234L, "counter");
         helper.assertValueEqual(back.points(), 260L, "points");
         helper.assertValueEqual(back.tokens(), 0, "tokens");
         helper.assertValueEqual(back.tokenProgress(), 10L, "token progress");
+        helper.assertTrue(back.seen(StorageResearch.SCANNED).contains(ResourceLocation.withDefaultNamespace("stone")),
+                "scanned blocks");
         helper.succeed();
     }
 
@@ -374,14 +400,14 @@ public final class ResearchGameTests {
     private static void unlockChecks(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer player = NetworkGameTests.player(level, "research_gates");
-        ResearchTeam team = Research.team(player, true);
+        ResearchState team = StorageResearch.team(player);
         helper.assertFalse(ResearchUnlocks.isUnlocked(player, ResearchGates.MEMORY_MASK), "mask locked");
         helper.assertFalse(ResearchUnlocks.isUnlocked(player, FAMILY_MASKS), "node locked");
         helper.assertTrue(ResearchUnlocks.isUnlocked(player, MaxtechStorage.id("logic_mask")), "start node");
         helper.assertTrue(ResearchUnlocks.isUnlocked(player, MaxtechStorage.id("nothing_gates_this")), "unknown id");
         helper.assertTrue(ResearchUnlocks.isUnlocked(level, OwnerRecord.UNOWNED, ResearchGates.MEMORY_MASK), "unowned");
-        Research.addPoints(level.getServer(), team, 100);
-        Research.spendPoints(level.getServer(), team, FAMILY_MASKS);
+        Research.addPoints(team, 100);
+        Research.spendPoints(team, FAMILY_MASKS);
         helper.assertTrue(ResearchUnlocks.isUnlocked(player, ResearchGates.MEMORY_MASK), "mask unlocked");
         helper.assertTrue(ResearchUnlocks.isUnlocked(player, ResearchGates.IO_MASK), "every listed gate");
         helper.assertTrue(ResearchUnlocks.isUnlocked(player, FAMILY_MASKS), "node unlocked");
@@ -394,19 +420,19 @@ public final class ResearchGameTests {
      */
     private static void puzzle(GameTestHelper helper) {
         ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "research_puzzler");
-        ResearchTeam team = Research.team(player, true);
-        for (ResearchTree.Entry entry : Research.tree(helper.getLevel().getServer()).entries()) {
-            for (ResearchOption option : entry.node().anyOf()) {
-                if (option instanceof ResearchOption.Puzzle offered && !entry.id().equals(PUZZLE_NODE)) {
-                    helper.assertTrue(Research.offered(offered), entry.id() + " names an unregistered puzzle");
+        ResearchState team = StorageResearch.team(player);
+        for (ResearchTree.Entry entry : StorageResearch.tree(helper.getLevel().getServer()).entries()) {
+            for (ResearchOption option : entry.entry().anyOf()) {
+                if (option instanceof PuzzleOption offered && !entry.id().equals(PUZZLE_NODE)) {
+                    helper.assertTrue(offered.offered(), entry.id() + " names an unregistered puzzle");
                 }
             }
         }
-        helper.assertValueEqual(Research.startPuzzle(player, PUZZLE_NODE, 1), Research.Result.NO_PUZZLE,
+        helper.assertValueEqual(StorageResearch.startPuzzle(player, PUZZLE_NODE, 1), Research.Result.NO_SUCH_OPTION,
                 "an unregistered puzzle");
-        helper.assertValueEqual(Research.startPuzzle(player, PUZZLE_NODE, 2), Research.Result.NO_SUCH_OPTION,
+        helper.assertValueEqual(StorageResearch.startPuzzle(player, PUZZLE_NODE, 2), Research.Result.NO_SUCH_OPTION,
                 "a points option is no puzzle");
-        helper.assertValueEqual(Research.startPuzzle(player, PUZZLE_NODE, 0), Research.Result.DONE, "started");
+        helper.assertValueEqual(StorageResearch.startPuzzle(player, PUZZLE_NODE, 0), Research.Result.DONE, "started");
         PuzzleSessions.Session session = PuzzleSessions.current(player).orElseThrow();
         int[] answer = solve(session);
         helper.runAfterDelay(PuzzleSessions.SUBMIT_COOLDOWN_TICKS, () -> {
@@ -425,14 +451,14 @@ public final class ResearchGameTests {
 
     /** The expert preset doubles task numbers, point costs and the points per token. */
     private static void expert(GameTestHelper helper) {
-        helper.assertValueEqual(Research.preset(), ResearchPreset.EXPERT, "preset");
-        helper.assertValueEqual(Research.target(ResearchOption.Task.of(TaskType.STORE_ITEMS, 4096)), 8192L, "task");
-        helper.assertValueEqual(Research.cost(new ResearchOption.Points(100)), 200L, "cost");
-        helper.assertValueEqual(Research.pointsPerToken(), 500L, "points per token");
-        MinecraftServer server = helper.getLevel().getServer();
-        ResearchTeam team = Research.team(NetworkGameTests.player(helper.getLevel(), "research_expert"), true);
-        Research.addPoints(server, team, 150);
-        helper.assertValueEqual(Research.spendPoints(server, team, FAMILY_MASKS), Research.Result.NOT_ENOUGH,
+        helper.assertValueEqual(StorageResearch.preset(), ResearchPreset.EXPERT, "preset");
+        helper.assertValueEqual(TaskOption.of(TaskType.STORE_ITEMS, 4096).target(StorageResearch.scale()), 8192L,
+                "task");
+        helper.assertValueEqual(Research.cost(StorageResearch.TREE, new PointsOption(100)), 200L, "cost");
+        helper.assertValueEqual(StorageResearch.TREE.pointsPerToken(), 500L, "points per token");
+        ResearchState team = StorageResearch.team(NetworkGameTests.player(helper.getLevel(), "research_expert"));
+        Research.addPoints(team, 150);
+        helper.assertValueEqual(Research.spendPoints(team, FAMILY_MASKS), Research.Result.NOT_ENOUGH,
                 "150 points no longer pay");
         helper.succeed();
     }
@@ -441,12 +467,144 @@ public final class ResearchGameTests {
     private static void off(GameTestHelper helper) {
         ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "research_off");
         helper.assertTrue(ResearchUnlocks.isUnlocked(player, ResearchGates.MEMORY_MODULE_3), "everything unlocked");
-        ResearchTeam team = Research.team(player, true);
-        Research.addPoints(helper.getLevel().getServer(), team, 1000);
+        ResearchState team = StorageResearch.team(player);
+        Research.addPoints(team, 1000);
         helper.assertValueEqual(team.points(), 0L, "no points while off");
-        helper.assertValueEqual(Research.useToken(helper.getLevel().getServer(), team, MEMORY_2), Research.Result.OFF,
-                "no actions while off");
+        helper.assertValueEqual(Research.useToken(team, MEMORY_2), Research.Result.OFF, "no actions while off");
         helper.succeed();
+    }
+
+    /**
+     * A save from before research moved to Lib (Storage 0.13's {@code research.dat} and {@code research_sources.dat},
+     * written by the old codecs) loads into Lib's data with the same unlocks: renamed nodes count under their new ids,
+     * a node that gained a prerequisite comes back as a skip token, and points, tokens, counters, discoveries, credited
+     * advancements and scanned and analysed blocks stay. Two members now on one Lib team share one copy; a player alone
+     * gets their old team's progress.
+     */
+    private static void legacyImport(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        MinecraftServer server = level.getServer();
+        List<LegacyImport.Team> teams = LegacyResearchImport.read(fixture(), server.registryAccess());
+        helper.assertValueEqual(teams.size(), 2, "both saved teams");
+        UUID anchor = new UUID(0x0000000100000001L, 0x0000000100000001L);
+        UUID member = new UUID(0x0000000200000002L, 0x0000000200000002L);
+        UUID solo = new UUID(0x0000000300000003L, 0x0000000300000003L);
+        helper.assertValueEqual(teams.getFirst().members(), Set.of(anchor, member), "the older team's members");
+        ResearchData data = StorageResearch.data(server);
+        UUID shared = UUID.randomUUID();
+        FakeTeams.join(anchor, shared);
+        FakeTeams.join(member, shared);
+        try {
+            data.importLegacy(teams);
+            ServerPlayer first = new ServerPlayer(server, level, new GameProfile(anchor, "legacy_anchor"),
+                    ClientInformation.createDefault());
+            ServerPlayer second = new ServerPlayer(server, level, new GameProfile(member, "legacy_member"),
+                    ClientInformation.createDefault());
+            ServerPlayer alone = new ServerPlayer(server, level, new GameProfile(solo, "legacy_solo"),
+                    ClientInformation.createDefault());
+            ResearchState team = StorageResearch.team(first);
+            helper.assertTrue(StorageResearch.team(second) == team, "both members on the shared team");
+            helper.assertTrue(ResearchUnlocks.isUnlocked(second, ResearchGates.PORT_TIER_2), "port tier 2");
+            helper.assertTrue(ResearchUnlocks.isUnlocked(second, ResearchGates.MEMORY_MODULE_2), "memory module 2");
+            helper.assertTrue(ResearchUnlocks.isUnlocked(first, ResearchGates.CONTROLLER_SIZE_1),
+                    "the renamed cluster node");
+            helper.assertFalse(ResearchUnlocks.isUnlocked(first, ResearchGates.EFFICIENCY_CORE),
+                    "no card without the card slots");
+            helper.assertFalse(ResearchUnlocks.isUnlocked(first, ResearchGates.MEDIUM_CASING), "nothing more");
+            helper.assertValueEqual(team.points(), 120L, "points, once for the two members");
+            helper.assertValueEqual(team.tokens(), 3, "tokens and the held-back node");
+            helper.assertValueEqual(team.tokenProgress(), 30L, "token progress");
+            helper.assertValueEqual(team.counter("store_items"), 5000L, "counter");
+            helper.assertValueEqual(team.counter("machine_runs/machine/lithograph"), 12L, "filtered counter");
+            helper.assertTrue(team.seen(StorageResearch.DISCOVERED_ITEMS)
+                    .contains(ResourceLocation.withDefaultNamespace("iron_ingot")), "discovered item");
+            helper.assertTrue(team.seen(StorageResearch.DISCOVERED_FLUIDS)
+                    .contains(ResourceLocation.withDefaultNamespace("water")), "discovered fluid");
+            helper.assertTrue(team.seen(Research.SEEN_ADVANCEMENTS)
+                    .contains(ResourceLocation.withDefaultNamespace("story/mine_stone")), "credited advancement");
+            helper.assertTrue(
+                    team.seen(StorageResearch.SCANNED).contains(ResourceLocation.withDefaultNamespace("stone")),
+                    "scanned block");
+            helper.assertTrue(
+                    team.seen(StorageResearch.ANALYSED).contains(ResourceLocation.withDefaultNamespace("diamond")),
+                    "analysed item");
+            ResearchState own = StorageResearch.team(alone);
+            helper.assertTrue(ResearchUnlocks.isUnlocked(alone, ResearchGates.MEMORY_MODULE_2), "the solo team's node");
+            helper.assertFalse(ResearchUnlocks.isUnlocked(alone, ResearchGates.PORT_TIER_2), "not the other's");
+            helper.assertValueEqual(own.points(), 7L, "the solo team's points");
+            helper.assertTrue(own.seen(StorageResearch.SCANNED).contains(ResourceLocation.withDefaultNamespace("dirt")),
+                    "the solo team's scan");
+        } finally {
+            FakeTeams.leave(anchor);
+            FakeTeams.leave(member);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * The old research file is read from its backup when it is missing or broken; a broken file without a backup
+     * throws, so Lib tries the import again on the next start rather than starting without the progress.
+     */
+    private static void legacyBackup(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        Path folder = fixture();
+        Path file = folder.resolve(LegacyResearchImport.RESEARCH_FILE + ".dat");
+        Path backup = SavedDataFiles.backupOf(file);
+        try {
+            Files.move(file, backup);
+            helper.assertValueEqual(LegacyResearchImport.read(folder, server.registryAccess()).size(), 2,
+                    "both teams from the backup of a missing file");
+            Files.write(file, "broken".getBytes(StandardCharsets.UTF_8));
+            helper.assertValueEqual(LegacyResearchImport.read(folder, server.registryAccess()).size(), 2,
+                    "both teams from the backup of a broken file");
+            Files.delete(backup);
+        } catch (IOException e) {
+            throw new GameTestAssertException("fixture: " + e);
+        }
+        boolean threw = false;
+        try {
+            LegacyResearchImport.read(folder, server.registryAccess());
+        } catch (IllegalStateException e) {
+            threw = true;
+        }
+        helper.assertTrue(threw, "a broken file without a backup throws");
+        helper.succeed();
+    }
+
+    /** The fixture's two files written as saved data files into a folder of their own. */
+    private static Path fixture() {
+        try {
+            Path folder = Files.createTempDirectory("maxtech_legacy_research");
+            for (String name : List.of(LegacyResearchImport.RESEARCH_FILE, LegacyResearchImport.SOURCES_FILE)) {
+                try (InputStream in = ResearchGameTests.class
+                        .getResourceAsStream("/legacy_research/" + name + ".snbt")) {
+                    if (in == null) {
+                        throw new GameTestAssertException("no fixture " + name);
+                    }
+                    CompoundTag tag = TagParser.parseTag(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+                    NbtIo.writeCompressed(tag, folder.resolve(name + ".dat"));
+                }
+            }
+            return folder;
+        } catch (IOException | CommandSyntaxException e) {
+            throw new GameTestAssertException("fixture: " + e);
+        }
+    }
+
+    /**
+     * A machine waiting for research wakes when the server config turns research off (saved as an admin edits the file;
+     * the batch's teardown puts the preset back): the config's load listener tells Lib the tree's mode changed, and the
+     * machine works with every gate open.
+     */
+    private static void offWakesMachine(GameTestHelper helper) {
+        ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "research_off_wakes");
+        StorageMachineBlockEntity machine = waitingLithograph(helper, owner);
+        helper.startSequence().thenWaitUntil(() -> {
+            helper.assertValueEqual(machine.state(), MachineState.RESEARCH_NEEDED, "state");
+            helper.assertFalse(machine.isAwake(), "asleep while waiting");
+        }).thenExecute(() -> StorageTestEnvironment.switchResearchPreset(ResearchPreset.OFF))
+                .thenWaitUntil(() -> helper.assertValueEqual(machine.outputs().stack(0).getCount(), 2, "memory dies"))
+                .thenSucceed();
     }
 
     /** A dungeon chest holds a skip token at chance 1 and none at chance 0. */
@@ -463,18 +621,18 @@ public final class ResearchGameTests {
     }
 
     /** A controller placed by {@code owner} with power and a test drive beside it; returns the owner's team. */
-    private static ResearchTeam ownedNetwork(GameTestHelper helper, ServerPlayer owner) {
+    private static ResearchState ownedNetwork(GameTestHelper helper, ServerPlayer owner) {
         BlockPos controller = NetworkGameTests.controller(helper, 1);
         BlockState state = helper.getBlockState(controller);
         state.getBlock().setPlacedBy(helper.getLevel(), helper.absolutePos(controller), state, owner,
                 new ItemStack(ControllerContent.CONTROLLER.item().get()));
         NetworkGameTests.power(helper, controller, 10_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
-        return Research.team(owner, true);
+        return StorageResearch.team(owner);
     }
 
-    private static boolean complete(GameTestHelper helper, ResearchTeam team, ResourceLocation node) {
-        ResearchTree.Entry entry = Research.tree(helper.getLevel().getServer()).node(node);
+    private static boolean complete(GameTestHelper helper, ResearchState team, ResourceLocation node) {
+        ResearchTree.Entry entry = StorageResearch.tree(helper.getLevel().getServer()).entry(node).orElse(null);
         if (entry == null) {
             throw new GameTestAssertException(("no research node " + node));
         }

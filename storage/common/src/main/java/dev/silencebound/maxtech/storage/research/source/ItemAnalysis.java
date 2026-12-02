@@ -1,14 +1,14 @@
 package dev.silencebound.maxtech.storage.research.source;
 
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cell.StorageCellItem;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
-import dev.silencebound.maxtech.storage.research.Research;
 import dev.silencebound.maxtech.storage.research.ResearchContent;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
@@ -44,18 +44,17 @@ public final class ItemAnalysis {
      * {@link #analysable} and owns the cooldown.
      */
     public static Result analyse(ServerPlayer player, ItemStack stack) {
-        if (!Research.active()) {
+        if (!StorageResearch.active()) {
             SourcePoints.tell(player, Component.translatable(ResearchScannerItem.OFF_KEY));
             return Result.OFF;
         }
-        MinecraftServer server = player.serverLevel().getServer();
-        ResearchTeam team = Research.team(player, false);
+        ResearchState team = StorageResearch.team(player);
         Component name = stack.getHoverName();
-        if (!SourceData.get(server).analyse(team, BuiltInRegistries.ITEM.getKey(stack.getItem()))) {
+        if (!Research.see(team, StorageResearch.ANALYSED, BuiltInRegistries.ITEM.getKey(stack.getItem()))) {
             SourcePoints.tell(player, Component.translatable(KNOWN_KEY, name));
             return Result.KNOWN;
         }
-        long points = SourcePoints.award(server, team, StorageServerConfig.ANALYZER_POINTS.getAsLong());
+        long points = SourcePoints.award(team, StorageServerConfig.ANALYZER_POINTS.getAsLong());
         SourcePoints.tell(player, Component.translatable(NEW_KEY, name, points));
         return Result.NEW;
     }

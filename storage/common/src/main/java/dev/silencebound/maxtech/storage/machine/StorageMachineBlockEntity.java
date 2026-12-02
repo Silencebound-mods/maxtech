@@ -1,6 +1,12 @@
 package dev.silencebound.maxtech.storage.machine;
 
+// PLATFORM-LEAK: Storage machines hold MU in NeoForge transfer handlers; other mods see FE through views (MLE).
+// PLATFORM-LEAK: see above.
+// PLATFORM-LEAK: see above.
+// PLATFORM-LEAK: see above.
 import dev.silencebound.maxtech.lib.api.energy.EnergyEndpoint;
+import dev.silencebound.maxtech.lib.api.research.Waiters;
+import dev.silencebound.maxtech.lib.api.security.Owned;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.energy.FeBuffer;
 import dev.silencebound.maxtech.lib.resource.MachineItemStorage;
@@ -14,10 +20,12 @@ import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.energy.FeView;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
@@ -30,13 +38,9 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
-// PLATFORM-LEAK: Storage machines hold MU in NeoForge transfer handlers; other mods see FE through views (MLE).
 import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
-// PLATFORM-LEAK: see above.
 import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
-// PLATFORM-LEAK: see above.
 import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
-// PLATFORM-LEAK: see above.
 import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 import org.jspecify.annotations.Nullable;
 
@@ -49,7 +53,7 @@ import org.jspecify.annotations.Nullable;
  * drops as an item holding its slots, energy and settings, which placing it restores. Server thread only, except the
  * getters the menu reads.
  */
-public abstract class StorageMachineBlockEntity extends VersionedBlockEntity {
+public abstract class StorageMachineBlockEntity extends VersionedBlockEntity implements Owned {
     protected final MachineKind kind;
     protected final MachineItemStorage inputs;
     protected final MachineItemStorage catalysts;
@@ -120,6 +124,7 @@ public abstract class StorageMachineBlockEntity extends VersionedBlockEntity {
     }
 
     /** The player who placed the machine; research progress and gates go to that player's team. */
+    @Override
     public OwnerRecord ownerRecord() {
         return owner;
     }
@@ -243,6 +248,14 @@ public abstract class StorageMachineBlockEntity extends VersionedBlockEntity {
     void neighbourChanged() {
     }
 
+    /**
+     * The machine needs {@code unlock} to go on: it sleeps on the unlock's gate, which wakes it when its owner's team
+     * may have gained it ({@link Waiters}), until its state changes.
+     */
+    protected final void waitForResearch(ResourceLocation unlock) {
+        Waiters.add(StorageResearch.gate(unlock), this, this::wake);
+    }
+
     /** Queues the machine's task for the next pass; the event hook every change calls. */
     protected final void wake() {
         task.wake();
@@ -253,8 +266,8 @@ public abstract class StorageMachineBlockEntity extends VersionedBlockEntity {
      * only when it flips, never per tick. Flag 2 sends it to clients without neighbour updates.
      */
     protected final void setState(MachineState next) {
-        if ((next == MachineState.RESEARCH_NEEDED) != (state == MachineState.RESEARCH_NEEDED)) {
-            ResearchWaits.waiting(this, next == MachineState.RESEARCH_NEEDED);
+        if (state == MachineState.RESEARCH_NEEDED && next != MachineState.RESEARCH_NEEDED) {
+            Waiters.removeAll(this);
         }
         state = next;
         boolean active = next == MachineState.RUNNING;
@@ -283,7 +296,9 @@ public abstract class StorageMachineBlockEntity extends VersionedBlockEntity {
     @Override
     public void setRemoved() {
         super.setRemoved();
-        ResearchWaits.waiting(this, false);
+        if (state == MachineState.RESEARCH_NEEDED) {
+            Waiters.removeAll(this);
+        }
         TaskGroup group = task.group();
         if (group != null) {
             group.remove(task);

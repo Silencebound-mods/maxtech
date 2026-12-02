@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.registry.ModDataComponents;
@@ -19,8 +21,7 @@ import dev.silencebound.maxtech.storage.machine.MachineContent;
 import dev.silencebound.maxtech.storage.machine.MachineKind;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -253,15 +254,15 @@ public final class EnergyCellGameTests {
     private static void researchGate(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer player = NetworkGameTests.player(level, "energy_cells");
-        ResearchTeam team = Research.team(player, true);
+        ResearchState team = StorageResearch.team(player);
         BlockPos tier2 = NetworkGameTests.at(3);
         BlockPos tier1 = NetworkGameTests.at(5);
         helper.assertFalse(place(helper, player, EnergyContent.TIER_2.item().get(), tier2), "placed without research");
         helper.assertBlockNotPresent(EnergyContent.TIER_2.get(), tier2);
         helper.assertTrue(place(helper, player, EnergyContent.TIER_1.item().get(), tier1), "tier 1 refused");
         helper.assertBlockPresent(EnergyContent.TIER_1.get(), tier1);
-        Research.addPoints(level.getServer(), team, 200);
-        Research.spendPoints(level.getServer(), team, MaxtechStorage.id("energy_cells_2"));
+        Research.addPoints(team, 200);
+        Research.spendPoints(team, MaxtechStorage.id("energy_cells_2"));
         helper.assertTrue(place(helper, player, EnergyContent.TIER_2.item().get(), tier2), "refused after research");
         helper.assertBlockPresent(EnergyContent.TIER_2.get(), tier2);
         helper.succeed();

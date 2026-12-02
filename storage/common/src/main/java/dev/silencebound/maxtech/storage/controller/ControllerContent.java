@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.storage.controller;
 
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.team.Teams;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.platform.Platform;
@@ -18,9 +20,10 @@ import dev.silencebound.maxtech.storage.controller.recorder.RecordsPayloads;
 import dev.silencebound.maxtech.storage.controller.recovery.RecoveryTabPayload;
 import dev.silencebound.maxtech.storage.controller.recovery.RecoveryTexts;
 import dev.silencebound.maxtech.storage.display.DisplayHistory;
+import dev.silencebound.maxtech.storage.logic.controller.TeamBudget;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.registry.ModContent;
-import dev.silencebound.maxtech.storage.research.Research;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import java.util.Set;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
@@ -115,11 +118,13 @@ public final class ControllerContent {
         NetworkRenamePayload.register();
         ClusterPreview.register();
         DisplayHistory.register(TelemetryDisplayHistory.INSTANCE);
-        Research.onCompleted((server, team, node) -> ControllerBlockEntity
-                .redetectLoaded(core -> Research.inTeam(server, core.ownerRecord(), team)));
+        Research.addListener(StorageResearch.TREE, (team, node) -> ControllerBlockEntity
+                .redetectLoaded(core -> StorageResearch.inTeam(team, core.ownerRecord())));
         // An owner in another team counts against that team's chunk cap; a config reload may change the cap.
-        Research.onTeamChanged(
-                player -> ControllerBlockEntity.recheckAnchors(core -> core.ownerRecord().isOwner(player)));
+        Teams.addListener(player -> {
+            TeamBudget.teamChanged(player);
+            ControllerBlockEntity.recheckAnchors(core -> core.ownerRecord().isOwner(player));
+        });
         AnchorChunks.onRecheck(() -> ControllerBlockEntity.recheckAnchors(core -> true));
     }
 }

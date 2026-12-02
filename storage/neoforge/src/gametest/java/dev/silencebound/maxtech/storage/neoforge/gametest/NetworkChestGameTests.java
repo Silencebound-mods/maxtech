@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -22,8 +24,7 @@ import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import dev.silencebound.maxtech.storage.world.NetworkChestBlockEntity;
 import dev.silencebound.maxtech.storage.world.NetworkChestMenu;
 import dev.silencebound.maxtech.storage.world.NetworkChestPart;
@@ -508,10 +509,9 @@ public final class NetworkChestGameTests {
                     slot(helper, handler, 0, Items.AIR, 0);
                     WorldMenu settings = WorldMenu.forDevice(1, owner.getInventory(), chest.view());
                     helper.assertFalse(settings.researched(), "the menu's research flag");
-                    MinecraftServer server = helper.getLevel().getServer();
-                    ResearchTeam team = Research.team(owner, true);
-                    Research.addPoints(server, team, 250);
-                    helper.assertValueEqual(Research.useToken(server, team, MaxtechStorage.id("world_devices")),
+                    ResearchState team = StorageResearch.team(owner);
+                    Research.addPoints(team, 250);
+                    helper.assertValueEqual(Research.useToken(team, MaxtechStorage.id("world_devices")),
                             Research.Result.DONE, "token on World Devices");
                 }).thenIdle(1).thenExecute(() -> {
                     helper.assertTrue(chest.view().researched(), "not researched after the token");

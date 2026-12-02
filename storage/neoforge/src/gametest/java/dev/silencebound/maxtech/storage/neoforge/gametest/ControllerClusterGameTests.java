@@ -4,6 +4,8 @@ import dev.silencebound.maxtech.lib.api.info.BlockInfoProvider;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -38,8 +40,7 @@ import dev.silencebound.maxtech.storage.network.NetworkNames;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import java.util.ArrayList;
 import java.util.List;
@@ -223,7 +224,6 @@ public final class ControllerClusterGameTests {
         for (int i = 1; i <= 9; i++) {
             row.add(core.east(i));
         }
-        MinecraftServer server = helper.getLevel().getServer();
         helper.startSequence().thenIdle(2).thenExecute(() -> placeAll(helper, row)).thenWaitUntil(() -> {
             ControllerBlockEntity controller = NetworkGameTests.controllerEntity(helper, core);
             helper.assertValueEqual(controller.cap(), 8, "base size");
@@ -257,9 +257,9 @@ public final class ControllerClusterGameTests {
                         transaction.commit();
                     }
                     helper.assertValueEqual(primary.buffer().stored(), before + 700, "in the controller's buffer");
-                    ResearchTeam team = Research.team(owner, true);
-                    Research.addToken(server, team);
-                    helper.assertValueEqual(Research.useToken(server, team, MaxtechStorage.id("controller_size_1")),
+                    ResearchState team = StorageResearch.team(owner);
+                    Research.addToken(team);
+                    helper.assertValueEqual(Research.useToken(team, MaxtechStorage.id("controller_size_1")),
                             Research.Result.DONE, "first size node");
                 }).thenWaitUntil(() -> {
                     ControllerBlockEntity controller = NetworkGameTests.controllerEntity(helper, core);

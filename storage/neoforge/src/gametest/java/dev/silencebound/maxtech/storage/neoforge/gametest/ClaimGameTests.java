@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -39,8 +41,7 @@ import dev.silencebound.maxtech.storage.port.PortBlockEntity;
 import dev.silencebound.maxtech.storage.port.PortContent;
 import dev.silencebound.maxtech.storage.port.PortMenu;
 import dev.silencebound.maxtech.storage.port.PortMode;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import dev.silencebound.maxtech.storage.sensor.SensorBlock;
 import dev.silencebound.maxtech.storage.sensor.SensorBlockEntity;
 import dev.silencebound.maxtech.storage.sensor.SensorContent;
@@ -379,12 +380,10 @@ public final class ClaimGameTests {
         NetworkGameTests.power(helper, controller, 1_000_000);
         NetworkGameTests.cables(helper, 2, 8, CableContent.STORAGE_CABLE_TIER_1.type().get());
         ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "claim_p2p_owner");
-        ResearchTeam team = Research.team(player, true);
-        MinecraftServer server = helper.getLevel().getServer();
-        Research.addPoints(server, team, 5000);
+        ResearchState team = StorageResearch.team(player);
+        Research.addPoints(team, 5000);
         for (String node : new String[]{"port_tier_2", "antennas", "p2p_links"}) {
-            helper.assertValueEqual(Research.spendPoints(server, team, MaxtechStorage.id(node)), Research.Result.DONE,
-                    node);
+            helper.assertValueEqual(Research.spendPoints(team, MaxtechStorage.id(node)), Research.Result.DONE, node);
         }
         P2PBlockEntity input = p2pEnd(helper, 3, P2PRole.INPUT, OwnerRecord.of(player));
         P2PBlockEntity output = p2pEnd(helper, 6, P2PRole.OUTPUT, OwnerRecord.of(player));

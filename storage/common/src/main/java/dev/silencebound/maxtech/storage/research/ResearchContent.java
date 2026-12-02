@@ -2,11 +2,11 @@ package dev.silencebound.maxtech.storage.research;
 
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
+import dev.silencebound.maxtech.lib.api.research.SkipTokenItem;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.content.BlockModel;
 import dev.silencebound.maxtech.lib.content.ItemModel;
-import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.part.PartItem;
@@ -33,14 +33,14 @@ import net.minecraft.world.phys.AABB;
 /**
  * Research's registrations: the research terminal (block, item, block entity type), the view payload, the skip token
  * item, the processors tag the {@code processors_made} task counts, the shipped tree's names and the research messages.
- * The tree itself is data ({@link ResearchNode#REGISTRY}).
+ * The tree itself is data ({@link StorageResearch#TREE}).
  */
 public final class ResearchContent {
     /** Items the {@code processors_made} task counts; basic and advanced. */
     public static final TagKey<Item> PROCESSORS = TagKey.create(Registries.ITEM, MaxtechStorage.id("processors"));
 
     public static final RegistryEntry<Item, SkipTokenItem> SKIP_TOKEN = ModContent.CONTENT
-            .item("research_skip_token", p -> new SkipTokenItem(p.rarity(Rarity.UNCOMMON)))
+            .item("research_skip_token", p -> new SkipTokenItem(p.rarity(Rarity.UNCOMMON), StorageResearch.TREE))
             .model(ItemModel.flat(MaxtechStorage.id("item/research_skip_token"))).lang("Research Skip Token")
             .creativeTab().register();
 
@@ -93,26 +93,25 @@ public final class ResearchContent {
                 MaterialTags.component("basic_io_processor"), MaterialTags.component("advanced_logic_processor"),
                 MaterialTags.component("advanced_memory_processor"),
                 MaterialTags.component("advanced_signal_processor"), MaterialTags.component("advanced_io_processor"));
-        ModContent.CONTENT.translation(Research.COMPLETE_KEY, "Research complete: %s");
-        ModContent.CONTENT.translation(Research.TOKEN_KEY, "Your team earned a research skip token");
-        ModContent.CONTENT.translation(SkipTokenItem.USED_KEY, "Skip token added; your team has %s");
+        ModContent.CONTENT.translation(StorageResearch.COMPLETE_KEY, "Research complete: %s");
+        ModContent.CONTENT.translation(StorageResearch.TOKEN_KEY, "Your team earned a research skip token");
         for (DraftTree.Draft draft : DraftTree.NODES) {
-            ModContent.CONTENT.translation(ResearchNode.nameKey(draft.id()), draft.name());
+            ModContent.CONTENT.translation(ResearchTexts.nameKey(draft.id()), draft.name());
         }
         for (int tier = 0; tier < DraftTree.TIERS.size(); tier++) {
-            ModContent.CONTENT.translation(ResearchNode.tierKey(tier),
+            ModContent.CONTENT.translation(ResearchTexts.tierKey(tier),
                     "Tier " + tier + ": " + DraftTree.TIERS.get(tier));
-            ModContent.CONTENT.translation(ResearchNode.tierMaterialKey(tier), DraftTree.TIER_MATERIALS.get(tier));
+            ModContent.CONTENT.translation(ResearchTexts.tierMaterialKey(tier), DraftTree.TIER_MATERIALS.get(tier));
         }
         Set<ResourceLocation> unlocks = new LinkedHashSet<>();
         for (DraftTree.Draft draft : DraftTree.NODES) {
             unlocks.addAll(draft.node().unlocks());
         }
         for (ResourceLocation unlock : unlocks) {
-            ModContent.CONTENT.translation(ResearchNode.unlockKey(unlock), DraftTree.unlockName(unlock));
+            ModContent.CONTENT.translation(ResearchTexts.unlockKey(unlock), DraftTree.unlockName(unlock));
         }
         for (String branch : DraftTree.BRANCHES) {
-            ModContent.CONTENT.translation(ResearchNode.branchKey(branch), DraftTree.branchName(branch));
+            ModContent.CONTENT.translation(ResearchTexts.branchKey(branch), DraftTree.branchName(branch));
         }
     }
 
@@ -122,12 +121,6 @@ public final class ResearchContent {
     /** Loads the class during mod construction so the entries above are queued, and hooks research into events. */
     public static void init() {
         ResearchTexts.init();
-        Research.init();
-        Platform.get().network().registerToClient(MaxtechStorage.MOD_ID, ResearchView.TYPE, ResearchView.STREAM_CODEC,
-                (view, player) -> {
-                    if (player.containerMenu instanceof ResearchMenu menu && menu.containerId == view.containerId()) {
-                        menu.accept(view);
-                    }
-                });
+        StorageResearch.init();
     }
 }

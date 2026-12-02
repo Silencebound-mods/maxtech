@@ -19,4 +19,4 @@ When a budget is used up, the graphs that need it show **WAITING** and run in th
 Terminals, ports and crafting are never held back. Idle controllers cost nothing.
 
 The controller's screen shows the team's use (CHECKS /S, ACTIONS /S) and its own (HERE /S), and each rule's last cost.
-A team is the owner's FTB Teams party, else the research team, else the owner alone.
+A team is the owner's FTB Teams party, else the owner alone.

@@ -271,6 +271,32 @@ public final class TaskBoardData extends CodecSavedData {
         }
     }
 
+    /**
+     * Moves the boards keyed under {@code from} (a team's key prefix, {@code t/<team>/}) to {@code to}: a team id of an
+     * earlier release (a research team's anchor) became a Lib team ({@code BoardTeams}). A board whose name the new
+     * team uses already stays where it was. Returns how many moved.
+     */
+    public int moveTeam(String from, String to) {
+        List<String> moving = new ArrayList<>();
+        for (String key : boards.keySet()) {
+            if (key.startsWith(from)) {
+                moving.add(key);
+            }
+        }
+        int moved = 0;
+        for (String key : moving) {
+            String target = to + key.substring(from.length());
+            if (!boards.containsKey(target)) {
+                Board board = boards.remove(key);
+                boards.put(target, board);
+                changed(key);
+                changed(target);
+                moved++;
+            }
+        }
+        return moved;
+    }
+
     /** The part of a board key naming its team or network: everything up to the board's name. */
     private static String owner(String key) {
         return key.substring(0, key.lastIndexOf('/') + 1);

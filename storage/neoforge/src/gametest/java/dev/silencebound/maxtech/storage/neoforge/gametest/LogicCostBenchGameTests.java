@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.logging.LogUtils;
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
@@ -47,8 +49,7 @@ import dev.silencebound.maxtech.storage.port.PortBlock;
 import dev.silencebound.maxtech.storage.port.PortBlockEntity;
 import dev.silencebound.maxtech.storage.port.PortContent;
 import dev.silencebound.maxtech.storage.port.PortMode;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import dev.silencebound.maxtech.storage.sensor.SensorBlock;
 import dev.silencebound.maxtech.storage.sensor.SensorBlockEntity;
 import dev.silencebound.maxtech.storage.sensor.SensorContent;
@@ -233,9 +234,9 @@ public final class LogicCostBenchGameTests {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "bench_owner");
         ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "bench_player");
         OwnerRecord owner = OwnerRecord.of(player);
-        ResearchTeam team = Research.team(player, true);
-        Research.addPoints(helper.getLevel().getServer(), team, 1000);
-        Research.spendPoints(helper.getLevel().getServer(), team, MaxtechStorage.id("condition_switch"));
+        ResearchState team = StorageResearch.team(player);
+        Research.addPoints(team, 1000);
+        Research.spendPoints(team, MaxtechStorage.id("condition_switch"));
 
         BlockPos portPos = NetworkGameTests.at(4);
         helper.setBlock(portPos, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.EAST)

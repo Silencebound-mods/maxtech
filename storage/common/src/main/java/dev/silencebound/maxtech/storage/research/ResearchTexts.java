@@ -1,9 +1,11 @@
 package dev.silencebound.maxtech.storage.research;
 
+import dev.silencebound.maxtech.lib.api.research.ResearchEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.registry.ModContent;
+import net.minecraft.resources.ResourceLocation;
 
-/** The research screen's lang keys, with their English lines. */
+/** The research screen's lang keys, with their English lines, and the keys of node, tier, unlock and branch names. */
 public final class ResearchTexts {
     public static final String POINTS = key("points");
     public static final String TOKENS = key("tokens");
@@ -75,6 +77,31 @@ public final class ResearchTexts {
     /** A task line with its filter (an item, tag or machine) appended. */
     public static String filter() {
         return key("filter");
+    }
+
+    /** The lang key of the name of node {@code id}: {@code research.<namespace>.<path>} (Lib's entry name key). */
+    public static String nameKey(ResourceLocation id) {
+        return ResearchEntry.nameKey(id);
+    }
+
+    /** The lang key of the name of tier {@code tier} of the ladder. */
+    public static String tierKey(int tier) {
+        return "research." + MaxtechStorage.MOD_ID + ".tier." + tier;
+    }
+
+    /** The lang key of the material tier {@code tier} brings. */
+    public static String tierMaterialKey(int tier) {
+        return tierKey(tier) + ".material";
+    }
+
+    /** The lang key of the name of unlock id {@code unlock}. */
+    public static String unlockKey(ResourceLocation unlock) {
+        return "research." + unlock.getNamespace() + ".unlock." + unlock.getPath();
+    }
+
+    /** The lang key of the name of branch {@code branch}. */
+    public static String branchKey(String branch) {
+        return "research." + MaxtechStorage.MOD_ID + ".branch." + branch;
     }
 
     /** Loads the class so its lines are declared. */

@@ -1,91 +1,78 @@
 package dev.silencebound.maxtech.storage.world;
 
+import dev.silencebound.maxtech.lib.api.research.Gate;
+import dev.silencebound.maxtech.lib.api.research.Waiters;
 import dev.silencebound.maxtech.lib.api.security.Owned;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
-import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import org.jspecify.annotations.Nullable;
 
 /**
- * One world device's research gate: the device works only while its owner's team has the unlock (an unowned device only
- * when research is off), as the machines and tier-2 ports do. Gating work rather than crafting or placement covers
- * every way a device gets into the world. The answer is kept until the owner changes or research completes for the
- * owner's team: a device without the research waits here, and a completed node wakes exactly those devices instead of
- * their polling. Server thread.
+ * One world device's research gate: the device works only while its owner's team has the unlock (an unowned device
+ * always, as for every unowned thing), as the machines and tier-2 ports do. Gating work rather than crafting or
+ * placement covers every way a device gets into the world. The answer is cached ({@link Gate.Cache}) until the owner,
+ * the owner's team or its research changes; a device without the research sleeps on {@link Waiters}, which wakes
+ * exactly those devices instead of their polling. Server thread.
  */
 public final class WorldGate {
-    private static final ReferenceOpenHashSet<WorldGate> WAITING = new ReferenceOpenHashSet<>();
-
-    private final ResourceLocation unlock;
+    private final Gate gate;
+    private final Gate.Cache cache;
     private final Owned device;
     private final Runnable wake;
-    private @Nullable OwnerRecord checkedFor;
+    private final Runnable woken = this::woken;
+    private boolean asked;
     private boolean unlocked;
+    private boolean waiting;
 
     /**
      * @param wake
      *            runs when research may have completed for the device's owner (its task should run again)
      */
     public WorldGate(ResourceLocation unlock, Owned device, Runnable wake) {
-        this.unlock = unlock;
+        this.gate = StorageResearch.gate(unlock);
+        this.cache = gate.cache();
         this.device = device;
         this.wake = wake;
     }
 
-    /** Hooks the gates into research completion and server shutdown; called once during mod construction. */
-    static void init() {
-        Research.onCompleted((server, team, node) -> {
-            if (WAITING.isEmpty()) {
-                return;
-            }
-            // Copied: a woken device may leave the set before this loop ends.
-            for (WorldGate gate : WAITING.toArray(new WorldGate[0])) {
-                if (Research.inTeam(server, gate.device.ownerRecord(), team)) {
-                    gate.checkedFor = null;
-                    WAITING.remove(gate);
-                    gate.wake.run();
-                }
-            }
-        });
-        Platform.get().lifecycle().onServerStopped(server -> WAITING.clear());
-    }
-
     /** The unlock id this gate checks. */
     public ResourceLocation unlock() {
-        return unlock;
+        return gate.unlock();
     }
 
-    /** Whether the owner's team has the unlock; asks research only when the owner changed or research completed. */
+    /** Whether the owner's team has the unlock; a device without it waits until research may have given it. */
     public boolean open(ServerLevel level) {
         OwnerRecord owner = device.ownerRecord();
-        if (!owner.equals(checkedFor)) {
-            checkedFor = owner;
-            unlocked = ResearchUnlocks.isUnlocked(level, owner, unlock);
-            if (unlocked) {
-                WAITING.remove(this);
-            } else {
-                WAITING.add(this);
+        asked = true;
+        unlocked = !owner.isOwned() || cache.test(level, owner);
+        if (unlocked) {
+            if (waiting) {
+                waiting = false;
+                Waiters.remove(gate, device);
             }
+        } else if (!waiting) {
+            waiting = true;
+            Waiters.add(gate, device, woken);
         }
         return unlocked;
     }
 
+    private void woken() {
+        waiting = false;
+        wake.run();
+    }
+
     /** The last answer without asking again; true until first asked. */
     public boolean lastAnswer() {
-        return checkedFor == null || unlocked;
+        return !asked || unlocked;
     }
 
     /** The device is gone: it no longer waits. */
     public void removed() {
-        WAITING.remove(this);
-    }
-
-    /** Devices waiting for research; for tests. */
-    public static int waiting() {
-        return WAITING.size();
+        if (waiting) {
+            waiting = false;
+            Waiters.remove(gate, device);
+        }
     }
 }

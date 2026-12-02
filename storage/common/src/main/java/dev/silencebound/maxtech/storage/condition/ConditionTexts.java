@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.network.Glance;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import dev.silencebound.maxtech.storage.research.ResearchNode;
+import dev.silencebound.maxtech.storage.research.ResearchTexts;
 import java.util.function.Consumer;
 import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentMap;
@@ -115,7 +115,7 @@ public final class ConditionTexts {
                     .<Component>map(key -> key.toStack(1).getHoverName()).orElse(Component.translatable(NOTHING));
             case TAG_COUNT -> settings.tag().<Component>map(tag -> Component.literal("#" + tag.location()))
                     .orElse(Component.translatable(NOTHING));
-            case RESEARCH -> settings.node().<Component>map(node -> Component.translatable(ResearchNode.nameKey(node)))
+            case RESEARCH -> settings.node().<Component>map(node -> Component.translatable(ResearchTexts.nameKey(node)))
                     .orElse(Component.translatable(NOTHING));
             case LOGIC -> Component.translatable(BY_LOGIC);
             case CHANNEL_OUT, CHANNEL_IN -> channel(settings.channel());

@@ -1,5 +1,10 @@
 package dev.silencebound.maxtech.storage.controller;
 
+// PLATFORM-LEAK: FE is NeoForge's energy transfer type; Storage runs on it (PRD 7.2).
+// PLATFORM-LEAK: see above.
+// PLATFORM-LEAK: see above.
+// PLATFORM-LEAK: see above.
+// PLATFORM-LEAK: the face's glow phase goes to the baked model through getModelData (ADR-0002 allows it there).
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.lib.api.energy.EnergyEndpoint;
@@ -55,10 +60,9 @@ import dev.silencebound.maxtech.storage.network.NetworkNames;
 import dev.silencebound.maxtech.storage.network.NetworkService;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
+import dev.silencebound.maxtech.storage.network.TeamCaps;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import dev.silencebound.maxtech.storage.research.Research;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
 import dev.silencebound.maxtech.storage.save.KeptList;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
@@ -101,15 +105,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-// PLATFORM-LEAK: FE is NeoForge's energy transfer type; Storage runs on it (PRD 7.2).
 import dev.silencebound.maxtech.lib.shim.transfer.TransferPreconditions;
-// PLATFORM-LEAK: see above.
 import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
-// PLATFORM-LEAK: see above.
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
-// PLATFORM-LEAK: the face's glow phase goes to the baked model through getModelData (ADR-0002 allows it there).
 import net.neoforged.neoforge.client.model.data.ModelData;
-// PLATFORM-LEAK: see above.
 import net.neoforged.neoforge.client.model.data.ModelProperty;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -763,10 +762,10 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
         }
     }
 
-    /** The team whose chunk cap the anchor counts against: the owner's research team, else the owner alone. */
+    /** The team whose chunk cap the anchor counts against: the owner's Lib team; the nil UUID when unowned. */
     private UUID anchorTeam(ServerLevel server) {
-        ResearchTeam team = Research.data(server.getServer()).team(server.getServer(), ownerRecord());
-        return team != null ? team.anchor() : ownerRecord().owner();
+        UUID team = TeamCaps.team(server, ownerRecord());
+        return team != null ? team : ownerRecord().owner();
     }
 
     private void setGraphAnchored(ServerLevel server, boolean anchored) {

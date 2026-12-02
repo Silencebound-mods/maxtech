@@ -2,12 +2,14 @@ package dev.silencebound.maxtech.storage.research.source;
 
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
+import dev.silencebound.maxtech.lib.api.research.ResearchNotesItem;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.ItemModel;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.machine.MachineRuns;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.registry.ModContent;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import java.util.Set;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
@@ -57,18 +59,17 @@ public final class SourceContent {
             .creativeTab().register();
 
     public static final RegistryEntry<Item, ResearchNotesItem> RESEARCH_NOTES = ModContent.CONTENT
-            .item("research_notes", p -> new ResearchNotesItem(p.rarity(Rarity.UNCOMMON)))
+            .item("research_notes",
+                    p -> new ResearchNotesItem(p.rarity(Rarity.UNCOMMON), StorageResearch.TREE, SourcePoints::notes))
             .model(ItemModel.flat(MaxtechStorage.id("item/research_notes"))).lang("Research Notes").creativeTab()
             .register();
 
     static {
         ModContent.CONTENT.translation(ResearchScannerItem.DESCRIPTION_KEY,
                 "Use on any block: the first scan of each block type gives your team research points.");
-        ModContent.CONTENT.translation(ResearchNotesItem.DESCRIPTION_KEY, "Read to give your team research points.");
         ModContent.CONTENT.translation(ResearchScannerItem.NEW_KEY, "Scanned %s: %s research points");
         ModContent.CONTENT.translation(ResearchScannerItem.KNOWN_KEY, "Your team has already scanned %s");
         ModContent.CONTENT.translation(ResearchScannerItem.OFF_KEY, "Research is turned off on this server");
-        ModContent.CONTENT.translation(ResearchNotesItem.READ_KEY, "The notes give your team %s research points");
         ModContent.CONTENT.translation(ItemAnalysis.NEW_KEY, "Analysed %s: %s research points");
         ModContent.CONTENT.translation(ItemAnalysis.KNOWN_KEY, "Your team has already analysed %s");
         ModContent.CONTENT.translation(MachineObserverItem.POINTS_KEY, "%s points given on day %s");

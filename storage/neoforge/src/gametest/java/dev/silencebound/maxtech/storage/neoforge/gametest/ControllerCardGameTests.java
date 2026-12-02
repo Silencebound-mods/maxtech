@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
@@ -24,8 +26,7 @@ import dev.silencebound.maxtech.storage.controller.card.UpgradeCardItem;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -363,7 +364,6 @@ public final class ControllerCardGameTests {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "card_research");
         BlockPos core = new BlockPos(5, 1, 5);
         helper.setBlock(core, ControllerContent.CONTROLLER.get());
-        MinecraftServer server = helper.getLevel().getServer();
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertValueEqual(
                         NetworkGameTests.controllerEntity(helper, core).cards().usable(), 4, "unowned: 4 slots"))
@@ -376,9 +376,9 @@ public final class ControllerCardGameTests {
                     helper.assertValueEqual(held(controller.cards()), 0, "the card left its slot");
                     helper.assertValueEqual(droppedCards(helper, core), 1, "and dropped");
                     helper.assertValueEqual(controller.stats().batchPercent(), 100, "no amplifier");
-                    ResearchTeam team = Research.team(owner, true);
-                    Research.addToken(server, team);
-                    helper.assertValueEqual(Research.useToken(server, team, MaxtechStorage.id("controller_cards")),
+                    ResearchState team = StorageResearch.team(owner);
+                    Research.addToken(team);
+                    helper.assertValueEqual(Research.useToken(team, MaxtechStorage.id("controller_cards")),
                             Research.Result.DONE, "upgrade cards node");
                 })
                 .thenWaitUntil(

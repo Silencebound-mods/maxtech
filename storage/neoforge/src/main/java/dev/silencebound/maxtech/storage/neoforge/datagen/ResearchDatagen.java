@@ -1,10 +1,10 @@
 package dev.silencebound.maxtech.storage.neoforge.datagen;
 
+import dev.silencebound.maxtech.lib.api.research.ResearchEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.neoforge.ResearchNotesLootModifier;
-import dev.silencebound.maxtech.storage.neoforge.SkipTokenLootModifier;
+import dev.silencebound.maxtech.storage.neoforge.ResearchSetup;
 import dev.silencebound.maxtech.storage.research.DraftTree;
-import dev.silencebound.maxtech.storage.research.ResearchNode;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.RegistrySetBuilder;
@@ -22,12 +22,12 @@ final class ResearchDatagen {
 
     /** Adds the tree to {@code builder}. */
     static RegistrySetBuilder add(RegistrySetBuilder builder) {
-        return builder.add(ResearchNode.REGISTRY, ResearchDatagen::nodes);
+        return builder.add(StorageResearch.TREE.registryKey(), ResearchDatagen::nodes);
     }
 
-    private static void nodes(BootstrapContext<ResearchNode> context) {
+    private static void nodes(BootstrapContext<ResearchEntry> context) {
         for (DraftTree.Draft draft : DraftTree.NODES) {
-            context.register(ResourceKey.create(ResearchNode.REGISTRY, draft.id()), draft.node());
+            context.register(ResourceKey.create(StorageResearch.TREE.registryKey(), draft.id()), draft.node());
         }
     }
 
@@ -39,8 +39,8 @@ final class ResearchDatagen {
 
         @Override
         protected void start() {
-            add("skip_token", SkipTokenLootModifier.create());
-            add("research_notes", ResearchNotesLootModifier.create());
+            add("skip_token", ResearchSetup.SKIP_TOKEN.create());
+            add("research_notes", ResearchSetup.NOTES.create());
         }
     }
 }

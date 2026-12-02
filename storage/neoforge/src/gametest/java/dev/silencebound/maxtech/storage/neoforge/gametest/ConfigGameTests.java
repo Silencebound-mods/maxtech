@@ -16,8 +16,7 @@ import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.material.VoidCrystalContent;
 import dev.silencebound.maxtech.storage.p2p.P2PKind;
 import dev.silencebound.maxtech.storage.registry.ModCreativeTabs;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchOption;
+import dev.silencebound.maxtech.storage.research.PuzzleOption;
 import dev.silencebound.maxtech.storage.world.WorldContent;
 import dev.silencebound.maxtech.storage.world.WorldKind;
 import dev.silencebound.maxtech.storage.worldgen.WorldgenContent;
@@ -197,10 +196,10 @@ public final class ConfigGameTests {
     /** Byte packing's offset of 1 raises every node's difficulty by one, clamped at hard; others keep theirs. */
     private static void puzzleOffset(GameTestHelper helper) {
         ResourceLocation packing = MaxtechStorage.id("byte_packing");
-        helper.assertValueEqual(Research.difficulty(new ResearchOption.Puzzle(packing, 0)), 1, "easy + 1");
-        helper.assertValueEqual(Research.difficulty(new ResearchOption.Puzzle(packing, 2)), 2, "hard stays hard");
-        helper.assertValueEqual(Research.difficulty(new ResearchOption.Puzzle(MaxtechStorage.id("signal_routing"), 0)),
-                0, "signal routing has no offset");
+        helper.assertValueEqual(new PuzzleOption(packing, 0).playedDifficulty(), 1, "easy + 1");
+        helper.assertValueEqual(new PuzzleOption(packing, 2).playedDifficulty(), 2, "hard stays hard");
+        helper.assertValueEqual(new PuzzleOption(MaxtechStorage.id("signal_routing"), 0).playedDifficulty(), 0,
+                "signal routing has no offset");
         helper.succeed();
     }
 
@@ -257,9 +256,9 @@ public final class ConfigGameTests {
 
     /** Mask alignment switched off is no longer offered; the other puzzles still are. */
     private static void puzzleDisabled(GameTestHelper helper) {
-        helper.assertFalse(Research.offered(new ResearchOption.Puzzle(MaxtechStorage.id("mask_alignment"), 0)),
+        helper.assertFalse(new PuzzleOption(MaxtechStorage.id("mask_alignment"), 0).offered(),
                 "mask alignment should be off");
-        helper.assertTrue(Research.offered(new ResearchOption.Puzzle(MaxtechStorage.id("byte_packing"), 0)),
+        helper.assertTrue(new PuzzleOption(MaxtechStorage.id("byte_packing"), 0).offered(),
                 "byte packing still offered");
         helper.succeed();
     }

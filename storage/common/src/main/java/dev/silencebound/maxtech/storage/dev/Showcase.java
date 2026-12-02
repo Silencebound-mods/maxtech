@@ -1,5 +1,9 @@
 package dev.silencebound.maxtech.storage.dev;
 
+// PLATFORM-LEAK: transfer types to stock networks and machines; allowed in common (ADR-0002).
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
+import dev.silencebound.maxtech.lib.api.research.ResearchTree;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
 import dev.silencebound.maxtech.storage.energy.ItemEnergy;
@@ -85,9 +89,7 @@ import dev.silencebound.maxtech.storage.port.PortBlockEntity;
 import dev.silencebound.maxtech.storage.port.PortContent;
 import dev.silencebound.maxtech.storage.port.PortMode;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
-import dev.silencebound.maxtech.storage.research.ResearchTree;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import dev.silencebound.maxtech.storage.sensor.SensorContent;
 import dev.silencebound.maxtech.storage.signal.AntennaLinking;
 import dev.silencebound.maxtech.storage.signal.SignalContent;
@@ -148,7 +150,6 @@ import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
-// PLATFORM-LEAK: transfer types to stock networks and machines; allowed in common (ADR-0002).
 import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
 import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
@@ -603,18 +604,18 @@ public final class Showcase {
     /** Completes every research node for the player's team; a node waits until its prerequisites are done. */
     static void completeResearch(ServerPlayer player) {
         var server = player.serverLevel().getServer();
-        ResearchTeam team = Research.team(player, true);
+        ResearchState team = StorageResearch.team(player);
         boolean progress = true;
         while (progress) {
             progress = false;
-            for (ResearchTree.Entry entry : Research.tree(server).entries()) {
+            for (ResearchTree.Entry entry : StorageResearch.tree(server).entries()) {
                 if (Research.isComplete(team, entry)) {
                     continue;
                 }
                 if (team.tokens() <= 0) {
-                    Research.addToken(server, team);
+                    Research.addToken(team);
                 }
-                if (Research.useToken(server, team, entry.id()) == Research.Result.DONE) {
+                if (Research.useToken(team, entry.id()) == Research.Result.DONE) {
                     progress = true;
                 }
             }

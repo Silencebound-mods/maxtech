@@ -1,0 +1,22 @@
+{
+    DataVersion: 3955,
+    data: {
+        port_value: [
+            {
+                scanned: [
+                    "minecraft:dirt"
+                ],
+                team: [I; 3, 3, 3, 3]
+            },
+            {
+                analysed: [
+                    "minecraft:diamond"
+                ],
+                scanned: [
+                    "minecraft:stone"
+                ],
+                team: [I; 1, 1, 1, 1]
+            }
+        ]
+    }
+}

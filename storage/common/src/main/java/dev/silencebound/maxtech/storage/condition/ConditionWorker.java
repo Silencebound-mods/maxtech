@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.storage.condition;
 
 import com.mojang.serialization.Codec;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
+import dev.silencebound.maxtech.lib.api.research.ResearchTree;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -33,11 +35,9 @@ import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.RedstoneChannels;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
-import dev.silencebound.maxtech.storage.research.Research;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
-import dev.silencebound.maxtech.storage.research.ResearchTree;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import dev.silencebound.maxtech.storage.world.WorldActors;
 import it.unimi.dsi.fastutil.ints.Int2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2LongMap;
@@ -51,7 +51,6 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.ToLongFunction;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
@@ -685,25 +684,25 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
      * or, in {@link ConditionType#RESEARCH} mode, the watched node. Other switches stay asleep, so research elsewhere
      * on the server costs them nothing.
      */
-    static void researchCompleted(MinecraftServer server, ResearchTeam team, ResearchTree.Entry node) {
+    static void researchCompleted(ResearchState team, ResearchTree.Entry node) {
         sweep();
         for (int i = 0; i < STARTED.size(); i++) {
             ConditionWorker worker = STARTED.get(i);
-            if (worker.dependsOn(server, team, node)) {
+            if (worker.dependsOn(team, node)) {
                 worker.request();
             }
         }
     }
 
-    private boolean dependsOn(MinecraftServer server, ResearchTeam team, ResearchTree.Entry node) {
+    private boolean dependsOn(ResearchState team, ResearchTree.Entry node) {
         boolean watched = settings.type() == ConditionType.RESEARCH && settings.node().isPresent()
-                && node.grants(settings.node().get());
-        if (!watched && !node.grants(ResearchGates.CONDITION_SWITCH)) {
+                && StorageResearch.grants(node, settings.node().get());
+        if (!watched && !StorageResearch.grants(node, ResearchGates.CONDITION_SWITCH)) {
             return false;
         }
         // Unowned switches read every unlock as granted (ResearchUnlocks), so no completion changes them.
         OwnerRecord owner = device.ownerRecord();
-        return owner.isOwned() && Research.inTeam(server, owner, team);
+        return owner.isOwned() && StorageResearch.inTeam(team, owner);
     }
 
     private static void sweep() {

@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+// PLATFORM-LEAK: tests move items in NeoForge transactions like the network does.
 import dev.silencebound.maxtech.lib.api.conduit.ConduitType;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoProvider;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
@@ -10,6 +11,7 @@ import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.api.team.Teams;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.config.ServerConfig;
 import dev.silencebound.maxtech.lib.info.InfoLookups;
@@ -55,7 +57,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-// PLATFORM-LEAK: tests move items in NeoForge transactions like the network does.
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
@@ -358,21 +359,21 @@ public final class NetworkDepthGameTests {
     }
 
     /**
-     * Zone cap 2 per team with a team mod (FTB Teams; here the logic tests' fake team source): two players in one team
+     * Zone cap 2 per team with a team mod (FTB Teams; here the GameTests' {@link FakeTeams}): two players in one team
      * share the cap, so the team's third network gets no zone whichever of them owns it, while a player outside the
      * team keeps a cap of their own.
      */
     private static void teamZoneCap(GameTestHelper helper) {
         helper.assertValueEqual(StorageServerConfig.CAP_ZONES_PER_TEAM.getAsInt(), 2, "cap from the environment");
-        LogicActionGameTests.installFakeTeams();
         ServerPlayer first = NetworkGameTests.player(helper.getLevel(), "team_zone_first");
         ServerPlayer second = NetworkGameTests.player(helper.getLevel(), "team_zone_second");
         ServerPlayer outsider = NetworkGameTests.player(helper.getLevel(), "team_zone_outsider");
         UUID team = UUID.randomUUID();
-        LogicActionGameTests.FAKE_TEAMS.put(first.getUUID(), team);
-        LogicActionGameTests.FAKE_TEAMS.put(second.getUUID(), team);
+        FakeTeams.join(first.getUUID(), team);
+        FakeTeams.join(second.getUUID(), team);
         helper.assertTrue(team.equals(TeamCaps.team(helper.getLevel(), OwnerRecord.of(second))), "the shared team");
-        helper.assertTrue(outsider.getUUID().equals(TeamCaps.team(helper.getLevel(), OwnerRecord.of(outsider))),
+        helper.assertTrue(
+                Teams.soloTeam(outsider.getUUID()).equals(TeamCaps.team(helper.getLevel(), OwnerRecord.of(outsider))),
                 "the outsider's team");
         ServerPlayer[] owners = {first, second, second, outsider};
         List<TestStorage.TestDevice> devices = new ArrayList<>();
@@ -404,8 +405,8 @@ public final class NetworkDepthGameTests {
             helper.assertValueEqual(NetworkGameTests.state(helper, controllers.get(3)).zoneCount(), 1,
                     "zones of the outsider's network");
         }).thenExecute(() -> {
-            LogicActionGameTests.FAKE_TEAMS.remove(first.getUUID());
-            LogicActionGameTests.FAKE_TEAMS.remove(second.getUUID());
+            FakeTeams.leave(first.getUUID());
+            FakeTeams.leave(second.getUUID());
         }).thenSucceed();
     }
 

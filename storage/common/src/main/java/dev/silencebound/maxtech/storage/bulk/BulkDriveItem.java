@@ -9,7 +9,7 @@ import dev.silencebound.maxtech.lib.api.text.Tooltips;
 import dev.silencebound.maxtech.storage.priority.PriorityControl;
 import dev.silencebound.maxtech.storage.priority.StoragePriority;
 import dev.silencebound.maxtech.storage.cell.StorageCellItem;
-import dev.silencebound.maxtech.storage.research.ResearchNode;
+import dev.silencebound.maxtech.storage.research.ResearchTexts;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
 import dev.silencebound.maxtech.storage.save.KeptValue;
 import java.util.List;
@@ -44,7 +44,7 @@ public final class BulkDriveItem extends BlockItem {
             // A GameTest player has no connection to send the message to.
             if (player instanceof ServerPlayer serverPlayer && serverPlayer.connection != null) {
                 serverPlayer.displayClientMessage(Component.translatable(BulkTexts.NEEDS_RESEARCH,
-                        Component.translatable(ResearchNode.unlockKey(BulkContent.UNLOCK))), true);
+                        Component.translatable(ResearchTexts.unlockKey(BulkContent.UNLOCK))), true);
             }
             return InteractionResult.FAIL;
         }

@@ -1,18 +1,22 @@
 package dev.silencebound.maxtech.storage.research.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
+import dev.silencebound.maxtech.lib.api.research.PointsOption;
+import dev.silencebound.maxtech.lib.api.research.ResearchAction;
+import dev.silencebound.maxtech.lib.api.research.ResearchOption;
+import dev.silencebound.maxtech.lib.api.research.ResearchTree;
+import dev.silencebound.maxtech.lib.api.research.ResearchView;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
-import dev.silencebound.maxtech.storage.research.ResearchAction;
+import dev.silencebound.maxtech.storage.research.DraftTree;
+import dev.silencebound.maxtech.storage.research.PuzzleOption;
 import dev.silencebound.maxtech.storage.research.ResearchMenu;
-import dev.silencebound.maxtech.storage.research.ResearchNode;
-import dev.silencebound.maxtech.storage.research.ResearchOption;
 import dev.silencebound.maxtech.storage.research.ResearchTexts;
-import dev.silencebound.maxtech.storage.research.ResearchTree;
-import dev.silencebound.maxtech.storage.research.ResearchView;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
+import dev.silencebound.maxtech.storage.research.TaskOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -53,7 +57,7 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
     private final Map<ResourceLocation, ItemStack> icons = new HashMap<>();
     /** Buttons drawn this frame, for clicks: position and the action they send. */
     private final List<Hit> hits = new ArrayList<>();
-    private ResearchTree tree = ResearchTree.of(RegistryAccess.EMPTY);
+    private ResearchTree tree = StorageResearch.TREE.index(RegistryAccess.EMPTY);
     private int scroll;
     private int selected = -1;
     /** The mouse in screen coordinates while the labels draw, for the tooltips of shortened lines. */
@@ -81,21 +85,36 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
         super.init();
         ClientPacketListener connection = minecraft == null ? null : minecraft.getConnection();
         if (connection != null) {
-            tree = ResearchTree.of(connection.registryAccess());
+            tree = StorageResearch.TREE.index(connection.registryAccess());
         }
         rows.clear();
-        String branch = null;
-        List<ResearchTree.Entry> entries = tree.entries();
-        for (int i = 0; i < entries.size(); i++) {
-            String current = entries.get(i).node().branch();
-            if (!current.equals(branch)) {
-                branch = current;
-                rows.add(new Row(current, -1));
+        // Storage's branches in their screen order, then any a data pack added, as the tree lists them.
+        List<String> branches = new ArrayList<>(DraftTree.BRANCHES);
+        for (String branch : tree.branches()) {
+            if (!branches.contains(branch)) {
+                branches.add(branch);
             }
-            rows.add(new Row(current, i));
         }
-        if (selected < 0 && !entries.isEmpty()) {
-            selected = 0;
+        List<ResearchTree.Entry> entries = tree.entries();
+        for (String branch : branches) {
+            boolean header = false;
+            for (int i = 0; i < entries.size(); i++) {
+                if (entries.get(i).entry().branch().equals(branch)) {
+                    if (!header) {
+                        header = true;
+                        rows.add(new Row(branch, -1));
+                    }
+                    rows.add(new Row(branch, i));
+                }
+            }
+        }
+        if (selected < 0) {
+            for (Row row : rows) {
+                if (row.entry() >= 0) {
+                    selected = row.entry();
+                    break;
+                }
+            }
         }
         // The server sends nothing until asked, so the first view cannot arrive before this menu exists.
         send(new ResearchAction(ResearchAction.Kind.REFRESH, 0, 0));
@@ -157,12 +176,12 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
             Row row = rows.get(scroll + i);
             int y = LIST_Y + i * ROW;
             if (row.entry() < 0) {
-                TextScale.text(graphics, font, Component.translatable(ResearchNode.branchKey(row.branch())), LIST_X + 3,
-                        y + 5, AccentFrame.LABEL, false);
+                TextScale.text(graphics, font, Component.translatable(ResearchTexts.branchKey(row.branch())),
+                        LIST_X + 3, y + 5, AccentFrame.LABEL, false);
                 continue;
             }
             ResearchTree.Entry entry = tree.entries().get(row.entry());
-            ResearchView.Node node = node(view, row.entry());
+            ResearchView.Entry node = node(view, row.entry());
             boolean hovered = mouseX >= LIST_X && mouseX < LIST_X + LIST_WIDTH && mouseY >= y && mouseY < y + ROW;
             if (row.entry() == selected || hovered) {
                 graphics.fill(LIST_X, y, LIST_X + LIST_WIDTH, y + ROW,
@@ -170,8 +189,8 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
             }
             graphics.item(icon(entry), LIST_X + 1, y + 1);
             boolean locked = node == null || node.state() == ResearchView.State.LOCKED;
-            fit(graphics, Component.translatable(ResearchNode.nameKey(entry.id())), LIST_X + 20, y + 2, LIST_WIDTH - 22,
-                    locked ? LOCKED_TEXT : AccentFrame.TEXT);
+            fit(graphics, Component.translatable(ResearchTexts.nameKey(entry.id())), LIST_X + 20, y + 2,
+                    LIST_WIDTH - 22, locked ? LOCKED_TEXT : AccentFrame.TEXT);
             AccentFrame.horizontalBar(graphics, LIST_X + 20, y + 13, LIST_WIDTH - 24, 2, progress(node));
         }
     }
@@ -181,11 +200,11 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
             return;
         }
         ResearchTree.Entry entry = tree.entries().get(selected);
-        ResearchView.Node node = node(view, selected);
+        ResearchView.Entry node = node(view, selected);
         int x = DETAIL_X + 3;
         int width = DETAIL_WIDTH - 6;
         int y = LIST_Y + 3;
-        fit(graphics, Component.translatable(ResearchNode.nameKey(entry.id())), x, y, width, AccentFrame.TEXT);
+        fit(graphics, Component.translatable(ResearchTexts.nameKey(entry.id())), x, y, width, AccentFrame.TEXT);
         y += 10;
         ResearchView.State state = node == null ? ResearchView.State.LOCKED : node.state();
         String stateKey = switch (state) {
@@ -195,11 +214,12 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
         };
         TextScale.text(graphics, font, Component.translatable(stateKey), x, y, AccentFrame.LABEL, false);
         y += 11;
-        if (state == ResearchView.State.LOCKED && !entry.node().requires().isEmpty()) {
-            y = wrapped(graphics, Component.translatable(ResearchTexts.REQUIRES, names(entry.node().requires(), false)),
-                    x, y, width, AccentFrame.LABEL);
+        if (state == ResearchView.State.LOCKED && !entry.entry().requires().isEmpty()) {
+            y = wrapped(graphics,
+                    Component.translatable(ResearchTexts.REQUIRES, names(entry.entry().requires(), false)), x, y, width,
+                    AccentFrame.LABEL);
         }
-        List<ResearchOption> options = entry.node().anyOf();
+        List<ResearchOption> options = entry.entry().anyOf();
         if (!options.isEmpty() && node != null) {
             TextScale.text(graphics, font, Component.translatable(ResearchTexts.ANY_OF), x, y, AccentFrame.LABEL,
                     false);
@@ -213,8 +233,8 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
                         new ResearchAction(ResearchAction.Kind.USE_TOKEN, selected, 0));
             }
         }
-        if (!entry.node().unlocks().isEmpty()) {
-            wrapped(graphics, Component.translatable(ResearchTexts.UNLOCKS, names(entry.node().unlocks(), true)), x,
+        if (!entry.entry().unlocks().isEmpty()) {
+            wrapped(graphics, Component.translatable(ResearchTexts.UNLOCKS, names(entry.entry().unlocks(), true)), x,
                     y + 1, width, AccentFrame.LABEL);
         }
     }
@@ -222,7 +242,7 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
     private int option(GuiGraphicsExtractor graphics, ResearchOption option, ResearchView.Option progress, int index,
             boolean actionable, int x, int y, int width, int mouseX, int mouseY) {
         return switch (option) {
-            case ResearchOption.Task task -> {
+            case TaskOption task -> {
                 Component line = taskLine(task, progress.target());
                 if (!progress.offered()) {
                     line = Component.translatable(ResearchTexts.SKIPPED, line);
@@ -234,7 +254,7 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
                 TextScale.text(graphics, font, count, x + width - font.width(count), y + 8, AccentFrame.LABEL, false);
                 yield y + 18;
             }
-            case ResearchOption.Puzzle puzzle -> {
+            case PuzzleOption puzzle -> {
                 Component name = Component
                         .translatable("gui." + MaxtechStorage.MOD_ID + ".puzzle." + puzzle.puzzle().getPath());
                 if (!progress.offered()) {
@@ -244,14 +264,16 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
                 Component line = Component.translatable(ResearchTexts.PUZZLE, name, Component.translatable(
                         "gui." + MaxtechStorage.MOD_ID + ".puzzle.difficulty." + difficulty(puzzle.difficulty())));
                 yield actionButton(graphics, line, x, y, width, mouseX, mouseY, actionable,
-                        new ResearchAction(ResearchAction.Kind.PUZZLE, selected, index));
+                        new ResearchAction(ResearchAction.Kind.OPTION, selected, index));
             }
-            case ResearchOption.Points points -> {
+            case PointsOption points -> {
                 Component line = Component.translatable(ResearchTexts.SPEND, progress.target());
                 yield actionButton(graphics, line, x, y, width, mouseX, mouseY,
                         actionable && progress.progress() >= progress.target(),
                         new ResearchAction(ResearchAction.Kind.SPEND_POINTS, selected, index));
             }
+            // An option type of another mod's tree never reaches Storage's tree; nothing to draw.
+            default -> y;
         };
     }
 
@@ -283,10 +305,10 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
         ResearchTree.Entry next = null;
         List<ResearchTree.Entry> entries = tree.entries();
         for (int i = 0; i < entries.size(); i++) {
-            ResearchView.Node node = node(view, i);
+            ResearchView.Entry node = node(view, i);
             if (node != null && node.state() != ResearchView.State.COMPLETE
-                    && (tier < 0 || entries.get(i).node().tier() < tier)) {
-                tier = entries.get(i).node().tier();
+                    && (tier < 0 || entries.get(i).entry().tier() < tier)) {
+                tier = entries.get(i).entry().tier();
             }
         }
         int x = LIST_X + 3;
@@ -296,8 +318,8 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
             return;
         }
         for (int i = 0; i < entries.size(); i++) {
-            ResearchView.Node node = node(view, i);
-            if (node == null || entries.get(i).node().tier() != tier) {
+            ResearchView.Entry node = node(view, i);
+            if (node == null || entries.get(i).entry().tier() != tier) {
                 continue;
             }
             total++;
@@ -309,18 +331,18 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
         }
         int room = imageWidth - 2 * LIST_X - 6;
         fit(graphics,
-                Component.translatable(ResearchTexts.NEXT_TIER, Component.translatable(ResearchNode.tierKey(tier))), x,
+                Component.translatable(ResearchTexts.NEXT_TIER, Component.translatable(ResearchTexts.tierKey(tier))), x,
                 TIER_Y + 3, 136, AccentFrame.TEXT);
         fit(graphics, Component.translatable(ResearchTexts.TIER_PROGRESS, done, total), x + 140, TIER_Y + 3, room - 140,
                 AccentFrame.LABEL);
         fit(graphics,
                 Component.translatable(ResearchTexts.TIER_MATERIAL,
-                        Component.translatable(ResearchNode.tierMaterialKey(tier))),
+                        Component.translatable(ResearchTexts.tierMaterialKey(tier))),
                 x, TIER_Y + 13, room, AccentFrame.LABEL);
         if (next != null) {
             fit(graphics,
                     Component.translatable(ResearchTexts.TIER_NEXT_NODE,
-                            Component.translatable(ResearchNode.nameKey(next.id()))),
+                            Component.translatable(ResearchTexts.nameKey(next.id()))),
                     x, TIER_Y + 23, room, AccentFrame.TEXT);
         }
     }
@@ -353,11 +375,11 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
         return true;
     }
 
-    private static ResearchView.@Nullable Node node(ResearchView view, int index) {
-        return index < view.nodes().size() ? view.nodes().get(index) : null;
+    private static ResearchView.@Nullable Entry node(ResearchView view, int index) {
+        return index < view.entries().size() ? view.entries().get(index) : null;
     }
 
-    private static float progress(ResearchView.@Nullable Node node) {
+    private static float progress(ResearchView.@Nullable Entry node) {
         if (node == null) {
             return 0;
         }
@@ -374,11 +396,11 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
     }
 
     private ItemStack icon(ResearchTree.Entry entry) {
-        return icons.computeIfAbsent(entry.id(), id -> entry.node().icon()
+        return icons.computeIfAbsent(entry.id(), id -> entry.entry().icon()
                 .map(icon -> new ItemStack(BuiltInRegistries.ITEM.get(icon))).orElse(ItemStack.EMPTY));
     }
 
-    private Component taskLine(ResearchOption.Task task, long target) {
+    private Component taskLine(TaskOption task, long target) {
         MutableComponent line = Component.translatable(ResearchTexts.task(task.task()), compact(target));
         if (task.item().isPresent()) {
             return Component.translatable(ResearchTexts.filter(), line,
@@ -401,7 +423,7 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
                 joined.append(", ");
             }
             joined.append(Component
-                    .translatable(unlocks ? ResearchNode.unlockKey(ids.get(i)) : ResearchNode.nameKey(ids.get(i))));
+                    .translatable(unlocks ? ResearchTexts.unlockKey(ids.get(i)) : ResearchTexts.nameKey(ids.get(i))));
         }
         return joined;
     }

@@ -358,13 +358,12 @@ public final class JobNoticeGameTests {
      */
     private static void team(GameTestHelper helper) {
         setUp(helper, false);
-        LogicActionGameTests.installFakeTeams();
         ServerPlayer requester = online(helper, "notice_lead");
         ServerPlayer member = online(helper, "notice_member");
         ServerPlayer outsider = online(helper, "notice_outsider");
         UUID team = UUID.randomUUID();
-        LogicActionGameTests.FAKE_TEAMS.put(requester.getUUID(), team);
-        LogicActionGameTests.FAKE_TEAMS.put(member.getUUID(), team);
+        FakeTeams.join(requester.getUUID(), team);
+        FakeTeams.join(member.getUUID(), team);
         UUID[] id = new UUID[1];
         helper.startSequence().thenWaitUntil(() -> network(helper)).thenExecute(() -> {
             NetworkGameTests.insert(network(helper), PLANKS, 4);
@@ -379,8 +378,8 @@ public final class JobNoticeGameTests {
             helper.assertTrue(shared.toast(), "with a toast");
             helper.assertValueEqual(shared.requester(), "notice_lead", "naming whose job");
             helper.assertValueEqual(sent(outsider).size(), 0, "nothing for the outsider");
-            LogicActionGameTests.FAKE_TEAMS.remove(requester.getUUID());
-            LogicActionGameTests.FAKE_TEAMS.remove(member.getUUID());
+            FakeTeams.leave(requester.getUUID());
+            FakeTeams.leave(member.getUUID());
             offline(requester, member, outsider);
         }).thenSucceed();
     }

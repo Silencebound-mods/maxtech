@@ -1,18 +1,17 @@
 package dev.silencebound.maxtech.storage.research;
 
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
-import java.util.List;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * The one research check other Storage code calls (PRD 7.2, Research). {@code unlock} is a node id or an unlock id a
- * node lists (the ones Storage checks are in {@link ResearchGates}); an id no loaded node names is unlocked. Research
- * is shared per team: the player's or owner's team as Lib's owner security resolves it. At the {@code off} preset
- * everything is unlocked.
+ * The research check other Storage code calls (PRD 7.2, Research), on Lib's gates ({@link StorageResearch#gate}).
+ * {@code unlock} is a node id or an unlock id a node lists (the ones Storage checks are in {@link ResearchGates}); an
+ * id no loaded node grants is unlocked. Research is shared per Lib team. At the {@code off} preset everything is
+ * unlocked. Kept for one minor (owner decision 2026-12-01); new code takes a
+ * {@link dev.silencebound.maxtech.lib.api.research.Gate} once and keeps it.
  */
 public final class ResearchUnlocks {
     private ResearchUnlocks() {
@@ -23,44 +22,19 @@ public final class ResearchUnlocks {
      * client-side predictions (slot placement) never refuse what the server allows.
      */
     public static boolean isUnlocked(Player player, ResourceLocation unlock) {
-        if (!(player instanceof ServerPlayer serverPlayer) || !Research.active()) {
-            return true;
-        }
-        return isUnlocked(serverPlayer.serverLevel().getServer(), Research.team(serverPlayer, false), unlock);
+        return StorageResearch.gate(unlock).test(player);
     }
 
     /**
-     * Whether the team of {@code owner} (a machine's or network's owner) has {@code unlock}. Unowned things are treated
-     * as unlocked only when research is off, so a machine nobody placed cannot bypass research. Server thread.
+     * Whether the team of {@code owner} (a machine's or network's owner) has {@code unlock}. Unowned things, placed by
+     * a machine, a command or a structure, are unlocked, as they were before research moved to Lib. Server thread.
      */
     public static boolean isUnlocked(ServerLevel level, OwnerRecord owner, ResourceLocation unlock) {
-        if (!owner.isOwned() || !Research.active()) {
-            return true;
-        }
-        MinecraftServer server = level.getServer();
-        ResearchTeam team = Research.data(server).team(server, owner);
-        return team == null || isUnlocked(server, team, unlock);
+        return !owner.isOwned() || StorageResearch.gate(unlock).test(level, owner);
     }
 
-    /** Whether {@code team} has {@code unlock}: the node itself, or any node listing it, is complete. */
-    public static boolean isUnlocked(MinecraftServer server, ResearchTeam team, ResourceLocation unlock) {
-        if (!Research.active()) {
-            return true;
-        }
-        ResearchTree tree = Research.tree(server);
-        ResearchTree.Entry node = tree.node(unlock);
-        if (node != null) {
-            return Research.isComplete(team, node);
-        }
-        List<ResearchTree.Entry> granting = tree.granting(unlock);
-        if (granting.isEmpty()) {
-            return true;
-        }
-        for (int i = 0; i < granting.size(); i++) {
-            if (Research.isComplete(team, granting.get(i))) {
-                return true;
-            }
-        }
-        return false;
+    /** Whether {@code team} has {@code unlock}. Server thread. */
+    public static boolean isUnlocked(ResearchState team, ResourceLocation unlock) {
+        return StorageResearch.gate(unlock).test(team);
     }
 }

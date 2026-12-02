@@ -1,7 +1,8 @@
 package dev.silencebound.maxtech.storage.iface;
 
+import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.storage.research.Research;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 
 /**
@@ -17,7 +18,7 @@ final class InterfaceResearchWaits {
 
     /** Registers the research listener and the cleanup; once, during mod construction. */
     static void init() {
-        Research.onCompleted((server, team, node) -> wakeAll());
+        Research.addListener(StorageResearch.TREE, (team, node) -> wakeAll());
         Platform.get().lifecycle().onServerStopped(server -> WAITING.clear());
     }
 

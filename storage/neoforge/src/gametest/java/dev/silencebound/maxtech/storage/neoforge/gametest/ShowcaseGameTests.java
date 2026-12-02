@@ -3,6 +3,9 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import static dev.silencebound.maxtech.storage.dev.ShowcaseSteps.stores;
 
 import dev.silencebound.maxtech.lib.api.conduit.ConduitConnections;
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
+import dev.silencebound.maxtech.lib.api.research.ResearchTree;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
@@ -59,9 +62,7 @@ import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.port.PortBlockEntity;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
-import dev.silencebound.maxtech.storage.research.ResearchTree;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import dev.silencebound.maxtech.storage.subnet.SubnetBlockEntity;
 import dev.silencebound.maxtech.storage.subnet.SubnetContent;
 import java.util.ArrayList;
@@ -588,8 +589,8 @@ public final class ShowcaseGameTests {
         Map<ShowcaseStation, BlockPos> pads = all.pads();
         Map<ShowcaseStation, BlockPos> hubs = all.hubs();
         helper.assertValueEqual(hubs.size(), ShowcaseStation.main().size(), "stations built");
-        ResearchTeam team = Research.team(player, false);
-        for (ResearchTree.Entry entry : Research.tree(level.getServer()).entries()) {
+        ResearchState team = StorageResearch.team(player);
+        for (ResearchTree.Entry entry : StorageResearch.tree(level.getServer()).entries()) {
             helper.assertTrue(Research.isComplete(team, entry), "research not done: " + entry.id());
         }
         helper.startSequence().thenWaitUntil(() -> {

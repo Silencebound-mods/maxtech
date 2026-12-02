@@ -1,5 +1,16 @@
 package dev.silencebound.maxtech.storage.p2p;
 
+// (PRD 7.2: every transfer is a transaction against the real handlers).
+// PLATFORM-LEAK: P2P links hand items, fluid and FE through NeoForge transfer handlers in the caller's transaction
+// PLATFORM-LEAK: see above.
+// PLATFORM-LEAK: see above.
+// PLATFORM-LEAK: see above.
+// PLATFORM-LEAK: see above.
+// PLATFORM-LEAK: see above.
+// PLATFORM-LEAK: see above.
+// PLATFORM-LEAK: see above.
+// PLATFORM-LEAK: see above.
+import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.storage.config.StorageModules;
@@ -15,9 +26,9 @@ import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.energy.FeView;
 import dev.silencebound.maxtech.storage.network.FacingAccess;
 import dev.silencebound.maxtech.storage.network.NetworkState;
-import dev.silencebound.maxtech.storage.research.Research;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Locale;
 import java.util.function.BooleanSupplier;
@@ -27,24 +38,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
-// PLATFORM-LEAK: P2P links hand items, fluid and FE through NeoForge transfer handlers in the caller's transaction
-// (PRD 7.2: every transfer is a transaction against the real handlers).
 import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
-// PLATFORM-LEAK: see above.
 import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
-// PLATFORM-LEAK: see above.
 import dev.silencebound.maxtech.lib.shim.transfer.TransferPreconditions;
-// PLATFORM-LEAK: see above.
 import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
-// PLATFORM-LEAK: see above.
 import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
-// PLATFORM-LEAK: see above.
 import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
-// PLATFORM-LEAK: see above.
 import dev.silencebound.maxtech.lib.shim.transfer.resource.Resource;
-// PLATFORM-LEAK: see above.
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
-// PLATFORM-LEAK: see above.
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
@@ -124,7 +125,7 @@ public final class P2PEndpoint {
 
     /** Registers the research listener and the cleanup; once, during mod construction. */
     static void init() {
-        Research.onCompleted((server, team, node) -> researchChanged());
+        Research.addListener(StorageResearch.TREE, (team, node) -> researchChanged());
         Platform.get().lifecycle().onServerStopped(server -> LOCKED.clear());
         P2PChannels.init();
     }

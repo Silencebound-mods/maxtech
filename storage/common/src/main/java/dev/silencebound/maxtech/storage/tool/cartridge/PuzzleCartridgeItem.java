@@ -1,9 +1,10 @@
 package dev.silencebound.maxtech.storage.tool.cartridge;
 
+import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import dev.silencebound.maxtech.storage.research.Research;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import dev.silencebound.maxtech.storage.research.puzzle.PuzzleSessions;
 import dev.silencebound.maxtech.storage.research.puzzle.PuzzleTexts;
 import dev.silencebound.maxtech.storage.research.puzzle.PuzzleType;
@@ -13,7 +14,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
@@ -84,7 +84,7 @@ public final class PuzzleCartridgeItem extends Item {
         if (!(player instanceof ServerPlayer serverPlayer)) {
             return InteractionResult.SUCCESS;
         }
-        if (!Research.active()) {
+        if (!StorageResearch.active()) {
             player.sendSystemMessage(Component.translatable(RESEARCH_OFF_KEY));
             return InteractionResult.SUCCESS;
         }
@@ -128,7 +128,7 @@ public final class PuzzleCartridgeItem extends Item {
      * happens when no matching cartridge is left (the player dropped it meanwhile).
      */
     public static void solved(ServerPlayer player, ResourceLocation node, ResourceLocation puzzle, int difficulty) {
-        if (!NODE.equals(node) || !Research.active()) {
+        if (!NODE.equals(node) || !StorageResearch.active()) {
             return;
         }
         Long active = ACTIVE.remove(player.getUUID());
@@ -139,10 +139,9 @@ public final class PuzzleCartridgeItem extends Item {
             if (stack.getItem() instanceof PuzzleCartridgeItem && data != null && data.puzzle().equals(puzzle)
                     && data.difficulty() == difficulty && active != null && data.seed() == active) {
                 stack.shrink(1);
-                long points = CartridgeCredit.points(Research.pointsPerToken(),
+                long points = CartridgeCredit.points(StorageResearch.TREE.pointsPerToken(),
                         StorageServerConfig.CARTRIDGE_CREDIT_PERCENT.getAsInt());
-                Research.addPoints(Objects.requireNonNull(player.level().getServer()), Research.team(player, false),
-                        points);
+                Research.addPoints(StorageResearch.team(player), points);
                 player.sendSystemMessage(Component.translatable(SOLVED_KEY, points));
                 return;
             }

@@ -10,7 +10,7 @@ import dev.silencebound.maxtech.storage.condition.ConditionTexts;
 import dev.silencebound.maxtech.storage.condition.ConditionType;
 import dev.silencebound.maxtech.storage.label.client.LabelTab;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
-import dev.silencebound.maxtech.storage.research.ResearchNode;
+import dev.silencebound.maxtech.storage.research.ResearchTexts;
 import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -147,6 +147,6 @@ public final class ConditionScreen extends ExtractContainerScreen<ConditionMenu>
         int index = menu.nodeIndex();
         return index < 0 || index >= nodes.size()
                 ? Component.translatable(ConditionTexts.NOTHING)
-                : Component.translatable(ResearchNode.nameKey(nodes.get(index)));
+                : Component.translatable(ResearchTexts.nameKey(nodes.get(index)));
     }
 }

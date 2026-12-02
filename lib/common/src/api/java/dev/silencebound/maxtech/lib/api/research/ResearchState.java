@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.lib.api.research;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import java.util.BitSet;
@@ -142,6 +143,26 @@ public final class ResearchState {
         tokens = 0;
         seen.clear();
         bitsFor = null;
+    }
+
+    /**
+     * Takes {@code other}'s progress as well (a legacy team, {@link LegacyImport}): completed entries and seen sets
+     * united, the higher of each counter kept, points, token progress and tokens added.
+     */
+    void absorb(ResearchState other) {
+        completed.addAll(other.completed);
+        for (Object2LongMap.Entry<String> counter : other.counters.object2LongEntrySet()) {
+            long mine = counters.getLong(counter.getKey());
+            counters.put(counter.getKey(), Math.max(mine, counter.getLongValue()));
+        }
+        points = Research.saturatedAdd(points, other.points);
+        tokenProgress = Research.saturatedAdd(tokenProgress, other.tokenProgress);
+        tokens = tokens + other.tokens < tokens ? Integer.MAX_VALUE : tokens + other.tokens;
+        for (Map.Entry<String, Set<ResourceLocation>> set : other.seen.entrySet()) {
+            seen.computeIfAbsent(set.getKey(), name -> new ObjectLinkedOpenHashSet<>()).addAll(set.getValue());
+        }
+        bitsFor = null;
+        dirty();
     }
 
     /** Sets the bit of a newly completed entry. */

@@ -1,7 +1,8 @@
 package dev.silencebound.maxtech.storage.port;
 
+import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.storage.research.Research;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 
 /**
@@ -17,7 +18,7 @@ public final class PortResearchWaits {
 
     /** Hooks the wake-ups into research; once, during mod construction. */
     static void init() {
-        Research.onCompleted((server, team, node) -> {
+        Research.addListener(StorageResearch.TREE, (team, node) -> {
             if (WAITING.isEmpty()) {
                 return;
             }
@@ -25,7 +26,7 @@ public final class PortResearchWaits {
             for (PortWorker worker : WAITING.toArray(new PortWorker[0])) {
                 if (worker.isGone()) {
                     WAITING.remove(worker);
-                } else if (Research.inTeam(server, worker.owner().ownerRecord(), team)) {
+                } else if (StorageResearch.inTeam(team, worker.owner().ownerRecord())) {
                     worker.researchMayHaveChanged();
                 }
             }

@@ -1,0 +1,51 @@
+{
+    DataVersion: 3955,
+    data: {
+        port_value: [
+            {
+                advancements: [
+                    "minecraft:story/mine_stone"
+                ],
+                anchor: [I; 1, 1, 1, 1],
+                anchor_name: "Anchor",
+                completed: [
+                    "maxtech_storage:logic_mask",
+                    "maxtech_storage:port_tier_2",
+                    "maxtech_storage:cluster_expansion_1",
+                    "maxtech_storage:efficient_power",
+                    "maxtech_storage:memory_2"
+                ],
+                counters: {
+                    "machine_runs/machine/lithograph": 12L,
+                    store_items: 5000L
+                },
+                discovered_fluids: [
+                    "minecraft:water"
+                ],
+                discovered_items: [
+                    "minecraft:iron_ingot",
+                    "minecraft:stone"
+                ],
+                members: [
+                    [I; 2, 2, 2, 2],
+                    [I; 1, 1, 1, 1]
+                ],
+                points: 120L,
+                token_progress: 30L,
+                tokens: 2
+            },
+            {
+                anchor: [I; 3, 3, 3, 3],
+                anchor_name: "Solo",
+                completed: [
+                    "maxtech_storage:memory_2"
+                ],
+                created: 1L,
+                members: [
+                    [I; 3, 3, 3, 3]
+                ],
+                points: 7L
+            }
+        ]
+    }
+}

@@ -12,9 +12,9 @@ import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.controller.module.AnchorChunks;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.network.NetworkService;
-import dev.silencebound.maxtech.storage.research.Research;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
+import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -26,8 +26,6 @@ import net.minecraft.server.level.Ticket;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ForcedChunksSavedData;
 import net.minecraft.world.level.storage.DimensionDataStorage;
-import net.minecraft.world.scores.PlayerTeam;
-import net.minecraft.world.scores.Scoreboard;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForgeMod;
@@ -172,11 +170,9 @@ public final class ControllerAnchorGameTests {
      */
     private static void ownerChangesTeam(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        // Names (and so scoreboard entries and research teams) unique per run, so repeated runs don't share a team.
         String suffix = Integer.toHexString(level.getRandom().nextInt());
         ServerPlayer first = NetworkGameTests.player(level, "anc1_" + suffix);
         ServerPlayer second = NetworkGameTests.player(level, "anc2_" + suffix);
-        Research.team(first, true);
         BlockPos a = new BlockPos(1, 1, 5);
         BlockPos b = new BlockPos(1, 1, 20);
         helper.setBlock(a, ControllerContent.CONTROLLER.get());
@@ -189,24 +185,23 @@ public final class ControllerAnchorGameTests {
         NetworkGameTests.device(helper, new BlockPos(40, 1, 20));
         ControllerClusterGameTests.expansion(helper, a.above(), ExpansionContent.NETWORK_ANCHOR);
         ControllerClusterGameTests.expansion(helper, b.above(), ExpansionContent.NETWORK_ANCHOR);
-        Scoreboard scoreboard = level.getScoreboard();
-        PlayerTeam team = scoreboard.addPlayerTeam("anc_" + suffix);
+        UUID team = UUID.randomUUID();
         helper.startSequence().thenWaitUntil(() -> {
             helper.assertValueEqual(held(helper, a), 3, "first owner's anchor");
             helper.assertValueEqual(held(helper, b), 3, "second owner's anchor, own team");
         }).thenIdle(120).thenExecute(() -> {
             // Past the load window: nothing re-checks the anchors now but the team change itself.
             helper.assertValueEqual(held(helper, b), 3, "second owner's anchor after the load window");
-            scoreboard.addPlayerToTeam(first.getScoreboardName(), team);
-            scoreboard.addPlayerToTeam(second.getScoreboardName(), team);
-            Research.team(second, true);
+            FakeTeams.join(first.getUUID(), team);
+            FakeTeams.join(second.getUUID(), team);
         }).thenExecuteAfter(10, () -> {
             helper.assertValueEqual(held(helper, a), 3, "first keeps its chunks");
             helper.assertValueEqual(held(helper, b), 0, "no room left in the shared team");
         }).thenExecute(() -> {
             helper.destroyBlock(a);
             helper.destroyBlock(b);
-            scoreboard.removePlayerTeam(team);
+            FakeTeams.leave(first.getUUID());
+            FakeTeams.leave(second.getUUID());
         }).thenSucceed();
     }
 

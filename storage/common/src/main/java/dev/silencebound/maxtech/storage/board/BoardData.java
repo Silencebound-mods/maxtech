@@ -8,10 +8,12 @@ import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.MinecraftServer;
@@ -39,13 +41,16 @@ public final class BoardData extends CodecSavedData {
             .apply(instance, Request::new));
     private static final Codec<Saved> SAVED_CODEC = RecordCodecBuilder.create(instance -> instance
             .group(Codec.INT.optionalFieldOf("next_id", 0).forGetter(Saved::nextId),
-                    REQUEST_CODEC.listOf().optionalFieldOf("requests", List.of()).forGetter(Saved::requests))
+                    REQUEST_CODEC.listOf().optionalFieldOf("requests", List.of()).forGetter(Saved::requests),
+                    UUIDUtil.CODEC_SET.optionalFieldOf("moved_anchors", Set.of()).forGetter(Saved::movedAnchors))
             .apply(instance, Saved::new));
     public static final Codec<BoardData> CODEC = SAVED_CODEC.xmap(BoardData::new, BoardData::saved);
     public static final SavedDataType<BoardData> TYPE = StorageSaveFormats.savedData(MaxtechStorage.id("request_board"),
             BoardData::new, CODEC);
 
     private final Map<UUID, List<Request>> teams = new Object2ObjectOpenHashMap<>();
+    /** Old research anchors whose boards {@code BoardTeams} moved already. */
+    private final Set<UUID> movedAnchors = new ObjectOpenHashSet<>();
     private int nextId;
     /** Bumped by every change; open screens resend their list when it moved. */
     private long version;
@@ -68,7 +73,7 @@ public final class BoardData extends CodecSavedData {
         }
     }
 
-    private record Saved(int nextId, List<Request> requests) {
+    private record Saved(int nextId, List<Request> requests, Set<UUID> movedAnchors) {
     }
 
     private BoardData() {
@@ -81,6 +86,7 @@ public final class BoardData extends CodecSavedData {
                 teams.computeIfAbsent(request.team(), team -> new ArrayList<>()).add(request);
             }
         }
+        movedAnchors.addAll(saved.movedAnchors());
     }
 
     private Saved saved() {
@@ -88,7 +94,7 @@ public final class BoardData extends CodecSavedData {
         for (List<Request> requests : teams.values()) {
             all.addAll(requests);
         }
-        return new Saved(nextId, all);
+        return new Saved(nextId, all, Set.copyOf(movedAnchors));
     }
 
     /** The server's request boards. */
@@ -160,6 +166,39 @@ public final class BoardData extends CodecSavedData {
             return true;
         }
         return false;
+    }
+
+    /**
+     * Moves every request of team {@code from} to team {@code to}, after {@code to}'s own: a team id of an earlier
+     * release (a research team's anchor) became a Lib team ({@code BoardTeams}). Whether anything moved.
+     */
+    public boolean moveTeam(UUID from, UUID to) {
+        List<Request> moving = from.equals(to) ? null : teams.remove(from);
+        if (moving == null) {
+            return false;
+        }
+        List<Request> into = teams.computeIfAbsent(to, key -> new ArrayList<>());
+        for (Request request : moving) {
+            into.add(new Request(request.id(), to, request.poster(), request.posterName(), request.item(),
+                    request.wanted(), request.delivered()));
+        }
+        changed();
+        return true;
+    }
+
+    /** Whether the boards of the old research anchor {@code anchor} were moved already ({@link #markMoved}). */
+    public boolean movedFrom(UUID anchor) {
+        return movedAnchors.contains(anchor);
+    }
+
+    /**
+     * Records that the boards of the old research anchor {@code anchor} (request boards and task boards) were moved, so
+     * {@code BoardTeams} never moves them again, also after a restart.
+     */
+    public void markMoved(UUID anchor) {
+        if (movedAnchors.add(anchor)) {
+            setDirty();
+        }
     }
 
     /** Bumped by every change. */

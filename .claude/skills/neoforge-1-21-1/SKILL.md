@@ -38,6 +38,13 @@ Versions (`gradle/libs.versions.toml`, `gradle/wrapper`): Minecraft 1.21.1, NeoF
   (backup `<name>.dat.bak`, broken copy `<name>.dat.broken-<time>`, its own temp + fsync + rename) runs on the same
   chain through `IOUtilities::withIOWorker`, set from Lib's NeoForge entrypoint (common may not import NeoForge's
   `common` package). A backup taken on the server thread instead races the queued write.
+- `SavedDataFiles.computeIfAbsent` calls the type's `constructor()` only when neither the file nor its `.bak` loads (a
+  world without that save, or a broken file without a usable backup); Lib's research data uses that to tell a world that
+  never had the tree's save and import a mod's legacy progress once (Lib 0.35, verified by `LegacyImportTest` and the
+  `research_legacy_save_imports` GameTest). Reading another mod's old file for such an import: `NbtIo.readCompressed(path,
+  NbtAccounter.unlimitedHeap()).getCompound("data")`, unwrapping `port_value` as `SavedDataType.load` does; never through
+  the storage, which would cache and later save it.
+- `UUIDUtil.CODEC_SET` (a `Codec<Set<UUID>>`) exists on 1.21.1 (compiled against it).
 
 ## The shim layer
 

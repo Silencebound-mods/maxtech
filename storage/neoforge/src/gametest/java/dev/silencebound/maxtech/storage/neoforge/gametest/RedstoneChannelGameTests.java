@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -22,8 +24,7 @@ import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEnt
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.network.NetworkNotices;
 import dev.silencebound.maxtech.storage.network.NetworkState;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import dev.silencebound.maxtech.storage.subnet.SubnetBlockEntity;
 import dev.silencebound.maxtech.storage.subnet.SubnetMode;
 import java.util.ArrayList;
@@ -103,15 +104,15 @@ public final class RedstoneChannelGameTests {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, name);
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), name + "_owner");
         entity.setOwner(OwnerRecord.of(owner));
-        research(helper, owner);
+        research(owner);
         NetworkGameTests.device(helper, NetworkGameTests.at(5));
         return new Setup(entity, owner);
     }
 
-    private static void research(GameTestHelper helper, ServerPlayer owner) {
-        ResearchTeam team = Research.team(owner, true);
-        Research.addPoints(helper.getLevel().getServer(), team, 1000);
-        Research.spendPoints(helper.getLevel().getServer(), team, MaxtechStorage.id("condition_switch"));
+    private static void research(ServerPlayer owner) {
+        ResearchState team = StorageResearch.team(owner);
+        Research.addPoints(team, 1000);
+        Research.spendPoints(team, MaxtechStorage.id("condition_switch"));
     }
 
     /** A condition switch block at {@code pos} in {@code type} mode on {@code channel}, owned by {@code owner}. */
@@ -231,7 +232,7 @@ public final class RedstoneChannelGameTests {
         SubnetBlockEntity subnet = SubnetGameTests.subnet(helper, NetworkGameTests.at(5), Direction.WEST);
         NetworkGameTests.cables(helper, 6, 7, CableContent.STORAGE_CABLE_TIER_1.type().get());
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "ch_subnet_owner");
-        research(helper, owner);
+        research(owner);
         BlockPos writerPos = new BlockPos(2, 1, 2);
         BlockPos parentReader = new BlockPos(4, 1, 2);
         BlockPos subnetReader = NetworkGameTests.at(8);
@@ -297,7 +298,7 @@ public final class RedstoneChannelGameTests {
         LogicControllerBlockEntity entity = setup.controller();
         NetworkGameTests.device(helper, WRITER);
         ServerPlayer other = NetworkGameTests.player(helper.getLevel(), "ch_guest_other");
-        research(helper, other);
+        research(other);
         ConditionSwitchBlockEntity reader = channelSwitch(helper, READER, other, ConditionType.CHANNEL_OUT, RED);
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))
                 .thenExecute(() -> entity.worker().setGraph(0, "Red", writeRed(7))).thenWaitUntil(() -> helper
@@ -396,11 +397,9 @@ public final class RedstoneChannelGameTests {
                 .thenExecute(() -> pull(helper, LEVER)).thenWaitUntil(() -> gives(helper, READER, 15)).thenIdle(20)
                 .thenExecute(() -> {
                     before[0] = reader.worker().evaluations();
-                    research(helper, other);
-                    ResearchTeam team = Research.team(setup.owner(), false);
-                    helper.assertValueEqual(
-                            Research.spendPoints(helper.getLevel().getServer(), team,
-                                    MaxtechStorage.id("family_masks")),
+                    research(other);
+                    ResearchState team = StorageResearch.team(setup.owner());
+                    helper.assertValueEqual(Research.spendPoints(team, MaxtechStorage.id("family_masks")),
                             Research.Result.DONE, "own team's unrelated node");
                 }).thenIdle(30).thenExecute(() -> {
                     helper.assertValueEqual(reader.worker().evaluations(), before[0], "the red reader stayed asleep");

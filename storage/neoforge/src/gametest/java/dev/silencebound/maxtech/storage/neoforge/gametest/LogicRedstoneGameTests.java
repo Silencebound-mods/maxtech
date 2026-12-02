@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -18,8 +20,7 @@ import dev.silencebound.maxtech.storage.logic.NodeTypes;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -93,9 +94,9 @@ public final class LogicRedstoneGameTests {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, name);
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), name + "_owner");
         entity.setOwner(OwnerRecord.of(owner));
-        ResearchTeam team = Research.team(owner, true);
-        Research.addPoints(helper.getLevel().getServer(), team, 1000);
-        Research.spendPoints(helper.getLevel().getServer(), team, MaxtechStorage.id("condition_switch"));
+        ResearchState team = StorageResearch.team(owner);
+        Research.addPoints(team, 1000);
+        Research.spendPoints(team, MaxtechStorage.id("condition_switch"));
         helper.setBlock(SWITCH, ConditionContent.SWITCH.get());
         ConditionSwitchBlockEntity lamp = GameTestHelpers.getBlockEntity(helper, SWITCH,
                 ConditionSwitchBlockEntity.class);

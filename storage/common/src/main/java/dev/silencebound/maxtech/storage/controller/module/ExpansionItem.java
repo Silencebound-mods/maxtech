@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.controller.module;
 
-import dev.silencebound.maxtech.storage.research.ResearchNode;
+import dev.silencebound.maxtech.storage.research.ResearchTexts;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -32,7 +32,7 @@ public final class ExpansionItem extends BlockItem {
             // A GameTest player has no connection to send the message to.
             if (player instanceof ServerPlayer serverPlayer && serverPlayer.connection != null) {
                 serverPlayer.displayClientMessage(Component.translatable(ExpansionContent.NEEDS_RESEARCH_KEY,
-                        Component.translatable(ResearchNode.unlockKey(unlock))), true);
+                        Component.translatable(ResearchTexts.unlockKey(unlock))), true);
             }
             return InteractionResult.FAIL;
         }

@@ -129,6 +129,14 @@ record StorageTestEnvironment(String option, String value,
         set(config(CHANNEL_MODE), mode);
     }
 
+    /**
+     * Switches the research preset in the middle of a test, as {@link #switchChannelMode} does the channel mode. Only
+     * for a batch whose environment sets {@code research.preset} itself. Server thread.
+     */
+    static void switchResearchPreset(ResearchPreset preset) {
+        set(config("research.preset"), preset);
+    }
+
     /** Wraps {@code function} so its test's area is cleared when the batch ends. */
     static Consumer<GameTestHelper> clearing(Consumer<GameTestHelper> function) {
         return helper -> {

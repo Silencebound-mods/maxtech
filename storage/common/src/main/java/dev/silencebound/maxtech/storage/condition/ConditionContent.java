@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.condition;
 
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
+import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.platform.Platform;
@@ -14,7 +15,7 @@ import dev.silencebound.maxtech.storage.part.PartItem;
 import dev.silencebound.maxtech.storage.part.PartType;
 import dev.silencebound.maxtech.storage.part.PartTypes;
 import dev.silencebound.maxtech.storage.registry.ModContent;
-import dev.silencebound.maxtech.storage.research.Research;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -88,7 +89,7 @@ public final class ConditionContent {
      * the switches in while-crafting mode when a crafting job changes.
      */
     public static void init() {
-        Research.onCompleted(ConditionWorker::researchCompleted);
+        Research.addListener(StorageResearch.TREE, ConditionWorker::researchCompleted);
         JobQueue.listen(ConditionWorker::jobChanged);
         Platform.get().lifecycle().onServerStopped(server -> ConditionWorker.clear());
         ConditionTexts.init();
