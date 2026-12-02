@@ -574,6 +574,10 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
             finishCancel(server, id, false);
             return job == null ? StorageTask.WAIT : StorageTask.IDLE;
         }
+        if (multiblock() == null) {
+            // Loaded but not joined yet: no lanes to run on; the join wakes the task.
+            return StorageTask.WAIT;
+        }
         run.wake(wake);
         JobQueue.resumed(server, run);
         CpuStats stats = stats();

@@ -42,6 +42,7 @@ Api changes are marked **Api**.
 - **Api** `InfoFormat` moved from the internal `lib.info` into the stable `lib.api.info` (Lib 0.24.0), unchanged. Storage now registers through `lib.api.registry` instead of `lib.platform`'s registry types.
 
 ### Fixed
+- A designated multiblock core that unloaded from a conflict takes itself back when it is placed again through the place hook, as types that save nothing do on load; before, it stayed a plain part of the other core's multiblock.
 - A research tree's index no longer keeps its registry alive after a world closes.
 - Saved data that goes through `LegacySavedData` (Storage's cells and every other MaxTech file; Farms has none yet) keeps its previous good save as `<name>.dat.bak` (a hard link, else a copy, made on the IO worker right before the write; a file that could not be loaded never becomes the backup). A missing file, or one that cannot be loaded whole, loads from the backup with a warning; the broken file is copied to `<name>.dat.broken-<time>` (was `.unreadable`) before the first save and never deleted. The write itself stays atomic (temp file, fsync, rename) and runs on NeoForge's IO worker as before. `LegacySavedData.computeIfAbsent(storage, ...)` now takes the storage's folder and registries; the internal shim `CodecSavedData` hands its saves to Lib's writer and gains the state accessors Lib uses.
 

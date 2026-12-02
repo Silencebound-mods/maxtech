@@ -242,6 +242,9 @@ Parts, by topic. A new section goes at the end of the part it fits:
   saved record leaves a designated core out of the index, so an unsaved type (`saveMembers(false)`, no `save`/`load`
   wired) must join its core itself: the CPU schedules a block tick in `onLoad` and calls `Multiblocks.onPlace` there,
   once per load (calling it on every tick would loop, since Lib's place hook schedules a tick at the placed block).
+  A core that unloaded from a conflict stays indexed as a part of the other core's group; `MultiblockIndex.placed`
+  takes it back as a core (`cpu_connect_conflict_core_reload`). A test that reloads a core must wait for its first
+  `onLoad` (in `JobQueue.cpusIn`) before `onChunkUnloaded`, or Lib's `CoreHolder` has no level and unloads nothing.
 - `BlockState.canBeReplaced()` (no arguments) is true for air, grass and fluids: the preview's test for a free cell.
 - Turning a copied group (setup blueprints; patched 26.1.2 sources and the `setup_blueprint_*` GameTests):
   `Rotation.CODEC` (string), `Rotation.STREAM_CODEC` (`ByteBuf` id), `Rotation.getRotated(Rotation)` composes,
