@@ -35,8 +35,9 @@ public final class DetectPerfGameTests {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String PERF = "perf_storage_detect";
     private static final int RECIPES = 1000;
+    private static final int WARMUP_ROUNDS = 20;
     /** Median time to read 1,000 smelting recipes into the index's sorted list and id map. */
-    private static final long BUDGET_NANOS = 10_000_000;
+    private static final long BUDGET_NANOS = 3_000_000;
 
     static {
         TestStorage.init();
@@ -75,6 +76,10 @@ public final class DetectPerfGameTests {
                 }
             }
         };
+        // A path new to the JVM: warm it so the window measures compiled code, not the interpreter.
+        for (int i = 0; i < WARMUP_ROUNDS; i++) {
+            WorkerRecipeIndex.read(helper.getLevel(), smelting, reader);
+        }
         PerfBudget.measureUnder(helper, PERF, BUDGET_NANOS, () -> {
             long start = System.nanoTime();
             WorkerRecipeIndex.TypeRecipes read = WorkerRecipeIndex.read(helper.getLevel(), smelting, reader);
