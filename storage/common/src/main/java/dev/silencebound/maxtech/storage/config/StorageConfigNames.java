@@ -35,6 +35,7 @@ public final class StorageConfigNames {
         names.put("network.energy.perOperation", "MU per operation");
         names.put("network.energy.perUnit", "MU per item moved");
         names.put("network.energy.fluidMbPerUnit", "mB counted as one item");
+        names.put("network.energy.sourcePerUnit", "Source counted as one item");
         names.put("network.zoneSize", "Zone size (nodes)");
         names.put("network.toggleBus", "Toggle bus");
         names.put("network.toggleBus.minIntervalTicks", "Fewest ticks between switches");
@@ -132,6 +133,8 @@ public final class StorageConfigNames {
         names.put("cells.itemsPerByte", "Items per byte");
         names.put("cells.fluidMbPerByte", "Fluid per byte (mB)");
         names.put("cells.chemicalMbPerByte", "Chemical per byte (mB)");
+        names.put("cells.sourcePerByte", "Source per byte");
+        names.put("cells.essentiaPerByte", "Essentia per byte");
         names.put("cells.kindBytes", "Bytes per type");
         names.put("cells.componentKindBytes", "Bytes per type with data");
         names.put("cells.memoryBytes", "Memory modules (bytes)");

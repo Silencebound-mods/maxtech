@@ -8,8 +8,10 @@ import dev.silencebound.maxtech.lib.menu.FilterDropPayload;
 import dev.silencebound.maxtech.lib.menu.LibMenus;
 import dev.silencebound.maxtech.lib.menu.MenuValuesPayload;
 import dev.silencebound.maxtech.lib.neoforge.api.inventory.Handlers;
+import dev.silencebound.maxtech.lib.neoforge.compat.arsnouveau.ArsSource;
 import dev.silencebound.maxtech.lib.neoforge.compat.ftbteams.FtbTeamsCompat;
 import dev.silencebound.maxtech.lib.neoforge.compat.mekanism.MekanismChemicals;
+import dev.silencebound.maxtech.lib.neoforge.compat.thaumaturge.ThaumaturgeEssentia;
 import dev.silencebound.maxtech.lib.neoforge.transfer.ResourceHandlerBridge;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.save.SavedDataFiles;
@@ -35,6 +37,10 @@ public final class MaxtechLibNeoForge {
     private static final String FTB_TEAMS = "ftbteams";
     /** Mekanism's mod id; its compat classes must not load without it. */
     public static final String MEKANISM = "mekanism";
+    /** Ars Nouveau's mod id; its compat classes must not load without it. */
+    public static final String ARS_NOUVEAU = "ars_nouveau";
+    /** Thaumaturge's mod id; its compat classes must not load without it. */
+    public static final String THAUMATURGE = "thaumaturge";
 
     /** Research's sender: sends {@code payload} when the player's client has its channel (tests put it back). */
     public static void sendResearch(ServerPlayer player, CustomPacketPayload payload) {
@@ -72,6 +78,12 @@ public final class MaxtechLibNeoForge {
         // Resource types register during construction only (ResourceTypes); Storage's chemical cells look it up later.
         if (ModList.get().isLoaded(MEKANISM)) {
             MekanismChemicals.register();
+        }
+        if (ModList.get().isLoaded(ARS_NOUVEAU)) {
+            ArsSource.register();
+        }
+        if (ModList.get().isLoaded(THAUMATURGE)) {
+            ThaumaturgeEssentia.register();
         }
     }
 }

@@ -136,6 +136,28 @@ dependencies {
     if (withMekanism) {
         runtimeOnly(libs.mekanism)
     }
+    // Ars Nouveau (GPL) is optional: Lib's compat.arsnouveau registers the Source type, and Storage's Source cells
+    // (compat.arsnouveau) find it by id and compile against nothing of Ars. The mod, with GeckoLib and Curios which it
+    // requires, joins the dev client, server and GameTest runs only with withArs=true (the ars_* GameTests, with
+    // Storage's whole suite); never the jar or datagen.
+    val withArs = providers.gradleProperty("withArs").map { it.trim().toBoolean() }.getOrElse(false) &&
+        gradle.startParameter.taskNames.none { it.contains("runData") }
+    if (withArs) {
+        runtimeOnly(libs.ars.nouveau) { isTransitive = false }
+        runtimeOnly(libs.geckolib)
+        runtimeOnly(libs.curios)
+    }
+    // Thaumaturge (All Rights Reserved) is optional: Lib's compat.thaumaturge registers the essentia type, and Storage's
+    // essentia cells (compat.thaumaturge) find it by id and compile against nothing of it. The mod, with Lithostitched
+    // and Curios which it requires, joins the dev client, server and GameTest runs only with withThaumaturge=true (the
+    // thaumaturge_* GameTests, with Storage's whole suite); never the jar or datagen.
+    val withThaumaturge = providers.gradleProperty("withThaumaturge").map { it.trim().toBoolean() }.getOrElse(false) &&
+        gradle.startParameter.taskNames.none { it.contains("runData") }
+    if (withThaumaturge) {
+        runtimeOnly(libs.thaumaturge) { isTransitive = false }
+        runtimeOnly(libs.lithostitched)
+        runtimeOnly(libs.curios)
+    }
     // Create is optional (compat.create, the network stock link; Create Mod License): its NeoForge jar from Modrinth's
     // maven, compiled against only, never bundled. The jar carries Flywheel, Ponder and Registrate as jar-in-jar. It
     // joins the dev client, server and GameTest runs only with withCreate=true (-PwithCreate=true runs the create_*
