@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternTable;
 import dev.silencebound.maxtech.storage.crafting.pattern.TableRecipes;
-import dev.silencebound.maxtech.storage.crafting.provider.InputAssignment;
+import dev.silencebound.maxtech.storage.crafting.worker.InputAssignment;
 import dev.silencebound.maxtech.storage.network.DeviceLink;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;

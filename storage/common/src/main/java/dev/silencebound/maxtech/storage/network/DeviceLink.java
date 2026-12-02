@@ -298,6 +298,14 @@ public final class DeviceLink {
         }
     }
 
+    /** Tells the network that the device's workers changed (recipe book PR 5: a machine came or went). */
+    public void workersChanged() {
+        NetworkState current = network;
+        if (current != null) {
+            current.reworker(device);
+        }
+    }
+
     /**
      * Tells the network that the device's providers changed (a cell went in or out): it drops the old ones from its
      * index and adds the new ones.

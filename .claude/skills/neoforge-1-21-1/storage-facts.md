@@ -1892,3 +1892,11 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 - `ItemContainerContents.fromItems(List)` / `copyInto(NonNullList)` / `copyOne()` exist on 1.21.1; `DataComponents.CONTAINER` carries a shelf's memory in its item.
 - `AbstractContainerMenu.doClick` checks `slot.mayPickup(player)` before a quick move, a pick-up and a swap, so a slot that refuses there keeps its item on every click path.
 - `NetworkService` is iterated by exhaustive switches (`ServiceDeviceBlockEntity.serviceInfo`, Error Prone `MissingCasesInEnumSwitch`) and by `ServiceDeviceGameTests.devicesTakeChannels`; a new service needs both.
+
+## Interface workers (2026-12-02; verified in Minecraft 1.21.1 / NeoForge 21.1.268 by the `worker_*` GameTests and `perf_storage_idle_workers`)
+
+- `AbstractFurnaceBlockEntity` slots: 0 input, 1 fuel, 2 result; `setItem` on them from a GameTest is seen at once by the furnace's NeoForge item handler. Asked on `UP` the handler takes the input, on a side the fuel, whatever face the asking device touches, so `PatternFaces.Rule.FURNACE` works from an interface on any side.
+- `GameTestHelper.destroyBlock` and `setBlock` beside a storage device block run its `neighborChanged` (`StorageDeviceBlock` -> `StorageDeviceBlockEntity.onNeighbourChanged`) in the same call; a cable part gets `CablePart.neighbourChanged(from)` the same way through `CableParts`.
+- `StorageDeviceBlockEntity.setRemoved()` (what a chunk unload calls) takes the device out of its network in the same call, so a `WorkerHost`'s workers leave `NetworkRecipes` at once; `CableParts.remove(face)` does the same for a part.
+- `DispatchSplit.split(FASTEST, ...)` with ticks `720720 / parallel` levels loads by crafts in flight per parallel craft; leftover crafts of a tie go to the earlier target, so the order given (idle first) breaks ties.
+- Error Prone flags `boolean x = a() | b;` (`ShortCircuitBoolean`) even when `a()` must run for its side effect; call it on its own line.
