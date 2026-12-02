@@ -8,8 +8,6 @@ import dev.silencebound.maxtech.storage.condition.ConditionContent;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.controller.ControllerFace;
 import dev.silencebound.maxtech.storage.controller.ControllerStatus;
-import dev.silencebound.maxtech.storage.crafting.cpu.CpuCoreBlock;
-import dev.silencebound.maxtech.storage.crafting.cpu.CpuPartBlock;
 import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalContent;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
@@ -51,8 +49,8 @@ import org.jspecify.annotations.Nullable;
  * Puts Storage's code-built models over the baked block state models: storage cables get {@link StorageCableModel}
  * (Lib's conduit block state files name Lib's conduit model, which the cable model keeps for facades), the drive gets
  * {@link StorageDriveModel} around its datagen model, the controller {@link ControllerFaceModel} (its datagen model
- * stays for the item and as the fallback), the crafting CPU blocks {@link CpuClusterModel}. Runs after every bake, so a
- * resource reload rebuilds them with empty part caches.
+ * stays for the item and as the fallback). Runs after every bake, so a resource reload rebuilds them with empty part
+ * caches.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID, value = Dist.CLIENT)
 final class StorageModels {
@@ -92,15 +90,6 @@ final class StorageModels {
         ControllerFaceModel controller = controllerModel(atlas);
         for (BlockState state : ControllerContent.CONTROLLER.get().getStateDefinition().getPossibleStates()) {
             models.computeIfPresent(state, (s, base) -> controller);
-        }
-        for (Block block : BuiltInRegistries.BLOCK) {
-            String name = cpuTexture(block);
-            if (!name.isEmpty()) {
-                CpuClusterModel cpu = cpuModel(atlas, name);
-                for (BlockState state : block.getStateDefinition().getPossibleStates()) {
-                    models.computeIfPresent(state, (s, base) -> cpu);
-                }
-            }
         }
         // Last, so the drive's cells stay inside: devices whose front line shows their network state.
         for (Block block : BuiltInRegistries.BLOCK) {
@@ -145,29 +134,6 @@ final class StorageModels {
             glows.put(status, List.copyOf(phases));
         }
         return new ControllerFaceModel(List.copyOf(plates), glows);
-    }
-
-    /** The texture name under {@code block/cpu/} of a crafting CPU block, or empty for any other block. */
-    private static String cpuTexture(Block block) {
-        if (block instanceof CpuCoreBlock core) {
-            return "core_tier_" + core.tier().level();
-        }
-        if (block instanceof CpuPartBlock part) {
-            return part.part().partName();
-        }
-        return "";
-    }
-
-    /**
-     * A crafting CPU block's connected model: {@code block/cpu/<name>} is the lone block (every edge framed), and
-     * {@code block/cpu/<name>_<mask>} the other 15 edge masks.
-     */
-    private static CpuClusterModel cpuModel(Function<ResourceLocation, TextureAtlasSprite> atlas, String name) {
-        List<Material.Baked> sprites = new ArrayList<>(16);
-        for (int mask = 0; mask < 16; mask++) {
-            sprites.add(sprite(atlas, "cpu/" + name + (mask == ControllerFace.ALL ? "" : "_" + mask)));
-        }
-        return new CpuClusterModel(List.copyOf(sprites));
     }
 
     /** How each part type is drawn on a cable; a part type without an entry draws only its arm. */

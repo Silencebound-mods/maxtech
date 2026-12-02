@@ -1,7 +1,8 @@
 package dev.silencebound.maxtech.storage.crafting.cpu;
 
 import com.mojang.serialization.MapCodec;
-import dev.silencebound.maxtech.storage.config.StorageServerConfig;
+import dev.silencebound.maxtech.lib.api.multiblock.MultiblockConnections;
+import dev.silencebound.maxtech.lib.api.multiblock.Multiblocks;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -17,11 +18,10 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.BlockHitResult;
 
 /**
- * A crafting CPU core of one tier (M7 C3, C4): a storage device whose block entity runs jobs. Placing or breaking it
- * makes the other cores it touches count again and gives the blocks around it their cluster connections again
- * ({@link CpuConnections}, B09 item 28); its own connections follow on a one-off scheduled tick, so the state does not
- * change under the block entity being created. A right click opens the progress view of its job ({@link CpuMenu}). No
- * ticker.
+ * A crafting CPU core of one tier (M7 C3, C4): a storage device whose block entity runs jobs, and the designated core
+ * of a {@link CpuCluster#TYPE} multiblock. It calls Lib's multiblock hooks, which find its parts, tell other cores it
+ * touches of the conflict and keep its connections in its block state (B09 item 28). A right click opens the progress
+ * view of its job ({@link CpuMenu}). No ticker; Lib's block ticks are one-off.
  */
 public final class CpuCoreBlock extends StorageDeviceBlock {
     private final CpuTier tier;
@@ -29,7 +29,7 @@ public final class CpuCoreBlock extends StorageDeviceBlock {
     public CpuCoreBlock(CpuTier tier, Properties properties) {
         super(properties);
         this.tier = tier;
-        registerDefaultState(CpuConnections.withMask(stateDefinition.any(), 0));
+        registerDefaultState(MultiblockConnections.withMask(stateDefinition.any(), 0));
     }
 
     public CpuTier tier() {
@@ -43,7 +43,7 @@ public final class CpuCoreBlock extends StorageDeviceBlock {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(CpuConnections.properties());
+        builder.add(MultiblockConnections.properties());
     }
 
     @Override
@@ -68,30 +68,27 @@ public final class CpuCoreBlock extends StorageDeviceBlock {
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
         super.onPlace(state, level, pos, oldState, movedByPiston);
-        if (level instanceof ServerLevel server && !oldState.is(this)) {
-            // Other cores the new one touches count again (a conflict) now; its own block entity counts on load.
-            CpuConnections.refresh(server, pos, StorageServerConfig.CPU_MAX_PARTS.getAsInt(), false);
-            server.scheduleTick(pos, this, 1);
+        if (!oldState.is(this)) {
+            Multiblocks.onPlace(CpuCluster.TYPE, level, pos);
         }
     }
 
     /**
-     * The one-off tick a placement or a load (from {@link CpuCoreBlockEntity#onLoad}) schedules: the whole cluster's
-     * connections, so clusters saved before they existed connect too.
+     * Lib's one-off block ticks, and the one a load schedules ({@link CpuCoreBlockEntity#onLoad}): a loaded core that
+     * Lib does not know yet (the cluster is not saved) joins once as if placed now, which finds its parts.
      */
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-        CpuConnections.refresh(level, pos, StorageServerConfig.CPU_MAX_PARTS.getAsInt(), true);
+        if (level.getBlockEntity(pos) instanceof CpuCoreBlockEntity core && core.takeJoin()) {
+            Multiblocks.onPlace(CpuCluster.TYPE, level, pos);
+            core.joined();
+        }
+        Multiblocks.tick(CpuCluster.TYPE, level, pos);
     }
 
     @Override
-    protected void onRemove(BlockState state, Level portLevel, BlockPos pos, BlockState portNewState,
-            boolean movedByPiston) {
-        super.onRemove(state, portLevel, pos, portNewState, movedByPiston);
-        if (state.is(portNewState.getBlock()) || !(portLevel instanceof ServerLevel level)) {
-            return;
-        }
-        // The cores that shared parts with this one count again (their conflict ends).
-        CpuConnections.refresh(level, pos, StorageServerConfig.CPU_MAX_PARTS.getAsInt(), true);
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        super.onRemove(state, level, pos, newState, movedByPiston);
+        Multiblocks.onRemove(CpuCluster.TYPE, level, pos);
     }
 }

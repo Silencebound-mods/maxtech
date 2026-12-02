@@ -59,6 +59,8 @@ public final class CpuMenu extends AbstractContainerMenu implements SyncedListHo
 
     private final @Nullable CpuCoreBlockEntity core;
     private final @Nullable Player viewer;
+    /** The CPU block the view was opened from (the core or one of its parts), which the viewer must stay near. */
+    private final @Nullable BlockPos opened;
     private final @Nullable Consumer<CustomPacketPayload> sender;
     private final @Nullable CraftingSession session;
     private final CraftingClientData data = new CraftingClientData();
@@ -80,10 +82,11 @@ public final class CpuMenu extends AbstractContainerMenu implements SyncedListHo
     private long nextWatch;
 
     private CpuMenu(int containerId, @Nullable CpuCoreBlockEntity core, @Nullable Player player,
-            @Nullable Consumer<CustomPacketPayload> sender) {
+            @Nullable Consumer<CustomPacketPayload> sender, @Nullable BlockPos opened) {
         super(ModMenus.CRAFTING_CPU.get(), containerId);
         this.core = core;
         this.viewer = player;
+        this.opened = opened;
         this.sender = sender;
         this.session = core == null || player == null || sender == null
                 ? null
@@ -93,7 +96,7 @@ public final class CpuMenu extends AbstractContainerMenu implements SyncedListHo
     /** The client's menu; the core's position travels for nothing but symmetry with other menus. */
     public static CpuMenu fromNetwork(int containerId, Inventory inventory, RegistryFriendlyByteBuf buffer) {
         buffer.readBlockPos();
-        return new CpuMenu(containerId, null, null, null);
+        return new CpuMenu(containerId, null, null, null, null);
     }
 
     /**
@@ -102,7 +105,7 @@ public final class CpuMenu extends AbstractContainerMenu implements SyncedListHo
      */
     public static CpuMenu server(int containerId, Player player, CpuCoreBlockEntity core,
             Consumer<CustomPacketPayload> sender) {
-        return new CpuMenu(containerId, core, player, sender);
+        return new CpuMenu(containerId, core, player, sender, core.getBlockPos());
     }
 
     /** Whether {@code player} may open {@code core}'s view: it is on a network that lets them in. Server thread. */
@@ -113,6 +116,14 @@ public final class CpuMenu extends AbstractContainerMenu implements SyncedListHo
 
     /** Opens the view for {@code player}, or says why not in the action bar; true when it opened. */
     public static boolean use(ServerPlayer player, CpuCoreBlockEntity core, Component title) {
+        return use(player, core, title, core.getBlockPos());
+    }
+
+    /**
+     * {@link #use(ServerPlayer, CpuCoreBlockEntity, Component)} from the CPU block at {@code opened}, a part of the
+     * core's cluster: the view stays open while the player is near that block.
+     */
+    public static boolean use(ServerPlayer player, CpuCoreBlockEntity core, Component title, BlockPos opened) {
         if (core.network() == null) {
             player.displayClientMessage(Component.translatable(NO_NETWORK_KEY), true);
             return false;
@@ -123,8 +134,10 @@ public final class CpuMenu extends AbstractContainerMenu implements SyncedListHo
         }
         BlockPos pos = core.getBlockPos();
         Platform.get().menus().open(player,
-                new SimpleMenuProvider((id, inventory, opener) -> server(id, player, core,
-                        payload -> Platform.get().network().sendToPlayer(player, payload)), title),
+                new SimpleMenuProvider(
+                        (id, inventory, opener) -> new CpuMenu(id, core, player,
+                                payload -> Platform.get().network().sendToPlayer(player, payload), opened.immutable()),
+                        title),
                 buffer -> buffer.writeBlockPos(pos));
         return true;
     }
@@ -281,7 +294,8 @@ public final class CpuMenu extends AbstractContainerMenu implements SyncedListHo
     @Override
     public boolean stillValid(Player viewer) {
         CpuCoreBlockEntity at = core;
-        return at == null || (!at.isRemoved() && viewer.canInteractWithBlock(at.getBlockPos(), RANGE_BUFFER)
-                && mayOpen(viewer, at));
+        BlockPos near = opened;
+        return at == null || near == null
+                || (!at.isRemoved() && viewer.canInteractWithBlock(near, RANGE_BUFFER) && mayOpen(viewer, at));
     }
 }

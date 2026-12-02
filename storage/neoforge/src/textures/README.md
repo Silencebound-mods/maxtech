@@ -88,7 +88,7 @@ drive, energy cells (static level bar, tier pips on the ends), the storage, netw
 CPU parts, the crafting assembler, the pattern and generator providers (with the pattern provider's arrow side) and the
 creative energy source. Fronts carry their motif and the bright line; sides, tops and blocks without a facing have no
 line; nothing is animated. It needs no Pillow and supports `--check`; `generate.py` no longer writes these. The CPU
-blocks also get `block/cpu/<name>_<mask>` for the 15 connected edge masks (B09 item 28, `CpuClusterModel`).
+blocks also get `block/cpu/<name>_<mask>` for the 15 connected edge masks (B09 item 28, Lib's connected model).
 
 `mtx_devices.py` (MTX item 5b) draws the device textures on the kit: machine fronts, their working overlays and tops,
 the facing devices' fronts and arrow sides, world blocks, P2P links, hubs, bridges, antennas, the condition switch,

@@ -50,6 +50,14 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.network.registration.ChannelAttributes;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 
@@ -63,7 +71,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class CpuViewGameTests {
     private static final String[] NAMES = {"cpu_view_start_time_saved", "cpu_view_refused_without_access",
-            "cpu_view_idle_opens", "cpu_view_cancel", "cpu_view_cancel_refused", "cpu_view_origin_access"};
+            "cpu_view_idle_opens", "cpu_view_cancel", "cpu_view_cancel_refused", "cpu_view_origin_access",
+            "cpu_view_opens_from_part"};
     private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
     private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
     private static final CraftingPattern STICKS = new CraftingPattern(CraftingPattern.Kind.CRAFTING,
@@ -80,6 +89,7 @@ public final class CpuViewGameTests {
         register(NAMES[3], CpuViewGameTests::cancel);
         register(NAMES[4], CpuViewGameTests::cancelRefused);
         register(NAMES[5], CpuViewGameTests::originAccess);
+        register(NAMES[6], CpuViewGameTests::opensFromPart);
     }
 
     private CpuViewGameTests() {
@@ -140,6 +150,54 @@ public final class CpuViewGameTests {
         JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
                 JobQueue.Request.player(UUID.randomUUID()));
         return submission.job().orElseThrow(() -> new GameTestAssertException("refused: " + submission.refusal()));
+    }
+
+    /**
+     * A right click on any part of a formed cluster opens its core's view, which stays valid near that part though the
+     * core is out of reach; a part in no cluster does nothing; a block in hand is placed against a part instead.
+     */
+    @SuppressWarnings("removal") // makeMockServerPlayerInLevel puts the player on the player list
+    private static void opensFromPart(GameTestHelper helper) {
+        Setup setup = setUp(helper);
+        BlockPos[] parts = new BlockPos[10];
+        for (int i = 0; i < parts.length; i++) {
+            parts[i] = setup.cpu().above(i + 1);
+        }
+        BlockPos loose = setup.cpu().south(6);
+        for (BlockPos part : parts) {
+            helper.setBlock(part, CpuContent.STORAGE.get());
+        }
+        helper.setBlock(loose, CpuContent.CACHE.get());
+        // A player on the player list whose mock connection takes the open-screen payload: the real open path.
+        ServerPlayer player = GameTestHelpers.makeMockServerPlayerInLevel(helper);
+        ChannelAttributes.getOrCreateAdHocChannels(player.connection.getConnection())
+                .add(ResourceLocation.fromNamespaceAndPath("neoforge", "advanced_open_screen"));
+        helper.startSequence().thenWaitUntil(() -> core(helper, setup)).thenExecute(() -> {
+            BlockPos top = parts[parts.length - 1];
+            BlockPos abs = helper.absolutePos(top);
+            player.setPos(abs.getX() + 0.5, abs.getY() + 1, abs.getZ() + 0.5);
+            helper.assertFalse(player.canInteractWithBlock(helper.absolutePos(setup.cpu()), 4.0),
+                    "the core is out of reach");
+            helper.assertValueEqual(use(helper, player, top), InteractionResult.SUCCESS, "used");
+            helper.assertTrue(player.containerMenu instanceof CpuMenu, "the core's view opened from a part");
+            helper.assertTrue(player.containerMenu.stillValid(player), "valid near the part");
+            player.closeContainer();
+            BlockPos looseAbs = helper.absolutePos(loose);
+            player.setPos(looseAbs.getX() + 0.5, looseAbs.getY() + 1, looseAbs.getZ() + 0.5);
+            helper.assertValueEqual(use(helper, player, loose), InteractionResult.PASS, "a loose part");
+            helper.assertFalse(player.containerMenu instanceof CpuMenu, "no view from a loose part");
+            BlockState state = helper.getLevel().getBlockState(abs);
+            helper.assertValueEqual(
+                    state.useItemOn(new ItemStack(CpuContent.STORAGE.get()), helper.getLevel(), player,
+                            InteractionHand.MAIN_HAND, new BlockHitResult(abs.getCenter(), Direction.UP, abs, false)),
+                    ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION, "a held block is placed, not a view");
+        }).thenSucceed();
+    }
+
+    private static InteractionResult use(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
+        BlockPos abs = helper.absolutePos(pos);
+        return helper.getLevel().getBlockState(abs).useWithoutItem(helper.getLevel(), player,
+                new BlockHitResult(abs.getCenter(), Direction.UP, abs, false));
     }
 
     /** A player standing next to the core, so the menu's reach check passes. */

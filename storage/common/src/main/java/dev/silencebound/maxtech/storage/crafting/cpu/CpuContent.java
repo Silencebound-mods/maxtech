@@ -7,6 +7,7 @@ import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.content.BlockModel;
 import dev.silencebound.maxtech.lib.content.ContentRecipe;
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.lib.api.multiblock.MultiblockPreviews;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.cpu.client.JobToasts;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingOutputs;
@@ -197,16 +198,17 @@ public final class CpuContent {
         return ModContent.CONTENT.block(name, p -> new CpuCoreBlock(tier, p))
                 .properties(p -> p.mapColor(MapColor.COLOR_CYAN).strength(3.0F, 6.0F).sound(SoundType.METAL))
                 .item((block, p) -> new CpuCoreItem(block, p))
-                .model(BlockModel.cubeAll(MaxtechStorage.id("block/cpu/core_tier_" + tier.level())))
-                .lang("Crafting CPU " + roman).loot(BlockLoot.SELF).tag(BlockTags.MINEABLE_WITH_PICKAXE)
-                .itemTag(MaterialTags.component(name)).recipe(recipe).creativeTab().register();
+                .model(BlockModel.existing(MaxtechStorage.id("block/" + name))).lang("Crafting CPU " + roman)
+                .loot(BlockLoot.SELF).tag(BlockTags.MINEABLE_WITH_PICKAXE).itemTag(MaterialTags.component(name))
+                .recipe(recipe).creativeTab().register();
     }
 
     private static BlockEntry<CpuPartBlock, BlockItem> part(CpuPart part, String lang, String processor) {
         TagKey<Item> processorTag = MaterialTags.component(processor);
-        return ModContent.CONTENT.block("crafting_cpu_" + part.partName(), p -> new CpuPartBlock(part, p))
+        String name = "crafting_cpu_" + part.partName();
+        return ModContent.CONTENT.block(name, p -> new CpuPartBlock(part, p))
                 .properties(p -> p.mapColor(MapColor.COLOR_CYAN).strength(3.0F, 6.0F).sound(SoundType.METAL))
-                .simpleItem().model(BlockModel.cubeAll(MaxtechStorage.id("block/cpu/" + part.partName()))).lang(lang)
+                .simpleItem().model(BlockModel.existing(MaxtechStorage.id("block/" + name))).lang(lang)
                 .loot(BlockLoot.SELF).tag(BlockTags.MINEABLE_WITH_PICKAXE)
                 .recipe((recipes, item) -> recipes.shaped(RecipeCategory.MISC, item).pattern("PXP").pattern("XTX")
                         .pattern("PXP").define('P', MaterialTags.SIGNAL_ALLOY_PLATE).define('X', processorTag)
@@ -220,7 +222,7 @@ public final class CpuContent {
         String name = "crafting_cpu_" + part.partName();
         return ModContent.CONTENT.block(name, p -> new CpuPartBlock(part, p))
                 .properties(p -> p.mapColor(MapColor.COLOR_CYAN).strength(3.0F, 6.0F).sound(SoundType.METAL))
-                .simpleItem().model(BlockModel.cubeAll(MaxtechStorage.id("block/cpu/" + part.partName()))).lang(lang)
+                .simpleItem().model(BlockModel.existing(MaxtechStorage.id("block/" + name))).lang(lang)
                 .loot(BlockLoot.SELF).tag(BlockTags.MINEABLE_WITH_PICKAXE).itemTag(MaterialTags.component(name))
                 .recipe(recipe).creativeTab().register();
     }
@@ -237,9 +239,11 @@ public final class CpuContent {
     }
 
     /**
-     * Loads the class during mod construction, installs the job queue for background crafts and registers the toast.
+     * Loads the class during mod construction, installs the job queue for background crafts, registers the toast and
+     * the CPU's multiblock preview.
      */
     public static void init() {
+        MultiblockPreviews.register(CpuCluster.TYPE, CpuCluster.PREVIEW);
         BackgroundCrafts.install(QueueBackgroundCrafting.INSTANCE);
         CraftingDeliveries.listen(CraftingOutputs.INSTANCE);
         Platform.get().network().registerToClient(MaxtechStorage.MOD_ID, JobToastPayload.TYPE,

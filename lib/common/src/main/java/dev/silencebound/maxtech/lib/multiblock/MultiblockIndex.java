@@ -149,11 +149,11 @@ public final class MultiblockIndex<S> {
 
     /** A block that the grid now reports at {@code pos} was placed at game time {@code now}. */
     public void placed(long pos, long now) {
-        if (index.containsKey(pos) || !grid.isLoaded(pos)) {
+        if (!grid.isLoaded(pos)) {
             return;
         }
         MemberRole role = role(grid.role(pos));
-        if (role == MemberRole.NONE) {
+        if (role == MemberRole.NONE || (index.containsKey(pos) && !takeCoreBack(pos, role))) {
             return;
         }
         neighbours.clear();
@@ -241,6 +241,26 @@ public final class MultiblockIndex<S> {
         if (orphanNext) {
             refill(survivor, now);
         }
+    }
+
+    /**
+     * Whether the indexed {@code pos} is a designated core that another core's group holds as a part (it unloaded from
+     * a conflict, see {@link #unload}) and was taken out of that group, so it can be placed again as a core; types that
+     * save nothing take their cores back this way, the others in {@link #restore}.
+     */
+    private boolean takeCoreBack(long pos, MemberRole role) {
+        if (!designated || role != MemberRole.CORE) {
+            return false;
+        }
+        Group<S> group = find(pos);
+        if (group == null || group.coreAt(pos) != null) {
+            return false;
+        }
+        index.remove(pos);
+        if (!group.active.remove(pos)) {
+            group.dark.remove(pos);
+        }
+        return true;
     }
 
     /**
@@ -430,7 +450,7 @@ public final class MultiblockIndex<S> {
     /**
      * The core at {@code core} unloads: its multiblock leaves the index without events and is inactive until the core
      * loads again. A designated core in a conflict leaves alone; its position stays a part of the others until it loads
-     * again and takes itself back.
+     * again and takes itself back ({@link #restore}, or {@link #placed} for a type that saves nothing).
      */
     public void unload(long core) {
         Group<S> group = find(core);

@@ -1,5 +1,10 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.multiblock.Multiblock;
+import dev.silencebound.maxtech.lib.api.multiblock.MultiblockPreviews;
+import dev.silencebound.maxtech.lib.api.multiblock.Multiblocks;
+import dev.silencebound.maxtech.lib.api.multiblock.Need;
+import dev.silencebound.maxtech.lib.api.multiblock.PreviewSource;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -12,6 +17,7 @@ import dev.silencebound.maxtech.storage.cluster.ClusterNeeds;
 import dev.silencebound.maxtech.storage.cluster.ClusterPreview;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
+import dev.silencebound.maxtech.storage.crafting.cpu.CpuCluster;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuCoreBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuPart;
@@ -20,6 +26,7 @@ import dev.silencebound.maxtech.storage.crafting.cpu.CpuTier;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import io.netty.buffer.Unpooled;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -116,7 +123,7 @@ public final class ClusterPreviewGameTests {
     /**
      * A tier 1 core with one storage block, and a second core one cell beyond the cell east of that block: the preview
      * for a storage block grows above the block but not next to the other core, says how many more storage blocks reach
-     * the step cap, and a held storage block helps.
+     * the step cap without a heading line, and a held storage block helps; a held core shows no growth (Lib's preview).
      */
     private static void cpu(GameTestHelper helper) {
         BlockPos core = new BlockPos(3, 2, 5);
@@ -132,29 +139,57 @@ public final class ClusterPreviewGameTests {
             // A placed core's onLoad, which registers it, runs on a later tick than the placement.
             helper.assertTrue(JobQueue.cpusIn(helper.getLevel()).contains(entity), "core registered");
         }).thenExecute(() -> {
-            ClusterPreview.Preview preview = ClusterPreview.cpu(helper.getLevel(),
-                    Vec3.atCenterOf(helper.absolutePos(core)), CpuPart.STORAGE);
-            helper.assertValueEqual(preview.mode(), ClusterPreview.Mode.CPU, "mode");
-            helper.assertValueEqual(preview.core(), helper.absolutePos(core).asLong(), "nearest core");
-            helper.assertTrue(preview.members().contains(helper.absolutePos(storage).asLong()), "storage is a member");
-            helper.assertTrue(preview.growth().contains(helper.absolutePos(storage.above()).asLong()), "grows up");
-            helper.assertFalse(preview.growth().contains(helper.absolutePos(gap).asLong()), "not next to another core");
-            helper.assertFalse(preview.conflict(), "no conflict");
+            Multiblock<CpuCluster.State> cluster = Multiblocks
+                    .find(CpuCluster.TYPE, helper.getLevel(), helper.absolutePos(core)).orElseThrow();
+            helper.assertValueEqual(cluster.core(), helper.absolutePos(core).asLong(), "the core");
+            helper.assertTrue(cluster.contains(helper.absolutePos(storage).asLong()), "storage is a member");
+            LongArrayList members = new LongArrayList(cluster.members());
+            Collector out = new Collector();
+            CpuCluster.PREVIEW.preview(helper.getLevel(), cluster, members,
+                    CpuContent.STORAGE.get().defaultBlockState(), out);
+            helper.assertTrue(out.growth.contains(helper.absolutePos(storage.above()).asLong()), "grows up");
+            helper.assertFalse(out.growth.contains(helper.absolutePos(gap).asLong()), "not next to another core");
             int toCap = CpuStats.partsToCap(CpuStats.Caps.of(CpuTier.TIER_1), CpuStats.Parts.fromConfig(),
                     CpuPart.STORAGE);
-            helper.assertValueEqual(preview.helps(), toCap > 1, "a storage block helps below the cap");
-            List<ClusterNeeds.Kind> kinds = new ArrayList<>();
-            for (ClusterNeeds.Need need : preview.needs()) {
-                kinds.add(need.kind());
-            }
-            helper.assertValueEqual(kinds.get(0), ClusterNeeds.Kind.CPU, "heading");
+            helper.assertValueEqual(out.helps, toCap > 1, "a storage block helps below the cap");
             if (toCap > 1) {
                 helper.assertTrue(
-                        preview.needs()
-                                .contains(new ClusterNeeds.Need(ClusterNeeds.Kind.CPU_STORAGE_MORE, preview.core(),
-                                        toCap - 1, CpuStats.Caps.of(CpuTier.TIER_1).maxSteps(), 0)),
+                        out.needs.contains(CpuCluster.line(new ClusterNeeds.Need(ClusterNeeds.Kind.CPU_STORAGE_MORE,
+                                cluster.core(), toCap - 1, CpuStats.Caps.of(CpuTier.TIER_1).maxSteps(), 0))),
                         "storage blocks still to add");
             }
+            helper.assertFalse(out.needs.get(0).key().equals(ClusterNeeds.Kind.CPU.key()), "no heading");
+            Collector heldCore = new Collector();
+            CpuCluster.PREVIEW.preview(helper.getLevel(), cluster, members, CpuContent.CORE_1.get().defaultBlockState(),
+                    heldCore);
+            helper.assertTrue(heldCore.growth.isEmpty() && !heldCore.helps, "a held core grows nothing");
         }).thenSucceed();
+    }
+
+    /** Collects what a preview source sends. */
+    private static final class Collector implements PreviewSource.Sink {
+        final LongArrayList growth = new LongArrayList();
+        final List<Need> needs = new ArrayList<>();
+        boolean helps;
+
+        @Override
+        public void growth(long cell) {
+            growth.add(cell);
+        }
+
+        @Override
+        public boolean growthFull() {
+            return growth.size() >= MultiblockPreviews.MAX_GROWTH;
+        }
+
+        @Override
+        public void helps(boolean helps) {
+            this.helps = helps;
+        }
+
+        @Override
+        public void need(Need need) {
+            needs.add(need);
+        }
     }
 }

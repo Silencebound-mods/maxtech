@@ -10,7 +10,7 @@ texture from the model face it is drawn on. Nothing here is animated, so none of
 
 The crafting CPU blocks have connected textures (B09 item 28): besides the lone block (``block/cpu/<name>``, every
 edge framed) each has ``block/cpu/<name>_<mask>`` for the other 15 edge masks of ``ControllerFace`` (bit set = edge
-framed: 1 top, 2 right, 4 bottom, 8 left), drawn with the kit's ``conn`` flags; ``CpuClusterModel`` picks them.
+framed: 1 top, 2 right, 4 bottom, 8 left), drawn with the kit's ``conn`` flags; Lib's connected model picks them.
 
 The drive's slot bays and its cell sprites match ``DriveBays`` (columns 2 and 9, rows 3, 6, 9 and 12, cells 5 x 2
 pixels). A cell sprite is 32 x 32 and transparent but for one cell at (13, 15), its light at the right end; the drive
