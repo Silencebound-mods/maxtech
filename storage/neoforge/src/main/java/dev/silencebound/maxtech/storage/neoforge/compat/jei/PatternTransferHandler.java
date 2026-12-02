@@ -49,14 +49,8 @@ final class PatternTransferHandler implements IUniversalRecipeTransferHandler<Te
     public @Nullable IRecipeTransferError transferRecipe(TerminalMenu container, Object recipe,
             IRecipeSlotsView recipeSlots, Player player, boolean maxTransfer, boolean doTransfer) {
         if (doTransfer) {
-            Optional<ResourceLocation> type = Optional.empty();
-            Optional<ResourceLocation> id = Optional.empty();
-            if (recipe instanceof RecipeHolder<?> holder) {
-                type = Optional.ofNullable(BuiltInRegistries.RECIPE_TYPE.getKey(holder.value().getType()));
-                id = Optional.of(holder.id());
-            } else if (recipe instanceof IJeiBrewingRecipe) {
-                type = Optional.of(PatternFaces.BREWING);
-            }
+            Optional<ResourceLocation> type = recipeType(recipe);
+            Optional<ResourceLocation> id = recipeId(recipe);
             Platform.get().network().sendToServer(new PatternTransfer(container.containerId, type, id,
                     entries(recipeSlots.getSlotViews(RecipeIngredientRole.INPUT), PatternTransfer.MAX_INPUTS),
                     entries(recipeSlots.getSlotViews(RecipeIngredientRole.OUTPUT), PatternTransfer.MAX_ENTRIES)));
@@ -64,7 +58,20 @@ final class PatternTransferHandler implements IUniversalRecipeTransferHandler<Te
         return null;
     }
 
-    private static List<PatternTransfer.Entry> entries(List<IRecipeSlotView> views, int limit) {
+    /** The recipe type of a recipe JEI shows: a vanilla holder's, JEI's brewing id for brewing; else empty. */
+    static Optional<ResourceLocation> recipeType(Object recipe) {
+        if (recipe instanceof RecipeHolder<?> holder) {
+            return Optional.ofNullable(BuiltInRegistries.RECIPE_TYPE.getKey(holder.value().getType()));
+        }
+        return recipe instanceof IJeiBrewingRecipe ? Optional.of(PatternFaces.BREWING) : Optional.empty();
+    }
+
+    /** The id of a recipe JEI shows as a vanilla holder; else empty. */
+    static Optional<ResourceLocation> recipeId(Object recipe) {
+        return recipe instanceof RecipeHolder<?> holder ? Optional.of(holder.id()) : Optional.empty();
+    }
+
+    static List<PatternTransfer.Entry> entries(List<IRecipeSlotView> views, int limit) {
         List<PatternTransfer.Entry> entries = new ArrayList<>();
         for (IRecipeSlotView view : views) {
             if (entries.size() >= limit) {

@@ -269,6 +269,11 @@ public abstract class TerminalSubScreen extends ExtractScreen {
         return parent;
     }
 
+    /** The terminal screen this one goes back to, or null when it builds a new one. */
+    protected @Nullable TerminalScreen parent() {
+        return parent;
+    }
+
     /** The terminal's title, for a terminal screen built on the way back. */
     protected Component terminalTitle() {
         return terminalTitle;

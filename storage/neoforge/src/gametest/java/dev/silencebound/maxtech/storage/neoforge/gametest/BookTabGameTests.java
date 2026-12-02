@@ -70,9 +70,9 @@ public final class BookTabGameTests {
     private static final StoredKey<ItemKey> TORCH = item(Items.TORCH);
     private static final ResourceLocation RAW_SMELTING = ResourceLocation
             .withDefaultNamespace("iron_ingot_from_smelting_raw_iron");
-    private static final WorkerType FURNACES = new WorkerType.Machine(
+    static final WorkerType FURNACES = new WorkerType.Machine(
             new WorkerType.Target.Block(ResourceLocation.withDefaultNamespace("furnace")));
-    private static final UUID RAW = DetectedRecipe.bookId(RAW_SMELTING, FURNACES);
+    static final UUID RAW = DetectedRecipe.bookId(RAW_SMELTING, FURNACES);
     private static final BlockPos TERMINAL = NetworkGameTests.at(2);
     private static final BlockPos CORE = NetworkGameTests.at(3);
     private static final BlockPos IFACE = NetworkGameTests.at(4);
@@ -104,7 +104,7 @@ public final class BookTabGameTests {
     }
 
     /** Like {@code assertValueEqual}, but a null result fails the test instead of the server. */
-    private static void is(GameTestHelper helper, @Nullable Object actual, Object expected, String what) {
+    static void is(GameTestHelper helper, @Nullable Object actual, Object expected, String what) {
         helper.assertTrue(Objects.equals(actual, expected), what + ": " + actual);
     }
 
@@ -113,7 +113,7 @@ public final class BookTabGameTests {
     }
 
     /** Owner and a view-only player on a secured network with a terminal, a library, an interface and a furnace. */
-    private static ServerPlayer[] setUp(GameTestHelper helper) {
+    static ServerPlayer[] setUp(GameTestHelper helper) {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "book_owner");
         ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "book_viewer");
         BlockPos controller = NetworkGameTests.controller(helper, 1);
@@ -135,7 +135,7 @@ public final class BookTabGameTests {
     }
 
     /** Waits until the library serves the network with memory ({@code memory}) and the interface saw the furnace. */
-    private static void ready(GameTestHelper helper, Item memory) {
+    static void ready(GameTestHelper helper, Item memory) {
         LibraryCoreBlockEntity core = core(helper);
         helper.assertTrue(core.formed() && core.inCharge(), "the library serves the network");
         if (core.capacity() == 0) {
@@ -148,11 +148,11 @@ public final class BookTabGameTests {
                 .deviceLink().network(), "one network");
     }
 
-    private static LibraryCoreBlockEntity core(GameTestHelper helper) {
+    static LibraryCoreBlockEntity core(GameTestHelper helper) {
         return GameTestHelpers.getBlockEntity(helper, CORE, LibraryCoreBlockEntity.class);
     }
 
-    private static NetworkState network(GameTestHelper helper) {
+    static NetworkState network(GameTestHelper helper) {
         NetworkState network = GameTestHelpers.getBlockEntity(helper, IFACE, InterfaceBlockEntity.class).deviceLink()
                 .network();
         if (network == null) {
@@ -162,14 +162,14 @@ public final class BookTabGameTests {
     }
 
     /** A Crafter recipe making {@code amount} of {@code output} from planks, at {@code priority}. */
-    private static Recipe manual(StoredKey<ItemKey> output, long amount, int priority) {
+    static Recipe manual(StoredKey<ItemKey> output, long amount, int priority) {
         return new Recipe(UUID.randomUUID(), Recipe.Mode.CRAFTING,
                 List.of(new PatternInput(new PatternIngredient.Exact(PLANKS), 1, Optional.empty(), false)),
                 List.of(PLANKS), List.of(new PatternOutput(output, amount, 1f)), Optional.empty(), Optional.empty(),
                 WorkerType.crafter(), priority, true, Recipe.Source.MANUAL, Recipe.Substitutes.NONE, Map.of());
     }
 
-    private static TerminalMenu open(GameTestHelper helper, ServerPlayer player, List<CustomPacketPayload> sent,
+    static TerminalMenu open(GameTestHelper helper, ServerPlayer player, List<CustomPacketPayload> sent,
             int containerId) {
         TerminalMenu menu = TerminalMenu.server(containerId, player.getInventory(),
                 GameTestHelpers.getBlockEntity(helper, TERMINAL, TerminalBlockEntity.class), update -> {

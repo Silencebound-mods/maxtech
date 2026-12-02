@@ -1992,3 +1992,14 @@ The 26.1 sections below hold for 1.21.1 except for these points.
   callback). Storage's `WorldGate` wraps it with `Waiters` for the completion wake.
 - `StuckReason` cannot be loaded in Storage's JUnit tests: its constructor queues translations through `ModContent`,
   which throws outside the game. Cover rows that name a reason in a GameTest.
+- REI 16.0.799 (1.21.1): a plain `Screen` (no container) gets REI's overlay beside it through
+  `ScreenRegistry.registerDecider(DisplayBoundsProvider<T>)`: `getScreenBounds(T)` returns the panel as a
+  `me.shedaniel.math.Rectangle`, `isHandingScreen(Class<R>)` picks the class, `shouldScreenBeOverlaid(R)` returns
+  `InteractionResult.SUCCESS` (checked with `javap` on the jar; not yet seen in a running client). Drops then go through
+  `registerDraggableStackVisitor` as on container screens (`StorageReiPlugin`, the recipe editor).
+- JEI's and REI's "+" appear only over container screens: the menu comes from the screen the recipe view was opened
+  over. The Recipe Book editor is a sub screen, so the terminal's handlers fill its open draft and switch to it with
+  `Minecraft.tell` after the viewer gives the screen back (`RecipeDrafts`).
+- 1.21.1's client has the server's recipes (`ClientLevel.getRecipeManager()`), so the editor finds a table recipe's
+  output on the client; `TableRecipes` takes a `Level` for that, and the server checks the saved recipe again
+  (`RecipeChecks`).

@@ -42,6 +42,59 @@ public final class BookContent {
     public static final String BANNER_OVER = key("banner.over");
     public static final String RESULT_REFUSED = key("result.refused");
 
+    public static final String NEW = key("new");
+    public static final String NEW_HINT = key("new.hint");
+    public static final String OPEN_HINT = key("open.hint");
+    public static final String EDITOR_TITLE = key("editor.title");
+    public static final String MODE_CRAFTING = key("editor.mode.crafting");
+    public static final String MODE_PROCESSING = key("editor.mode.processing");
+    public static final String MODE_SMITHING = key("editor.mode.smithing");
+    public static final String MODE_STONECUTTING = key("editor.mode.stonecutting");
+    public static final String CLEAR = key("editor.clear");
+    public static final String CLEAR_HINT = key("editor.clear.hint");
+    public static final String ITEMS_ON = key("editor.items.on");
+    public static final String ITEMS_OFF = key("editor.items.off");
+    public static final String ITEMS_HINT = key("editor.items.hint");
+    public static final String FLUIDS_ON = key("editor.fluids.on");
+    public static final String FLUIDS_OFF = key("editor.fluids.off");
+    public static final String FLUIDS_HINT = key("editor.fluids.hint");
+    public static final String SAVE = key("editor.save");
+    public static final String SAVE_HINT = key("editor.save.hint");
+    public static final String SAVE_EDIT_HINT = key("editor.save.edit_hint");
+    public static final String RECORD = key("editor.record");
+    public static final String RECORD_HINT = key("editor.record.hint");
+    public static final String RECORD_LATER = key("editor.record.later");
+    public static final String DELETE = key("editor.delete");
+    public static final String DELETE_CONFIRM = key("editor.delete.confirm");
+    public static final String DELETE_HINT = key("editor.delete.hint");
+    public static final String COPY = key("editor.copy");
+    public static final String COPY_HINT = key("editor.copy.hint");
+    public static final String CLOSE = key("editor.close");
+    public static final String CLOSE_HINT = key("editor.close.hint");
+    public static final String SLOT = key("editor.slot");
+    public static final String OUTPUT_SLOT = key("editor.output");
+    public static final String OVERRIDE_DEFAULT = key("editor.override.default");
+    public static final String OVERRIDE_PIN = key("editor.override.pin");
+    public static final String OVERRIDE_TAG = key("editor.override.tag");
+    public static final String OVERRIDE_NO_TAG = key("editor.override.no_tag");
+    public static final String PINNED = key("editor.pinned");
+    public static final String OPEN_TAG = key("editor.open_tag");
+    public static final String TAG_INPUT = key("editor.tag_input");
+    public static final String AMOUNT = key("editor.amount");
+    public static final String CHANCE = key("editor.chance");
+    public static final String CHANCE_TOOLTIP = key("editor.chance.tooltip");
+    public static final String WORKER = key("editor.worker");
+    public static final String WORKER_PICK = key("editor.worker.pick");
+    public static final String WORKER_PICK_HINT = key("editor.worker.hint");
+    public static final String WORKER_TYPE_LABEL = key("editor.worker.type_label");
+    public static final String WORKER_RECIPE_TYPE = key("editor.worker.recipe_type");
+    public static final String PRIORITY = key("editor.priority");
+    public static final String SLOTS_HINT = key("editor.slots.hint");
+    public static final String NO_WORKER = key("editor.no_worker");
+    public static final String READ_ONLY = key("editor.read_only");
+    public static final String LOADING_RECIPE = key("editor.loading");
+    public static final String SEARCH_NETWORK = key("editor.search");
+
     private BookContent() {
     }
 
@@ -50,8 +103,19 @@ public final class BookContent {
         return key("source." + source.name().toLowerCase(Locale.ROOT));
     }
 
+    /** The lang key of a draft problem, Save's tooltip. */
+    public static String problem(RecipeDraft.Problem problem) {
+        return key("editor.problem." + problem.name().toLowerCase(Locale.ROOT));
+    }
+
+    /** The lang key of what a save or delete did. */
+    public static String result(EditorPayloads.Result result) {
+        return key("editor.result." + result.name().toLowerCase(Locale.ROOT));
+    }
+
     /** Called once during mod construction. */
     public static void init() {
+        EditorPayloads.init();
         ModContent.CONTENT.translation(TITLE, "Recipe Book");
         ModContent.CONTENT.translation(RAIL_LABEL, "Recipes");
         ModContent.CONTENT.translation(SEARCH, "Search recipes");
@@ -88,6 +152,85 @@ public final class BookContent {
         ModContent.CONTENT.translation(BANNER_FULL, "The Recipe Book is full: add recipe memory to a shelf");
         ModContent.CONTENT.translation(BANNER_OVER, "Over capacity: memory was taken out, nothing new fits");
         ModContent.CONTENT.translation(RESULT_REFUSED, "That recipe cannot be enabled");
+        ModContent.CONTENT.translation(NEW, "+ New");
+        ModContent.CONTENT.translation(NEW_HINT, "Open an empty recipe editor");
+        ModContent.CONTENT.translation(OPEN_HINT, "Click: open in the editor");
+        ModContent.CONTENT.translation(EDITOR_TITLE, "Recipe Editor");
+        ModContent.CONTENT.translation(MODE_CRAFTING, "Crafting table");
+        ModContent.CONTENT.translation(MODE_PROCESSING, "Processing (machines)");
+        ModContent.CONTENT.translation(MODE_SMITHING, "Smithing table");
+        ModContent.CONTENT.translation(MODE_STONECUTTING, "Stonecutter");
+        ModContent.CONTENT.translation(CLEAR, "Clear");
+        ModContent.CONTENT.translation(CLEAR_HINT, "Empty the inputs and outputs");
+        ModContent.CONTENT.translation(ITEMS_ON, "Item substitutes: on");
+        ModContent.CONTENT.translation(ITEMS_OFF, "Item substitutes: off");
+        ModContent.CONTENT.translation(ITEMS_HINT, "Tag inputs take any item of their tag");
+        ModContent.CONTENT.translation(FLUIDS_ON, "Fluid substitutes: on");
+        ModContent.CONTENT.translation(FLUIDS_OFF, "Fluid substitutes: off");
+        ModContent.CONTENT.translation(FLUIDS_HINT, "Fluid tag inputs take any fluid of their tag");
+        ModContent.CONTENT.translation(SAVE, "Save");
+        ModContent.CONTENT.translation(SAVE_HINT, "Adds the recipe to the Recipe Book");
+        ModContent.CONTENT.translation(SAVE_EDIT_HINT, "Saves the changes to the Recipe Book");
+        ModContent.CONTENT.translation(RECORD, "Record");
+        ModContent.CONTENT.translation(RECORD_HINT,
+                "Record once: run one craft by hand through an interface; its inputs and outputs fill this editor");
+        ModContent.CONTENT.translation(RECORD_LATER, "Not available yet");
+        ModContent.CONTENT.translation(DELETE, "Delete");
+        ModContent.CONTENT.translation(DELETE_CONFIRM, "Confirm?");
+        ModContent.CONTENT.translation(DELETE_HINT, "Removes this recipe from the book; click again to confirm");
+        ModContent.CONTENT.translation(COPY, "Copy to manual");
+        ModContent.CONTENT.translation(COPY_HINT,
+                "Detected recipes are not edited: copy this one into a new manual recipe");
+        ModContent.CONTENT.translation(CLOSE, "Close");
+        ModContent.CONTENT.translation(CLOSE_HINT, "Back to the recipe list; unsaved changes are lost");
+        ModContent.CONTENT.translation(SLOT, "Input %s");
+        ModContent.CONTENT.translation(OUTPUT_SLOT, "Output %s");
+        ModContent.CONTENT.translation(OVERRIDE_DEFAULT, "Recipe default");
+        ModContent.CONTENT.translation(OVERRIDE_PIN, "Pin exact item");
+        ModContent.CONTENT.translation(OVERRIDE_TAG, "Open to its tag");
+        ModContent.CONTENT.translation(OVERRIDE_NO_TAG, "Open to its tag: the item has none");
+        ModContent.CONTENT.translation(PINNED, "Pinned: only this exact item");
+        ModContent.CONTENT.translation(OPEN_TAG, "Open: any of %s");
+        ModContent.CONTENT.translation(TAG_INPUT, "Tag: %s");
+        ModContent.CONTENT.translation(AMOUNT, "Amount");
+        ModContent.CONTENT.translation(CHANCE, "Chance %");
+        ModContent.CONTENT.translation(CHANCE_TOOLTIP, "%s%% chance");
+        ModContent.CONTENT.translation(WORKER, "Worker");
+        ModContent.CONTENT.translation(WORKER_PICK, "Pick a worker");
+        ModContent.CONTENT.translation(WORKER_PICK_HINT,
+                "Click: pick a worker or group of this network, or type a group label");
+        ModContent.CONTENT.translation(WORKER_TYPE_LABEL, "Type a label...");
+        ModContent.CONTENT.translation(WORKER_RECIPE_TYPE, "Machines for %s");
+        ModContent.CONTENT.translation(PRIORITY, "Prio");
+        ModContent.CONTENT.translation(SLOTS_HINT,
+                "Click a slot, then an item below or in JEI. Shift-click clears, right-click for options");
+        ModContent.CONTENT.translation(NO_WORKER, "No worker on this network runs this recipe");
+        ModContent.CONTENT.translation(READ_ONLY, "Detected recipe: read only");
+        ModContent.CONTENT.translation(LOADING_RECIPE, "Loading recipe...");
+        ModContent.CONTENT.translation(SEARCH_NETWORK, "Search the network");
+        ModContent.CONTENT.translation(problem(RecipeDraft.Problem.DETECTED),
+                "Detected recipe: copy it to a manual one to change it");
+        ModContent.CONTENT.translation(problem(RecipeDraft.Problem.NO_INPUT), "Place at least one input");
+        ModContent.CONTENT.translation(problem(RecipeDraft.Problem.NO_OUTPUT), "Place at least one output");
+        ModContent.CONTENT.translation(problem(RecipeDraft.Problem.NO_RECIPE),
+                "No recipe of this table takes these inputs");
+        ModContent.CONTENT.translation(problem(RecipeDraft.Problem.SMITHING_SLOTS),
+                "Smithing needs a template, a base and an addition");
+        ModContent.CONTENT.translation(problem(RecipeDraft.Problem.TOO_MANY_INPUTS), "At most 81 inputs");
+        ModContent.CONTENT.translation(problem(RecipeDraft.Problem.NO_WORKER), "Pick a worker");
+        ModContent.CONTENT.translation(problem(RecipeDraft.Problem.INVALID), "The book cannot take this recipe");
+        ModContent.CONTENT.translation(result(EditorPayloads.Result.SAVED), "Saved to the book");
+        ModContent.CONTENT.translation(result(EditorPayloads.Result.DELETED), "Deleted from the book");
+        ModContent.CONTENT.translation(result(EditorPayloads.Result.VIEW_ONLY), "View only: changes need craft access");
+        ModContent.CONTENT.translation(result(EditorPayloads.Result.NO_LIBRARY),
+                "No working Recipe Library on this network");
+        ModContent.CONTENT.translation(result(EditorPayloads.Result.FULL),
+                "The Recipe Book is full: add recipe memory to a shelf");
+        ModContent.CONTENT.translation(result(EditorPayloads.Result.MISSING), "That recipe is no longer in the book");
+        ModContent.CONTENT.translation(result(EditorPayloads.Result.NOT_EDITABLE),
+                "Detected recipes are not edited here");
+        ModContent.CONTENT.translation(result(EditorPayloads.Result.DUPLICATE), "The book already has that recipe");
+        ModContent.CONTENT.translation(result(EditorPayloads.Result.INVALID), "The book cannot take this recipe");
         ModContent.CONTENT.translation(source(Recipe.Source.MANUAL), "Manual");
         ModContent.CONTENT.translation(source(Recipe.Source.DETECTED), "Detected");
         ModContent.CONTENT.translation(source(Recipe.Source.RECORDED), "Recorded");

@@ -54,7 +54,8 @@ public final class DetectPayloads {
             BookList.View::query, named(BookList.Filter.values(), BookList.Filter.ALL), BookList.View::filter,
             named(BookList.Sort.values(), BookList.Sort.NAME), BookList.View::sort, ByteBufCodecs.optional(WORKER),
             BookList.View::worker, BookList.View::new);
-    private static final StreamCodec<ByteBuf, BookList.Library> LIBRARY = StreamCodec.composite(
+    /** The library behind the list as sent. */
+    public static final StreamCodec<ByteBuf, BookList.Library> LIBRARY = StreamCodec.composite(
             named(BookList.State.values(), BookList.State.NO_LIBRARY), BookList.Library::state, ByteBufCodecs.VAR_INT,
             BookList.Library::size, ByteBufCodecs.VAR_INT, BookList.Library::capacity, BookList.Library::new);
 

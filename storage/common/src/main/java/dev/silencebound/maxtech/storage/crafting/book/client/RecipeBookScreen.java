@@ -88,7 +88,9 @@ public final class RecipeBookScreen extends TerminalSubScreen {
     public static void registerTab() {
         TerminalTabs.register(new TerminalTab(TAB, TerminalTab.sprite("tab_book"),
                 Component.translatable(BookContent.TITLE), TerminalMenu::networked,
-                (parent, menu) -> new RecipeBookScreen(menu, parent, parent.getTitle(), BookList.View.ALL))
+                (parent, menu) -> RecipeDrafts.open(menu.containerId)
+                        ? RecipeEditorScreen.forDraft(menu, parent, parent.getTitle())
+                        : new RecipeBookScreen(menu, parent, parent.getTitle(), BookList.View.ALL))
                 .inGroup(TerminalTabs.CRAFTING, 3));
     }
 
@@ -114,11 +116,17 @@ public final class RecipeBookScreen extends TerminalSubScreen {
                                 new BookList.View(view.query(), view.filter().next(), view.sort(), view.worker())))
                 .tooltip(Component.translatable(BookContent.FILTER_HINT)));
         addRenderableWidget(AccentButton
-                .dynamic(left + 216, top + 19, 60, AccentButton.HEIGHT,
+                .dynamic(left + 216, top + 19, 56, AccentButton.HEIGHT,
                         () -> Component.translatable(sortKey(view.sort())), () -> true,
                         press -> setView(
                                 new BookList.View(view.query(), view.filter(), view.sort().next(), view.worker())))
                 .tooltip(Component.translatable(BookContent.SORT_HINT)));
+        addRenderableWidget(new AccentButton(left + 276, top + 19, 36, AccentButton.HEIGHT,
+                Component.translatable(BookContent.NEW), this::changes, () -> {
+                    if (minecraft != null) {
+                        minecraft.setScreen(RecipeEditorScreen.create(menu, parent(), terminalTitle(), view));
+                    }
+                }).tooltip(Component.translatable(BookContent.NEW_HINT)));
         addRenderableWidget(
                 new ScrollBar(left + MARGIN + LIST_WIDTH + 2, top + LIST_TOP, ROWS * ROW, new ScrollBar.Model() {
                     @Override
@@ -371,6 +379,10 @@ public final class RecipeBookScreen extends TerminalSubScreen {
                     setView(new BookList.View(view.query(), view.filter(), view.sort(), Optional.of(entry.worker())));
                     return true;
                 }
+                if (x < WORKER_X - MARGIN - 4 && minecraft != null) {
+                    minecraft.setScreen(RecipeEditorScreen.open(menu, parent(), terminalTitle(), view, entry.bookId()));
+                    return true;
+                }
             }
         }
         return super.mouseClicked(event, doubleClick);
@@ -436,6 +448,9 @@ public final class RecipeBookScreen extends TerminalSubScreen {
         }
         int nameWidth = WORKER_X - MARGIN - 26 - (entry.reason().isPresent() ? 8 : 0);
         AccentFrame.text(graphics, font, name, x + 22, y + 1, nameWidth, main, mouseX, mouseY);
+        if (within(mouseX, mouseY, x, y, WORKER_X - MARGIN - 4, ROW - 2)) {
+            graphics.setTooltipForNextFrame(font, Component.translatable(BookContent.OPEN_HINT), mouseX, mouseY);
+        }
         AccentFrame.text(graphics, font, Component.translatable(BookContent.source(entry.source())), x + 22, y + 10,
                 nameWidth, greyed ? Accent.DIM : AccentFrame.LABEL, mouseX, mouseY);
         if (entry.reason().isPresent()) {

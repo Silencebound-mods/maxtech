@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.crafting.worker;
 
+import java.util.List;
+import java.util.ArrayList;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
@@ -212,6 +214,18 @@ public final class MachineWorker implements WorkerPlace {
                 yield !label.isEmpty() && label.equalsIgnoreCase(group.label());
             }
         };
+    }
+
+    @Override
+    public List<WorkerType> offers() {
+        List<WorkerType> types = new ArrayList<>(2);
+        ResourceLocation id = blockId;
+        if (id != null) {
+            types.add(new WorkerType.Machine(new WorkerType.Target.Block(id)));
+        }
+        WorkerPlace.groupLabel(device.deviceLink().label().text())
+                .ifPresent(label -> types.add(new WorkerType.Machine(new WorkerType.Target.Group(label))));
+        return types;
     }
 
     /** Whether the faced block runs recipes of {@code type}, as auto-detection's table knows it. */
