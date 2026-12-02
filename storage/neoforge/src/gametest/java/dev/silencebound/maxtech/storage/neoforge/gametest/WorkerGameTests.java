@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -37,8 +39,7 @@ import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.part.CableParts;
-import dev.silencebound.maxtech.storage.research.Research;
-import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.research.StorageResearch;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import java.util.ArrayList;
@@ -507,7 +508,7 @@ public final class WorkerGameTests {
      */
     private static void researchGate(GameTestHelper helper) {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "worker_research");
-        ResearchTeam team = Research.team(owner, true);
+        ResearchState team = StorageResearch.team(owner);
         InterfaceBlockEntity iface = setUp(helper);
         helper.setBlock(FURNACE, Blocks.FURNACE);
         BlockState state = helper.getBlockState(IFACE);
@@ -519,12 +520,10 @@ public final class WorkerGameTests {
                 .thenIdle(20).thenExecute(() -> {
                     workers(helper, iface, 0);
                     helper.assertTrue(iface.workers().isEmpty(), "no worker offered without the research");
-                    Research.addPoints(helper.getLevel().getServer(), team, 1000);
-                    helper.assertValueEqual(
-                            Research.spendPoints(helper.getLevel().getServer(), team, MaxtechStorage.id("port_tier_2")),
+                    Research.addPoints(team, 1000);
+                    helper.assertValueEqual(Research.spendPoints(team, MaxtechStorage.id("port_tier_2")),
                             Research.Result.DONE, "Port Tier 2");
-                    helper.assertValueEqual(
-                            Research.spendPoints(helper.getLevel().getServer(), team, MaxtechStorage.id("interface")),
+                    helper.assertValueEqual(Research.spendPoints(team, MaxtechStorage.id("interface")),
                             Research.Result.DONE, "Interface");
                 }).thenWaitUntil(() -> workers(helper, iface, 1)).thenSucceed();
     }
