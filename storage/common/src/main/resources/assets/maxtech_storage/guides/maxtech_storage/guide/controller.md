@@ -34,7 +34,8 @@ A network has one controller; a second goes on standby. To join networks that ke
 ## Size
 
 A controller takes up to <Config key="controller.size.base" /> blocks; Controller Size [research](research.md) raises
-that to at most <Config key="controller.size.max" />. Hold a controller block nearby to see where it can grow.
+that to at most <Config key="controller.size.max" />. Blocks over the size stay dark until the size grows, and
+blocks over the most join no controller. Hold a controller block nearby to see where it can grow.
 
 ## Upgrade cards
 

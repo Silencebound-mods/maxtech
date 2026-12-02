@@ -19,7 +19,8 @@ item_ids:
 
 A crafting CPU runs [crafting jobs](crafting_requests.md). Put a <ItemLink id="maxtech_storage:crafting_cpu_tier_1" />
 on the network and touch it with part blocks, in any shape. Each core runs one job at a time; two cores sharing parts
-conflict and neither runs.
+conflict and neither runs. At most <Config key="crafting.cpu.maxParts" /> parts count; more join no CPU and stay
+idle.
 
 <GameScene zoom="3" interactive={true}>
 <ImportStructure src="crafting_cpu.nbt" />
@@ -52,7 +53,7 @@ A job takes the smallest free CPU that fits. It sends steps to [pattern provider
 what later steps need; finished outputs go to storage as each batch arrives. Active lanes cost MU; an idle CPU costs nothing, and without power it waits. If
 something is missing the job turns partial and resumes when the items arrive.
 
-Right-click a core to watch its job: a tree or list of steps with done/total, what each waits for, the time so far and
+Right-click the core, or any part of a formed CPU, to watch its job: a tree or list of steps with done/total, what each waits for, the time so far and
 a rough time left. Anyone with access to the network can open it; cancelling follows the crafting terminal's rule.
 
 A cancelled job's leftovers go back to storage. Items storage has no room for drop; fluids stay in the CPU, which stays
