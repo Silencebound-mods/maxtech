@@ -33,7 +33,8 @@ import org.jspecify.annotations.Nullable;
  * Its task runs on the interface's network scheduler: when the machine's contents change (the interface hears its
  * comparator update) and otherwise every {@code crafting.providerPullTicks}, only while the recording runs. It ends
  * once outputs were seen and nothing changed for {@link #IDLE_TICKS}, when the player stops it, or after
- * {@code crafting.recordTimeoutSeconds}; then {@link Recordings} keeps what it saw. Nothing is moved. Server thread.
+ * {@code crafting.recordTimeoutSeconds}, which {@link Recordings} checks each server tick, since the scheduler skips
+ * the task while the interface is stopped; then {@link Recordings} keeps what it saw. Nothing is moved. Server thread.
  */
 final class Recording {
     /** Ticks without a change, once outputs were seen, before the machine counts as done; a cadence, not balance. */
@@ -52,12 +53,14 @@ final class Recording {
     final Task task = new Task();
     private boolean started;
     private long lastChange;
-    private long deadline;
+    /** The server tick at which it times out, checked every server tick so a stopped interface cannot hold it. */
+    long deadline;
 
     Recording(ServerPlayer player, InterfaceCraft craft, List<MachineWorker> sides) {
         this.player = player;
         this.craft = craft;
         this.sides = List.copyOf(sides);
+        this.deadline = player.server.getTickCount() + 20L * StorageServerConfig.RECORD_TIMEOUT_SECONDS.getAsInt();
         for (int i = 0; i < sides.size(); i++) {
             tallies.add(new RecordTally<>());
         }
@@ -74,16 +77,12 @@ final class Recording {
         if (!started) {
             started = true;
             lastChange = gameTime;
-            deadline = gameTime + 20L * StorageServerConfig.RECORD_TIMEOUT_SECONDS.getAsInt();
             return null;
         }
         if (changed) {
             lastChange = gameTime;
         }
-        if (outputsSeen() && gameTime - lastChange >= IDLE_TICKS) {
-            return End.IDLE;
-        }
-        return gameTime >= deadline ? End.TIMED_OUT : null;
+        return outputsSeen() && gameTime - lastChange >= IDLE_TICKS ? End.IDLE : null;
     }
 
     private boolean outputsSeen() {
@@ -172,7 +171,7 @@ final class Recording {
             if (outputsSeen()) {
                 pull = (int) Math.min(pull, Math.max(2, lastChange + IDLE_TICKS - gameTime));
             }
-            return (int) Math.min(pull, Math.max(2, deadline - gameTime));
+            return pull;
         }
     }
 }

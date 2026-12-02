@@ -19,7 +19,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * The library core's screen in the Accent Frame style (mockup (d)): the book's size against its capacity with a bar,
  * the memory per tier, and the Share row (the recipe data slot, "Copy selected", "Import (N)"); below, the result of
- * the last copy or import, else why the library does nothing or a hint. Client only.
+ * the last copy or import, else why the library does nothing, "no data" for an item whose entry this world does not
+ * hold, or a hint. Client only.
  */
 public final class LibraryCoreScreen extends ExtractContainerScreen<LibraryCoreMenu> {
     private static final int MARGIN = 8;
@@ -57,6 +58,9 @@ public final class LibraryCoreScreen extends ExtractContainerScreen<LibraryCoreM
     }
 
     private Component importHint() {
+        if (menu.noData()) {
+            return Component.translatable(ShareContent.NO_DATA_KEY);
+        }
         if (menu.itemRecipes() == 0) {
             return Component.translatable(ShareContent.EMPTY_ITEM_KEY);
         }
@@ -107,6 +111,10 @@ public final class LibraryCoreScreen extends ExtractContainerScreen<LibraryCoreM
             line = status();
             colour = line == null ? AccentFrame.LABEL : Accent.AMBER;
         }
+        if (line == null && menu.noData()) {
+            line = Component.translatable(ShareContent.NO_DATA_KEY);
+            colour = Accent.AMBER;
+        }
         if (line == null) {
             line = Component.translatable(menu.canShare() ? ShareContent.MORE_KEY : ShareContent.VIEW_ONLY_KEY);
         }
@@ -143,6 +151,7 @@ public final class LibraryCoreScreen extends ExtractContainerScreen<LibraryCoreM
             case EMPTY_ITEM -> Component.translatable(ShareContent.EMPTY_ITEM_KEY);
             case DENIED -> Component.translatable(ShareContent.DENIED_KEY);
             case NO_LIBRARY -> Component.translatable(ShareContent.NO_LIBRARY_KEY);
+            case NO_DATA -> Component.translatable(ShareContent.NO_DATA_KEY);
         };
     }
 

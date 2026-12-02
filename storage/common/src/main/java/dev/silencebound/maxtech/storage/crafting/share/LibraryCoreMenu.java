@@ -7,6 +7,7 @@ import dev.silencebound.maxtech.storage.crafting.library.RecipeBook;
 import dev.silencebound.maxtech.storage.crafting.library.RecipeMemoryItem;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
@@ -18,6 +19,7 @@ import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -59,7 +61,8 @@ public final class LibraryCoreMenu extends AbstractContainerMenu {
     private static final int SKIPPED = COUNT + 1;
     private static final int LEFT = SKIPPED + 1;
     private static final int RESULTS = LEFT + 1;
-    private static final int DATA = RESULTS + 1;
+    private static final int NO_DATA = RESULTS + 1;
+    private static final int DATA = NO_DATA + 1;
 
     private final @Nullable LibraryCoreBlockEntity core;
     private final Container held = new SimpleContainer(1);
@@ -67,7 +70,11 @@ public final class LibraryCoreMenu extends AbstractContainerMenu {
     /** What the selected and held counts were last counted against. */
     private long selectionSeen = -1;
     private long bookSeen = -1;
-    private @Nullable RecipeData itemSeen;
+    private long storeSeen = -1;
+    private @Nullable RecipeDataRef itemSeen;
+    private boolean itemCounted;
+    /** The player the counts are for: the one who opened the menu. */
+    private @Nullable Player viewer;
 
     private LibraryCoreMenu(int containerId, Inventory inventory, @Nullable LibraryCoreBlockEntity core) {
         super(ShareContent.MENU.get(), containerId);
@@ -150,8 +157,6 @@ public final class LibraryCoreMenu extends AbstractContainerMenu {
         super.broadcastChanges();
     }
 
-    private @Nullable Player viewer;
-
     /** Counts what the screen shows; the selected and held counts only when their inputs changed. */
     // An unchanged item keeps its data object; identity is the cheap per-tick check for new data.
     @SuppressWarnings("ReferenceEquality")
@@ -173,16 +178,21 @@ public final class LibraryCoreMenu extends AbstractContainerMenu {
             data.set(TIERS + tier - 1, current.memories(tier));
         }
         data.set(CAN_SHARE, RecipeShare.allowed(player, current) ? 1 : 0);
-        RecipeData item = RecipeDataItem.data(held.getItem(0));
+        RecipeDataRef item = RecipeDataItem.ref(held.getItem(0)).orElse(null);
         boolean bookChanged = book.version() != bookSeen;
         if (bookChanged || RecipeSelection.version() != selectionSeen) {
             data.set(SELECTED, RecipeShare.selected(player, current).size());
             selectionSeen = RecipeSelection.version();
         }
-        if (bookChanged || item != itemSeen) {
-            data.set(ITEM_RECIPES, item.size());
-            data.set(HELD, RecipeShare.held(item, book));
+        long store = storeVersion(current);
+        if (bookChanged || !itemCounted || item != itemSeen || store != storeSeen) {
+            RecipeData entry = RecipeShare.entry(current, held.getItem(0)).orElse(RecipeData.EMPTY);
+            data.set(ITEM_RECIPES, entry.size());
+            data.set(HELD, RecipeShare.held(entry, book));
+            data.set(NO_DATA, item != null && RecipeShare.noData(current, held.getItem(0)) ? 1 : 0);
             itemSeen = item;
+            itemCounted = true;
+            storeSeen = store;
         }
         bookSeen = book.version();
     }
@@ -217,9 +227,20 @@ public final class LibraryCoreMenu extends AbstractContainerMenu {
         return data.get(SELECTED);
     }
 
-    /** Recipes on the item in the slot. */
+    /** Recipes of the item's entry in this world. */
     public int itemRecipes() {
         return data.get(ITEM_RECIPES);
+    }
+
+    /** Whether the item carries an entry this world does not hold: it shows "no data" and imports nothing. */
+    public boolean noData() {
+        return data.get(NO_DATA) != 0;
+    }
+
+    private static long storeVersion(LibraryCoreBlockEntity core) {
+        Level level = core.getLevel();
+        MinecraftServer server = level == null ? null : level.getServer();
+        return server == null ? -1 : RecipeDataStore.get(server).version();
     }
 
     /** Recipes on the item the book holds already. */

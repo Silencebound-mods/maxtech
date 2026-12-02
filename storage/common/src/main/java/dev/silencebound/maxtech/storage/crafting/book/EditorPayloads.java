@@ -377,8 +377,10 @@ public final class EditorPayloads {
 
     /**
      * Handles a {@link Save}: what it did, or null (nothing changed or sent) for a menu that is not the player's open
-     * terminal, a second save in one tick or no network. A new recipe must be manual and fit the book; an edit must
-     * keep the source of the book's manual or recorded recipe it replaces. The answer goes out with a new {@link Info}.
+     * terminal, a second save in one tick or no network. A new recipe must be manual and fit the book, or recorded
+     * while the player has a kept recording: it stays recorded only when it is that recording with amounts, priority,
+     * worker and such edited ({@link #sameRecording}), else it is saved as manual. An edit must keep the source of the
+     * book's manual or recorded recipe it replaces. The answer goes out with a new {@link Info}.
      */
     public static @Nullable Result save(Save payload, Player player) {
         CraftingSession session = RequestContent.session(player, payload.containerId());
@@ -413,11 +415,13 @@ public final class EditorPayloads {
         if (added) {
             // A recorded recipe comes only from the player's kept recording, which goes once it is saved (batch D).
             UUID player = session.player().getUUID();
-            boolean recorded = recipe.source() == Recipe.Source.RECORDED && Recordings.kept(player).isPresent();
+            Optional<Recipe> kept = Recordings.kept(player);
+            boolean recorded = recipe.source() == Recipe.Source.RECORDED && kept.isPresent();
             if (recipe.source() != Recipe.Source.MANUAL && !recorded) {
                 return Result.INVALID;
             }
-            return switch (core.add(recipe)) {
+            Recipe adding = recorded && !sameRecording(kept.get(), recipe) ? asManual(recipe) : recipe;
+            return switch (core.add(adding)) {
                 case ADDED -> {
                     if (recorded) {
                         Recordings.dropKept(player);
@@ -439,6 +443,37 @@ public final class EditorPayloads {
             return Result.INVALID;
         }
         return held.equals(recipe) || core.update(recipe) ? Result.SAVED : Result.MISSING;
+    }
+
+    /**
+     * Whether {@code saved} is the kept recording {@code kept} with only the edits that keep it a recording: amounts,
+     * chances, faces, returned flags, priority, worker and switch. Anything else (another ingredient or output, one
+     * more or fewer, another mode or substitutes) makes it the player's own recipe, saved as manual.
+     */
+    public static boolean sameRecording(Recipe kept, Recipe saved) {
+        if (kept.mode() != saved.mode() || !kept.picked().equals(saved.picked())
+                || !kept.recipeType().equals(saved.recipeType()) || !kept.recipe().equals(saved.recipe())
+                || !kept.substitutes().equals(saved.substitutes()) || !kept.overrides().equals(saved.overrides())
+                || kept.inputs().size() != saved.inputs().size() || kept.outputs().size() != saved.outputs().size()) {
+            return false;
+        }
+        for (int i = 0; i < kept.inputs().size(); i++) {
+            if (!kept.inputs().get(i).ingredient().equals(saved.inputs().get(i).ingredient())) {
+                return false;
+            }
+        }
+        for (int i = 0; i < kept.outputs().size(); i++) {
+            if (!kept.outputs().get(i).key().equals(saved.outputs().get(i).key())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static Recipe asManual(Recipe recipe) {
+        return new Recipe(recipe.id(), recipe.mode(), recipe.inputs(), recipe.picked(), recipe.outputs(),
+                recipe.recipeType(), recipe.recipe(), recipe.worker(), recipe.priority(), recipe.enabled(),
+                Recipe.Source.MANUAL, recipe.substitutes(), recipe.overrides());
     }
 
     /**

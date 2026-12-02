@@ -51,7 +51,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class RecordGameTests {
-    private static final String[] NAMES = {"record_furnace", "record_group_stop", "record_cancel", "recorder_use"};
+    private static final String[] NAMES = {"record_furnace", "record_group_stop", "record_cancel", "recorder_use",
+            "record_timeout", "record_unload", "record_edited"};
     private static final BlockPos IFACE = NetworkGameTests.at(4);
     private static final BlockPos FACED = NetworkGameTests.at(5);
     private static final StoredKey<ItemKey> RAW_IRON = StorageKeys.of(ItemKey.of(Items.RAW_IRON));
@@ -64,6 +65,9 @@ public final class RecordGameTests {
         register(NAMES[1], RecordGameTests::groupStop);
         register(NAMES[2], RecordGameTests::cancel);
         register(NAMES[3], RecordGameTests::recorder);
+        register(NAMES[4], RecordGameTests::timeout);
+        register(NAMES[5], RecordGameTests::unload);
+        register(NAMES[6], RecordGameTests::edited);
     }
 
     private RecordGameTests() {
@@ -223,6 +227,85 @@ public final class RecordGameTests {
                     menu.clickMenuButton(owner, InterfaceMenu.RECORD);
                     helper.assertFalse(Recordings.recording(owner.getUUID()), "stopped by the button");
                 }).thenSucceed();
+    }
+
+    /**
+     * A recording times out even while its interface is stopped (here by its redstone mode), when the scheduler skips
+     * its task; inputs without outputs make no recipe, so nothing is kept.
+     */
+    private static void timeout(GameTestHelper helper) {
+        ServerPlayer owner = BookTabGameTests.setUp(helper)[0];
+        helper.startSequence().thenWaitUntil(() -> BookTabGameTests.ready(helper, LibraryContent.MEMORY_4.get()))
+                .thenExecute(() -> {
+                    Recordings.dropKept(owner.getUUID());
+                    Recordings.start(owner, iface(helper).craft());
+                }).thenIdle(5).thenExecute(() -> {
+                    putIn(helper);
+                    iface(helper).deviceLink().setRedstoneOff(true);
+                    helper.assertTrue(iface(helper).deviceLink().stopped(), "the interface is stopped");
+                    Recordings.timeOutInForTests(owner, 20);
+                }).thenIdle(10)
+                .thenExecute(() -> helper.assertTrue(Recordings.recording(owner.getUUID()), "not before its time"))
+                .thenWaitUntil(() -> helper.assertFalse(Recordings.recording(owner.getUUID()), "timed out"))
+                .thenExecute(() -> {
+                    helper.assertTrue(iface(helper).deviceLink().stopped(), "while still stopped");
+                    helper.assertTrue(Recordings.kept(owner.getUUID()).isEmpty(), "no outputs, nothing kept");
+                    iface(helper).deviceLink().setRedstoneOff(false);
+                }).thenSucceed();
+    }
+
+    /** Unloading the interface's chunk (its block entity removed as an unload does) cancels the recording. */
+    private static void unload(GameTestHelper helper) {
+        ServerPlayer owner = BookTabGameTests.setUp(helper)[0];
+        helper.startSequence().thenWaitUntil(() -> BookTabGameTests.ready(helper, LibraryContent.MEMORY_4.get()))
+                .thenExecute(() -> {
+                    Recordings.dropKept(owner.getUUID());
+                    Recordings.start(owner, iface(helper).craft());
+                }).thenIdle(5).thenExecute(() -> putIn(helper)).thenIdle(25).thenExecute(() -> {
+                    smelt(helper);
+                    BlockPos at = helper.absolutePos(IFACE);
+                    InterfaceBlockEntity entity = iface(helper);
+                    entity.onChunkUnloaded();
+                    helper.getLevel().getChunkAt(at).removeBlockEntity(at);
+                    helper.assertFalse(Recordings.recording(owner.getUUID()), "cancelled with the chunk");
+                    helper.assertTrue(Recordings.kept(owner.getUUID()).isEmpty(), "nothing kept");
+                    helper.setBlock(IFACE, Blocks.AIR);
+                }).thenSucceed();
+    }
+
+    /**
+     * A kept recording saved with other amounts and priority stays recorded; saved with another output it is the
+     * player's own recipe and goes into the book as manual. Either way the kept recording is used up.
+     */
+    private static void edited(GameTestHelper helper) {
+        ServerPlayer owner = BookTabGameTests.setUp(helper)[0];
+        helper.startSequence().thenWaitUntil(() -> BookTabGameTests.ready(helper, LibraryContent.MEMORY_4.get()))
+                .thenExecute(() -> {
+                    Recordings.dropKept(owner.getUUID());
+                    Recordings.start(owner, iface(helper).craft());
+                }).thenIdle(5).thenExecute(() -> putIn(helper)).thenIdle(25).thenExecute(() -> smelt(helper))
+                .thenWaitUntil(() -> helper.assertFalse(Recordings.recording(owner.getUUID()), "still recording"))
+                .thenExecute(() -> {
+                    Recipe recipe = kept(owner);
+                    Recipe amounts = with(recipe, List.of(new PatternOutput(INGOT, 3, 1f)), 9);
+                    helper.assertTrue(EditorPayloads.sameRecording(recipe, amounts), "amounts and priority edited");
+                    Recipe other = with(recipe,
+                            List.of(new PatternOutput(StorageKeys.of(ItemKey.of(Items.GOLD_INGOT)), 1, 1f)), 0);
+                    helper.assertFalse(EditorPayloads.sameRecording(recipe, other), "another output");
+                    BookTabGameTests.open(helper, owner, new ArrayList<>(), 33);
+                    BookTabGameTests.is(helper, EditorPayloads.save(new EditorPayloads.Save(33, other, true), owner),
+                            EditorPayloads.Result.SAVED, "saved");
+                    helper.assertValueEqual(
+                            BookTabGameTests.core(helper).book().get(other.id()).map(Recipe::source).orElse(null),
+                            Recipe.Source.MANUAL, "in the book as manual");
+                    helper.assertTrue(Recordings.kept(owner.getUUID()).isEmpty(), "the kept draft went");
+                }).thenSucceed();
+    }
+
+    private static Recipe with(Recipe recipe, List<PatternOutput> outputs, int priority) {
+        return new Recipe(UUID.randomUUID(), recipe.mode(), recipe.inputs(), recipe.picked(), outputs,
+                recipe.recipeType(), recipe.recipe(), recipe.worker(), priority, recipe.enabled(), recipe.source(),
+                recipe.substitutes(), recipe.overrides());
     }
 
     private static void use(GameTestHelper helper, ServerPlayer player) {

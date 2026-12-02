@@ -5,12 +5,19 @@ import dev.silencebound.maxtech.storage.crafting.book.RecipeChecks;
 import dev.silencebound.maxtech.storage.crafting.book.RecipeSelection;
 import dev.silencebound.maxtech.storage.crafting.library.LibraryCoreBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.library.RecipeBook;
+import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Copy and import at a library core (batch D decisions 9 to 11): "Copy selected" writes the player's selected manual
@@ -25,7 +32,9 @@ public final class RecipeShare {
         /** Nothing done yet; the menu's starting value. */
         NONE, COPIED, IMPORTED,
         /** Import stopped at a full book after taking some or none. */
-        FULL, NO_ITEM, NOTHING_SELECTED, TOO_MANY, EMPTY_ITEM, DENIED, NO_LIBRARY;
+        FULL, NO_ITEM, NOTHING_SELECTED, TOO_MANY, EMPTY_ITEM, DENIED, NO_LIBRARY,
+        /** The item's entry is not in this world's saved data: dropped as the oldest, or from another world. */
+        NO_DATA;
 
         private static final Outcome[] VALUES = values();
 
@@ -86,7 +95,10 @@ public final class RecipeShare {
         return RecipeSelection.recipes(player.getUUID(), core.libraryId(), core.book());
     }
 
-    /** Writes {@code player}'s selected recipes of {@code core}'s book onto {@code stack}, replacing what it held. */
+    /**
+     * Writes {@code player}'s selected recipes of {@code core}'s book into {@code stack}'s entry, replacing what it
+     * held (a blank item gets a new entry), and the summary onto the item.
+     */
     public static Result copy(Player player, LibraryCoreBlockEntity core, ItemStack stack) {
         if (!allowed(player, core)) {
             return Result.of(Outcome.DENIED);
@@ -104,11 +116,20 @@ public final class RecipeShare {
         if (recipes.size() > RecipeData.MAX_RECIPES) {
             return new Result(Outcome.TOO_MANY, recipes.size(), 0, 0);
         }
-        RecipeDataItem.write(stack, new RecipeData(recipes));
+        MinecraftServer server = server(core);
+        if (server == null) {
+            return Result.of(Outcome.NO_LIBRARY);
+        }
+        UUID id = RecipeDataItem.ref(stack).map(RecipeDataRef::id).orElseGet(UUID::randomUUID);
+        RecipeDataStore.get(server).write(id, new RecipeData(recipes));
+        RecipeDataItem.write(stack, new RecipeDataRef(id, recipes.size(), preview(recipes)));
         return new Result(Outcome.COPIED, recipes.size(), 0, 0);
     }
 
-    /** Adds {@code stack}'s recipes to {@code core}'s book; see the class comment. The item keeps its recipes. */
+    /**
+     * Adds the recipes of {@code stack}'s entry to {@code core}'s book; see the class comment. The entry stays as it
+     * is; {@link Outcome#NO_DATA} when this world does not hold it.
+     */
     public static Result importInto(Player player, LibraryCoreBlockEntity core, ItemStack stack) {
         if (!allowed(player, core)) {
             return Result.of(Outcome.DENIED);
@@ -119,13 +140,22 @@ public final class RecipeShare {
         if (!(stack.getItem() instanceof RecipeDataItem)) {
             return Result.of(Outcome.NO_ITEM);
         }
-        RecipeData data = RecipeDataItem.data(stack);
-        if (data.isEmpty()) {
+        Optional<RecipeDataRef> ref = RecipeDataItem.ref(stack);
+        Level level = core.getLevel();
+        MinecraftServer server = server(core);
+        if (ref.isEmpty()) {
             return Result.of(Outcome.EMPTY_ITEM);
         }
-        Level level = core.getLevel();
-        if (level == null) {
+        if (level == null || server == null) {
             return Result.of(Outcome.NO_LIBRARY);
+        }
+        Optional<RecipeData> entry = RecipeDataStore.get(server).use(ref.get().id());
+        if (entry.isEmpty()) {
+            return Result.of(Outcome.NO_DATA);
+        }
+        RecipeData data = entry.get();
+        if (data.isEmpty()) {
+            return Result.of(Outcome.EMPTY_ITEM);
         }
         int added = 0;
         int skipped = 0;
@@ -143,6 +173,43 @@ public final class RecipeShare {
             }
         }
         return new Result(Outcome.IMPORTED, added, skipped, 0);
+    }
+
+    /**
+     * The recipes {@code stack} stands for in {@code core}'s world, without counting its entry as used; empty for a
+     * blank item, and for one whose entry is missing ({@link #noData}).
+     */
+    public static Optional<RecipeData> entry(LibraryCoreBlockEntity core, ItemStack stack) {
+        Optional<RecipeDataRef> ref = RecipeDataItem.ref(stack);
+        MinecraftServer server = server(core);
+        if (ref.isEmpty() || server == null) {
+            return Optional.empty();
+        }
+        return RecipeDataStore.get(server).peek(ref.get().id());
+    }
+
+    private static @Nullable MinecraftServer server(LibraryCoreBlockEntity core) {
+        Level level = core.getLevel();
+        return level == null ? null : level.getServer();
+    }
+
+    /** Whether {@code stack} carries an entry id that {@code core}'s world does not hold. */
+    public static boolean noData(LibraryCoreBlockEntity core, ItemStack stack) {
+        return RecipeDataItem.ref(stack).isPresent() && entry(core, stack).isEmpty();
+    }
+
+    /** The main output names of the first few of {@code recipes}, for the item's tooltip. */
+    private static List<Component> preview(List<Recipe> recipes) {
+        List<Component> names = new ArrayList<>(RecipeDataRef.PREVIEW);
+        for (Recipe recipe : recipes) {
+            if (names.size() == RecipeDataRef.PREVIEW) {
+                break;
+            }
+            if (!recipe.outputs().isEmpty()) {
+                names.add(PatternItem.name(recipe.outputs().getFirst().key()));
+            }
+        }
+        return names;
     }
 
     /** How many of {@code data}'s recipes {@code book} holds already (same id). */

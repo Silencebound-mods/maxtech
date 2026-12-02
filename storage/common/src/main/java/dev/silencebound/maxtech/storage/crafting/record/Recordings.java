@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import org.jspecify.annotations.Nullable;
 
@@ -42,6 +43,32 @@ public final class Recordings {
             RUNNING.clear();
             KEPT.clear();
         });
+        Platform.get().lifecycle().onServerTickEnd(Recordings::timeOut);
+    }
+
+    /**
+     * Ends the recordings past their deadline. Runs every server tick, not on the network's scheduler, so a recording
+     * on an interface that logic, redstone or load shedding stopped still times out; does nothing while none runs.
+     */
+    private static void timeOut(MinecraftServer server) {
+        if (RUNNING.isEmpty()) {
+            return;
+        }
+        int now = server.getTickCount();
+        for (Recording recording : List.copyOf(RUNNING.values())) {
+            if (now >= recording.deadline) {
+                recording.craft.device().deviceLink().cancel(recording.task);
+                ended(recording, Recording.End.TIMED_OUT);
+            }
+        }
+    }
+
+    /** Moves {@code player}'s recording's deadline to {@code ticks} server ticks from now; for tests. */
+    public static void timeOutInForTests(ServerPlayer player, int ticks) {
+        Recording recording = RUNNING.get(player.getUUID());
+        if (recording != null) {
+            recording.deadline = (long) player.server.getTickCount() + ticks;
+        }
     }
 
     /**

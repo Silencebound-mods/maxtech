@@ -1,19 +1,19 @@
 package dev.silencebound.maxtech.storage.iface;
 
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.storage.crafting.record.RecipeRecorderItem;
+import dev.silencebound.maxtech.storage.crafting.record.Recordings;
+import dev.silencebound.maxtech.storage.crafting.worker.BlockingMode;
 import dev.silencebound.maxtech.storage.devicetab.DeviceTabLayout;
 import dev.silencebound.maxtech.storage.devicetab.UpgradeSlot;
 import dev.silencebound.maxtech.storage.label.LabelMenu;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
-import dev.silencebound.maxtech.storage.crafting.record.RecipeRecorderItem;
-import dev.silencebound.maxtech.storage.crafting.record.Recordings;
-import dev.silencebound.maxtech.storage.crafting.worker.BlockingMode;
-import java.util.UUID;
-import java.util.function.ToIntFunction;
 import dev.silencebound.maxtech.storage.redstone.RedstoneSync;
 import dev.silencebound.maxtech.storage.registry.ModMenus;
+import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import java.util.function.ToIntFunction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;

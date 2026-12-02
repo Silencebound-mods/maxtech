@@ -57,6 +57,7 @@ public final class ShareContent {
     public static final String EMPTY_ITEM_KEY = "gui." + PREFIX + ".empty_item";
     public static final String DENIED_KEY = "gui." + PREFIX + ".denied";
     public static final String NO_LIBRARY_KEY = "gui." + PREFIX + ".no_library";
+    public static final String NO_DATA_KEY = "gui." + PREFIX + ".no_data";
 
     static {
         ModContent.CONTENT.translation(EMPTY_KEY, "Empty: copy recipes onto it at a Recipe Library core");
@@ -86,6 +87,8 @@ public final class ShareContent {
         ModContent.CONTENT.translation(EMPTY_ITEM_KEY, "The item holds no recipes");
         ModContent.CONTENT.translation(DENIED_KEY, "Copying and importing need craft access");
         ModContent.CONTENT.translation(NO_LIBRARY_KEY, "The library does not work");
+        ModContent.CONTENT.translation(NO_DATA_KEY,
+                "No data: this world no longer holds this item's recipes, or it comes from another world");
     }
 
     private ShareContent() {

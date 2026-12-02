@@ -2295,6 +2295,11 @@ public final class StorageServerConfig {
     public static final IntSupplier RECIPE_MEMORY_TIER_2;
     public static final IntSupplier RECIPE_MEMORY_TIER_3;
     public static final IntSupplier RECIPE_MEMORY_TIER_4;
+    /**
+     * Recipe Data entries a world keeps at most ({@code crafting.recipeLibrary.recipeDataEntries}, batch D); past it
+     * the one used longest ago is dropped.
+     */
+    public static final IntSupplier RECIPE_DATA_ENTRIES;
     /** Seconds a record-once recording runs at most before it ends ({@code crafting.recordTimeoutSeconds}, batch D). */
     public static final IntSupplier RECORD_TIMEOUT_SECONDS;
 
@@ -2312,6 +2317,11 @@ public final class StorageServerConfig {
                 .defineInRange("tier3Recipes", CONFIG.intDefault("crafting.recipeLibrary.tier3Recipes"), 1, 1_000_000);
         RECIPE_MEMORY_TIER_4 = builder.comment("Recipes a recipe memory IV adds to its library's Recipe Book.")
                 .defineInRange("tier4Recipes", CONFIG.intDefault("crafting.recipeLibrary.tier4Recipes"), 1, 1_000_000);
+        RECIPE_DATA_ENTRIES = builder.comment(
+                "Recipe Data items whose recipes the world keeps. Each copy onto a new item adds one; past this count",
+                "the one written or imported from longest ago is dropped, and its item then holds nothing.")
+                .defineInRange("recipeDataEntries", CONFIG.intDefault("crafting.recipeLibrary.recipeDataEntries"), 1,
+                        100_000);
         builder.pop();
         RECORD_TIMEOUT_SECONDS = builder
                 .comment(

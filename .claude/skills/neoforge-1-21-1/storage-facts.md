@@ -2019,8 +2019,13 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 
 - `DataComponentType.Builder.build()` without `networkSynchronized` sends the component through
   `ByteBufCodecs.fromCodecWithRegistries(codec)`, which reads the whole component as one NBT tag under a 2 MiB
-  `NbtAccounter`. Recipe data (up to 2,048 recipes) therefore has its own stream codec: a count, then each recipe
-  through `RecipeCodecs.STREAM_CODEC`, each with its own accounter.
+  `NbtAccounter`. A component is also resent whole on every slot update, container open and dropped-item spawn
+  (NeoForge's `GenericPacketSplitter` splits large packets, so nobody is kicked, but everyone nearby pays). Recipe data
+  therefore keeps its recipes in Overworld saved data (`RecipeDataStore`) and the item only an id and a summary.
+- `AbstractContainerMenu.clearContainer` gives a menu-owned slot's item back through
+  `Inventory.placeItemBackInInventory`, or drops it when the player is dead or `ServerPlayer.hasDisconnected()`
+  (`disconnect()` sets that flag). `ServerPlayer.tick` closes a menu whose `stillValid` fails with `closeContainer()`,
+  which sends a packet and then calls `doCloseContainer()`; tests without a connection call `doCloseContainer()`.
 - `ServerGamePacketListenerImpl.handleContainerButtonClick` calls `clickMenuButton` only when the packet's container
   id is the player's open menu, the player is no spectator and `stillValid` holds, then `broadcastChanges()` when it
   returned true; a menu button needs no own payload or container check, only the access check.
