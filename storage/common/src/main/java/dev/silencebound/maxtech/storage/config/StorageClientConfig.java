@@ -74,8 +74,7 @@ public final class StorageClientConfig {
                         "orange; for deuteranopia and protanopia) or BLUE_YELLOW_SAFE (for tritanopia). Every status",
                         "also carries a symbol (+ ! x), whatever the palette.")
                 .defineEnum("palette", Palette.DEFAULT);
-        CRAFTING_DISPLAY = BUILDER
-                .comment("Show the item a crafter or crafting assembler is crafting, turning behind its glass.")
+        CRAFTING_DISPLAY = BUILDER.comment("Show the item a Crafter is crafting, turning behind its glass.")
                 .define("craftingDisplay", true);
         CRAFTING_DISPLAY_DISTANCE = BUILDER
                 .comment("Blocks from the camera within which the item being crafted is drawn.")
@@ -127,7 +126,7 @@ public final class StorageClientConfig {
         return !FILE.isLoaded() || CABLE_TIER_GLOW.getAsBoolean();
     }
 
-    /** Whether crafters and crafting assemblers show the item they craft (B09 item 29). */
+    /** Whether Crafters show the item they craft (B09 item 29). */
     public static boolean craftingDisplay() {
         return !FILE.isLoaded() || CRAFTING_DISPLAY.getAsBoolean();
     }

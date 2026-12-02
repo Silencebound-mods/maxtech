@@ -111,10 +111,14 @@ Api changes are marked **Api**.
   `ports.filter.exportKeysPerOperation`.
 
 ### Removed
+- The crafting assembler, and the Crafter's pattern slots: crafting-table, stonecutter and smithing recipes run on Crafters from the Recipe Book. Pattern providers run processing patterns only; a crafting pattern in a provider is ignored and a new one is refused. Placed assemblers are gone from worlds; nothing was released with them. `crafting.assemblerEnergyPerCraft` is gone.
 - The status crown and light strip (owner decision 2026-10-18). A placed one turns into air when its chunk loads, and
   a controller that still lists one as a module drops it.
 
 ### Changed
+- The Crafter is a Recipe Book worker: it crafts the book's crafting-table, stonecutter and smithing recipes, `crafting.crafterCraftsAtOnce` crafts at once (1 by default), so more Crafters craft more in parallel. Its label is its group. It needs the Interface research, its screen shows its status and label, and it drops with the results it still holds.
+- Generator providers also run the Recipe Book's generator recipes (no inputs) for the block they face or their label.
+- **Api** (0.15.0): `WorkerType.Crafter` gains an optional group label; a recipe with one runs only on Crafters with that label. `WorkerType.crafter()` and `new WorkerType.Crafter()` stay any Crafter, and recipes saved without a label load as before.
 - Screens, tooltips, config and the guide count distinct stored items, fluids and chemicals as "types" instead of "kinds" ("12 types", "Storage by type", "Bytes per type"); the terminal's Kinds panel is now Types. Config keys and saved data are unchanged.
 - **Api** Storage's api follows Lib 0.36.0's rename (`KindKey` is `StoredKey`, `ResourceKind` is `ResourceType`) (Storage 0.14.0).
 - Research runs on Lib's research engine. Progress is shared per Lib team (the FTB Teams party, else the player alone); vanilla scoreboard teams no longer share research. Saved progress from earlier versions is imported the first time a world loads: each member brings their old team's nodes, points, tokens and scans to their team, and request and task boards follow the team. The old files stay as they were. Data packs, the tree's JSON and KubeJS edits are unchanged.

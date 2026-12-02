@@ -1,6 +1,6 @@
 /**
- * The crafter (B09 item 29): a network device that holds its own crafting, stonecutting and smithing patterns and
- * crafts them itself when a job hands it a batch, with the crafting assembler's code.
+ * The Crafter (recipe book PR 6): a network device that works the Recipe Book's crafting-table, smithing and
+ * stonecutting recipes, crafting each batch a job hands it inside the block.
  */
 @NullMarked
 package dev.silencebound.maxtech.storage.crafting.crafter;

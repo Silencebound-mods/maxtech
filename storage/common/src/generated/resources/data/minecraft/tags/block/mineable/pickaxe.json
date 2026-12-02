@@ -98,7 +98,6 @@
     "maxtech_storage:stock_keeper",
     "maxtech_storage:pattern_provider",
     "maxtech_storage:generator_provider",
-    "maxtech_storage:crafting_assembler",
     "maxtech_storage:crafter",
     "maxtech_storage:crafting_cpu_tier_1",
     "maxtech_storage:crafting_cpu_tier_2",

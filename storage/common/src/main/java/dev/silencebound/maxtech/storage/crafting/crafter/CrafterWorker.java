@@ -1,0 +1,280 @@
+package dev.silencebound.maxtech.storage.crafting.crafter;
+
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
+import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
+import dev.silencebound.maxtech.storage.api.crafting.Recipe;
+import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
+import dev.silencebound.maxtech.storage.config.StorageServerConfig;
+import dev.silencebound.maxtech.storage.crafting.job.CraftingRuns;
+import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.crafting.recipe.RecipePatterns;
+import dev.silencebound.maxtech.storage.crafting.worker.BoundedWorker;
+import dev.silencebound.maxtech.storage.crafting.worker.MachineRun;
+import dev.silencebound.maxtech.storage.network.DeviceLink;
+import dev.silencebound.maxtech.storage.network.NetworkDevice;
+import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageTask;
+import dev.silencebound.maxtech.storage.network.StorageTransfer;
+import dev.silencebound.maxtech.storage.research.ResearchGates;
+import dev.silencebound.maxtech.storage.world.WorldGate;
+import it.unimi.dsi.fastutil.objects.Object2LongMap;
+import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+// PLATFORM-LEAK: the run pulls the results from the core's buffer, a NeoForge transfer handler (PRD 7.2).
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
+// PLATFORM-LEAK: see above.
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The Crafter as a Recipe Book worker (recipe book PR 6): it runs crafting-table, smithing and stonecutting recipes
+ * whose worker type is {@link WorkerType.Crafter} without a label, or with its own device label (case-insensitively),
+ * so Crafters with one label form a group. A pushed batch is crafted at once by its {@link CrafterCore} into the
+ * buffer, paying the network {@code crafting.crafterEnergyPerCraft} MU per craft in the same transaction; the shared
+ * {@link MachineRun} then pulls the results into the network and counts them. It takes at most
+ * {@code crafting.crafterCraftsAtOnce} crafts until those are in the network, so more Crafters craft more in parallel.
+ *
+ * <p>
+ * It works only while its owner's team has the Interface research, the same gate as the interface's craft role; without
+ * it the Crafter registers no worker and wakes when the research completes. Its status is pushed to the network on
+ * change, never polled. A recipe that no longer gives its output (a datapack changed it) leaves it stuck until a check
+ * after {@link MachineRun#MAX_LEFTOVER_TICKS}. Never ticks; server thread.
+ */
+public final class CrafterWorker implements BoundedWorker {
+    private final DeviceLink link;
+    private final CrafterCore core;
+    private final MachineRun run;
+    private final WorldGate gate;
+    private @Nullable ServerLevel level;
+    /** The status last pushed to the network. */
+    private Status shown = Status.IDLE;
+    /** Whether the last {@link #available()} answer was yes, so a later no tells the network. */
+    private boolean available;
+    /** Game time a changed recipe is tried again, or -1. */
+    private long retryAt = -1;
+    private @Nullable Recipe lastRecipe;
+    private @Nullable CraftingPattern lastPattern;
+
+    /**
+     * @param facing
+     *            the side of the Crafter's window; the run works no block
+     * @param saved
+     *            marks the Crafter for saving
+     */
+    public CrafterWorker(NetworkDevice device, Supplier<BlockPos> pos, Supplier<Direction> facing, CrafterCore core,
+            Runnable saved) {
+        this.link = device.deviceLink();
+        this.core = core;
+        this.run = new MachineRun(device, pos, facing, new RunHost(saved));
+        this.gate = new WorldGate(ResearchGates.INTERFACE, device, link::workersChanged);
+    }
+
+    /** Starts work in {@code level}: schedules the run's task, which pulls what the buffer holds. */
+    public void start(ServerLevel level) {
+        this.level = level;
+        run.start(level);
+        run.wake();
+    }
+
+    /** The shared pull; tests read it. */
+    public MachineRun run() {
+        return run;
+    }
+
+    /**
+     * Whether the Crafter may work: its owner's team has the Interface research. Without it the Crafter waits for the
+     * research; a Crafter that lost it (the research was revoked) tells the network, which drops its worker.
+     */
+    public boolean available() {
+        ServerLevel current = level;
+        boolean now = current != null && gate.open(current);
+        if (available && !now) {
+            available = false;
+            link.workersChanged();
+        }
+        available = now;
+        return now;
+    }
+
+    @Override
+    public boolean runs(WorkerType type) {
+        if (!(type instanceof WorkerType.Crafter crafter)) {
+            return false;
+        }
+        if (crafter.label().isEmpty()) {
+            return true;
+        }
+        String label = link.label().text();
+        return !label.isEmpty() && label.equalsIgnoreCase(crafter.label().get());
+    }
+
+    @Override
+    public Status status() {
+        if (stuck() != null) {
+            return Status.STUCK;
+        }
+        return run.inFlight() > 0 || !core.isEmpty() ? Status.BUSY : Status.IDLE;
+    }
+
+    /** Why it cannot go on, or null: storage takes none of its results, or a recipe no longer gives its output. */
+    public @Nullable StuckReason stuck() {
+        StuckReason output = run.outputStuck();
+        return output != null ? output : run.dispatchStuck();
+    }
+
+    @Override
+    public int parallel() {
+        return Math.max(1, StorageServerConfig.CRAFTING_CRAFTER_CRAFTS_AT_ONCE.getAsInt());
+    }
+
+    @Override
+    public int inFlight() {
+        return run.inFlight();
+    }
+
+    @Override
+    public int room() {
+        return Math.max(0, parallel() - run.inFlight());
+    }
+
+    @Override
+    public boolean canAccept(Recipe recipe) {
+        return !link.stopped() && recipe.mode() != Recipe.Mode.PROCESSING && runs(recipe.worker()) && run.ready()
+                && stuck() == null && room() > 0 && core.hasRoom() && available();
+    }
+
+    @Override
+    public boolean push(Recipe recipe, int crafts, Object2LongMap<StoredKey<?>> inputs) {
+        ServerLevel current = level;
+        NetworkState network = link.network();
+        if (crafts < 1 || crafts > room() || current == null || network == null || !canAccept(recipe)) {
+            return false;
+        }
+        CraftingPattern pattern = pattern(recipe);
+        // Crafted, paid for and put into the buffer in one transaction, or nothing at all.
+        if (!core.craft(current, pattern, crafts, inputs, network, link)) {
+            if (core.recipeChanged()) {
+                run.setDispatchStuck(StuckReason.RECIPE_CHANGED);
+                retryAt = current.getGameTime() + MachineRun.MAX_LEFTOVER_TICKS;
+                run.wake();
+                statusUpdate();
+            }
+            return false;
+        }
+        run.pushed(pattern, crafts, current.getGameTime());
+        statusUpdate();
+        return true;
+    }
+
+    // The same recipe object comes back from the job on every dispatch; another one is converted again.
+    @SuppressWarnings("ReferenceEquality")
+    private CraftingPattern pattern(Recipe recipe) {
+        CraftingPattern known = lastPattern;
+        if (known == null || lastRecipe != recipe) {
+            known = RecipePatterns.of(recipe);
+            lastRecipe = recipe;
+            lastPattern = known;
+        }
+        return known;
+    }
+
+    /** Works out the status and pushes it to the network when it moved; a status that frees wakes waiting jobs. */
+    void statusUpdate() {
+        Status now = status();
+        if (now == shown) {
+            return;
+        }
+        Status from = shown;
+        shown = now;
+        NetworkState network = link.network();
+        if (network != null) {
+            network.recipes().statusChanged(this, from, now);
+            if (now != Status.STUCK) {
+                CraftingRuns.wakeHeld(network);
+            }
+        }
+    }
+
+    /** The Crafter is gone: it no longer waits for research. */
+    public void removed() {
+        gate.removed();
+    }
+
+    /** Writes the crafts in flight. */
+    public void save(ValueOutput output) {
+        run.save(output);
+    }
+
+    /** Reads what {@link #save} wrote. */
+    public void load(ValueInput input) {
+        run.load(input);
+    }
+
+    private final class RunHost implements MachineRun.Host {
+        private final Runnable saved;
+
+        RunHost(Runnable saved) {
+            this.saved = saved;
+        }
+
+        @Override
+        public void saved() {
+            saved.run();
+        }
+
+        @Override
+        public void freed() {
+            statusUpdate();
+            NetworkState network = link.network();
+            if (network != null) {
+                CraftingRuns.wakeHeld(network);
+            }
+        }
+
+        @Override
+        public boolean facesBlock() {
+            return false;
+        }
+
+        @Override
+        public @Nullable ResourceHandler<ItemResource> ownOutput() {
+            return core.output();
+        }
+
+        @Override
+        public boolean everything() {
+            return true;
+        }
+
+        @Override
+        public boolean bufferEmpty() {
+            return core.isEmpty();
+        }
+
+        @Override
+        public int runTask(MachineRun machine, StorageTransfer transfer, long gameTime) {
+            int next = machine.pull(transfer, gameTime);
+            if (machine.dispatchStuck() != null) {
+                if (retryAt >= 0 && gameTime >= retryAt) {
+                    // A datapack may have brought the recipe back: the next dispatch tries again.
+                    machine.setDispatchStuck(null);
+                    retryAt = -1;
+                } else if (retryAt >= 0) {
+                    int wait = (int) Math.max(2, retryAt - gameTime);
+                    // IDLE comes back on Lib's own backoff timer; WAIT and DONE have none and become the wait.
+                    if (next == StorageTask.WAIT || next == StorageTask.DONE) {
+                        next = wait;
+                    } else if (next != StorageTask.IDLE) {
+                        next = Math.min(next, wait);
+                    }
+                }
+            }
+            statusUpdate();
+            return next;
+        }
+    }
+}

@@ -10,6 +10,7 @@ import dev.silencebound.maxtech.storage.condition.ConditionMenu;
 import dev.silencebound.maxtech.storage.controller.ControllerMenu;
 import dev.silencebound.maxtech.storage.controller.module.SecurityMenu;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuMenu;
+import dev.silencebound.maxtech.storage.crafting.crafter.CrafterMenu;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorMenu;
 import dev.silencebound.maxtech.storage.crafting.overview.CrafterManagerMenu;
 import dev.silencebound.maxtech.storage.crafting.provider.ProviderMenu;
@@ -99,6 +100,10 @@ public final class ModMenus {
     /** The crafter manager: every provider of a network and one provider's pattern slots (B09 item 23). */
     public static final RegistryEntry<MenuType<?>, MenuType<CrafterManagerMenu>> CRAFTER_MANAGER = MENUS
             .register("crafter_manager", () -> Platform.get().menus().menuType(CrafterManagerMenu::fromNetwork));
+
+    /** The Crafter's status and label (recipe book PR 6). */
+    public static final RegistryEntry<MenuType<?>, MenuType<CrafterMenu>> CRAFTER = MENUS.register("crafter",
+            () -> Platform.get().menus().menuType(CrafterMenu::fromNetwork));
 
     /** The generator provider's output and signal settings (M7C item 11). */
     public static final RegistryEntry<MenuType<?>, MenuType<GeneratorMenu>> GENERATOR_PROVIDER = MENUS

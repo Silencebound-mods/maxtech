@@ -403,7 +403,6 @@ def outputs():
         ("block/cpu/lane", cpu_lane(NO_LINE)),
         ("block/cpu/storage", cpu_storage(NO_LINE)),
         ("block/crafting_assembler", crafting_assembler(NO_LINE)),  # top and bottom; also the crafter's top
-        ("block/crafting_assembler_window", glass_window(NO_LINE)),  # its four sides, no facing
         ("block/crafter_front", glass_window(FRONT)),
         ("block/crafting_window_inner", window_inner()),
         ("block/pattern_provider_face", pattern_provider_face(FRONT)),

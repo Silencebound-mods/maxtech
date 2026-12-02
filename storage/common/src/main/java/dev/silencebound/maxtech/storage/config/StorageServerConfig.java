@@ -2033,10 +2033,10 @@ public final class StorageServerConfig {
     public static final IntSupplier CRAFTING_PROVIDER_EXTRA_SLOTS;
     /** Ticks between a provider's looks at its machine's output while it waits ({@code crafting.providerPullTicks}). */
     public static final IntSupplier CRAFTING_PROVIDER_PULL_TICKS;
-    /** FE the network pays for each craft of a crafting assembler ({@code crafting.assemblerEnergyPerCraft}). */
-    public static final LongSupplier CRAFTING_ASSEMBLER_ENERGY_PER_CRAFT;
     /** MU the network pays for each craft of a crafter ({@code crafting.crafterEnergyPerCraft}; B09 item 29). */
     public static final LongSupplier CRAFTING_CRAFTER_ENERGY_PER_CRAFT;
+    /** Crafts one Crafter runs at once ({@code crafting.crafterCraftsAtOnce}; recipe book PR 6). */
+    public static final IntSupplier CRAFTING_CRAFTER_CRAFTS_AT_ONCE;
     /**
      * Ticks a generator provider keeps its machine on with nothing arriving before it names the step stuck and gives
      * the order up ({@code crafting.generatorTimeoutTicks}).
@@ -2083,15 +2083,13 @@ public final class StorageServerConfig {
                 .comment("Ticks between a pattern provider's looks at its machine's output while it waits for results;",
                         "the machine's own change events wake it sooner.")
                 .defineInRange("providerPullTicks", CONFIG.intDefault("crafting.providerPullTicks"), 1, 1200);
-        CRAFTING_ASSEMBLER_ENERGY_PER_CRAFT = builder
-                .comment("MU the network pays for every craft a crafting assembler makes, in the batch's transaction.")
-                .defineInRange("assemblerEnergyPerCraft", CONFIG.longDefault("crafting.assemblerEnergyPerCraft"), 0L,
-                        1_000_000L);
         CRAFTING_CRAFTER_ENERGY_PER_CRAFT = builder
-                .comment("MU the network pays for every craft a crafter makes with its own patterns, in the batch's",
-                        "transaction.")
+                .comment("MU the network pays for every craft a Crafter makes, in the batch's transaction.")
                 .defineInRange("crafterEnergyPerCraft", CONFIG.longDefault("crafting.crafterEnergyPerCraft"), 0L,
                         1_000_000L);
+        CRAFTING_CRAFTER_CRAFTS_AT_ONCE = builder
+                .comment("Crafts one Crafter runs at once; more Crafters on a network craft more in parallel.")
+                .defineInRange("crafterCraftsAtOnce", CONFIG.intDefault("crafting.crafterCraftsAtOnce"), 1, 64);
         CRAFTING_GENERATOR_TIMEOUT_TICKS = builder
                 .comment("Ticks a generator provider keeps its machine switched on while nothing arrives before it",
                         "reports the craft as stuck and gives the order up; the running job orders again.")

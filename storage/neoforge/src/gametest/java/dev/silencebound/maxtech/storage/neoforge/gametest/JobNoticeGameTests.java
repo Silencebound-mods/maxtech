@@ -10,7 +10,6 @@ import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
-import dev.silencebound.maxtech.storage.crafting.assembler.AssemblerContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.job.JobNotice;
 import dev.silencebound.maxtech.storage.crafting.job.JobNotices;
@@ -78,6 +77,7 @@ public final class JobNoticeGameTests {
         TestStorage.init();
         StorageTestEnvironment.init();
         CraftingTestContent.init();
+        ProviderTestContent.init();
         register(PLAIN[0], JobNoticeGameTests::done);
         register(PLAIN[1], JobNoticeGameTests::missing);
         register(PLAIN[2], JobNoticeGameTests::cancel);
@@ -306,17 +306,15 @@ public final class JobNoticeGameTests {
         helper.setBlock(NetworkGameTests.at(2).above(), CpuContent.CORE_1.get());
         BlockPos providerPos = NetworkGameTests.at(2).south();
         BlockPos signal = providerPos.east();
-        helper.setBlock(providerPos.south(), AssemblerContent.ASSEMBLER.get());
+        helper.setBlock(providerPos.south(), ProviderTestContent.SAWMILL.get());
         helper.setBlock(providerPos, ProviderContent.PROVIDER.get().defaultBlockState()
                 .setValue(PatternProviderBlock.FACING, Direction.SOUTH));
         PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, providerPos,
                 PatternProviderBlockEntity.class);
         provider.logic().slots().setItem(0,
-                PatternItem.encode(new CraftingPattern(CraftingPattern.Kind.CRAFTING,
+                PatternItem.encode(new CraftingPattern(CraftingPattern.Kind.PROCESSING,
                         List.of(new PatternInput(new PatternIngredient.Exact(LOG), 1, Optional.empty(), false)),
-                        List.of(new PatternOutput(PLANKS, 4, 1f)),
-                        Optional.of(ResourceLocation.withDefaultNamespace("crafting")),
-                        Optional.of(ResourceLocation.withDefaultNamespace("oak_planks")))));
+                        List.of(new PatternOutput(PLANKS, 4, 1f)), Optional.empty(), Optional.empty())));
         provider.logic().setLockMode(LockMode.UNTIL_PULSE);
         ServerPlayer requester = online(helper, "notice_locked");
         helper.startSequence().thenWaitUntil(() -> {

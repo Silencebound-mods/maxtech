@@ -14,11 +14,7 @@ import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.cable.CableContent;
-import dev.silencebound.maxtech.storage.crafting.assembler.AssemblerContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
-import dev.silencebound.maxtech.storage.crafting.crafter.CrafterBlock;
-import dev.silencebound.maxtech.storage.crafting.crafter.CrafterBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.crafter.CrafterContent;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
@@ -67,14 +63,14 @@ import net.neoforged.fml.common.EventBusSubscriber;
  * the lock and runs on once it lets go), one batch per redstone pulse, one batch at a time until its result returns, a
  * job that uses a second provider while a part is locked, and the mode and a holding lock across a save, the item and
  * the blueprint card. A controller at x = 1, a storage device at x = 2 with a CPU core above it (batch 1), the provider
- * south of the storage device facing south, its assembler or barrel beyond it, and the redstone block east of the
+ * south of the storage device facing south, its test sawmill or barrel beyond it, and the redstone block east of the
  * provider.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class ProviderLockGameTests {
     private static final String[] NAMES = {"provider_lock_signal", "provider_lock_no_signal", "provider_lock_pulse",
             "provider_lock_result", "provider_lock_result_job", "provider_lock_second_provider",
-            "provider_lock_persistence", "provider_lock_busy_frees", "provider_lock_crafter"};
+            "provider_lock_persistence", "provider_lock_busy_frees"};
     private static final StoredKey<ItemKey> LOG = StorageKeys.of(ItemKey.of(Items.OAK_LOG));
     private static final StoredKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
     private static final StoredKey<ItemKey> RAW_IRON = StorageKeys.of(ItemKey.of(Items.RAW_IRON));
@@ -88,6 +84,7 @@ public final class ProviderLockGameTests {
     static {
         TestStorage.init();
         StorageTestEnvironment.init();
+        ProviderTestContent.init();
         register(NAMES[0], ProviderLockGameTests::signal);
         register(NAMES[1], ProviderLockGameTests::noSignal);
         register(NAMES[2], ProviderLockGameTests::pulse);
@@ -96,7 +93,6 @@ public final class ProviderLockGameTests {
         register(NAMES[5], ProviderLockGameTests::secondProvider);
         register(NAMES[6], ProviderLockGameTests::persistence);
         register(NAMES[7], ProviderLockGameTests::busyFrees);
-        register(NAMES[8], ProviderLockGameTests::crafter);
     }
 
     private ProviderLockGameTests() {
@@ -115,13 +111,11 @@ public final class ProviderLockGameTests {
         }
     }
 
-    /** One oak log to four oak planks. */
+    /** One oak log to four oak planks, in the test sawmill. */
     private static CraftingPattern planks() {
-        return new CraftingPattern(CraftingPattern.Kind.CRAFTING,
+        return new CraftingPattern(CraftingPattern.Kind.PROCESSING,
                 List.of(new PatternInput(new PatternIngredient.Exact(LOG), 1, Optional.empty(), false)),
-                List.of(new PatternOutput(PLANKS, 4, 1f)),
-                Optional.of(ResourceLocation.withDefaultNamespace("crafting")),
-                Optional.of(ResourceLocation.withDefaultNamespace("oak_planks")));
+                List.of(new PatternOutput(PLANKS, 4, 1f)), Optional.empty(), Optional.empty());
     }
 
     /** Raw iron into a barrel standing in for a machine, an ingot expected back. */
@@ -147,7 +141,7 @@ public final class ProviderLockGameTests {
     }
 
     private static PatternProviderBlockEntity planksProvider(GameTestHelper helper) {
-        return setUp(helper, planks(), AssemblerContent.ASSEMBLER.get());
+        return setUp(helper, planks(), ProviderTestContent.SAWMILL.get());
     }
 
     private static NetworkState network(PatternProviderBlockEntity provider, StoredKey<?> output) {
@@ -297,7 +291,7 @@ public final class ProviderLockGameTests {
 
     /**
      * A provider part on a cable, locked by a signal, holds the same pattern as a free provider block: the job runs on
-     * the block alone and the part's assembler never crafts.
+     * the block alone and the part's sawmill never runs.
      */
     private static void secondProvider(GameTestHelper helper) {
         PatternProviderBlockEntity free = planksProvider(helper);
@@ -306,7 +300,7 @@ public final class ProviderLockGameTests {
         player.setPos(helper.absoluteVec(NetworkGameTests.at(3).above().getCenter()));
         PartGameTests.usePart(helper, player, 3, Direction.NORTH,
                 new ItemStack(ProviderContent.PROVIDER_PART_ITEM.get()));
-        helper.setBlock(NetworkGameTests.at(3).north(), AssemblerContent.ASSEMBLER.get());
+        helper.setBlock(NetworkGameTests.at(3).north(), ProviderTestContent.SAWMILL.get());
         PatternProviderPart[] part = new PatternProviderPart[1];
         UUID[] id = new UUID[1];
         helper.startSequence().thenWaitUntil(() -> {
@@ -420,55 +414,6 @@ public final class ProviderLockGameTests {
                     helper.assertTrue(GameTestHelpers.getBlockEntity(helper, busyBarrel, BarrelBlockEntity.class)
                             .getItem(0).is(Items.RAW_IRON), "the batch went to the freed provider");
                 }).thenSucceed();
-    }
-
-    /**
-     * The crafter's lock: a job waits while the signal locks it and finishes once it is gone; the blueprint card copies
-     * the mode onto another crafter but never its patterns or results.
-     */
-    private static void crafter(GameTestHelper helper) {
-        BlockPos core = NetworkGameTests.controller(helper, 1);
-        NetworkGameTests.power(helper, core, 1_000_000);
-        NetworkGameTests.device(helper, NetworkGameTests.at(2));
-        helper.setBlock(NetworkGameTests.at(2).above(), CpuContent.CORE_1.get());
-        BlockPos at = NetworkGameTests.at(3);
-        helper.setBlock(at,
-                CrafterContent.CRAFTER.get().defaultBlockState().setValue(CrafterBlock.FACING, Direction.SOUTH));
-        CrafterBlockEntity crafter = GameTestHelpers.getBlockEntity(helper, at, CrafterBlockEntity.class);
-        crafter.logic().slots().setItem(0, PatternItem.encode(planks()));
-        crafter.logic().setLockMode(LockMode.WITH_SIGNAL);
-        // South of the crafter.
-        helper.setBlock(SIGNAL, Blocks.REDSTONE_BLOCK);
-        UUID[] id = new UUID[1];
-        helper.startSequence().thenWaitUntil(() -> crafterNetwork(crafter)).thenExecute(() -> {
-            helper.assertTrue(crafter.logic().locked() == StuckReason.LOCKED_SIGNAL, "the crafter is locked");
-            id[0] = job(helper, crafterNetwork(crafter), 2);
-        }).thenIdle(HOLD_TICKS).thenExecute(() -> {
-            helper.assertValueEqual(sent(helper, id[0]), 0L, "nothing crafted while locked");
-            held(helper, crafterNetwork(crafter), id[0], StuckReason.LOCKED_SIGNAL);
-            BlockPos otherPos = NetworkGameTests.at(6);
-            helper.setBlock(otherPos, CrafterContent.CRAFTER.get());
-            CrafterBlockEntity other = GameTestHelpers.getBlockEntity(helper, otherPos, CrafterBlockEntity.class);
-            var copied = crafter.copyableSettings().copy().get();
-            helper.assertTrue(!copied.has(DataComponents.CONTAINER), "the patterns are not copied");
-            helper.assertTrue(!copied.has(ModDataComponents.CRAFTER_BUFFER.get()), "the results are not copied");
-            other.copyableSettings().paste().accept(() -> copied);
-            helper.assertValueEqual(other.logic().lockMode(), LockMode.WITH_SIGNAL, "the mode is copied");
-            helper.assertTrue(other.logic().slots().isEmpty(), "no pattern appeared");
-            helper.assertTrue(crafter.copyableSettings().kind().equals(other.copyableSettings().kind()),
-                    "crafters share a kind");
-            helper.assertTrue(!crafter.copyableSettings().kind().equals(ProviderContent.SETTINGS_KIND),
-                    "a crafter's kind is not a provider's");
-            helper.setBlock(SIGNAL, Blocks.AIR);
-        }).thenWaitUntil(() -> finished(helper, crafterNetwork(crafter), id[0], 8)).thenSucceed();
-    }
-
-    private static NetworkState crafterNetwork(CrafterBlockEntity crafter) {
-        NetworkState network = crafter.network();
-        if (network == null || !network.patterns().isCraftable(PLANKS)) {
-            throw new GameTestAssertException("the crafter's pattern is not on the network");
-        }
-        return network;
     }
 
     private static Object2LongOpenHashMap<StoredKey<?>> inputs(StoredKey<?> key, long amount) {

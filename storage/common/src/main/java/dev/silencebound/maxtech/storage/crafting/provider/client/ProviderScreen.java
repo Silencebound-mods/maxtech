@@ -11,7 +11,6 @@ import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.machine.client.MenuClick;
 import dev.silencebound.maxtech.storage.network.NetworkInfo;
-import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -26,8 +25,6 @@ import org.jspecify.annotations.Nullable;
 public final class ProviderScreen extends DeviceScreen<ProviderMenu> {
     private static final int BUTTON_WIDTH = 90;
     private static final int BUTTON_HEIGHT = 14;
-
-    private @Nullable AbstractWidget blockingButton;
 
     public ProviderScreen(ProviderMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, ProviderMenu.WIDTH, ProviderMenu.HEIGHT);
@@ -67,12 +64,7 @@ public final class ProviderScreen extends DeviceScreen<ProviderMenu> {
     protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
         TextScale.text(graphics, font, Component.translatable(ProviderContent.PATTERNS_KEY), ProviderMenu.SLOTS_X,
                 ProviderMenu.SLOTS_Y - 11, AccentFrame.LABEL, false);
-        AbstractWidget button = blockingButton;
-        if (button != null) {
-            // A crafter has no blocking mode; its flag arrives with the first data sync, after init.
-            button.visible = !menu.crafter();
-        }
-        if (menu.usableSlots() < ProviderLogic.MAX_SLOTS && !menu.crafter()) {
+        if (menu.usableSlots() < ProviderLogic.MAX_SLOTS) {
             int row = (menu.usableSlots() + 8) / 9;
             if (row < 4) {
                 AccentFrame.text(graphics, font, Component.translatable(ProviderContent.LOCKED_KEY),
@@ -80,7 +72,7 @@ public final class ProviderScreen extends DeviceScreen<ProviderMenu> {
                         imageWidth - 2 * ProviderMenu.SLOTS_X, AccentFrame.LABEL, xm, ym);
             }
         }
-        int flightX = menu.crafter() ? ProviderMenu.SLOTS_X : ProviderMenu.SLOTS_X + BUTTON_WIDTH + 6;
+        int flightX = ProviderMenu.SLOTS_X + BUTTON_WIDTH + 6;
         AccentFrame.text(graphics, font, Component.translatable(ProviderContent.IN_FLIGHT_KEY, menu.inFlight()),
                 flightX, ProviderMenu.BUTTON_Y + 3, imageWidth - 8 - flightX, AccentFrame.TEXT, xm, ym);
         Component bottom = menu.claimBlocked()
@@ -93,7 +85,7 @@ public final class ProviderScreen extends DeviceScreen<ProviderMenu> {
     @Override
     protected void init() {
         super.init();
-        blockingButton = addRenderableWidget(MenuClick
+        addRenderableWidget(MenuClick
                 .button(leftPos + ProviderMenu.SLOTS_X, topPos + ProviderMenu.BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT,
                         this::blockingLabel, menu, ProviderMenu.TOGGLE_BLOCKING)
                 .tooltip(() -> menu.blocking() ? 1 : 0, blocking -> CommonComponents.joinLines(blockingLabel(),

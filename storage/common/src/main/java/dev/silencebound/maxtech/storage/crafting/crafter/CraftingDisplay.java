@@ -1,12 +1,11 @@
-package dev.silencebound.maxtech.storage.crafting.assembler;
+package dev.silencebound.maxtech.storage.crafting.crafter;
 
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * A block entity that shows the item it is crafting behind glass (B09 item 29): the crafting assembler and the crafter.
- * The client's renderer reads it; the item comes from {@link AssemblerCore#craftingItem(long)}, synced in the block
- * entity's update.
+ * A block entity that shows the item it is crafting behind glass (B09 item 29): the Crafter. The client's renderer
+ * reads it; the item comes from {@link CrafterCore#craftingItem(long)}, synced in the block entity's update.
  */
 public interface CraftingDisplay {
     /** {@link #windowMask()} for glass on the four horizontal sides. */

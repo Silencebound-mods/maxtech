@@ -1,7 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.datagen;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.crafting.assembler.AssemblerContent;
 import dev.silencebound.maxtech.storage.crafting.crafter.CrafterContent;
 import dev.silencebound.maxtech.storage.shim.models.BlockModelGenerators;
 import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
@@ -14,13 +13,12 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * Models of the two blocks with glass windows (B09 item 29): the crafting assembler (glass on its four sides, the
- * crafting grid on top and bottom) and the crafter (glass on its front, drawn north and turned to its horizontal
- * facing; the grid on top, plain casing on the rest). The glass panes are transparent pixels, so behind them each model
- * has inside walls: flat faces 1 px in from every side, facing inwards. Faces facing away from the camera are culled,
- * so through any window one sees the opposite walls, never the world behind, and the turning item in the middle. The
- * outer faces cull against neighbours as usual; the blocks themselves do not occlude ({@code noOcclusion}), so light
- * reaches the inside.
+ * The model of the Crafter, the block with a glass window (B09 item 29): glass on its front, drawn north and turned to
+ * its horizontal facing; the crafting grid on top, plain casing on the rest. The glass pane is transparent pixels, so
+ * behind it the model has inside walls: flat faces 1 px in from every side, facing inwards. Faces facing away from the
+ * camera are culled, so through the window one sees the opposite walls, never the world behind, and the turning item in
+ * the middle. The outer faces cull against neighbours as usual; the block itself does not occlude
+ * ({@code noOcclusion}), so light reaches the inside.
  */
 final class CrafterModels {
     private static final TextureSlot WINDOW = TextureSlot.create("window");
@@ -32,11 +30,6 @@ final class CrafterModels {
     }
 
     static void generate(BlockModelGenerators blockModels) {
-        ResourceLocation assembler = model(blockModels,
-                ModelLocationUtils.getModelLocation(AssemblerContent.ASSEMBLER.get()), id("crafting_assembler_window"),
-                id("crafting_assembler_window"), true);
-        blockModels.blockStateOutput.accept(MultiVariantGenerator.dispatch(AssemblerContent.ASSEMBLER.get(),
-                BlockModelGenerators.plainVariant(assembler)));
         ResourceLocation crafter = model(blockModels, ModelLocationUtils.getModelLocation(CrafterContent.CRAFTER.get()),
                 id("crafter_front"), id("storage_controller_side"), false);
         blockModels.blockStateOutput.accept(

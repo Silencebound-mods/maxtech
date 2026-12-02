@@ -27,6 +27,7 @@ import dev.silencebound.maxtech.storage.controller.ControllerStatus;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuCoreBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuPart;
+import dev.silencebound.maxtech.storage.crafting.crafter.CrafterContent;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
@@ -700,7 +701,7 @@ public final class ShowcaseGameTests {
                 }
                 expect(helper, pad.offset(6, 0, 4), CpuContent.CACHE.get(), station);
             }
-            case CRAFTING -> expect(helper, pad.offset(12, 0, 6), ProviderContent.PROVIDER.get(), station);
+            case CRAFTING -> expect(helper, pad.offset(12, 0, 6), CrafterContent.CRAFTER.get(), station);
             case CARD -> {
                 expect(helper, pad.offset(9, 0, 6), ProviderContent.PROVIDER.get(), station);
                 expect(helper, pad.offset(9, 0, 5), Blocks.FURNACE, station);
