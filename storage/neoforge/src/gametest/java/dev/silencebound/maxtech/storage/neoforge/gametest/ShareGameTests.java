@@ -163,7 +163,6 @@ public final class ShareGameTests {
         LibraryCoreMenu[] coreMenu = new LibraryCoreMenu[1];
         helper.startSequence().thenWaitUntil(() -> BookTabGameTests.ready(helper, LibraryContent.MEMORY_4.get()))
                 .thenExecute(() -> {
-                    RecipeSelection.clear();
                     Recipe sticks = recipe(Items.STICK, 7, false, Recipe.Source.MANUAL);
                     Recipe torches = recipe(Items.TORCH, -3, true, Recipe.Source.RECORDED);
                     Recipe other = recipe(Items.LADDER, 0, true, Recipe.Source.MANUAL);
@@ -323,7 +322,6 @@ public final class ShareGameTests {
         List<CustomPacketPayload> sent = new ArrayList<>();
         helper.startSequence().thenWaitUntil(() -> BookTabGameTests.ready(helper, LibraryContent.MEMORY_4.get()))
                 .thenExecute(() -> {
-                    RecipeSelection.clear();
                     Recipe sticks = recipe(Items.STICK, 0, true, Recipe.Source.MANUAL);
                     BookTabGameTests.core(helper).add(sticks);
                     BookTabGameTests.open(helper, players[1], sent, 61);
@@ -359,7 +357,6 @@ public final class ShareGameTests {
                 Optional.empty());
         helper.startSequence().thenWaitUntil(() -> BookTabGameTests.ready(helper, LibraryContent.MEMORY_4.get()))
                 .thenExecute(() -> {
-                    RecipeSelection.clear();
                     for (int i = 0; i < BookList.PAGE_SIZE + 5; i++) {
                         BookTabGameTests.core(helper).add(recipe(Items.STICK, i, true, Recipe.Source.MANUAL));
                     }
@@ -411,7 +408,6 @@ public final class ShareGameTests {
         ServerPlayer[] players = BookTabGameTests.setUp(helper);
         helper.startSequence().thenWaitUntil(() -> BookTabGameTests.ready(helper, LibraryContent.MEMORY_4.get()))
                 .thenExecute(() -> {
-                    RecipeSelection.clear();
                     helper.assertTrue(BookTabGameTests.core(helper).capacity() >= RecipeData.MAX_RECIPES, "room");
                     List<Recipe> recipes = new ArrayList<>();
                     for (int i = 0; i < RecipeData.MAX_RECIPES; i++) {
@@ -461,7 +457,6 @@ public final class ShareGameTests {
         UUID elsewhere = UUID.randomUUID();
         helper.startSequence().thenWaitUntil(() -> BookTabGameTests.ready(helper, LibraryContent.MEMORY_4.get()))
                 .thenExecute(() -> {
-                    RecipeSelection.clear();
                     ItemStack data = new ItemStack(ShareContent.RECIPE_DATA.get());
                     RecipeDataItem.write(data, new RecipeDataRef(elsewhere, 5, List.of()));
                     LibraryCoreMenu menu = coreMenu(helper, players[0], 82, data);
