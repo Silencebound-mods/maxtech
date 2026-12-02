@@ -66,7 +66,7 @@ Storage server config, MU unless noted, defaults in both of Storage's presets:
 | `network.subnet.bufferMu`, `network.subnet.inputPerTick` | A subnet controller's buffer and intake. |
 | `energy.cells.tier1..3.capacity`, `maxTransfer` | Energy cell capacity and MU one transfer may move in or out. |
 | `machines.energyCapacity`, `maxEnergyInput`, `fuelGenerator.energyPerTick`, `fuelGenerator.maxEnergyOutput`, `modules.speedEnergyPercent`, `modules.voidEnergyPercent` | Machines and the fuel generator. |
-| `crafting.assemblerEnergyPerCraft`, `crafting.cpu.tier1..3.muPerLane` | Crafting costs. |
+| `crafting.crafterEnergyPerCraft`, `crafting.cpu.tier1..3.muPerLane` | Crafting costs. |
 | `services.mail.muPerStack`, `devices.dimensionBridge.drainPerTick`, `surchargePerOperation` | Service and device costs. |
 | `p2p.energyLossPercent` | Percent a P2P energy link loses. |
 | `alarms.lowPowerPercent`, `loadShedding.*` | Low-power alarm and load shedding thresholds (percent of capacity). |

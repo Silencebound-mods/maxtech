@@ -406,8 +406,8 @@ public final class StorageConfigNames {
         names.put("crafting.dispatchStrategy", "Dispatch strategy");
         names.put("crafting.providerExtraSlots", "Provider extra slots");
         names.put("crafting.providerPullTicks", "Provider check (ticks)");
-        names.put("crafting.assemblerEnergyPerCraft", "Assembler MU per craft");
         names.put("crafting.crafterEnergyPerCraft", "Crafter MU per craft");
+        names.put("crafting.crafterCraftsAtOnce", "Crafter crafts at once");
         names.put("crafting.generatorTimeoutTicks", "Generator timeout (ticks)");
         names.put("crafting.patternMaxInputs", "Most pattern inputs");
         names.put("crafting.tablet", "Crafting tablet");

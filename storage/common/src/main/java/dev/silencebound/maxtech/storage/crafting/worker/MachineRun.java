@@ -19,6 +19,7 @@ import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
+import dev.silencebound.maxtech.storage.crafting.job.LostBatches;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternCodecs;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternFaces;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternReturns;
@@ -38,6 +39,8 @@ import it.unimi.dsi.fastutil.objects.Object2LongLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.ArrayList;
+import java.util.UUID;
+import net.minecraft.core.UUIDUtil;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -143,20 +146,49 @@ public final class MachineRun {
             return true;
         }
 
+        /**
+         * {@code batches} batches in flight were dropped without their outputs ({@link #clearPending()}): the machine
+         * went, or gave nothing back in time. Their jobs were told already.
+         */
+        default void lost(int batches) {
+        }
+
+        /** A batch's main output all came back. */
+        default void batchDone() {
+        }
+
         /** One run of the scheduled task; by default {@link MachineRun#pull}. */
         default int runTask(MachineRun run, StorageTransfer transfer, long gameTime) {
             return run.pull(transfer, gameTime);
         }
     }
 
-    /** One pushed batch waiting for its main output. */
-    record Batch(CraftingPattern pattern, int crafts, long remaining) {
+    /**
+     * One pushed batch waiting for its main output, with the job and step that sent it (a Recipe Book dispatch; none
+     * for a pattern provider's), so a lost batch can be sent again.
+     */
+    record Batch(CraftingPattern pattern, int crafts, long remaining, Optional<UUID> job, int step) {
         static final Codec<Batch> CODEC = RecordCodecBuilder
                 .create(instance -> instance
                         .group(PatternCodecs.PATTERN.fieldOf("pattern").forGetter(Batch::pattern),
                                 Codec.INT.fieldOf("crafts").forGetter(Batch::crafts),
-                                Codec.LONG.fieldOf("remaining").forGetter(Batch::remaining))
+                                Codec.LONG.fieldOf("remaining").forGetter(Batch::remaining),
+                                UUIDUtil.CODEC.optionalFieldOf("job").forGetter(Batch::job),
+                                Codec.INT.optionalFieldOf("step", -1).forGetter(Batch::step))
                         .apply(instance, Batch::new));
+
+        Batch withRemaining(long left) {
+            return new Batch(pattern, crafts, left, job, step);
+        }
+
+        /** Crafts whose main output has not come back; all of them for a chance output. */
+        int lostCrafts() {
+            PatternOutput main = pattern.mainOutput();
+            if (!main.guaranteed() || main.amount() <= 0) {
+                return crafts;
+            }
+            return (int) Math.min(crafts, (remaining + main.amount() - 1) / main.amount());
+        }
     }
 
     /**
@@ -592,7 +624,9 @@ public final class MachineRun {
      */
     public void pushed(CraftingPattern pattern, int crafts, long now) {
         PatternOutput main = pattern.mainOutput();
-        batches.add(new Batch(pattern, crafts, main.guaranteed() ? main.amount() * crafts : 0));
+        UUID job = WorkerDispatch.job();
+        batches.add(new Batch(pattern, crafts, main.guaranteed() ? main.amount() * crafts : 0, Optional.ofNullable(job),
+                job == null ? -1 : WorkerDispatch.step()));
         for (PatternOutput output : pattern.outputs()) {
             // Chance outputs are pulled only while a batch is in flight; they never linger after it.
             (output.guaranteed() ? expected : chanceExpected).addTo(output.key(), output.amount() * crafts);
@@ -692,7 +726,9 @@ public final class MachineRun {
             return StorageTask.NEXT_TICK;
         }
         if (now - lastProgress > giveUpTicks()) {
-            clearPending();
+            // A machine that took the inputs and gave nothing back lost the batches; one whose output storage would not
+            // take still holds them, so they are not sent again.
+            clearPending(host.facesBlock() && outputStuck != StuckReason.OUTPUT_BLOCKED);
             if (idle()) {
                 return StorageTask.WAIT;
             }
@@ -885,14 +921,34 @@ public final class MachineRun {
     }
 
     /**
-     * Forgets every batch in flight: what comes out later stays in the machine. The owner drops holds of its own that
-     * wait for those batches ({@link Host#cleared()}).
+     * Forgets every batch in flight because the machine is gone: what it held went with it. The jobs that sent the
+     * batches take them back and send them again ({@link LostBatches}); see {@link #clearPending(boolean)}.
      */
     public void clearPending() {
+        clearPending(true);
+    }
+
+    /**
+     * Forgets every batch in flight: what comes out later stays in the machine. The owner drops holds of its own that
+     * wait for those batches ({@link Host#cleared()}). With {@code lost}, the batches' outputs will not come (the
+     * machine went, or took the inputs and gave nothing back): their jobs send them again and the owner counts the loss
+     * ({@link Host#lost}).
+     */
+    public void clearPending(boolean lostBatches) {
         shortBatch = false;
         outputStuck = null;
         boolean held = host.cleared();
         boolean wasBusy = held || inFlight > 0;
+        ServerLevel current = level;
+        int lost = 0;
+        for (int i = 0; i < batches.size(); i++) {
+            Batch batch = batches.get(i);
+            if (lostBatches && batch.job().isPresent() && current != null) {
+                // The job takes the batch back and sends it again (recipe book: lost-batch retry).
+                LostBatches.lost(current, batch.job().get(), batch.step(), batch.lostCrafts());
+                lost++;
+            }
+        }
         batches.clear();
         expected.clear();
         chanceExpected.clear();
@@ -900,6 +956,9 @@ public final class MachineRun {
         returns.clear();
         inFlight = 0;
         host.saved();
+        if (lost > 0) {
+            host.lost(lost);
+        }
         if (wasBusy) {
             host.freed();
         }
@@ -1060,7 +1119,7 @@ public final class MachineRun {
             if (batch.remaining() > 0 && batch.pattern().mainOutput().key().equals(key)) {
                 long take = Math.min(rest, batch.remaining());
                 rest -= take;
-                batches.set(i, new Batch(batch.pattern(), batch.crafts(), batch.remaining() - take));
+                batches.set(i, batch.withRemaining(batch.remaining() - take));
             }
         }
         for (int i = batches.size() - 1; i >= 0; i--) {
@@ -1068,6 +1127,7 @@ public final class MachineRun {
             if (batch.remaining() <= 0 && batch.pattern().mainOutput().guaranteed()) {
                 batches.remove(i);
                 inFlight = Math.max(0, inFlight - batch.crafts());
+                host.batchDone();
             }
         }
         if (batches.isEmpty()) {

@@ -5,16 +5,19 @@ import dev.silencebound.maxtech.lib.sync.ClientSyncedList;
 import dev.silencebound.maxtech.lib.sync.SyncedListHolder;
 import dev.silencebound.maxtech.lib.sync.SyncedListType;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingRuns;
 import dev.silencebound.maxtech.storage.crafting.job.JobDriver;
 import dev.silencebound.maxtech.storage.crafting.job.JobRun;
+import dev.silencebound.maxtech.storage.crafting.recipe.NetworkRecipes;
 import dev.silencebound.maxtech.storage.crafting.request.CraftingClientData;
 import dev.silencebound.maxtech.storage.crafting.request.CraftingSession;
 import dev.silencebound.maxtech.storage.crafting.request.JobViewMenu;
 import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
 import dev.silencebound.maxtech.storage.crafting.request.RequestPayloads;
+import dev.silencebound.maxtech.storage.crafting.worker.WorkerCounts;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.registry.ModMenus;
 import java.util.ArrayList;
@@ -80,6 +83,12 @@ public final class CpuMenu extends AbstractContainerMenu implements SyncedListHo
     /** The job the session could not watch last, and when to try it again. */
     private @Nullable UUID failedJob;
     private long nextWatch;
+    /** The job network's recipes this view listens to for worker status changes (recipe book PR 13), or null. */
+    private @Nullable NetworkRecipes listened;
+    private long listenedGeneration = -1;
+    /** A worker's status changed since the last status: the worker counts are sent again. */
+    private boolean workersDirty;
+    private final NetworkRecipes.StatusListener statusListener = (worker, from, to) -> workersDirty = true;
 
     private CpuMenu(int containerId, @Nullable CpuCoreBlockEntity core, @Nullable Player player,
             @Nullable Consumer<CustomPacketPayload> sender, @Nullable BlockPos opened) {
@@ -247,26 +256,52 @@ public final class CpuMenu extends AbstractContainerMenu implements SyncedListHo
         JobRun run = job == null ? null : CraftingRuns.get(level).get(job);
         long version = run == null ? -1 : run.version();
         CpuStats stats = at.stats();
+        NetworkState network = job == null ? null : jobNetwork();
+        listen(network);
         boolean changed = !sentOnce || !Objects.equals(job, sentJob) || !stats.equals(sentStats)
-                || at.conflict() != sentConflict;
+                || at.conflict() != sentConflict || workersDirty;
         if (changed || (version != sentVersion && now >= nextStatus)) {
             sentJob = job;
             sentOnce = true;
             sentVersion = version;
             sentStats = stats;
             sentConflict = at.conflict();
+            workersDirty = false;
             nextStatus = now + CraftingSession.STATUS_INTERVAL;
-            out.accept(status(level, at, job, run, stats));
+            out.accept(status(level, at, job, run, stats, network));
         }
         current.tick(now);
     }
 
+    /**
+     * Listens to {@code network}'s worker statuses instead of the network listened to before; a status change or a
+     * worker joining or leaving marks the worker counts for sending.
+     */
+    private void listen(@Nullable NetworkState network) {
+        NetworkRecipes now = network == null ? null : network.recipes();
+        if (now != listened) {
+            if (listened != null) {
+                listened.unlisten(statusListener);
+            }
+            if (now != null) {
+                now.listen(statusListener);
+            }
+            listened = now;
+            workersDirty = true;
+        }
+        if (now != null && now.generation() != listenedGeneration) {
+            listenedGeneration = now.generation();
+            workersDirty = true;
+        }
+    }
+
     private CpuStatus status(ServerLevel level, CpuCoreBlockEntity at, @Nullable UUID id, @Nullable JobRun run,
-            CpuStats stats) {
+            CpuStats stats, @Nullable NetworkState network) {
         CraftingJob job = id == null ? null : CraftingJobs.get(level).get(id);
         long crafts = 0;
         long left = 0;
         List<CpuStatus.Flight> flights = new ArrayList<>();
+        List<CpuStatus.Workers> workers = new ArrayList<>();
         if (job != null) {
             List<CraftingJob.Step> steps = job.steps();
             for (int i = 0; i < steps.size(); i++) {
@@ -276,15 +311,22 @@ public final class CpuMenu extends AbstractContainerMenu implements SyncedListHo
                 if (flying > 0 && flights.size() < CpuStatus.MAX_FLIGHTS) {
                     flights.add(new CpuStatus.Flight(i, flying));
                 }
+                Recipe recipe = steps.get(i).pattern() >= 0 ? job.recipeOf(steps.get(i).pattern()) : null;
+                if (network != null && recipe != null && steps.get(i).crafts() > 0
+                        && workers.size() < CpuStatus.MAX_FLIGHTS) {
+                    workers.add(CpuStatus.Workers.of(i, WorkerCounts.of(network, recipe.worker())));
+                }
             }
         }
         return new CpuStatus(containerId, at.cpuTier().level(), stats, at.conflict(), Optional.ofNullable(id),
-                run == null ? JobRun.NO_TIME : run.startedAt(), crafts, left, run != null && run.stalled(), flights);
+                run == null ? JobRun.NO_TIME : run.startedAt(), crafts, left, run != null && run.stalled(), flights,
+                workers);
     }
 
     @Override
     public void removed(Player leaving) {
         super.removed(leaving);
+        listen(null);
         CraftingSession current = session;
         if (current != null) {
             current.close();

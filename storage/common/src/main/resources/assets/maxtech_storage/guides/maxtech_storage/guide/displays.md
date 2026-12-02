@@ -157,4 +157,6 @@ A layout script can place either as a widget: `blockers` or `steps`, optionally 
 
 Shows the network's crafting CPUs (also those of a linked subnet). The style button switches between two views. *One line per
 CPU* gives each CPU a row: the item it makes, a bar, crafts done of total and the time left at the pace so far; an idle CPU
-reads "idle". *Running steps* lists the steps with crafts in machines now across all CPUs, most first (the top eight). Not yet seen in a running client.
+reads "idle". *Running steps* lists the steps with crafts in machines now across all CPUs, most first (the top eight); a
+Recipe Book step shows its workers ("2 of 5 busy"), in amber with the reason while only stuck ones are left. Not yet seen
+in a running client.

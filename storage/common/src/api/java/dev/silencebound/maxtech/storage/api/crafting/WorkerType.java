@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.api.crafting;
 
+import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -11,21 +12,38 @@ import org.jetbrains.annotations.ApiStatus;
  * <p>
  * Immutable; safe on any thread.
  * <p>
- * Experimental (Storage 0.12.0): may change in any Storage minor version, also after 1.0.
+ * Experimental (Storage 0.12.0; Crafter labels since 0.15.0): may change in any Storage minor version, also after 1.0.
  */
 @ApiStatus.Experimental
 public sealed interface WorkerType {
-    /** The Crafter: crafting-table, smithing and stonecutting recipes, crafted inside the block. */
+    /** Any Crafter: crafting-table, smithing and stonecutting recipes, crafted inside the block. */
     static WorkerType crafter() {
-        return Crafter.INSTANCE;
+        return Crafter.ANY;
     }
 
     /**
-     * A Crafter block, for crafting-table, smithing and stonecutting recipes. Has no target: every Crafter runs every
-     * such recipe.
+     * A Crafter block, for crafting-table, smithing and stonecutting recipes. Without a label every Crafter runs the
+     * recipe; with one only the Crafters the player gave that label (case-insensitively), so a group of Crafters can be
+     * kept for some recipes.
+     *
+     * @param label
+     *            the group label, not blank, at most {@link Target#MAX_LABEL} characters; empty for any Crafter (since
+     *            Storage 0.15.0)
      */
-    record Crafter() implements WorkerType {
-        private static final Crafter INSTANCE = new Crafter();
+    record Crafter(Optional<String> label) implements WorkerType {
+        private static final Crafter ANY = new Crafter(Optional.empty());
+
+        /** Throws {@link IllegalArgumentException} for a blank or too long label. */
+        public Crafter {
+            if (label.isPresent() && (label.get().isBlank() || label.get().length() > Target.MAX_LABEL)) {
+                throw new IllegalArgumentException("a group label has 1 to " + Target.MAX_LABEL + " characters");
+            }
+        }
+
+        /** Any Crafter. */
+        public Crafter() {
+            this(Optional.empty());
+        }
     }
 
     /**

@@ -9,7 +9,6 @@ import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.condition.ConditionContent;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
-import dev.silencebound.maxtech.storage.crafting.assembler.AssemblerContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.detect.DetectContent;
 import dev.silencebound.maxtech.storage.crafting.library.LibraryContent;
@@ -168,7 +167,6 @@ public final class ModContent {
         ProviderContent.init();
         WorkerContent.init();
         GeneratorContent.init();
-        AssemblerContent.init();
         CrafterContent.init();
         CraftingTabletContent.init();
         UniversalContent.init();

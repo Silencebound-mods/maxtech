@@ -31,23 +31,20 @@ public interface ProviderDevice extends PatternHost, SettingsCopyable {
 
     /**
      * The blocking setting and the lock mode (B09 item 26) for the blueprint card, as the item holds them; never the
-     * patterns. Block and part share a kind; the crafter has its own.
+     * patterns. Block and part share a kind.
      */
     @Override
     default DeviceSettings copyableSettings() {
         ProviderLogic logic = logic();
-        return new DeviceSettings(
-                logic.crafter() ? ProviderContent.CRAFTER_SETTINGS_KIND : ProviderContent.SETTINGS_KIND, () -> {
-                    DataComponentMap.Builder components = DataComponentMap.builder();
-                    logic.write(components);
-                    return components.build().filter(type -> type.equals(ProviderContent.nonBlockingType())
-                            || type.equals(ProviderContent.lockType()));
-                }, components -> {
-                    if (!logic.crafter()) {
-                        logic.setBlocking(!Boolean.TRUE.equals(components.get(ProviderContent.nonBlockingType())));
-                    }
-                    logic.setLockMode(components.getOrDefault(ProviderContent.lockType(), LockMode.NONE));
-                });
+        return new DeviceSettings(ProviderContent.SETTINGS_KIND, () -> {
+            DataComponentMap.Builder components = DataComponentMap.builder();
+            logic.write(components);
+            return components.build().filter(
+                    type -> type.equals(ProviderContent.nonBlockingType()) || type.equals(ProviderContent.lockType()));
+        }, components -> {
+            logic.setBlocking(!Boolean.TRUE.equals(components.get(ProviderContent.nonBlockingType())));
+            logic.setLockMode(components.getOrDefault(ProviderContent.lockType(), LockMode.NONE));
+        });
     }
 
     /** Jade at a glance: the lock mode, in amber, while it holds batches. */

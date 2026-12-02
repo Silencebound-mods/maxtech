@@ -8,8 +8,6 @@ import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
-import dev.silencebound.maxtech.storage.crafting.assembler.AssemblerCore;
-import dev.silencebound.maxtech.storage.crafting.assembler.CraftingAssemblerBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingRuns;
 import dev.silencebound.maxtech.storage.crafting.job.PatternDispatch;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
@@ -42,10 +40,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
-// PLATFORM-LEAK: the crafter's own buffer is a NeoForge transfer handler its run pulls from (PRD 7.2).
-import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
-// PLATFORM-LEAK: see above.
-import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -54,8 +48,9 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>
  * The push into the machine and the pull of its outputs are the shared {@link MachineRun} (recipe book PR 5), which
- * interfaces in their craft role use too. Crafting patterns go to a {@link CraftingAssemblerBlockEntity} instead, which
- * crafts them on the spot; the run then pulls the results from the assembler's buffer.
+ * interfaces in their craft role use too. Providers run processing patterns only: crafting-table, smithing and
+ * stonecutting recipes run on Crafters from the Recipe Book (recipe book PR 6), so a crafting pattern in a slot is
+ * ignored and a new one is refused.
  *
  * <p>
  * Blocking mode (on by default; processing patterns only) holds new batches while one is in flight or the machine still
@@ -68,12 +63,7 @@ import org.jspecify.annotations.Nullable;
  * network (counted from {@link CraftingDeliveries}, so a machine that pushes into an interface unlocks it too). A
  * locked provider accepts nothing, so dispatch picks another provider or the job waits and names the lock as its stuck
  * reason; an unlock, or any provider on the network finishing its batches, wakes the jobs held that way. The signal is
- * read on neighbour updates only, never polled.
- *
- * <p>
- * The crafter (B09 item 29) is a provider with its own {@link AssemblerCore} in place of a machine: it takes crafting,
- * stonecutting and smithing patterns only, in nine slots without research, crafts every batch itself and pulls the
- * results from its own buffer; it faces no block, so no land claim check applies. Never ticks; server thread.
+ * read on neighbour updates only, never polled. Never ticks; server thread.
  */
 public final class ProviderLogic implements PatternProvider, PatternDispatch, PatternPriorities {
     /** The research unlock that opens the extra slots (area D's Crafting branch). */
@@ -117,10 +107,6 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
     private long resultOwed;
     private int usable = BASE_SLOTS;
     private @Nullable ServerLevel level;
-    private @Nullable CraftingAssemblerBlockEntity assembler;
-    private boolean assemblerKnown;
-    /** The crafter's own crafting part, or null for a provider that works on the block it faces. */
-    private final @Nullable AssemblerCore own;
 
     /**
      * @param pos
@@ -131,18 +117,6 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
      *            marks the holder for saving
      */
     public ProviderLogic(ProviderDevice device, Supplier<BlockPos> pos, Supplier<Direction> facing, Runnable saved) {
-        this(device, pos, facing, saved, null);
-    }
-
-    /**
-     * A provider that crafts itself with {@code own} (the crafter) when it is not null; see the class comment.
-     *
-     * @param facing
-     *            for the crafter, the side its window faces
-     */
-    public ProviderLogic(ProviderDevice device, Supplier<BlockPos> pos, Supplier<Direction> facing, Runnable saved,
-            @Nullable AssemblerCore own) {
-        this.own = own;
         this.device = device;
         this.link = device.deviceLink();
         this.pos = pos;
@@ -151,15 +125,10 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         this.run = new MachineRun(device, pos, facing, new RunHost());
     }
 
-    /** Whether this is a crafter's logic: crafting patterns only, crafted on the spot. */
-    public boolean crafter() {
-        return own != null;
-    }
-
-    /** Whether {@code stack} may go into a pattern slot: a pattern, and for a crafter one it can craft itself. */
-    public static boolean accepts(ItemStack stack, boolean crafter) {
+    /** Whether {@code stack} may go into a pattern slot: a processing pattern. */
+    public static boolean accepts(ItemStack stack) {
         CraftingPattern pattern = PatternItem.pattern(stack);
-        return pattern != null && (!crafter || pattern.kind() == CraftingPattern.Kind.CRAFTING);
+        return pattern != null && pattern.kind() == CraftingPattern.Kind.PROCESSING;
     }
 
     /** The pattern slots; a change re-reads the patterns and tells the network. */
@@ -340,7 +309,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         refresh();
     }
 
-    /** The machine changed or was replaced: forget the cached assembler and look at its output again. */
+    /** The machine changed or was replaced: look at its output again. */
     public void targetChanged() {
         run.targetChanged();
     }
@@ -350,7 +319,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         ServerLevel current = level;
         int extra = (int) StorageServerConfig
                 .loadedOr(() -> StorageServerConfig.CRAFTING_PROVIDER_EXTRA_SLOTS.getAsInt(), 0);
-        boolean unlocked = own == null && extra > 0 && current != null
+        boolean unlocked = extra > 0 && current != null
                 && ResearchUnlocks.isUnlocked(current, device.ownerRecord(), EXTRA_SLOTS_GATE);
         usable = Math.min(MAX_SLOTS, BASE_SLOTS + (unlocked ? extra : 0));
         List<CraftingPattern> next = new ArrayList<>(usable);
@@ -359,7 +328,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         for (int i = 0; i < usable; i++) {
             ItemStack stack = slots.getItem(i);
             CraftingPattern pattern = PatternItem.pattern(stack);
-            if (pattern != null && (own == null || pattern.kind() == CraftingPattern.Kind.CRAFTING)) {
+            if (pattern != null && pattern.kind() == CraftingPattern.Kind.PROCESSING) {
                 next.add(pattern);
                 nextPriorities.add(PatternItem.priority(stack));
                 nextSlots.add(i);
@@ -447,30 +416,9 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         return run.access();
     }
 
-    /** The crafter's own core, else that of the assembler the provider faces, or null; cached until it changes. */
-    private @Nullable AssemblerCore assembler() {
-        if (own != null) {
-            return own;
-        }
-        ServerLevel current = level;
-        if (current == null) {
-            return null;
-        }
-        CraftingAssemblerBlockEntity cached = assembler;
-        if (!assemblerKnown || (cached != null && cached.isRemoved())) {
-            BlockPos target = run.target();
-            cached = current.isLoaded(target)
-                    && current.getBlockEntity(target) instanceof CraftingAssemblerBlockEntity found ? found : null;
-            assembler = cached;
-            assemblerKnown = true;
-        }
-        return cached == null ? null : cached.core();
-    }
-
     /**
-     * Whether a batch of {@code pattern} can go now: the provider has it and faces something that takes it (an
-     * assembler with room for crafting patterns, any inventory or tank for processing ones), and blocking mode does not
-     * hold it.
+     * Whether a batch of {@code pattern} can go now: the provider has it and faces an inventory or tank, and blocking
+     * mode does not hold it.
      */
     @Override
     public boolean canAccept(CraftingPattern pattern) {
@@ -483,14 +431,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
             return false;
         }
         if (pattern.kind() == CraftingPattern.Kind.CRAFTING) {
-            AssemblerCore target = assembler();
-            if (target != null && !target.hasRoom()) {
-                run.setDispatchStuck(StuckReason.MACHINE_FULL);
-            }
-            return target != null && target.hasRoom();
-        }
-        if (own != null) {
-            // A crafter has no machine for processing patterns; its slots never hold one.
+            // Crafting runs on Crafters from the Recipe Book; refresh never lists such a pattern.
             return false;
         }
         CraftingPattern filled = run.fill(pattern);
@@ -505,8 +446,8 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
     }
 
     /**
-     * Puts {@code crafts} crafts' inputs into the machine (or the assembler), all or nothing. Must be called outside
-     * any open transaction: it commits its own.
+     * Puts {@code crafts} crafts' inputs into the machine, all or nothing. Must be called outside any open transaction:
+     * it commits its own.
      */
     @Override
     public boolean pushKinds(CraftingPattern pattern, int crafts, Object2LongMap<StoredKey<?>> inputs) {
@@ -515,19 +456,6 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         }
         ServerLevel current = level;
         if (current == null) {
-            return false;
-        }
-        if (pattern.kind() == CraftingPattern.Kind.CRAFTING) {
-            AssemblerCore target = assembler();
-            NetworkState state = link.network();
-            // A batch the network cannot pay for is refused whole; the dispatcher halves it until one fits.
-            if (target != null && state != null && target.craft(current, pattern, crafts, inputs, state, link)) {
-                pushed(pattern, crafts, current.getGameTime());
-                return true;
-            }
-            if (target != null && target.recipeChanged()) {
-                run.setDispatchStuck(StuckReason.RECIPE_CHANGED);
-            }
             return false;
         }
         CraftingPattern filled = run.fill(pattern);
@@ -699,7 +627,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
 
         @Override
         public boolean canPlaceItem(int slot, ItemStack stack) {
-            return accepts(stack, own != null);
+            return accepts(stack);
         }
 
         @Override
@@ -712,7 +640,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         }
     }
 
-    /** What the provider adds to its machine run: the lock, the assembler and the crafter's own buffer. */
+    /** What the provider adds to its machine run: the lock. */
     private final class RunHost implements MachineRun.Host {
         @Override
         public void saved() {
@@ -725,38 +653,11 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         }
 
         @Override
-        public void targetChanged() {
-            assemblerKnown = false;
-        }
-
-        @Override
         public boolean cleared() {
             boolean held = resultKey != null;
             resultKey = null;
             resultOwed = 0;
             return held;
-        }
-
-        @Override
-        public boolean facesBlock() {
-            return own == null;
-        }
-
-        @Override
-        public @Nullable ResourceHandler<ItemResource> ownOutput() {
-            AssemblerCore self = own;
-            return self == null ? null : self.output();
-        }
-
-        @Override
-        public boolean everything() {
-            return assembler() != null;
-        }
-
-        @Override
-        public boolean bufferEmpty() {
-            AssemblerCore core = assembler();
-            return core == null || core.isEmpty();
         }
     }
 }

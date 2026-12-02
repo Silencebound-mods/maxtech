@@ -1984,3 +1984,11 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 - Create: `ProcessingRecipe` gives `getIngredients()`, `getFluidIngredients()` (`SizedFluidIngredient`),
   `getRollableResults()` (`ProcessingOutput`: stack and chance) and `getFluidResults()`; recipe types are
   `create:pressing`, `mixing`, `compacting`, `milling`, `crushing`.
+- Lib's shim `StacksResourceHandler` (1.21.1 transfer): `onContentsChanged(index, previous)` runs once per changed index
+  when the root transaction commits (`onRootCommit`), and directly on `set`; a handler that turns its input into output
+  there (the GameTest sawmill) sees only committed inserts. Verified in `lib.shim.transfer.StacksResourceHandler`.
+- Lib's `Gate.Cache.test` answers from its cache until the team's research revision, the membership version or the
+  owner changes, so a `Research.revoke` is seen by the next test without a listener (`ResearchListener` has no revoke
+  callback). Storage's `WorldGate` wraps it with `Waiters` for the completion wake.
+- `StuckReason` cannot be loaded in Storage's JUnit tests: its constructor queues translations through `ModContent`,
+  which throws outside the game. Cover rows that name a reason in a GameTest.

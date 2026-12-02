@@ -9,13 +9,11 @@ import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
-import dev.silencebound.maxtech.storage.crafting.assembler.AssemblerCore;
-import dev.silencebound.maxtech.storage.crafting.assembler.CraftingDisplay;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderDevice;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderLogic;
 import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.crafting.worker.WorkerHost;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -35,21 +33,21 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The crafter's block entity (B09 item 29): a pattern provider ({@link ProviderLogic} in crafter mode) whose machine is
- * its own {@link AssemblerCore}. Its nine slots take crafting, stonecutting and smithing patterns, which the network
- * registers like any provider's; a job's batch is crafted on the spot from the inputs the job hands over, the network
- * pays {@code crafting.crafterEnergyPerCraft} MU per craft in the same transaction, and the provider's output task
- * pulls the results from the buffer into the network. The patterns and any results still in the buffer drop with the
- * block, in its item. Never ticks.
+ * The Crafter's block entity (recipe book PR 6): one {@link CrafterWorker} for the network's Recipe Book, with no
+ * pattern slots. Jobs hand it batches of crafting-table, smithing and stonecutting recipes, which its
+ * {@link CrafterCore} crafts on the spot; the results still in its buffer drop with the block, in its item. Its device
+ * label is its group label. Never ticks.
  */
-public final class CrafterBlockEntity extends StorageDeviceBlockEntity implements ProviderDevice, CraftingDisplay {
+public final class CrafterBlockEntity extends StorageDeviceBlockEntity implements WorkerHost, CraftingDisplay {
     /** How far beyond block reach the menu stays usable, as for vanilla containers. */
     private static final double RANGE_BUFFER = 4.0;
+    private static final String RUN = "craft";
 
-    private final AssemblerCore core = new AssemblerCore(this::setChanged, this::displayChanged,
+    private final CrafterCore core = new CrafterCore(this::setChanged, this::displayChanged,
             StorageServerConfig.CRAFTING_CRAFTER_ENERGY_PER_CRAFT);
-    private final ProviderLogic logic = new ProviderLogic(this, this::getBlockPos, this::facing, this::setChanged,
-            core);
+    private final CrafterWorker worker = new CrafterWorker(this, this::getBlockPos, this::facing, core,
+            this::setChanged);
+    private final List<CrafterWorker> self = List.of(worker);
 
     public CrafterBlockEntity(BlockPos pos, BlockState state) {
         super(CrafterContent.BLOCK_ENTITY.get(), pos, state);
@@ -77,17 +75,23 @@ public final class CrafterBlockEntity extends StorageDeviceBlockEntity implement
         return getBlockState().getValue(CrafterBlock.FACING);
     }
 
+    /** Its one worker, registered while its owner's team has the Interface research. */
     @Override
-    public ProviderLogic logic() {
-        return logic;
+    public List<CrafterWorker> workers() {
+        return worker.available() ? self : List.of();
+    }
+
+    /** The worker, registered or not; tests and the screen read it. */
+    public CrafterWorker worker() {
+        return worker;
     }
 
     /** The crafting part: the buffer, the crafts and the display. */
-    public AssemblerCore core() {
+    public CrafterCore core() {
         return core;
     }
 
-    @Override
+    /** Whether {@code player} may still use its screen. */
     public boolean stillValid(Player player) {
         return !isRemoved() && player.canInteractWithBlock(getBlockPos(), RANGE_BUFFER);
     }
@@ -102,28 +106,20 @@ public final class CrafterBlockEntity extends StorageDeviceBlockEntity implement
         return CraftingDisplay.bit(facing());
     }
 
-    /**
-     * At a glance: what it crafts now, or its lock while that holds batches (B09 item 26), and how many of its slots
-     * hold a pattern.
-     */
+    /** At a glance: what it crafts now, and how many crafts it runs of how many at once. */
     @Override
     public void addGlance(BlockInfoRequest request, BlockInfoSink sink) {
         ItemStack crafting = craftingItem();
-        if (logic.locked() != null) {
-            ProviderDevice.glance(logic, sink);
-        } else if (!crafting.isEmpty()) {
+        if (!crafting.isEmpty()) {
             sink.line(Component.translatable(CrafterContent.INFO_CRAFTING, crafting.getHoverName()));
         }
-        int held = logic.patterns().size();
-        sink.pips(Component.translatable(CrafterContent.INFO_PATTERNS, held, ProviderLogic.BASE_SLOTS), held,
-                ProviderLogic.BASE_SLOTS);
+        sink.line(Component.translatable(CrafterContent.INFO_AT_ONCE, worker.inFlight(), worker.parallel()));
     }
 
-    /** Why it holds a craft up, if it does. */
+    /** Why it holds crafts up, if it does. */
     @Override
     public void addDetails(BlockInfoRequest request, BlockInfoSink sink) {
-        ProviderDevice.details(logic, sink);
-        StuckReason stuck = logic.stuck();
+        StuckReason stuck = worker.stuck();
         if (stuck != null) {
             sink.line(
                     Component.translatable(CrafterContent.INFO_STUCK, Component.translatable(stuck.translationKey())));
@@ -152,14 +148,19 @@ public final class CrafterBlockEntity extends StorageDeviceBlockEntity implement
     public void onLoad() {
         super.onLoad();
         if (level instanceof ServerLevel server) {
-            logic.start(server);
+            worker.start(server);
         }
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        worker.removed();
     }
 
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        logic.write(components);
         core.write(components, ModDataComponents.CRAFTER_BUFFER.get());
     }
 
@@ -167,7 +168,6 @@ public final class CrafterBlockEntity extends StorageDeviceBlockEntity implement
     protected void applyImplicitComponents(BlockEntity.DataComponentInput portInput) {
         DataComponentHolder components = ComponentInputs.holder(portInput::get);
         super.applyImplicitComponents(portInput);
-        logic.read(components);
         core.read(components, ModDataComponents.CRAFTER_BUFFER.get());
     }
 
@@ -175,14 +175,14 @@ public final class CrafterBlockEntity extends StorageDeviceBlockEntity implement
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider portRegistries) {
         ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), portRegistries, tag);
         super.saveAdditional(tag, portRegistries);
-        logic.save(output);
+        worker.save(output.child(RUN));
         core.save(output);
     }
 
     @Override
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
-        logic.load(input);
+        input.child(RUN).ifPresent(worker::load);
         core.load(input);
         // A client's update carries the display; a save never does, so a loaded crafter shows nothing.
         core.loadDisplay(input);

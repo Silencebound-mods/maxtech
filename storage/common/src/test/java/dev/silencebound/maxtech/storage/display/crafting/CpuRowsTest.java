@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.display.crafting;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import dev.silencebound.maxtech.storage.crafting.worker.WorkerCounts;
 import dev.silencebound.maxtech.storage.display.ScreenRows;
 import java.util.ArrayList;
 import java.util.List;
@@ -97,5 +98,19 @@ class CpuRowsTest {
         assertEquals(CraftingTexts.CPU_LIST_STATUS_TOP, key(rows.status()));
         assertEquals(List.of(8, 11), args(rows.status()));
         assertEquals(CraftingTexts.CPU_LIST_NONE, key(CpuRows.list(List.of()).rows().getFirst().text()));
+    }
+
+    @Test
+    void bookStepNamesItsWorkerGroupLoad() {
+        CpuRows.Step busy = new CpuRows.Step(Component.literal("busy"), null, 8, 5, 2, 0,
+                new WorkerCounts(2, 5, List.of()));
+        CpuRows.Step idle = new CpuRows.Step(Component.literal("idle"), null, 8, 8, 0, 1,
+                new WorkerCounts(0, 2, List.of()));
+        ScreenRows rows = CpuRows.list(List.of(busy, idle));
+        assertEquals(1, rows.rows().size(), "a step without crafts in flight or a stuck group does not show");
+        ScreenRows.Row row = rows.rows().getFirst();
+        assertEquals(CraftingTexts.CPU_STEP_WORKERS, key(row.note()));
+        assertEquals(List.of(3L, 8L, 2, 5), args(row.note()));
+        assertEquals(ScreenRows.GOOD, row.tone());
     }
 }

@@ -1,7 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.crafter;
 
 import com.mojang.serialization.MapCodec;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderMenu;
 import dev.silencebound.maxtech.storage.network.LinkLook;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlock;
@@ -24,9 +23,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The crafter block: {@link #FACING} is the side of its glass window, towards the player who placed it; it links to the
- * network on every side. Drops with its patterns and the results still in its buffer (the device block's drops carry
- * the block entity's components). No ticker: its work runs on the network's scheduler.
+ * The Crafter block: {@link #FACING} is the side of its glass window, towards the player who placed it; it links to the
+ * network on every side. Drops with the results still in its buffer (the device block's drops carry the block entity's
+ * components). No ticker: its work runs on the network's scheduler.
  */
 public final class CrafterBlock extends StorageDeviceBlock {
     public static final MapCodec<CrafterBlock> CODEC = simpleCodec(CrafterBlock::new);
@@ -68,24 +67,14 @@ public final class CrafterBlock extends StorageDeviceBlock {
         return new CrafterBlockEntity(pos, state);
     }
 
-    /** The lock mode may read the redstone signal (B09 item 26). */
-    @Override
-    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos orientation,
-            boolean movedByPiston) {
-        super.neighborChanged(state, level, pos, block, orientation, movedByPiston);
-        if (level.getBlockEntity(pos) instanceof CrafterBlockEntity entity) {
-            entity.logic().redstoneChanged();
-        }
-    }
-
-    /** Opens the crafter's pattern slots (the provider's screen) for players its owner lets in. */
+    /** Opens the Crafter's screen (status and label) for players its owner lets in. */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
             BlockHitResult hit) {
         if (player instanceof ServerPlayer serverPlayer
                 && level.getBlockEntity(pos) instanceof CrafterBlockEntity entity
                 && NetworkAccess.canConfigure(player, entity)) {
-            ProviderMenu.open(serverPlayer, entity, pos, getName());
+            CrafterMenu.open(serverPlayer, entity, pos, getName());
         }
         return InteractionResult.SUCCESS;
     }

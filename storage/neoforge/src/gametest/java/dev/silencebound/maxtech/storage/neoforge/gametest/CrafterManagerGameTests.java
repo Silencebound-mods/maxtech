@@ -121,7 +121,7 @@ public final class CrafterManagerGameTests {
     }
 
     private static CraftingPattern sticks() {
-        return new CraftingPattern(CraftingPattern.Kind.CRAFTING,
+        return new CraftingPattern(CraftingPattern.Kind.PROCESSING,
                 List.of(new PatternInput(new PatternIngredient.Exact(StorageKeys.of(ItemKey.of(Items.OAK_PLANKS))), 2,
                         Optional.empty(), false)),
                 List.of(new PatternOutput(STICK, 4, 1f)), Optional.empty(), Optional.empty());

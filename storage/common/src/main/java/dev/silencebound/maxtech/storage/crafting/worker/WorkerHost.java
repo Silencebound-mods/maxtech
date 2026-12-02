@@ -22,4 +22,8 @@ public interface WorkerHost extends NetworkDevice {
     default List<Block> facedBlocks() {
         return List.of();
     }
+
+    /** The device joined a network (it is that network's member now). Default: nothing. */
+    default void joined() {
+    }
 }

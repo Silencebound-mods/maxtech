@@ -1,4 +1,4 @@
-package dev.silencebound.maxtech.storage.crafting.assembler;
+package dev.silencebound.maxtech.storage.crafting.crafter;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
@@ -14,13 +14,13 @@ import net.minecraft.world.item.crafting.ShapedRecipe;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Lays a crafting pattern's inputs out on a grid (M7 C1). Patterns list only their filled cells, in grid order, so the
- * grid comes from the recipe: a shaped recipe's non-empty cells take the inputs in order (then the same mirrored, for a
- * pattern encoded from a mirrored layout); every recipe also gets the inputs row by row on a 3 x 3 grid, which is all a
- * shapeless recipe needs. An input of amount n fills n cells. The assembler uses the first layout the recipe matches.
- * Server thread.
+ * Lays a crafting pattern's inputs out on a grid (M7 C1, now the Crafter's). Patterns list only their filled cells, in
+ * grid order, so the grid comes from the recipe: a shaped recipe's non-empty cells take the inputs in order (then the
+ * same mirrored, for a pattern encoded from a mirrored layout); every recipe also gets the inputs row by row on a 3 x 3
+ * grid, which is all a shapeless recipe needs. An input of amount n fills n cells. The Crafter uses the first layout
+ * the recipe matches. Server thread.
  */
-final class AssemblerGrid {
+final class CrafterGrid {
     /** One layout: {@code width} x {@code height} cells, row by row, and which cells hold a returned input. */
     static final class Layout {
         private final int width;
@@ -53,7 +53,7 @@ final class AssemblerGrid {
         }
     }
 
-    private AssemblerGrid() {
+    private CrafterGrid() {
     }
 
     /** The layouts to try for {@code pattern} with {@code keys} as its inputs; empty when nothing fits a 3 x 3 grid. */

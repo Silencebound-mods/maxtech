@@ -6,20 +6,19 @@ navigation:
 item_ids:
   - maxtech_storage:pattern_provider
   - maxtech_storage:pattern_provider_part
-  - maxtech_storage:crafting_assembler
-  - maxtech_storage:crafter
   - maxtech_storage:generator_provider
 ---
 
 # Pattern Providers
 
 A <ItemLink id="maxtech_storage:pattern_provider" /> holds [patterns](patterns.md) and runs them on the block it faces
-(as a cable part, the block beyond the face). Its patterns become craftable on the network.
+(as a cable part, the block beyond the face). Its patterns become craftable on the network. Providers run processing
+patterns only; crafting-table, stonecutter and smithing recipes run on a [Crafter](crafter.md).
 
 <GameScene zoom="3" interactive={true}>
 <ImportStructure src="providers.nbt" />
 <DiamondAnnotation pos="1.5 1 1.5" color="#ff00e5ff">
-Provider on a crafting assembler
+Pattern provider
 </DiamondAnnotation>
 <DiamondAnnotation pos="2.5 1 1.5" color="#ff00e5ff">
 Provider part on a furnace
@@ -52,24 +51,7 @@ Set in the **Mode & redstone** tab, on top of blocking mode:
   provider or an [interface](interface.md)).
 
 A locked provider takes no work: a job uses another provider with the pattern, or waits and shows "Provider locked"
-as its stuck reason. The crafter has the same modes.
-
-## Crafting patterns
-
-Crafting-table patterns need a <ItemLink id="maxtech_storage:crafting_assembler" /> in front of the provider, or a
-<ItemLink id="maxtech_storage:crafter" />. Each assembler craft costs
-<Config key="crafting.assemblerEnergyPerCraft" unit="MU" />.
-
-<RecipeFor id="maxtech_storage:crafting_assembler" />
-
-## Crafter
-
-A <ItemLink id="maxtech_storage:crafter" /> is a provider and assembler in one block: it holds nine crafting,
-stonecutting or smithing patterns and crafts them itself when a job needs them. Each craft costs
-<Config key="crafting.crafterEnergyPerCraft" unit="MU" />. With the same pattern in several places, the higher pattern
-priority gets the work first. The crafter and the assembler show the item they craft behind their glass.
-
-<RecipeFor id="maxtech_storage:crafter" />
+as its stuck reason.
 
 ## Crafter manager
 
@@ -82,6 +64,7 @@ pattern held on the cursor goes into the next provider you pick. Changing a prov
 
 A <ItemLink id="maxtech_storage:generator_provider" /> faces a machine that makes something from nothing, such as a
 cobblestone generator. Set the output in its screen; the network then counts it as craftable. It gives a redstone
-signal while a job needs the output and pulls what arrives. Face it at the machine itself, not a shared chest.
+signal while a job needs the output and pulls what arrives. Face it at the machine itself, not a shared chest. It also
+runs the Recipe Book's generator recipes for the block it faces, or for its label as the group.
 
 <RecipeFor id="maxtech_storage:generator_provider" />

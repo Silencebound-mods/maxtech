@@ -48,6 +48,10 @@ public final class CraftingTexts {
     public static final String CPU_LIST_STATUS_TOP = CPU + "list_status_top";
     public static final String CPU_LIST_NONE = CPU + "list_none";
     public static final String CPU_STEP = CPU + "step";
+    /** A Recipe Book step with its worker group: "3/8, 2 of 5 busy". */
+    public static final String CPU_STEP_WORKERS = CPU + "step_workers";
+    /** A Recipe Book step whose worker group holds it up: "3/8, stuck: the machine is full". */
+    public static final String CPU_STEP_STUCK = CPU + "step_stuck";
     public static final String CPU_HINT = CPU + "hint";
 
     private CraftingTexts() {
@@ -94,6 +98,8 @@ public final class CraftingTexts {
         add(CPU_LIST_STATUS_TOP, "top %s of %s running");
         add(CPU_LIST_NONE, "No step running");
         add(CPU_STEP, "%s/%s, %s running");
+        add(CPU_STEP_WORKERS, "%s/%s, %s of %s busy");
+        add(CPU_STEP_STUCK, "%s/%s, stuck: %s");
         add(CPU_HINT, "The network's crafting CPUs. One line per CPU shows its item, progress and time left; "
                 + "Running steps lists the steps with crafts in machines now. Change it with the style button.");
     }

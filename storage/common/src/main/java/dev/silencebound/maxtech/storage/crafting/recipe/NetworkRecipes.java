@@ -170,6 +170,11 @@ public final class NetworkRecipes {
         workerGeneration++;
     }
 
+    /** Bumped whenever a worker joins, leaves or changes what it runs; views compare it to see a change. */
+    public long generation() {
+        return workerGeneration;
+    }
+
     /** Adds {@code listener} for status changes of this network's workers; adding one twice adds it once. */
     public void listen(StatusListener listener) {
         if (!listeners.contains(listener)) {

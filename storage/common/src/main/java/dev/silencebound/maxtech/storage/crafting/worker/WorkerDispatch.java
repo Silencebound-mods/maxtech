@@ -12,6 +12,8 @@ import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.List;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Sends a Recipe Book step to the group of its recipe's worker type (recipe book PR 5; replaces
@@ -34,8 +36,40 @@ public final class WorkerDispatch {
     private static int[] ticks = new int[8];
     private static int[] shares = new int[8];
     private static final Object2LongOpenHashMap<StoredKey<?>> SHARE = new Object2LongOpenHashMap<>();
+    /** The job and step of the dispatch running now, for workers that keep them with a batch; null outside one. */
+    private static @Nullable UUID job;
+    private static int step = -1;
 
     private WorkerDispatch() {
+    }
+
+    /**
+     * The job whose step is being handed over now, or null outside a dispatch or for one without a job (a test). A
+     * worker keeps it with the batch so it can tell the job when the batch is lost.
+     */
+    public static @Nullable UUID job() {
+        return job;
+    }
+
+    /** The step of {@link #job()} being handed over now; -1 outside a dispatch. */
+    public static int step() {
+        return step;
+    }
+
+    /**
+     * {@link #dispatch(NetworkState, Recipe, CraftingPattern, int, Object2LongMap)} for step {@code index} of
+     * {@code job}.
+     */
+    public static int dispatch(NetworkState network, Recipe recipe, CraftingPattern pattern, int crafts,
+            Object2LongMap<StoredKey<?>> inputs, UUID forJob, int index) {
+        job = forJob;
+        step = index;
+        try {
+            return dispatch(network, recipe, pattern, crafts, inputs);
+        } finally {
+            job = null;
+            step = -1;
+        }
     }
 
     /**
@@ -72,6 +106,10 @@ public final class WorkerDispatch {
             int sent = 0;
             for (int i = 0; i < n; i++) {
                 int share = shares[i];
+                if (GROUP.get(i) instanceof BoundedWorker bounded) {
+                    // A Crafter takes only so many crafts at once; the rest waits for the next run.
+                    share = Math.min(share, bounded.room());
+                }
                 while (share > 0) {
                     if (push(GROUP.get(i), recipe, pattern, share, inputs)) {
                         sent += share;

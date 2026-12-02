@@ -3,9 +3,8 @@ package dev.silencebound.maxtech.storage.neoforge.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageClientConfig;
-import dev.silencebound.maxtech.storage.crafting.assembler.AssemblerContent;
-import dev.silencebound.maxtech.storage.crafting.assembler.CraftingDisplay;
 import dev.silencebound.maxtech.storage.crafting.crafter.CrafterContent;
+import dev.silencebound.maxtech.storage.crafting.crafter.CraftingDisplay;
 import dev.silencebound.maxtech.storage.shim.render.BlockEntityRenderState;
 import dev.silencebound.maxtech.storage.shim.render.BlockEntityRenderer;
 import dev.silencebound.maxtech.storage.shim.render.CameraRenderState;
@@ -30,13 +29,12 @@ import org.joml.Quaternionf;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The item a crafter or crafting assembler is crafting, turning slowly in the middle of the block behind its glass (B09
- * item 29, like AE2's molecular assembler; the owner's exception to "only the controller animates", which is about
- * textures). Draws only while the block reports an item ({@link CraftingDisplay#craftingItem()}, synced and cleared by
- * time), within {@code visuals.craftingDisplayDistance} blocks, with {@code visuals.craftingDisplay} on and the camera
- * in front of one of its windows; {@link #shouldRender} checks all that before a render state exists, so an idle block
- * costs a few comparisons a frame and allocates nothing. Vanilla item rendering with the light at the block. Client
- * render thread.
+ * The item the Crafter is crafting, turning slowly in the middle of the block behind its glass (B09 item 29, like AE2's
+ * molecular assembler; the owner's exception to "only the controller animates", which is about textures). Draws only
+ * while the block reports an item ({@link CraftingDisplay#craftingItem()}, synced and cleared by time), within
+ * {@code visuals.craftingDisplayDistance} blocks, with {@code visuals.craftingDisplay} on and the camera in front of
+ * one of its windows; {@link #shouldRender} checks all that before a render state exists, so an idle block costs a few
+ * comparisons a frame and allocates nothing. Vanilla item rendering with the light at the block. Client render thread.
  */
 final class CraftingDisplayRenderer<T extends BlockEntity & CraftingDisplay>
         implements
@@ -111,7 +109,7 @@ final class CraftingDisplayRenderer<T extends BlockEntity & CraftingDisplay>
         return CraftingDisplay.seenThroughWindow(entity.windowMask(), dx, dy, dz);
     }
 
-    /** Registers the renderer for both blocks with a window. */
+    /** Registers the renderer for the Crafter. */
     @EventBusSubscriber(modid = MaxtechStorage.MOD_ID, value = Dist.CLIENT)
     static final class Registration {
         private Registration() {
@@ -119,8 +117,6 @@ final class CraftingDisplayRenderer<T extends BlockEntity & CraftingDisplay>
 
         @SubscribeEvent
         static void renderers(EntityRenderersEvent.RegisterRenderers event) {
-            event.registerBlockEntityRenderer(AssemblerContent.BLOCK_ENTITY.get(),
-                    BlockEntityRenderer.of(CraftingDisplayRenderer::new));
             event.registerBlockEntityRenderer(CrafterContent.BLOCK_ENTITY.get(),
                     BlockEntityRenderer.of(CraftingDisplayRenderer::new));
         }

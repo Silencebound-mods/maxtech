@@ -21,6 +21,11 @@ import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
+import dev.silencebound.maxtech.storage.api.crafting.Recipe;
+import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
+import dev.silencebound.maxtech.storage.crafting.library.LibraryContent;
+import dev.silencebound.maxtech.storage.crafting.library.LibraryCoreBlockEntity;
+import dev.silencebound.maxtech.storage.crafting.library.LibraryShelfBlockEntity;
 import dev.silencebound.maxtech.storage.bulk.BulkContent;
 import dev.silencebound.maxtech.storage.bulk.BulkDriveBlockEntity;
 import dev.silencebound.maxtech.storage.cable.CableContent;
@@ -42,7 +47,7 @@ import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.creative.CreativeEnergyContent;
 import dev.silencebound.maxtech.storage.energy.EnergyContent;
-import dev.silencebound.maxtech.storage.crafting.assembler.AssemblerContent;
+import dev.silencebound.maxtech.storage.crafting.crafter.CrafterContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.job.CraftLimits;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
@@ -119,12 +124,15 @@ import dev.silencebound.maxtech.storage.tool.zone.ZonePainterContent;
 import dev.silencebound.maxtech.storage.world.WorldContent;
 import dev.silencebound.maxtech.storage.world.WorldDeviceBlockEntity;
 import dev.silencebound.maxtech.storage.dev.ShowcaseBridges.Foreign;
+import static java.nio.charset.StandardCharsets.UTF_8;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -1084,7 +1092,7 @@ public final class Showcase {
         return controller;
     }
 
-    /** A terminal to ask for sticks, a CPU, and a pattern provider that feeds a crafting assembler. */
+    /** A terminal to ask for sticks, a CPU, and a Crafter, which crafts them from the network's Recipe Book. */
     private static BlockPos crafting(Pad pad) {
         BlockPos controller = pad.hub(13);
         pad.drive(3, DEVICES, cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
@@ -1093,26 +1101,22 @@ public final class Showcase {
         pad.label(6, 2, "CPU", "runs the jobs");
         pad.place(9, 0, DEVICES, TerminalContent.TERMINAL.get(), Direction.NORTH);
         pad.label(9, 2, "Terminal", "request sticks here");
-        pad.provider(12, DEVICES, Direction.NORTH, PatternItem
-                .encode(pattern(CraftingPattern.Kind.CRAFTING, Items.OAK_PLANKS, 2, Items.STICK, 4, "stick")));
-        pad.place(12, 0, DEVICES - 1, AssemblerContent.ASSEMBLER.get(), null);
-        pad.label(12, 2, "Pattern provider", "planks to sticks");
+        pad.bookCrafter(12, DEVICES, 13);
+        pad.label(12, 2, "Crafter", "planks to sticks");
         pad.limitJobs(controller);
         pad.stock(controller, StorageKeys.of(ItemKey.of(Items.OAK_PLANKS)), 256);
         return controller;
     }
 
-    /** A stock keeper that keeps 32 sticks, crafted through a provider and an assembler. */
+    /** A stock keeper that keeps 32 sticks, crafted by a Crafter from the network's Recipe Book. */
     private static BlockPos keeper(Pad pad) {
         BlockPos controller = pad.hub(13);
         pad.drive(3, DEVICES, cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
         pad.label(3, 2, "Drive", "holds the planks");
         pad.cpu(6);
         pad.label(6, 2, "CPU", "runs the jobs");
-        pad.provider(9, DEVICES, Direction.NORTH, PatternItem
-                .encode(pattern(CraftingPattern.Kind.CRAFTING, Items.OAK_PLANKS, 2, Items.STICK, 4, "stick")));
-        pad.place(9, 0, DEVICES - 1, AssemblerContent.ASSEMBLER.get(), null);
-        pad.label(9, 2, "Pattern provider", "planks to sticks");
+        pad.bookCrafter(9, DEVICES, 10);
+        pad.label(9, 2, "Crafter", "planks to sticks");
         StockKeeperBlockEntity keeper = pad.entity(pad.place(12, 0, DEVICES, StockKeeperContent.KEEPER.get(), null),
                 StockKeeperBlockEntity.class);
         if (keeper != null) {
@@ -1285,10 +1289,8 @@ public final class Showcase {
         pad.labelAt(6, 1, 10, 2, "Drive", "priority follows lever");
         pad.cpu(9, 9);
         pad.labelAt(9, 1, 10, 2, "CPU", "runs the sticks job");
-        pad.provider(12, 9, Direction.NORTH, PatternItem
-                .encode(pattern(CraftingPattern.Kind.CRAFTING, Items.OAK_PLANKS, 2, Items.STICK, 4, "stick")));
-        pad.place(12, 0, 8, AssemblerContent.ASSEMBLER.get(), null);
-        pad.labelAt(12, 1, 10, 2, "Pattern provider", "planks to sticks");
+        pad.bookCrafter(12, 9, 11);
+        pad.labelAt(12, 1, 10, 2, "Crafter", "planks to sticks");
         pad.stock(controller, COBBLE, 50);
         pad.stock(controller, StorageKeys.of(ItemKey.of(Items.OAK_PLANKS)), 256);
         if (logic != null) {
@@ -1341,9 +1343,20 @@ public final class Showcase {
         return stack;
     }
 
+    /** Two oak planks to four sticks for any Crafter, as the crafting stations' Recipe Book holds it. */
+    private static final Recipe STICKS = new Recipe(UUID.nameUUIDFromBytes("showcase sticks".getBytes(UTF_8)),
+            Recipe.Mode.CRAFTING,
+            List.of(new PatternInput(new PatternIngredient.Exact(StorageKeys.of(ItemKey.of(Items.OAK_PLANKS))), 2,
+                    Optional.empty(), false)),
+            List.of(StorageKeys.of(ItemKey.of(Items.OAK_PLANKS))),
+            List.of(new PatternOutput(StorageKeys.of(ItemKey.of(Items.STICK)), 4, 1f)),
+            Optional.of(ResourceLocation.withDefaultNamespace("crafting")),
+            Optional.of(ResourceLocation.withDefaultNamespace("stick")), WorkerType.crafter(), 0, true,
+            Recipe.Source.MANUAL, Recipe.Substitutes.NONE, Map.of());
+
     /**
-     * A one-input pattern. A crafting pattern names its vanilla {@code recipe}: without it the assembler lays the
-     * inputs out row by row, which matches no shaped recipe such as sticks.
+     * A one-input pattern. A crafting pattern names its vanilla {@code recipe}: without it a Crafter lays the inputs
+     * out row by row, which matches no shaped recipe such as sticks.
      */
     static CraftingPattern pattern(CraftingPattern.Kind kind, Item input, long in, Item output, long out,
             @Nullable String recipe) {
@@ -1619,6 +1632,32 @@ public final class Showcase {
 
         void provider(int x, int z, Direction facing, ItemStack pattern) {
             provider(x, 0, z, facing, pattern);
+        }
+
+        /**
+         * A Crafter at ({@code x}, {@code z}) and the Recipe Library at ({@code libraryX}, {@code z}) with a shelf
+         * north of it holding recipe memory; once the library works, its book gets the sticks recipe. Both must touch
+         * the station's cable.
+         */
+        void bookCrafter(int x, int z, int libraryX) {
+            place(x, 0, z, CrafterContent.CRAFTER.get(), Direction.NORTH);
+            BlockPos core = place(libraryX, 0, z, LibraryContent.CORE.get(), null);
+            LibraryShelfBlockEntity shelf = entity(place(libraryX, 0, z - 1, LibraryContent.SHELF.get(), null),
+                    LibraryShelfBlockEntity.class);
+            if (shelf != null) {
+                shelf.insert(new ItemStack(LibraryContent.MEMORY_1.get()));
+            }
+            later(level, core, () -> {
+                if (!(level.getBlockEntity(core) instanceof LibraryCoreBlockEntity library)) {
+                    // Cleared or rebuilt meanwhile.
+                    return true;
+                }
+                if (!library.formed() || !library.inCharge() || library.capacity() == 0) {
+                    return false;
+                }
+                library.add(STICKS);
+                return true;
+            });
         }
 
         /** A pattern provider facing the machine it feeds, holding {@code pattern}. */

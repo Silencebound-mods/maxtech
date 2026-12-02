@@ -22,6 +22,7 @@ import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -48,12 +49,18 @@ import org.jspecify.annotations.Nullable;
  * up to {@link MachineRun#MAX_LEFTOVER_TICKS}: no event says that a machine used up its inputs. The wait ends with the
  * next accepted batch. Never ticks; server thread.
  */
-public final class MachineWorker implements Worker {
+public final class MachineWorker implements WorkerPlace {
+    /**
+     * Batches a worker loses in a row (its machine broke, or took the inputs and gave nothing back) before it is stuck
+     * with {@link StuckReason#MACHINE_LOST}; each loss is sent to the group again (owner decision 2026-12-02).
+     */
+    public static final int MAX_LOST = 3;
     private final NetworkDevice device;
     private final DeviceLink link;
     private final Direction side;
     private final Supplier<BlockingMode> mode;
     private final Runnable saved;
+    private final BooleanSupplier researched;
     private final MachineRun run;
     private @Nullable ServerLevel level;
     /** The block on the side as last seen, whatever it is; null before the first look. */
@@ -73,6 +80,8 @@ public final class MachineWorker implements Worker {
     /** Game time a dispatch stuck reason is checked again, and the wait before the next such check. */
     private long retryAt = -1;
     private int stuckDelay;
+    /** Batches lost in a row since the last one whose output came back, or since the machine changed. */
+    private int lostInRow;
     /** The last recipe converted, its pattern and the pattern with the machine's faces filled in. */
     private @Nullable Recipe lastRecipe;
     private @Nullable CraftingPattern lastPattern;
@@ -87,14 +96,18 @@ public final class MachineWorker implements Worker {
      *            the interface's blocking mode
      * @param saved
      *            marks the interface for saving
+     * @param researched
+     *            whether the owner's team still has the Interface research; asked on every dispatch, so a revoked
+     *            research drops the worker
      */
     public MachineWorker(NetworkDevice device, Supplier<BlockPos> pos, Direction side, Supplier<BlockingMode> mode,
-            Runnable saved) {
+            Runnable saved, BooleanSupplier researched) {
         this.device = device;
         this.link = device.deviceLink();
         this.side = side;
         this.mode = mode;
         this.saved = saved;
+        this.researched = researched;
         this.run = new MachineRun(device, pos, () -> side, new RunHost());
     }
 
@@ -158,8 +171,15 @@ public final class MachineWorker implements Worker {
         lastPattern = null;
         lastFilled = null;
         if (next == null && (run.inFlight() > 0 || !run.idle())) {
-            // The machine is gone with what it held: its batches will not come back.
+            // The machine is gone with what it held: its jobs send the batches again.
             run.clearPending();
+        }
+        if (next != null) {
+            // Another machine: what the last one lost says nothing about it.
+            lostInRow = 0;
+            if (run.dispatchStuck() == StuckReason.MACHINE_LOST) {
+                run.setDispatchStuck(null);
+            }
         }
         run.access().targetChanged();
         statusUpdate();
@@ -207,7 +227,14 @@ public final class MachineWorker implements Worker {
         return run.inFlight() > 0 || resultKey != null ? Status.BUSY : Status.IDLE;
     }
 
+    /** The machine worked. */
+    @Override
+    public BlockPos pos() {
+        return run.target();
+    }
+
     /** Why the worker cannot go on, or null: output blocked, a machine without power, a short or refused batch. */
+    @Override
     public @Nullable StuckReason stuck() {
         StuckReason output = run.outputStuck();
         if (output != null) {
@@ -229,6 +256,11 @@ public final class MachineWorker implements Worker {
         return run.inFlight();
     }
 
+    /** Batches lost in a row; tests read it. */
+    public int lostInRow() {
+        return lostInRow;
+    }
+
     /** The wait in ticks before a full machine is checked again; 0 while not stuck as full. Tests read it. */
     public int stuckDelay() {
         return stuckDelay;
@@ -242,7 +274,7 @@ public final class MachineWorker implements Worker {
     @Override
     public boolean canAccept(Recipe recipe) {
         if (link.stopped() || recipe.mode() != Recipe.Mode.PROCESSING || !runs(recipe.worker()) || !run.ready()
-                || stuck() != null) {
+                || stuck() != null || !researched.getAsBoolean()) {
             return false;
         }
         CraftingPattern filled = filled(recipe);
@@ -331,6 +363,11 @@ public final class MachineWorker implements Worker {
     private void setResult(@Nullable StoredKey<?> key, long owed) {
         resultKey = key;
         resultOwed = owed;
+        recount();
+    }
+
+    /** Its interface joined a network: a result hold read from a save counts there at once. */
+    public void joined() {
         recount();
     }
 
@@ -470,6 +507,22 @@ public final class MachineWorker implements Worker {
         }
 
         @Override
+        public void lost(int batches) {
+            lostInRow += batches;
+            if (lostInRow >= MAX_LOST && block != null) {
+                // The group's other workers take the retries; this one waits for another machine.
+                run.setDispatchStuck(StuckReason.MACHINE_LOST);
+                retryAt = -1;
+            }
+            statusUpdate();
+        }
+
+        @Override
+        public void batchDone() {
+            lostInRow = 0;
+        }
+
+        @Override
         public int runTask(MachineRun machine, StorageTransfer transfer, long gameTime) {
             if (relook) {
                 relook = false;
@@ -481,7 +534,7 @@ public final class MachineWorker implements Worker {
                 link.workersChanged();
             }
             int next = machine.pull(transfer, gameTime);
-            if (machine.dispatchStuck() != null) {
+            if (machine.dispatchStuck() != null && machine.dispatchStuck() != StuckReason.MACHINE_LOST) {
                 if (retryAt >= 0 && gameTime >= retryAt) {
                     // Nothing says when a machine used up its inputs: the next dispatch looks again.
                     machine.setDispatchStuck(null);

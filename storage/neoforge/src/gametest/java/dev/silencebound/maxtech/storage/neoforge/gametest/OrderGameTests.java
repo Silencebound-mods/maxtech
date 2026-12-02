@@ -14,7 +14,6 @@ import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
-import dev.silencebound.maxtech.storage.crafting.assembler.AssemblerContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
@@ -61,9 +60,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * The order list (M7C item 6): several items planned as one tree against one stock, the whole list run as one job
- * through the terminal's crafting session with a real provider and assembler, the session's refusals, the list code
- * against the registries and the job's codec. A terminal at x = 0, a powered controller at x = 1, a test storage device
- * at x = 2 with a CPU above it, the provider at x = 3 facing east and the assembler at x = 4.
+ * through the terminal's crafting session with a real provider and a test sawmill, the session's refusals, the list
+ * code against the registries and the job's codec. A terminal at x = 0, a powered controller at x = 1, a test storage
+ * device at x = 2 with a CPU above it, the provider at x = 3 facing east and the sawmill at x = 4.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class OrderGameTests {
@@ -78,6 +77,7 @@ public final class OrderGameTests {
     static {
         TestStorage.init();
         StorageTestEnvironment.init();
+        ProviderTestContent.init();
         register(NAMES[0], OrderGameTests::sharedStock);
         register(NAMES[1], OrderGameTests::jobThroughTerminal);
         register(NAMES[2], OrderGameTests::refusals);
@@ -106,21 +106,21 @@ public final class OrderGameTests {
         return new PatternInput(new PatternIngredient.Exact(key), 1, Optional.empty(), false);
     }
 
+    /** A processing pattern for the test sawmill, named after the crafting recipe it stands in for. */
     private static CraftingPattern crafting(List<PatternInput> inputs, StoredKey<?> output, long amount,
             String recipe) {
-        return new CraftingPattern(CraftingPattern.Kind.CRAFTING, inputs,
-                List.of(new PatternOutput(output, amount, 1f)),
-                Optional.of(ResourceLocation.withDefaultNamespace("crafting")),
+        return new CraftingPattern(CraftingPattern.Kind.PROCESSING, inputs,
+                List.of(new PatternOutput(output, amount, 1f)), Optional.empty(),
                 Optional.of(ResourceLocation.withDefaultNamespace(recipe)));
     }
 
-    /** Terminal, controller, storage, CPU, the provider with planks and stick patterns and its assembler. */
+    /** Terminal, controller, storage, CPU, the provider with planks and stick patterns and its test sawmill. */
     private static BlockPos setUp(GameTestHelper helper) {
         BlockPos core = NetworkGameTests.controller(helper, 1);
         NetworkGameTests.power(helper, core, 1_000_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         helper.setBlock(NetworkGameTests.at(2).above(), CpuContent.CORE_1.get());
-        helper.setBlock(NetworkGameTests.at(4), AssemblerContent.ASSEMBLER.get());
+        helper.setBlock(NetworkGameTests.at(4), ProviderTestContent.SAWMILL.get());
         helper.setBlock(NetworkGameTests.at(3), ProviderContent.PROVIDER.get().defaultBlockState()
                 .setValue(PatternProviderBlock.FACING, Direction.EAST));
         PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),

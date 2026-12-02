@@ -50,8 +50,11 @@ public final class RecipeCodecs {
     public static final Codec<WorkerType.Target> TARGET = typeName("recipe_type", "block", "group").dispatch("type",
             RecipeCodecs::targetType, RecipeCodecs::targetCodec);
 
-    private static final MapCodec<WorkerType.Crafter> CRAFTER = MapCodec
-            .unit(() -> (WorkerType.Crafter) WorkerType.crafter());
+    /** A Crafter with an optional group label; a Crafter saved before labels reads as any Crafter. */
+    private static final MapCodec<WorkerType.Crafter> CRAFTER = LABEL
+            .validate(
+                    label -> label.isBlank() ? DataResult.error(() -> "blank group label") : DataResult.success(label))
+            .optionalFieldOf("label").xmap(WorkerType.Crafter::new, WorkerType.Crafter::label);
     private static final MapCodec<WorkerType.Machine> MACHINE = TARGET.fieldOf("target").xmap(WorkerType.Machine::new,
             WorkerType.Machine::target);
     private static final MapCodec<WorkerType.Generator> GENERATOR = TARGET.fieldOf("target")

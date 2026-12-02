@@ -29,7 +29,7 @@ public final class InterfaceBlockEntity extends StorageDeviceBlockEntity impleme
     private final InterfaceWorker worker = new InterfaceWorker(this, this::setChanged);
     /** The block has no facing: every neighbour that is a machine is worked (owner 2026-12-02). */
     private final InterfaceCraft craft = new InterfaceCraft(this, this::getBlockPos, Direction.values(),
-            this::setChanged, worker::unlockedQuietly);
+            this::setChanged);
 
     public InterfaceBlockEntity(BlockPos pos, BlockState state) {
         super(InterfaceContent.BLOCK_ENTITY.get(), pos, state);
@@ -65,6 +65,11 @@ public final class InterfaceBlockEntity extends StorageDeviceBlockEntity impleme
     @Override
     public List<MachineWorker> workers() {
         return craft.workers();
+    }
+
+    @Override
+    public void joined() {
+        craft.joined();
     }
 
     @Override

@@ -14,7 +14,7 @@ import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.cell.CellData;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
-import dev.silencebound.maxtech.storage.crafting.assembler.AssemblerContent;
+import dev.silencebound.maxtech.storage.crafting.crafter.CrafterContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuCoreBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
@@ -606,9 +606,9 @@ public final class ShowcaseScenes {
     }
 
     /**
-     * The crafting room: controller, two drives and an energy cell, a 3 x 3 tier-3 CPU cluster, and pattern providers
-     * behind two furnaces (raw iron to ingots) and a crafting assembler (sticks), each fed by a cable dropping from the
-     * run along the wall; a pattern terminal and the request board on the west counter.
+     * The crafting room: controller, two drives and an energy cell, a 3 x 3 tier-3 CPU cluster, pattern providers
+     * behind two furnaces (raw iron to ingots) and a Crafter, each fed by a cable dropping from the run along the wall;
+     * a pattern terminal and the request board on the west counter.
      */
     private static void crafting(Showcase.Pad pad) {
         room(pad, Blocks.POLISHED_ANDESITE, Blocks.STONE_BRICKS, Blocks.SMOOTH_STONE, 5);
@@ -637,9 +637,7 @@ public final class ShowcaseScenes {
             pad.set(x, 0, 2, Blocks.FURNACE.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,
                     Direction.SOUTH));
         }
-        pad.provider(11, 0, 1, Direction.SOUTH, PatternItem
-                .encode(Showcase.pattern(CraftingPattern.Kind.CRAFTING, Items.OAK_PLANKS, 2, Items.STICK, 4, "stick")));
-        pad.place(11, 0, 2, AssemblerContent.ASSEMBLER.get(), null);
+        pad.place(11, 0, 1, CrafterContent.CRAFTER.get(), Direction.SOUTH);
         for (int x : new int[]{7, 9, 11}) {
             cable(pad, x, 1, 1);
             cable(pad, x, 2, 1);
