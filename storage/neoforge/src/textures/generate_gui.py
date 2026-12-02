@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Draws Storage's GUI sprites with generate.py's palette and helpers: the terminal's side tab icons (grid, crafting
-jobs, network log, stock keepers, pattern overview, order list, export, network history). They are 16 x 16 like item icons, light grey parts with a dark outline and one cyan
+jobs, network log, stock keepers, pattern overview, order list, export, network history,
+Recipe Book). They are 16 x 16 like item icons, light grey parts with a dark outline and one cyan
 accent each, so they read on the terminal's dark buttons and on the teal hover. The view button's icons (all, items,
 fluids) are 10 x 10 in the same style, to fit the 14 x 14 buttons next to the search box. Output lands under
 ``textures/gui/sprites/terminal/``, which the GUI atlas stitches (sprite id ``maxtech_storage:terminal/<name>``).
@@ -204,6 +205,21 @@ def view_all():
     return a.outline()
 
 
+def tab_book():
+    """Recipe Book: an open book, its right page lined with a cyan grid mark (recipes kept on pages)."""
+    a = Img()
+    a.rect(1, 3, 7, 13, P["base"])
+    a.rect(8, 3, 14, 13, P["base"])
+    shade_edges(a)
+    a.rect(7, 3, 8, 14, P["inset"])
+    for y in (5, 8, 11):
+        a.rect(2, y, 6, y, P["inset"])
+    for (x, y) in ((10, 6), (12, 6), (10, 9), (12, 9)):
+        a.set(x, y, P["acc"])
+    a.set(10, 6, P["glow"])
+    return a.outline()
+
+
 def outputs():
     return {
         "gui/sprites/terminal/tab_grid": tab_grid(),
@@ -214,6 +230,7 @@ def outputs():
         "gui/sprites/terminal/tab_order": tab_order(),
         "gui/sprites/terminal/tab_export": tab_export(),
         "gui/sprites/terminal/tab_history": tab_history(),
+        "gui/sprites/terminal/tab_book": tab_book(),
         "gui/sprites/terminal/view_all": view_all(),
         "gui/sprites/terminal/view_items": view_items(),
         "gui/sprites/terminal/view_fluids": view_fluids(),
