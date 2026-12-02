@@ -21,7 +21,7 @@ scripts/pr.sh merge <pr>                         # wait for green CI and squash-
 ```
 
 Optional mods join the dev runs only with their flag: `-PwithAe2`, `-PwithRs`, `-PwithRei`, `-PwithJei`, `-PwithCurios`, `-PwithPolymorph`,
-`-PwithKubeJs`, `-PwithCc`, `-PwithArs` (each `=true`). `-PwithFtbChunks` and `runScreenshots` are not on 1.21.1 yet. `-Pgametest`
+`-PwithKubeJs`, `-PwithCc`, `-PwithArs`, `-PwithThaumaturge` (each `=true`). `-PwithFtbChunks` and `runScreenshots` are not on 1.21.1 yet. `-Pgametest`
 picks a namespace only (`maxtech_storage:*`), not a prefix.
 
 ## Facts that bite

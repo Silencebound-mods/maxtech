@@ -37,5 +37,6 @@ final class FaceConfigLang {
         // Registered only with their mods, so named by their ids here.
         lang.accept("kind.maxtech_lib.mekanism_chemical", "Chemicals");
         lang.accept("kind.maxtech_lib.ars_source", "Source");
+        lang.accept("kind.maxtech_lib.thaumaturge_essentia", "Essentia");
     }
 }

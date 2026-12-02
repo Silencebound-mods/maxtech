@@ -207,6 +207,8 @@ public final class StorageServerConfig {
     public static final LongSupplier CELL_CHEMICAL_MB_PER_BYTE;
     /** Source (Ars Nouveau compat) one byte of a Source cell holds ({@code cells.sourcePerByte}). */
     public static final LongSupplier CELL_SOURCE_PER_BYTE;
+    /** Essentia (Thaumaturge compat) one byte of an essentia cell holds ({@code cells.essentiaPerByte}). */
+    public static final LongSupplier CELL_ESSENTIA_PER_BYTE;
     /** Bytes every kind a cell holds costs on top of its amount ({@code cells.kindBytes}). */
     public static final LongSupplier CELL_KIND_BYTES;
     /** Bytes a kind with data components costs instead ({@code cells.componentKindBytes}). */
@@ -247,6 +249,8 @@ public final class StorageServerConfig {
                 .defineInRange("chemicalMbPerByte", CONFIG.longDefault("cells.chemicalMbPerByte"), 1L, 1_000_000_000L);
         CELL_SOURCE_PER_BYTE = builder.comment("Source one byte of a Source cell holds (with Ars Nouveau).")
                 .defineInRange("sourcePerByte", CONFIG.longDefault("cells.sourcePerByte"), 1L, 1_000_000_000L);
+        CELL_ESSENTIA_PER_BYTE = builder.comment("Essentia one byte of an essentia cell holds (with Thaumaturge).")
+                .defineInRange("essentiaPerByte", CONFIG.longDefault("cells.essentiaPerByte"), 1L, 1_000_000_000L);
         CELL_KIND_BYTES = builder
                 .comment("Bytes every type of item or fluid in a cell costs, whatever its amount.",
                         "Changes apply to cells inserted into a drive afterwards.")

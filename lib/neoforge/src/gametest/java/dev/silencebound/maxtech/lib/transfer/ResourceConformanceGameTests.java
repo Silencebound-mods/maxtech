@@ -47,7 +47,7 @@ import org.jspecify.annotations.Nullable;
  * 1.21.1), fluids (a NeoForge tank, which can), two test kinds over a simulate-flag store with {@code int} amounts
  * through {@link SimulatingResourceBridge} (one simulating, one execute-only), and with Mekanism loaded its chemicals
  * (a basic chemical tank; {@code -PwithMekanism=true}) and with Ars Nouveau its Source (a Source jar;
- * {@code -PwithArs=true}).
+ * {@code -PwithArs=true}) and with Thaumaturge its essentia (jars; {@code -PwithThaumaturge=true}).
  */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID)
 public final class ResourceConformanceGameTests {
@@ -77,6 +77,11 @@ public final class ResourceConformanceGameTests {
         }
         if (ModList.get().isLoaded("ars_nouveau")) {
             test("kind_conformance_ars_source_jar", helper -> ArsConformance.jar(helper, AT));
+        }
+        if (ModList.get().isLoaded("thaumaturge")) {
+            test("kind_conformance_thaumaturge_jar", helper -> ThaumaturgeConformance.jar(helper, AT));
+            test("kind_conformance_thaumaturge_other_aspect", helper -> ThaumaturgeConformance.otherAspect(helper, AT));
+            test("kind_conformance_thaumaturge_void_jar", helper -> ThaumaturgeConformance.voidJar(helper, AT));
         }
     }
 

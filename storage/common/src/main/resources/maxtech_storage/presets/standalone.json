@@ -27,6 +27,7 @@
   "cells.fluidMbPerByte": 8000,
   "cells.chemicalMbPerByte": 8000,
   "cells.sourcePerByte": 1,
+  "cells.essentiaPerByte": 1,
   "cells.kindBytes": 8,
   "cells.componentKindBytes": 64,
   "cells.memoryBytes.tier1": 1024,

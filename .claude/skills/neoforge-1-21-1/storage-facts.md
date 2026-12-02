@@ -1943,3 +1943,23 @@ The 26.1 sections below hold for 1.21.1 except for these points.
   listens (`ars_nouveau:sync_player_cap`, `init_docs`...); NeoForge throws on a GameTest mock connection, and a later
   tick crashes the server. `GameTestHelpers.allowModPayloads` lists Ars' clientbound payload ids for that.
 - Its Source liquid sprite is `ars_nouveau:block/mana16` (on the block atlas, like every `textures/block` sprite).
+## Thaumaturge essentia (2026-12-02; verified against Thaumaturge 1.1.1 for 1.21.1, its `1.21.1` branch sources and the `kind_conformance_thaumaturge_*` and `thaumaturge_*` GameTests)
+
+- Thaumaturge is All Rights Reserved and on CurseForge only for 1.1.x (project 1628024); its own maven
+  (`maven.leclowndu93150.dev/releases`, `com.leclowndu93150:thaumaturge`) stops at 0.1.6. CurseMaven:
+  `curse.maven:thaumaturge-1628024:9815157` (= `thaumaturge-1.21.1-NeoForge-1.1.1.jar`). No api jar; the main jar has
+  `api/` and `content/`. It requires Lithostitched (`maven.modrinth:lithostitched:cZu4cHY3` = 1.8.1) and Curios.
+- `EssentiaCapabilities.STORAGE` (`thaumaturge:essentia_storage`, sided `IEssentiaStorage`): jars and the alembic
+  register it only for a non-null side they `connectsOn`, which for jars is `UP` alone, so a bus or port reaches a jar
+  from above. `contents()` is an immutable `AspectList` snapshot (one allocation per call; jars build it from their
+  aspect key each time); `contentRevision()` advances on every committed change.
+- Its `insert`/`extract(Holder<IAspect>, int, boolean simulate)` overloads each run their own Thaumaturge root
+  transaction (`thaumaturge.api.transaction`, which cannot join ours) and throw `IllegalStateException` when one is open
+  on the thread. A jar's view refuses an aspect other than the one it holds or is labelled with.
+- Void jar (`content.essentia.jar.BlockEntityJarVoid`, block `thaumaturge:jar_void`): `storageInsertLimit` is the whole
+  request, so `insert` reports everything accepted and voids what does not fit, rolling a flux leak. Creative jar:
+  takes anything, gives anything, refills itself.
+- Aspects are a synced datapack registry (`IAspect.REGISTRY_KEY` = `thaumaturge:aspect`); keys are `Holder<IAspect>`
+  (identity per server or client), saved with `RegistryFixedCodec` (needs registry ops) and sent with
+  `ByteBufCodecs.holderRegistry`. Names: `aspect.<namespace>.<path>` (`aspect.thaumaturge.aer` = "Aer"). Jars draw
+  essentia with `thaumaturge:block/animatedglow` tinted by `IAspect.color()`. Amber is `c:gems/amber`.

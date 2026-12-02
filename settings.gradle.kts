@@ -48,7 +48,7 @@ dependencyResolutionManagement {
             forRepository { maven("https://maven.squiddev.cc") { name = "SquidDev" } }
             filter { includeGroup("cc.tweaked") }
         }
-        // CurseForge files through CurseMaven (Building Gadgets 2, published on CurseForge only); limited to its group.
+        // CurseForge files through CurseMaven (Building Gadgets 2 and Thaumaturge, published on CurseForge only); limited to its group.
         exclusiveContent {
             forRepository { maven("https://www.cursemaven.com") { name = "CurseMaven" } }
             filter { includeGroup("curse.maven") }

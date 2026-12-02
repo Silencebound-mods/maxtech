@@ -133,6 +133,7 @@ public final class StorageConfigNames {
         names.put("cells.fluidMbPerByte", "Fluid per byte (mB)");
         names.put("cells.chemicalMbPerByte", "Chemical per byte (mB)");
         names.put("cells.sourcePerByte", "Source per byte");
+        names.put("cells.essentiaPerByte", "Essentia per byte");
         names.put("cells.kindBytes", "Bytes per type");
         names.put("cells.componentKindBytes", "Bytes per type with data");
         names.put("cells.memoryBytes", "Memory modules (bytes)");

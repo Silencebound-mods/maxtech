@@ -13,6 +13,7 @@ import dev.silencebound.maxtech.storage.neoforge.compat.curios.CuriosSlots;
 import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.ChemicalCellContent;
 import dev.silencebound.maxtech.storage.neoforge.compat.polymorph.PolymorphCompat;
 import dev.silencebound.maxtech.storage.neoforge.compat.refinedstorage.RefinedStorageCompat;
+import dev.silencebound.maxtech.storage.neoforge.compat.thaumaturge.EssentiaCellContent;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
@@ -24,6 +25,7 @@ public final class MaxtechStorageNeoForge {
         StockLinkContent.init();
         ChemicalCellContent.init();
         SourceCellContent.init();
+        EssentiaCellContent.init();
         WorldDeviceEvents.install();
         if (ModList.get().isLoaded(CuriosSlots.MOD_ID)) {
             CuriosCarriedSource.install();
