@@ -1,8 +1,7 @@
 /**
- * Ghost preview for the controller's cluster (M7C item 22; crafting CPUs use Lib's): where it can grow
- * ({@link dev.silencebound.maxtech.storage.cluster.ClusterGrowth}), what it lacks or wastes
- * ({@link dev.silencebound.maxtech.storage.cluster.ClusterNeeds}) and the server side of the in-world preview
- * ({@link dev.silencebound.maxtech.storage.cluster.ClusterPreview}). The ghosts are drawn by Lib's ghost renderer.
+ * The cluster lines of the controller and the crafting CPUs (M7C item 22): what a cluster lacks or wastes
+ * ({@link dev.silencebound.maxtech.storage.cluster.ClusterNeeds}) and their text
+ * ({@link dev.silencebound.maxtech.storage.cluster.ClusterLines}). The in-world previews are Lib's multiblock previews.
  */
 @NullMarked
 package dev.silencebound.maxtech.storage.cluster;

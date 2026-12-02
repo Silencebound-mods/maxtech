@@ -15,7 +15,7 @@ import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.cluster.ClusterNeeds;
-import dev.silencebound.maxtech.storage.cluster.ClusterPreview;
+import dev.silencebound.maxtech.storage.cluster.ClusterLines;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingRuns;
@@ -511,7 +511,7 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
             CpuCluster.needs(this, needs);
             for (ClusterNeeds.Need need : needs) {
                 if (need.kind() != ClusterNeeds.Kind.CPU) {
-                    sink.line(ClusterPreview.text(need));
+                    sink.line(ClusterLines.text(need));
                 }
             }
         }

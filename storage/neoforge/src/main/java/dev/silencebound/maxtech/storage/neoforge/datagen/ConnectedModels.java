@@ -15,7 +15,8 @@ import net.neoforged.neoforge.common.data.ExistingFileHelper;
  * The block models of Storage's multiblocks on Lib's connected-texture model ({@code maxtech_lib:connected}), so their
  * outer edges are framed and their inner seams are not: the Recipe Library's core and shelf (recipe book PR 3) over
  * {@code block/library/<name>}, and the crafting CPU's cores and parts over {@code block/cpu/<name>}, each with its 15
- * edge masks. The block states (declared on the blocks) point at these; the items use them too.
+ * edge masks. The block states (declared on the blocks) point at these; the items use them too. The controller's plates
+ * use it as well ({@code ControllerModels}).
  */
 final class ConnectedModels {
     private static final ResourceLocation CONNECTED = ResourceLocation.fromNamespaceAndPath("maxtech_lib", "connected");
@@ -34,7 +35,8 @@ final class ConnectedModels {
         }
     }
 
-    private static void connected(BlockModelGenerators blockModels, String block, String sprite) {
+    /** The connected model {@code block/<block>} over the sprites {@code block/<sprite>} and their 15 edge masks. */
+    static void connected(BlockModelGenerators blockModels, String block, String sprite) {
         ModelBuilder<?> model = blockModels.modelOutput.model(MaxtechStorage.id("block/" + block));
         BlockModelBuilder builder = (BlockModelBuilder) model;
         ResourceLocation frames = MaxtechStorage.id("block/" + sprite);

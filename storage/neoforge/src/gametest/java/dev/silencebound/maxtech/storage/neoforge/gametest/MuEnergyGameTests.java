@@ -19,6 +19,7 @@ import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
@@ -581,7 +582,8 @@ public final class MuEnergyGameTests {
                         helper.assertValueEqual(stored(entity), 666L, "1,000 FE as MU in " + entity);
                         helper.assertValueEqual(held(entity), 2L, "two thirds of an MU kept in " + entity);
                         CompoundTag saved = entity.saveWithoutMetadata(level.registryAccess());
-                        helper.assertValueEqual(Nbt.getIntOr(saved, SaveFormat.VERSION_KEY, 0), 8, "stamped");
+                        helper.assertValueEqual(Nbt.getIntOr(saved, SaveFormat.VERSION_KEY, 0),
+                                StorageSaveFormats.BLOCK_ENTITIES.currentVersion(), "stamped");
                         load(level, entity, saved);
                         helper.assertValueEqual(stored(entity), 666L, "converted once in " + entity);
                         helper.assertValueEqual(held(entity), 2L, "the remainder once in " + entity);

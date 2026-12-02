@@ -8,7 +8,7 @@ import dev.silencebound.maxtech.storage.analyzer.AnalyzerReport;
 import dev.silencebound.maxtech.storage.analyzer.AnalyzerTexts;
 import dev.silencebound.maxtech.storage.analyzer.NetworkOverview;
 import dev.silencebound.maxtech.storage.cluster.ClusterNeeds;
-import dev.silencebound.maxtech.storage.cluster.ClusterPreview;
+import dev.silencebound.maxtech.storage.cluster.ClusterLines;
 import dev.silencebound.maxtech.storage.controller.ClusterStats;
 import dev.silencebound.maxtech.storage.controller.ControllerMenu;
 import dev.silencebound.maxtech.storage.controller.NetworkRenamePayload;
@@ -528,13 +528,13 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
         }
 
         if (!overview.clusters().isEmpty()) {
-            header(ClusterPreview.HEADER_KEY);
+            header(ClusterLines.HEADER_KEY);
             for (ClusterNeeds.Need need : overview.clusters()) {
                 StatusPalette.Tone tone = need.kind().tone();
                 // Dim lines are plain facts (a heading, parts still to add), not a status.
                 rows.add(tone == StatusPalette.Tone.DIM
-                        ? new Row(ClusterPreview.text(need), AccentFrame.TEXT, -1)
-                        : new Row(Component.literal(StatusPalette.mark(tone)).append(ClusterPreview.text(need)),
+                        ? new Row(ClusterLines.text(need), AccentFrame.TEXT, -1)
+                        : new Row(Component.literal(StatusPalette.mark(tone)).append(ClusterLines.text(need)),
                                 StatusPalette.colour(tone), -1));
             }
         }

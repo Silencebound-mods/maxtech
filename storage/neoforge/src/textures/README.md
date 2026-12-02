@@ -54,7 +54,8 @@ The rail's icons (`terminal/rail_*`) are not drawn here: `tools/rail_icons_to_pn
 
 `mtx_controller.py` draws the controller's face in the 2a style (MTX item 2, `aeTile()` on the family style 2a page):
 the runic sigil on a dark plate, on the M7R item 7 connected-texture model. 16 plates `block/controller/face/plate_<edges>`
-(the 1 px frame on the edges whose bit is set: 1 top, 2 right, 4 bottom, 8 left; cut out: the sigil, the accent line
+(`plate` for 15, as Lib's connected-texture model names them; the 1 px frame on the edges whose bit is set: 1 top,
+2 right, 4 bottom, 8 left; cut out: the sigil, the accent line
 on an open bottom edge and the two middle pixels of every connected edge, where the sigils meet) and the glow planes
 `glow_<status>_<phase>` seen through the cuts, 16-frame strips that start two frames later per phase, with their
 `.mcmeta` and the first frames for the `still_effects` pack. It needs no Pillow, writes only those files and supports

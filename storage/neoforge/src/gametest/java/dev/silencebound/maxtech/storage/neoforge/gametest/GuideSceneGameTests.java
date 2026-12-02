@@ -63,8 +63,7 @@ final class GuideSceneGameTests {
     /** The biggest box a scene may fill, so it stays readable in the guide's scene viewer. */
     private static final int MAX_SIDE = 8;
     private static final Set<String> NAMESPACES = Set.of("minecraft", MaxtechStorage.MOD_ID);
-    private static final String GUIDE_FOLDER = "port/shim/storage/common/src/main/resources/assets/maxtech_storage/guides/"
-            + "maxtech_storage/guide";
+    private static final String GUIDE_FOLDER = "storage/common/src/main/resources/assets/maxtech_storage/guides/maxtech_storage/guide";
 
     static {
         StorageTestEnvironment.init();
