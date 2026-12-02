@@ -2,13 +2,18 @@ package dev.silencebound.maxtech.storage.crafting.recipe;
 
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.api.crafting.Worker;
+import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
+import dev.silencebound.maxtech.storage.crafting.detect.WorkerRecipeIndex;
+import dev.silencebound.maxtech.storage.crafting.worker.WorkerHost;
 import dev.silencebound.maxtech.storage.crafting.library.RecipeBook;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceLinkedOpenHashSet;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Supplier;
+import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -42,6 +47,8 @@ public final class NetworkRecipes {
     private final ObjectArrayList<Worker> workers = new ObjectArrayList<>(0);
     /** The workers each host registered, to drop them together. */
     private final Reference2ObjectOpenHashMap<Object, List<? extends Worker>> hosted = new Reference2ObjectOpenHashMap<>();
+    /** Every worker host on the network, also those facing no machine now (auto-detect lists what they face). */
+    private final ReferenceLinkedOpenHashSet<Object> hosts = new ReferenceLinkedOpenHashSet<>();
     private final ObjectArrayList<StatusListener> listeners = new ObjectArrayList<>(0);
     private long workerGeneration;
     /** How many workers of this network wait for a result; lets deliveries skip the workers while none do. */
@@ -94,6 +101,7 @@ public final class NetworkRecipes {
      * Their recipes plan from the next snapshot.
      */
     public void registerHost(Object host, List<? extends Worker> hostWorkers) {
+        hosts.add(host);
         List<? extends Worker> old = hosted.remove(host);
         if (old != null) {
             for (int i = 0; i < old.size(); i++) {
@@ -117,6 +125,44 @@ public final class NetworkRecipes {
     /** Drops every worker {@code host} registered; nothing happens for a host that registered none. */
     public void unregisterHost(Object host) {
         registerHost(host, List.of());
+        hosts.remove(host);
+    }
+
+    /**
+     * The blocks this network's worker hosts face, machine or not, each once, for auto-detection; built on each call (a
+     * book listing its detected recipes), never per tick.
+     */
+    public List<Block> facedBlocks() {
+        ObjectArrayList<Block> faced = new ObjectArrayList<>();
+        for (Object host : hosts) {
+            if (host instanceof WorkerHost worker) {
+                for (Block block : worker.facedBlocks()) {
+                    if (!faced.contains(block)) {
+                        faced.add(block);
+                    }
+                }
+            }
+        }
+        return faced;
+    }
+
+    /** Whether some worker of this network or a linked one runs {@code type}. */
+    public boolean anyWorkerRuns(WorkerType type) {
+        for (int i = 0; i < workers.size(); i++) {
+            if (workers.get(i).runs(type)) {
+                return true;
+            }
+        }
+        List<NetworkRecipes> linked = links.get();
+        for (int l = 0; l < linked.size(); l++) {
+            ObjectArrayList<Worker> theirs = linked.get(l).workers;
+            for (int i = 0; i < theirs.size(); i++) {
+                if (theirs.get(i).runs(type)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** What a worker matches changed (its device's group label): recipes plan against it again. */
@@ -165,6 +211,7 @@ public final class NetworkRecipes {
     public RecipeIndex snapshot() {
         RecipeBook own = book.get();
         List<NetworkRecipes> linked = links.get();
+        refreshDetected(own, linked);
         if (own != indexedBook || (own != null && own.version() != indexedVersion) || workerGeneration != indexedWorkers
                 || !sameLinks(linked)) {
             rebuild(own, linked);
@@ -172,11 +219,28 @@ public final class NetworkRecipes {
         return index;
     }
 
+    /** Lets the books check their detected recipes after a datapack load; one comparison per book otherwise. */
+    private static void refreshDetected(@Nullable RecipeBook own, List<NetworkRecipes> linked) {
+        WorkerRecipeIndex index = WorkerRecipeIndex.current();
+        if (index == null) {
+            return;
+        }
+        if (own != null) {
+            own.refreshDetected(index);
+        }
+        for (int i = 0; i < linked.size(); i++) {
+            RecipeBook theirs = linked.get(i).book.get();
+            if (theirs != null) {
+                theirs.refreshDetected(index);
+            }
+        }
+    }
+
     private void rebuild(@Nullable RecipeBook own, List<NetworkRecipes> linked) {
         List<Collection<Recipe>> books = new ObjectArrayList<>(1 + linked.size());
         List<Worker> all = new ObjectArrayList<>(workers);
         if (own != null) {
-            books.add(own.recipes());
+            books.add(own.plannable());
         }
         Object[] linkBooks = new Object[linked.size()];
         long[] stamps = new long[linked.size() * 2];
@@ -187,7 +251,7 @@ public final class NetworkRecipes {
             stamps[2 * i] = theirs == null ? 0 : theirs.version();
             stamps[2 * i + 1] = other.workerGeneration;
             if (theirs != null) {
-                books.add(theirs.recipes());
+                books.add(theirs.plannable());
             }
             all.addAll(other.workers);
         }

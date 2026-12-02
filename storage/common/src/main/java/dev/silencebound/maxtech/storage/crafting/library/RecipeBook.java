@@ -1,14 +1,18 @@
 package dev.silencebound.maxtech.storage.crafting.library;
 
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
+import dev.silencebound.maxtech.storage.crafting.detect.DetectedRecipe;
+import dev.silencebound.maxtech.storage.crafting.detect.WorkerRecipeIndex;
 import dev.silencebound.maxtech.storage.save.KeptList;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import net.minecraft.nbt.Tag;
 
 /**
@@ -35,6 +39,10 @@ public final class RecipeBook {
     private final Runnable changed;
     /** Counts the changes, so a network's recipe index knows when to build again. */
     private long version;
+    /** Detected recipes whose game recipe is gone (auto-detect): kept, shown as missing, not planned. Not saved. */
+    private final ObjectOpenHashSet<UUID> missing = new ObjectOpenHashSet<>(0);
+    /** The detection generation {@link #missing} and the detected recipes' bodies were last checked against. */
+    private int detectGeneration;
 
     RecipeBook(KeptList<Recipe> saved, Runnable changed) {
         for (Recipe recipe : saved.known()) {
@@ -69,6 +77,79 @@ public final class RecipeBook {
         return Collections.unmodifiableCollection(recipes.values());
     }
 
+    /** The readable recipes the planner may use: all but the detected ones whose game recipe is gone; read-only. */
+    public Collection<Recipe> plannable() {
+        if (missing.isEmpty()) {
+            return recipes();
+        }
+        List<Recipe> kept = new ArrayList<>(recipes.size());
+        for (Recipe recipe : recipes.values()) {
+            if (!missing.contains(recipe.id())) {
+                kept.add(recipe);
+            }
+        }
+        return Collections.unmodifiableList(kept);
+    }
+
+    /** Whether the detected recipe {@code id} lost its game recipe at the last datapack load. */
+    public boolean missing(UUID id) {
+        return missing.contains(id);
+    }
+
+    /**
+     * Checks the detected recipes against auto-detection once per datapack load (recipe book design: enabling stores a
+     * reference): a recipe whose game recipe still exists takes its current inputs and outputs, keeping its priority,
+     * switches and (where they still fit) overrides; one whose game recipe is gone stays, marked missing. One
+     * comparison when nothing was loaded since the last check. Server thread.
+     */
+    public void refreshDetected(WorkerRecipeIndex index) {
+        int generation = WorkerRecipeIndex.generation();
+        if (generation == detectGeneration) {
+            return;
+        }
+        boolean wasMissing = !missing.isEmpty();
+        missing.clear();
+        for (Recipe recipe : new ArrayList<>(recipes.values())) {
+            if (recipe.source() != Recipe.Source.DETECTED || recipe.recipe().isEmpty()
+                    || recipe.recipeType().isEmpty()) {
+                continue;
+            }
+            DetectedRecipe found = index.type(recipe.recipeType().get()).byId().get(recipe.recipe().get());
+            Recipe fresh = found == null ? null : found.toRecipe(recipe.worker()).orElse(null);
+            if (fresh == null) {
+                missing.add(recipe.id());
+            } else if (!fresh.inputs().equals(recipe.inputs()) || !fresh.outputs().equals(recipe.outputs())
+                    || !fresh.picked().equals(recipe.picked()) || fresh.mode() != recipe.mode()) {
+                update(refreshed(recipe, fresh));
+            }
+        }
+        if (wasMissing || !missing.isEmpty()) {
+            version++;
+        }
+        // Last: the updates above ask for a recheck, which this one is.
+        detectGeneration = generation;
+    }
+
+    /** A detected recipe came in (enabled, imported, edited): the next refresh checks every detected recipe again. */
+    private void recheck(Recipe recipe) {
+        if (recipe.source() == Recipe.Source.DETECTED) {
+            detectGeneration = 0;
+        }
+    }
+
+    /** {@code fresh}'s body with {@code old}'s settings; overrides that no longer fit the slots are dropped. */
+    private static Recipe refreshed(Recipe old, Recipe fresh) {
+        try {
+            return new Recipe(old.id(), fresh.mode(), fresh.inputs(), fresh.picked(), fresh.outputs(),
+                    fresh.recipeType(), fresh.recipe(), old.worker(), old.priority(), old.enabled(), old.source(),
+                    old.substitutes(), old.overrides());
+        } catch (IllegalArgumentException e) {
+            return new Recipe(old.id(), fresh.mode(), fresh.inputs(), fresh.picked(), fresh.outputs(),
+                    fresh.recipeType(), fresh.recipe(), old.worker(), old.priority(), old.enabled(), old.source(),
+                    old.substitutes(), Map.of());
+        }
+    }
+
     /** The recipe {@code id}, if the book holds it. */
     public Optional<Recipe> get(UUID id) {
         return Optional.ofNullable(recipes.get(id));
@@ -83,6 +164,7 @@ public final class RecipeBook {
             return AddResult.FULL;
         }
         recipes.put(recipe.id(), recipe);
+        recheck(recipe);
         version++;
         changed.run();
         return AddResult.ADDED;
@@ -94,6 +176,7 @@ public final class RecipeBook {
             return false;
         }
         recipes.put(recipe.id(), recipe);
+        recheck(recipe);
         version++;
         changed.run();
         return true;
@@ -104,6 +187,7 @@ public final class RecipeBook {
         if (recipes.remove(id) == null) {
             return false;
         }
+        missing.remove(id);
         version++;
         changed.run();
         return true;
