@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.crafting.generator;
 
+import java.util.List;
+import java.util.ArrayList;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
@@ -46,6 +48,18 @@ public final class GeneratorWorker implements WorkerPlace {
             }
             case WorkerType.Target.RecipeType wanted -> false;
         };
+    }
+
+    @Override
+    public List<WorkerType> offers() {
+        List<WorkerType> types = new ArrayList<>(2);
+        ResourceLocation id = logic.facedId();
+        if (id != null) {
+            types.add(new WorkerType.Generator(new WorkerType.Target.Block(id)));
+        }
+        WorkerPlace.groupLabel(link.label().text())
+                .ifPresent(label -> types.add(new WorkerType.Generator(new WorkerType.Target.Group(label))));
+        return types;
     }
 
     @Override

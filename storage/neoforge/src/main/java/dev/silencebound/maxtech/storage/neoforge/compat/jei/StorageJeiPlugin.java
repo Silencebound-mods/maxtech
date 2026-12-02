@@ -8,6 +8,7 @@ import dev.silencebound.maxtech.storage.neoforge.compat.viewer.ClientStorageReci
 import dev.silencebound.maxtech.storage.neoforge.compat.viewer.StorageRecipeViews;
 import dev.silencebound.maxtech.storage.board.client.BoardScreen;
 import dev.silencebound.maxtech.storage.cell.CellContent;
+import dev.silencebound.maxtech.storage.crafting.book.client.RecipeEditorScreen;
 import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
 import dev.silencebound.maxtech.storage.port.client.PortScreen;
 import dev.silencebound.maxtech.storage.label.client.LabelTab;
@@ -155,6 +156,9 @@ public final class StorageJeiPlugin implements IModPlugin {
         // The wheel is no container screen: JEI needs the screen's bounds to draw its list beside it.
         registration.addGuiScreenHandler(WheelScreen.class, WheelGuiProperties::of);
         registration.addGhostIngredientHandler(WheelScreen.class, new GhostTargets.Wheel());
+        // The recipe editor is no container screen either; drops set its slots (batch C, commit 2).
+        registration.addGuiScreenHandler(RecipeEditorScreen.class, WheelGuiProperties::of);
+        registration.addGhostIngredientHandler(RecipeEditorScreen.class, new GhostTargets.Editor());
     }
 
     @Override

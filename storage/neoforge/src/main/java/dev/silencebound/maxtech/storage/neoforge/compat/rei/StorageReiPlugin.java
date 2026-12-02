@@ -1,5 +1,9 @@
 package dev.silencebound.maxtech.storage.neoforge.compat.rei;
 
+import net.minecraft.world.InteractionResult;
+import net.minecraft.client.gui.screens.Screen;
+import me.shedaniel.rei.api.client.registry.screen.DisplayBoundsProvider;
+import dev.silencebound.maxtech.storage.crafting.book.client.RecipeEditorScreen;
 import dev.silencebound.maxtech.lib.content.ConduitEntry;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cable.StorageCableConduitType;
@@ -99,6 +103,24 @@ public final class StorageReiPlugin implements REIClientPlugin {
     @Override
     public void registerScreens(ScreenRegistry registry) {
         ReiGhostTargets.register(registry);
+        // The recipe editor is no container screen: REI shows its overlay beside it only with its bounds.
+        registry.registerDecider(new DisplayBoundsProvider<RecipeEditorScreen>() {
+            @Override
+            public Rectangle getScreenBounds(RecipeEditorScreen screen) {
+                Rect2i bounds = screen.bounds();
+                return new Rectangle(bounds.getX(), bounds.getY(), bounds.getWidth(), bounds.getHeight());
+            }
+
+            @Override
+            public <R extends Screen> boolean isHandingScreen(Class<R> screen) {
+                return RecipeEditorScreen.class.isAssignableFrom(screen);
+            }
+
+            @Override
+            public <R extends Screen> InteractionResult shouldScreenBeOverlaid(R screen) {
+                return InteractionResult.SUCCESS;
+            }
+        });
     }
 
     /**

@@ -1,0 +1,576 @@
+package dev.silencebound.maxtech.storage.crafting.book.client;
+
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
+import dev.silencebound.maxtech.lib.api.client.gui.ScrollBar;
+import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
+import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
+import dev.silencebound.maxtech.storage.crafting.book.BookContent;
+import dev.silencebound.maxtech.storage.crafting.book.BookList;
+import dev.silencebound.maxtech.storage.crafting.client.KeyDisplay;
+import dev.silencebound.maxtech.storage.crafting.detect.DetectPayloads;
+import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
+import dev.silencebound.maxtech.storage.terminal.client.TerminalScreen;
+import dev.silencebound.maxtech.storage.terminal.client.TerminalSubScreen;
+import dev.silencebound.maxtech.storage.terminal.client.TerminalTab;
+import dev.silencebound.maxtech.storage.terminal.client.TerminalTabs;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+import org.jspecify.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
+
+/**
+ * The terminal's Recipe Book tab (batch C decisions 1 to 6, mockup "(a) A: one list"): every recipe of the network's
+ * book and every detected one in one list with a search, the all / enabled / detected filter, the sort and a worker
+ * filter (click a row's worker; click the column head to clear it). Detected recipes not in the book are greyed; the
+ * switch on the right adds or removes them, and switches the book's own recipes on and off. A click on a priority edits
+ * it. A banner names a missing, conflicting, full or overfull library. The server filters, sorts and pages; the list
+ * scrolls over all rows and asks for the pages it shows, one request at a time. Changes need craft access; with less
+ * the list is view only. Client only.
+ */
+public final class RecipeBookScreen extends TerminalSubScreen {
+    private static final ResourceLocation TAB = MaxtechStorage.id("recipe_book");
+    public static final int WIDTH = 320;
+    public static final int HEIGHT = 222;
+    private static final int MARGIN = 8;
+    private static final int LIST_TOP = 52;
+    private static final int ROW = 20;
+    private static final int ROWS = 7;
+    private static final int LIST_WIDTH = 292;
+    private static final int WORKER_X = 136;
+    private static final int PRIO_X = 228;
+    private static final int ON_X = 266;
+    private static final int SWITCH_WIDTH = 16;
+    /** Ticks before a request with no answer is sent again. */
+    private static final int RESEND_TICKS = 40;
+    private static final int MESSAGE_TICKS = 60;
+
+    private BookList.View view;
+    private int scroll;
+    /** Pages of {@link #view} as received, by page number. */
+    private final Int2ObjectOpenHashMap<DetectPayloads.Page> pages = new Int2ObjectOpenHashMap<>();
+    private int total = -1;
+    private boolean canEdit;
+    private BookList.Library library = BookList.Library.NONE;
+    /** The page asked for and not answered yet, or -1; when it was asked. */
+    private int asked = -1;
+    private int askedAt;
+    private int ticks;
+    /** After an edit the next page replaces every kept one, since rows may have moved. */
+    private boolean dropOnNext;
+    private DetectPayloads.@Nullable Page lastSeen;
+    private DetectPayloads.@Nullable Toggled lastToggled;
+    private @Nullable Component message;
+    private int messageUntil;
+    /** The priority being edited and its row's book id, or null. */
+    private @Nullable EditBox priorityBox;
+    private DetectPayloads.@Nullable Entry priorityRow;
+
+    public RecipeBookScreen(TerminalMenu menu, @Nullable TerminalScreen parent, Component terminalTitle,
+            BookList.View view) {
+        super(Component.translatable(BookContent.TITLE), menu, parent, terminalTitle, WIDTH, HEIGHT);
+        this.view = view;
+    }
+
+    /** Adds the tab to network terminals' crafting group; called once from client setup. */
+    public static void registerTab() {
+        TerminalTabs.register(new TerminalTab(TAB, TerminalTab.sprite("tab_book"),
+                Component.translatable(BookContent.TITLE), TerminalMenu::networked,
+                (parent, menu) -> RecipeDrafts.open(menu.containerId)
+                        ? RecipeEditorScreen.forDraft(menu, parent, parent.getTitle())
+                        : new RecipeBookScreen(menu, parent, parent.getTitle(), BookList.View.ALL))
+                .inGroup(TerminalTabs.CRAFTING, 3));
+    }
+
+    @Override
+    protected ResourceLocation railTab() {
+        return TAB;
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        EditBox box = new EditBox(font, left + MARGIN, top + 20, 150, 14, Component.translatable(BookContent.SEARCH));
+        box.setHint(Component.translatable(BookContent.SEARCH));
+        box.setMaxLength(BookList.MAX_QUERY);
+        box.setValue(view.query());
+        box.setTextColor(AccentFrame.TEXT);
+        box.setResponder(text -> setView(new BookList.View(text, view.filter(), view.sort(), view.worker())));
+        addRenderableWidget(box);
+        addRenderableWidget(AccentButton
+                .dynamic(left + 162, top + 19, 52, AccentButton.HEIGHT,
+                        () -> Component.translatable(filterKey(view.filter())), () -> true,
+                        press -> setView(
+                                new BookList.View(view.query(), view.filter().next(), view.sort(), view.worker())))
+                .tooltip(Component.translatable(BookContent.FILTER_HINT)));
+        addRenderableWidget(AccentButton
+                .dynamic(left + 216, top + 19, 56, AccentButton.HEIGHT,
+                        () -> Component.translatable(sortKey(view.sort())), () -> true,
+                        press -> setView(
+                                new BookList.View(view.query(), view.filter(), view.sort().next(), view.worker())))
+                .tooltip(Component.translatable(BookContent.SORT_HINT)));
+        addRenderableWidget(new AccentButton(left + 276, top + 19, 36, AccentButton.HEIGHT,
+                Component.translatable(BookContent.NEW), this::changes, () -> {
+                    if (minecraft != null) {
+                        minecraft.setScreen(RecipeEditorScreen.create(menu, parent(), terminalTitle(), view));
+                    }
+                }).tooltip(Component.translatable(BookContent.NEW_HINT)));
+        addRenderableWidget(
+                new ScrollBar(left + MARGIN + LIST_WIDTH + 2, top + LIST_TOP, ROWS * ROW, new ScrollBar.Model() {
+                    @Override
+                    public int total() {
+                        return Math.max(0, RecipeBookScreen.this.total);
+                    }
+
+                    @Override
+                    public int visible() {
+                        return ROWS;
+                    }
+
+                    @Override
+                    public int offset() {
+                        return scroll;
+                    }
+
+                    @Override
+                    public void scrollTo(int offset) {
+                        scroll = Math.clamp(offset, 0, ScrollBar.maxOffset(total(), ROWS));
+                    }
+                }));
+        priorityBox = null;
+        priorityRow = null;
+        request();
+    }
+
+    private static String filterKey(BookList.Filter filter) {
+        return switch (filter) {
+            case ALL -> BookContent.FILTER_ALL;
+            case ENABLED -> BookContent.FILTER_ENABLED;
+            case DETECTED -> BookContent.FILTER_DETECTED;
+        };
+    }
+
+    private static String sortKey(BookList.Sort sort) {
+        return switch (sort) {
+            case NAME -> BookContent.SORT_NAME;
+            case WORKER -> BookContent.SORT_WORKER;
+            case PRIORITY -> BookContent.SORT_PRIORITY;
+        };
+    }
+
+    /** Shows {@code next} from its top; kept pages belong to the old view and go. */
+    private void setView(BookList.View next) {
+        if (next.equals(view)) {
+            return;
+        }
+        view = next;
+        scroll = 0;
+        pages.clear();
+        total = -1;
+        asked = -1;
+        request();
+    }
+
+    /** The view the screen shows; for tests and the editor's way back. */
+    public BookList.View view() {
+        return view;
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        ticks++;
+        receive();
+        request();
+    }
+
+    // Each payload arrives as a new object; identity is the cheap per-tick check for a new one.
+    @SuppressWarnings("ReferenceEquality")
+    private void receive() {
+        DetectPayloads.Toggled toggled = DetectPayloads.toggled(menu.containerId);
+        if (toggled != null && toggled != lastToggled) {
+            lastToggled = toggled;
+            Component said = switch (toggled.result()) {
+                case ENABLED, DISABLED -> null;
+                case FULL -> Component.translatable(BookContent.BANNER_FULL);
+                case NO_LIBRARY -> Component.translatable(BookContent.BANNER_NO_LIBRARY);
+                case REFUSED -> Component.translatable(BookContent.RESULT_REFUSED);
+            };
+            if (said != null) {
+                message = said;
+                messageUntil = ticks + MESSAGE_TICKS;
+            }
+        }
+        DetectPayloads.Page page = DetectPayloads.received(menu.containerId);
+        if (page == null || page == lastSeen) {
+            return;
+        }
+        lastSeen = page;
+        if (!page.view().equals(view)) {
+            return;
+        }
+        if (dropOnNext) {
+            pages.clear();
+            dropOnNext = false;
+        }
+        pages.put(page.page(), page);
+        total = page.total();
+        canEdit = page.canEdit();
+        library = page.library();
+        scroll = Math.clamp(scroll, 0, ScrollBar.maxOffset(total, ROWS));
+        if (asked == page.page()) {
+            asked = -1;
+        }
+    }
+
+    /** Asks for the first page the list shows and does not have, unless an answer is still awaited. */
+    private void request() {
+        if (asked >= 0 && ticks - askedAt < RESEND_TICKS) {
+            return;
+        }
+        int first = scroll / BookList.PAGE_SIZE;
+        int last = (scroll + ROWS - 1) / BookList.PAGE_SIZE;
+        for (int page = first; page <= last; page++) {
+            if (!pages.containsKey(page) && (total < 0 || page * BookList.PAGE_SIZE < Math.max(total, 1))) {
+                send(new DetectPayloads.Ask(menu.containerId, page, view), page);
+                return;
+            }
+        }
+    }
+
+    private void send(CustomPacketPayload payload, int page) {
+        asked = page;
+        askedAt = ticks;
+        Platform.get().network().sendToServer(payload);
+    }
+
+    /** Row {@code index} of the whole list, or null while its page has not come. */
+    private DetectPayloads.@Nullable Entry entry(int index) {
+        DetectPayloads.Page page = pages.get(index / BookList.PAGE_SIZE);
+        int at = index % BookList.PAGE_SIZE;
+        return page == null || at >= page.entries().size() ? null : page.entries().get(at);
+    }
+
+    private boolean changes() {
+        return canEdit && library.state().editable();
+    }
+
+    /** Whether the switch of {@code entry} does anything now. */
+    private boolean switchable(DetectPayloads.Entry entry) {
+        if (!changes()) {
+            return false;
+        }
+        if (entry.enabled() || entry.inBook()) {
+            return true;
+        }
+        return entry.canEnable() && library.state().takesNew();
+    }
+
+    private void toggle(DetectPayloads.Entry entry) {
+        dropOnNext = true;
+        int page = scroll / BookList.PAGE_SIZE;
+        send(new DetectPayloads.Toggle(menu.containerId, entry.bookId(), !entry.enabled(), page, view), page);
+    }
+
+    private void startPriority(DetectPayloads.Entry entry, int x, int y) {
+        stopPriority(false);
+        EditBox box = new EditBox(font, x, y, 30, 12, Component.translatable(BookContent.COLUMN_PRIORITY));
+        box.setMaxLength(4);
+        box.setFilter(text -> text.isEmpty() || text.equals("-") || text.matches("-?\\d{1,3}"));
+        box.setValue(Integer.toString(entry.priority()));
+        box.setTextColor(AccentFrame.TEXT);
+        priorityBox = addRenderableWidget(box);
+        priorityRow = entry;
+        setFocused(box);
+        box.setFocused(true);
+    }
+
+    /** Ends the priority edit, sending the value when {@code commit} and it is a number in range. */
+    private void stopPriority(boolean commit) {
+        EditBox box = priorityBox;
+        DetectPayloads.Entry row = priorityRow;
+        priorityBox = null;
+        priorityRow = null;
+        if (box == null || row == null) {
+            return;
+        }
+        removeWidget(box);
+        if (commit) {
+            try {
+                int value = Integer.parseInt(box.getValue());
+                if (value >= BookList.MIN_PRIORITY && value <= BookList.MAX_PRIORITY && value != row.priority()) {
+                    dropOnNext = true;
+                    int page = scroll / BookList.PAGE_SIZE;
+                    send(new DetectPayloads.Priority(menu.containerId, row.bookId(), value, page, view), page);
+                }
+            } catch (NumberFormatException e) {
+                // Left empty or only a sign: nothing to send.
+            }
+        }
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (priorityBox != null) {
+            if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
+                stopPriority(true);
+                return true;
+            }
+            if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
+                stopPriority(false);
+                return true;
+            }
+        }
+        return super.keyPressed(event);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        stopPriority(true);
+        scroll = Math.clamp(scroll - (scrollY > 0 ? 1 : scrollY < 0 ? -1 : 0), 0,
+                ScrollBar.maxOffset(Math.max(total, 0), ROWS));
+        request();
+        return true;
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        EditBox box = priorityBox;
+        if (box != null && !box.isMouseOver(event.x(), event.y())) {
+            stopPriority(true);
+        }
+        int x = (int) event.x() - left - MARGIN;
+        int y = (int) event.y() - top;
+        if (event.button() == 0 && y >= LIST_TOP - 12 && y < LIST_TOP - 2 && x >= WORKER_X - MARGIN
+                && x < PRIO_X - MARGIN - 4 && view.worker().isPresent()) {
+            setView(new BookList.View(view.query(), view.filter(), view.sort(), Optional.empty()));
+            return true;
+        }
+        if (event.button() == 0 && x >= 0 && x < LIST_WIDTH && y >= LIST_TOP && y < LIST_TOP + ROWS * ROW) {
+            int index = scroll + (y - LIST_TOP) / ROW;
+            DetectPayloads.Entry entry = index < Math.max(total, 0) ? entry(index) : null;
+            if (entry != null) {
+                int rowTop = top + LIST_TOP + (index - scroll) * ROW;
+                if (x >= ON_X - MARGIN - 2 && x < ON_X - MARGIN + SWITCH_WIDTH + 2) {
+                    if (switchable(entry)) {
+                        toggle(entry);
+                    }
+                    return true;
+                }
+                if (x >= PRIO_X - MARGIN - 6 && x < ON_X - MARGIN - 4) {
+                    if (changes() && entry.inBook()) {
+                        startPriority(entry, left + PRIO_X - 8, rowTop + 4);
+                    }
+                    return true;
+                }
+                if (x >= WORKER_X - MARGIN && x < PRIO_X - MARGIN - 6) {
+                    setView(new BookList.View(view.query(), view.filter(), view.sort(), Optional.of(entry.worker())));
+                    return true;
+                }
+                if (x < WORKER_X - MARGIN - 4 && minecraft != null) {
+                    minecraft.setScreen(RecipeEditorScreen.open(menu, parent(), terminalTitle(), view, entry.bookId()));
+                    return true;
+                }
+            }
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+        super.extractRenderState(graphics, mouseX, mouseY, a);
+        int x = left + MARGIN;
+        int head = top + LIST_TOP - 11;
+        AccentFrame.text(graphics, font, Component.translatable(BookContent.COLUMN_OUTPUT), x + 22, head, 90,
+                AccentFrame.LABEL, mouseX, mouseY);
+        Optional<WorkerType> only = view.worker();
+        Component workerHead = only.isPresent()
+                ? Component.translatable(BookContent.COLUMN_WORKER_ONLY, workerName(only.get()))
+                : Component.translatable(BookContent.COLUMN_WORKER);
+        AccentFrame.text(graphics, font, workerHead, left + WORKER_X, head, PRIO_X - WORKER_X - 10,
+                only.isPresent() ? Accent.GOLD : AccentFrame.LABEL, mouseX, mouseY);
+        if (only.isPresent() && within(mouseX, mouseY, left + WORKER_X, head, PRIO_X - WORKER_X - 10, 10)) {
+            graphics.setTooltipForNextFrame(font, Component.translatable(BookContent.WORKER_CLEAR_HINT), mouseX,
+                    mouseY);
+        }
+        AccentFrame.text(graphics, font, Component.translatable(BookContent.COLUMN_PRIORITY), left + PRIO_X, head, 30,
+                AccentFrame.LABEL, mouseX, mouseY);
+        AccentFrame.text(graphics, font, Component.translatable(BookContent.COLUMN_ON), left + ON_X + 2, head, 24,
+                AccentFrame.LABEL, mouseX, mouseY);
+        if (total == 0) {
+            AccentFrame.text(graphics, font, Component.translatable(BookContent.EMPTY), x + 22, top + LIST_TOP + 6, 200,
+                    AccentFrame.LABEL, mouseX, mouseY);
+        }
+        for (int i = 0; i < ROWS; i++) {
+            int index = scroll + i;
+            if (total >= 0 && index >= total) {
+                break;
+            }
+            int y = top + LIST_TOP + i * ROW;
+            DetectPayloads.Entry entry = total < 0 ? null : entry(index);
+            if (entry == null) {
+                AccentFrame.text(graphics, font, Component.translatable(BookContent.LOADING), x + 22, y + 6, 200,
+                        AccentFrame.LABEL, mouseX, mouseY);
+                continue;
+            }
+            row(graphics, entry, x, y, mouseX, mouseY);
+        }
+        footer(graphics, mouseX, mouseY);
+    }
+
+    private void row(GuiGraphicsExtractor graphics, DetectPayloads.Entry entry, int x, int y, int mouseX, int mouseY) {
+        boolean greyed = !entry.inBook();
+        boolean off = !entry.enabled();
+        if (greyed) {
+            graphics.fill(x - 2, y - 1, x + LIST_WIDTH, y + ROW - 1, 0x40000000);
+        } else if (within(mouseX, mouseY, x - 2, y - 1, LIST_WIDTH + 2, ROW)) {
+            graphics.fill(x - 2, y - 1, x + LIST_WIDTH, y + ROW - 1, Accent.HOVER_FILL);
+        }
+        AccentFrame.slot(graphics, x + 1, y + 1);
+        KeyDisplay.draw(graphics, entry.mainOutput().key(), x + 1, y + 1);
+        int main = off ? AccentFrame.LABEL : AccentFrame.TEXT;
+        Component name = KeyDisplay.name(entry.mainOutput().key());
+        if (entry.mainOutput().amount() > 1) {
+            name = Component.literal(KeyDisplay.amount(entry.mainOutput().key(), entry.mainOutput().amount()) + " ")
+                    .append(name);
+        }
+        int nameWidth = WORKER_X - MARGIN - 26 - (entry.reason().isPresent() ? 8 : 0);
+        AccentFrame.text(graphics, font, name, x + 22, y + 1, nameWidth, main, mouseX, mouseY);
+        if (within(mouseX, mouseY, x, y, WORKER_X - MARGIN - 4, ROW - 2)) {
+            graphics.setTooltipForNextFrame(font, Component.translatable(BookContent.OPEN_HINT), mouseX, mouseY);
+        }
+        AccentFrame.text(graphics, font, Component.translatable(BookContent.source(entry.source())), x + 22, y + 10,
+                nameWidth, greyed ? Accent.DIM : AccentFrame.LABEL, mouseX, mouseY);
+        if (entry.reason().isPresent()) {
+            int mark = x + 22 + nameWidth + 2;
+            graphics.text(font, "!", mark, y + 5, Accent.AMBER, false);
+            if (within(mouseX, mouseY, mark - 2, y, 8, ROW - 2)) {
+                graphics.setTooltipForNextFrame(font, Component.translatable(entry.reason().get().key()), mouseX,
+                        mouseY);
+            }
+        }
+        AccentFrame.text(graphics, font, workerName(entry.worker()), left + WORKER_X, y + 5, PRIO_X - WORKER_X - 10,
+                main, mouseX, mouseY);
+        if (within(mouseX, mouseY, left + WORKER_X, y, PRIO_X - WORKER_X - 10, ROW - 2) && view.worker().isEmpty()) {
+            graphics.setTooltipForNextFrame(font, Component.translatable(BookContent.WORKER_HINT), mouseX, mouseY);
+        }
+        if (priorityRow == null || !priorityRow.bookId().equals(entry.bookId())) {
+            String prio = Integer.toString(entry.priority());
+            graphics.text(font, prio, left + PRIO_X + 8 - font.width(prio) / 2, y + 5, main, false);
+            if (entry.inBook() && changes() && within(mouseX, mouseY, left + PRIO_X - 6, y, 34, ROW - 2)) {
+                graphics.setTooltipForNextFrame(font, Component.translatable(BookContent.PRIORITY_HINT), mouseX,
+                        mouseY);
+            }
+        }
+        drawSwitch(graphics, entry, left + ON_X, y + 5, mouseX, mouseY);
+    }
+
+    private void drawSwitch(GuiGraphicsExtractor graphics, DetectPayloads.Entry entry, int x, int y, int mouseX,
+            int mouseY) {
+        boolean on = entry.enabled();
+        boolean live = switchable(entry);
+        graphics.fill(x, y, x + SWITCH_WIDTH, y + 8, AccentFrame.OUTLINE);
+        graphics.fill(x + 1, y + 1, x + SWITCH_WIDTH - 1, y + 7, on ? AccentFrame.ACCENT_DIM : AccentFrame.SLOT);
+        int knob = on ? x + SWITCH_WIDTH - 7 : x + 1;
+        graphics.fill(knob, y + 1, knob + 6, y + 7, live ? (on ? AccentFrame.BAR_TOP : AccentFrame.LABEL) : Accent.DIM);
+        if (within(mouseX, mouseY, x - 2, y - 3, SWITCH_WIDTH + 4, 14)) {
+            List<Component> lines = new ArrayList<>(2);
+            if (on) {
+                lines.add(Component.translatable(BookContent.TOGGLE_ON));
+            } else if (entry.inBook()) {
+                lines.add(Component.translatable(BookContent.TOGGLE_OFF));
+            } else {
+                lines.add(Component.translatable(BookContent.TOGGLE_DETECTED));
+                if (live) {
+                    lines.add(Component.translatable(BookContent.TOGGLE_ADD).withColor(AccentFrame.LABEL));
+                }
+            }
+            Component blocked = blocked(entry);
+            if (blocked != null) {
+                lines.add(blocked.copy().withColor(Accent.AMBER));
+            }
+            graphics.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
+        }
+    }
+
+    /** Why the switch of {@code entry} does nothing, or null when it works. */
+    private @Nullable Component blocked(DetectPayloads.Entry entry) {
+        if (switchable(entry)) {
+            return null;
+        }
+        if (!canEdit) {
+            return Component.translatable(BookContent.VIEW_ONLY);
+        }
+        Component banner = banner();
+        if (banner != null) {
+            return banner;
+        }
+        return entry.reason().isPresent() ? Component.translatable(entry.reason().get().key()) : null;
+    }
+
+    /** The library banner, or null while the book takes changes. */
+    private @Nullable Component banner() {
+        return switch (library.state()) {
+            case READY -> null;
+            case NO_LIBRARY -> Component.translatable(BookContent.BANNER_NO_LIBRARY);
+            case CONFLICT -> Component.translatable(BookContent.BANNER_CONFLICT);
+            case FULL -> Component.translatable(BookContent.BANNER_FULL);
+            case OVER -> Component.translatable(BookContent.BANNER_OVER);
+        };
+    }
+
+    private void footer(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        int x = left + MARGIN;
+        int y = top + HEIGHT - MARGIN - 9;
+        Component count = Component.translatable(BookContent.COUNT, library.size(), library.capacity());
+        int countWidth = font.width(count);
+        graphics.text(font, count, left + WIDTH - MARGIN - countWidth, y, AccentFrame.LABEL, false);
+        Component banner = total < 0 ? null : banner();
+        Component said = message != null && ticks < messageUntil ? message : null;
+        int room = WIDTH - 2 * MARGIN - countWidth - 6;
+        Component text = said != null ? said : banner;
+        if (text != null) {
+            graphics.fill(x - 2, y - 2, x + room, y + 9, 0x40E0A030);
+            AccentFrame.text(graphics, font, text, x, y, room - 2, Accent.AMBER, mouseX, mouseY);
+        } else {
+            AccentFrame.text(graphics, font,
+                    Component.translatable(canEdit || total < 0 ? BookContent.GREYED : BookContent.VIEW_ONLY), x, y,
+                    room, AccentFrame.LABEL, mouseX, mouseY);
+        }
+    }
+
+    private static boolean within(int mouseX, int mouseY, int x, int y, int width, int height) {
+        return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
+    }
+
+    /** The name a worker type shows: the Crafter, a machine block's name, a group's label. */
+    public static Component workerName(WorkerType worker) {
+        return switch (worker) {
+            case WorkerType.Crafter crafter -> Component.translatable(BookContent.WORKER_CRAFTER);
+            case WorkerType.Machine machine -> targetName(machine.target());
+            case WorkerType.Generator generator -> targetName(generator.target());
+        };
+    }
+
+    private static Component targetName(WorkerType.Target target) {
+        return switch (target) {
+            case WorkerType.Target.Block block -> BuiltInRegistries.BLOCK.containsKey(block.id())
+                    ? BuiltInRegistries.BLOCK.get(block.id()).getName()
+                    : Component.literal(block.id().toString());
+            case WorkerType.Target.Group group -> Component.literal(group.label());
+            case WorkerType.Target.RecipeType type -> Component.literal(type.id().toString());
+        };
+    }
+}

@@ -16,6 +16,7 @@ import dev.silencebound.maxtech.storage.terminal.client.TerminalScreen;
 import dev.silencebound.maxtech.storage.terminal.filter.client.ViewFilterScreen;
 import dev.silencebound.maxtech.storage.tool.wheel.WheelPins;
 import dev.silencebound.maxtech.storage.tool.wheel.client.WheelScreen;
+import dev.silencebound.maxtech.storage.crafting.book.client.RecipeEditorScreen;
 import java.util.ArrayList;
 import java.util.List;
 import mezz.jei.api.gui.handlers.IGhostIngredientHandler;
@@ -111,6 +112,39 @@ final class GhostTargets {
                     public void accept(I dropped) {
                         if (StorageKeys.inner(key(dropped)) instanceof ItemKey item) {
                             gui.dropOnSlot(target, item);
+                        }
+                    }
+                });
+            }
+            return targets;
+        }
+
+        @Override
+        public void onComplete() {
+        }
+    }
+
+    /** The recipe editor's slots its mode shows: an item or a fluid sets the slot. */
+    static final class Editor implements IGhostIngredientHandler<RecipeEditorScreen> {
+        @Override
+        public <I> List<Target<I>> getTargetsTyped(RecipeEditorScreen gui, ITypedIngredient<I> ingredient,
+                boolean doStart) {
+            List<Target<I>> targets = new ArrayList<>();
+            if (key(ingredient.getIngredient()) == null) {
+                return targets;
+            }
+            for (RecipeEditorScreen.DropTarget slot : gui.dropTargets()) {
+                targets.add(new Target<>() {
+                    @Override
+                    public Rect2i getArea() {
+                        return slot.area();
+                    }
+
+                    @Override
+                    public void accept(I dropped) {
+                        StoredKey<?> key = key(dropped);
+                        if (key != null) {
+                            gui.drop(slot.slot(), key);
                         }
                     }
                 });

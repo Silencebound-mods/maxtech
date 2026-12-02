@@ -9,15 +9,20 @@ import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
 import dev.silencebound.maxtech.storage.crafting.library.LibraryCoreBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.library.RecipeBook;
 import dev.silencebound.maxtech.storage.crafting.library.RecipeLibraries;
+import dev.silencebound.maxtech.storage.crafting.recipe.NetworkRecipes;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import it.unimi.dsi.fastutil.objects.Object2BooleanOpenHashMap;
-import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
@@ -126,9 +131,87 @@ public final class DetectedRecipes {
     }
 
     /**
+     * What detection gives for the blocks a network's interfaces face, kept until the faced blocks or the detection
+     * index change (#265 review: rows and their book ids are not worked out again per request).
+     *
+     * @param index
+     *            the index it was read from
+     * @param generation
+     *            the index's generation then
+     * @param faced
+     *            the faced blocks then
+     * @param bases
+     *            the detected recipes, blocks by id, recipes by id
+     * @param byId
+     *            the same by book id
+     */
+    private record Cache(WorkerRecipeIndex index, int generation, Set<Block> faced, List<Base> bases,
+            Map<UUID, Base> byId) {
+    }
+
+    /** One detected recipe of a faced block, with the book id it has for its worker. */
+    private record Base(UUID bookId, WorkerType worker, DetectedRecipe recipe) {
+    }
+
+    /** Per network, the last detection read; weak, so a network that went away takes its entry along. */
+    private static final Map<NetworkRecipes, Cache> CACHE = new WeakHashMap<>();
+
+    /** How many times a network's detection was read into its cache; tests compare it. */
+    private static int builds;
+
+    /** How many times a network's detection was read into its cache since the server started; for tests. */
+    public static int builds() {
+        return builds;
+    }
+
+    /** Forgets every network's read; the server stopped. */
+    static void clearCache() {
+        CACHE.clear();
+    }
+
+    @SuppressWarnings("ReferenceEquality") // one index per server, compared by identity like the generation
+    private static Cache cache(NetworkState network, WorkerRecipeIndex index) {
+        List<Block> facedNow = network.recipes().facedBlocks();
+        Cache cache = CACHE.get(network.recipes());
+        if (cache != null && cache.index() == index && cache.generation() == WorkerRecipeIndex.generation()
+                && cache.faced().size() == facedNow.size() && cache.faced().containsAll(facedNow)) {
+            return cache;
+        }
+        builds++;
+        List<ResourceLocation> blocks = new ArrayList<>();
+        for (Block block : facedNow) {
+            ResourceLocation id = BuiltInRegistries.BLOCK.getKey(block);
+            if (WorkerRecipeTypes.known(id)) {
+                blocks.add(id);
+            }
+        }
+        blocks.sort(BY_ID);
+        List<Base> bases = new ArrayList<>();
+        Map<UUID, Base> byId = new HashMap<>();
+        for (ResourceLocation block : blocks) {
+            for (ResourceLocation type : WorkerRecipeTypes.types(block)) {
+                for (DetectedRecipe recipe : index.type(type).recipes()) {
+                    WorkerType worker = recipe.worker(block);
+                    UUID id = DetectedRecipe.bookId(recipe.id(), worker);
+                    if (!byId.containsKey(id)) {
+                        Base base = new Base(id, worker, recipe);
+                        bases.add(base);
+                        byId.put(id, base);
+                    }
+                }
+            }
+        }
+        cache = new Cache(index, WorkerRecipeIndex.generation(), new ReferenceOpenHashSet<>(facedNow),
+                List.copyOf(bases), byId);
+        CACHE.put(network.recipes(), cache);
+        return cache;
+    }
+
+    /**
      * Every row of {@code network}'s list: the detected recipes of each block its interfaces face (blocks by id,
      * recipes by id; a Crafter recipe once however many stonecutters are faced), then the enabled detected recipes
-     * found nowhere now (a missing game recipe, or a block no longer faced).
+     * found nowhere now (a missing game recipe, or a block no longer faced). What detection read is kept between calls
+     * until the faced blocks or the datapacks change; whether a row is enabled and has a worker is read each call.
      */
     public static List<Row> rows(NetworkState network) {
         WorkerRecipeIndex index = WorkerRecipeIndex.of(network.level().getServer());
@@ -136,52 +219,42 @@ public final class DetectedRecipes {
         if (book != null) {
             book.refreshDetected(index);
         }
-        List<ResourceLocation> blocks = new ArrayList<>();
-        for (Block block : network.recipes().facedBlocks()) {
-            ResourceLocation id = BuiltInRegistries.BLOCK.getKey(block);
-            if (WorkerRecipeTypes.known(id)) {
-                blocks.add(id);
-            }
-        }
-        blocks.sort(BY_ID);
+        Cache cache = cache(network, index);
         Object2BooleanOpenHashMap<WorkerType> runnable = new Object2BooleanOpenHashMap<>();
-        ObjectOpenHashSet<UUID> seen = new ObjectOpenHashSet<>();
-        List<Row> rows = new ArrayList<>();
-        for (ResourceLocation block : blocks) {
-            for (ResourceLocation type : WorkerRecipeTypes.types(block)) {
-                for (DetectedRecipe recipe : index.type(type).recipes()) {
-                    WorkerType worker = recipe.worker(block);
-                    UUID id = DetectedRecipe.bookId(recipe.id(), worker);
-                    if (!seen.add(id)) {
-                        continue;
-                    }
-                    Recipe held = book == null ? null : book.get(id).orElse(null);
-                    DetectReason reason = recipe.blocked();
-                    if (reason == null && !runs(network, runnable, worker)) {
-                        reason = DetectReason.NO_WORKER;
-                    }
-                    rows.add(new Row(id, recipe.id(), recipe.recipeType(), worker, recipe.inputs(), recipe.outputs(),
-                            held != null && held.enabled(), reason, recipe));
-                }
+        List<Row> rows = new ArrayList<>(cache.bases().size());
+        for (Base base : cache.bases()) {
+            DetectedRecipe recipe = base.recipe();
+            Recipe held = book == null ? null : book.get(base.bookId()).orElse(null);
+            DetectReason reason = recipe.blocked();
+            if (reason == null && !runs(network, runnable, base.worker())) {
+                reason = DetectReason.NO_WORKER;
             }
+            rows.add(new Row(base.bookId(), recipe.id(), recipe.recipeType(), base.worker(), recipe.inputs(),
+                    recipe.outputs(), held != null && held.enabled(), reason, recipe));
         }
         if (book != null) {
             for (Recipe held : book.recipes()) {
-                if (held.source() != Recipe.Source.DETECTED || held.recipe().isEmpty() || !seen.add(held.id())) {
+                if (held.source() != Recipe.Source.DETECTED || held.recipe().isEmpty()
+                        || cache.byId().containsKey(held.id())) {
                     continue;
                 }
                 DetectReason reason = book.missing(held.id())
                         ? DetectReason.MISSING
                         : runs(network, runnable, held.worker()) ? null : DetectReason.NO_WORKER;
-                DetectedRecipe detected = null;
-                if (reason != DetectReason.MISSING && held.recipeType().isPresent()) {
-                    detected = index.type(held.recipeType().get()).byId().get(held.recipe().get());
-                }
                 rows.add(new Row(held.id(), held.recipe().get(), held.recipeType().orElse(held.recipe().get()),
-                        held.worker(), held.inputs(), held.outputs(), held.enabled(), reason, detected));
+                        held.worker(), held.inputs(), held.outputs(), held.enabled(), reason,
+                        reason == DetectReason.MISSING ? null : detected(index, held)));
             }
         }
         return rows;
+    }
+
+    /** What detection reads now for the book's detected recipe {@code held}; null when it is gone. */
+    private static @Nullable DetectedRecipe detected(WorkerRecipeIndex index, Recipe held) {
+        if (held.recipeType().isEmpty() || held.recipe().isEmpty()) {
+            return null;
+        }
+        return index.type(held.recipeType().get()).byId().get(held.recipe().get());
     }
 
     private static boolean runs(NetworkState network, Object2BooleanOpenHashMap<WorkerType> known, WorkerType worker) {
@@ -239,36 +312,40 @@ public final class DetectedRecipes {
         if (core == null || core.conflict() || !core.formed()) {
             return Toggle.NO_LIBRARY;
         }
+        RecipeBook book = core.book();
+        Recipe held = book.get(bookId).orElse(null);
         if (!enable) {
-            Recipe held = core.book().get(bookId).orElse(null);
             return held != null && held.source() == Recipe.Source.DETECTED && core.remove(bookId)
                     ? Toggle.DISABLED
                     : Toggle.REFUSED;
         }
-        for (Row row : rows(network)) {
-            if (row.bookId().equals(bookId)) {
-                if (row.enabled()) {
-                    return Toggle.ENABLED;
-                }
-                DetectedRecipe detected = row.detected();
-                Optional<Recipe> recipe = detected == null ? Optional.empty() : detected.toRecipe(row.worker());
-                if (recipe.isEmpty()) {
-                    return Toggle.REFUSED;
-                }
-                if (core.book().get(bookId).isPresent()) {
-                    // Held but switched off in the editor: enabling here switches it on again.
-                    Recipe held = core.book().get(bookId).get();
-                    core.update(new Recipe(held.id(), held.mode(), held.inputs(), held.picked(), held.outputs(),
-                            held.recipeType(), held.recipe(), held.worker(), held.priority(), true, held.source(),
-                            held.substitutes(), held.overrides()));
-                    return Toggle.ENABLED;
-                }
-                return switch (core.add(recipe.get())) {
-                    case ADDED, DUPLICATE -> Toggle.ENABLED;
-                    case FULL -> Toggle.FULL;
-                };
+        WorkerRecipeIndex index = WorkerRecipeIndex.of(network.level().getServer());
+        book.refreshDetected(index);
+        if (held != null) {
+            if (held.source() != Recipe.Source.DETECTED) {
+                return Toggle.REFUSED;
             }
+            if (held.enabled()) {
+                return Toggle.ENABLED;
+            }
+            DetectedRecipe detected = book.missing(bookId) ? null : detected(index, held);
+            if (detected == null || detected.blocked() != null) {
+                return Toggle.REFUSED;
+            }
+            // Held but switched off: enabling here switches it on again.
+            core.update(new Recipe(held.id(), held.mode(), held.inputs(), held.picked(), held.outputs(),
+                    held.recipeType(), held.recipe(), held.worker(), held.priority(), true, held.source(),
+                    held.substitutes(), held.overrides()));
+            return Toggle.ENABLED;
         }
-        return Toggle.REFUSED;
+        Base base = cache(network, index).byId().get(bookId);
+        Optional<Recipe> recipe = base == null ? Optional.empty() : base.recipe().toRecipe(base.worker());
+        if (recipe.isEmpty()) {
+            return Toggle.REFUSED;
+        }
+        return switch (core.add(recipe.get())) {
+            case ADDED, DUPLICATE -> Toggle.ENABLED;
+            case FULL -> Toggle.FULL;
+        };
     }
 }

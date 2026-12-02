@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.terminal;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.storage.crafting.book.DraftFill;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
@@ -18,10 +19,8 @@ import dev.silencebound.maxtech.storage.network.ResourcePicks;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.shim.SmithingParts;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -596,34 +595,7 @@ public final class PatternEncoder {
      * material tag is picked over a purpose tag.
      */
     static Optional<TagKey<Item>> tagOf(List<ItemStack> candidates) {
-        if (candidates.size() < 2) {
-            return Optional.empty();
-        }
-        Set<Item> items = new HashSet<>();
-        for (ItemStack stack : candidates) {
-            items.add(stack.getItem());
-        }
-        List<TagKey<Item>> tags = candidates.getFirst().getItem().builtInRegistryHolder().tags().toList();
-        TagKey<Item> best = null;
-        for (TagKey<Item> tag : tags) {
-            Optional<HolderSet.Named<Item>> set = BuiltInRegistries.ITEM.getTag(tag);
-            if (set.isPresent() && set.get().size() == items.size()) {
-                boolean all = true;
-                for (Item item : items) {
-                    all &= item.builtInRegistryHolder().is(tag);
-                }
-                if (all && (best == null || shorter(tag, best))) {
-                    best = tag;
-                }
-            }
-        }
-        return Optional.ofNullable(best);
-    }
-
-    private static boolean shorter(TagKey<Item> tag, TagKey<Item> than) {
-        String a = tag.location().getPath();
-        String b = than.location().getPath();
-        return a.length() != b.length() ? a.length() < b.length() : tag.location().compareTo(than.location()) < 0;
+        return DraftFill.tagOf(candidates);
     }
 
     /**

@@ -9,7 +9,7 @@ import java.util.Optional;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
@@ -43,7 +43,7 @@ public final class TableRecipes {
      * One stonecutting craft of {@code pattern} with {@code keys} as its inputs, or null when its single one-item input
      * matches no stonecutter recipe that gives the pattern's main output ({@link #gives}).
      */
-    public static @Nullable Craft stonecutting(ServerLevel level, CraftingPattern pattern, StoredKey<?>[] keys) {
+    public static @Nullable Craft stonecutting(Level level, CraftingPattern pattern, StoredKey<?>[] keys) {
         if (keys.length != 1 || !(keys[0].key() instanceof ItemKey item) || pattern.inputs().getFirst().amount() != 1) {
             return null;
         }
@@ -68,7 +68,7 @@ public final class TableRecipes {
      * pattern's main output ({@link #gives}): after a datapack change the assembler refuses rather than make something
      * else.
      */
-    public static @Nullable Craft smithing(ServerLevel level, CraftingPattern pattern, StoredKey<?>[] keys) {
+    public static @Nullable Craft smithing(Level level, CraftingPattern pattern, StoredKey<?>[] keys) {
         if (keys.length < 1 || keys.length > 3) {
             return null;
         }
@@ -99,7 +99,7 @@ public final class TableRecipes {
     }
 
     /** Every stonecutter recipe that takes {@code input}, in the stonecutter's own order. */
-    public static List<RecipeHolder<StonecutterRecipe>> stonecutting(ServerLevel level, ItemStack input) {
+    public static List<RecipeHolder<StonecutterRecipe>> stonecutting(Level level, ItemStack input) {
         List<RecipeHolder<StonecutterRecipe>> out = new ArrayList<>();
         if (input.isEmpty()) {
             return out;
@@ -110,12 +110,12 @@ public final class TableRecipes {
     }
 
     /** The smithing recipe {@code input} matches, if any. */
-    public static Optional<RecipeHolder<SmithingRecipe>> smithing(ServerLevel level, SmithingRecipeInput input) {
+    public static Optional<RecipeHolder<SmithingRecipe>> smithing(Level level, SmithingRecipeInput input) {
         return level.getRecipeManager().getRecipeFor(RecipeType.SMITHING, input, level);
     }
 
     /** The recipe with id {@code id} if it is a {@code type}. */
-    private static <T> @Nullable T byId(ServerLevel level, Optional<ResourceLocation> id, Class<T> type) {
+    private static <T> @Nullable T byId(Level level, Optional<ResourceLocation> id, Class<T> type) {
         if (id.isEmpty()) {
             return null;
         }

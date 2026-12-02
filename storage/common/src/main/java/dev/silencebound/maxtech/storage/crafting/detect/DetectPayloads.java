@@ -2,17 +2,19 @@ package dev.silencebound.maxtech.storage.crafting.detect;
 
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
+import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
+import dev.silencebound.maxtech.storage.crafting.book.BookList;
+import dev.silencebound.maxtech.storage.crafting.book.TickLimit;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternCodecs;
 import dev.silencebound.maxtech.storage.crafting.recipe.RecipeCodecs;
 import dev.silencebound.maxtech.storage.crafting.request.CraftingSession;
 import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import io.netty.buffer.ByteBuf;
-import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -27,99 +29,121 @@ import net.minecraft.world.entity.player.Player;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The Recipe Book's detected-recipes list over the network, for the book's terminal tab: the client asks for a page
- * ({@link Ask}) and gets it ({@link Page}); it enables or disables a row ({@link Toggle}) and gets what happened
- * ({@link Toggled}) followed by the same page again. Every payload names the terminal menu's container id; the server
- * answers only for the sender's open, valid terminal menu on a network the player may view, and toggles only with craft
- * access. One request per player per tick.
+ * The Recipe Book tab's list over the network ({@link BookList}: the book's recipes and the detected ones): the client
+ * asks for a page of a {@link BookList.View} ({@link Ask}) and gets it ({@link Page}); it switches a row on or off
+ * ({@link Toggle}) or sets its priority ({@link Priority}) and gets the page again, a toggle first with what happened
+ * ({@link Toggled}). Every payload names the terminal menu's container id; the server answers only for the sender's
+ * open, valid terminal menu on a network the player may view, and changes only with craft access. One request of each
+ * kind per player per tick, so a toggle right after an ask is not dropped (#265 review).
  */
 public final class DetectPayloads {
-    private static final StreamCodec<RegistryFriendlyByteBuf, PatternInput> INPUT = ByteBufCodecs
-            .fromCodecWithRegistries(PatternCodecs.INPUT);
     private static final StreamCodec<RegistryFriendlyByteBuf, PatternOutput> OUTPUT = ByteBufCodecs
             .fromCodecWithRegistries(PatternCodecs.OUTPUT);
     private static final StreamCodec<RegistryFriendlyByteBuf, WorkerType> WORKER = ByteBufCodecs
             .fromCodecWithRegistries(RecipeCodecs.WORKER_TYPE);
-    private static final StreamCodec<ByteBuf, String> QUERY = ByteBufCodecs.stringUtf8(DetectedRecipes.MAX_QUERY);
+    private static final StreamCodec<ByteBuf, String> QUERY = ByteBufCodecs.stringUtf8(BookList.MAX_QUERY);
+    private static final StreamCodec<ByteBuf, Optional<ResourceLocation>> OPTIONAL_ID = ByteBufCodecs
+            .optional(ResourceLocation.STREAM_CODEC);
+
+    private static final StreamCodec<ByteBuf, Recipe.Mode> MODE = named(Recipe.Mode.values(), Recipe.Mode.PROCESSING);
+    private static final StreamCodec<ByteBuf, Recipe.Source> SOURCE = named(Recipe.Source.values(),
+            Recipe.Source.MANUAL);
+
+    /** A list view as sent: query, filter, sort and the worker type it is limited to. */
+    public static final StreamCodec<RegistryFriendlyByteBuf, BookList.View> VIEW = StreamCodec.composite(QUERY,
+            BookList.View::query, named(BookList.Filter.values(), BookList.Filter.ALL), BookList.View::filter,
+            named(BookList.Sort.values(), BookList.Sort.NAME), BookList.View::sort, ByteBufCodecs.optional(WORKER),
+            BookList.View::worker, BookList.View::new);
+    /** The library behind the list as sent. */
+    public static final StreamCodec<ByteBuf, BookList.Library> LIBRARY = StreamCodec.composite(
+            named(BookList.State.values(), BookList.State.NO_LIBRARY), BookList.Library::state, ByteBufCodecs.VAR_INT,
+            BookList.Library::size, ByteBufCodecs.VAR_INT, BookList.Library::capacity, BookList.Library::new);
+
+    /**
+     * An enum by name, so the wire format does not hang on declaration order; an unknown name reads as
+     * {@code fallback}.
+     */
+    private static <E extends Enum<E>> StreamCodec<ByteBuf, E> named(E[] values, E fallback) {
+        return ByteBufCodecs.stringUtf8(32).map(name -> {
+            for (E value : values) {
+                if (value.name().equals(name)) {
+                    return value;
+                }
+            }
+            return fallback;
+        }, Enum::name);
+    }
 
     /** The last page and toggle result the client got; client side only, null before the first. */
     private static volatile @Nullable Page received;
     private static volatile @Nullable Toggled toggled;
-    /** Game tick of each player's last request; only players who used the list, cleared when the server stops. */
-    private static final Object2LongOpenHashMap<UUID> LAST_REQUEST = new Object2LongOpenHashMap<>();
-
-    static {
-        LAST_REQUEST.defaultReturnValue(Long.MIN_VALUE);
-    }
+    private static final TickLimit ASKS = new TickLimit();
+    private static final TickLimit TOGGLES = new TickLimit();
+    private static final TickLimit PRIORITIES = new TickLimit();
 
     private DetectPayloads() {
     }
 
     /**
-     * One row as the client shows it.
+     * One row as the client shows it; {@link BookList.Row}'s fields, the reason as an optional.
      *
-     * @param bookId
-     *            the id to toggle it by
-     * @param recipe
-     *            the game recipe's id
-     * @param recipeType
-     *            its recipe type
-     * @param worker
-     *            the Crafter, or the machine block it was detected on
-     * @param inputs
-     *            inputs per craft
-     * @param outputs
-     *            outputs per craft, main first
-     * @param enabled
-     *            in the book and switched on
-     * @param reason
-     *            why it cannot run; empty when it can (greyed only while not enabled)
      * @param canEnable
-     *            whether the enable button works for it
+     *            whether the switch can turn it on
      */
-    public record Entry(UUID bookId, ResourceLocation recipe, ResourceLocation recipeType, WorkerType worker,
-            List<PatternInput> inputs, List<PatternOutput> outputs, boolean enabled, Optional<DetectReason> reason,
-            boolean canEnable) {
+    public record Entry(UUID bookId, Recipe.Mode mode, Optional<ResourceLocation> recipe,
+            Optional<ResourceLocation> recipeType, WorkerType worker, List<PatternOutput> outputs, Recipe.Source source,
+            boolean inBook, boolean enabled, int priority, Optional<DetectReason> reason, boolean canEnable) {
         public static final StreamCodec<RegistryFriendlyByteBuf, Entry> CODEC = StreamCodec.of((buffer, entry) -> {
             UUIDUtil.STREAM_CODEC.encode(buffer, entry.bookId());
-            ResourceLocation.STREAM_CODEC.encode(buffer, entry.recipe());
-            ResourceLocation.STREAM_CODEC.encode(buffer, entry.recipeType());
+            MODE.encode(buffer, entry.mode());
+            OPTIONAL_ID.encode(buffer, entry.recipe());
+            OPTIONAL_ID.encode(buffer, entry.recipeType());
             WORKER.encode(buffer, entry.worker());
-            INPUT.apply(ByteBufCodecs.list(PatternCodecs.MAX_INPUTS)).encode(buffer, entry.inputs());
             OUTPUT.apply(ByteBufCodecs.list(PatternCodecs.MAX_OUTPUTS)).encode(buffer, entry.outputs());
+            SOURCE.encode(buffer, entry.source());
+            buffer.writeBoolean(entry.inBook());
             buffer.writeBoolean(entry.enabled());
+            buffer.writeVarInt(entry.priority());
             buffer.writeVarInt(entry.reason().map(reason -> reason.id() + 1).orElse(0));
             buffer.writeBoolean(entry.canEnable());
         }, buffer -> {
             UUID id = UUIDUtil.STREAM_CODEC.decode(buffer);
-            ResourceLocation recipe = ResourceLocation.STREAM_CODEC.decode(buffer);
-            ResourceLocation type = ResourceLocation.STREAM_CODEC.decode(buffer);
+            Recipe.Mode mode = MODE.decode(buffer);
+            Optional<ResourceLocation> recipe = OPTIONAL_ID.decode(buffer);
+            Optional<ResourceLocation> type = OPTIONAL_ID.decode(buffer);
             WorkerType worker = WORKER.decode(buffer);
-            List<PatternInput> inputs = INPUT.apply(ByteBufCodecs.list(PatternCodecs.MAX_INPUTS)).decode(buffer);
             List<PatternOutput> outputs = OUTPUT.apply(ByteBufCodecs.list(PatternCodecs.MAX_OUTPUTS)).decode(buffer);
+            Recipe.Source source = SOURCE.decode(buffer);
+            boolean inBook = buffer.readBoolean();
             boolean enabled = buffer.readBoolean();
+            int priority = buffer.readVarInt();
             int reason = buffer.readVarInt();
-            return new Entry(id, recipe, type, worker, inputs, outputs, enabled,
+            return new Entry(id, mode, recipe, type, worker, outputs, source, inBook, enabled, priority,
                     reason == 0 ? Optional.empty() : Optional.of(DetectReason.byId(reason - 1)), buffer.readBoolean());
         });
 
         public Entry {
-            inputs = List.copyOf(inputs);
             outputs = List.copyOf(outputs);
         }
 
         /** The row as sent. */
-        public static Entry of(DetectedRecipes.Row row) {
-            return new Entry(row.bookId(), row.recipe(), row.recipeType(), row.worker(), row.inputs(), row.outputs(),
-                    row.enabled(), Optional.ofNullable(row.reason()), row.canEnable());
+        public static Entry of(BookList.Row row) {
+            return new Entry(row.bookId(), row.mode(), row.recipe(), row.recipeType(), row.worker(), row.outputs(),
+                    row.source(), row.inBook(), row.enabled(), row.priority(), Optional.ofNullable(row.reason()),
+                    row.canEnable());
+        }
+
+        /** The output the row is listed by. */
+        public PatternOutput mainOutput() {
+            return outputs.getFirst();
         }
     }
 
-    /** Client to server: send page {@code page} (from 0) of the list, filtered by {@code query} (blank for all). */
-    public record Ask(int containerId, int page, String query) implements CustomPacketPayload {
+    /** Client to server: send page {@code page} (from 0) of {@code view}. */
+    public record Ask(int containerId, int page, BookList.View view) implements CustomPacketPayload {
         public static final Type<Ask> TYPE = new Type<>(MaxtechStorage.id("detected_ask"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Ask> CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, Ask::containerId, ByteBufCodecs.VAR_INT, Ask::page, QUERY, Ask::query, Ask::new);
+                ByteBufCodecs.VAR_INT, Ask::containerId, ByteBufCodecs.VAR_INT, Ask::page, VIEW, Ask::view, Ask::new);
 
         @Override
         public Type<Ask> type() {
@@ -127,14 +151,25 @@ public final class DetectPayloads {
         }
     }
 
-    /** Server to client: one page of the list; {@code page} is the page shown, clamped to the last. */
-    public record Page(int containerId, int page, int pages, int total, String query,
-            List<Entry> entries) implements CustomPacketPayload {
+    /**
+     * Server to client: one page of {@code view}; {@code page} is the page shown, clamped to the last. {@code canEdit}
+     * tells whether the player has craft access; {@code library} whether the book takes changes.
+     */
+    public record Page(int containerId, int page, int pages, int total, BookList.View view, List<Entry> entries,
+            boolean canEdit, BookList.Library library) implements CustomPacketPayload {
         public static final Type<Page> TYPE = new Type<>(MaxtechStorage.id("detected_page"));
-        public static final StreamCodec<RegistryFriendlyByteBuf, Page> CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, Page::containerId, ByteBufCodecs.VAR_INT, Page::page, ByteBufCodecs.VAR_INT,
-                Page::pages, ByteBufCodecs.VAR_INT, Page::total, QUERY, Page::query,
-                Entry.CODEC.apply(ByteBufCodecs.list(DetectedRecipes.PAGE_SIZE)), Page::entries, Page::new);
+        public static final StreamCodec<RegistryFriendlyByteBuf, Page> CODEC = StreamCodec.of((buffer, page) -> {
+            buffer.writeVarInt(page.containerId());
+            buffer.writeVarInt(page.page());
+            buffer.writeVarInt(page.pages());
+            buffer.writeVarInt(page.total());
+            VIEW.encode(buffer, page.view());
+            Entry.CODEC.apply(ByteBufCodecs.list(BookList.PAGE_SIZE)).encode(buffer, page.entries());
+            buffer.writeBoolean(page.canEdit());
+            LIBRARY.encode(buffer, page.library());
+        }, buffer -> new Page(buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(),
+                VIEW.decode(buffer), Entry.CODEC.apply(ByteBufCodecs.list(BookList.PAGE_SIZE)).decode(buffer),
+                buffer.readBoolean(), LIBRARY.decode(buffer)));
 
         public Page {
             entries = List.copyOf(entries);
@@ -147,15 +182,15 @@ public final class DetectPayloads {
     }
 
     /**
-     * Client to server: enable ({@code enable}) or disable the row {@code bookId}; the answer is a {@link Toggled} and
-     * then page {@code page} of {@code query} again.
+     * Client to server: switch the row {@code bookId} on ({@code enable}) or off; the answer is a {@link Toggled} and
+     * then page {@code page} of {@code view} again.
      */
     public record Toggle(int containerId, UUID bookId, boolean enable, int page,
-            String query) implements CustomPacketPayload {
+            BookList.View view) implements CustomPacketPayload {
         public static final Type<Toggle> TYPE = new Type<>(MaxtechStorage.id("detected_toggle"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Toggle> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, Toggle::containerId, UUIDUtil.STREAM_CODEC, Toggle::bookId, ByteBufCodecs.BOOL,
-                Toggle::enable, ByteBufCodecs.VAR_INT, Toggle::page, QUERY, Toggle::query, Toggle::new);
+                Toggle::enable, ByteBufCodecs.VAR_INT, Toggle::page, VIEW, Toggle::view, Toggle::new);
 
         @Override
         public Type<Toggle> type() {
@@ -177,26 +212,52 @@ public final class DetectPayloads {
         }
     }
 
+    /**
+     * Client to server: set the priority of the book's recipe {@code bookId} (from {@link BookList#MIN_PRIORITY} to
+     * {@link BookList#MAX_PRIORITY}); the answer is page {@code page} of {@code view} again.
+     */
+    public record Priority(int containerId, UUID bookId, int priority, int page,
+            BookList.View view) implements CustomPacketPayload {
+        public static final Type<Priority> TYPE = new Type<>(MaxtechStorage.id("book_priority"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, Priority> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Priority::containerId, UUIDUtil.STREAM_CODEC, Priority::bookId,
+                ByteBufCodecs.VAR_INT, Priority::priority, ByteBufCodecs.VAR_INT, Priority::page, VIEW, Priority::view,
+                Priority::new);
+
+        @Override
+        public Type<Priority> type() {
+            return TYPE;
+        }
+    }
+
     /** Registers the payloads; called once during mod construction. */
     static void init() {
-        Platform.get().network().registerToServer(MaxtechStorage.MOD_ID, Ask.TYPE, Ask.CODEC, (payload, player) -> {
-            CraftingSession session = RequestContent.session(player, payload.containerId());
-            if (session != null && allowed(player)) {
-                answer(session, payload.page(), payload.query());
+        Platform.get().network().registerToServer(MaxtechStorage.MOD_ID, Ask.TYPE, Ask.CODEC, DetectPayloads::ask);
+        Platform.get().network().registerToServer(MaxtechStorage.MOD_ID, Toggle.TYPE, Toggle.CODEC,
+                DetectPayloads::toggle);
+        Platform.get().network().registerToServer(MaxtechStorage.MOD_ID, Priority.TYPE, Priority.CODEC,
+                DetectPayloads::priority);
+        Platform.get().network().registerToClient(MaxtechStorage.MOD_ID, Page.TYPE, Page.CODEC, (payload, player) -> {
+            if (open(player, payload.containerId())) {
+                received = payload;
             }
         });
-        Platform.get().network().registerToServer(MaxtechStorage.MOD_ID, Toggle.TYPE, Toggle.CODEC,
+        Platform.get().network().registerToClient(MaxtechStorage.MOD_ID, Toggled.TYPE, Toggled.CODEC,
                 (payload, player) -> {
-                    CraftingSession session = RequestContent.session(player, payload.containerId());
-                    if (session != null && allowed(player)) {
-                        toggle(session, payload);
+                    if (open(player, payload.containerId())) {
+                        toggled = payload;
                     }
                 });
-        Platform.get().network().registerToClient(MaxtechStorage.MOD_ID, Page.TYPE, Page.CODEC,
-                (payload, player) -> received = payload);
-        Platform.get().network().registerToClient(MaxtechStorage.MOD_ID, Toggled.TYPE, Toggled.CODEC,
-                (payload, player) -> toggled = payload);
-        Platform.get().lifecycle().onServerStopped(server -> LAST_REQUEST.clear());
+        Platform.get().lifecycle().onServerStopped(server -> {
+            ASKS.clear();
+            TOGGLES.clear();
+            PRIORITIES.clear();
+            BookList.clear();
+        });
+    }
+
+    private static boolean open(Player player, int containerId) {
+        return player.containerMenu instanceof TerminalMenu menu && menu.containerId == containerId;
     }
 
     /** The last page the client received for menu {@code containerId}; null when none came for it. */
@@ -211,24 +272,60 @@ public final class DetectPayloads {
         return last != null && last.containerId() == containerId ? last : null;
     }
 
-    private static boolean allowed(Player player) {
-        long tick = player.level().getGameTime();
-        long last = LAST_REQUEST.put(player.getUUID(), tick);
-        return last != tick;
+    /**
+     * Handles an {@link Ask} from {@code player}: the page sent, or null (nothing sent) for a menu that is not the
+     * player's open terminal, a second ask in the same tick, no network or no view access.
+     */
+    public static @Nullable Page ask(Ask payload, Player player) {
+        CraftingSession session = RequestContent.session(player, payload.containerId());
+        return session != null && ASKS.allowed(player) ? answer(session, payload.page(), payload.view()) : null;
     }
 
-    /** Sends page {@code page} of {@code query}; null (nothing sent) without a network or without view access. */
-    public static @Nullable Page answer(CraftingSession session, int page, String query) {
+    /**
+     * Handles a {@link Toggle} from {@code player}: what it did, or null (nothing changed or sent) for a menu that is
+     * not the player's open terminal, a second toggle in the same tick, no network or no craft access.
+     */
+    public static DetectedRecipes.@Nullable Toggle toggle(Toggle payload, Player player) {
+        CraftingSession session = RequestContent.session(player, payload.containerId());
+        return session != null && TOGGLES.allowed(player) ? toggle(session, payload) : null;
+    }
+
+    /**
+     * Handles a {@link Priority} from {@code player}: whether the priority is set; false (nothing changed) for a menu
+     * that is not the player's open terminal, a second edit in the same tick, no craft access, a recipe the book does
+     * not hold or a priority out of range. The page goes out again whenever the player may change the book.
+     */
+    public static boolean priority(Priority payload, Player player) {
+        CraftingSession session = RequestContent.session(player, payload.containerId());
+        if (session == null || !PRIORITIES.allowed(player)) {
+            return false;
+        }
         NetworkState network = session.network();
-        if (network == null || !network.accessLevel(session.player()).atLeast(AccessLevel.VIEW)) {
+        if (network == null || !network.accessLevel(session.player()).atLeast(AccessLevel.CRAFT)) {
+            return false;
+        }
+        boolean set = BookList.setPriority(network, payload.bookId(), payload.priority());
+        answer(session, payload.page(), payload.view());
+        return set;
+    }
+
+    /** Sends page {@code page} of {@code view}; null (nothing sent) without a network or without view access. */
+    public static @Nullable Page answer(CraftingSession session, int page, BookList.View view) {
+        NetworkState network = session.network();
+        if (network == null) {
             return null;
         }
-        DetectedRecipes.Page found = DetectedRecipes.page(network, page, query);
+        AccessLevel access = network.accessLevel(session.player());
+        if (!access.atLeast(AccessLevel.VIEW)) {
+            return null;
+        }
+        BookList.Page found = BookList.page(network, page, view);
         List<Entry> entries = new ArrayList<>(found.rows().size());
-        for (DetectedRecipes.Row row : found.rows()) {
+        for (BookList.Row row : found.rows()) {
             entries.add(Entry.of(row));
         }
-        Page answer = new Page(session.containerId(), found.page(), found.pages(), found.total(), query, entries);
+        Page answer = new Page(session.containerId(), found.page(), found.pages(), found.total(), view, entries,
+                access.atLeast(AccessLevel.CRAFT), BookList.library(network));
         session.send(answer);
         return answer;
     }
@@ -239,9 +336,9 @@ public final class DetectPayloads {
         if (network == null || !network.accessLevel(session.player()).atLeast(AccessLevel.CRAFT)) {
             return null;
         }
-        DetectedRecipes.Toggle result = DetectedRecipes.toggle(network, payload.bookId(), payload.enable());
+        DetectedRecipes.Toggle result = BookList.toggle(network, payload.bookId(), payload.enable());
         session.send(new Toggled(session.containerId(), payload.bookId(), result));
-        answer(session, payload.page(), payload.query());
+        answer(session, payload.page(), payload.view());
         return result;
     }
 }
