@@ -9,6 +9,7 @@ import dev.silencebound.maxtech.lib.api.energy.FeRate;
 import dev.silencebound.maxtech.lib.api.save.SaveFormat;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import java.util.Random;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.AfterEach;
@@ -117,8 +118,62 @@ class StorageSaveFormatsTest {
     }
 
     @Test
-    void blockEntitiesAreAtVersionEight() {
-        assertEquals(8, StorageSaveFormats.BLOCK_ENTITIES.currentVersion());
+    void blockEntitiesAreAtVersionNine() {
+        assertEquals(9, StorageSaveFormats.BLOCK_ENTITIES.currentVersion());
+    }
+
+    /**
+     * A beta primary's member lists, placed time and cap become Lib's record at its saved position: active members core
+     * first, dark members, the cap as limit and state; {@code over} goes. A member keeps its primary; a primary saved
+     * without a position loses the lists.
+     */
+    @Test
+    void aBetaControllerBecomesLibsRecord() {
+        long core = BlockPos.asLong(10, 64, -3);
+        CompoundTag tag = new CompoundTag();
+        tag.putInt(SaveFormat.VERSION_KEY, 8);
+        tag.putInt("x", 10);
+        tag.putInt("y", 64);
+        tag.putInt("z", -3);
+        tag.putLongArray("blocks", new long[]{11L, 12L});
+        tag.putLongArray("dark", new long[]{13L});
+        tag.putInt("cap", 3);
+        tag.putBoolean("over", true);
+        tag.putLong("placed_at", 77L);
+        tag.putLong("energy", 500L);
+        CompoundTag migrated = StorageSaveFormats.BLOCK_ENTITIES.migrate(StorageSaveFormats.CONTROLLER, tag).tag();
+        CompoundTag record = migrated.getCompound("multiblock");
+        assertEquals(core, record.getLong("core"));
+        assertEquals(77L, record.getLong("placed_at"));
+        assertArrayEquals(new long[]{core, 11L, 12L}, record.getLongArray("members"));
+        assertArrayEquals(new long[]{13L}, record.getLongArray("dark"));
+        assertEquals(3, record.getInt("limit"));
+        assertEquals(3, record.getCompound("state").getInt("cap"));
+        for (String gone : new String[]{"blocks", "dark", "cap", "over"}) {
+            assertFalse(migrated.contains(gone), gone);
+        }
+        assertEquals(500L, Nbt.getLongOr(migrated, "energy", 0L), "FE kept");
+        assertEquals(77L, Nbt.getLongOr(migrated, "placed_at", 0L), "placed time kept");
+
+        CompoundTag member = new CompoundTag();
+        member.putInt(SaveFormat.VERSION_KEY, 8);
+        member.putInt("x", 11);
+        member.putInt("y", 64);
+        member.putInt("z", -3);
+        member.putLong("primary", core);
+        member.putBoolean("dark_part", true);
+        member.putLongArray("blocks", new long[0]);
+        CompoundTag migratedMember = StorageSaveFormats.BLOCK_ENTITIES.migrate(StorageSaveFormats.CONTROLLER, member)
+                .tag();
+        assertFalse(migratedMember.contains("multiblock"), "a member has no record");
+        assertEquals(core, migratedMember.getLong("primary"));
+        assertTrue(migratedMember.getBoolean("dark_part"));
+
+        CompoundTag copied = tag.copy();
+        copied.remove("x");
+        CompoundTag migratedCopy = StorageSaveFormats.BLOCK_ENTITIES.migrate(StorageSaveFormats.CONTROLLER, copied)
+                .tag();
+        assertFalse(migratedCopy.contains("multiblock") || migratedCopy.contains("blocks"), "no position, no lists");
     }
 
     @Test
@@ -145,7 +200,7 @@ class StorageSaveFormatsTest {
                         "redetect", false),
                 "no status light, no fill");
         CompoundTag current = new CompoundTag();
-        current.putInt(SaveFormat.VERSION_KEY, 8);
+        current.putInt(SaveFormat.VERSION_KEY, 9);
         current.putIntArray("kinds", new int[]{12});
         assertEquals(SaveFormat.Outcome.CURRENT,
                 StorageSaveFormats.BLOCK_ENTITIES.migrate(StorageSaveFormats.CONTROLLER, current).outcome(),

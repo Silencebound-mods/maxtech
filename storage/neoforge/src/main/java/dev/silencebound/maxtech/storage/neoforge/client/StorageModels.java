@@ -48,8 +48,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * Puts Storage's code-built models over the baked block state models: storage cables get {@link StorageCableModel}
  * (Lib's conduit block state files name Lib's conduit model, which the cable model keeps for facades), the drive gets
- * {@link StorageDriveModel} around its datagen model, the controller {@link ControllerFaceModel} (its datagen model
- * stays for the item and as the fallback). Runs after every bake, so a resource reload rebuilds them with empty part
+ * {@link StorageDriveModel} around its datagen model, the controller {@link ControllerFaceModel} around its datagen
+ * model (Lib's connected-texture plates). Runs after every bake, so a resource reload rebuilds them with empty part
  * caches.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID, value = Dist.CLIENT)
@@ -87,9 +87,9 @@ final class StorageModels {
         for (BlockState state : DriveContent.DRIVE.get().getStateDefinition().getPossibleStates()) {
             models.computeIfPresent(state, (s, base) -> new StorageDriveModel(base, s, cells));
         }
-        ControllerFaceModel controller = controllerModel(atlas);
+        ControllerFaceModel.Glow glow = controllerGlow(atlas);
         for (BlockState state : ControllerContent.CONTROLLER.get().getStateDefinition().getPossibleStates()) {
-            models.computeIfPresent(state, (s, base) -> controller);
+            models.computeIfPresent(state, (s, base) -> new ControllerFaceModel(base, glow));
         }
         // Last, so the drive's cells stay inside: devices whose front line shows their network state.
         for (Block block : BuiltInRegistries.BLOCK) {
@@ -112,15 +112,8 @@ final class StorageModels {
         return lines;
     }
 
-    /**
-     * The controller's face model: its 16 plates by edge mask, and per status the glow strips by phase, or the one
-     * still glow plane while off.
-     */
-    private static ControllerFaceModel controllerModel(Function<ResourceLocation, TextureAtlasSprite> atlas) {
-        List<Material.Baked> plates = new ArrayList<>(16);
-        for (int mask = 0; mask < 16; mask++) {
-            plates.add(sprite(atlas, "controller/face/plate_" + mask));
-        }
+    /** The controller's glow planes: per status the glow strips by phase, or the one still glow plane while off. */
+    private static ControllerFaceModel.Glow controllerGlow(Function<ResourceLocation, TextureAtlasSprite> atlas) {
         Map<ControllerStatus, List<Material.Baked>> glows = new EnumMap<>(ControllerStatus.class);
         for (ControllerStatus status : ControllerStatus.values()) {
             if (status == ControllerStatus.OFF) {
@@ -133,7 +126,7 @@ final class StorageModels {
             }
             glows.put(status, List.copyOf(phases));
         }
-        return new ControllerFaceModel(List.copyOf(plates), glows);
+        return new ControllerFaceModel.Glow(glows, sprite(atlas, "controller/face/plate"));
     }
 
     /** How each part type is drawn on a cable; a part type without an entry draws only its arm. */

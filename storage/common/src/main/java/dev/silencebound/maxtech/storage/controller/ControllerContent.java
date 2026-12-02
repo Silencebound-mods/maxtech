@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.controller;
 
+import dev.silencebound.maxtech.lib.api.multiblock.MultiblockPreviews;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.api.research.Research;
@@ -8,7 +9,7 @@ import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.cluster.ClusterPreview;
+import dev.silencebound.maxtech.storage.cluster.ClusterLines;
 import dev.silencebound.maxtech.storage.controller.alarm.AlarmCenter;
 import dev.silencebound.maxtech.storage.controller.alarm.AlarmTabPayload;
 import dev.silencebound.maxtech.storage.controller.card.CardContent;
@@ -116,7 +117,8 @@ public final class ControllerContent {
         RecordsPayloads.init();
         AlarmCenter.init();
         NetworkRenamePayload.register();
-        ClusterPreview.register();
+        ClusterLines.init();
+        MultiblockPreviews.register(ControllerMultiblock.TYPE, ControllerMultiblock.PREVIEW);
         DisplayHistory.register(TelemetryDisplayHistory.INSTANCE);
         Research.addListener(StorageResearch.TREE, (team, node) -> ControllerBlockEntity
                 .redetectLoaded(core -> StorageResearch.inTeam(team, core.ownerRecord())));

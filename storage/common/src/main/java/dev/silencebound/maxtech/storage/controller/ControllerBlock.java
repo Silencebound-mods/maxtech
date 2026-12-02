@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.controller;
 
 import com.mojang.serialization.MapCodec;
+import dev.silencebound.maxtech.lib.api.multiblock.MultiblockConnections;
 import dev.silencebound.maxtech.storage.analyzer.AnalyzerTexts;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlock;
 import net.minecraft.core.BlockPos;
@@ -23,11 +24,12 @@ import net.minecraft.world.phys.BlockHitResult;
 /**
  * A storage controller block (PRD 7.2, Controller; M7R item 1): identical blocks placed face to face form one
  * multiblock controller that powers its network with FE and roots its routes through every face that touches a cable or
- * device. Its {@link #STATUS} shows whether the network works; the block entity sets it only when that changes. No
- * ticker: the multiblock is found in a block tick scheduled when a controller block or a module is placed or broken, or
- * when research raises the size cap; the same tick works out a network anchor's chunks after a network change. Its item
- * keeps the stored FE and, from a controller's only block, the name, security rules and redstone alarm rules. While one
- * of the network's redstone alarm rules holds (M7R item 3), every active block gives a signal of 15 on every side.
+ * device. Its {@link #STATUS} shows whether the network works; the block entity sets it only when that changes. Lib
+ * keeps the multiblock ({@link ControllerMultiblock}) and its connected textures (the six connection properties). No
+ * ticker: the core settles in a block tick scheduled after a change, when a module is placed or when research raises
+ * the size cap; the same tick works out a network anchor's chunks after a network change. Its item keeps the stored FE
+ * and, from a controller's only block, the name, security rules and redstone alarm rules. While one of the network's
+ * redstone alarm rules holds (M7R item 3), every active block gives a signal of 15 on every side.
  */
 public final class ControllerBlock extends StorageDeviceBlock {
     public static final MapCodec<ControllerBlock> CODEC = simpleCodec(ControllerBlock::new);
@@ -35,7 +37,8 @@ public final class ControllerBlock extends StorageDeviceBlock {
 
     public ControllerBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(STATUS, ControllerStatus.OFF));
+        registerDefaultState(
+                MultiblockConnections.withMask(stateDefinition.any().setValue(STATUS, ControllerStatus.OFF), 0));
     }
 
     /** Light per status, for {@code Properties.lightLevel}. */
@@ -43,20 +46,42 @@ public final class ControllerBlock extends StorageDeviceBlock {
         return state.getValue(STATUS).light();
     }
 
-    /** A new core looks for its cluster on the next tick (its block entity does not exist yet here). */
+    /**
+     * A placed block joins Lib's multiblock; its block entity, which does not exist yet here, settles on the next tick.
+     */
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
         super.onPlace(state, level, pos, oldState, movedByPiston);
-        if (!level.isClientSide() && !oldState.is(this)) {
-            level.scheduleTick(pos, this, 1);
+        if (level instanceof ServerLevel server && !oldState.is(this)) {
+            ControllerMultiblock.onPlace(server, pos);
+            if (!server.getBlockTicks().hasScheduledTick(pos, this)) {
+                server.scheduleTick(pos, this, 1);
+            }
         }
+    }
+
+    /**
+     * A broken block leaves Lib's multiblock before its block entity goes, so a broken core hands its state to a member
+     * while both block entities are there. Status and connection changes keep the block and change nothing.
+     */
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (level instanceof ServerLevel server && !newState.is(this)) {
+            ControllerBlockEntity controller = ControllerMultiblock.entity(server, pos.asLong());
+            if (controller != null) {
+                controller.beginBreak();
+            }
+            ControllerMultiblock.onRemove(server, pos);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         if (level.getBlockEntity(pos) instanceof ControllerBlockEntity controller) {
-            controller.detectCluster(level);
-            controller.updateAnchor(level);
+            controller.blockTick(level);
+        } else {
+            ControllerMultiblock.tick(level, pos);
         }
     }
 
@@ -102,7 +127,7 @@ public final class ControllerBlock extends StorageDeviceBlock {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(STATUS);
+        builder.add(STATUS).add(MultiblockConnections.properties());
     }
 
     @Override

@@ -14,9 +14,10 @@ import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.analyzer.NetworkOverview;
 import dev.silencebound.maxtech.storage.cluster.ClusterNeeds;
-import dev.silencebound.maxtech.storage.cluster.ClusterPreview;
+import dev.silencebound.maxtech.storage.cluster.ClusterLines;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
+import dev.silencebound.maxtech.storage.controller.ControllerMultiblock;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuCluster;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuCoreBlockEntity;
@@ -71,9 +72,9 @@ public final class ClusterPreviewGameTests {
 
     /**
      * A two-block controller, stone on top of its first block, and a second two-block controller two cells east of the
-     * first: the preview for a held controller block (M7R) shows both blocks, grows above the second block, not into
-     * the stone and not next to the other controller (the two would merge); one more block helps while under the size
-     * cap and not at it; the free room line; the overview carries it through its codec.
+     * first: Lib's preview for a held controller block (M7R) has both blocks as members, grows above the second block,
+     * not into the stone and not next to the other controller (the two would merge); one more block helps while under
+     * the size cap; the free room line; the overview carries the lines through its codec.
      */
     private static void controller(GameTestHelper helper) {
         BlockPos core = new BlockPos(3, 2, 5);
@@ -92,25 +93,28 @@ public final class ClusterPreviewGameTests {
             helper.assertValueEqual(NetworkGameTests.controllerEntity(helper, otherCore).blockCount(), 2,
                     "second multiblock");
         }).thenExecute(() -> {
-            ClusterPreview.Preview preview = ClusterPreview.controller(helper.getLevel(),
-                    Vec3.atCenterOf(helper.absolutePos(core)));
-            helper.assertValueEqual(preview.mode(), ClusterPreview.Mode.CONTROLLER, "mode");
-            helper.assertValueEqual(preview.core(),
+            Multiblock<ControllerMultiblock.State> cluster = Multiblocks
+                    .find(ControllerMultiblock.TYPE, helper.getLevel(), helper.absolutePos(core)).orElseThrow();
+            helper.assertValueEqual(cluster.core(),
                     NetworkGameTests.controllerEntity(helper, core).getBlockPos().asLong(), "nearest controller");
-            helper.assertTrue(preview.members().contains(helper.absolutePos(bank).asLong()), "second block shown");
-            helper.assertTrue(preview.members().contains(helper.absolutePos(core).asLong()), "core shown");
-            helper.assertTrue(preview.growth().contains(helper.absolutePos(bank.above()).asLong()), "grows up");
-            helper.assertFalse(preview.growth().contains(helper.absolutePos(core.above()).asLong()), "not into stone");
-            helper.assertFalse(preview.growth().contains(helper.absolutePos(gap).asLong()),
+            helper.assertTrue(cluster.contains(helper.absolutePos(bank).asLong()), "second block shown");
+            helper.assertTrue(cluster.contains(helper.absolutePos(core).asLong()), "core shown");
+            LongArrayList members = new LongArrayList(cluster.members());
+            Collector out = new Collector();
+            ControllerMultiblock.PREVIEW.preview(helper.getLevel(), cluster, members,
+                    ControllerContent.CONTROLLER.get().defaultBlockState(), out);
+            helper.assertTrue(out.growth.contains(helper.absolutePos(bank.above()).asLong()), "grows up");
+            helper.assertFalse(out.growth.contains(helper.absolutePos(core.above()).asLong()), "not into stone");
+            helper.assertFalse(out.growth.contains(helper.absolutePos(gap).asLong()),
                     "not next to another core's bank");
-            helper.assertTrue(preview.helps(), "a third block is under the size cap");
-            helper.assertFalse(preview.conflict(), "no conflict");
-            helper.assertValueEqual(preview.needs().get(0).kind(), ClusterNeeds.Kind.CONTROLLER_FREE,
+            helper.assertTrue(out.helps, "a third block is under the size cap");
+            helper.assertFalse(cluster.conflict(), "no conflict");
+            helper.assertValueEqual(out.needs.get(0).key(), ClusterNeeds.Kind.CONTROLLER_FREE.key(),
                     "room for more blocks line");
 
             ControllerBlockEntity entity = NetworkGameTests.controllerEntity(helper, core);
             NetworkState network = NetworkGameTests.state(helper, core);
-            List<ClusterNeeds.Need> needs = ClusterPreview.networkNeeds(entity, network);
+            List<ClusterNeeds.Need> needs = ClusterLines.networkNeeds(entity, network);
             NetworkOverview overview = NetworkOverview.of(network,
                     new NetworkOverview.Cluster(entity.blockCount(), entity.cap(), entity.overCapacity(), needs));
             helper.assertValueEqual(overview.clusters(), needs, "overview carries the lines");

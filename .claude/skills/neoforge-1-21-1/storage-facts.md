@@ -1902,3 +1902,19 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 - `ItemContainerContents.fromItems(List)` / `copyInto(NonNullList)` / `copyOne()` exist on 1.21.1; `DataComponents.CONTAINER` carries a shelf's memory in its item.
 - `AbstractContainerMenu.doClick` checks `slot.mayPickup(player)` before a quick move, a pick-up and a swap, so a slot that refuses there keeps its item on every click path.
 - `NetworkService` is iterated by exhaustive switches (`ServiceDeviceBlockEntity.serviceInfo`, Error Prone `MissingCasesInEnumSwitch`) and by `ServiceDeviceGameTests.devicesTakeChannels`; a new service needs both.
+
+## Controller on Lib's multiblock (2026-12-02; verified in the 1.21.1 sources of `sourcesAndCompiledWithNeoForge` and the `controller_*` GameTests)
+
+- In a block's `onRemove` (the new state is already in the section) the old block entity is still in the chunk's map:
+  `chunk.getBlockEntity(pos, LevelChunk.EntityCreationType.CHECK)` returns it until `BlockBehaviour.onRemove` (the
+  `super` call) runs `level.removeBlockEntity(pos)`, which it does only when the block changes. So a hook called before
+  `super.onRemove` sees both the breaking block entity and its neighbours'.
+- `CHECK` never makes a block entity; `Level.getBlockEntity` (`IMMEDIATE`) makes an empty one under a block without
+  one. A lookup of another controller (`ControllerBlockEntity.primary()`) uses `CHECK`, so a GameTest that takes a
+  block entity out as an unload does is not refilled by the lookup.
+- A structure fixture in SNBT loads without placing: `NbtUtils.snbtToStructure(String)` (throws
+  `CommandSyntaxException`), `new StructureTemplate().load(level.holderLookup(Registries.BLOCK), tag)`, then
+  `filterBlocks(origin, new StructurePlaceSettings(), block)` gives each block's absolute position, state and `nbt`.
+  `chunk.getSection(chunk.getSectionIndex(y)).setBlockState(x & 15, y & 15, z & 15, state)` sets a state as a chunk
+  load has it (no `onRemove`/`onPlace`, no block entity); `BlockEntity.loadStatic` plus
+  `chunk.addAndRegisterBlockEntity` then loads the saved data with `level == null`, as a chunk load does.

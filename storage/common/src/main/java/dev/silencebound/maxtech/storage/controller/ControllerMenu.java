@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.controller;
 import dev.silencebound.maxtech.lib.highlight.Highlights;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.analyzer.NetworkOverview;
-import dev.silencebound.maxtech.storage.cluster.ClusterPreview;
+import dev.silencebound.maxtech.storage.cluster.ClusterLines;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.controller.alarm.Alarm;
 import dev.silencebound.maxtech.storage.controller.alarm.AlarmCenter;
@@ -304,7 +304,7 @@ public final class ControllerMenu extends AbstractContainerMenu implements Label
             return null;
         }
         return NetworkOverview.of(network, new NetworkOverview.Cluster(at.blockCount(), at.cap(), at.overCapacity(),
-                ClusterPreview.networkNeeds(at, network)));
+                ClusterLines.networkNeeds(at, network)));
     }
 
     @Override

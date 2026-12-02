@@ -9,6 +9,7 @@ import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import java.util.Set;
 import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -40,6 +41,8 @@ public final class StorageSaveFormats {
             ResourceLocation.fromNamespaceAndPath("maxtech_storage", "lithograph"),
             ResourceLocation.fromNamespaceAndPath("maxtech_storage", "fabricator"),
             ResourceLocation.fromNamespaceAndPath("maxtech_storage", "assembler"));
+    /** Where the controller's core keeps Lib's record of its multiblock. */
+    static final String MULTIBLOCK = "multiblock";
     /** The field a saved resource key names its kind in. */
     private static final String KIND = "kind";
     /** The saved energy key of {@link #FE_HOLDERS}. */
@@ -109,6 +112,16 @@ public final class StorageSaveFormats {
      * The stamp makes it run once. Other block entities pass through.
      */
     public static final MigrationStep FE_TO_MU = StorageSaveFormats::feToMu;
+    /**
+     * Block entities version 8 to 9 (Lib multiblock PR 5): Lib keeps the controller's multiblock. A primary's
+     * {@code blocks} (active members in fill order, without itself), {@code dark}, {@code placed_at} and {@code cap}
+     * become Lib's record of the core under {@code multiblock}: its position (from the saved {@code x}, {@code y},
+     * {@code z}), placed time, active members with the core first, dark members, the cap as the limit at the last fill
+     * and as its state; {@code over} goes, Lib works it out. A member keeps {@code primary} and {@code dark_part}. A
+     * primary saved without its position (data copied off the block) loses the lists and finds its multiblock again on
+     * its first tick. Other block entities pass through.
+     */
+    public static final MigrationStep CONTROLLER_TO_LIB_MULTIBLOCK = StorageSaveFormats::controllerToLibMultiblock;
     /** The cell storage's single saved data file before the split ({@code data/maxtech_storage_cells.dat}). */
     static final ResourceLocation CELLS = ResourceLocation.fromNamespaceAndPath("maxtech_storage", "cells");
     /**
@@ -122,7 +135,7 @@ public final class StorageSaveFormats {
     public static final SaveFormat BLOCK_ENTITIES = SaveFormat.builder("maxtech_storage:block_entities")
             .step(CONTROLLER_CLUSTER_TO_MULTIBLOCK).step(CONTROLLER_MODULES_TO_CARDS)
             .step(CONTROLLER_MODULES_TO_RECORDERS).step(MODULES_TO_DEVICES).step(CAPACITOR_BANKS_TO_CELLS)
-            .step(STATUS_LIGHTS_TO_DISPLAYS).step(FE_TO_MU).build();
+            .step(STATUS_LIGHTS_TO_DISPLAYS).step(FE_TO_MU).step(CONTROLLER_TO_LIB_MULTIBLOCK).build();
     /** The parts in a storage cable (terminals, ports, switches), each saved apart. Kind: the part type id. */
     public static final SaveFormat CABLE_PARTS = SaveFormat.builder("maxtech_storage:cable_parts").build();
     /** Storage's level saved data: cells, network names and snapshots, crafting jobs and the rest. Kind: its id. */
@@ -178,6 +191,40 @@ public final class StorageSaveFormats {
         tag.remove("over");
         tag.remove("cap");
         tag.putBoolean("redetect", true);
+        return tag;
+    }
+
+    private static CompoundTag controllerToLibMultiblock(ResourceLocation kind, CompoundTag tag) {
+        if (!kind.equals(CONTROLLER) || tag.contains(MULTIBLOCK)) {
+            return tag;
+        }
+        long[] active = Nbt.getLongArray(tag, "blocks").orElse(new long[0]);
+        long[] dark = Nbt.getLongArray(tag, "dark").orElse(new long[0]);
+        int cap = Nbt.getIntOr(tag, "cap", 0);
+        boolean placed = tag.contains("x") && tag.contains("y") && tag.contains("z");
+        tag.remove("blocks");
+        tag.remove("dark");
+        tag.remove("cap");
+        tag.remove("over");
+        if (tag.contains("primary") || !placed) {
+            return tag;
+        }
+        long core = BlockPos.asLong(Nbt.getIntOr(tag, "x", 0), Nbt.getIntOr(tag, "y", 0), Nbt.getIntOr(tag, "z", 0));
+        long[] members = new long[active.length + 1];
+        members[0] = core;
+        System.arraycopy(active, 0, members, 1, active.length);
+        // Lib's record (lib.multiblock.SavedMultiblock): a cap of 0 (saved before caps) is 1 until the first settle.
+        int limit = Math.max(1, cap);
+        CompoundTag record = new CompoundTag();
+        record.putLong("core", core);
+        record.putLong("placed_at", Nbt.getLongOr(tag, "placed_at", 0L));
+        record.putLongArray("members", members);
+        record.putLongArray("dark", dark);
+        record.putInt("limit", limit);
+        CompoundTag state = new CompoundTag();
+        state.putInt("cap", limit);
+        record.put("state", state);
+        tag.put(MULTIBLOCK, record);
         return tag;
     }
 
