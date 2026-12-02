@@ -41,6 +41,7 @@ public final class BoardTeamsGameTests {
     static {
         test("board_teams_shared_team_moves", BoardTeamsGameTests::sharedTeamMoves);
         test("board_teams_other_team_keeps", BoardTeamsGameTests::otherTeamKeeps);
+        test("board_teams_joins_later", BoardTeamsGameTests::joinsLater);
         test("board_teams_move_once", BoardTeamsGameTests::moveOnce);
         test("board_teams_task_board_clash", BoardTeamsGameTests::taskBoardClash);
     }
@@ -133,6 +134,32 @@ public final class BoardTeamsGameTests {
             helper.assertValueEqual(boards.requests(anchorTeam).size(), 1, "the anchor keeps the request");
             helper.assertValueEqual(tasks.tasks(board(anchorTeam, "main")).size(), 1, "and the task board");
         } finally {
+            BoardTeams.remember(List.of());
+        }
+        helper.succeed();
+    }
+
+    /** A former member looked up on another team takes nothing, but moves the boards on joining the anchor's team. */
+    private static void joinsLater(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        UUID anchor = UUID.randomUUID();
+        UUID member = UUID.randomUUID();
+        UUID shared = UUID.randomUUID();
+        BoardData boards = BoardData.get(server);
+        post(server, anchor);
+        FakeTeams.join(anchor, shared);
+        try {
+            oldSave(anchor, member);
+            helper.assertValueEqual(BoardTeams.team(server, owner(member)), Teams.soloTeam(member), "alone first");
+            helper.assertValueEqual(boards.requests(anchor).size(), 1, "the request waits for the anchor");
+            FakeTeams.join(member, shared);
+            helper.assertValueEqual(BoardTeams.team(server, owner(member)), shared, "now on the anchor's team");
+            helper.assertValueEqual(boards.requests(anchor).size(), 0, "nothing left under the anchor");
+            helper.assertValueEqual(boards.requests(shared).size(), 1, "the request moved on joining");
+            helper.assertTrue(boards.movedFrom(anchor), "the move is recorded");
+        } finally {
+            FakeTeams.leave(anchor);
+            FakeTeams.leave(member);
             BoardTeams.remember(List.of());
         }
         helper.succeed();

@@ -317,6 +317,7 @@ public final class CraftingCpuGameTests {
         BlockPos part = setup.cpu().above();
         UUID[] id = new UUID[1];
         int[] pushed = new int[1];
+        boolean[] early = new boolean[1];
         helper.startSequence().thenWaitUntil(() -> network(setup)).thenExecute(() -> {
             helper.setBlock(part, CpuContent.LANE.get());
             NetworkState network = network(setup);
@@ -328,11 +329,17 @@ public final class CraftingCpuGameTests {
             pushed[0] = setup.host().pushed;
             helper.assertTrue(id[0].equals(cpu(helper, setup.cpu()).job()), "the job is saved with the core");
             helper.assertValueEqual(cpu(helper, setup.cpu()).stats(), CpuStats.NONE, "nothing before the join");
-        }).thenExecute(() -> {
-            // The load's tick: the core's task may run, but without a cluster it sends nothing.
-            if (!Multiblocks.core(CpuCluster.TYPE, helper.getLevel(), helper.absolutePos(setup.cpu())).isPresent()) {
-                helper.assertValueEqual(setup.host().pushed, pushed[0], "no craft before the join");
+        }).thenWaitUntil(() -> {
+            // Every tick until the join: the core's task may run, but without a cluster it sends nothing. (A failed
+            // assertion in a wait only retries, so the breach is recorded and checked below.)
+            boolean joined = Multiblocks.core(CpuCluster.TYPE, helper.getLevel(), helper.absolutePos(setup.cpu()))
+                    .isPresent();
+            if (!joined && setup.host().pushed != pushed[0]) {
+                early[0] = true;
             }
+            helper.assertTrue(joined, "joined again");
+        }).thenExecute(() -> {
+            helper.assertFalse(early[0], "no craft before the join");
         }).thenWaitUntil(
                 () -> helper.assertValueEqual(cpu(helper, setup.cpu()).stats(), expected(0, 1, 0), "joined again"))
                 .thenExecute(() -> {

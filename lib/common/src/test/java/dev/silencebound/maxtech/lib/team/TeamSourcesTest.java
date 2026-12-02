@@ -40,6 +40,8 @@ class TeamSourcesTest {
         UUID red = ScoreboardTeamSource.id("red");
         assertEquals(red, ScoreboardTeamSource.id("red"), "stable, so a team added again gets its id back");
         assertNotEquals(red, ScoreboardTeamSource.id("blue"));
+        assertEquals(UUID.nameUUIDFromBytes("scoreboard:red".getBytes(StandardCharsets.UTF_8)), red,
+                "saved progress is keyed by this scheme, so it must not change");
         assertNotEquals(UUID.nameUUIDFromBytes("OfflinePlayer:red".getBytes(StandardCharsets.UTF_8)), red,
                 "never an offline player's UUID of the same name");
     }

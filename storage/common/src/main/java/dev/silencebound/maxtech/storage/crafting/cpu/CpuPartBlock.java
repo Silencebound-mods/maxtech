@@ -76,13 +76,14 @@ public final class CpuPartBlock extends Block {
 
     /**
      * Opens the progress view of the cluster's core, as a click on the core does ({@link CpuMenu}); a part in no
-     * cluster does nothing. Both sides report success for a part in a cluster so the client swings the arm.
+     * cluster does nothing and passes. The client cannot tell a loose part from a clustered one, so it passes too; the
+     * server's success for a clustered part makes the arm swing.
      */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
             BlockHitResult hit) {
         if (!(level instanceof ServerLevel server)) {
-            return InteractionResult.SUCCESS;
+            return InteractionResult.PASS;
         }
         Multiblock<CpuCluster.State> cluster = Multiblocks.find(CpuCluster.TYPE, server, pos).orElse(null);
         if (cluster == null) {

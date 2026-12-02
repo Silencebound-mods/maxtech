@@ -19,13 +19,14 @@ import org.slf4j.Logger;
  * (Storage 0.13 and earlier) boards were keyed by the owner's research team, whose id was its anchor player. The first
  * time an owner's team is asked in a server run, the boards still under the anchor the old research save gave the owner
  * (the team listing them as a member, else the team anchored on them) move to the owner's Lib team, but only when the
- * owner is that anchor or shares the anchor's Lib team: a former member now on another team leaves them to the anchor.
- * A move is recorded in {@link BoardData}, so an anchor's boards move once per world, not once per start (the old save
- * stays and is read at every start). Server thread.
+ * owner is that anchor or shares the anchor's Lib team: a former member now on another team leaves them to the anchor
+ * and moves them later in the same run if they join the anchor's team. A move is recorded in {@link BoardData}, so an
+ * anchor's boards move once per world, not once per start (the old save stays and is read at every start). Server
+ * thread.
  */
 public final class BoardTeams {
     private static final Logger LOGGER = LogUtils.getLogger();
-    /** Each player's anchor in the old research save, until their boards were looked at in this run. */
+    /** Each player's anchor in the old research save, until the anchor's boards moved in this run. */
     private static final Object2ObjectOpenHashMap<UUID, UUID> ANCHORS = new Object2ObjectOpenHashMap<>();
 
     private BoardTeams() {
@@ -77,15 +78,19 @@ public final class BoardTeams {
         }
         UUID team = TeamBudget.teamOf(owner.owner());
         if (!ANCHORS.isEmpty()) {
-            UUID anchor = ANCHORS.remove(owner.owner());
+            UUID anchor = ANCHORS.get(owner.owner());
             if (anchor != null) {
                 BoardData boards = BoardData.get(server);
-                if (!boards.movedFrom(anchor)
-                        && (anchor.equals(owner.owner()) || TeamBudget.teamOf(anchor).equals(team))) {
+                if (boards.movedFrom(anchor)) {
+                    ANCHORS.remove(owner.owner());
+                } else if (anchor.equals(owner.owner()) || TeamBudget.teamOf(anchor).equals(team)) {
                     boards.moveTeam(anchor, team);
                     TaskBoardData.get(server).moveTeam("t/" + anchor + "/", "t/" + team + "/");
                     boards.markMoved(anchor);
+                    ANCHORS.remove(owner.owner());
                 }
+                // Otherwise the owner is on another team for now: asked again, so joining the anchor's team in this
+                // run moves the boards then.
             }
         }
         return team;

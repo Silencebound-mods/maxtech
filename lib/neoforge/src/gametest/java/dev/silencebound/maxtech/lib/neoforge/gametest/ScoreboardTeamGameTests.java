@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.neoforge.gametest;
 
+import com.mojang.authlib.GameProfile;
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
@@ -17,7 +18,10 @@ import dev.silencebound.maxtech.lib.shim.gametest.TestData;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.lib.team.ScoreboardTeamSource;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.Holder;
@@ -28,8 +32,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
+import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 
@@ -41,7 +47,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID)
 public final class ScoreboardTeamGameTests {
     private static final String[] NAMES = {"team_scoreboard_shared_unlock", "team_scoreboard_leave_and_rejoin",
-            "team_scoreboard_rename_and_remove"};
+            "team_scoreboard_rename_and_remove", "team_scoreboard_profile_cache", "team_scoreboard_unknown_until_login",
+            "team_scoreboard_stop_and_start"};
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
             .registrar(MaxtechLib.MOD_ID, GameTestRegistries.TEST_FUNCTION);
 
@@ -49,6 +56,9 @@ public final class ScoreboardTeamGameTests {
         FUNCTIONS.register(NAMES[0], () -> ScoreboardTeamGameTests::sharedUnlock);
         FUNCTIONS.register(NAMES[1], () -> ScoreboardTeamGameTests::leaveAndRejoin);
         FUNCTIONS.register(NAMES[2], () -> ScoreboardTeamGameTests::renameAndRemove);
+        FUNCTIONS.register(NAMES[3], () -> ScoreboardTeamGameTests::profileCache);
+        FUNCTIONS.register(NAMES[4], () -> ScoreboardTeamGameTests::unknownUntilLogin);
+        FUNCTIONS.register(NAMES[5], () -> ScoreboardTeamGameTests::stopAndStart);
     }
 
     private ScoreboardTeamGameTests() {
@@ -93,6 +103,14 @@ public final class ScoreboardTeamGameTests {
             changed.add(player);
         }
 
+        /** Stands in for the profile cache, which a GameTest server lacks; filled by {@link #cache}. */
+        final Map<UUID, GameProfile> profiles = new HashMap<>();
+
+        void cache(GameProfile profile) {
+            profiles.put(profile.getId(), profile);
+            ScoreboardTeamSource.INSTANCE.useProfiles(id -> Optional.ofNullable(profiles.get(id)));
+        }
+
         PlayerTeam addTeam() {
             return scoreboard.addPlayerTeam(teamName);
         }
@@ -111,6 +129,7 @@ public final class ScoreboardTeamGameTests {
         }
 
         void close() {
+            ScoreboardTeamSource.INSTANCE.useProfiles(null);
             Teams.removeListener(this);
             PlayerTeam current = scoreboard.getPlayerTeam(teamName);
             if (current != null) {
@@ -179,6 +198,15 @@ public final class ScoreboardTeamGameTests {
             f.changed.clear();
             team.setDisplayName(Component.literal("Renamed"));
             helper.assertTrue(f.changed.isEmpty(), "a new display name is no team change");
+            Objective objective = f.scoreboard.addObjective(f.teamName, ObjectiveCriteria.DUMMY, Component.literal("t"),
+                    ObjectiveCriteria.RenderType.INTEGER, false, null);
+            try {
+                f.scoreboard.getOrCreatePlayerScore(f.a, objective).set(5);
+                f.scoreboard.getOrCreatePlayerScore(f.b, objective).add(2);
+            } finally {
+                f.scoreboard.removeObjective(objective);
+            }
+            helper.assertTrue(f.changed.isEmpty(), "a score change is no team change");
             helper.assertValueEqual(Teams.teamOf(f.a.getUUID()), ScoreboardTeamSource.id(f.teamName),
                     "the id follows the name, not the display name");
             f.scoreboard.removePlayerTeam(team);
@@ -189,6 +217,73 @@ public final class ScoreboardTeamGameTests {
             helper.assertTrue(f.alphaOpen(f.a), "a team added again under its name has its progress back");
             helper.assertFalse(f.alphaOpen(f.b), "only for its members");
         } finally {
+            f.close();
+        }
+        helper.succeed();
+    }
+
+    /** A player who is offline, known only from the profile cache, is found by name there. */
+    private static void profileCache(GameTestHelper helper) {
+        Fixture f = new Fixture(helper);
+        try {
+            UUID offline = UUID.randomUUID();
+            String name = Fixture.unique();
+            f.cache(new GameProfile(offline, name));
+            helper.assertValueEqual(Teams.teamOf(offline), Teams.soloTeam(offline), "alone before any team");
+            PlayerTeam team = f.addTeam();
+            f.scoreboard.addPlayerToTeam(name, team);
+            helper.assertTrue(f.changed.contains(offline), "joining reaches the listeners for an offline player");
+            helper.assertValueEqual(Teams.teamOf(offline), ScoreboardTeamSource.id(f.teamName),
+                    "found through the profile cache");
+        } finally {
+            f.close();
+        }
+        helper.succeed();
+    }
+
+    /** A player the server has never seen is alone, and found once their profile is cached, as at login. */
+    private static void unknownUntilLogin(GameTestHelper helper) {
+        Fixture f = new Fixture(helper);
+        try {
+            UUID later = UUID.randomUUID();
+            String name = Fixture.unique();
+            PlayerTeam team = f.addTeam();
+            f.scoreboard.addPlayerToTeam(name, team);
+            helper.assertValueEqual(Teams.teamOf(later), Teams.soloTeam(later), "alone while unknown");
+            f.cache(new GameProfile(later, name));
+            helper.assertValueEqual(Teams.teamOf(later), ScoreboardTeamSource.id(f.teamName),
+                    "on the team once the profile is known");
+        } finally {
+            f.close();
+        }
+        helper.succeed();
+    }
+
+    /** After stop() everyone is alone; start() answers again and reports changes once. */
+    private static void stopAndStart(GameTestHelper helper) {
+        Fixture f = new Fixture(helper);
+        try {
+            PlayerTeam team = f.addTeam();
+            f.join(f.a, team);
+            f.join(f.b, team);
+            helper.assertValueEqual(Teams.teamOf(f.a.getUUID()), ScoreboardTeamSource.id(f.teamName), "on the team");
+            ScoreboardTeamSource.INSTANCE.stop();
+            helper.assertValueEqual(Teams.teamOf(f.a.getUUID()), Teams.soloTeam(f.a.getUUID()), "alone while stopped");
+            ScoreboardTeamSource.INSTANCE.start(f.server);
+            helper.assertValueEqual(Teams.teamOf(f.a.getUUID()), ScoreboardTeamSource.id(f.teamName),
+                    "on the team again after start");
+            helper.assertValueEqual(Teams.teamOf(f.b.getUUID()), ScoreboardTeamSource.id(f.teamName), "b too");
+            f.changed.clear();
+            f.scoreboard.removePlayerFromTeam(f.b.getScoreboardName(), team);
+            int count = 0;
+            for (UUID id : f.changed) {
+                if (id.equals(f.b.getUUID())) {
+                    count++;
+                }
+            }
+            helper.assertValueEqual(count, 1, "one change for b, not one per start");
+        } finally {
+            ScoreboardTeamSource.INSTANCE.start(f.server);
             f.close();
         }
         helper.succeed();

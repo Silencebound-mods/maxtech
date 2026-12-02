@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.multiblock.Multiblocks;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -13,6 +14,7 @@ import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.controller.module.SecuritySettings;
+import dev.silencebound.maxtech.storage.crafting.cpu.CpuCluster;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuCoreBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuMenu;
@@ -154,7 +156,8 @@ public final class CpuViewGameTests {
 
     /**
      * A right click on any part of a formed cluster opens its core's view, which stays valid near that part though the
-     * core is out of reach; a part in no cluster does nothing; a block in hand is placed against a part instead.
+     * core is out of reach; a part in no cluster, or whose core has unloaded, does nothing; with two cores reaching the
+     * same parts it opens the oldest; a block in hand is placed against a part instead.
      */
     @SuppressWarnings("removal") // makeMockServerPlayerInLevel puts the player on the player list
     private static void opensFromPart(GameTestHelper helper) {
@@ -191,7 +194,26 @@ public final class CpuViewGameTests {
                     state.useItemOn(new ItemStack(CpuContent.STORAGE.get()), helper.getLevel(), player,
                             InteractionHand.MAIN_HAND, new BlockHitResult(abs.getCenter(), Direction.UP, abs, false)),
                     ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION, "a held block is placed, not a view");
-        }).thenSucceed();
+            // The core's chunk unloads and loads again: until the core has joined, its parts are in no cluster.
+            BlockPos topAbs = helper.absolutePos(top);
+            player.setPos(topAbs.getX() + 0.5, topAbs.getY() + 1, topAbs.getZ() + 0.5);
+            CpuConnectionGameTests.reloadCore(helper, setup.cpu());
+            helper.assertValueEqual(use(helper, player, top), InteractionResult.PASS, "a part of an unloaded core");
+            helper.assertFalse(player.containerMenu instanceof CpuMenu, "no view while the core is unloaded");
+        }).thenWaitUntil(() -> {
+            helper.assertTrue(
+                    Multiblocks.core(CpuCluster.TYPE, helper.getLevel(), helper.absolutePos(setup.cpu())).isPresent(),
+                    "the core joined again");
+            core(helper, setup);
+        }).thenExecute(() -> helper.setBlock(parts[4].east(), CpuContent.CORE_2.get()))
+                .thenWaitUntil(() -> helper.assertTrue(core(helper, setup).conflict(), "a second core, a conflict"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(use(helper, player, parts[parts.length - 1]), InteractionResult.SUCCESS,
+                            "used in a conflict");
+                    helper.assertTrue(
+                            player.containerMenu instanceof CpuMenu menu && menu.core() == core(helper, setup),
+                            "the oldest core's view opened");
+                }).thenSucceed();
     }
 
     private static InteractionResult use(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
