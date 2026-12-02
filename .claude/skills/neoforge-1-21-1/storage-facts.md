@@ -1963,3 +1963,24 @@ The 26.1 sections below hold for 1.21.1 except for these points.
   (identity per server or client), saved with `RegistryFixedCodec` (needs registry ops) and sent with
   `ByteBufCodecs.holderRegistry`. Names: `aspect.<namespace>.<path>` (`aspect.thaumaturge.aer` = "Aer"). Jars draw
   essentia with `thaumaturge:block/animatedglow` tinted by `IAspect.color()`. Amber is `c:gems/amber`.
+
+
+## Recipe Book auto-detect (2026-12-02; verified in the 1.21.1 `sourcesAndCompiledWithNeoForge` sources, the Mekanism 10.7.19.85 api and Create 6.0.10 jars with javap, and the `detect_*`, `mekanism_detect_*`, `create_detect_*` GameTests)
+
+- `SmithingTransformRecipe.template`, `base` and `addition` are package-private `Ingredient` fields with no getter;
+  Storage's access transformer opens them. `SmithingTrimRecipe` has no fixed result and is left out.
+- `PotionBrewing` (from `ServerLevel.potionBrewing()`) keeps its mixes private, but `isIngredient`, `isInput`,
+  `hasMix(input, ingredient)` and `mix(ingredient, input)` are public (note the swapped order); they also answer for
+  NeoForge's `IBrewingRecipe`s. Listing every potion × bottle × ingredient through them takes no access transformer.
+- `RecipeManager.getAllRecipesFor(RecipeType)` needs the typed `RecipeType`; from a registry id it takes a raw cast.
+  `AbstractCookingRecipe` and `SingleItemRecipe` give their input through `getIngredients()`.
+- Lib's `onServerTagsReloaded` (`TagsUpdatedEvent`, `SERVER_DATA_LOAD`) fires after every reload listener applied, so
+  the recipe manager and the datapack map are both new by then; at first start it fires before a server exists.
+- `GameTestHelper.assertValueEqual` with a null first argument throws a `NullPointerException` that crashes the whole
+  GameTest server instead of failing the test; assert nullable values with `assertTrue(x == y, ...)`.
+- Mekanism: `ItemStackChemicalToItemStackRecipe.perTickUsage()` marks chemicals used per tick; Mekanism's own EMI pages
+  show them times the machine's `BASE_TICKS_REQUIRED` (200). Factory blocks are `<tier>_<type>_factory` with tiers
+  basic, advanced, elite, ultimate. The energized smelter runs vanilla smelting.
+- Create: `ProcessingRecipe` gives `getIngredients()`, `getFluidIngredients()` (`SizedFluidIngredient`),
+  `getRollableResults()` (`ProcessingOutput`: stack and chance) and `getFluidResults()`; recipe types are
+  `create:pressing`, `mixing`, `compacting`, `milling`, `crushing`.

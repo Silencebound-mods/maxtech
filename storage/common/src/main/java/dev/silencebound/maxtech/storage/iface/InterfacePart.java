@@ -9,6 +9,7 @@ import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.part.PartType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.server.level.ServerLevel;
@@ -64,6 +65,11 @@ public final class InterfacePart extends CablePart implements InterfaceDevice, W
     @Override
     public List<MachineWorker> workers() {
         return craft.workers();
+    }
+
+    @Override
+    public List<Block> facedBlocks() {
+        return craft.facedBlocks();
     }
 
     @Override

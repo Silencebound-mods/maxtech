@@ -7,10 +7,12 @@ import dev.silencebound.maxtech.storage.neoforge.compat.arsnouveau.SourceCellCon
 import dev.silencebound.maxtech.storage.neoforge.compat.computercraft.CcStorage;
 import dev.silencebound.maxtech.storage.neoforge.compat.computercraft.ComputerCraftCompat;
 import dev.silencebound.maxtech.storage.neoforge.compat.create.CreateCompat;
+import dev.silencebound.maxtech.storage.neoforge.compat.create.CreateDetect;
 import dev.silencebound.maxtech.storage.neoforge.compat.create.StockLinkContent;
 import dev.silencebound.maxtech.storage.neoforge.compat.curios.CuriosCarriedSource;
 import dev.silencebound.maxtech.storage.neoforge.compat.curios.CuriosSlots;
 import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.ChemicalCellContent;
+import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.MekanismDetect;
 import dev.silencebound.maxtech.storage.neoforge.compat.polymorph.PolymorphCompat;
 import dev.silencebound.maxtech.storage.neoforge.compat.refinedstorage.RefinedStorageCompat;
 import dev.silencebound.maxtech.storage.neoforge.compat.thaumaturge.EssentiaCellContent;
@@ -38,6 +40,10 @@ public final class MaxtechStorageNeoForge {
         }
         if (ModList.get().isLoaded(StockLinkContent.CREATE)) {
             CreateCompat.install(modBus);
+            CreateDetect.register();
+        }
+        if (ModList.get().isLoaded(ChemicalCellContent.MEKANISM)) {
+            MekanismDetect.register();
         }
         RefinedStorageCompat.init();
         PolymorphCompat.install(ModList.get().isLoaded(PolymorphCompat.MOD_ID));
