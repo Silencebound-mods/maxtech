@@ -1783,6 +1783,9 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
             registerWorkers(host);
         }
         link.network = this;
+        if (device instanceof WorkerHost host) {
+            host.joined();
+        }
         labels.add(device, link.label());
         shedding.add(link);
         // A new controller or energy source changes the capacity, the arming or the limitless store.

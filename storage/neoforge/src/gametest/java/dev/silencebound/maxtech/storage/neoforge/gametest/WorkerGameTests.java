@@ -62,6 +62,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
@@ -87,7 +88,7 @@ public final class WorkerGameTests {
             "worker_group_dispatch", "worker_until_empty", "worker_full_sets", "worker_until_result",
             "worker_status_pushed", "worker_leaves_with_interface", "worker_part_faces_one", "worker_research_gate",
             "worker_stuck_delay", "worker_result_count", "worker_machine_breaks", "worker_counts_shown",
-            "worker_lost_three_stuck"};
+            "worker_lost_three_stuck", "worker_hold_counts_on_join"};
     private static final StoredKey<ItemKey> RAW = item(Items.RAW_IRON);
     private static final StoredKey<ItemKey> INGOT = item(Items.IRON_INGOT);
     private static final StoredKey<ItemKey> COAL = item(Items.COAL);
@@ -117,6 +118,7 @@ public final class WorkerGameTests {
         register(NAMES[13], WorkerGameTests::machineBreaks);
         register(NAMES[14], WorkerGameTests::countsShown);
         register(NAMES[15], WorkerGameTests::lostThreeStuck);
+        register(NAMES[16], WorkerGameTests::holdCountsOnJoin);
     }
 
     private WorkerGameTests() {
@@ -624,7 +626,14 @@ public final class WorkerGameTests {
                             Research.Result.DONE, "Port Tier 2");
                     helper.assertValueEqual(Research.spendPoints(team, MaxtechStorage.id("interface")),
                             Research.Result.DONE, "Interface");
-                }).thenWaitUntil(() -> workers(helper, iface, 1)).thenSucceed();
+                }).thenWaitUntil(() -> workers(helper, iface, 1)).thenExecute(() -> {
+                    // Revoked: the next dispatch refuses and the network drops the worker.
+                    Research.revoke(team, MaxtechStorage.id("interface"));
+                    MachineWorker worker = side(iface, Direction.EAST);
+                    helper.assertFalse(worker.canAccept(recipe(FURNACES, INGOT, List.of(in(RAW, 1)))),
+                            "refused once revoked");
+                    workers(helper, iface, 0);
+                }).thenSucceed();
     }
 
     /**
@@ -670,6 +679,35 @@ public final class WorkerGameTests {
             helper.destroyBlock(IFACE);
             helper.assertTrue(!network[0].recipes().anyResultWaiting(), "the broken interface took its hold back");
         }).thenSucceed();
+    }
+
+    /**
+     * A result hold read from a save counts in the network as soon as the interface joins it, not after the worker's
+     * first task run: here the interface is turned off by logic, so its tasks do not run at all.
+     */
+    private static void holdCountsOnJoin(GameTestHelper helper) {
+        InterfaceBlockEntity iface = setUp(helper);
+        helper.setBlock(FURNACE, Blocks.FURNACE);
+        Recipe smelt = recipe(FURNACES, INGOT, List.of(in(RAW, 1)));
+        CompoundTag[] saved = new CompoundTag[1];
+        helper.startSequence().thenWaitUntil(() -> workers(helper, iface, 1)).thenExecute(() -> {
+            furnace(helper, FURNACE).setItem(1, new ItemStack(Items.COAL, 1));
+            iface.craft().setBlocking(BlockingMode.UNTIL_RESULT);
+            helper.assertTrue(side(iface, Direction.EAST).push(smelt, 1, inputs(RAW, 1)), "pushed");
+            saved[0] = iface.saveWithoutMetadata(helper.getLevel().registryAccess());
+            helper.setBlock(IFACE, Blocks.AIR);
+            helper.assertTrue(!NetworkGameTests.state(helper, NetworkGameTests.at(2)).recipes().anyResultWaiting(),
+                    "gone with the interface");
+            helper.setBlock(IFACE, InterfaceContent.INTERFACE.get());
+            InterfaceBlockEntity again = GameTestHelpers.getBlockEntity(helper, IFACE, InterfaceBlockEntity.class);
+            again.loadWithComponents(saved[0], helper.getLevel().registryAccess());
+            again.deviceLink().setSwitchedOff(true);
+        }).thenWaitUntil(() -> {
+            InterfaceBlockEntity again = GameTestHelpers.getBlockEntity(helper, IFACE, InterfaceBlockEntity.class);
+            helper.assertTrue(again.deviceLink().network() != null, "joined");
+        }).thenExecute(() -> helper.assertTrue(
+                NetworkGameTests.state(helper, NetworkGameTests.at(2)).recipes().anyResultWaiting(),
+                "the saved hold counts at once")).thenSucceed();
     }
 
     /**

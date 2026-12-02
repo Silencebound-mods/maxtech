@@ -22,6 +22,7 @@ import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -59,6 +60,7 @@ public final class MachineWorker implements WorkerPlace {
     private final Direction side;
     private final Supplier<BlockingMode> mode;
     private final Runnable saved;
+    private final BooleanSupplier researched;
     private final MachineRun run;
     private @Nullable ServerLevel level;
     /** The block on the side as last seen, whatever it is; null before the first look. */
@@ -94,14 +96,18 @@ public final class MachineWorker implements WorkerPlace {
      *            the interface's blocking mode
      * @param saved
      *            marks the interface for saving
+     * @param researched
+     *            whether the owner's team still has the Interface research; asked on every dispatch, so a revoked
+     *            research drops the worker
      */
     public MachineWorker(NetworkDevice device, Supplier<BlockPos> pos, Direction side, Supplier<BlockingMode> mode,
-            Runnable saved) {
+            Runnable saved, BooleanSupplier researched) {
         this.device = device;
         this.link = device.deviceLink();
         this.side = side;
         this.mode = mode;
         this.saved = saved;
+        this.researched = researched;
         this.run = new MachineRun(device, pos, () -> side, new RunHost());
     }
 
@@ -268,7 +274,7 @@ public final class MachineWorker implements WorkerPlace {
     @Override
     public boolean canAccept(Recipe recipe) {
         if (link.stopped() || recipe.mode() != Recipe.Mode.PROCESSING || !runs(recipe.worker()) || !run.ready()
-                || stuck() != null) {
+                || stuck() != null || !researched.getAsBoolean()) {
             return false;
         }
         CraftingPattern filled = filled(recipe);
@@ -357,6 +363,11 @@ public final class MachineWorker implements WorkerPlace {
     private void setResult(@Nullable StoredKey<?> key, long owed) {
         resultKey = key;
         resultOwed = owed;
+        recount();
+    }
+
+    /** Its interface joined a network: a result hold read from a save counts there at once. */
+    public void joined() {
         recount();
     }
 

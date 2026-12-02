@@ -101,6 +101,7 @@ public final class ControllerClusterGameTests {
         register("controller_break_middle_primary", ControllerClusterGameTests::breakMiddlePrimary);
         register("controller_break_primary_splits_groups", ControllerClusterGameTests::breakPrimarySplitsGroups);
         register("controller_unloaded_primary_rejoins", ControllerClusterGameTests::unloadedPrimaryRejoins);
+        register("controller_unloaded_primary_older_neighbour", ControllerClusterGameTests::olderNeighbour);
         register("controller_keeps_energy_in_item", ControllerClusterGameTests::keepsEnergyInItem);
         register("controller_multiblock_saves", ControllerClusterGameTests::multiblockSaves);
         register("controller_old_cluster_save_migrates", ControllerClusterGameTests::oldClusterSaveMigrates);
@@ -540,6 +541,42 @@ public final class ControllerClusterGameTests {
                     helper.assertValueEqual(NetworkGameTests.state(helper, core).controllerCount(), 1,
                             "one controller");
                 }).thenSucceed();
+    }
+
+    /**
+     * As {@link #unloadedPrimaryRejoins}, but the controller that takes the member while its primary is unloaded was
+     * placed before that primary: when the primary loads, the merge keeps the older one, so the returning primary joins
+     * it as a member. One controller of four blocks, with both FE in the older primary.
+     */
+    private static void olderNeighbour(GameTestHelper helper) {
+        BlockPos core = new BlockPos(5, 1, 5);
+        BlockPos member = core.east();
+        BlockPos bridge = member.east();
+        BlockPos older = bridge.east();
+        helper.setBlock(older, ControllerContent.CONTROLLER.get());
+        long olderPos = helper.absolutePos(older).asLong();
+        CompoundTag[] saved = new CompoundTag[1];
+        helper.startSequence().thenIdle(2).thenExecute(() -> placeAll(helper, List.of(core))).thenIdle(2)
+                .thenExecute(() -> placeAll(helper, List.of(member)))
+                .thenWaitUntil(() -> helper.assertValueEqual(block(helper, core).blockCount(), 2, "two blocks"))
+                .thenExecute(() -> {
+                    NetworkGameTests.power(helper, core, 5_000);
+                    NetworkGameTests.power(helper, older, 3_000);
+                    saved[0] = unload(helper, core);
+                    helper.setBlock(bridge, ControllerContent.CONTROLLER.get());
+                }).thenWaitUntil(() -> {
+                    helper.assertValueEqual(block(helper, member).primaryPos(), olderPos,
+                            "the older controller took the member");
+                }).thenExecute(() -> load(helper, core, saved[0])).thenWaitUntil(() -> {
+                    ControllerBlockEntity primary = block(helper, older);
+                    helper.assertTrue(primary.isPrimary(), "the older controller stays primary");
+                    helper.assertValueEqual(primary.blockCount(), 4, "one controller of four blocks");
+                    helper.assertFalse(block(helper, core).isPrimary(), "the returning primary merged");
+                    helper.assertValueEqual(block(helper, core).primaryPos(), olderPos, "and is a member now");
+                    helper.assertValueEqual(primary.buffer().stored(), 8_000L, "both FE in the older primary");
+                }).thenExecute(() -> helper.assertValueEqual(NetworkGameTests.state(helper, older).controllerCount(), 1,
+                        "one controller"))
+                .thenSucceed();
     }
 
     /** Saves the block entity at {@code pos} and takes it out of its chunk, as an unload does. */
