@@ -120,10 +120,11 @@ public final class AccentProgress extends AccentBar {
         int width = shape.width();
         int height = shape.height();
         boolean across = shape == Shape.ARROW;
-        int filled = fill(done.getAsLong(), total.getAsLong(), across ? width : height);
+        int filled = eased(fill(done.getAsLong(), total.getAsLong(), across ? width : height));
         int track = edge(lit);
+        AccentTheme look = Accent.theme(theme);
         for (int y = 0; y < height; y++) {
-            int colour = Accent.blend(theme.barTop(), theme.barBottom(), height <= 1 ? 0 : (float) y / (height - 1));
+            int colour = Accent.blend(look.barTop(), look.barBottom(), height <= 1 ? 0 : (float) y / (height - 1));
             int x = 0;
             while (x < width) {
                 if (!shape.covers(x, y)) {

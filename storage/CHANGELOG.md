@@ -126,6 +126,7 @@ Api changes are marked **Api**.
   a controller that still lists one as a module drops it.
 
 ### Changed
+- Storage screens take Lib's new flat look and follow its GUI theme (dark, light, high contrast) and motion setting, warnings and status colours included.
 - Machine export adds the machine's detected recipe to the Recipe Book of the networks it touches, instead of writing a pattern.
 - The crafting card is made from a basic memory processor instead of a blank pattern.
 - A job whose workers are all busy waits for one.

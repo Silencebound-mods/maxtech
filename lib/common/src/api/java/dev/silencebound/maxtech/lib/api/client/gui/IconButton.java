@@ -48,6 +48,9 @@ public final class IconButton extends ExtractButton {
     private AccentTheme theme = AccentTheme.LIB;
     /** The state the current tooltip was built for; -1 until the first frame or after {@link #refreshTooltip}. */
     private int shownKey = -1;
+    private final Motion.Fade hover = new Motion.Fade();
+    /** When it was last pressed, on {@link Motion#now()}'s clock. */
+    private long pressedAt = Long.MIN_VALUE / 2;
 
     private IconButton(int x, int y, int size, List<Icon> icons, IntSupplier state, IntFunction<Component> tooltip,
             @Nullable BooleanSupplier on, Stepper stepper, boolean cycles) {
@@ -123,6 +126,7 @@ public final class IconButton extends ExtractButton {
     @Override
     public void onClick(MouseButtonEvent event, boolean doubleClick) {
         if (enabled.getAsBoolean()) {
+            pressedAt = Motion.now();
             stepper.step(event.button() != 1);
         }
     }
@@ -130,6 +134,7 @@ public final class IconButton extends ExtractButton {
     @Override
     public void onPress(InputWithModifiers input) {
         if (enabled.getAsBoolean()) {
+            pressedAt = Motion.now();
             stepper.step(!input.hasShiftDown());
         }
     }
@@ -148,13 +153,17 @@ public final class IconButton extends ExtractButton {
         }
         active = enabled.getAsBoolean();
         boolean hovered = active && isHovered();
+        long now = Motion.now();
+        GuiMotion motion = Motion.level();
+        float shown = hover.update(hovered, now, motion);
         if (isOn) {
             Accent.litFace(graphics, getX(), getY(), width, height, theme);
         } else {
-            Accent.face(graphics, getX(), getY(), width, height, hovered, theme);
+            Accent.face(graphics, getX(), getY(), width, height, shown, theme);
         }
         int colour = iconColour(active, hovered || isOn, theme);
-        icons.get(index).drawCentred(graphics, getX(), getY(), width, height, colour);
+        int down = Motion.held(pressedAt, now, motion) ? 1 : 0;
+        icons.get(index).drawCentred(graphics, getX(), getY() + down, width, height, colour);
     }
 
     /** Draws the button in {@code theme}'s colours instead of Lib's cyan. */
@@ -165,7 +174,8 @@ public final class IconButton extends ExtractButton {
 
     /** The icon's colour: dimmed when inactive, the theme's heading colour when hovered or on, its text colour else. */
     static int iconColour(boolean active, boolean bright, AccentTheme theme) {
-        return !active ? Accent.LABEL : bright ? theme.heading() : theme.text();
+        AccentTheme look = Accent.theme(theme);
+        return !active ? Accent.palette().label() : bright ? look.heading() : look.text();
     }
 
     /** Builds the tooltip again on the next frame, for a tooltip that depends on more than the shown state. */

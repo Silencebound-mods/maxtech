@@ -28,6 +28,8 @@ public final class AccentTabRow {
     public static final int BADGE_PAD = 2;
     /** The largest count a badge shows; more reads "99+". */
     public static final int BADGE_MAX = 99;
+    /** A badge's number: dark on the bright badge colours in every theme. */
+    private static final int BADGE_TEXT = 0xFF0C0E10;
 
     /**
      * One tab.
@@ -42,7 +44,7 @@ public final class AccentTabRow {
     public record Tab(String label, int count, int badge) {
         /** A tab with no badge. */
         public static Tab text(String label) {
-            return new Tab(label, 0, Accent.RED);
+            return new Tab(label, 0, Accent.palette().red());
         }
 
         /** This tab with a red badge showing {@code count}. */
@@ -61,6 +63,9 @@ public final class AccentTabRow {
     private final int[] xs;
     private final int[] widths;
     private final String[] badges;
+    private final Motion.Fade[] fades;
+    private final Motion.Tween slideX = new Motion.Tween();
+    private final Motion.Tween slideWidth = new Motion.Tween();
     private int active;
     private AccentTheme theme = AccentTheme.LIB;
 
@@ -72,7 +77,9 @@ public final class AccentTabRow {
         this.xs = new int[size];
         this.widths = new int[size];
         this.badges = new String[size];
+        this.fades = new Motion.Fade[size];
         for (int i = 0; i < size; i++) {
+            fades[i] = new Motion.Fade();
             Tab tab = this.tabs.get(i);
             badges[i] = badgeText(tab.count());
             widths[i] = tabWidth(TextScale.width(font, tab.label()),
@@ -89,7 +96,7 @@ public final class AccentTabRow {
 
     /** The colour of a tab's label: the theme's text when active or hovered, the label grey otherwise. */
     static int labelColour(boolean on, boolean over, AccentTheme theme) {
-        return on || over ? theme.text() : Accent.LABEL;
+        return on || over ? Accent.theme(theme).text() : Accent.palette().label();
     }
 
     /** A tab's width for text {@code textWidth} wide and a badge number {@code badgeWidth} wide (0: none). */
@@ -159,22 +166,29 @@ public final class AccentTabRow {
         int hovered = tabAt(mouseX, mouseY);
         int height = height();
         int textY = y + (height - Accent.textHeight(font) + 1) / 2;
+        long now = Motion.now();
+        GuiMotion motion = Motion.level();
+        for (int i = 0; i < xs.length; i++) {
+            Accent.face(graphics, xs[i], y, widths[i], height, fades[i].update(i == hovered, now, motion), theme);
+        }
+        if (xs.length > 0) {
+            // The lit face slides from the old tab to the new one, in whole pixels.
+            int duration = motion.transitions() ? Motion.SLIDE_MS : 0;
+            int litX = (int) slideX.to(xs[active], now, duration);
+            int litWidth = (int) slideWidth.to(widths[active], now, duration);
+            Accent.litFace(graphics, litX, y, litWidth, height, theme);
+        }
         for (int i = 0; i < xs.length; i++) {
             Tab tab = tabs.get(i);
             boolean on = i == active;
             boolean over = i == hovered;
-            if (on) {
-                Accent.litFace(graphics, xs[i], y, widths[i], height, theme);
-            } else {
-                Accent.face(graphics, xs[i], y, widths[i], height, over, theme);
-            }
             int cx = xs[i] + PAD;
             TextScale.text(graphics, font, tab.label(), cx, textY, labelColour(on, over, theme), false);
             if (!badges[i].isEmpty()) {
                 int bx = cx + TextScale.width(font, tab.label()) + BADGE_GAP;
                 int bw = TextScale.width(font, badges[i]) + 2 * BADGE_PAD;
                 graphics.fill(bx, textY - 1, bx + bw, textY + Accent.textHeight(font), tab.badge());
-                TextScale.text(graphics, font, badges[i], bx + BADGE_PAD, textY, Accent.OUTLINE, false);
+                TextScale.text(graphics, font, badges[i], bx + BADGE_PAD, textY, BADGE_TEXT, false);
             }
         }
     }

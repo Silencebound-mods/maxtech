@@ -89,8 +89,8 @@ public final class TileGridWidget extends ExtractWidget {
         StoredKey<?> key = tile.key();
         List<Line> out = new ArrayList<>(5);
         if (kind == Kind.PLAN) {
-            add(out, RequestContent.TILE_STORED_KEY, key, tile.stored(), AccentFrame.TEXT);
-            add(out, RequestContent.TILE_CRAFTING_KEY, key, tile.crafting(), AccentFrame.TEXT);
+            add(out, RequestContent.TILE_STORED_KEY, key, tile.stored(), AccentFrame.text());
+            add(out, RequestContent.TILE_CRAFTING_KEY, key, tile.crafting(), AccentFrame.text());
             add(out, RequestContent.TILE_MISSING_KEY, key, tile.missing(), StatusPalette.bad(), StatusPalette.Tone.BAD);
         } else {
             if (tile.missing() > 0) {
@@ -99,9 +99,9 @@ public final class TileGridWidget extends ExtractWidget {
                 out.add(new Line(Component.literal(StatusPalette.mark(StatusPalette.Tone.WARN))
                         .append(Component.translatable(RequestContent.TILE_NOT_STORED_KEY)), StatusPalette.warn()));
             }
-            add(out, RequestContent.TILE_CRAFTING_KEY, key, tile.crafting(), AccentFrame.TEXT);
-            add(out, RequestContent.TILE_SCHEDULED_KEY, key, tile.scheduled(), AccentFrame.LABEL);
-            add(out, RequestContent.TILE_STORED_KEY, key, tile.stored(), AccentFrame.TEXT);
+            add(out, RequestContent.TILE_CRAFTING_KEY, key, tile.crafting(), AccentFrame.text());
+            add(out, RequestContent.TILE_SCHEDULED_KEY, key, tile.scheduled(), AccentFrame.label());
+            add(out, RequestContent.TILE_STORED_KEY, key, tile.stored(), AccentFrame.text());
         }
         return out;
     }
@@ -123,12 +123,12 @@ public final class TileGridWidget extends ExtractWidget {
 
     @Override
     protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-        graphics.fill(getX(), getY(), getX() + width, getY() + height, AccentFrame.SLOT);
+        graphics.fill(getX(), getY(), getX() + width, getY() + height, AccentFrame.slot());
         if (tiles.isEmpty()) {
             Component empty = emptyText;
             if (empty != null) {
                 TextScale.text(graphics, font, empty, getX() + (width - font.width(empty)) / 2, getY() + height / 2 - 4,
-                        AccentFrame.LABEL, false);
+                        AccentFrame.label(), false);
             }
             return;
         }
@@ -142,7 +142,7 @@ public final class TileGridWidget extends ExtractWidget {
             int y = getY() + 1 + ((i - first) / columns) * TILE_HEIGHT;
             int background = tile.missing() > 0
                     ? StatusPalette.tile(kind == Kind.PLAN ? StatusPalette.Tone.BAD : StatusPalette.Tone.WARN)
-                    : AccentFrame.GRAPHITE;
+                    : AccentFrame.graphite();
             graphics.fill(x, y, x + tileWidth - 1, y + TILE_HEIGHT - 1, background);
             KeyDisplay.draw(graphics, tile.key(), x + 3, y + (TILE_HEIGHT - 17) / 2);
             List<Line> lines = lines(tile, kind);
@@ -159,8 +159,8 @@ public final class TileGridWidget extends ExtractWidget {
             int track = height;
             int thumb = Math.max(8, track * visibleRows() / rowsOf(tiles.size()));
             int thumbY = getY() + (track - thumb) * scroll / maxScroll();
-            graphics.fill(getX() + width - 3, getY(), getX() + width, getY() + height, AccentFrame.SLOT_EDGE);
-            graphics.fill(getX() + width - 3, thumbY, getX() + width, thumbY + thumb, AccentFrame.ACCENT);
+            graphics.fill(getX() + width - 3, getY(), getX() + width, getY() + height, AccentFrame.slotEdge());
+            graphics.fill(getX() + width - 3, thumbY, getX() + width, thumbY + thumb, AccentFrame.accent());
         }
     }
 
@@ -203,7 +203,7 @@ public final class TileGridWidget extends ExtractWidget {
             text.add(Component
                     .translatable(
                             kind == Kind.PLAN ? RequestContent.TILE_FROM_STORAGE_KEY : RequestContent.TILE_IN_CPU_KEY)
-                    .withColor(AccentFrame.LABEL));
+                    .withColor(AccentFrame.label()));
         }
         ScreenComponents.tooltip(graphics, font, text, mouseX, mouseY);
     }

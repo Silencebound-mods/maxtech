@@ -72,8 +72,8 @@ public final class DriveScreen extends DeviceScreen<DriveMenu> {
         Component help = Component.translatable(DriveMenu.HELP_KEY);
         int room = imageWidth - 16;
         AccentFrame.text(graphics, font, help, Math.max(8, (imageWidth - font.width(help)) / 2),
-                DriveMenu.CELLS_Y + 2 * DriveMenu.ROW_HEIGHT, room, AccentFrame.LABEL, xm, ym);
-        TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY + 1, AccentFrame.LABEL,
+                DriveMenu.CELLS_Y + 2 * DriveMenu.ROW_HEIGHT, room, AccentFrame.label(), xm, ym);
+        TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY + 1, AccentFrame.label(),
                 false);
     }
 
@@ -119,10 +119,11 @@ public final class DriveScreen extends DeviceScreen<DriveMenu> {
                     ? DONE
                     : result == CellTransfer.BLOCKED || result == CellTransfer.UNMOVABLE
                             ? BLOCKED
-                            : isHovered() && cell ? AccentFrame.ACCENT : AccentFrame.SLOT_EDGE;
+                            : isHovered() && cell ? AccentFrame.accent() : AccentFrame.slotEdge();
             graphics.fill(x, y, x + width, y + height, edge);
-            graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, running ? AccentFrame.ACCENT : AccentFrame.SLOT);
-            int ink = !cell ? AccentFrame.SLOT_EDGE : running ? AccentFrame.OUTLINE : AccentFrame.TEXT;
+            graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1,
+                    running ? AccentFrame.accent() : AccentFrame.slot());
+            int ink = !cell ? AccentFrame.slotEdge() : running ? AccentFrame.outline() : AccentFrame.text();
             // A three-row arrow: up (out of the cell) for emptying, down (into it) for filling.
             for (int row = 0; row < 3; row++) {
                 int ry = mode == CellTransfer.EMPTY ? y + 2 + row : y + 4 - row;
@@ -145,11 +146,11 @@ public final class DriveScreen extends DeviceScreen<DriveMenu> {
             lines.add(getMessage());
             int percent = percent(slot);
             if (percent < 0) {
-                lines.add(Component.translatable(DriveMenu.NO_CELL_KEY).withColor(AccentFrame.LABEL));
+                lines.add(Component.translatable(DriveMenu.NO_CELL_KEY).withColor(AccentFrame.label()));
                 return lines;
             }
             if (running) {
-                lines.add(Component.translatable(DriveMenu.RUNNING_KEY, percent).withColor(AccentFrame.TEXT));
+                lines.add(Component.translatable(DriveMenu.RUNNING_KEY, percent).withColor(AccentFrame.text()));
             } else if (result != CellTransfer.NONE) {
                 String key = mode == CellTransfer.EMPTY
                         ? result == CellTransfer.FINISHED
@@ -161,7 +162,7 @@ public final class DriveScreen extends DeviceScreen<DriveMenu> {
                 lines.add(Component.translatable(key).withColor(result == CellTransfer.FINISHED ? DONE : BLOCKED));
             }
             if (mode == CellTransfer.FILL && !running) {
-                lines.add(Component.translatable(DriveMenu.FILL_HINT_KEY).withColor(AccentFrame.LABEL));
+                lines.add(Component.translatable(DriveMenu.FILL_HINT_KEY).withColor(AccentFrame.label()));
             }
             return lines;
         }

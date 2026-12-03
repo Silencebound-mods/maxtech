@@ -40,13 +40,13 @@ final class SignalRoutingScreen extends PuzzleScreen<SignalRouting.Puzzle> {
         int n = puzzle.size();
         int[] tiles = puzzle.rotated(config);
         boolean[] lit = SignalRouting.lit(n, puzzle.source(), tiles);
-        graphics.fill(x - 1, y - 1, x + n * CELL + 1, y + n * CELL + 1, AccentFrame.OUTLINE);
+        graphics.fill(x - 1, y - 1, x + n * CELL + 1, y + n * CELL + 1, AccentFrame.outline());
         int half = CELL / 2;
         for (int cell = 0; cell < tiles.length; cell++) {
             int cx = x + cell % n * CELL;
             int cy = y + cell / n * CELL;
-            graphics.fill(cx + 1, cy + 1, cx + CELL - 1, cy + CELL - 1, AccentFrame.SLOT);
-            int colour = lit[cell] ? AccentFrame.ACCENT : DIM;
+            graphics.fill(cx + 1, cy + 1, cx + CELL - 1, cy + CELL - 1, AccentFrame.slot());
+            int colour = lit[cell] ? AccentFrame.accent() : DIM;
             int mx = cx + half;
             int my = cy + half;
             int w = WIRE / 2;
@@ -66,13 +66,13 @@ final class SignalRoutingScreen extends PuzzleScreen<SignalRouting.Puzzle> {
                 graphics.fill(mx - 4, my - 4, mx + 4, my + 4, AMBER);
             } else if (puzzle.isOutput(cell)) {
                 graphics.outline(mx - 5, my - 5, 10, 10, lit[cell] ? LIT : 0xFF8A9096);
-                graphics.fill(mx - 4, my - 4, mx + 4, my + 4, AccentFrame.SLOT);
+                graphics.fill(mx - 4, my - 4, mx + 4, my + 4, AccentFrame.slot());
                 if (lit[cell]) {
                     graphics.fill(mx - 2, my - 2, mx + 2, my + 2, LIT);
                 }
             }
             if (cell == cursor && !locked()) {
-                graphics.outline(cx + 1, cy + 1, CELL - 2, CELL - 2, AccentFrame.ACCENT_DIM);
+                graphics.outline(cx + 1, cy + 1, CELL - 2, CELL - 2, AccentFrame.accentDim());
             }
         }
     }

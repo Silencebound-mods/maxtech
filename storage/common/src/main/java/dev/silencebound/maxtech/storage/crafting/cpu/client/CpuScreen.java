@@ -153,14 +153,14 @@ public final class CpuScreen extends ExtractContainerScreen<CpuMenu> {
         if (status.conflict()) {
             body(graphics, Component.translatable(CpuContent.INFO_CONFLICT), StatusPalette.warn(), 0);
         } else if (status.job().isEmpty()) {
-            body(graphics, Component.translatable(CpuContent.VIEW_IDLE), AccentFrame.TEXT, 0);
-            body(graphics, CpuContent.statsLine(status.stats()), AccentFrame.LABEL, 1);
+            body(graphics, Component.translatable(CpuContent.VIEW_IDLE), AccentFrame.text(), 0);
+            body(graphics, CpuContent.statsLine(status.stats()), AccentFrame.label(), 1);
             List<FormattedCharSequence> hint = font.split(
                     Component.translatable(CpuContent.VIEW_IDLE_HINT, InfoFormat.number(status.stats().steps())),
                     WIDTH - 2 * MARGIN);
             for (int i = 0; i < hint.size(); i++) {
                 TextScale.text(graphics, font, hint.get(i), leftPos + MARGIN, topPos + BODY_Y + 30 + i * 10,
-                        AccentFrame.LABEL, false);
+                        AccentFrame.label(), false);
             }
         } else {
             header(graphics, status, mouseX, mouseY);
@@ -179,13 +179,13 @@ public final class CpuScreen extends ExtractContainerScreen<CpuMenu> {
         int textX = leftPos + MARGIN + 20;
         if (view == null) {
             AccentFrame.text(graphics, font, Component.translatable(CpuContent.VIEW_LOADING), leftPos + MARGIN,
-                    topPos + 20, WIDTH - 2 * MARGIN, AccentFrame.LABEL, mouseX, mouseY);
+                    topPos + 20, WIDTH - 2 * MARGIN, AccentFrame.label(), mouseX, mouseY);
             return;
         }
         KeyDisplay.draw(graphics, view.key(), leftPos + MARGIN, topPos + 16);
         String name = KeyDisplay.amount(view.key(), view.amount()) + " x " + KeyDisplay.name(view.key()).getString();
         AccentFrame.text(graphics, font, Component.literal(name), textX, topPos + 17, WIDTH - MARGIN - textX + leftPos,
-                AccentFrame.TEXT, mouseX, mouseY);
+                AccentFrame.text(), mouseX, mouseY);
         long percent = percent(status, data().jobState());
         Component state = status.stalled()
                 ? Component.literal(StatusPalette.mark(StatusPalette.Tone.WARN))
@@ -202,19 +202,19 @@ public final class CpuScreen extends ExtractContainerScreen<CpuMenu> {
         int lineX = textX;
         int lineWidth = font.width(line);
         TextScale.text(graphics, font, line, lineX, topPos + 28,
-                status.stalled() ? StatusPalette.warn() : AccentFrame.LABEL, false);
+                status.stalled() ? StatusPalette.warn() : AccentFrame.label(), false);
         if (left > 0 && left != JobEstimate.UNKNOWN) {
             Component estimate = Component.translatable(CpuContent.VIEW_LEFT, PlanLayout.duration(left));
             int estimateX = leftPos + WIDTH - MARGIN - font.width(estimate);
             if (estimateX > lineX + lineWidth + 4) {
-                TextScale.text(graphics, font, estimate, estimateX, topPos + 28, AccentFrame.LABEL, false);
+                TextScale.text(graphics, font, estimate, estimateX, topPos + 28, AccentFrame.label(), false);
             }
         }
         int barX = leftPos + MARGIN;
         int barWidth = WIDTH - 2 * MARGIN;
-        graphics.fill(barX, topPos + 39, barX + barWidth, topPos + 43, AccentFrame.SLOT_EDGE);
+        graphics.fill(barX, topPos + 39, barX + barWidth, topPos + 43, AccentFrame.slotEdge());
         graphics.fill(barX, topPos + 39, barX + (int) (barWidth * percent / 100), topPos + 43,
-                status.stalled() ? StatusPalette.warn() : AccentFrame.BAR_TOP);
+                status.stalled() ? StatusPalette.warn() : AccentFrame.barTop());
     }
 
     /** The notice of the last action, else the CPU's size, between the buttons. */
@@ -227,7 +227,7 @@ public final class CpuScreen extends ExtractContainerScreen<CpuMenu> {
                 : Component.translatable(CpuContent.VIEW_SIZE, status.tier(), status.stats().steps(),
                         status.stats().lanes());
         AccentFrame.text(graphics, font, text, x, topPos + BUTTON_Y + 4, width,
-                notice != null ? StatusPalette.bad() : AccentFrame.LABEL, mouseX, mouseY);
+                notice != null ? StatusPalette.bad() : AccentFrame.label(), mouseX, mouseY);
     }
 
     static long percent(CpuStatus status, JobState state) {

@@ -40,8 +40,6 @@ final class CardPopup {
     private static final int PAD = 3;
     private static final int ICON = 18;
     private static final int RESULTS = 12;
-    private static final int FILL = 0xF01C2023;
-    private static final int HOVER = 0x24FFFFFF;
 
     /** What the popup's picks do; the screen implements it. */
     interface Host {
@@ -132,7 +130,7 @@ final class CardPopup {
         place(x, y, width, maxHeight);
         EditBox made = new EditBox(font, x + PAD, y + PAD + font.lineHeight + 2, width - 2 * PAD, font.lineHeight + 3,
                 Component.translatable(spec.nameKey()));
-        made.setTextColor(Accent.TEXT);
+        made.setTextColor(Accent.theme().text());
         switch (spec.kind()) {
             case NUMBER -> {
                 made.setMaxLength(20);
@@ -145,7 +143,7 @@ final class CardPopup {
                 if (spec.kind() == SettingKind.LABEL) {
                     made.setHint(
                             Component.translatable(spec.required() ? EditorTexts.LABEL_HINT : EditorTexts.WHOLE_NETWORK)
-                                    .withColor(Accent.DIM));
+                                    .withColor(Accent.palette().dim()));
                 }
             }
             default -> {
@@ -155,7 +153,7 @@ final class CardPopup {
                     case FLUID -> EditorTexts.SEARCH_FLUID_HINT;
                     case TAG -> EditorTexts.SEARCH_TAG_HINT;
                     default -> EditorTexts.SEARCH_HINT;
-                }).withColor(Accent.DIM));
+                }).withColor(Accent.palette().dim()));
                 made.setResponder(text -> results = switch (searched) {
                     case FLUID -> LogicEditorScreen.searchFluids(text);
                     case TAG -> LogicEditorScreen.searchTags(text);
@@ -209,8 +207,8 @@ final class CardPopup {
             case ITEM -> 2 * step + 4 + step + (results.isEmpty() ? 0 : ICON * rowsOf(results.size())) + step;
         };
         height = Math.min(maxHeight, contentHeight + 2 * PAD);
-        graphics.fill(x - 1, y - 1, x + width + 1, y + height + 1, Accent.ACCENT);
-        graphics.fill(x, y, x + width, y + height, FILL);
+        graphics.fill(x - 1, y - 1, x + width + 1, y + height + 1, Accent.theme().accent());
+        graphics.fill(x, y, x + width, y + height, Accent.withAlpha(Accent.palette().panel(), 0xF0));
         int inner = width - 2 * PAD;
         int left = x + PAD;
         int top = y + PAD;
@@ -220,11 +218,11 @@ final class CardPopup {
                     .get(LogicEditorPrefs.paletteAll() ? ControllerTexts.CARD_ALL : ControllerTexts.CARD_COMMON);
             int toggleWidth = font.width(toggle);
             TextScale.text(graphics, font, TextFit.fit(title, inner - toggleWidth - PAD, font::width), left, top,
-                    Accent.CYAN, false);
+                    Accent.theme().heading(), false);
             boolean overToggle = Accent.contains(left + inner - toggleWidth, top - 1, toggleWidth, step, mouseX,
                     mouseY);
             TextScale.text(graphics, font, toggle, left + inner - toggleWidth, top,
-                    overToggle ? Accent.BRIGHT : Accent.LABEL, false);
+                    overToggle ? Accent.palette().bright() : Accent.palette().label(), false);
             hits.add(new Hit(left + inner - toggleWidth, top - 1, toggleWidth, step,
                     () -> LogicEditorPrefs.setPaletteAll(!LogicEditorPrefs.paletteAll()),
                     I18n.get(LogicEditorPrefs.paletteAll() ? EditorTexts.SHOW_COMMON : EditorTexts.SHOW_ALL)));
@@ -238,15 +236,15 @@ final class CardPopup {
                 if (type == null) {
                     NodeCategory category = headings.get(scroll + i);
                     TextScale.text(graphics, font, I18n.get(category.nameKey()).toUpperCase(Locale.ROOT), left, rowY,
-                            Accent.DIM, false);
+                            Accent.palette().dim(), false);
                     continue;
                 }
                 boolean over = Accent.contains(left, rowY - 1, inner, step, mouseX, mouseY);
                 if (over) {
-                    graphics.fill(left - 1, rowY - 1, left + inner + 1, rowY + step - 1, HOVER);
+                    graphics.fill(left - 1, rowY - 1, left + inner + 1, rowY + step - 1, Accent.palette().hoverFill());
                 }
                 TextScale.text(graphics, font, TextFit.fit(I18n.get(type.nameKey()), inner - 6, font::width), left + 6,
-                        rowY, over ? Accent.BRIGHT : Accent.TEXT, false);
+                        rowY, over ? Accent.palette().bright() : Accent.theme().text(), false);
                 CardEdits.Add picked = add;
                 hits.add(new Hit(left, rowY - 1, inner, step, () -> {
                     close();
@@ -255,12 +253,13 @@ final class CardPopup {
             }
             return;
         }
-        TextScale.text(graphics, font, TextFit.fit(title, inner, font::width), left, top, Accent.CYAN, false);
+        TextScale.text(graphics, font, TextFit.fit(title, inner, font::width), left, top, Accent.theme().heading(),
+                false);
         EditBox shownBox = box;
         int boxY = top + step;
         if (shownBox != null) {
-            graphics.fill(left - 1, boxY - 1, left + inner + 1, boxY + font.lineHeight + 4, Accent.DIM);
-            graphics.fill(left, boxY, left + inner, boxY + font.lineHeight + 3, Accent.SLOT);
+            graphics.fill(left - 1, boxY - 1, left + inner + 1, boxY + font.lineHeight + 4, Accent.palette().dim());
+            graphics.fill(left, boxY, left + inner, boxY + font.lineHeight + 3, Accent.palette().slot());
             shownBox.setX(left + 2);
             shownBox.setY(boxY + 2);
             shownBox.setWidth(inner - 4);
@@ -279,13 +278,13 @@ final class CardPopup {
                 }
                 boolean over = Accent.contains(left, rowY - 1, inner, step, mouseX, mouseY);
                 if (over) {
-                    graphics.fill(left - 1, rowY - 1, left + inner + 1, rowY + step - 1, HOVER);
+                    graphics.fill(left - 1, rowY - 1, left + inner + 1, rowY + step - 1, Accent.palette().hoverFill());
                 }
                 DyeColor dye = info.label().colour();
                 graphics.fill(left, rowY + 1, left + 5, rowY + 6,
-                        dye == null ? Accent.CYAN : dye.getTextureDiffuseColor());
+                        dye == null ? Accent.theme().heading() : dye.getTextureDiffuseColor());
                 TextScale.text(graphics, font, TextFit.fit(text, inner - 8, font::width), left + 8, rowY,
-                        over ? Accent.BRIGHT : Accent.TEXT, false);
+                        over ? Accent.palette().bright() : Accent.theme().text(), false);
                 hits.add(new Hit(left, rowY - 1, inner, step, () -> {
                     EditBox target = box;
                     if (target != null) {
@@ -303,7 +302,7 @@ final class CardPopup {
                 String held = I18n.get(ControllerTexts.CARD_HELD);
                 boolean over = Accent.contains(left, rowY - 1, font.width(held), step, mouseX, mouseY);
                 TextScale.text(graphics, font, TextFit.fit(held, inner, font::width), left, rowY,
-                        over ? Accent.BRIGHT : Accent.CYAN, false);
+                        over ? Accent.palette().bright() : Accent.theme().heading(), false);
                 hits.add(new Hit(left, rowY - 1, font.width(held), step, () -> {
                     ItemStack stack = host.held();
                     if (!stack.isEmpty()) {
@@ -322,7 +321,7 @@ final class CardPopup {
                 LogicKey key = results.get(i);
                 boolean over = Accent.contains(ix, iy, ICON, ICON, mouseX, mouseY);
                 if (over) {
-                    graphics.fill(ix, iy, ix + ICON, iy + ICON, HOVER);
+                    graphics.fill(ix, iy, ix + ICON, iy + ICON, Accent.palette().hoverFill());
                 }
                 LogicEditorScreen.drawKey(graphics, key, LogicEditorScreen.icon(key), ix + 1, iy + 1);
                 hits.add(new Hit(ix, iy, ICON, ICON, () -> pick(key), LogicEditorScreen.keyName(key)));
@@ -346,7 +345,8 @@ final class CardPopup {
             Runnable action) {
         int w = font.width(text);
         boolean over = Accent.contains(at, rowY - 1, w, font.lineHeight + 2, mouseX, mouseY);
-        TextScale.text(graphics, font, text, at, rowY, over ? Accent.BRIGHT : Accent.CYAN, false);
+        TextScale.text(graphics, font, text, at, rowY, over ? Accent.palette().bright() : Accent.theme().heading(),
+                false);
         hits.add(new Hit(at, rowY - 1, w, font.lineHeight + 2, action, ""));
     }
 

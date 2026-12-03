@@ -115,9 +115,6 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
     /** The filter chips' words, in {@link LogView.Kind} order. */
     private static final String[] KIND_KEYS = {ControllerTexts.KIND_ACTIONS, ControllerTexts.KIND_SKIPPED,
             ControllerTexts.KIND_WARNINGS, ControllerTexts.KIND_ERRORS};
-    private static final int SEARCH_FILL = Accent.SLOT;
-    private static final int SEARCH_EDGE = Accent.BEVEL;
-    private static final int CONNECTOR = Accent.SLOT_EDGE;
     /** The detail's first view. */
     private static final int VIEW_CARD = 0;
     /** The detail's second view: the rule as a node diagram with its run details. */
@@ -383,8 +380,8 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
                 Component.translatable(ControllerTexts.SEARCH));
         box.setBordered(false);
         box.setMaxLength(GraphSlot.MAX_NAME);
-        box.setTextColor(Accent.TEXT);
-        box.setHint(Component.translatable(ControllerTexts.SEARCH).withColor(Accent.DIM));
+        box.setTextColor(Accent.theme().text());
+        box.setHint(Component.translatable(ControllerTexts.SEARCH).withColor(Accent.palette().dim()));
         box.setValue(search);
         box.setResponder(value -> {
             search = value;
@@ -777,19 +774,19 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
     /** A log entry kind's colour: its edge in the list and the last dot of its why chain. */
     private static int colour(LogView.Kind kind) {
         return switch (kind) {
-            case ACTION -> Accent.GREEN;
-            case SKIPPED -> Accent.LABEL;
-            case WARNING -> Accent.AMBER;
-            case ERROR -> Accent.RED;
+            case ACTION -> Accent.palette().green();
+            case SKIPPED -> Accent.palette().label();
+            case WARNING -> Accent.palette().amber();
+            case ERROR -> Accent.palette().red();
         };
     }
 
     private static int tagColour(LogicWorker.Status status) {
         return switch (status) {
-            case RUNNING -> Accent.GREEN;
-            case WAITING, DISABLED -> Accent.AMBER;
-            case PAUSED -> Accent.RED;
-            case IDLE -> Accent.DIM;
+            case RUNNING -> Accent.palette().green();
+            case WAITING, DISABLED -> Accent.palette().amber();
+            case PAUSED -> Accent.palette().red();
+            case IDLE -> Accent.palette().dim();
         };
     }
 
@@ -949,18 +946,19 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
         int glassWidth = AccentInset.innerWidth(listWidth);
         AccentInset.begin(graphics, listX, bodyTop, listWidth, bodyBottom - bodyTop);
         int boxHeight = font.lineHeight + 3;
-        graphics.fill(glassX + PAD, searchY, glassX + glassWidth - PAD, searchY + boxHeight, SEARCH_EDGE);
+        graphics.fill(glassX + PAD, searchY, glassX + glassWidth - PAD, searchY + boxHeight,
+                Accent.palette().slotEdge());
         graphics.fill(glassX + PAD + 1, searchY + 1, glassX + glassWidth - PAD - 1, searchY + boxHeight - 1,
-                SEARCH_FILL);
+                Accent.palette().slot());
         List<Integer> rules = matching();
         int headerY = searchY + boxHeight + PAD;
         TextScale.text(graphics, font, I18n.get(ControllerTexts.ALL_RULES), glassX + AccentRow.TEXT_X, headerY,
-                Accent.CYAN, false);
+                Accent.theme().heading(), false);
         String counted = rules.size() == count
                 ? I18n.get(Plural.key(ControllerTexts.RULE_COUNT, count), count)
                 : I18n.get(ControllerTexts.RULE_COUNT_FILTERED, rules.size(), count);
         TextScale.text(graphics, font, counted, glassX + glassWidth - AccentRow.MARGIN - font.width(counted), headerY,
-                Accent.LABEL, false);
+                Accent.palette().label(), false);
         int rowHeight = AccentRow.height(font);
         int visible = visibleRules();
         if (reveal) {
@@ -971,7 +969,7 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
         if (count == 0) {
             TextScale.text(graphics, font,
                     TextFit.fit(I18n.get(ControllerTexts.NO_GRAPHS), glassWidth - 2 * PAD, font::width),
-                    glassX + AccentRow.TEXT_X, rowsTop + 2, Accent.LABEL, false);
+                    glassX + AccentRow.TEXT_X, rowsTop + 2, Accent.palette().label(), false);
         }
         for (int i = 0; i < visible && listScroll + i < rules.size(); i++) {
             int g = rules.get(listScroll + i);
@@ -990,7 +988,7 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
         int y = bodyTop + AccentInset.BORDER + PAD;
         if (!hasRule) {
             TextScale.text(graphics, font, TextFit.fit(I18n.get(ControllerTexts.NO_GRAPHS), room, font::width), x, y,
-                    Accent.LABEL, false);
+                    Accent.palette().label(), false);
             AccentInset.end(graphics);
             return;
         }
@@ -1002,21 +1000,23 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
             // A rule that only simulates says so beside its status.
             String sim = I18n.get(ControllerTexts.CHIP_SIMULATE);
             int simWidth = AccentTag.width(font.width(sim));
-            AccentTag.draw(graphics, font, x + room - chipWidth - GAP - simWidth, y, simWidth, sim, Accent.CYAN);
+            AccentTag.draw(graphics, font, x + room - chipWidth - GAP - simWidth, y, simWidth, sim,
+                    Accent.theme().heading());
             chipWidth += GAP + simWidth;
         }
         if (menu.isCopy(selected)) {
             // A copy with its own values (M7L2 row 19) says so too.
             String copy = I18n.get(ControllerTexts.CHIP_COPY);
             int copyWidth = AccentTag.width(font.width(copy));
-            AccentTag.draw(graphics, font, x + room - chipWidth - GAP - copyWidth, y, copyWidth, copy, Accent.CYAN);
+            AccentTag.draw(graphics, font, x + room - chipWidth - GAP - copyWidth, y, copyWidth, copy,
+                    Accent.theme().heading());
             chipWidth += GAP + copyWidth;
         }
         String number = String.format(Locale.ROOT, "#%02d", selected + 1);
-        TextScale.text(graphics, font, number, x, y + 2, Accent.LABEL, false);
+        TextScale.text(graphics, font, number, x, y + 2, Accent.palette().label(), false);
         int nameX = x + font.width(number) + GAP;
-        fitted(graphics, shownName(selected), nameX, y + 2, room - chipWidth - GAP - (nameX - x), Accent.TEXT, mouseX,
-                mouseY);
+        fitted(graphics, shownName(selected), nameX, y + 2, room - chipWidth - GAP - (nameX - x), Accent.theme().text(),
+                mouseX, mouseY);
         y += AccentTag.height(font) + GAP;
         AccentTabRow switcher = views;
         if (switcher != null) {
@@ -1075,7 +1075,7 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
             return;
         }
         int height = Accent.textHeight(font) - 1;
-        graphics.fill(x, y + height, x + SPARK_WIDTH, y + height + 1, Accent.DIM);
+        graphics.fill(x, y + height, x + SPARK_WIDTH, y + height + 1, Accent.palette().dim());
         double span = Math.max(1, (double) high - low);
         int start = x + SPARK_WIDTH - points.size();
         int lastY = Integer.MIN_VALUE;
@@ -1089,7 +1089,8 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
                     ? y + height / 2
                     : y + height - 1 - (int) Math.round((value - low) / span * (height - 1));
             int from = lastY == Integer.MIN_VALUE ? py : lastY;
-            graphics.fill(start + i, Math.min(from, py), start + i + 1, Math.max(from, py) + 1, Accent.CYAN);
+            graphics.fill(start + i, Math.min(from, py), start + i + 1, Math.max(from, py) + 1,
+                    Accent.theme().heading());
             lastY = py;
         }
     }
@@ -1105,7 +1106,7 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
         ControllerLog.Rule rule = rule(selected);
         String lastRun;
         String result;
-        int resultColour = Accent.TEXT;
+        int resultColour = Accent.theme().text();
         if (rule == null) {
             lastRun = I18n.get(ControllerTexts.DETAIL_LOADING);
             result = lastRun;
@@ -1126,7 +1127,7 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
                     : menu.waitsForActions(selected)
                             ? ControllerTexts.DETAIL_WAITING_ACTIONS
                             : ControllerTexts.DETAIL_WAITING);
-            resultColour = Accent.AMBER;
+            resultColour = Accent.palette().amber();
         }
         String costText = ControllerTexts.costText(menu.lastCost(selected), menu.lastActionPoints(selected))
                 .getString();
@@ -1140,16 +1141,17 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
         int diagramHeight = total - (shownRows == 0 ? 0 : shownRows * step + GAP);
         LogicControllerMenu.CardView shown = menu.card().orElse(null);
         if (shown == null || shown.index() != selected) {
-            fitted(graphics, I18n.get(ControllerTexts.DETAIL_LOADING), x, y + 2, room, Accent.LABEL, mouseX, mouseY);
+            fitted(graphics, I18n.get(ControllerTexts.DETAIL_LOADING), x, y + 2, room, Accent.palette().label(), mouseX,
+                    mouseY);
         } else {
             diagram.show(font, shown.graph(), shown.values());
-            graphics.fill(x - 1, y - 1, x + room + 1, y + diagramHeight + 1, CONNECTOR);
+            graphics.fill(x - 1, y - 1, x + room + 1, y + diagramHeight + 1, Accent.palette().slotEdge());
             long now = Minecraft.getInstance().level == null ? 0 : Minecraft.getInstance().level.getGameTime();
             diagram.draw(graphics, font, x, y, room, diagramHeight,
                     (int) Minecraft.getInstance().getWindow().getGuiScale(), now, mouseX, mouseY);
             if (diagram.empty()) {
-                fitted(graphics, I18n.get(ControllerTexts.NODES_EMPTY), x + 2, y + 2, room - 4, Accent.LABEL, mouseX,
-                        mouseY);
+                fitted(graphics, I18n.get(ControllerTexts.NODES_EMPTY), x + 2, y + 2, room - 4,
+                        Accent.palette().label(), mouseX, mouseY);
             }
         }
         y += diagramHeight + GAP;
@@ -1159,7 +1161,8 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
                 // The lines that do not fit: counted here, listed in the tooltip.
                 int hidden = rows.size() - i;
                 String more = I18n.get(ControllerTexts.NODES_MORE, hidden);
-                TextScale.text(graphics, font, TextFit.fit(more, room, font::width), x, rowY, Accent.LABEL, false);
+                TextScale.text(graphics, font, TextFit.fit(more, room, font::width), x, rowY, Accent.palette().label(),
+                        false);
                 if (Accent.contains(x, rowY - 1, room, step, mouseX, mouseY)) {
                     List<Component> tip = new ArrayList<>(hidden);
                     for (int k = i; k < rows.size(); k++) {
@@ -1204,22 +1207,23 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
         String head = cost + separator + lastRun + (result.isEmpty() ? "" : separator);
         int headWidth = font.width(head);
         if (headWidth < room) {
-            TextScale.text(graphics, font, head, x, y, Accent.LABEL, false);
+            TextScale.text(graphics, font, head, x, y, Accent.palette().label(), false);
             if (!result.isEmpty()) {
                 TextScale.text(graphics, font, TextFit.fit(result, room - headWidth, font::width), x + headWidth, y,
                         resultColour, false);
             }
         } else {
-            TextScale.text(graphics, font, TextFit.fit(head + result, room, font::width), x, y, Accent.LABEL, false);
+            TextScale.text(graphics, font, TextFit.fit(head + result, room, font::width), x, y,
+                    Accent.palette().label(), false);
         }
         if (Accent.contains(x, y - 1, room, font.lineHeight + 1, mouseX, mouseY)) {
             List<Component> tip = new ArrayList<>(3);
-            tip.add(Component.translatable(ControllerTexts.DETAIL_COST).withColor(Accent.LABEL)
-                    .append(Component.literal(" " + cost).withColor(Accent.TEXT)));
-            tip.add(Component.translatable(ControllerTexts.DETAIL_LAST_RUN).withColor(Accent.LABEL)
-                    .append(Component.literal(" " + lastRun).withColor(Accent.TEXT)));
+            tip.add(Component.translatable(ControllerTexts.DETAIL_COST).withColor(Accent.palette().label())
+                    .append(Component.literal(" " + cost).withColor(Accent.theme().text())));
+            tip.add(Component.translatable(ControllerTexts.DETAIL_LAST_RUN).withColor(Accent.palette().label())
+                    .append(Component.literal(" " + lastRun).withColor(Accent.theme().text())));
             if (!result.isEmpty()) {
-                tip.add(Component.translatable(ControllerTexts.DETAIL_RESULT).withColor(Accent.LABEL)
+                tip.add(Component.translatable(ControllerTexts.DETAIL_RESULT).withColor(Accent.palette().label())
                         .append(Component.literal(" " + result).withColor(resultColour)));
             }
             graphics.setComponentTooltipForNextFrame(font, tip, mouseX, mouseY);
@@ -1236,17 +1240,19 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
         List<ControllerLog.Line> lines = errors ? rule.errors() : rule.lines();
         if (!lines.isEmpty()) {
             rows.add(new DetailRow(I18n.get(errors ? ControllerTexts.DETAIL_ERRORS : ControllerTexts.DETAIL_WHY),
-                    errors ? Accent.RED : Accent.CYAN, 0));
+                    errors ? Accent.palette().red() : Accent.theme().heading(), 0));
             for (ControllerLog.Line line : lines) {
-                rows.add(new DetailRow(line(line).getString(), Accent.TEXT, errors ? Accent.RED : Accent.LABEL));
+                rows.add(new DetailRow(line(line).getString(), Accent.theme().text(),
+                        errors ? Accent.palette().red() : Accent.palette().label()));
             }
         }
         if (!rule.pins().isEmpty()) {
-            rows.add(new DetailRow(I18n.get(ControllerTexts.DETAIL_PINNED), Accent.CYAN, 0));
+            rows.add(new DetailRow(I18n.get(ControllerTexts.DETAIL_PINNED), Accent.theme().heading(), 0));
             for (int i = 0; i < rule.pins().size(); i++) {
                 ControllerLog.Pin pin = rule.pins().get(i);
                 String node = pin.node().isEmpty() ? "?" : I18n.get(pin.node());
-                rows.add(new DetailRow(node + ": " + pinText(pin), Accent.TEXT, Accent.CYAN, menu.spark(selected, i)));
+                rows.add(new DetailRow(node + ": " + pinText(pin), Accent.theme().text(), Accent.theme().heading(),
+                        menu.spark(selected, i)));
             }
         }
         return rows;
@@ -1282,7 +1288,8 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
         int bottom = detailButtonsTop - GAP;
         List<HistoryEntry> history = menu.history(selected);
         if (history.isEmpty()) {
-            fitted(graphics, I18n.get(EditorTexts.HISTORY_NONE), x, top, room, Accent.LABEL, mouseX, mouseY);
+            fitted(graphics, I18n.get(EditorTexts.HISTORY_NONE), x, top, room, Accent.palette().label(), mouseX,
+                    mouseY);
             return;
         }
         int step = 2 * (font.lineHeight + 1) + 2;
@@ -1292,9 +1299,10 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
         for (int i = 0; i < visible && cardScroll + i < size; i++) {
             HistoryEntry entry = history.get(size - 1 - cardScroll - i);
             int rowY = top + i * step;
-            fitted(graphics, HistoryText.heading(entry).getString(), x, rowY, room, Accent.CYAN, mouseX, mouseY);
-            fitted(graphics, HistoryText.summary(entry).getString(), x, rowY + font.lineHeight + 1, room, Accent.TEXT,
-                    mouseX, mouseY);
+            fitted(graphics, HistoryText.heading(entry).getString(), x, rowY, room, Accent.theme().heading(), mouseX,
+                    mouseY);
+            fitted(graphics, HistoryText.summary(entry).getString(), x, rowY + font.lineHeight + 1, room,
+                    Accent.theme().text(), mouseX, mouseY);
         }
     }
 
@@ -1326,7 +1334,7 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
         LogicControllerMenu.CardView shown = menu.card().orElse(null);
         if (shown == null || shown.index() != selected) {
             TextScale.text(graphics, font, TextFit.fit(I18n.get(ControllerTexts.DETAIL_LOADING), room, font::width), x,
-                    top, Accent.LABEL, false);
+                    top, Accent.palette().label(), false);
             return;
         }
         RuleCard card = card(shown);
@@ -1339,7 +1347,7 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
         boolean draft = !CardEdits.hasTrigger(graph) || !CardEdits.hasAction(graph);
         int y = top;
         if (card.custom() && !draft) {
-            fitted(graphics, I18n.get(RuleCards.CUSTOM, card.nodes()), x, y, room, Accent.AMBER, mx, my);
+            fitted(graphics, I18n.get(RuleCards.CUSTOM, card.nodes()), x, y, room, Accent.palette().amber(), mx, my);
             y += font.lineHeight + 2;
         }
         List<Integer> rows = cardRows(card, graph);
@@ -1369,7 +1377,8 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
                 TextScale.text(graphics, font, TextFit.fit(I18n.get(key), keywordColumn - GAP, font::width), x, rowY,
                         colour(line.section()), false);
             } else if (depth > 0) {
-                TextScale.text(graphics, font, "·", x + keywordColumn + (depth - 1) * INDENT, rowY, Accent.DIM, false);
+                TextScale.text(graphics, font, "·", x + keywordColumn + (depth - 1) * INDENT, rowY,
+                        Accent.palette().dim(), false);
             }
             int textX = x + keywordColumn + depth * INDENT;
             // The right end: the remove mark, or the way to the editor for a line the card cannot change.
@@ -1379,7 +1388,8 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
                 int markX = end - font.width(remove);
                 boolean over = Accent.contains(markX - 1, rowY - 1, font.width(remove) + 2, step, mx, my);
                 TextScale.text(graphics, font, remove, markX, rowY,
-                        over ? Accent.RED : hover ? Accent.LABEL : Accent.DIM, false);
+                        over ? Accent.palette().red() : hover ? Accent.palette().label() : Accent.palette().dim(),
+                        false);
                 RuleCard.Line removed = line;
                 cardHits.add(new CardHit(markX - 1, rowY - 1, font.width(remove) + 2, step, () -> sendEdit(selected,
                         CardPayloads.OP_REMOVE, removed.node(), removed.section().name(), "", null, "")));
@@ -1393,7 +1403,7 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
                 int linkX = end - linkWidth;
                 boolean over = Accent.contains(linkX, rowY - 1, linkWidth, step, mx, my);
                 TextScale.text(graphics, font, TextFit.fit(link, linkWidth, font::width), linkX, rowY,
-                        over ? Accent.BRIGHT : Accent.CYAN, false);
+                        over ? Accent.palette().bright() : Accent.theme().heading(), false);
                 int node = line.node();
                 cardHits.add(new CardHit(linkX, rowY - 1, linkWidth, step,
                         () -> Minecraft.getInstance().setScreen(new LogicEditorScreen(this, menu, selected, node))));
@@ -1408,24 +1418,25 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
             String fieldTip = "";
             if (textRoom > 0) {
                 fieldTip = drawLineText(graphics, line, graph, shown, textX, rowY, textRoom,
-                        off ? Accent.LABEL : Accent.TEXT, mx, my);
+                        off ? Accent.palette().label() : Accent.theme().text(), mx, my);
             }
             if (liveWidth > 0) {
                 TextScale.text(graphics, font, TextFit.fit(live, liveWidth, font::width), end - liveWidth, rowY,
-                        Accent.CYAN, false);
+                        Accent.theme().heading(), false);
             }
             if (hover) {
                 List<Component> tip = new ArrayList<>();
                 if (!tipExtra.isEmpty() || !fieldTip.isEmpty()) {
-                    tip.add(Component.literal(tipExtra.isEmpty() ? fieldTip : tipExtra).withColor(Accent.GOLD));
+                    tip.add(Component.literal(tipExtra.isEmpty() ? fieldTip : tipExtra)
+                            .withColor(Accent.palette().gold()));
                 }
                 if (TextFit.cut(line.text(), Math.max(0, textRoom), font::width)) {
                     tip.add(Component.literal(line.text()));
                 }
                 if (liveWidth > 0 && TextFit.cut(live, liveWidth, font::width)) {
-                    tip.add(Component.literal(live).withColor(Accent.CYAN));
+                    tip.add(Component.literal(live).withColor(Accent.theme().heading()));
                 }
-                tip.add(Component.literal(nodeNames(line, graph)).withColor(Accent.LABEL));
+                tip.add(Component.literal(nodeNames(line, graph)).withColor(Accent.palette().label()));
                 graphics.setComponentTooltipForNextFrame(font, tip, mouseX, mouseY);
             }
         }
@@ -1481,9 +1492,9 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
         int textWidth = Math.min(font.width(text), x + width - textX);
         boolean over = Accent.contains(textX, rowY - 1, textWidth, font.lineHeight + 2, mx, my);
         TextScale.text(graphics, font, TextFit.fit(text, x + width - textX, font::width), textX, rowY,
-                over ? Accent.BRIGHT : Accent.LABEL, false);
+                over ? Accent.palette().bright() : Accent.palette().label(), false);
         graphics.fill(textX, rowY + font.lineHeight - 1, textX + textWidth, rowY + font.lineHeight,
-                over ? Accent.BRIGHT : Accent.DIM);
+                over ? Accent.palette().bright() : Accent.palette().dim());
         CardEdits.Add add = trigger ? CardEdits.Add.TRIGGER : CardEdits.Add.ACTION;
         cardHits.add(new CardHit(textX, rowY - 1, textWidth, font.lineHeight + 2, () -> openTypes(add, rowY)));
     }
@@ -1525,9 +1536,9 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
                 TextScale.text(graphics, font, word, pen, rowY, base, false);
             } else {
                 boolean picked = spec.kind().holdsKey() || spec.kind() == SettingKind.LABEL;
-                int colour = picked ? Accent.CYAN : Accent.GOLD;
+                int colour = picked ? Accent.theme().heading() : Accent.palette().gold();
                 boolean over = Accent.contains(pen, rowY - 1, wordWidth, step, mx, my);
-                TextScale.text(graphics, font, word, pen, rowY, over ? Accent.BRIGHT : colour, false);
+                TextScale.text(graphics, font, word, pen, rowY, over ? Accent.palette().bright() : colour, false);
                 graphics.fill(pen, rowY + font.lineHeight - 1, pen + wordWidth, rowY + font.lineHeight,
                         over ? colour : Accent.withAlpha(colour, 0x50));
                 int wordX = pen;
@@ -1603,7 +1614,7 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
             int linkWidth = Math.min(font.width(link), room);
             boolean over = Accent.contains(x, y - 1, linkWidth, step, mx, my);
             TextScale.text(graphics, font, TextFit.fit(link, room, font::width), x, y,
-                    over ? Accent.BRIGHT : Accent.CYAN, false);
+                    over ? Accent.palette().bright() : Accent.theme().heading(), false);
             cardHits.add(new CardHit(x, y - 1, linkWidth, step, () -> edit(selected)));
             if (over) {
                 graphics.setTooltipForNextFrame(font, Component.translatable(ControllerTexts.CARD_CUSTOM_TIP), mx, my);
@@ -1613,7 +1624,7 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
         String[] keys = {ControllerTexts.CARD_ADD_TRIGGER, ControllerTexts.CARD_ADD_CONDITION,
                 ControllerTexts.CARD_ADD_ACTION};
         CardEdits.Add[] adds = CardEdits.Add.values();
-        int[] colours = {Accent.AMBER, Accent.GOLD, Accent.GREEN};
+        int[] colours = {Accent.palette().amber(), Accent.palette().gold(), Accent.palette().green()};
         boolean full = graph.nodes().size() >= shown.maxNodes();
         int pen = x;
         for (int i = 0; i < keys.length; i++) {
@@ -1624,8 +1635,8 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
             }
             boolean usable = !full && (adds[i] != CardEdits.Add.CONDITION || CardEdits.hasAction(graph));
             boolean over = Accent.contains(pen, y - 1, w, step, mx, my);
-            TextScale.text(graphics, font, text, pen, y, !usable ? Accent.DIM : over ? Accent.BRIGHT : colours[i],
-                    false);
+            TextScale.text(graphics, font, text, pen, y,
+                    !usable ? Accent.palette().dim() : over ? Accent.palette().bright() : colours[i], false);
             if (usable) {
                 CardEdits.Add add = adds[i];
                 cardHits.add(new CardHit(pen, y - 1, w, step, () -> openTypes(add, y)));
@@ -1738,11 +1749,11 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
     /** A card section's keyword colour. */
     private static int colour(RuleCard.Section section) {
         return switch (section) {
-            case REMEMBER, LET, STEPS -> Accent.CYAN;
-            case WHEN -> Accent.AMBER;
-            case EACH, IF -> Accent.GOLD;
-            case THEN -> Accent.GREEN;
-            case OTHER -> Accent.LABEL;
+            case REMEMBER, LET, STEPS -> Accent.theme().heading();
+            case WHEN -> Accent.palette().amber();
+            case EACH, IF -> Accent.palette().gold();
+            case THEN -> Accent.palette().green();
+            case OTHER -> Accent.palette().label();
         };
     }
 
@@ -1788,7 +1799,7 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
         if (list.isEmpty()) {
             TextScale.text(graphics, font,
                     TextFit.fit(I18n.get(ControllerTexts.LOG_EMPTY), glassWidth - 2 * PAD, font::width), glassX + PAD,
-                    top + 2, Accent.LABEL, false);
+                    top + 2, Accent.palette().label(), false);
         }
         for (int i = 0; i < visible && logScroll + i < list.size(); i++) {
             int index = logScroll + i;
@@ -1804,9 +1815,11 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
             int textX = glassX + 6;
             int room = glassWidth - 6 - PAD;
             String source = entry.rule() >= 0 ? shownName(entry.rule()) : I18n.get(ControllerTexts.LOG_NETWORK);
-            fitted(graphics, ago(entry.time()) + " · " + source, textX, y + 1, room, Accent.LABEL, mouseX, mouseY);
+            fitted(graphics, ago(entry.time()) + " · " + source, textX, y + 1, room, Accent.palette().label(), mouseX,
+                    mouseY);
             fitted(graphics, entryText(entry).getString(), textX, y + 1 + font.lineHeight, room,
-                    entry.kind() == LogView.Kind.SKIPPED ? Accent.LABEL : Accent.TEXT, mouseX, mouseY);
+                    entry.kind() == LogView.Kind.SKIPPED ? Accent.palette().label() : Accent.theme().text(), mouseX,
+                    mouseY);
         }
         AccentInset.end(graphics);
 
@@ -1819,14 +1832,15 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
             int colour = colour(chosen.kind());
             TextScale.text(graphics, font,
                     TextFit.fit(I18n.get(ControllerTexts.LOG_WHY, ago(chosen.time())), room, font::width), x, y,
-                    Accent.LABEL, false);
+                    Accent.palette().label(), false);
             y += font.lineHeight + 1;
             fitted(graphics, entryText(chosen).getString(), x, y, room, colour, mouseX, mouseY);
             y += font.lineHeight + GAP;
             int bottom = showRuleTop - GAP;
             List<ControllerLog.Line> chain = chosen.chain();
             if (chain.isEmpty()) {
-                fitted(graphics, I18n.get(ControllerTexts.LOG_NO_CHAIN), x, y, room, Accent.LABEL, mouseX, mouseY);
+                fitted(graphics, I18n.get(ControllerTexts.LOG_NO_CHAIN), x, y, room, Accent.palette().label(), mouseX,
+                        mouseY);
             }
             int step = font.lineHeight + 4;
             int shownSteps = Math.min(chain.size(), ControllerLayout.visibleRows(bottom - y, step));
@@ -1834,12 +1848,12 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
                 boolean last = k == shownSteps - 1;
                 int dotY = AccentStatus.dotY(y, Accent.textHeight(font));
                 if (!last) {
-                    graphics.fill(x + 2, dotY + AccentStatus.SIZE, x + 3, dotY + step, CONNECTOR);
+                    graphics.fill(x + 2, dotY + AccentStatus.SIZE, x + 3, dotY + step, Accent.palette().slotEdge());
                 }
-                AccentStatus.dot(graphics, x, dotY, last ? colour : Accent.LABEL);
+                AccentStatus.dot(graphics, x, dotY, last ? colour : Accent.palette().label());
                 int textX = x + AccentStatus.SIZE + GAP;
-                fitted(graphics, line(chain.get(k)).getString(), textX, y, room - (textX - x), Accent.TEXT, mouseX,
-                        mouseY);
+                fitted(graphics, line(chain.get(k)).getString(), textX, y, room - (textX - x), Accent.theme().text(),
+                        mouseX, mouseY);
                 y += step;
             }
         }

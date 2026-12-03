@@ -48,12 +48,12 @@ public final class SubnetScreen extends DeviceScreen<SubnetMenu> {
     protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
         AccentFrame.text(graphics, font,
                 Component.translatable(SubnetTexts.GUI_MODE, Component.translatable(menu.mode().translationKey())), 8,
-                ROW_MODE + 4, imageWidth - 16, AccentFrame.TEXT, xm, ym);
+                ROW_MODE + 4, imageWidth - 16, AccentFrame.text(), xm, ym);
         AccentFrame.text(graphics, font, Component.translatable(SubnetTexts.help(menu.mode())), 8, ROW_HELP,
-                imageWidth - 16, AccentFrame.LABEL, xm, ym);
+                imageWidth - 16, AccentFrame.label(), xm, ym);
         AccentFrame.text(graphics, font, Component.translatable(SubnetTexts.GUI_FILTER), 8, SubnetMenu.FILTER_Y - 10,
-                imageWidth - 16, AccentFrame.LABEL, xm, ym);
-        TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY + 1, AccentFrame.LABEL,
+                imageWidth - 16, AccentFrame.label(), xm, ym);
+        TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY + 1, AccentFrame.label(),
                 false);
     }
 }

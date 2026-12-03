@@ -191,9 +191,11 @@ public final class ScrollBar extends ExtractWidget {
     /** {@code draw} in {@code theme}'s colours. */
     public static void draw(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int total, int visible,
             int offset, boolean lit, AccentTheme theme) {
-        graphics.fill(x, y, x + width, y + height, Accent.SLOT_EDGE);
+        Palette palette = Accent.palette();
+        AccentTheme look = Accent.theme(theme);
+        graphics.fill(x, y, x + width, y + height, palette.slotEdge());
         if (width >= 3) {
-            graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, Accent.SLOT);
+            graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, palette.slot());
         }
         if (total <= visible) {
             return;
@@ -201,11 +203,11 @@ public final class ScrollBar extends ExtractWidget {
         int thumb = thumbSize(height, visible, total, Math.min(MIN_THUMB, height));
         int top = y + thumbPos(height, thumb, offset, maxOffset(total, visible));
         if (width < 3) {
-            graphics.fill(x, top, x + width, top + thumb, lit ? theme.barTop() : theme.accent());
+            graphics.fill(x, top, x + width, top + thumb, lit ? look.barTop() : look.accent());
             return;
         }
-        graphics.fill(x, top, x + width, top + thumb, theme.accent());
-        graphics.fill(x + 1, top + 1, x + width - 1, top + thumb - 1, lit ? theme.barTop() : theme.accentDim());
+        graphics.fill(x, top, x + width, top + thumb, look.accent());
+        graphics.fill(x + 1, top + 1, x + width - 1, top + thumb - 1, lit ? look.barTop() : look.accentDim());
     }
 
     @Override

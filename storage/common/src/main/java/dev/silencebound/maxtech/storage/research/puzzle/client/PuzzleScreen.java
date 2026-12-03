@@ -154,15 +154,15 @@ public abstract class PuzzleScreen<S> extends ExtractScreen {
         super.extractRenderState(graphics, mouseX, mouseY, a);
         Component header = Component.translatable(PuzzleTexts.DIFFICULTY,
                 Component.translatable(PuzzleTexts.difficulty(difficulty)));
-        TextScale.text(graphics, font, header, left + MARGIN, top + 6, AccentFrame.LABEL, false);
+        TextScale.text(graphics, font, header, left + MARGIN, top + 6, AccentFrame.label(), false);
         Component moveText = Component.translatable(PuzzleTexts.MOVES, moves);
         TextScale.text(graphics, font, moveText, left + panelWidth - MARGIN - font.width(moveText), top + 6,
-                AccentFrame.LABEL, false);
+                AccentFrame.label(), false);
         extractBoard(graphics, boardX(), boardY(), mouseX, mouseY);
 
         int helpY = boardY() + boardHeight() + 4;
         ScreenComponents.fittedLines(graphics, font, help(), left + MARGIN, helpY, panelWidth - 2 * MARGIN, HELP_LINES,
-                10, AccentFrame.LABEL, mouseX, mouseY);
+                10, AccentFrame.label(), mouseX, mouseY);
 
         Component status;
         int colour;
@@ -177,11 +177,11 @@ public abstract class PuzzleScreen<S> extends ExtractScreen {
             }
             case PENDING -> {
                 status = Component.translatable(PuzzleTexts.WAITING);
-                colour = AccentFrame.TEXT;
+                colour = AccentFrame.text();
             }
             default -> {
                 status = progress();
-                colour = AccentFrame.TEXT;
+                colour = AccentFrame.text();
             }
         }
         AccentFrame.text(graphics, font, status, left + MARGIN, buttonY() + 4, buttonX() - 6 - left - MARGIN, colour,

@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.display.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen;
@@ -123,6 +124,6 @@ public final class MaterialListScreen extends ExtractScreen {
                 ? Component.translatable(OrderList.UNKNOWN_KEY, String.join(", ", resolved.errors()))
                 : Component.translatable(MaterialTexts.UNDERSTOOD, resolved.roots().size());
         AccentFrame.text(graphics, font, status, left + PAD, top + ROW_STATUS, INNER,
-                bad ? 0xFFE0A040 : AccentFrame.LABEL, mouseX, mouseY);
+                bad ? Accent.palette().amber() : AccentFrame.label(), mouseX, mouseY);
     }
 }

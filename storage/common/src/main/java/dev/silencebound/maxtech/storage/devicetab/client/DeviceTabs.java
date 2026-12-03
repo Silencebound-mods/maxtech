@@ -64,7 +64,6 @@ import org.jspecify.annotations.Nullable;
  */
 public final class DeviceTabs {
     private static final int STATUS_ASK_TICKS = 20;
-    private static final int GREEN = 0xFF55C46A;
 
     private final AbstractContainerMenu menu;
     private final boolean labelled;
@@ -140,7 +139,7 @@ public final class DeviceTabs {
                 () -> MenuClick.send(menu, forwardId), () -> MenuClick.send(menu, backId),
                 () -> state.get().mode().id(),
                 id -> CommonComponents.joinLines(Component.translatable(RedstoneMode.byId(id).translationKey()),
-                        Component.translatable(RedstoneMode.byId(id).hintKey()).withColor(Accent.LABEL)));
+                        Component.translatable(RedstoneMode.byId(id).hintKey()).withColor(Accent.palette().label())));
         mode.line(() -> {
             RedstoneSync.State now = state.get();
             if (now.inactive()) {
@@ -148,7 +147,7 @@ public final class DeviceTabs {
                         now.powered() ? RedstoneTexts.HAS_SIGNAL_KEY : RedstoneTexts.WAITS_FOR_SIGNAL_KEY);
             }
             return now.mode() == RedstoneMode.PULSE ? Component.translatable(RedstoneTexts.WAITS_FOR_PULSE_KEY) : null;
-        }, () -> Accent.LABEL, () -> true);
+        }, () -> Accent.palette().label(), () -> true);
         return modeChanged(() -> state.get().mode() != RedstoneMode.IGNORE);
     }
 
@@ -220,7 +219,7 @@ public final class DeviceTabs {
         mode.line(() -> {
             SwitchSource by = LabelPayloads.shownOffBy().orElse(null);
             return LabelPayloads.shownOff() && by != null ? by.describe() : null;
-        }, () -> Accent.LABEL, () -> LabelPayloads.shownFor(menu.containerId));
+        }, () -> Accent.palette().label(), () -> LabelPayloads.shownFor(menu.containerId));
         mode.setting(Component.translatable(DeviceTabTexts.POWER_CAPTION_KEY), () -> {
             int priority = LabelPayloads.shownPowerPriority();
             return Component.literal(priority + " ").append(PowerPriority.name(priority));
@@ -245,9 +244,9 @@ public final class DeviceTabs {
 
     private int statusColour() {
         if (LabelPayloads.shownOffline().isPresent() || LabelPayloads.shownOff()) {
-            return Accent.RED;
+            return Accent.palette().red();
         }
-        return LabelPayloads.shownPowerPaused() ? Accent.AMBER : GREEN;
+        return LabelPayloads.shownPowerPaused() ? Accent.palette().amber() : Accent.palette().green();
     }
 
     /**

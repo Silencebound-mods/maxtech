@@ -74,14 +74,15 @@ public final class AccentEnergyBar extends AccentBar {
         int right = x + getWidth();
         int bottom = y + getHeight();
         graphics.fill(x, y, right, bottom, edge(lit));
-        graphics.fill(x + 1, y + 1, right - 1, bottom - 1, Accent.SLOT);
+        graphics.fill(x + 1, y + 1, right - 1, bottom - 1, Accent.palette().slot());
         int inner = getHeight() - 2;
-        int filled = fill(stored.getAsLong(), capacity.getAsLong(), inner);
+        int filled = eased(fill(stored.getAsLong(), capacity.getAsLong(), inner));
+        AccentTheme look = Accent.theme(theme);
         if (filled > 0) {
-            graphics.fillGradient(x + 1, bottom - 1 - filled, right - 1, bottom - 1, theme.barTop(), theme.barBottom());
+            graphics.fillGradient(x + 1, bottom - 1 - filled, right - 1, bottom - 1, look.barTop(), look.barBottom());
             for (int row = 0; row < filled; row++) {
                 if (cellGap(row)) {
-                    graphics.fill(x + 1, bottom - 2 - row, right - 1, bottom - 1 - row, Accent.SLOT);
+                    graphics.fill(x + 1, bottom - 2 - row, right - 1, bottom - 1 - row, Accent.palette().slot());
                 }
             }
         }

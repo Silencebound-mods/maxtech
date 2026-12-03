@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.terminal.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.client.gui.OverItems;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentToast;
@@ -298,7 +299,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
                 Component.translatable(TerminalContent.SEARCH_KEY));
         box.setBordered(false);
         box.setMaxLength(100);
-        box.setTextColor(AccentFrame.TEXT);
+        box.setTextColor(AccentFrame.text());
         box.setHint(Component.translatable(TerminalContent.SEARCH_KEY));
         box.setTooltip(Tooltip.create(Component.translatable(TerminalContent.SEARCH_HELP_KEY)));
         if (StorageClientConfig.jeiSearchSync()) {
@@ -437,12 +438,12 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
 
     /** The teal rule of the panel's title tab, between the item grid, the crafting section and the inventory. */
     private void accentLine(GuiGraphicsExtractor graphics, int y) {
-        graphics.fill(leftPos + 3, y, leftPos + imageWidth - 3, y + 1, AccentFrame.ACCENT);
+        graphics.fill(leftPos + 3, y, leftPos + imageWidth - 3, y + 1, AccentFrame.accent());
     }
 
     /** The crafting arrow from the grid to the result: teal while there is a result, dim otherwise. */
     private static void drawArrow(GuiGraphicsExtractor graphics, int x, int y, boolean lit) {
-        int colour = lit ? AccentFrame.BAR_TOP : AccentFrame.ACCENT_DIM;
+        int colour = lit ? AccentFrame.barTop() : AccentFrame.accentDim();
         graphics.fill(x, y + 2, x + 17, y + 4, colour);
         int[] heights = {6, 6, 4, 4, 2, 2};
         for (int c = 0; c < heights.length; c++) {
@@ -463,9 +464,9 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
             under.active = !overFilterPanel(mouseX, mouseY);
         }
         graphics.fill(leftPos + GRID_X, topPos + 7, leftPos + GRID_X + SEARCH_WIDTH, topPos + 21,
-                AccentFrame.SLOT_EDGE);
+                AccentFrame.slotEdge());
         graphics.fill(leftPos + GRID_X + 1, topPos + 8, leftPos + GRID_X + SEARCH_WIDTH - 1, topPos + 20,
-                AccentFrame.SLOT);
+                AccentFrame.slot());
         accentLine(graphics, topPos + menu.inventoryY() - 13);
         if (menu.craftingPanel() != null) {
             // The crafting section: an inset frame with its own title, spaced from the grid and the status line.
@@ -474,7 +475,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
                     TerminalLayout.SECTION_WIDTH, TerminalLayout.SECTION_HEIGHT);
             graphics.text(font, Component.translatable(CraftingTerminalContent.TITLE_KEY),
                     leftPos + TerminalLayout.SECTION_X + TerminalLayout.SECTION_PAD, topPos + layout.sectionTitleY(),
-                    AccentFrame.LABEL, false);
+                    AccentFrame.label(), false);
             accentLine(graphics, topPos + layout.panelY());
         }
         for (int i = 0; i < menu.slots.size(); i++) {
@@ -675,7 +676,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
             graphics.pose().pushMatrix();
             graphics.pose().translate(x + 17 - font.width(label) / 2.0F, y + 13);
             graphics.pose().scale(0.5F, 0.5F);
-            TextScale.text(graphics, font, label, 0, 0, AccentFrame.BAR_TOP, true);
+            TextScale.text(graphics, font, label, 0, 0, AccentFrame.barTop(), true);
             graphics.pose().popMatrix();
             return;
         }
@@ -684,8 +685,8 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         }
         if (prefs.isPinned(icon.key())) {
             // A cyan corner marks a pin.
-            graphics.fill(x + 1, y + 1, x + 4, y + 2, AccentFrame.BAR_TOP);
-            graphics.fill(x + 1, y + 2, x + 2, y + 4, AccentFrame.BAR_TOP);
+            graphics.fill(x + 1, y + 1, x + 4, y + 2, AccentFrame.barTop());
+            graphics.fill(x + 1, y + 2, x + 2, y + 4, AccentFrame.barTop());
         }
         long amount = menu.clientList().count(id);
         // Every kind but items is labelled like fluids: in buckets when it counts in parts of one.
@@ -705,16 +706,16 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         graphics.pose().pushMatrix();
         graphics.pose().translate(x + 17 - font.width(label) / 2.0F, y + 13);
         graphics.pose().scale(0.5F, 0.5F);
-        TextScale.text(graphics, font, label, 0, 0, fluid ? AccentFrame.BAR_TOP : 0xFFFFFFFF, true);
+        TextScale.text(graphics, font, label, 0, 0, fluid ? AccentFrame.barTop() : 0xFFFFFFFF, true);
         graphics.pose().popMatrix();
     }
 
     /** A small cyan "C" on a dark backing at the cell's top right: the entry can be crafted. */
     private static void craftableMark(GuiGraphicsExtractor graphics, int x, int y) {
         graphics.fill(x + 12, y + 1, x + 17, y + 7, 0xC00C0E10);
-        graphics.fill(x + 13, y + 2, x + 16, y + 3, AccentFrame.BAR_TOP);
-        graphics.fill(x + 13, y + 3, x + 14, y + 5, AccentFrame.BAR_TOP);
-        graphics.fill(x + 13, y + 5, x + 16, y + 6, AccentFrame.BAR_TOP);
+        graphics.fill(x + 13, y + 2, x + 16, y + 3, AccentFrame.barTop());
+        graphics.fill(x + 13, y + 3, x + 14, y + 5, AccentFrame.barTop());
+        graphics.fill(x + 13, y + 5, x + 16, y + 6, AccentFrame.barTop());
     }
 
     private @Nullable Icon icon(int id) {
@@ -1005,19 +1006,21 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
 
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
-        TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY + 1, AccentFrame.LABEL,
+        TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY + 1, AccentFrame.label(),
                 false);
         TerminalStatus status = menu.status();
         Component state = Component.translatable(status.translationKey());
         TextScale.text(graphics, font, state, GRID_X, statusY,
-                status == TerminalStatus.ONLINE || status == TerminalStatus.LOCAL ? AccentFrame.TEXT : 0xFFD9A05B,
+                status == TerminalStatus.ONLINE || status == TerminalStatus.LOCAL
+                        ? AccentFrame.text()
+                        : Accent.palette().amber(),
                 false);
         Component summary = summary(status);
         if (summary != null) {
             // Right-aligned in the room the status leaves; the tooltip over the line has the details.
             int left = GRID_X + font.width(state) + 6;
             int width = Math.min(font.width(summary), imageWidth - 8 - left);
-            AccentFrame.text(graphics, font, summary, imageWidth - 8 - width, statusY, width, AccentFrame.LABEL, xm,
+            AccentFrame.text(graphics, font, summary, imageWidth - 8 - width, statusY, width, AccentFrame.label(), xm,
                     ym);
         }
     }
@@ -1089,7 +1092,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         Icon icon = id == -1 ? null : icon(id);
         if (icon != null && minecraft != null && id <= CRAFT_ONLY) {
             List<Component> lines = new ArrayList<>(Screen.getTooltipFromItem(minecraft, icon.stack()));
-            lines.add(Component.translatable(RequestContent.CRAFTABLE_KEY).withColor(AccentFrame.BAR_TOP));
+            lines.add(Component.translatable(RequestContent.CRAFTABLE_KEY).withColor(AccentFrame.barTop()));
             lines.add(Component.translatable(RequestContent.CRAFT_HINT_KEY));
             ScreenComponents.tooltip(graphics, font, lines, mouseX, mouseY);
         } else if (icon != null && minecraft != null) {
@@ -1112,7 +1115,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
                 lines.add(Component.translatable(TerminalContent.PINNED_KEY));
             }
             if (craftable(icon.key())) {
-                lines.add(Component.translatable(RequestContent.CRAFTABLE_KEY).withColor(AccentFrame.BAR_TOP));
+                lines.add(Component.translatable(RequestContent.CRAFTABLE_KEY).withColor(AccentFrame.barTop()));
                 lines.add(Component.translatable(RequestContent.CRAFT_HINT_KEY));
             }
             lines.add(Component.translatable(TerminalContent.PIN_HINT_KEY));
@@ -1413,7 +1416,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
             }
             sync();
             AccentFrame.box(graphics, getX(), getY(), width, height);
-            graphics.text(font, getMessage(), getX() + 4, getY() + 4, AccentFrame.LABEL, false);
+            graphics.text(font, getMessage(), getX() + 4, getY() + 4, AccentFrame.label(), false);
             List<String> tabs = prefs.tabs();
             for (int i = 0; i < lines(); i++) {
                 int y = getY() + KINDS_TOP - 16 + i * SEARCH_ROW;
@@ -1422,10 +1425,11 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
                 boolean hovered = isHovered() && mouseY >= y && mouseY < y + SEARCH_ROW;
                 boolean active = !save && text.equals(lastSearch.strip());
                 if (active || hovered) {
-                    graphics.fill(getX() + 3, y, getX() + width - 3, y + SEARCH_ROW, AccentFrame.SLOT);
+                    graphics.fill(getX() + 3, y, getX() + width - 3, y + SEARCH_ROW, AccentFrame.slot());
                 }
                 graphics.text(font, TextFit.fit(text, width - 12, font::width), getX() + 6, y + 2,
-                        active || hovered ? AccentFrame.BAR_TOP : save ? AccentFrame.LABEL : AccentFrame.TEXT, false);
+                        active || hovered ? AccentFrame.barTop() : save ? AccentFrame.label() : AccentFrame.text(),
+                        false);
             }
         }
 
@@ -1501,7 +1505,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
             int top = getY() + band();
             if (menu.hasViewFilters()) {
                 graphics.text(font, Component.translatable(TerminalContent.RAIL_FILTERS_KEY), getX() + 4, getY() + 4,
-                        AccentFrame.LABEL, false);
+                        AccentFrame.label(), false);
                 for (int i = 0; i < TerminalLayout.FILTER_SLOTS; i++) {
                     Slot slot = menu.viewFilterSlot(i);
                     AccentFrame.slot(graphics, leftPos + slot.x, topPos + slot.y);
@@ -1511,10 +1515,10 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
                                 0x80FFFFFF);
                     }
                 }
-                graphics.fill(getX() + 3, top - 2, getX() + width - 3, top - 1, AccentFrame.SLOT_EDGE);
+                graphics.fill(getX() + 3, top - 2, getX() + width - 3, top - 1, AccentFrame.slotEdge());
             }
             graphics.text(font, Component.translatable(TerminalContent.KINDS_TITLE_KEY), getX() + 4, top + 4,
-                    AccentFrame.LABEL, false);
+                    AccentFrame.label(), false);
             int half = (KINDS_WIDTH - 12) / 2;
             boolean overButtons = contains(mouseX, mouseY) && mouseY >= top + 14 && mouseY < top + 26;
             AccentFrame.button(graphics, font, getX() + 4, top + 14, half, 12,
@@ -1542,13 +1546,13 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
 
         private void checkbox(GuiGraphicsExtractor graphics, int x, int y, Component label, boolean on, boolean hovered,
                 boolean enabled) {
-            graphics.fill(x, y + 1, x + 9, y + 10, AccentFrame.SLOT_EDGE);
-            graphics.fill(x + 1, y + 2, x + 8, y + 9, AccentFrame.SLOT);
+            graphics.fill(x, y + 1, x + 9, y + 10, AccentFrame.slotEdge());
+            graphics.fill(x + 1, y + 2, x + 8, y + 9, AccentFrame.slot());
             if (on && enabled) {
-                graphics.fill(x + 2, y + 3, x + 7, y + 8, AccentFrame.BAR_TOP);
+                graphics.fill(x + 2, y + 3, x + 7, y + 8, AccentFrame.barTop());
             }
             graphics.text(font, label, x + 13, y + 2,
-                    !enabled ? AccentFrame.LABEL : hovered ? AccentFrame.BAR_TOP : AccentFrame.TEXT, false);
+                    !enabled ? AccentFrame.label() : hovered ? AccentFrame.barTop() : AccentFrame.text(), false);
         }
 
         @Override
@@ -1579,7 +1583,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
                 // Down-pointing by default (largest first); up when reversed.
                 int half = lastReversed ? row : 3 - row;
                 int y = getY() + 5 + row;
-                graphics.fill(centreX - half - 1, y, centreX + half, y + 1, AccentFrame.TEXT);
+                graphics.fill(centreX - half - 1, y, centreX + half, y + 1, AccentFrame.text());
             }
         }
 

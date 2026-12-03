@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.display.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen;
@@ -60,11 +61,9 @@ public final class DisplayTemplateScreen extends ExtractScreen {
     /** Under the box's own character count. */
     private static final int STATUS_Y = BOX_Y + BOX_H + 14;
     private static final int BUTTONS_Y = HEIGHT - 22;
-    private static final int PROBLEM_COLOUR = 0xFFE05A5A;
     /** Ticks to wait for the server's answer to a save before the button works again. */
     private static final int REPLY_TICKS = 100;
     private static final int SUGGESTION_ROW = 10;
-    private static final int POPUP_BACK = 0xF0101820;
 
     private final DisplayMenu menu;
     private final Screen parent;
@@ -87,7 +86,7 @@ public final class DisplayTemplateScreen extends ExtractScreen {
     private DisplaySettings previewSettings = DisplaySettings.DEFAULT;
     private Vec2 size = new Vec2(1, 1);
     private Component status = Component.empty();
-    private int statusColour = AccentFrame.LABEL;
+    private int statusColour = AccentFrame.label();
     /** The reason the server gave for refusing the last save, until the text changes. */
     private @Nullable Component refused;
     private boolean saving;
@@ -133,7 +132,7 @@ public final class DisplayTemplateScreen extends ExtractScreen {
             size = menu.clientSize(minecraft.level);
         }
         TemplateEditBox editor = new TemplateEditBox(font, left + PAD, top + BOX_Y, BOX_W, BOX_H,
-                Component.translatable(TemplateTexts.TITLE), AccentFrame.TEXT, AccentFrame.TEXT);
+                Component.translatable(TemplateTexts.TITLE), AccentFrame.text(), AccentFrame.text());
         editor.setCharacterLimit(DisplayTemplate.MAX_LENGTH);
         editor.setValue(box == null ? initial : text);
         editor.setValueListener(this::changed);
@@ -189,7 +188,7 @@ public final class DisplayTemplateScreen extends ExtractScreen {
     private void updateStatus() {
         LayoutScript current = script;
         boolean problem = refused != null || !ok();
-        statusColour = problem && !saving ? PROBLEM_COLOUR : AccentFrame.LABEL;
+        statusColour = problem && !saving ? Accent.palette().red() : AccentFrame.label();
         Component reason = refused;
         if (saving) {
             status = Component.translatable(TemplateTexts.SAVING);
@@ -443,7 +442,7 @@ public final class DisplayTemplateScreen extends ExtractScreen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         super.extractRenderState(graphics, mouseX, mouseY, a);
-        AccentFrame.text(graphics, font, previewLabel, left + PREVIEW_X, top + BOX_Y, PREVIEW_W, AccentFrame.LABEL,
+        AccentFrame.text(graphics, font, previewLabel, left + PREVIEW_X, top + BOX_Y, PREVIEW_W, AccentFrame.label(),
                 mouseX, mouseY);
         extractPreview(graphics);
         AccentFrame.text(graphics, font, status, left + PAD, top + STATUS_Y, WIDTH - 2 * PAD, statusColour, mouseX,
@@ -458,15 +457,16 @@ public final class DisplayTemplateScreen extends ExtractScreen {
         }
         graphics.graphics().pose().translate(0.0F, 0.0F, 200.0F);
         int h = suggestionTexts.size() * SUGGESTION_ROW + 2;
-        graphics.fill(popupX - 1, popupY - 1, popupX + suggestionWidth + 1, popupY + h + 1, AccentFrame.SLOT_EDGE);
-        graphics.fill(popupX, popupY, popupX + suggestionWidth, popupY + h, POPUP_BACK);
+        graphics.fill(popupX - 1, popupY - 1, popupX + suggestionWidth + 1, popupY + h + 1, AccentFrame.slotEdge());
+        graphics.fill(popupX, popupY, popupX + suggestionWidth, popupY + h,
+                Accent.withAlpha(Accent.palette().panel(), 0xF0));
         for (int i = 0; i < suggestionTexts.size(); i++) {
             int y = popupY + 1 + i * SUGGESTION_ROW;
             if (i == selected) {
-                graphics.fill(popupX, y, popupX + suggestionWidth, y + SUGGESTION_ROW, AccentFrame.ACCENT_DIM);
+                graphics.fill(popupX, y, popupX + suggestionWidth, y + SUGGESTION_ROW, AccentFrame.accentDim());
             }
             graphics.text(font, suggestionTexts.get(i), popupX + 3, y + 1,
-                    i == selected ? AccentFrame.TEXT : AccentFrame.LABEL, false);
+                    i == selected ? AccentFrame.text() : AccentFrame.label(), false);
         }
     }
 
@@ -481,7 +481,7 @@ public final class DisplayTemplateScreen extends ExtractScreen {
         int h = Math.max(8, (int) (size.y * scale));
         int x0 = left + PREVIEW_X + (PREVIEW_W - w) / 2;
         int y0 = areaY + (PREVIEW_H - h) / 2;
-        graphics.fill(x0 - 1, y0 - 1, x0 + w + 1, y0 + h + 1, AccentFrame.SLOT_EDGE);
+        graphics.fill(x0 - 1, y0 - 1, x0 + w + 1, y0 + h + 1, AccentFrame.slotEdge());
         graphics.fill(x0, y0, x0 + w, y0 + h, 0xFF0A1418);
         LayoutScript current = script;
         if (current == null ? parsed.lines().isEmpty() : current.blocks().isEmpty()) {

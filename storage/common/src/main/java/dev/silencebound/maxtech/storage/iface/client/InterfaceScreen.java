@@ -33,18 +33,17 @@ public final class InterfaceScreen extends DeviceScreen<InterfaceMenu> {
         this.titleLabelY = -100;
         tabs.redstone(menu::redstone, InterfaceMenu.CYCLE_REDSTONE, InterfaceMenu.REDSTONE_BACK);
         tabs.upgrades(menu.slots.subList(InterfaceMenu.CARD_SLOT, InterfaceMenu.CARD_SLOT + 1), menu.cardShown(), null,
-                () -> AccentFrame.LABEL);
+                () -> AccentFrame.label());
         // The craft role (recipe book PR 5): its blocking mode and how many machines it works; the group label is the
         // label tab's.
-        tabs.mode()
-                .setting(Component.translatable(WorkerContent.BLOCKING_CAPTION_KEY),
-                        () -> Component.translatable(menu.blocking().translationKey()),
-                        () -> MenuClick.send(menu, InterfaceMenu.BLOCKING_NEXT),
-                        () -> MenuClick.send(menu, InterfaceMenu.BLOCKING_BACK), () -> menu.blocking().id(),
-                        id -> CommonComponents.joinLines(Component.translatable(BlockingMode.byId(id).translationKey()),
-                                Component.translatable(BlockingMode.byId(id).hintKey()).withColor(Accent.LABEL)))
+        tabs.mode().setting(Component.translatable(WorkerContent.BLOCKING_CAPTION_KEY),
+                () -> Component.translatable(menu.blocking().translationKey()),
+                () -> MenuClick.send(menu, InterfaceMenu.BLOCKING_NEXT),
+                () -> MenuClick.send(menu, InterfaceMenu.BLOCKING_BACK), () -> menu.blocking().id(),
+                id -> CommonComponents.joinLines(Component.translatable(BlockingMode.byId(id).translationKey()),
+                        Component.translatable(BlockingMode.byId(id).hintKey()).withColor(Accent.palette().label())))
                 .line(() -> Component.translatable(WorkerContent.MACHINES_KEY, menu.machines()),
-                        () -> AccentFrame.LABEL, () -> true)
+                        () -> AccentFrame.label(), () -> true)
                 // Record once (batch D): starts or stops the player's recording of the machine.
                 .setting(Component.translatable(RecordContent.CAPTION_KEY),
                         () -> Component
@@ -68,18 +67,18 @@ public final class InterfaceScreen extends DeviceScreen<InterfaceMenu> {
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
         TextScale.text(graphics, font, Component.translatable(InterfaceContent.STOCK_KEY), InterfaceMenu.STOCK_X,
-                InterfaceMenu.STOCK_Y - 11, AccentFrame.LABEL, false);
+                InterfaceMenu.STOCK_Y - 11, AccentFrame.label(), false);
         TextScale.text(graphics, font, Component.translatable(InterfaceContent.FLUIDS_KEY), InterfaceMenu.FLUID_X,
-                InterfaceMenu.FLUID_Y - 11, AccentFrame.LABEL, false);
+                InterfaceMenu.FLUID_Y - 11, AccentFrame.label(), false);
         for (int i = 0; i < InterfaceWorker.FLUID_SLOTS; i++) {
             int buckets = menu.slots.get(InterfaceWorker.ITEM_SLOTS + i).getItem().getCount();
             if (buckets > 0 || menu.fluidAmount(i) > 0) {
                 TextScale.text(graphics, font, String.valueOf(menu.fluidAmount(i)),
                         InterfaceMenu.FLUID_X + i * InterfaceMenu.FLUID_SPACING + 19, InterfaceMenu.FLUID_Y + 5,
-                        AccentFrame.TEXT, false);
+                        AccentFrame.text(), false);
             }
         }
-        TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY + 1, AccentFrame.LABEL,
+        TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY + 1, AccentFrame.label(),
                 false);
     }
 

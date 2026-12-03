@@ -67,7 +67,6 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
     private static final int ROW_HEIGHT = 11;
     private static final int VISIBLE = 15;
     private static final int LOCATE_WIDTH = 40;
-    private static final int HEADER_COLOUR = AccentFrame.ACCENT | 0xFF000000;
 
     private static final int TAB_NETWORK = 0;
     private static final int TAB_HISTORY = 1;
@@ -143,7 +142,7 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
         NetworkOverview overview = menu.overview();
         if (overview == null) {
             AccentFrame.text(graphics, font, Component.translatable(AnalyzerTexts.WAITING), leftPos + LIST_X,
-                    topPos + LIST_Y, imageWidth - 2 * LIST_X, AccentFrame.LABEL, mouseX, mouseY);
+                    topPos + LIST_Y, imageWidth - 2 * LIST_X, AccentFrame.label(), mouseX, mouseY);
             return;
         }
         // Identity on purpose: a new payload is a new object, and equal ones are never sent twice.
@@ -210,31 +209,31 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
                 ? Component.translatable(CardContent.NO_RESEARCH_KEY)
                 : Component.translatable(CardContent.SLOTS_KEY, InfoFormat.number(installed),
                         InfoFormat.number(usable));
-        AccentFrame.text(graphics, font, header, x, topPos + LIST_Y, room, HEADER_COLOUR, mouseX, mouseY);
+        AccentFrame.text(graphics, font, header, x, topPos + LIST_Y, room, AccentFrame.accent(), mouseX, mouseY);
         for (int i = 0; i < ClusterStats.Cards.MOST; i++) {
             int sx = leftPos + ControllerMenu.CARD_X + i * 18;
             int sy = topPos + ControllerMenu.CARD_Y;
             if (i < usable) {
                 AccentFrame.slot(graphics, sx, sy);
             } else {
-                graphics.fill(sx - 1, sy - 1, sx + 17, sy + 17, AccentFrame.SLOT_EDGE);
+                graphics.fill(sx - 1, sy - 1, sx + 17, sy + 17, AccentFrame.slotEdge());
             }
         }
         int line = topPos + ControllerMenu.CARD_Y + 22;
         int batch = menu.limitData(ControllerMenu.DATA_BATCH_PERCENT);
         AccentFrame.text(graphics, font,
                 Component.translatable(CardContent.BATCH_LINE_KEY, InfoFormat.number(Math.max(100, batch))), x, line,
-                room, AccentFrame.TEXT, mouseX, mouseY);
+                room, AccentFrame.text(), mouseX, mouseY);
         int energy = menu.limitData(ControllerMenu.DATA_ENERGY_PERCENT);
         AccentFrame.text(graphics, font,
                 Component.translatable(CardContent.EFFICIENCY_LINE_KEY, InfoFormat.number(energy <= 0 ? 100 : energy)),
-                x, line + 11, room, AccentFrame.TEXT, mouseX, mouseY);
+                x, line + 11, room, AccentFrame.text(), mouseX, mouseY);
         int surge = menu.limitData(ControllerMenu.DATA_SURGE_PERCENT);
         AccentFrame.text(graphics, font,
                 surge > 0
                         ? Component.translatable(CardContent.SURGE_LINE_KEY, InfoFormat.number(surge))
                         : Component.translatable(CardContent.SURGE_OFF_KEY),
-                x, line + 22, room, AccentFrame.TEXT, mouseX, mouseY);
+                x, line + 22, room, AccentFrame.text(), mouseX, mouseY);
         if ((flags & ControllerMenu.FLAG_MAY_CONFIGURE) == 0) {
             AccentFrame.text(graphics, font, Component.translatable(CardContent.NOT_ALLOWED_KEY), x, line + 33, room,
                     StatusPalette.warn(), mouseX, mouseY);
@@ -266,7 +265,7 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
         int width = imageWidth - 2 * LIST_X - 6;
         if (alarms.isEmpty()) {
             AccentFrame.text(graphics, font, Component.translatable(AlarmTexts.ALL_CLEAR), x, topPos + LIST_Y, width,
-                    AccentFrame.LABEL, mouseX, mouseY);
+                    AccentFrame.label(), mouseX, mouseY);
             return;
         }
         alarmScroll = Mth.clamp(alarmScroll, 0, Math.max(0, alarms.size() - VISIBLE));
@@ -302,7 +301,7 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
             Component empty = shownBin.keepTicks() <= 0
                     ? Component.translatable(RecoveryTexts.OFF)
                     : Component.translatable(RecoveryTexts.EMPTY, RecoveryBin.duration(shownBin.keepTicks()));
-            AccentFrame.text(graphics, font, empty, x, topPos + LIST_Y, width, AccentFrame.LABEL, mouseX, mouseY);
+            AccentFrame.text(graphics, font, empty, x, topPos + LIST_Y, width, AccentFrame.label(), mouseX, mouseY);
             return;
         }
         long now = minecraft == null || minecraft.level == null ? 0 : minecraft.level.getGameTime();
@@ -315,7 +314,7 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
             Component line = KeyDisplay.name(row.key()).copy()
                     .append(" x " + KeyDisplay.amount(row.key(), row.amount())).append(" - ")
                     .append(Component.translatable(RecoveryTexts.LEFT, RecoveryBin.duration(left)));
-            AccentFrame.text(graphics, font, line, x, y + 1, width - LOCATE_WIDTH - 4, AccentFrame.TEXT, mouseX,
+            AccentFrame.text(graphics, font, line, x, y + 1, width - LOCATE_WIDTH - 4, AccentFrame.text(), mouseX,
                     mouseY);
             int bx = x + width - LOCATE_WIDTH;
             Component recover = Component.translatable(RecoveryTexts.RECOVER);
@@ -328,7 +327,7 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
         }
         if (!shownBin.mayRecover()) {
             AccentFrame.text(graphics, font, Component.translatable(RecoveryTexts.NOT_ALLOWED), x,
-                    topPos + LIST_Y + visible * ROW_HEIGHT + 1, width, AccentFrame.LABEL, mouseX, mouseY);
+                    topPos + LIST_Y + visible * ROW_HEIGHT + 1, width, AccentFrame.label(), mouseX, mouseY);
         }
         if (rows.size() > visible) {
             float fraction = (float) recoveryScroll / (rows.size() - visible);
@@ -367,7 +366,7 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
     }
 
     private static int alarmColour(Alarm alarm) {
-        return alarm.fresh() ? StatusPalette.bad() : alarm.active() ? StatusPalette.warn() : AccentFrame.LABEL;
+        return alarm.fresh() ? StatusPalette.bad() : alarm.active() ? StatusPalette.warn() : AccentFrame.label();
     }
 
     /** The menu button of the Ack button under the mouse, or -1. */
@@ -417,7 +416,7 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
         int flags = menu.limitData(ControllerMenu.DATA_FLAGS);
         boolean may = (flags & ControllerMenu.FLAG_MAY_CONFIGURE) != 0;
         AccentFrame.text(graphics, font, Component.translatable(AnalyzerTexts.HEADER_AUTOMATION), x, y, room,
-                HEADER_COLOUR, mouseX, mouseY);
+                AccentFrame.accent(), mouseX, mouseY);
         int max = menu.limitData(ControllerMenu.DATA_MAX_PER_JOB);
         Component maxValue = max > 0
                 ? Component.literal(InfoFormat.number(max))
@@ -431,11 +430,11 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
                 Component.translatable(AnalyzerTexts.CPUS_FREE,
                         InfoFormat.number(menu.limitData(ControllerMenu.DATA_FREE_CPUS)),
                         InfoFormat.number(menu.limitData(ControllerMenu.DATA_AUTO_CPUS))),
-                x, y + 68, room, AccentFrame.TEXT, mouseX, mouseY);
+                x, y + 68, room, AccentFrame.text(), mouseX, mouseY);
         AccentFrame.text(graphics, font, Component.translatable(AnalyzerTexts.LIMITS_NOTE), x, y + 84, room,
-                AccentFrame.LABEL, mouseX, mouseY);
+                AccentFrame.label(), mouseX, mouseY);
         AccentFrame.text(graphics, font, Component.translatable(AnalyzerTexts.LIMITS_PLAYERS), x, y + 95, room,
-                AccentFrame.LABEL, mouseX, mouseY);
+                AccentFrame.label(), mouseX, mouseY);
         int keptNow = menu.limitData(ControllerMenu.DATA_KEPT_FREE);
         int line = y + 111;
         if (keptNow > 0 && menu.limitData(ControllerMenu.DATA_CPUS) <= keptNow) {
@@ -459,7 +458,7 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
     private void limitRow(GuiGraphicsExtractor graphics, int y, Component text, int mouseX, int mouseY) {
         int x = leftPos + LIST_X;
         int room = imageWidth - 2 * LIST_X;
-        AccentFrame.text(graphics, font, text, x, y + 2, room - 2 * STEP_WIDTH - 8, AccentFrame.TEXT, mouseX, mouseY);
+        AccentFrame.text(graphics, font, text, x, y + 2, room - 2 * STEP_WIDTH - 8, AccentFrame.text(), mouseX, mouseY);
     }
 
     /** The left edge of a limit row's down (0) or up (1) button. */
@@ -476,7 +475,7 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
         NetworkOverview.Summary s = overview.summary();
         header(AnalyzerTexts.HEADER_NETWORK);
         if (!overview.name().isEmpty()) {
-            rows.add(new Row(Component.translatable(NetworkRenamePayload.ROW_KEY, overview.name()), AccentFrame.TEXT,
+            rows.add(new Row(Component.translatable(NetworkRenamePayload.ROW_KEY, overview.name()), AccentFrame.text(),
                     RENAME_BUTTON));
         }
         text(Component.translatable(AnalyzerTexts.SUMMARY, InfoFormat.number(s.networkId()),
@@ -533,7 +532,7 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
                 StatusPalette.Tone tone = need.kind().tone();
                 // Dim lines are plain facts (a heading, parts still to add), not a status.
                 rows.add(tone == StatusPalette.Tone.DIM
-                        ? new Row(ClusterLines.text(need), AccentFrame.TEXT, -1)
+                        ? new Row(ClusterLines.text(need), AccentFrame.text(), -1)
                         : new Row(Component.literal(StatusPalette.mark(tone)).append(ClusterLines.text(need)),
                                 StatusPalette.colour(tone), -1));
             }
@@ -621,7 +620,7 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
                 Component name = new ItemStack(CardContent.item(kind)).getHoverName();
                 int limit = menu.cardLimit(kind);
                 rows.add(new Row(Component.translatable(CardContent.ROW_KEY, name, InfoFormat.number(count)),
-                        count > limit ? StatusPalette.warn() : AccentFrame.TEXT, -1));
+                        count > limit ? StatusPalette.warn() : AccentFrame.text(), -1));
             }
         }
         if (!any) {
@@ -666,11 +665,11 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
     }
 
     private void header(String key) {
-        rows.add(new Row(Component.translatable(key), HEADER_COLOUR, -1));
+        rows.add(new Row(Component.translatable(key), AccentFrame.accent(), -1));
     }
 
     private void text(Component text) {
-        rows.add(new Row(text, AccentFrame.TEXT, -1));
+        rows.add(new Row(text, AccentFrame.text(), -1));
     }
 
     private static Component mode(int id) {
@@ -751,8 +750,8 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
         // The panel draws the title; the inventory's label shows with the Cards tab only.
         if (tab == TAB_CARDS) {
             AccentFrame.text(graphics, font, playerInventoryTitle, ControllerMenu.INVENTORY_X,
-                    ControllerMenu.INVENTORY_Y - 11, imageWidth - 2 * ControllerMenu.INVENTORY_X, AccentFrame.LABEL, xm,
-                    ym);
+                    ControllerMenu.INVENTORY_Y - 11, imageWidth - 2 * ControllerMenu.INVENTORY_X, AccentFrame.label(),
+                    xm, ym);
         }
     }
 

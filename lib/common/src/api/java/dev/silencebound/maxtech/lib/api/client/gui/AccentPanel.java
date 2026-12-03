@@ -50,7 +50,7 @@ public final class AccentPanel {
     public static AccentPanel of(int x, int y, int width, int height, Component title, String subtitle) {
         Component shown = subtitle.isEmpty()
                 ? title
-                : title.copy().append(Component.literal(SEPARATOR + subtitle).withColor(Accent.LABEL));
+                : title.copy().append(Component.literal(SEPARATOR + subtitle).withColor(Accent.palette().label()));
         return new AccentPanel(x, y, width, height, shown);
     }
 

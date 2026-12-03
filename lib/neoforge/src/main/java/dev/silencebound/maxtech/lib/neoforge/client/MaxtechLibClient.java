@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.lib.neoforge.client;
 
 import dev.silencebound.maxtech.lib.MaxtechLib;
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
+import dev.silencebound.maxtech.lib.api.client.gui.Motion;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.client.resource.ResourceLooks;
 import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
@@ -29,12 +31,14 @@ import net.neoforged.fml.common.Mod;
 @Mod(value = MaxtechLib.MOD_ID, dist = Dist.CLIENT)
 public final class MaxtechLibClient {
     /** Top sections of Lib's config files, most often changed first. */
-    private static final List<String> CONFIG_ORDER = List.of("overlay", "text", "tooltips", "accessibility",
+    private static final List<String> CONFIG_ORDER = List.of("gui", "overlay", "text", "tooltips", "accessibility",
             "highlights", "facades", "energy", "networks", "security", "scheduler", "sync", "workers");
 
     public MaxtechLibClient(ModContainer container) {
         ConfigScreens.register(container, CONFIG_ORDER);
         TextScale.setOptionSource(ClientConfig::textScale);
+        Accent.setThemeSource(ClientConfig::guiTheme);
+        Motion.setLevelSource(ClientConfig::guiMotion);
         ResourceLooks.register(ResourceTypes.FLUID, new NeoForgeFluidLook());
         if (ModList.get().isLoaded(MaxtechLibNeoForge.MEKANISM)) {
             MekanismChemicalLook.register();

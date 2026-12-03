@@ -36,8 +36,8 @@ public final class StorageBlockScreen extends DeviceScreen<StorageBlockMenu> {
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
         AccentFrame.text(graphics, font, StorageBlockTexts.bytes(menu.usedBytes(), menu.totalBytes()), 8, ROW_BYTES,
-                imageWidth - 16, AccentFrame.TEXT, xm, ym);
+                imageWidth - 16, AccentFrame.text(), xm, ym);
         AccentFrame.text(graphics, font, StorageBlockTexts.kinds(menu.kinds()), 8, ROW_KINDS, imageWidth - 16,
-                AccentFrame.LABEL, xm, ym);
+                AccentFrame.label(), xm, ym);
     }
 }

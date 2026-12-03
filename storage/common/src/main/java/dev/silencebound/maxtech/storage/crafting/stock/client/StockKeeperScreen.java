@@ -40,7 +40,7 @@ public final class StockKeeperScreen extends DeviceScreen<StockKeeperMenu> {
         this.titleLabelY = -100;
         // B09 item 21b: the selected rule's CPU tier and redstone mode in the mode tab, its priority in the priority
         // tab; each flyout names the rule it edits.
-        tabs.mode().line(this::ruleLine, () -> AccentFrame.LABEL, () -> true)
+        tabs.mode().line(this::ruleLine, () -> AccentFrame.label(), () -> true)
                 .setting(Component.translatable(StockTexts.CPU_CAPTION), this::cpuName,
                         () -> MenuClick.send(menu, StockKeeperMenu.CYCLE_CPU), null, menu::cpuTier, tier -> cpuName())
                 .setting(Component.translatable(RedstoneTexts.CAPTION_KEY),
@@ -49,7 +49,7 @@ public final class StockKeeperScreen extends DeviceScreen<StockKeeperMenu> {
                         id -> Component.translatable(StockRule.Redstone.byId(id).translationKey()));
         tabs.modeChanged(() -> menu.cpuTier() != 0 || menu.redstone() != StockRule.Redstone.ALWAYS);
         tabs.priority(
-                new SettingsFlyout().line(this::ruleLine, () -> AccentFrame.LABEL, () -> true).setting(
+                new SettingsFlyout().line(this::ruleLine, () -> AccentFrame.label(), () -> true).setting(
                         Component.translatable(DeviceTab.PRIORITY.titleKey()),
                         () -> Component.literal(Integer.toString(menu.priority())),
                         () -> MenuClick.send(menu, StockKeeperMenu.PRIORITY_UP),
@@ -100,29 +100,29 @@ public final class StockKeeperScreen extends DeviceScreen<StockKeeperMenu> {
     protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
         // The rule's number between the < and > buttons.
         AccentFrame.text(graphics, font, Component.translatable(StockTexts.RULE, menu.selected() + 1, menu.ruleSlots()),
-                30, ROW_RULE + 4, 152 - 4 - 30, AccentFrame.LABEL, xm, ym);
+                30, ROW_RULE + 4, 152 - 4 - 30, AccentFrame.label(), xm, ym);
         // The state right-aligned on the item's row before the on/off button, the item's name in the room left of it.
         Component state = Component.translatable(menu.switchedOff()
                 ? StockTexts.SWITCHED_OFF
                 : menu.filling() ? StockTexts.FILLING : StockTexts.WAITING);
         int stateX = TOGGLE_X - 4 - font.width(state);
-        TextScale.text(graphics, font, state, stateX, StockKeeperMenu.SLOT_Y + 4, AccentFrame.LABEL, false);
+        TextScale.text(graphics, font, state, stateX, StockKeeperMenu.SLOT_Y + 4, AccentFrame.label(), false);
         ItemStack item = menu.ruleItem();
         AccentFrame.text(graphics, font,
                 item.isEmpty() ? Component.translatable(StockTexts.NOTHING) : item.getHoverName(), 30,
-                StockKeeperMenu.SLOT_Y + 4, stateX - 4 - 30, AccentFrame.LABEL, xm, ym);
+                StockKeeperMenu.SLOT_Y + 4, stateX - 4 - 30, AccentFrame.label(), xm, ym);
         String batch = menu.batch() == 0
                 ? Component.translatable(StockTexts.NO_LIMIT).getString()
                 : InfoFormat.number(menu.batch());
         AccentFrame.text(graphics, font,
                 Component.literal(
                         InfoFormat.number(menu.keep()) + " / " + InfoFormat.number(menu.restart()) + " / " + batch),
-                90, ROW_FIELD + 4, imageWidth - 8 - 90, AccentFrame.LABEL, xm, ym);
+                90, ROW_FIELD + 4, imageWidth - 8 - 90, AccentFrame.label(), xm, ym);
         if (ScreenComponents.isHovering(leftPos + TOGGLE_X, topPos + StockKeeperMenu.SLOT_Y, TOGGLE_WIDTH, HEIGHT, xm,
                 ym)) {
             ScreenComponents.tooltip(graphics, font, List.of(Component.translatable(StockTexts.TOGGLE_TIP)), xm, ym);
         }
-        TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY + 1, AccentFrame.LABEL,
+        TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY + 1, AccentFrame.label(),
                 false);
     }
 }

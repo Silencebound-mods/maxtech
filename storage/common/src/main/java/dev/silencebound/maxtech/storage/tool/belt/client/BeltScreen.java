@@ -38,7 +38,7 @@ public final class BeltScreen extends ExtractContainerScreen<BeltMenu> {
             int y = topPos + slot.y;
             BeltMarks.Mark mark = marks.at(slot.getContainerSlot());
             if (mark != null) {
-                graphics.fill(x - 2, y - 2, x + 18, y + 18, AccentFrame.ACCENT);
+                graphics.fill(x - 2, y - 2, x + 18, y + 18, AccentFrame.accent());
             }
             AccentFrame.slot(graphics, x, y);
             if (mark != null && !slot.hasItem()) {
@@ -51,9 +51,9 @@ public final class BeltScreen extends ExtractContainerScreen<BeltMenu> {
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
         AccentFrame.text(graphics, font, Component.translatable(BeltContent.HINT_KEY), 8, 8, imageWidth - 16,
-                AccentFrame.LABEL, xm, ym);
+                AccentFrame.label(), xm, ym);
         AccentFrame.text(graphics, font, Component.translatable(BeltContent.HINT_COUNT_KEY), 8, 19, imageWidth - 16,
-                AccentFrame.LABEL, xm, ym);
+                AccentFrame.label(), xm, ym);
         BeltMarks marks = menu.marks();
         for (Slot slot : menu.slots) {
             BeltMarks.Mark mark = marks.at(slot.getContainerSlot());
@@ -63,7 +63,7 @@ public final class BeltScreen extends ExtractContainerScreen<BeltMenu> {
                 graphics.pose().pushMatrix();
                 graphics.pose().translate(slot.x, slot.y - 1);
                 graphics.pose().scale(0.5F, 0.5F);
-                TextScale.text(graphics, font, label, 0, 0, AccentFrame.TEXT, true);
+                TextScale.text(graphics, font, label, 0, 0, AccentFrame.text(), true);
                 graphics.pose().popMatrix();
                 OverItems.pop(graphics);
             }

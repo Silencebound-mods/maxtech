@@ -287,7 +287,7 @@ final class NodeDiagram {
         LogicNode<LogicKey> node = hovered < 0 ? null : byId.get(hovered);
         if (node != null) {
             List<Component> tip = new ArrayList<>(5);
-            tip.add(Component.translatable(node.type().nameKey()).withColor(Accent.TEXT));
+            tip.add(Component.translatable(node.type().nameKey()).withColor(Accent.theme().text()));
             String sentence = sentences.get(node.id());
             String cut = cutSummaries.get(node.id());
             if (sentence != null) {
@@ -298,13 +298,13 @@ final class NodeDiagram {
             }
             String live = liveFull.get(node.id());
             if (live != null) {
-                tip.add(Component.literal(live).withColor(Accent.CYAN));
+                tip.add(Component.literal(live).withColor(Accent.theme().heading()));
             }
             if (editorTips) {
-                tip.add(Component.translatable(ControllerTexts.NODES_OPEN_TIP).withColor(Accent.LABEL));
+                tip.add(Component.translatable(ControllerTexts.NODES_OPEN_TIP).withColor(Accent.palette().label()));
             }
             if (pannable()) {
-                tip.add(Component.translatable(ControllerTexts.NODES_DRAG_TIP).withColor(Accent.LABEL));
+                tip.add(Component.translatable(ControllerTexts.NODES_DRAG_TIP).withColor(Accent.palette().label()));
             }
             graphics.setComponentTooltipForNextFrame(font, tip, mouseX, mouseY);
         } else if (pannable() && Accent.contains(x, y, width, height, mouseX, mouseY)) {
@@ -336,7 +336,7 @@ final class NodeDiagram {
         }
         NodeArt.body(graphics, font, x, y, width, height, node.type().category(), titles.getOrDefault(node.id(), ""),
                 summaries.get(node.id()), liveLines.get(node.id()),
-                liveColours.getOrDefault(node.id(), AccentFrame.TEXT));
+                liveColours.getOrDefault(node.id(), AccentFrame.text()));
         Object2LongOpenHashMap<String> nodeValues = values.get(node.id());
         NodeArt.stepRows(graphics, font, x, y, width, node,
                 nodeValues == null ? 0 : nodeValues.getOrDefault(Sequences.STEP, 0L));

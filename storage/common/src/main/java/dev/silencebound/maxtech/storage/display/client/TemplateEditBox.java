@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.display.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import java.util.function.Consumer;
 import net.minecraft.Util;
 import net.minecraft.client.gui.Font;
@@ -25,7 +26,6 @@ import net.minecraft.util.StringUtil;
  */
 final class TemplateEditBox extends AbstractScrollWidget {
     private static final int LINE = 9;
-    private static final int COUNT_COLOUR = 0xFFA0A0A0;
     private static final int HIGHLIGHT = 0xFF0000FF;
 
     private final Font font;
@@ -223,7 +223,8 @@ final class TemplateEditBox extends AbstractScrollWidget {
         super.renderDecorations(graphics);
         if (field.hasCharacterLimit()) {
             refresh();
-            graphics.drawString(font, count, getX() + width - font.width(count), getY() + height + 4, COUNT_COLOUR);
+            graphics.drawString(font, count, getX() + width - font.width(count), getY() + height + 4,
+                    Accent.palette().label());
         }
     }
 

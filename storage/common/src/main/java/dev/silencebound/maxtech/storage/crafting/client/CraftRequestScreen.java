@@ -146,7 +146,7 @@ public final class CraftRequestScreen extends TerminalSubScreen {
         box.setFilter(text -> text.isEmpty() || text.chars().allMatch(Character::isDigit));
         box.setValue(amountText);
         box.setResponder(text -> amountText = text);
-        box.setTextColor(AccentFrame.TEXT);
+        box.setTextColor(AccentFrame.text());
         amount = addRenderableWidget(box);
         setInitialFocus(box);
         addBackButton(left + MARGIN, top + panelHeight - MARGIN - 16);
@@ -367,10 +367,10 @@ public final class CraftRequestScreen extends TerminalSubScreen {
         KeyDisplay.draw(graphics, key, left + MARGIN, top + 8);
         if (step == Step.AMOUNT) {
             AccentFrame.text(graphics, font, KeyDisplay.name(key), left + MARGIN + 20, top + 12,
-                    WIDTH - 2 * MARGIN - 20, AccentFrame.TEXT, mouseX, mouseY);
+                    WIDTH - 2 * MARGIN - 20, AccentFrame.text(), mouseX, mouseY);
             Component hint = Component.translatable(RequestContent.AMOUNT_HINT_KEY);
             AccentFrame.text(graphics, font, hint, left + Math.max(MARGIN, (WIDTH - font.width(hint)) / 2), top + 118,
-                    WIDTH - 2 * MARGIN, AccentFrame.LABEL, mouseX, mouseY);
+                    WIDTH - 2 * MARGIN, AccentFrame.label(), mouseX, mouseY);
             extractNotice(graphics, mouseX, mouseY);
             return;
         }
@@ -378,14 +378,14 @@ public final class CraftRequestScreen extends TerminalSubScreen {
                 ? Component.literal(KeyDisplay.amount(key, amountValue()) + " x " + KeyDisplay.name(key).getString())
                 : OrderList.summary(order, order.size());
         AccentFrame.text(graphics, font, header, left + MARGIN + 20, top + 12, WIDTH - 2 * MARGIN - 70 - DELIVER_WIDTH,
-                AccentFrame.TEXT, mouseX, mouseY);
+                AccentFrame.text(), mouseX, mouseY);
         CraftingClientData data = data();
         PlanView plan = data.plan();
         int statusY = top + GRID_Y + gridHeight() + 4;
         int infoY = statusY + 11;
         if (data.planning()) {
             TextScale.text(graphics, font, Component.translatable(RequestContent.PLANNING_KEY), left + MARGIN, statusY,
-                    AccentFrame.LABEL, false);
+                    AccentFrame.label(), false);
         } else if (plan != null) {
             Component status = plan.status() == PlanView.Status.MISSING
                     ? Component.translatable(RequestContent.MISSING_WARNING_KEY, plan.missing().size())
@@ -400,7 +400,7 @@ public final class CraftRequestScreen extends TerminalSubScreen {
                             ? Component.translatable(RequestContent.ESTIMATE_UNKNOWN_KEY)
                             : Component.empty();
             int estimateX = left + WIDTH - MARGIN - font.width(estimate);
-            TextScale.text(graphics, font, estimate, estimateX, statusY, AccentFrame.LABEL, false);
+            TextScale.text(graphics, font, estimate, estimateX, statusY, AccentFrame.label(), false);
             AccentFrame.text(graphics, font, status, left + MARGIN, statusY, estimateX - 6 - left - MARGIN, colour,
                     mouseX, mouseY);
         }
@@ -414,7 +414,7 @@ public final class CraftRequestScreen extends TerminalSubScreen {
                 info = Component.translatable(RequestContent.HIDDEN_KEY, plan.hidden());
             }
             if (info != null) {
-                AccentFrame.text(graphics, font, info, left + MARGIN, infoY, WIDTH - 2 * MARGIN, AccentFrame.LABEL,
+                AccentFrame.text(graphics, font, info, left + MARGIN, infoY, WIDTH - 2 * MARGIN, AccentFrame.label(),
                         mouseX, mouseY);
             }
         }

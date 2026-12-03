@@ -196,18 +196,18 @@ public final class StockTabScreen extends TerminalSubScreen {
         StockPayloads.KeeperView view = shownKeeper();
         if (data == null || view == null) {
             AccentFrame.text(graphics, font, Component.translatable(StockTexts.NO_KEEPERS), left + MARGIN,
-                    top + LIST_TOP, WIDTH - 2 * MARGIN, AccentFrame.LABEL, mouseX, mouseY);
+                    top + LIST_TOP, WIDTH - 2 * MARGIN, AccentFrame.label(), mouseX, mouseY);
             return;
         }
         int shown = Math.min(keeper, data.keepers().size() - 1);
         AccentFrame.text(graphics, font, Component.translatable(StockTexts.KEEPER, shown + 1, data.keepers().size()),
-                left + MARGIN + 22, top + 24, LIST_WIDTH - 44, AccentFrame.LABEL, mouseX, mouseY);
+                left + MARGIN + 22, top + 24, LIST_WIDTH - 44, AccentFrame.label(), mouseX, mouseY);
         int picked = Math.min(rule, view.rules().size() - 1);
         for (int i = 0; i < view.rules().size(); i++) {
             StockRule line = view.rules().get(i);
             int y = top + LIST_TOP + i * ROW;
             if (i == picked) {
-                graphics.fill(left + MARGIN, y - 1, left + MARGIN + LIST_WIDTH, y + ROW - 1, AccentFrame.SLOT);
+                graphics.fill(left + MARGIN, y - 1, left + MARGIN + LIST_WIDTH, y + ROW - 1, AccentFrame.slot());
             }
             boolean filling = (view.filling() & (1 << i)) != 0;
             Component text = line.key().isPresent()
@@ -215,7 +215,7 @@ public final class StockTabScreen extends TerminalSubScreen {
                             .append(KeyDisplay.name(line.key().get()))
                     : Component.literal((i + 1) + ". ").append(Component.translatable(StockTexts.NOTHING));
             AccentFrame.text(graphics, font, text, left + MARGIN + 2, y, LIST_WIDTH - 4,
-                    filling ? AccentFrame.BAR_TOP : AccentFrame.TEXT, mouseX, mouseY);
+                    filling ? AccentFrame.barTop() : AccentFrame.text(), mouseX, mouseY);
         }
         StockRule current = view.rules().get(picked);
         int x = left + RIGHT;
@@ -223,23 +223,23 @@ public final class StockTabScreen extends TerminalSubScreen {
             graphics.item(KeyDisplay.icon(current.key().get()), x, top + 20);
         }
         AccentFrame.text(graphics, font, Component.translatable(StockTexts.RULE, picked + 1, view.rules().size()),
-                x + 20, top + 20, RIGHT_WIDTH - 20, AccentFrame.LABEL, mouseX, mouseY);
+                x + 20, top + 20, RIGHT_WIDTH - 20, AccentFrame.label(), mouseX, mouseY);
         AccentFrame.text(graphics, font,
                 Component.translatable(StockTexts.state(current, (view.filling() & (1 << picked)) != 0)), x + 20,
-                top + 30, RIGHT_WIDTH - 20, AccentFrame.LABEL, mouseX, mouseY);
+                top + 30, RIGHT_WIDTH - 20, AccentFrame.label(), mouseX, mouseY);
         String batch = current.batch() == 0
                 ? Component.translatable(StockTexts.NO_LIMIT).getString()
                 : InfoFormat.number(current.batch());
         AccentFrame.text(
                 graphics, font, Component.literal(InfoFormat.number(current.keep()) + " / "
                         + InfoFormat.number(current.restart()) + " / " + batch),
-                x, top + 50, RIGHT_WIDTH, AccentFrame.LABEL, mouseX, mouseY);
+                x, top + 50, RIGHT_WIDTH, AccentFrame.label(), mouseX, mouseY);
         // Between the priority's - and + buttons.
         AccentFrame.text(graphics, font, Component.translatable(StockTexts.PRIORITY, current.priority()), x + 20,
-                top + 126, RIGHT_WIDTH - 40, AccentFrame.LABEL, mouseX, mouseY);
+                top + 126, RIGHT_WIDTH - 40, AccentFrame.label(), mouseX, mouseY);
         if (!data.canEdit()) {
             AccentFrame.text(graphics, font, Component.translatable(StockTexts.READ_ONLY), x,
-                    top + HEIGHT - MARGIN - 12, RIGHT_WIDTH, AccentFrame.LABEL, mouseX, mouseY);
+                    top + HEIGHT - MARGIN - 12, RIGHT_WIDTH, AccentFrame.label(), mouseX, mouseY);
         }
     }
 }

@@ -175,8 +175,8 @@ public final class LogicAdminScreen extends ExtractScreen {
                 Math.max(0, boxWidth - 2 * PAD), font.lineHeight, Component.translatable(AdminTexts.OWNER_FILTER));
         box.setBordered(false);
         box.setMaxLength(16);
-        box.setTextColor(Accent.TEXT);
-        box.setHint(Component.translatable(AdminTexts.OWNER_FILTER).withColor(Accent.DIM));
+        box.setTextColor(Accent.theme().text());
+        box.setHint(Component.translatable(AdminTexts.OWNER_FILTER).withColor(Accent.palette().dim()));
         box.setValue(owner);
         box.setResponder(value -> {
             owner = value.strip();
@@ -304,7 +304,8 @@ public final class LogicAdminScreen extends ExtractScreen {
             AccentStatus.dot(graphics, f.contentLeft() + 1, buttonY + (AccentButton.HEIGHT - AccentStatus.SIZE) / 2,
                     status(status).colour());
             fitted(graphics, row.shownName() + " · " + where(row), f.contentLeft() + DOT_ROOM,
-                    buttonY + (AccentButton.HEIGHT - font.lineHeight) / 2 + 1, room, Accent.TEXT, mouseX, mouseY);
+                    buttonY + (AccentButton.HEIGHT - font.lineHeight) / 2 + 1, room, Accent.theme().text(), mouseX,
+                    mouseY);
         }
         super.extractRenderState(graphics, mouseX, mouseY, a);
     }
@@ -335,7 +336,9 @@ public final class LogicAdminScreen extends ExtractScreen {
         for (int i = 0; i < HEADINGS.length; i++) {
             AdminList.Sort by = SORTS[i];
             String heading = I18n.get(HEADINGS[i]) + (by == sort ? " ▼" : "");
-            int colour = by == null ? Accent.LABEL : by == sort ? Accent.CYAN : Accent.TEXT;
+            int colour = by == null
+                    ? Accent.palette().label()
+                    : by == sort ? Accent.theme().heading() : Accent.theme().text();
             TextScale.text(graphics, font, TextFit.fit(heading, columnWidth[i], font::width), columnX[i], headerY,
                     colour, false);
             if (by != null
@@ -349,7 +352,7 @@ public final class LogicAdminScreen extends ExtractScreen {
         if (shown.isEmpty()) {
             String empty = I18n.get(view.rows().isEmpty() ? AdminTexts.EMPTY : AdminTexts.NONE_MATCH);
             TextScale.text(graphics, font, TextFit.fit(empty, glassWidth - 2 * PAD, font::width), glassX + PAD,
-                    rowsTop + 2, Accent.LABEL, false);
+                    rowsTop + 2, Accent.palette().label(), false);
         }
         for (int i = 0; i < visible && scroll + i < shown.size(); i++) {
             AdminRow row = shown.get(scroll + i);
@@ -365,7 +368,7 @@ public final class LogicAdminScreen extends ExtractScreen {
             AccentStatus.dot(graphics, glassX + AccentRow.STRIP + 1, y + (rowHeight - AccentStatus.SIZE) / 2,
                     status(status).colour());
             boolean dim = status == LogicWorker.Status.DISABLED || status == LogicWorker.Status.IDLE;
-            int ink = dim ? Accent.DIM : Accent.TEXT;
+            int ink = dim ? Accent.palette().dim() : Accent.theme().text();
             int textY = y + 2;
             cell(graphics, 0, row.shownName(), textY, ink, mouseX, mouseY);
             cell(graphics, 1, row.owner().isEmpty() ? "-" : row.owner(), textY, ink, mouseX, mouseY);
@@ -379,7 +382,7 @@ public final class LogicAdminScreen extends ExtractScreen {
                             : I18n.get(AdminTexts.AGO, InfoFormat.number(row.lastRunAgo() / 20)),
                     textY, ink, mouseX, mouseY);
             cell(graphics, 6, row.errors() == 0 ? "-" : Integer.toString(row.errors()), textY,
-                    row.errors() > 0 ? Accent.RED : ink, mouseX, mouseY);
+                    row.errors() > 0 ? Accent.palette().red() : ink, mouseX, mouseY);
             if (row.errors() > 0 && hovered
                     && Accent.contains(columnX[6], y, columnWidth[6], rowHeight, mouseX, mouseY)) {
                 graphics.setTooltipForNextFrame(font, Component.translatable(row.error(), row.errorArg()), mouseX,
@@ -391,7 +394,7 @@ public final class LogicAdminScreen extends ExtractScreen {
                     InfoFormat.number(view.total()));
             int y = tableBottom - AccentInset.BORDER - font.lineHeight - 1;
             TextScale.text(graphics, font, TextFit.fit(note, glassWidth - 2 * PAD, font::width), glassX + PAD, y,
-                    Accent.AMBER, false);
+                    Accent.palette().amber(), false);
         }
         AccentInset.end(graphics);
     }

@@ -227,10 +227,10 @@ public final class LogicRemoteScreen extends ExtractContainerScreen<LogicRemoteM
 
     private static int tagColour(LogicWorker.Status status) {
         return switch (status) {
-            case RUNNING -> Accent.GREEN;
-            case WAITING, DISABLED -> Accent.AMBER;
-            case PAUSED -> Accent.RED;
-            case IDLE -> Accent.DIM;
+            case RUNNING -> Accent.palette().green();
+            case WAITING, DISABLED -> Accent.palette().amber();
+            case PAUSED -> Accent.palette().red();
+            case IDLE -> Accent.palette().dim();
         };
     }
 
@@ -273,7 +273,7 @@ public final class LogicRemoteScreen extends ExtractContainerScreen<LogicRemoteM
         if (!live) {
             TextScale.text(graphics, font,
                     TextFit.fit(I18n.get(RemoteContent.READ_ONLY), glassWidth - 2 * PAD, font::width), glassX + PAD,
-                    top + 1, Accent.AMBER, false);
+                    top + 1, Accent.palette().amber(), false);
             top += font.lineHeight + 2;
         }
         List<NetworkNotices.Notice> list = shownNotices();
@@ -283,7 +283,7 @@ public final class LogicRemoteScreen extends ExtractContainerScreen<LogicRemoteM
         if (list.isEmpty()) {
             TextScale.text(graphics, font,
                     TextFit.fit(I18n.get(RemoteContent.NO_NOTICES), glassWidth - 2 * PAD, font::width), glassX + PAD,
-                    top + 2, Accent.LABEL, false);
+                    top + 2, Accent.palette().label(), false);
         }
         for (int i = 0; i < visible && noticeScroll + i < list.size(); i++) {
             NetworkNotices.Notice notice = list.get(noticeScroll + i);
@@ -292,12 +292,12 @@ public final class LogicRemoteScreen extends ExtractContainerScreen<LogicRemoteM
                 AccentRow.hover(graphics, glassX, y, glassWidth, height - 1);
             }
             graphics.fill(glassX + 1, y, glassX + 3, y + height - 1,
-                    notice.key().isEmpty() ? Accent.GREEN : Accent.AMBER);
+                    notice.key().isEmpty() ? Accent.palette().green() : Accent.palette().amber());
             int textX = glassX + 6;
             TextScale.text(graphics, font, TextFit.fit(ago(notice.gameTime()), room, font::width), textX, y + 1,
-                    Accent.LABEL, false);
+                    Accent.palette().label(), false);
             fitted(graphics, notice.line().getString(), textX, y + 1 + font.lineHeight, room,
-                    live ? Accent.TEXT : Accent.LABEL, mouseX, mouseY);
+                    live ? Accent.theme().text() : Accent.palette().label(), mouseX, mouseY);
         }
         AccentInset.end(graphics);
     }
@@ -323,7 +323,8 @@ public final class LogicRemoteScreen extends ExtractContainerScreen<LogicRemoteM
                 : !view.logic() ? I18n.get(RemoteContent.NEEDS_LOGIC) : I18n.get(RemoteContent.NO_RULES);
         List<RemotePayloads.Rule> rules = rules();
         if (rules.isEmpty()) {
-            fitted(graphics, empty, glassX + PAD, top + 2, glassWidth - 2 * PAD, Accent.LABEL, mouseX, mouseY);
+            fitted(graphics, empty, glassX + PAD, top + 2, glassWidth - 2 * PAD, Accent.palette().label(), mouseX,
+                    mouseY);
         }
         int rowHeight = AccentRow.height(font);
         int visible = ControllerLayout.visibleRows(listBottom - top - AccentInset.BORDER, rowHeight);
@@ -348,7 +349,7 @@ public final class LogicRemoteScreen extends ExtractContainerScreen<LogicRemoteM
             int tagTop = buttonTop + (AccentButton.HEIGHT - AccentTag.height(font)) / 2;
             int chipX = x + AccentTag.draw(graphics, font, x, tagTop, chip, tagColour(status)) + GAP;
             int room = (button == null ? f.contentRight() : button.getX()) - GAP - chipX;
-            fitted(graphics, ruleText(rule), chipX, tagTop + 2, room, Accent.TEXT, mouseX, mouseY);
+            fitted(graphics, ruleText(rule), chipX, tagTop + 2, room, Accent.theme().text(), mouseX, mouseY);
         }
     }
 

@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.label.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractButton;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
@@ -40,12 +41,6 @@ import net.minecraft.world.item.DyeColor;
  */
 public final class LabelTab extends ExtractButton {
     public static final int SIZE = 20;
-    /** The power sign of a device turned off by logic: a plain warning red. */
-    private static final int OFF_COLOUR = 0xFFFF5555;
-    /** The power sign of a running device: a calm green. */
-    private static final int ON_COLOUR = 0xFF55C46A;
-    /** The power sign of a device load shedding paused (M7L2): amber, a wait rather than an error. */
-    private static final int PAUSED_COLOUR = 0xFFFFAA00;
     /** How far above the panel's bottom edge the tab ends. */
     private static final int OFFSET_BOTTOM = 6;
     /** Space between the status tab and the label tab below it. */
@@ -143,15 +138,17 @@ public final class LabelTab extends ExtractButton {
         int y = getY();
         AccentFrame.box(graphics, x, y, width, height);
         // The tab opens into the panel: no border on its left side.
-        graphics.fill(x, y + 1, x + 2, y + height - 1, AccentFrame.GRAPHITE);
+        graphics.fill(x, y + 1, x + 2, y + height - 1, AccentFrame.graphite());
         DeviceLabel label = LabelPayloads.shown();
         DyeColor dye = label.colour();
-        int colour = isHovered() ? AccentFrame.TEXT : dye != null ? dye.getTextureDiffuseColor() : AccentFrame.ACCENT;
+        int colour = isHovered()
+                ? AccentFrame.text()
+                : dye != null ? dye.getTextureDiffuseColor() : AccentFrame.accent();
         // A luggage tag: a body with a pointed end and a hole.
         graphics.fill(x + 7, y + 6, x + 16, y + 14, colour);
         graphics.fill(x + 5, y + 7, x + 7, y + 13, colour);
         graphics.fill(x + 3, y + 9, x + 5, y + 11, colour);
-        graphics.fill(x + 7, y + 9, x + 9, y + 11, AccentFrame.GRAPHITE);
+        graphics.fill(x + 7, y + 9, x + 9, y + 11, AccentFrame.graphite());
         if (isHovered()) {
             graphics.setComponentTooltipForNextFrame(Minecraft.getInstance().font, List.of(LabelContent.line(label)),
                     mouseX, mouseY);
@@ -168,14 +165,16 @@ public final class LabelTab extends ExtractButton {
         int x = getX();
         int y = statusY();
         AccentFrame.box(graphics, x, y, SIZE, SIZE);
-        graphics.fill(x, y + 1, x + 2, y + SIZE - 1, AccentFrame.GRAPHITE);
+        graphics.fill(x, y + 1, x + 2, y + SIZE - 1, AccentFrame.graphite());
         boolean off = LabelPayloads.shownOff();
         boolean paused = LabelPayloads.shownPowerPaused();
         ChannelShortage offline = LabelPayloads.shownOffline().orElse(null);
         boolean hovered = inStatus(mouseX, mouseY);
         int colour = hovered
-                ? AccentFrame.TEXT
-                : off || offline != null ? OFF_COLOUR : paused ? PAUSED_COLOUR : ON_COLOUR;
+                ? AccentFrame.text()
+                : off || offline != null
+                        ? Accent.palette().red()
+                        : paused ? Accent.palette().amber() : Accent.palette().green();
         for (int row = 0; row < POWER.length; row++) {
             String line = POWER[row];
             int start = -1;

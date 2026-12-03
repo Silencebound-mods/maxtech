@@ -29,6 +29,7 @@ import org.jetbrains.annotations.ApiStatus;
 public abstract class AccentBar extends ExtractWidget {
     /** The outline colour while hovered or focused comes from here. */
     protected final AccentTheme theme;
+    private final Motion.Tween shown = new Motion.Tween();
 
     AccentBar(int x, int y, int width, int height, AccentTheme theme) {
         super(x, y, width, height, Component.empty());
@@ -70,7 +71,16 @@ public abstract class AccentBar extends ExtractWidget {
 
     /** The outline colour: the theme's accent when lit, the slot edge otherwise. */
     protected final int edge(boolean lit) {
-        return lit ? theme.accent() : Accent.SLOT_EDGE;
+        return lit ? Accent.theme(theme).accent() : Accent.palette().slotEdge();
+    }
+
+    /**
+     * {@code pixels} as shown this frame: a rise eases in over {@link Motion#BAR_MS} with full motion, a fall shows at
+     * once, so the bar never shows more than the real value.
+     */
+    final int eased(int pixels) {
+        int duration = Motion.level().transitions() ? Motion.BAR_MS : 0;
+        return (int) shown.upTo(pixels, Motion.now(), duration);
     }
 
     /**

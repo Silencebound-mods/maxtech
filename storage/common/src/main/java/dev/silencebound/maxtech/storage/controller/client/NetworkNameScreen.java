@@ -52,7 +52,7 @@ public final class NetworkNameScreen extends ExtractScreen {
         box.setMaxLength(NetworkRef.MAX_NAME);
         box.setValue(text);
         box.setResponder(value -> text = value);
-        box.setTextColor(AccentFrame.TEXT);
+        box.setTextColor(AccentFrame.text());
         addRenderableWidget(box);
         setInitialFocus(box);
         addRenderableWidget(new AccentButton(left + 8, top + BUTTON_Y, 50, 16,
@@ -96,7 +96,7 @@ public final class NetworkNameScreen extends ExtractScreen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         super.extractRenderState(graphics, mouseX, mouseY, a);
         ScreenComponents.fittedLines(graphics, font, Component.translatable(NetworkRenamePayload.HELP_KEY), left + 8,
-                top + HELP_Y, WIDTH - 16, 3, 10, AccentFrame.LABEL, mouseX, mouseY);
+                top + HELP_Y, WIDTH - 16, 3, 10, AccentFrame.label(), mouseX, mouseY);
     }
 
     /** Escape goes back to the controller's screen instead of closing the menu. */

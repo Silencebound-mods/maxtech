@@ -51,13 +51,13 @@ final class BytePackingScreen extends PuzzleScreen<BytePacking.Puzzle> {
             int rowY = banksY + bank * ROW;
             Component label = Component.translatable(PuzzleTexts.PACKING_BANK, bank + 1, puzzle.used(config, bank),
                     puzzle.capacity());
-            TextScale.text(graphics, font, label, x, rowY + 3, AccentFrame.LABEL, false);
+            TextScale.text(graphics, font, label, x, rowY + 3, AccentFrame.label(), false);
             int barX = x + LABEL_WIDTH;
             int barWidth = puzzle.capacity() * unit;
             boolean hovered = mouseX >= barX && mouseX < barX + barWidth && mouseY >= rowY && mouseY < rowY + CHIP;
             graphics.fill(barX - 1, rowY - 1, barX + barWidth + 1, rowY + CHIP + 1,
-                    hovered && selected >= 0 ? AccentFrame.ACCENT : AccentFrame.SLOT_EDGE);
-            graphics.fill(barX, rowY, barX + barWidth, rowY + CHIP, AccentFrame.SLOT);
+                    hovered && selected >= 0 ? AccentFrame.accent() : AccentFrame.slotEdge());
+            graphics.fill(barX, rowY, barX + barWidth, rowY + CHIP, AccentFrame.slot());
             int at = barX;
             for (int item = 0; item < config.length; item++) {
                 if (config[item] == bank) {
@@ -102,11 +102,12 @@ final class BytePackingScreen extends PuzzleScreen<BytePacking.Puzzle> {
 
     private void chip(GuiGraphicsExtractor graphics, int item, int x, int y, boolean picked) {
         int w = puzzle.size(item) * unit;
-        graphics.fill(x, y, x + w - 1, y + CHIP, picked ? LIT : AccentFrame.OUTLINE);
+        graphics.fill(x, y, x + w - 1, y + CHIP, picked ? LIT : AccentFrame.outline());
         graphics.fill(x + 1, y + 1, x + w - 2, y + CHIP - 1, COLOURS[item % COLOURS.length]);
         String size = Integer.toString(puzzle.size(item));
         if (font.width(size) <= w - 3) {
-            TextScale.text(graphics, font, size, x + (w - 1 - font.width(size)) / 2, y + 3, AccentFrame.OUTLINE, false);
+            TextScale.text(graphics, font, size, x + (w - 1 - font.width(size)) / 2, y + 3, AccentFrame.outline(),
+                    false);
         }
     }
 

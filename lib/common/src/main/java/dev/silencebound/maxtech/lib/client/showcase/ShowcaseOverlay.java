@@ -41,8 +41,8 @@ public final class ShowcaseOverlay {
         int width = guiGraphics.guiWidth();
         if (ScreenshotMode.on()) {
             Component line = Component.translatable(ShowcaseTexts.SHOT_HINT, keyName.get());
-            TextScale.text(graphics, minecraft.font, line, (width - minecraft.font.width(line)) / 2, 6, Accent.TEXT,
-                    true);
+            TextScale.text(graphics, minecraft.font, line, (width - minecraft.font.width(line)) / 2, 6,
+                    Accent.theme().text(), true);
             return;
         }
         Optional<ShowcaseStation> station = ShowcaseClient.stationHere();

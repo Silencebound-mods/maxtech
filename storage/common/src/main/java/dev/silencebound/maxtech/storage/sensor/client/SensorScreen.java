@@ -102,18 +102,18 @@ public final class SensorScreen extends DeviceScreen<SensorMenu> {
     protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
         if (menu.claimBlocked()) {
             TextScale.text(graphics, font, Component.translatable(NetworkInfo.CLAIM_BLOCKED_KEY), LIST_X, LIST_Y + 2,
-                    AccentFrame.LABEL, false);
+                    AccentFrame.label(), false);
             return;
         }
         if (!menu.loaded()) {
             TextScale.text(graphics, font, Component.translatable(SensorTexts.NOT_LOADED), LIST_X, LIST_Y + 2,
-                    AccentFrame.LABEL, false);
+                    AccentFrame.label(), false);
             return;
         }
         List<Row> list = rows();
         if (list.isEmpty()) {
             TextScale.text(graphics, font, Component.translatable(SensorTexts.NOTHING), LIST_X, LIST_Y + 2,
-                    AccentFrame.LABEL, false);
+                    AccentFrame.label(), false);
             return;
         }
         int right = imageWidth - LIST_X;
@@ -124,7 +124,7 @@ public final class SensorScreen extends DeviceScreen<SensorMenu> {
             String reader = row.reader();
             if (reader != null) {
                 String header = Component.translatable(SensorTexts.READER, reader).getString();
-                TextScale.text(graphics, font, TextFit.fit(header, width, font::width), LIST_X, y, AccentFrame.LABEL,
+                TextScale.text(graphics, font, TextFit.fit(header, width, font::width), LIST_X, y, AccentFrame.label(),
                         false);
                 continue;
             }
@@ -136,9 +136,9 @@ public final class SensorScreen extends DeviceScreen<SensorMenu> {
             int shownWidth = font.width(shown);
             int indent = value.group().isEmpty() ? 0 : 6;
             String name = TextFit.fit(value.name().getString(), width - indent - shownWidth - GAP, font::width);
-            TextScale.text(graphics, font, name, LIST_X + indent, y, AccentFrame.TEXT, false);
+            TextScale.text(graphics, font, name, LIST_X + indent, y, AccentFrame.text(), false);
             TextScale.text(graphics, font, shown, right - shownWidth, y,
-                    value.found() ? AccentFrame.LABEL : AccentFrame.TEXT, false);
+                    value.found() ? AccentFrame.label() : AccentFrame.text(), false);
         }
     }
 

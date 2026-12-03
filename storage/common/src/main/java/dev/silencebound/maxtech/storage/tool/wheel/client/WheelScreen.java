@@ -211,7 +211,7 @@ public final class WheelScreen extends ExtractScreen {
             if (key != null) {
                 graphics.item(key.toStack(1), area.getX() + (BOX - 16) / 2, area.getY() + (BOX - 16) / 2);
             } else if (editing) {
-                graphics.text(font, "+", area.getX() + BOX / 2 - 2, area.getY() + BOX / 2 - 4, AccentFrame.LABEL);
+                graphics.text(font, "+", area.getX() + BOX / 2 - 2, area.getY() + BOX / 2 - 4, AccentFrame.label());
             }
         }
         AccentFrame.button(graphics, font, centerX - BUTTON_W / 2, centerY - BUTTON_H / 2, BUTTON_W, BUTTON_H,
@@ -219,7 +219,7 @@ public final class WheelScreen extends ExtractScreen {
                 overButton(mouseX, mouseY));
         Component hint = Component.translatable(editing ? WheelContent.HINT_EDIT_KEY : WheelContent.HINT_KEY);
         graphics.centeredText(font, hint, centerX, Math.max(4, centerY - WheelLayout.RADIUS - BOX / 2 - 12),
-                AccentFrame.LABEL);
+                AccentFrame.label());
         if (editing) {
             extractGrid(graphics, mouseX, mouseY);
         }
@@ -244,7 +244,7 @@ public final class WheelScreen extends ExtractScreen {
                 int x = gridLeft() + column * CELL;
                 int y = gridTop() + row * CELL;
                 graphics.fill(x, y, x + CELL - 1, y + CELL - 1,
-                        index == hovered ? AccentFrame.SLOT_EDGE : AccentFrame.SLOT);
+                        index == hovered ? AccentFrame.slotEdge() : AccentFrame.slot());
                 ItemStack stack = inventory.getItem(index);
                 if (!stack.isEmpty()) {
                     graphics.item(stack, x + 1, y + 1);

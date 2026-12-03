@@ -154,9 +154,9 @@ class AccentBarsTest {
     }
 
     @Test
-    void libThemeIsTheCyanPalette() {
+    void libThemeIsTheTealPalette() {
         AccentTheme lib = AccentTheme.LIB;
-        assertEquals(0xFF2A8794, lib.accent());
+        assertEquals(0xFF3FC3E0, lib.accent());
         assertEquals(0xFF1C5660, lib.accentDim());
         assertEquals(0xFF46B2BD, lib.barTop());
         assertEquals(0xFF294C86, lib.barBottom());

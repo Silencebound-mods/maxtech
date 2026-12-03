@@ -8,23 +8,68 @@ import net.minecraft.network.chat.Component;
 /**
  * Storage's name for the Accent Frame look, which lives in Lib since the GUI pass (B09 item 21a) so every MaxTech
  * screen shares it: palette and drawing are {@link Accent}'s, the widgets are in {@code lib.client.gui.accent}. This
- * class only forwards, so Storage's screens keep their imports; new code uses {@link Accent} directly. Client only.
+ * class only forwards, so Storage's screens keep their imports; new code uses {@link Accent} directly. Colours follow
+ * the player's GUI theme, so read them every frame instead of keeping them in constants. Client only.
  */
 public final class AccentFrame {
-    public static final int OUTLINE = Accent.OUTLINE;
-    public static final int GRAPHITE = Accent.GRAPHITE;
-    public static final int BEVEL = Accent.BEVEL;
-    public static final int SLOT = Accent.SLOT;
-    public static final int SLOT_EDGE = Accent.SLOT_EDGE;
-    public static final int ACCENT = Accent.ACCENT;
-    public static final int ACCENT_DIM = Accent.ACCENT_DIM;
-    public static final int TEXT = Accent.TEXT;
-    public static final int LABEL = Accent.LABEL;
-    public static final int BAR_TOP = Accent.BAR_TOP;
-    public static final int BAR_BOTTOM = Accent.BAR_BOTTOM;
     public static final int TAB_HEIGHT = Accent.TAB_HEIGHT;
 
     private AccentFrame() {
+    }
+
+    /** Dark rims. */
+    public static int outline() {
+        return Accent.palette().outline();
+    }
+
+    /** The panel fill. */
+    public static int graphite() {
+        return Accent.palette().panel();
+    }
+
+    /** What used to be the panel bevel; panels are flat now, so it is the slot edge. */
+    public static int bevel() {
+        return Accent.palette().slotEdge();
+    }
+
+    /** The fill of slots and wells. */
+    public static int slot() {
+        return Accent.palette().slot();
+    }
+
+    /** The edge of slots, wells and bars. */
+    public static int slotEdge() {
+        return Accent.palette().slotEdge();
+    }
+
+    /** Lib's accent: panel edges, hovered and lit faces. */
+    public static int accent() {
+        return Accent.theme().accent();
+    }
+
+    /** The fill of hovered and lit faces. */
+    public static int accentDim() {
+        return Accent.theme().accentDim();
+    }
+
+    /** Body text. */
+    public static int text() {
+        return Accent.theme().text();
+    }
+
+    /** Secondary text. */
+    public static int label() {
+        return Accent.palette().label();
+    }
+
+    /** The bright gauge colour, also headings and live values. */
+    public static int barTop() {
+        return Accent.theme().barTop();
+    }
+
+    /** The dark gauge colour. */
+    public static int barBottom() {
+        return Accent.theme().barBottom();
     }
 
     /** See {@link Accent#panel(GuiGraphicsExtractor, Font, int, int, int, int, Component)}. */

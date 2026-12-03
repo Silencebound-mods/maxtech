@@ -55,7 +55,7 @@ public final class SecurityScreen extends DeviceScreen<SecurityMenu> {
                 Component.translatable(SecurityTexts.ADD_HINT));
         box.setBordered(false);
         box.setMaxLength(OwnerRecord.MAX_NAME_LENGTH);
-        box.setTextColor(AccentFrame.TEXT);
+        box.setTextColor(AccentFrame.text());
         box.setHint(Component.translatable(SecurityTexts.ADD_HINT));
         box.setFilter(text -> text.isEmpty() || StringUtil.isValidPlayerName(text));
         name = addRenderableWidget(box);
@@ -79,15 +79,15 @@ public final class SecurityScreen extends DeviceScreen<SecurityMenu> {
             int textX = x + 4;
             if (menu.rows().get(index).kind() == SecurityMenu.Kind.PLAYER) {
                 int markY = y + (ROW_HEIGHT - 1 - MARK) / 2;
-                graphics.fill(textX, markY, textX + MARK, markY + MARK, AccentFrame.SLOT_EDGE);
+                graphics.fill(textX, markY, textX + MARK, markY + MARK, AccentFrame.slotEdge());
                 graphics.fill(textX + 1, markY + 1, textX + MARK - 1, markY + MARK - 1,
-                        menu.trusted(index) ? AccentFrame.BAR_TOP : AccentFrame.SLOT);
+                        menu.trusted(index) ? AccentFrame.barTop() : AccentFrame.slot());
                 textX += MARK + 3;
             }
             int valueX = x + LIST_WIDTH - 4 - font.width(value);
-            TextScale.text(graphics, font, value, valueX, y + 2, AccentFrame.LABEL, false);
+            TextScale.text(graphics, font, value, valueX, y + 2, AccentFrame.label(), false);
             AccentFrame.text(graphics, font, label(menu.rows().get(index)), textX, y + 2, valueX - 4 - textX,
-                    AccentFrame.TEXT, mouseX, mouseY);
+                    AccentFrame.text(), mouseX, mouseY);
         }
         if (menu.rows().size() > VISIBLE) {
             int track = VISIBLE * ROW_HEIGHT;
@@ -96,11 +96,11 @@ public final class SecurityScreen extends DeviceScreen<SecurityMenu> {
         }
         int boxWidth = LIST_WIDTH - ADD_WIDTH - 2;
         graphics.fill(leftPos + LIST_X, topPos + ADD_Y, leftPos + LIST_X + boxWidth, topPos + ADD_Y + ADD_HEIGHT,
-                AccentFrame.SLOT_EDGE);
+                AccentFrame.slotEdge());
         graphics.fill(leftPos + LIST_X + 1, topPos + ADD_Y + 1, leftPos + LIST_X + boxWidth - 1,
-                topPos + ADD_Y + ADD_HEIGHT - 1, AccentFrame.SLOT);
+                topPos + ADD_Y + ADD_HEIGHT - 1, AccentFrame.slot());
         AccentFrame.text(graphics, font, Component.translatable(SecurityTexts.HINT), leftPos + LIST_X,
-                topPos + ADD_Y + 16, LIST_WIDTH, AccentFrame.LABEL, mouseX, mouseY);
+                topPos + ADD_Y + 16, LIST_WIDTH, AccentFrame.label(), mouseX, mouseY);
         if (hovered >= 0 && overMark(hovered, mouseX)) {
             graphics.setComponentTooltipForNextFrame(font,
                     List.of(Component

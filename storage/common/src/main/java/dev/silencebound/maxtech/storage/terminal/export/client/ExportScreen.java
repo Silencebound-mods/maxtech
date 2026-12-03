@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.terminal.export.client;
 
 import com.mojang.logging.LogUtils;
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
@@ -50,7 +51,6 @@ public final class ExportScreen extends TerminalSubScreen {
     public static final int WIDTH = 210;
     public static final int HEIGHT = 168;
     private static final int MARGIN = 8;
-    private static final int ERROR = 0xFFE05A4C;
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final SystemToast.SystemToastId TOAST = new SystemToast.SystemToastId();
 
@@ -280,7 +280,7 @@ public final class ExportScreen extends TerminalSubScreen {
         Component line = status;
         if (line != null) {
             AccentFrame.text(graphics, font, line, left + MARGIN, top + 128, WIDTH - 2 * MARGIN,
-                    statusError ? ERROR : AccentFrame.LABEL, mouseX, mouseY);
+                    statusError ? Accent.palette().red() : AccentFrame.label(), mouseX, mouseY);
         }
     }
 }

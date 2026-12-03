@@ -34,8 +34,8 @@ public final class LibraryShelfScreen extends ExtractContainerScreen<LibraryShel
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
         AccentFrame.text(graphics, font, Component.translatable(LibraryContent.SHELF_HELP), 8,
-                LibraryShelfMenu.SLOTS_Y + 21, imageWidth - 16, AccentFrame.LABEL, xm, ym);
-        TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY + 1, AccentFrame.LABEL,
+                LibraryShelfMenu.SLOTS_Y + 21, imageWidth - 16, AccentFrame.label(), xm, ym);
+        TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY + 1, AccentFrame.label(),
                 false);
     }
 }

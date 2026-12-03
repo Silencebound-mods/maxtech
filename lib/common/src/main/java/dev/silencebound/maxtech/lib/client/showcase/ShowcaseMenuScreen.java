@@ -140,7 +140,7 @@ final class ShowcaseMenuScreen extends ExtractScreen {
         boolean inHall = ShowcaseClient.inHall();
         Component count = Component.translatable(inHall ? ShowcaseTexts.MENU_COUNT_HALL : ShowcaseTexts.MENU_COUNT,
                 available.size());
-        TextScale.text(graphics, font, count, left + 142, top + 8, Accent.LABEL, false);
+        TextScale.text(graphics, font, count, left + 142, top + 8, Accent.palette().label(), false);
         if (inHall) {
             Component back = Component.translatable(ShowcaseTexts.MENU_BACK);
             int backWidth = font.width(back) + 10;
@@ -184,7 +184,7 @@ final class ShowcaseMenuScreen extends ExtractScreen {
         Component last = ago < 0
                 ? Component.translatable(ShowcaseTexts.MENU_NEVER)
                 : Component.translatable(ShowcaseTexts.MENU_LAST_RUN, ago / 1200);
-        Accent.text(graphics, font, last, x, y + 3, left + WIDTH - 6 - x, Accent.LABEL, mouseX, mouseY);
+        Accent.text(graphics, font, last, x, y + 3, left + WIDTH - 6 - x, Accent.palette().label(), mouseX, mouseY);
     }
 
     /** The mod chips: All, every mod with stations, and every optional mod a station needs. */
@@ -278,7 +278,7 @@ final class ShowcaseMenuScreen extends ExtractScreen {
         scroll = Math.clamp(scroll, 0, Math.max(0, total - room));
         if (lines.isEmpty()) {
             TextScale.text(graphics, font, Component.translatable(ShowcaseTexts.MENU_EMPTY), left + 8, listTop + 2,
-                    Accent.LABEL, false);
+                    Accent.palette().label(), false);
             return;
         }
         graphics.enableScissor(left + 3, listTop, left + WIDTH - 3, listBottom);
@@ -305,7 +305,7 @@ final class ShowcaseMenuScreen extends ExtractScreen {
         Component label = Component.translatable(ShowcaseTexts.MENU_GROUP, ShowcaseEnvironment.name(area.mod()),
                 area.title());
         TextScale.text(graphics, font, Component.literal(collapsed ? "+ " : "- ").append(label), left + 8, y + 4,
-                Accent.CYAN, false);
+                Accent.theme().heading(), false);
         hits.add(left + 6, y, WIDTH - 12, ROW, () -> {
             if (!COLLAPSED.remove(area.id())) {
                 COLLAPSED.add(area.id());
@@ -320,11 +320,11 @@ final class ShowcaseMenuScreen extends ExtractScreen {
         Accent.dot(graphics, left + 12, y + 3, AccentStatus.SIZE, statusColour(status));
         int x = left + 22;
         int titleRoom = WIDTH - 22 - ACTION - 50;
-        Accent.text(graphics, font, station.title(), x, y + 2, titleRoom, Accent.TEXT, mouseX, mouseY);
+        Accent.text(graphics, font, station.title(), x, y + 2, titleRoom, Accent.theme().text(), mouseX, mouseY);
         int after = x + Math.min(font.width(station.title()), titleRoom) + 4;
         if (entry.map(ShowcaseState.Entry::isNew).orElse(true)) {
             AccentTag.draw(graphics, font, after, y + 1, Component.translatable(ShowcaseTexts.MENU_NEW).getString(),
-                    Accent.GOLD);
+                    Accent.palette().gold());
         }
         boolean built = entry.map(e -> e.built() > 0).orElse(false);
         Component action = Component.translatable(built ? ShowcaseTexts.MENU_GOTO : ShowcaseTexts.MENU_BUILD);
@@ -339,9 +339,9 @@ final class ShowcaseMenuScreen extends ExtractScreen {
     private void drawDevRow(GuiGraphicsExtractor graphics, int y, int listTop, int listBottom, int mouseX, int mouseY) {
         int row = y + 2;
         Component label = Component.translatable(ShowcaseTexts.MENU_RESET_STEPS);
-        TextScale.text(graphics, font, label, left + 22, row + 2, Accent.TEXT, false);
+        TextScale.text(graphics, font, label, left + 22, row + 2, Accent.theme().text(), false);
         AccentTag.draw(graphics, font, left + 26 + font.width(label), row + 1,
-                Component.translatable(ShowcaseTexts.MENU_DEV).getString(), Accent.AMBER);
+                Component.translatable(ShowcaseTexts.MENU_DEV).getString(), Accent.palette().amber());
         boolean visible = row >= listTop && row + ROW - 1 <= listBottom;
         hits.button(graphics, font, left + WIDTH - 8 - ACTION, row, ACTION, ROW - 1,
                 Component.translatable(ShowcaseTexts.MENU_RUN), visible, mouseX, mouseY,
@@ -350,26 +350,26 @@ final class ShowcaseMenuScreen extends ExtractScreen {
 
     private void drawLegend(GuiGraphicsExtractor graphics, int y) {
         int x = left + 8;
-        int[] colours = {Accent.GREEN, Accent.RED, Accent.DIM};
+        int[] colours = {Accent.palette().green(), Accent.palette().red(), Accent.palette().dim()};
         String[] keys = {ShowcaseTexts.MENU_PASS, ShowcaseTexts.MENU_FAIL, ShowcaseTexts.MENU_NOT_RUN};
         for (int i = 0; i < colours.length; i++) {
             Accent.dot(graphics, x, y + 2, AccentStatus.SIZE, colours[i]);
             Component label = Component.translatable(keys[i]);
-            TextScale.text(graphics, font, label, x + 8, y, Accent.LABEL, false);
+            TextScale.text(graphics, font, label, x + 8, y, Accent.palette().label(), false);
             x += 14 + font.width(label);
         }
         int tag = AccentTag.draw(graphics, font, x, y - 1, Component.translatable(ShowcaseTexts.MENU_NEW).getString(),
-                Accent.GOLD);
+                Accent.palette().gold());
         TextScale.text(graphics, font, Component.translatable(ShowcaseTexts.MENU_LEGEND_NEW), x + tag + 4, y,
-                Accent.LABEL, false);
+                Accent.palette().label(), false);
     }
 
     private static int statusColour(int status) {
         return switch (status) {
-            case 1 -> Accent.GREEN;
-            case 2 -> Accent.RED;
-            case 3 -> Accent.AMBER;
-            default -> Accent.DIM;
+            case 1 -> Accent.palette().green();
+            case 2 -> Accent.palette().red();
+            case 3 -> Accent.palette().amber();
+            default -> Accent.palette().dim();
         };
     }
 
@@ -394,7 +394,8 @@ final class ShowcaseMenuScreen extends ExtractScreen {
         Component summary = done >= 0
                 ? Component.translatable(ShowcaseTexts.RESULTS_RUNNING, done, state.get().testTotal())
                 : Component.translatable(ShowcaseTexts.RESULTS_SUMMARY, pass, fail, notRun);
-        TextScale.text(graphics, font, summary, left + 8, top + 8, done >= 0 ? Accent.AMBER : Accent.TEXT, false);
+        TextScale.text(graphics, font, summary, left + 8, top + 8,
+                done >= 0 ? Accent.palette().amber() : Accent.theme().text(), false);
         int listTop = top + 22;
         int listBottom = top + panelHeight - 10 - BUTTON;
         List<ShowcaseStation> stations = Showcases.stations();
@@ -445,7 +446,7 @@ final class ShowcaseMenuScreen extends ExtractScreen {
         Optional<ShowcaseState.Entry> entry = state.flatMap(s -> s.entry(station.id()));
         int status = entry.map(ShowcaseState.Entry::status).orElse(0);
         Accent.dot(graphics, left + 12, y + 3, AccentStatus.SIZE, statusColour(status));
-        Accent.text(graphics, font, station.title(), left + 22, y + 2, 150, Accent.TEXT, mouseX, mouseY);
+        Accent.text(graphics, font, station.title(), left + 22, y + 2, 150, Accent.theme().text(), mouseX, mouseY);
         int checked = 0;
         for (ChecklistStep step : station.steps()) {
             if (step.check().isPresent()) {
@@ -460,7 +461,8 @@ final class ShowcaseMenuScreen extends ExtractScreen {
                     entry.map(ShowcaseState.Entry::message).orElse(Component.empty()));
             default -> Component.translatable(ShowcaseTexts.MENU_NOT_RUN);
         };
-        TextScale.text(graphics, font, right, left + WIDTH - 8 - font.width(right), y + 2, Accent.LABEL, false);
+        TextScale.text(graphics, font, right, left + WIDTH - 8 - font.width(right), y + 2, Accent.palette().label(),
+                false);
         if (status != 2) {
             return;
         }
@@ -469,13 +471,13 @@ final class ShowcaseMenuScreen extends ExtractScreen {
         if (failStep >= 1 && failStep <= station.steps().size()) {
             Component step = Component.translatable(ShowcaseTexts.RESULTS_STEP, failStep,
                     station.steps().get(failStep - 1).tryText());
-            Accent.text(graphics, font, step, x, line + 1, WIDTH - 30, Accent.TEXT, mouseX, mouseY);
+            Accent.text(graphics, font, step, x, line + 1, WIDTH - 30, Accent.theme().text(), mouseX, mouseY);
         }
         line += ROW;
         Component message = entry.map(ShowcaseState.Entry::message).orElse(Component.empty());
         List<FormattedCharSequence> wrapped = font.split(message, WIDTH - 30);
         if (!wrapped.isEmpty()) {
-            TextScale.text(graphics, font, wrapped.getFirst(), x, line + 1, Accent.RED, false);
+            TextScale.text(graphics, font, wrapped.getFirst(), x, line + 1, Accent.palette().red(), false);
         }
         line += ROW + 2;
         boolean visible = line >= listTop && line + BUTTON <= listBottom;
@@ -522,7 +524,7 @@ final class ShowcaseMenuScreen extends ExtractScreen {
         Accent.box(graphics, x, y, boxWidth, boxHeight);
         int ty = y + 8;
         for (FormattedCharSequence line : lines) {
-            TextScale.text(graphics, font, line, x + 8, ty, Accent.TEXT, false);
+            TextScale.text(graphics, font, line, x + 8, ty, Accent.theme().text(), false);
             ty += 10;
         }
         int by = y + boxHeight - 8 - BUTTON;

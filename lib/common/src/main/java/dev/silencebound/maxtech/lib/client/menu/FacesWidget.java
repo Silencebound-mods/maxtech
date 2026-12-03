@@ -111,8 +111,8 @@ final class FacesWidget extends ExtractWidget {
     private void extractPreview(GuiGraphicsExtractor graphics, @Nullable Hit hit) {
         int x = getX();
         int y = getY();
-        graphics.fill(x, y, x + width, y + Layout.FACES_PREVIEW, Accent.SLOT_EDGE);
-        graphics.fill(x + 1, y + 1, x + width - 1, y + Layout.FACES_PREVIEW - 1, Accent.SLOT);
+        graphics.fill(x, y, x + width, y + Layout.FACES_PREVIEW, Accent.palette().slotEdge());
+        graphics.fill(x + 1, y + 1, x + width - 1, y + Layout.FACES_PREVIEW - 1, Accent.palette().slot());
         ResourceType<?> kind = node.kinds().get(shownKind);
         int blockId = port.blockState(values()).map(Block::getId).orElse(-1);
         int hovered = hit != null && hit.kind() == shownKind ? hit.face().get3DDataValue() : -1;
@@ -127,7 +127,7 @@ final class FacesWidget extends ExtractWidget {
         Minecraft minecraft = Minecraft.getInstance();
         // The kind's name in the empty cells right of the top face.
         Accent.text(graphics, minecraft.font, kindName(kind), getX() + 2 * Layout.FACE + 2, top + 5,
-                2 * Layout.FACE - 2, theme.text(), mouseX, mouseY);
+                2 * Layout.FACE - 2, Accent.theme(theme).text(), mouseX, mouseY);
         Set<PortFaceMode> allowed = port.allowed(values(), kind);
         Direction facing = reference();
         for (int f = 0; f < FACES.length; f++) {
@@ -143,7 +143,8 @@ final class FacesWidget extends ExtractWidget {
             } else if (colour == 0) {
                 Accent.face(graphics, cx, cy, Layout.FACE, Layout.FACE, over, theme);
             } else {
-                graphics.fill(cx, cy, cx + Layout.FACE, cy + Layout.FACE, over ? theme.accent() : Accent.SLOT_EDGE);
+                graphics.fill(cx, cy, cx + Layout.FACE, cy + Layout.FACE,
+                        over ? Accent.theme(theme).accent() : Accent.palette().slotEdge());
                 graphics.fill(cx + 1, cy + 1, cx + Layout.FACE - 1, cy + Layout.FACE - 1, colour);
             }
         }
