@@ -1,8 +1,10 @@
 package dev.silencebound.maxtech.lib.client.logic;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 import dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck;
+import dev.silencebound.maxtech.lib.api.client.gui.Motion;
 import dev.silencebound.maxtech.lib.api.client.gui.StatusPalette;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
@@ -15,6 +17,7 @@ import dev.silencebound.maxtech.lib.client.gui.SidePanel;
 import dev.silencebound.maxtech.lib.logic.LogicCompiler;
 import dev.silencebound.maxtech.lib.logic.LogicGraph;
 import dev.silencebound.maxtech.lib.logic.LogicNode;
+import dev.silencebound.maxtech.lib.logic.NodeGroup;
 import dev.silencebound.maxtech.lib.logic.NodeSettings;
 import dev.silencebound.maxtech.lib.logic.NodeType;
 import dev.silencebound.maxtech.lib.logic.NodeTypes;
@@ -22,21 +25,28 @@ import dev.silencebound.maxtech.lib.logic.Port;
 import dev.silencebound.maxtech.lib.logic.PortType;
 import dev.silencebound.maxtech.lib.logic.Sequences;
 import dev.silencebound.maxtech.lib.logic.Wire;
+import dev.silencebound.maxtech.lib.logic.editor.CanvasEdits;
 import dev.silencebound.maxtech.lib.logic.editor.EditorGraph;
 import dev.silencebound.maxtech.lib.logic.editor.EditorLang;
 import dev.silencebound.maxtech.lib.logic.editor.EditorNote;
 import dev.silencebound.maxtech.lib.logic.editor.LiveLine;
+import dev.silencebound.maxtech.lib.logic.editor.NodeArrange;
 import dev.silencebound.maxtech.lib.logic.editor.NodeLayout;
 import dev.silencebound.maxtech.lib.logic.editor.Palette;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import net.minecraft.ChatFormatting;
@@ -98,7 +108,7 @@ public final class NodeCanvas<K> {
     }
 
     private enum Drag {
-        NONE, PAN, NODE, WIRE, PALETTE, MAP
+        NONE, PAN, NODE, WIRE, PALETTE, MAP, BOX
     }
 
     /** The palette row's text starts this far into the body (after the category mark). */
@@ -114,6 +124,10 @@ public final class NodeCanvas<K> {
     private static final int STUB = 6;
     private static final long FLASH_MILLIS = 3500;
     private static final int PIN_MARK = 0xFF40C8E0;
+    /** The room a group's frame leaves around its nodes, and the height of its title bar. */
+    private static final int GROUP_PAD = 6;
+    private static final int GROUP_BAR = Accent.ROW;
+    private static final int GLIDE_MILLIS = Motion.SLIDE_MS;
 
     // Colours: Accent Frame for the frame, the concept page's port colours for wires and ports.
     /** The canvas's background. */
@@ -190,7 +204,26 @@ public final class NodeCanvas<K> {
     private List<Component> whyLines = List.of();
 
     // Selection and dragging.
+    /** The single selected node, or -1 (none, or several: see {@link #selection}). */
     private int selected = -1;
+    private final IntOpenHashSet selection = new IntOpenHashSet();
+    private int selectedGroup = -1;
+    /** The group whose title is being typed, or -1; the buffer is what is typed so far. */
+    private int renaming = -1;
+    private String renameBuffer = "";
+    private Set<Integer> dragIds = Set.of();
+    private double boxX0;
+    private double boxY0;
+    private double boxX1;
+    private double boxY1;
+    private boolean boxAdditive;
+    /** Node ids hidden inside a collapsed group, with the group's id. */
+    private final Int2IntOpenHashMap collapsedOf = new Int2IntOpenHashMap();
+    /** Where nodes were before the last arrange, as offsets that shrink to zero while they glide. */
+    private final Glide glide = new Glide(GLIDE_MILLIS);
+    /** The untitled-group name, read once (the language does not change while a canvas is open). */
+    private @Nullable String defaultGroupTitle;
+    private final int[] rect = new int[4];
     private @Nullable Wire selectedWire;
     private Drag drag = Drag.NONE;
     private int dragNode = -1;
@@ -325,26 +358,51 @@ public final class NodeCanvas<K> {
         return errors;
     }
 
-    /** Selects node {@code id} (-1 for none); the host hears of a change. */
+    /** Selects node {@code id} alone (-1 for none); the host hears of a change. */
     public void select(int id) {
-        if (selected != id) {
-            selected = id;
+        selection.clear();
+        if (id >= 0) {
+            selection.add(id);
+        }
+        selectedGroup = -1;
+        updatePrimary();
+    }
+
+    /** How many nodes are selected. */
+    public int selectionSize() {
+        return selection.size();
+    }
+
+    private void updatePrimary() {
+        int next = selection.size() == 1 ? selection.iterator().nextInt() : -1;
+        if (next != selected) {
+            selected = next;
             selectedWire = null;
-            host.selected(id);
+            host.selected(next);
         }
     }
 
-    /** Deletes the selected wire or node. */
+    /** Deletes the selected wire, group frame (its nodes stay) or nodes. */
     public void deleteSelection() {
         Wire wire = selectedWire;
         if (wire != null) {
             host.change(g -> g.remove(wire));
             selectedWire = null;
-        } else if (selected >= 0) {
-            int id = selected;
-            if (host.change(g -> g.remove(id))) {
-                selected = -1;
-                host.selected(-1);
+        } else if (selectedGroup >= 0) {
+            int id = selectedGroup;
+            host.change(g -> g.removeGroup(id));
+            selectedGroup = -1;
+        } else if (!selection.isEmpty()) {
+            int[] ids = selection.toIntArray();
+            if (host.change(g -> {
+                boolean any = false;
+                for (int id : ids) {
+                    any |= g.remove(id);
+                }
+                return any;
+            })) {
+                selection.clear();
+                updatePrimary();
             }
         }
     }
@@ -379,8 +437,21 @@ public final class NodeCanvas<K> {
             summaries.put(node.id(), NodeLayout.fitLine(summary, width, font::width));
             fullSummaries.put(node.id(), summary);
         }
-        if (selected >= 0 && !byId.containsKey(selected)) {
-            selected = -1;
+        collapsedOf.clear();
+        for (NodeGroup group : current.groups()) {
+            if (group.collapsed()) {
+                for (int member : group.members()) {
+                    collapsedOf.put(member, group.id());
+                }
+            }
+        }
+        selection.removeIf(id -> !byId.containsKey(id) || collapsedOf.containsKey(id));
+        if (selectedGroup >= 0 && current.group(selectedGroup) == null) {
+            selectedGroup = -1;
+        }
+        selected = selection.size() == 1 ? selection.iterator().nextInt() : -1;
+        if (renaming >= 0 && current.group(renaming) == null) {
+            renaming = -1;
         }
         LogicGraph<K> snapshot = current.snapshot();
         notes = EditorNote.of(LogicCompiler.compile(snapshot, host.maxNodes()), host.labels());
@@ -465,6 +536,137 @@ public final class NodeCanvas<K> {
         return NodeLayout.width(font.width(title(type)), 0);
     }
 
+    // ---- groups and glide
+
+    private int gx(LogicNode<K> node) {
+        return glide.x(node, Motion.now());
+    }
+
+    private int gy(LogicNode<K> node) {
+        return glide.y(node, Motion.now());
+    }
+
+    /** Starts the glide of the nodes {@code before} (ids to old x, y) to where they are now. */
+    private void startGlide(Int2ObjectOpenHashMap<int[]> before) {
+        glide.start(before, byId, Motion.now(), Motion.level().transitions());
+    }
+
+    private String groupTitle(NodeGroup group) {
+        if (!group.title().isEmpty()) {
+            return group.title();
+        }
+        String fallback = defaultGroupTitle;
+        if (fallback == null) {
+            fallback = I18n.get(EditorLang.GROUP_DEFAULT);
+            defaultGroupTitle = fallback;
+        }
+        return fallback;
+    }
+
+    /** The colour of palette slot {@code index} (wraps). */
+    public static int groupColour(int index) {
+        return switch (Math.floorMod(index, 6)) {
+            case 0 -> AccentFrame.accent();
+            case 1 -> Accent.AMBER;
+            case 2 -> Accent.GREEN;
+            case 3 -> Accent.RED;
+            case 4 -> 0xFF9B7BE0;
+            default -> Accent.GOLD;
+        };
+    }
+
+    /**
+     * Puts the frame of {@code group} (its title bar when collapsed) into {@link #rect} as x, y, width, height in
+     * canvas units; false when none of its nodes is on the canvas.
+     */
+    private boolean groupRect(NodeGroup group) {
+        int minX = Integer.MAX_VALUE;
+        int minY = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE;
+        int maxY = Integer.MIN_VALUE;
+        for (int id : group.members()) {
+            LogicNode<K> node = byId.get(id);
+            if (node != null) {
+                minX = Math.min(minX, gx(node));
+                minY = Math.min(minY, gy(node));
+                maxX = Math.max(maxX, gx(node) + width(node));
+                maxY = Math.max(maxY, gy(node) + height(node));
+            }
+        }
+        if (minX == Integer.MAX_VALUE) {
+            return false;
+        }
+        rect[0] = minX - GROUP_PAD;
+        rect[1] = minY - GROUP_PAD - GROUP_BAR;
+        rect[2] = maxX - minX + 2 * GROUP_PAD;
+        rect[3] = maxY - minY + 2 * GROUP_PAD + GROUP_BAR;
+        if (group.collapsed()) {
+            rect[2] = Math.min(rect[2], Math.max(64, font.width(groupTitle(group)) + 2 * GROUP_BAR + 4));
+            rect[3] = GROUP_BAR;
+        }
+        return true;
+    }
+
+    /** The group whose title bar is at canvas point ({@code cx}, {@code cy}), or -1. */
+    private int groupBarAt(double cx, double cy) {
+        EditorGraph<K> current = graph;
+        if (current == null) {
+            return -1;
+        }
+        List<NodeGroup> groups = current.groups();
+        for (int i = groups.size() - 1; i >= 0; i--) {
+            if (groupRect(groups.get(i)) && cx >= rect[0] && cx < rect[0] + rect[2] && cy >= rect[1]
+                    && cy < rect[1] + GROUP_BAR) {
+                return groups.get(i).id();
+            }
+        }
+        return -1;
+    }
+
+    private void drawGroup(GuiGraphicsExtractor graphics, NodeGroup group, double cx, double cy) {
+        if (!groupRect(group)) {
+            return;
+        }
+        int x = rect[0];
+        int y = rect[1];
+        int w = rect[2];
+        int h = rect[3];
+        int colour = groupColour(group.colour());
+        int rgb = colour & 0xFFFFFF;
+        boolean selectedFrame = group.id() == selectedGroup;
+        if (!group.collapsed()) {
+            graphics.fill(x, y, x + w, y + h, 0x28000000 | rgb);
+        }
+        graphics.fill(x, y, x + w, y + GROUP_BAR, 0xA0000000 | rgb);
+        graphics.outline(x, y, w, h, selectedFrame ? SELECTED : 0xFF000000 | rgb);
+        // Chevron (collapse), title and the colour swatch.
+        int mid = y + GROUP_BAR / 2;
+        if (group.collapsed()) {
+            graphics.fill(x + 4, mid - 3, x + 5, mid + 4, 0xFF000000);
+            graphics.fill(x + 5, mid - 2, x + 6, mid + 3, 0xFF000000);
+            graphics.fill(x + 6, mid - 1, x + 7, mid + 2, 0xFF000000);
+        } else {
+            graphics.fill(x + 3, mid - 2, x + 10, mid - 1, 0xFF000000);
+            graphics.fill(x + 4, mid - 1, x + 9, mid, 0xFF000000);
+            graphics.fill(x + 5, mid, x + 8, mid + 1, 0xFF000000);
+            graphics.fill(x + 6, mid + 1, x + 7, mid + 2, 0xFF000000);
+        }
+        String title = group.id() == renaming ? renameBuffer : groupTitle(group);
+        int room = w - 2 * GROUP_BAR + 2;
+        String fitted = TextFit.fit(title, room, font::width);
+        TextScale.text(graphics, font, fitted, x + GROUP_BAR, y + (GROUP_BAR - 8) / 2 + 1, 0xFFFFFFFF, false);
+        if (group.id() == renaming && (!Motion.level().transitions() || Motion.now() / 500 % 2 == 0)) {
+            int caret = x + GROUP_BAR + font.width(fitted);
+            graphics.fill(caret, y + 2, caret + 1, y + GROUP_BAR - 2, 0xFFFFFFFF);
+        }
+        graphics.fill(x + w - 9, y + 3, x + w - 3, y + GROUP_BAR - 3, 0xFF000000 | rgb);
+        graphics.outline(x + w - 9, y + 3, 6, GROUP_BAR - 6, 0xFF000000);
+        if (cy >= y && cy < y + GROUP_BAR && cx >= x && cx < x + w) {
+            tooltip = List.of(Component.literal(groupTitle(group)),
+                    Component.translatable(EditorLang.GROUP_TIP).withStyle(ChatFormatting.GRAY));
+        }
+    }
+
     // ---- live values
 
     /**
@@ -499,6 +701,7 @@ public final class NodeCanvas<K> {
 
     /** Remakes the live lines while a delay counts down; call each tick. */
     public void tick() {
+        glide.finish(Motion.now());
         if (liveCountdown) {
             refreshLiveLines();
         }
@@ -696,19 +899,24 @@ public final class NodeCanvas<K> {
         for (int y = firstY; y < viewBottom; y += GRID) {
             graphics.fill(view.scrollX(), y, viewRight, y + 1, GRID_COLOUR);
         }
+        for (NodeGroup group : current.groups()) {
+            drawGroup(graphics, group, cx, cy);
+        }
         for (int i = 0; i < wires.length; i++) {
             drawWire(graphics, i);
         }
         int hoverNode = overCanvas && drag == Drag.NONE && !quick.isOpen() ? nodeAt(cx, cy) : -1;
         for (LogicNode<K> node : current.nodes()) {
-            drawNode(graphics, node, node.id() == hoverNode, cx, cy, overCanvas && !quick.contains(ux, uy));
+            if (!collapsedOf.containsKey(node.id())) {
+                drawNode(graphics, node, node.id() == hoverNode, cx, cy, overCanvas && !quick.contains(ux, uy));
+            }
         }
         if (drag == Drag.WIRE || pending) {
             LogicNode<K> from = byId.get(wireNode);
             if (from != null) {
                 int port = NodeLook.index(ports(from, wireFromOutput), wirePort);
-                int px = from.x() + NodeLayout.portX(wireFromOutput, width(from));
-                int py = from.y() + NodeLayout.portY(Math.max(0, port));
+                int px = gx(from) + NodeLayout.portX(wireFromOutput, width(from));
+                int py = gy(from) + NodeLayout.portY(Math.max(0, port));
                 int ex = (int) Math.round(wireX);
                 int ey = (int) Math.round(wireY);
                 int count = wireFromOutput
@@ -723,6 +931,14 @@ public final class NodeCanvas<K> {
             int y = (int) Math.floor(cy) - NodeLayout.HEADER / 2;
             graphics.outline(x, y, width(dragged), paletteTypeHeight,
                     NodeArt.categoryColour(NodeLook.category(dragged)));
+        }
+        if (drag == Drag.BOX) {
+            int bx = (int) Math.floor(Math.min(boxX0, boxX1));
+            int by = (int) Math.floor(Math.min(boxY0, boxY1));
+            int bw = (int) Math.ceil(Math.abs(boxX1 - boxX0));
+            int bh = (int) Math.ceil(Math.abs(boxY1 - boxY0));
+            graphics.fill(bx, by, bx + bw, by + bh, 0x283FC3E0);
+            graphics.outline(bx, by, bw, bh, AccentFrame.accent());
         }
         graphics.pose().popMatrix();
         CanvasFade.draw(graphics, left, top, right, bottom, CANVAS);
@@ -744,6 +960,9 @@ public final class NodeCanvas<K> {
             return;
         }
         int count = route(from, wireOut[i], to, wireIn[i]);
+        if (count == 0) {
+            return;
+        }
         LogicPortType type = wireTypes[i];
         int colour = wireLit[i] ? 0xFFFFC070 : NodeArt.portColour(type);
         if (wire.equals(selectedWire)) {
@@ -761,16 +980,37 @@ public final class NodeCanvas<K> {
         }
     }
 
-    /** Routes the wire from {@code from}'s output {@code out} to {@code to}'s input {@code in} into {@link #route}. */
+    /**
+     * Routes the wire from {@code from}'s output {@code out} to {@code to}'s input {@code in} into {@link #route}; a
+     * node inside a collapsed group is reached at the group's title bar. 0 when both ends are in one collapsed group.
+     */
     private int route(LogicNode<K> from, int out, LogicNode<K> to, int in) {
-        return RightAngleWire.route(from.x() + width(from) + 3, from.y() + NodeLayout.portY(out), to.x() - 3,
-                to.y() + NodeLayout.portY(in), STUB, route);
+        int sx = gx(from) + width(from) + 3;
+        int sy = gy(from) + NodeLayout.portY(out);
+        int ex = gx(to) - 3;
+        int ey = gy(to) + NodeLayout.portY(in);
+        int fromGroup = collapsedOf.getOrDefault(from.id(), -1);
+        int toGroup = collapsedOf.getOrDefault(to.id(), -1);
+        if (fromGroup >= 0 && fromGroup == toGroup) {
+            return 0;
+        }
+        EditorGraph<K> current = graph;
+        NodeGroup group;
+        if (fromGroup >= 0 && current != null && (group = current.group(fromGroup)) != null && groupRect(group)) {
+            sx = rect[0] + rect[2] + 3;
+            sy = rect[1] + GROUP_BAR / 2;
+        }
+        if (toGroup >= 0 && current != null && (group = current.group(toGroup)) != null && groupRect(group)) {
+            ex = rect[0] - 3;
+            ey = rect[1] + GROUP_BAR / 2;
+        }
+        return RightAngleWire.route(sx, sy, ex, ey, STUB, route);
     }
 
     private void drawNode(GuiGraphicsExtractor graphics, LogicNode<K> node, boolean hovered, double cx, double cy,
             boolean overCanvas) {
-        int x = node.x();
-        int y = node.y();
+        int x = gx(node);
+        int y = gy(node);
         int height = height(node);
         int width = width(node);
         if (x > view.scrollX() + view.visibleWidth() + 8 || y > view.scrollY() + view.visibleHeight() + 8
@@ -787,7 +1027,7 @@ public final class NodeCanvas<K> {
             }
         }
         boolean why = inWhy(node.id());
-        int edge = node.id() == selected
+        int edge = selection.contains(node.id())
                 ? SELECTED
                 : error ? StatusPalette.bad() : why ? WHY_MARK : warning ? StatusPalette.warn() : 0;
         if (edge != 0) {
@@ -984,6 +1224,9 @@ public final class NodeCanvas<K> {
         List<LogicNode<K>> nodes = current.nodes();
         for (int i = nodes.size() - 1; i >= 0; i--) {
             LogicNode<K> node = nodes.get(i);
+            if (collapsedOf.containsKey(node.id())) {
+                continue;
+            }
             int inputs = ports(node, false).size();
             int outputs = ports(node, true).size();
             double x = cx - node.x();
@@ -1061,9 +1304,21 @@ public final class NodeCanvas<K> {
      * quick-add search with every node.
      */
     public boolean mouseClicked(int button, double ux, double uy, boolean doubleClick) {
+        return mouseClicked(button, ux, uy, doubleClick, false);
+    }
+
+    /**
+     * {@link #mouseClicked(int, double, double, boolean)} with the shift key: shift-click adds a node to the selection
+     * or takes it out, and a box drawn with shift held adds to the selection.
+     */
+    public boolean mouseClicked(int button, double ux, double uy, boolean doubleClick, boolean shift) {
         EditorGraph<K> current = graph;
         if (current == null) {
             return false;
+        }
+        if (renaming >= 0) {
+            commitRename();
+            return true;
         }
         if (quick.isOpen()) {
             NodeType picked = button == 0 ? quick.click(ux, uy) : null;
@@ -1117,6 +1372,9 @@ public final class NodeCanvas<K> {
         List<LogicNode<K>> nodes = current.nodes();
         for (int i = nodes.size() - 1; i >= 0; i--) {
             LogicNode<K> node = nodes.get(i);
+            if (collapsedOf.containsKey(node.id())) {
+                continue;
+            }
             List<LogicPort> inputs = ports(node, false);
             List<LogicPort> outputs = ports(node, true);
             int hit = NodeLayout.portAt(inputs.size(), outputs.size(), width(node), cx - node.x(), cy - node.y());
@@ -1130,15 +1388,24 @@ public final class NodeCanvas<K> {
         int id = nodeAt(cx, cy);
         if (id >= 0) {
             LogicNode<K> node = byId.get(id);
-            select(id);
-            current.raise(id);
-            if (node != null && host.editable()) {
-                drag = Drag.NODE;
-                dragNode = id;
-                grabX = cx - node.x();
-                grabY = cy - node.y();
-                dragBefore = current.snapshot();
+            selectedGroup = -1;
+            if (shift) {
+                if (!selection.remove(id)) {
+                    selection.add(id);
+                }
+                updatePrimary();
+            } else if (!selection.contains(id)) {
+                select(id);
             }
+            current.raise(id);
+            if (node != null && host.editable() && selection.contains(id)) {
+                startDrag(current, id, cx, cy, selection);
+            }
+            return true;
+        }
+        int bar = groupBarAt(cx, cy);
+        if (bar >= 0) {
+            clickGroupBar(current, bar, cx, cy, doubleClick);
             return true;
         }
         Wire wire = wireAt(cx, cy);
@@ -1147,14 +1414,75 @@ public final class NodeCanvas<K> {
             selectedWire = wire;
             return true;
         }
-        select(-1);
+        if (!shift) {
+            select(-1);
+        }
         selectedWire = null;
         if (doubleClick && host.editable()) {
             openQuick(Palette.allTypes(), false, 0, cx, cy, ux, uy);
             return true;
         }
-        drag = Drag.PAN;
+        // Empty canvas: a drag draws a selection box (the right button pans).
+        drag = Drag.BOX;
+        boxX0 = cx;
+        boxY0 = cy;
+        boxX1 = cx;
+        boxY1 = cy;
+        boxAdditive = shift;
         return true;
+    }
+
+    private void startDrag(EditorGraph<K> current, int reference, double cx, double cy, Collection<Integer> ids) {
+        LogicNode<K> node = byId.get(reference);
+        if (node == null) {
+            return;
+        }
+        drag = Drag.NODE;
+        dragNode = reference;
+        dragIds = new HashSet<>(ids);
+        grabX = cx - node.x();
+        grabY = cy - node.y();
+        dragBefore = current.snapshot();
+    }
+
+    /**
+     * A click on group {@code id}'s title bar: the chevron collapses, the swatch recolours, else it drags or renames.
+     */
+    private void clickGroupBar(EditorGraph<K> current, int id, double cx, double cy, boolean doubleClick) {
+        NodeGroup group = current.group(id);
+        if (group == null || !groupRect(group)) {
+            return;
+        }
+        boolean chevron = cx < rect[0] + GROUP_BAR - 2;
+        boolean swatch = cx >= rect[0] + rect[2] - GROUP_BAR;
+        if (host.editable() && chevron) {
+            host.change(g -> g.collapseGroup(id, !group.collapsed()));
+        } else if (host.editable() && swatch) {
+            host.change(g -> g.recolourGroup(id, Math.floorMod(group.colour() + 1, 6)));
+        } else if (host.editable() && doubleClick) {
+            startRename(group);
+        } else {
+            selection.clear();
+            selectedGroup = id;
+            updatePrimary();
+            selectedWire = null;
+            if (host.editable() && !group.members().isEmpty()) {
+                startDrag(current, group.members().get(0), cx, cy, group.members());
+            }
+        }
+    }
+
+    private void startRename(NodeGroup group) {
+        selectedGroup = group.id();
+        renaming = group.id();
+        renameBuffer = group.title();
+    }
+
+    private void commitRename() {
+        int id = renaming;
+        String title = renameBuffer.strip();
+        renaming = -1;
+        host.change(g -> g.renameGroup(id, title));
     }
 
     // ---- quick-add
@@ -1165,18 +1493,38 @@ public final class NodeCanvas<K> {
                 view.viewWidth(), view.viewHeight(), this::title);
     }
 
-    /** Whether the quick-add search is open; the host then sends it keys and characters first. */
-    public boolean quickOpen() {
-        return quick.isOpen();
+    /**
+     * Whether the quick-add search is open or a group is being renamed; the host then sends keys, characters and clicks
+     * to the canvas first.
+     */
+    public boolean modalOpen() {
+        return quick.isOpen() || renaming >= 0;
     }
 
-    /** A typed character for the quick-add search; whether it took it. */
+    /** A typed character for the quick-add search or a group title; whether it took it. */
     public boolean charTyped(int codepoint) {
+        if (renaming >= 0) {
+            if (codepoint >= ' ' && codepoint != 127 && codepoint != 167
+                    && renameBuffer.length() < NodeGroup.MAX_TITLE) {
+                renameBuffer += Character.toString(codepoint);
+            }
+            return true;
+        }
         return quick.charTyped(codepoint);
     }
 
-    /** A key for the quick-add search (it takes every key while open); whether it took it. */
+    /** A key for the quick-add search or a group title (they take every key while open); whether it took it. */
     public boolean keyPressed(int key) {
+        if (renaming >= 0) {
+            if (key == InputConstants.KEY_ESCAPE) {
+                renaming = -1;
+            } else if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
+                commitRename();
+            } else if (key == InputConstants.KEY_BACKSPACE && !renameBuffer.isEmpty()) {
+                renameBuffer = renameBuffer.substring(0, renameBuffer.length() - 1);
+            }
+            return true;
+        }
         if (!quick.isOpen()) {
             return false;
         }
@@ -1238,7 +1586,30 @@ public final class NodeCanvas<K> {
                 && ux < last.x() + last.width()) {
             return true;
         }
+        LayoutCheck.Box firstTool = tool(0);
+        LayoutCheck.Box lastTool = tool(CanvasOverlay.TOOLS - 1);
+        if (uy >= firstTool.y() && uy < firstTool.y() + CanvasOverlay.BUTTON && ux >= firstTool.x()
+                && ux < lastTool.x() + lastTool.width()) {
+            return true;
+        }
         return mapShown() && inBox(mapBox(), ux, uy);
+    }
+
+    private LayoutCheck.Box tool(int part) {
+        return CanvasOverlay.tool(view.viewX(), view.viewY(), view.viewHeight(), part);
+    }
+
+    private boolean toolEnabled(int part) {
+        EditorGraph<K> current = graph;
+        if (current == null || !host.editable()) {
+            return false;
+        }
+        return switch (part) {
+            case CanvasOverlay.TOOL_GROUP -> !selection.isEmpty();
+            case CanvasOverlay.TOOL_LEFT, CanvasOverlay.TOOL_TOP -> selection.size() >= 2;
+            case CanvasOverlay.TOOL_SPREAD_H, CanvasOverlay.TOOL_SPREAD_V -> selection.size() >= 3;
+            default -> current.size() >= 2;
+        };
     }
 
     private static boolean inBox(LayoutCheck.Box box, double x, double y) {
@@ -1279,12 +1650,63 @@ public final class NodeCanvas<K> {
                 return true;
             }
         }
+        for (int part = 0; part < CanvasOverlay.TOOLS; part++) {
+            if (inBox(tool(part), ux, uy)) {
+                if (toolEnabled(part)) {
+                    runTool(part);
+                }
+                return true;
+            }
+        }
         if (mapShown() && inBox(mapBox(), ux, uy)) {
             drag = Drag.MAP;
             moveToMap(ux, uy);
             return true;
         }
         return false;
+    }
+
+    /** Groups the selection, or aligns, spreads or tidies it (the whole rule for a tidy of fewer than two nodes). */
+    private void runTool(int part) {
+        EditorGraph<K> current = graph;
+        if (current == null) {
+            return;
+        }
+        if (part == CanvasOverlay.TOOL_GROUP) {
+            int[] added = {-1};
+            Set<Integer> ids = new HashSet<>(selection);
+            if (host.change(g -> {
+                added[0] = g.addGroup(ids, "", current.groups().size());
+                return added[0] >= 0;
+            })) {
+                NodeGroup group = current.group(added[0]);
+                if (group != null) {
+                    selection.clear();
+                    updatePrimary();
+                    startRename(group);
+                }
+            }
+            return;
+        }
+        boolean whole = part == CanvasOverlay.TOOL_TIDY && selection.size() < 2;
+        List<NodeArrange.Box> boxes = new ArrayList<>();
+        Int2ObjectOpenHashMap<int[]> before = new Int2ObjectOpenHashMap<>();
+        for (LogicNode<K> node : current.nodes()) {
+            if (whole || selection.contains(node.id())) {
+                boxes.add(new NodeArrange.Box(node.id(), node.x(), node.y(), width(node), height(node)));
+                before.put(node.id(), new int[]{node.x(), node.y()});
+            }
+        }
+        List<NodeArrange.Box> moved = switch (part) {
+            case CanvasOverlay.TOOL_LEFT -> NodeArrange.alignLeft(boxes);
+            case CanvasOverlay.TOOL_TOP -> NodeArrange.alignTop(boxes);
+            case CanvasOverlay.TOOL_SPREAD_H -> NodeArrange.distributeHorizontally(boxes);
+            case CanvasOverlay.TOOL_SPREAD_V -> NodeArrange.distributeVertically(boxes);
+            default -> NodeArrange.tidy(boxes, current.wires());
+        };
+        if (CanvasEdits.place(host::change, moved)) {
+            startGlide(before);
+        }
     }
 
     /** Centres the view on the canvas point under minimap point ({@code ux}, {@code uy}). */
@@ -1310,8 +1732,60 @@ public final class NodeCanvas<K> {
                 tooltip = List.of(Component.translatable(tips[part]));
             }
         }
+        String[] toolTips = {EditorLang.TOOL_GROUP, EditorLang.TOOL_LEFT, EditorLang.TOOL_TOP, EditorLang.TOOL_SPREAD_H,
+                EditorLang.TOOL_SPREAD_V, EditorLang.TOOL_TIDY};
+        for (int part = 0; part < CanvasOverlay.TOOLS; part++) {
+            LayoutCheck.Box box = tool(part);
+            boolean enabled = toolEnabled(part);
+            boolean hovered = inBox(box, mx, my) && !quick.contains(mx, my);
+            Accent.button(graphics, font, box.x(), box.y(), box.width(), box.height(), Component.empty(),
+                    hovered && enabled);
+            drawToolIcon(graphics, part, box.x(), box.y(), enabled ? AccentFrame.text() : Accent.palette().dim());
+            if (hovered) {
+                tooltip = List.of(Component.translatable(toolTips[part]));
+            }
+        }
         if (mapShown()) {
             drawMap(graphics);
+        }
+    }
+
+    /** The tool's picture in the 14 x 12 button at ({@code x}, {@code y}), drawn with fills. */
+    private static void drawToolIcon(GuiGraphicsExtractor g, int part, int x, int y, int c) {
+        switch (part) {
+            case CanvasOverlay.TOOL_GROUP -> {
+                g.outline(x + 2, y + 2, 10, 8, c);
+                g.fill(x + 5, y + 5, x + 9, y + 7, c);
+            }
+            case CanvasOverlay.TOOL_LEFT -> {
+                g.fill(x + 3, y + 2, x + 4, y + 10, c);
+                g.fill(x + 5, y + 3, x + 11, y + 5, c);
+                g.fill(x + 5, y + 7, x + 9, y + 9, c);
+            }
+            case CanvasOverlay.TOOL_TOP -> {
+                g.fill(x + 2, y + 3, x + 12, y + 4, c);
+                g.fill(x + 3, y + 5, x + 5, y + 10, c);
+                g.fill(x + 7, y + 5, x + 9, y + 8, c);
+            }
+            case CanvasOverlay.TOOL_SPREAD_H -> {
+                g.fill(x + 2, y + 2, x + 3, y + 10, c);
+                g.fill(x + 11, y + 2, x + 12, y + 10, c);
+                g.fill(x + 6, y + 3, x + 8, y + 9, c);
+            }
+            case CanvasOverlay.TOOL_SPREAD_V -> {
+                g.fill(x + 2, y + 2, x + 12, y + 3, c);
+                g.fill(x + 2, y + 9, x + 12, y + 10, c);
+                g.fill(x + 3, y + 5, x + 11, y + 7, c);
+            }
+            default -> {
+                g.fill(x + 2, y + 5, x + 5, y + 8, c);
+                g.fill(x + 9, y + 2, x + 12, y + 5, c);
+                g.fill(x + 9, y + 7, x + 12, y + 10, c);
+                g.fill(x + 5, y + 6, x + 7, y + 7, c);
+                g.fill(x + 7, y + 3, x + 8, y + 9, c);
+                g.fill(x + 8, y + 3, x + 9, y + 4, c);
+                g.fill(x + 8, y + 8, x + 9, y + 9, c);
+            }
         }
     }
 
@@ -1378,6 +1852,10 @@ public final class NodeCanvas<K> {
             case PAN -> view.drag(dx, dy);
             case NODE -> moveDragged(ux, uy);
             case MAP -> moveToMap(ux, uy);
+            case BOX -> {
+                boxX1 = view.canvasX(ux);
+                boxY1 = view.canvasY(uy);
+            }
             case WIRE -> {
                 wireX = view.canvasX(ux);
                 wireY = view.canvasY(uy);
@@ -1395,17 +1873,19 @@ public final class NodeCanvas<K> {
         }
         int x = NodeLayout.snap((int) Math.round(view.canvasX(ux) - grabX));
         int y = NodeLayout.snap((int) Math.round(view.canvasY(uy) - grabY));
-        LogicGraph<K> before = dragBefore;
-        if (!current.move(dragNode, x, y)) {
+        LogicNode<K> reference = current.node(dragNode);
+        if (reference == null) {
             return;
         }
-        if (before != null) {
-            dragBefore = null;
-            host.moved(before);
+        if (!CanvasEdits.drag(current, dragIds, x - reference.x(), y - reference.y(), dragBefore, host::moved)) {
+            return;
         }
-        LogicNode<K> moved = current.node(dragNode);
-        if (moved != null) {
-            byId.put(dragNode, moved);
+        dragBefore = null;
+        for (int id : dragIds) {
+            LogicNode<K> moved = current.node(id);
+            if (moved != null) {
+                byId.put(id, moved);
+            }
         }
     }
 
@@ -1420,10 +1900,34 @@ public final class NodeCanvas<K> {
             }
             case WIRE -> dropWire(ux, uy);
             case PALETTE -> dropPalette(ux, uy);
+            case BOX -> finishBox();
             default -> {
             }
         }
         return ended != Drag.NONE;
+    }
+
+    /** Selects the nodes the box covers (added to the selection when shift was held). */
+    private void finishBox() {
+        EditorGraph<K> current = graph;
+        double x0 = Math.min(boxX0, boxX1);
+        double x1 = Math.max(boxX0, boxX1);
+        double y0 = Math.min(boxY0, boxY1);
+        double y1 = Math.max(boxY0, boxY1);
+        if (current == null || (x1 - x0 < 3 && y1 - y0 < 3)) {
+            return;
+        }
+        if (!boxAdditive) {
+            selection.clear();
+        }
+        for (LogicNode<K> node : current.nodes()) {
+            if (!collapsedOf.containsKey(node.id()) && node.x() < x1 && node.x() + width(node) > x0 && node.y() < y1
+                    && node.y() + height(node) > y0) {
+                selection.add(node.id());
+            }
+        }
+        selectedGroup = -1;
+        updatePrimary();
     }
 
     private void dropWire(double ux, double uy) {
@@ -1442,6 +1946,9 @@ public final class NodeCanvas<K> {
         List<LogicNode<K>> nodes = current.nodes();
         for (int i = nodes.size() - 1; i >= 0; i--) {
             LogicNode<K> node = nodes.get(i);
+            if (collapsedOf.containsKey(node.id())) {
+                continue;
+            }
             List<LogicPort> inputs = ports(node, false);
             List<LogicPort> outputs = ports(node, true);
             int hit = NodeLayout.portAt(inputs.size(), outputs.size(), width(node), cx - node.x(), cy - node.y());

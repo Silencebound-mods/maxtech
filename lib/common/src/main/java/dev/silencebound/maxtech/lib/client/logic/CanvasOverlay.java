@@ -28,6 +28,16 @@ public final class CanvasOverlay {
     public static final int FIT = 3;
     private static final int[] WIDTHS = {BUTTON, READOUT, BUTTON, FIT_WIDTH};
 
+    /** The selection and arrange tools, left to right in the bottom left corner. */
+    public static final int TOOL_GROUP = 0;
+    public static final int TOOL_LEFT = 1;
+    public static final int TOOL_TOP = 2;
+    public static final int TOOL_SPREAD_H = 3;
+    public static final int TOOL_SPREAD_V = 4;
+    public static final int TOOL_TIDY = 5;
+    public static final int TOOLS = 6;
+    public static final int TOOL_WIDTH = 14;
+
     private CanvasOverlay() {
     }
 
@@ -43,6 +53,12 @@ public final class CanvasOverlay {
             left += WIDTHS[i] + GAP;
         }
         return new LayoutCheck.Box("zoom " + part, left, y + INSET, WIDTHS[part], BUTTON);
+    }
+
+    /** Tool {@code part} in a view at ({@code x}, {@code y}) {@code height} tall. */
+    public static LayoutCheck.Box tool(int x, int y, int height, int part) {
+        return new LayoutCheck.Box("tool " + part, x + INSET + part * (TOOL_WIDTH + GAP), y + height - INSET - BUTTON,
+                TOOL_WIDTH, BUTTON);
     }
 
     /** Whether a view this size has room for the minimap. */

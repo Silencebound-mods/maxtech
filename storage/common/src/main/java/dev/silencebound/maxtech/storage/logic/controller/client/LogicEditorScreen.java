@@ -1450,8 +1450,8 @@ public final class LogicEditorScreen extends ExtractScreen {
     @Override
     public boolean mouseClicked(MouseButtonEvent raw, boolean doubleClick) {
         MouseButtonEvent event = units(raw);
-        if (canvas.quickOpen()) {
-            // The quick-add search is modal: any click goes to it (a pick, or closing it).
+        if (canvas.modalOpen()) {
+            // The quick-add search and a group rename are modal: any click goes to them (a pick, or closing).
             canvas.mouseClicked(event.button(), event.x(), event.y(), false);
             return true;
         }
@@ -1488,7 +1488,7 @@ public final class LogicEditorScreen extends ExtractScreen {
             }
             return true;
         }
-        return canvas.mouseClicked(event.button(), ux, uy, doubleClick);
+        return canvas.mouseClicked(event.button(), ux, uy, doubleClick, Screen.hasShiftDown());
     }
 
     @Override

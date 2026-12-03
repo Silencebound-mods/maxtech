@@ -260,7 +260,7 @@ public final class CardEdits {
                 wires.add(wire);
             }
         }
-        return Result.ok(new LogicGraph<>(nodes, wires));
+        return Result.ok(new LogicGraph<>(nodes, wires, graph.groups()));
     }
 
     private static boolean hasPort(List<Port> ports, String name) {
@@ -637,16 +637,19 @@ public final class CardEdits {
     private static final class Draft<K> {
         private final Map<Integer, LogicNode<K>> nodes = new LinkedHashMap<>();
         private final List<Wire> wires;
+        private final List<NodeGroup> groups;
 
         Draft(LogicGraph<K> graph) {
             for (LogicNode<K> node : graph.nodes()) {
                 nodes.putIfAbsent(node.id(), node);
             }
             wires = new ArrayList<>(graph.wires());
+            groups = graph.groups();
         }
 
         LogicGraph<K> graph() {
-            return new LogicGraph<>(new ArrayList<>(nodes.values()), wires);
+            List<LogicNode<K>> kept = new ArrayList<>(nodes.values());
+            return new LogicGraph<>(kept, wires, NodeGroup.pruned(groups, kept));
         }
 
         boolean empty() {

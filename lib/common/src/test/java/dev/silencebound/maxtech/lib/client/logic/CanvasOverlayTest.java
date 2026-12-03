@@ -60,6 +60,9 @@ class CanvasOverlayTest {
                 for (int part = CanvasOverlay.MINUS; part <= CanvasOverlay.FIT; part++) {
                     parts.add(CanvasOverlay.bar(0, 0, width, part));
                 }
+                for (int tool = 0; tool < CanvasOverlay.TOOLS; tool++) {
+                    parts.add(CanvasOverlay.tool(0, 0, height, tool));
+                }
                 if (CanvasOverlay.roomForMap(width, height)) {
                     parts.add(CanvasOverlay.map(0, 0, width, height));
                 }
