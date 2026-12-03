@@ -49,15 +49,19 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DirectionalBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.PushReaction;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 
@@ -72,7 +76,10 @@ public final class CrafterGameTests {
     private static final String[] NAMES = {"crafter_planks_job", "crafter_stonecutting_job", "crafter_smithing_job",
             "crafter_recipe_changed", "crafter_break_keeps_contents", "crafter_display", "crafter_returns_leftovers",
             "crafter_leftovers_back_off", "crafter_crafts_at_once", "crafter_group_label", "crafter_research_gate",
-            "crafter_broken_in_flight", "crafter_lost_cancelled", "crafter_speed_cards", "crafter_piston_blocked"};
+            "crafter_broken_in_flight", "crafter_lost_cancelled", "crafter_speed_cards", "crafter_piston_blocked",
+            "crafter_unload_keeps_batch", "crafter_creative_drop", "crafter_moved_drops_batch"};
+    /** Runs with {@code crafting.crafterSpeedCards.slots} lowered to 1. */
+    private static final String LOWERED_SLOTS = "crafter_lowered_card_slots";
     private static final StoredKey<ItemKey> LOG = StorageKeys.of(ItemKey.of(Items.OAK_LOG));
     private static final StoredKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
     private static final StoredKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
@@ -109,6 +116,10 @@ public final class CrafterGameTests {
         register(NAMES[12], CrafterGameTests::lostCancelled);
         register(NAMES[13], CrafterGameTests::speedCards);
         register(NAMES[14], CrafterGameTests::pistonBlocked);
+        register(NAMES[15], CrafterGameTests::unloadKeepsBatch);
+        register(NAMES[16], CrafterGameTests::creativeDrop);
+        register(NAMES[17], CrafterGameTests::movedDropsBatch);
+        register(LOWERED_SLOTS, CrafterGameTests::loweredCardSlots);
     }
 
     private CrafterGameTests() {
@@ -129,6 +140,10 @@ public final class CrafterGameTests {
                     : 400;
             StorageTests.test(event, environment, name, MaxtechStorage.id("empty_16x12x16"), timeout);
         }
+        StorageTests.test(event,
+                event.registerEnvironment(MaxtechStorage.id("crafter_one_card_slot"),
+                        new StorageTestEnvironment("crafting.crafterSpeedCards.slots", "1", false)),
+                LOWERED_SLOTS, MaxtechStorage.id("empty_16x12x16"), 200);
     }
 
     /** One oak log to four oak planks. */
@@ -640,6 +655,149 @@ public final class CrafterGameTests {
             placed.applyComponentsFromItemStack(drop);
             helper.assertValueEqual(placed.worker().cards().held(), 2, "the cards are back");
         }).thenSucceed();
+    }
+
+    /**
+     * A chunk unloading with a batch in the Crafter is no break: the batch stays in flight and the job still counts it
+     * as sent, so it is not crafted a second time.
+     */
+    private static void unloadKeepsBatch(GameTestHelper helper) {
+        TestStorage.TestDevice device = jobSetUp(helper);
+        Recipe recipe = BookCrafting.recipe(sugar());
+        UUID[] id = new UUID[1];
+        helper.startSequence().thenWaitUntil(() -> BookCrafting.book(helper, LIBRARY, List.of(recipe)))
+                .thenExecute(() -> {
+                    NetworkState network = network(crafterAt(helper));
+                    NetworkGameTests.insert(network, HONEY, 2);
+                    device.provider.refuseInserts = true;
+                    id[0] = submit(helper, network, SUGAR, 3);
+                }).thenWaitUntil(() -> helper.assertTrue(crafterAt(helper).worker().inFlight() > 0, "crafting"))
+                .thenExecute(() -> {
+                    CrafterBlockEntity crafter = crafterAt(helper);
+                    NetworkState network = network(crafter);
+                    JobRun run = run(helper, id[0]);
+                    helper.assertValueEqual(run.sent(0), 1L, "one craft sent");
+                    // What NeoForge does when the chunk goes: the unload hook, then removal.
+                    crafter.onChunkUnloaded();
+                    crafter.setRemoved();
+                    helper.assertTrue(crafter.worker().inFlight() > 0, "the batch stays in the Crafter");
+                    helper.assertValueEqual(run.sent(0), 1L, "the job still counts it as sent");
+                    helper.assertValueEqual(network.contents().amount(HONEY), 1L, "no retry took the spare honey");
+                    JobQueue.cancel(helper.getLevel(), id[0]);
+                }).thenSucceed();
+    }
+
+    /**
+     * A creative player breaking a Crafter that holds results and cards gets it as an item with both, like a shulker
+     * box; an empty Crafter broken in creative drops nothing.
+     */
+    private static void creativeDrop(GameTestHelper helper) {
+        CrafterBlockEntity crafter = setUp(helper);
+        helper.startSequence().thenWaitUntil(() -> network(crafter)).thenExecute(() -> {
+            NetworkState network = network(crafter);
+            helper.assertTrue(
+                    crafter.core().craft(helper.getLevel(), planks(), 1, inputs(LOG, 1), network, crafter.deviceLink()),
+                    "crafted into the buffer");
+            crafter.worker().cards().setItem(0, new ItemStack(PortContent.SPEED_CARD.get()));
+            Player creative = helper.makeMockPlayer(GameType.CREATIVE);
+            // The mock player's abilities do not follow its game mode.
+            creative.getAbilities().instabuild = true;
+            BlockState state = helper.getBlockState(CRAFTER);
+            BlockPos absolute = helper.absolutePos(CRAFTER);
+            state.getBlock().playerWillDestroy(helper.getLevel(), absolute, state, creative);
+            helper.getLevel().removeBlock(absolute, false);
+            List<ItemStack> dropped = droppedCrafters(helper, CRAFTER);
+            helper.assertValueEqual(dropped.size(), 1, "one Crafter dropped");
+            ItemStack drop = dropped.getFirst();
+            ItemContainerContents buffer = drop.get(ModDataComponents.CRAFTER_BUFFER.get());
+            helper.assertValueEqual(
+                    buffer == null ? 0 : count(buffer.nonEmptyStream().map(ItemStack::copy).toList(), PLANKS), 4,
+                    "the planks in the item");
+            helper.assertValueEqual(drop.get(ModDataComponents.CRAFTER_SPEED_CARDS.get()), 1, "the card in the item");
+
+            BlockPos empty = NetworkGameTests.at(6);
+            CrafterBlockEntity plain = BookCrafting.crafter(helper, empty);
+            BlockState plainState = plain.getBlockState();
+            plainState.getBlock().playerWillDestroy(helper.getLevel(), helper.absolutePos(empty), plainState, creative);
+            helper.getLevel().removeBlock(helper.absolutePos(empty), false);
+            helper.assertTrue(droppedCrafters(helper, empty).isEmpty(), "an empty Crafter drops nothing");
+        }).thenSucceed();
+    }
+
+    /** The Crafter items lying around {@code pos}, which are taken away. */
+    private static List<ItemStack> droppedCrafters(GameTestHelper helper, BlockPos pos) {
+        List<ItemStack> out = new ArrayList<>();
+        for (ItemEntity entity : helper.getLevel().getEntitiesOfClass(ItemEntity.class,
+                new AABB(helper.absolutePos(pos)).inflate(1))) {
+            if (entity.getItem().is(CrafterContent.CRAFTER.get().asItem())) {
+                out.add(entity.getItem().copy());
+            }
+            entity.discard();
+        }
+        return out;
+    }
+
+    /**
+     * Lowering {@code crafting.crafterSpeedCards.slots} to 1 leaves a Crafter's four cards in it (and in its item), but
+     * only the card in the first slot speeds it up.
+     */
+    private static void loweredCardSlots(GameTestHelper helper) {
+        CrafterBlockEntity crafter = setUp(helper);
+        helper.startSequence().thenWaitUntil(() -> network(crafter)).thenExecute(() -> {
+            helper.assertValueEqual(CrafterCards.slots(), 1, "one slot");
+            CrafterCards cards = crafter.worker().cards();
+            for (int i = 0; i < CrafterCards.MAX_SLOTS; i++) {
+                cards.setItem(i, new ItemStack(PortContent.SPEED_CARD.get()));
+            }
+            helper.assertValueEqual(cards.held(), CrafterCards.MAX_SLOTS, "all cards kept");
+            helper.assertValueEqual(cards.active(), 1, "one card counts");
+            int expected = (int) PortSpeed.rate(StorageServerConfig.CRAFTING_CRAFTER_CRAFTS_AT_ONCE.getAsInt(), 1,
+                    StorageServerConfig.CRAFTING_CRAFTER_SPEED_CARD_MULTIPLIER.getAsDouble());
+            helper.assertValueEqual(crafter.worker().parallel(), expected, "sped up by one card");
+            ItemStack drop = Block
+                    .getDrops(helper.getBlockState(CRAFTER), helper.getLevel(), helper.absolutePos(CRAFTER), crafter)
+                    .getFirst();
+            helper.assertValueEqual(drop.get(ModDataComponents.CRAFTER_SPEED_CARDS.get()), CrafterCards.MAX_SLOTS,
+                    "the item keeps every card");
+        }).thenSucceed();
+    }
+
+    /**
+     * A mover that ignores {@code PushReaction.BLOCK} takes a Crafter with a batch in flight: the old place is gone, so
+     * the job sends the batch again, and the moved Crafter forgets the batch it was saved with. Its results go to
+     * storage uncounted and the retry crafts the job's sugar, so each honey is used once.
+     */
+    private static void movedDropsBatch(GameTestHelper helper) {
+        TestStorage.TestDevice device = jobSetUp(helper);
+        Recipe recipe = BookCrafting.recipe(sugar());
+        BlockPos moved = NetworkGameTests.at(2).north();
+        UUID[] id = new UUID[1];
+        helper.startSequence().thenWaitUntil(() -> BookCrafting.book(helper, LIBRARY, List.of(recipe)))
+                .thenExecute(() -> {
+                    NetworkState network = network(crafterAt(helper));
+                    NetworkGameTests.insert(network, HONEY, 2);
+                    device.provider.refuseInserts = true;
+                    id[0] = submit(helper, network, SUGAR, 3);
+                }).thenWaitUntil(() -> helper.assertTrue(crafterAt(helper).worker().inFlight() > 0, "crafting"))
+                .thenExecute(() -> {
+                    CompoundTag saved = crafterAt(helper).saveWithFullMetadata(helper.getLevel().registryAccess());
+                    // The mover: the block goes without drops, and its data is loaded into one placed elsewhere.
+                    helper.setBlock(CRAFTER, Blocks.AIR);
+                    helper.assertValueEqual(run(helper, id[0]).sent(0), 0L, "the job sends the batch again");
+                    CrafterBlockEntity placed = BookCrafting.crafter(helper, moved);
+                    placed.loadWithComponents(saved, helper.getLevel().registryAccess());
+                    helper.assertValueEqual(placed.worker().inFlight(), 0, "the moved Crafter forgot the batch");
+                    helper.assertValueEqual(count(placed.core().contents(), SUGAR), 3, "its results came along");
+                    device.provider.refuseInserts = false;
+                }).thenWaitUntil(() -> helper.assertTrue(CraftingJobs.get(helper.getLevel()).get(id[0]) == null,
+                        "the job finished"))
+                .thenWaitUntil(() -> {
+                    CrafterBlockEntity placed = GameTestHelpers.getBlockEntity(helper, moved, CrafterBlockEntity.class);
+                    helper.assertTrue(placed.core().contents().isEmpty(), "the moved results went to storage");
+                    NetworkState network = network(placed);
+                    helper.assertValueEqual(network.contents().amount(SUGAR), 6L, "the moved sugar and the retry's");
+                    helper.assertValueEqual(network.contents().amount(HONEY), 0L, "the retry took the spare honey");
+                }).thenSucceed();
     }
 
     private static CompoundTag update(GameTestHelper helper, CrafterBlockEntity entity) {

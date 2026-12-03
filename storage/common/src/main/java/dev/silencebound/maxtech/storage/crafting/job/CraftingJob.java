@@ -47,8 +47,8 @@ public record CraftingJob(UUID id, Optional<UUID> requester, StoredKey<?> key, l
             .apply(instance, CraftingPlanner.Root::new));
 
     /**
-     * The Recipe Book recipe pattern {@code pattern} runs (recipe book PR 5): its steps go to the recipe's workers, not
-     * to pattern providers. Saved with the job, so a job keeps the recipe it was planned with when the book changes.
+     * The Recipe Book recipe pattern {@code pattern} runs (recipe book PR 5): its steps go to the recipe's workers.
+     * Saved with the job, so a job keeps the recipe it was planned with when the book changes.
      */
     public record BookRecipe(int pattern, Recipe recipe) {
         public static final Codec<BookRecipe> CODEC = RecordCodecBuilder.create(instance -> instance

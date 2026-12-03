@@ -457,6 +457,10 @@ public final class AlarmCenter implements StorageTask, EnergyWatcher, ContentsWa
                     JobQueue.progress(network.level(), job.id()));
             for (int s = 0; s < stuck.size(); s++) {
                 RequestPayloads.Stuck one = stuck.get(s);
+                if (!one.reason().placed()) {
+                    // Missing inputs show in the job view only; the job waits for them like for any missing item.
+                    continue;
+                }
                 String key = STUCK_PREFIX + one.pos().asLong() + "/" + one.reason().name();
                 if (found.add(key)) {
                     changed |= holds(network, AlarmKind.CRAFT_STUCK, key,

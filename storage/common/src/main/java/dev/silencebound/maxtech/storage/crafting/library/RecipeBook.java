@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.crafting.library;
 
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
+import dev.silencebound.maxtech.storage.crafting.book.RecipeChecks;
 import dev.silencebound.maxtech.storage.crafting.detect.DetectedRecipe;
 import dev.silencebound.maxtech.storage.crafting.detect.WorkerRecipeIndex;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternCodecs;
@@ -34,8 +35,8 @@ public final class RecipeBook {
         /** The book is at or over its capacity; nothing changed. */
         FULL,
         /**
-         * The recipe has more inputs or outputs than the book saves ({@link PatternCodecs#MAX_INPUTS},
-         * {@link PatternCodecs#MAX_OUTPUTS}); nothing changed.
+         * The recipe is out of what the book saves (inputs, outputs, amounts or priority beyond
+         * {@link RecipeChecks#ranges}); nothing changed.
          */
         TOO_LARGE
     }
@@ -45,7 +46,10 @@ public final class RecipeBook {
     private final Runnable changed;
     /** Counts the changes, so a network's recipe index knows when to build again. */
     private long version;
-    /** Detected recipes whose game recipe is gone (auto-detect): kept, shown as missing, not planned. Not saved. */
+    /**
+     * Detected recipes whose game recipe is gone, or whose new body the book cannot save (auto-detect): kept, shown as
+     * missing, not planned. Not saved.
+     */
     private final ObjectOpenHashSet<UUID> missing = new ObjectOpenHashSet<>(0);
     /** The detection generation {@link #missing} and the detected recipes' bodies were last checked against. */
     private int detectGeneration;
@@ -105,8 +109,9 @@ public final class RecipeBook {
     /**
      * Checks the detected recipes against auto-detection once per datapack load (recipe book design: enabling stores a
      * reference): a recipe whose game recipe still exists takes its current inputs and outputs, keeping its priority,
-     * switches and (where they still fit) overrides; one whose game recipe is gone stays, marked missing. One
-     * comparison when nothing was loaded since the last check. Server thread.
+     * switches and (where they still fit) overrides; one whose game recipe is gone, or whose new body does not
+     * {@link #fits fit} the save, stays as it was, marked missing. One comparison when nothing was loaded since the
+     * last check. Server thread.
      */
     public void refreshDetected(WorkerRecipeIndex index) {
         int generation = WorkerRecipeIndex.generation();
@@ -124,9 +129,10 @@ public final class RecipeBook {
             Recipe fresh = found == null ? null : found.toRecipe(recipe.worker()).orElse(null);
             if (fresh == null) {
                 missing.add(recipe.id());
-            } else if (!fresh.inputs().equals(recipe.inputs()) || !fresh.outputs().equals(recipe.outputs())
-                    || !fresh.picked().equals(recipe.picked()) || fresh.mode() != recipe.mode()) {
-                update(refreshed(recipe, fresh));
+            } else if ((!fresh.inputs().equals(recipe.inputs()) || !fresh.outputs().equals(recipe.outputs())
+                    || !fresh.picked().equals(recipe.picked()) || fresh.mode() != recipe.mode())
+                    && !update(refreshed(recipe, fresh))) {
+                missing.add(recipe.id());
             }
         }
         if (wasMissing || !missing.isEmpty()) {
@@ -162,12 +168,12 @@ public final class RecipeBook {
     }
 
     /**
-     * Whether the book can save {@code recipe}: its save format holds at most {@link PatternCodecs#MAX_INPUTS} inputs
-     * and {@link PatternCodecs#MAX_OUTPUTS} outputs, and a recipe over either would fail the whole save.
+     * Whether the book takes {@code recipe}: it is within the editor's ranges ({@link RecipeChecks#ranges}), which also
+     * keep it within what the save format holds ({@link PatternCodecs#MAX_OUTPUTS} outputs, amounts up to
+     * {@link PatternCodecs#MAX_AMOUNT}); a recipe the codec refuses would be left out of the save.
      */
     public static boolean fits(Recipe recipe) {
-        return recipe.inputs().size() <= PatternCodecs.MAX_INPUTS
-                && recipe.outputs().size() <= PatternCodecs.MAX_OUTPUTS;
+        return RecipeChecks.ranges(recipe) == null;
     }
 
     /**

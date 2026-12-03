@@ -19,8 +19,8 @@ import org.jspecify.annotations.Nullable;
  * owner's fake player (an anonymous one for unowned devices) posts that event for the faced block's face and a refusal
  * counts as "blocked" ({@link WorldActors#mayUse}). Only blocks with a block entity or a handler are asked about, since
  * the posted event also reaches mods that act on right-clicks (harvesting crops); plain blocks are always allowed. A
- * refused device leaves the block alone: ports move nothing, sensors read nothing, pattern providers push and pull
- * nothing, P2P outputs hand nothing on. Placers and breakers ask through the place and break events instead.
+ * refused device leaves the block alone: ports move nothing, sensors read nothing, interfaces push and pull nothing,
+ * P2P outputs hand nothing on. Placers and breakers ask through the place and break events instead.
  *
  * <p>
  * One instance per device and target. The answer is kept and costs two comparisons per use while it holds: it is asked

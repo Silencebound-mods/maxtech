@@ -17,7 +17,7 @@ public enum AccessLevel implements StringRepresentable {
     VIEW("view"),
     /** Also put items and fluids in. */
     DEPOSIT("deposit"),
-    /** Also request crafting jobs and use pattern terminals (M7). */
+    /** Also request crafting jobs and edit the Recipe Book (M7). */
     CRAFT("craft"),
     /** Also open a Logic Controller and edit its graphs (M7L). */
     LOGIC("logic"),

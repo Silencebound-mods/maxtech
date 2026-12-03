@@ -38,7 +38,12 @@ public enum StuckReason {
      * A worker lost {@code MachineWorker.MAX_LOST} batches in a row (recipe book: lost-batch retry): its machine broke
      * or gave nothing back. The batches went to other workers; this one takes none until its machine changes.
      */
-    MACHINE_LOST("machine_lost", "machine lost");
+    MACHINE_LOST("machine_lost", "machine lost"),
+    /**
+     * A step's inputs are to be taken from storage again (a lost batch's, or outputs someone took out of storage) and
+     * storage no longer has them: the job waits for them. Named by the job, not by a worker, so it has no place.
+     */
+    MISSING_INPUTS("missing_inputs", "missing inputs");
 
     private static final IntFunction<StuckReason> BY_ID = ByIdMap.continuous(Enum::ordinal, values(),
             ByIdMap.OutOfBoundsStrategy.ZERO);
@@ -49,6 +54,11 @@ public enum StuckReason {
     StuckReason(String name, String english) {
         this.name = name;
         ModContent.CONTENT.translation(translationKey(), english);
+    }
+
+    /** Whether a worker or generator at a position reports it; false for what the job finds itself. */
+    public boolean placed() {
+        return this != MISSING_INPUTS;
     }
 
     /** The lang key of the reason's text. */

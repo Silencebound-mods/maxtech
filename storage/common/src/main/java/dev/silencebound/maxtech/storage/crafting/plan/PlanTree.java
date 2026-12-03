@@ -28,8 +28,8 @@ public record PlanTree<K>(List<Step<K>> steps, Object2LongMap<K> used, Object2Lo
     /** A step's pattern id for a node that crafts nothing: it takes from stock or is missing. */
     public static final int NO_PATTERN = -1;
     /**
-     * A step's pattern id for a node a generator provider makes (M7C item 11): no inputs, one unit per craft, ordered
-     * from the network's generators for the step's key instead of pushed to a pattern provider.
+     * A step's pattern id for a node a generator makes (M7C item 11): no inputs, one unit per craft, ordered from the
+     * network's generators for the step's key instead of sent to a worker.
      */
     public static final int GENERATOR = -2;
 

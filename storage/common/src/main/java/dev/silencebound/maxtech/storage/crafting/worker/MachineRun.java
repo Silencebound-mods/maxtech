@@ -70,8 +70,8 @@ import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
- * One machine worked by a device on the block it faces (recipe book PR 5; moved out of the pattern provider): the push
- * of a batch's inputs and the pull of its outputs, shared by pattern providers and by interfaces in their craft role.
+ * One machine worked by a device on the block it faces (recipe book PR 5): the push of a batch's inputs and the pull of
+ * its outputs, used by interfaces in their craft role and by the Crafter on its own buffer.
  *
  * <p>
  * A push puts every input of the batch into its face of the machine (the input's face, filled from {@link PatternFaces}
@@ -164,8 +164,8 @@ public final class MachineRun {
     }
 
     /**
-     * One pushed batch waiting for its main output, with the job and step that sent it (a Recipe Book dispatch; none
-     * for a pattern provider's), so a lost batch can be sent again.
+     * One pushed batch waiting for its main output, with the job and step that sent it (none for a batch saved before
+     * batches carried them), so a lost batch can be sent again.
      */
     record Batch(CraftingPattern pattern, int crafts, long remaining, Optional<UUID> job, int step) {
         static final Codec<Batch> CODEC = RecordCodecBuilder

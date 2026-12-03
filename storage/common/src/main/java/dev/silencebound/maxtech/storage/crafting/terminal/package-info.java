@@ -1,4 +1,4 @@
-/** The pattern terminal, block and cable part: encodes patterns by hand or from a recipe viewer (M7a). */
+/** What a recipe viewer hands the Recipe Book editor ({@link PatternTransfer.Entry}). */
 @NullMarked
 package dev.silencebound.maxtech.storage.crafting.terminal;
 

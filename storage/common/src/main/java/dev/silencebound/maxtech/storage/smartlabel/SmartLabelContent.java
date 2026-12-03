@@ -89,6 +89,7 @@ public final class SmartLabelContent {
         ModContent.CONTENT.translation(reasonKey(StuckReason.RECIPE_CHANGED), "Recipe changed");
         ModContent.CONTENT.translation(reasonKey(StuckReason.SHORT_BATCH), "Batch went short");
         ModContent.CONTENT.translation(reasonKey(StuckReason.MACHINE_LOST), "Machine lost");
+        ModContent.CONTENT.translation(reasonKey(StuckReason.MISSING_INPUTS), "Missing inputs");
     }
 
     private SmartLabelContent() {
@@ -113,6 +114,7 @@ public final class SmartLabelContent {
             case RECIPE_CHANGED -> 4;
             case SHORT_BATCH -> 9;
             case MACHINE_LOST -> 10;
+            case MISSING_INPUTS -> 11;
         };
     }
 

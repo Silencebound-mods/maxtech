@@ -601,7 +601,8 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
             } else if (next == JobDriver.PARTIAL) {
                 end = JobState.PARTIAL;
             }
-            // Partial, or cancelled because classic mode could not start it for want of materials: a failure.
+            // Partial, or cancelled because classic mode could not start it for want of materials or a step has
+            // no recipe: a failure.
             JobQueue.ended(server, current, run, end, network(), next != JobDriver.DONE);
             listenMissing(server);
             return job == null ? StorageTask.WAIT : StorageTask.NEXT_TICK;

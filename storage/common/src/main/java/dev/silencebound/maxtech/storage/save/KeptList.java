@@ -55,6 +55,8 @@ public record KeptList<E>(List<E> known, List<Tag> kept) {
                     DataResult<T> encoded = element.encodeStart(ops, entry);
                     if (encoded.isError()) {
                         // One entry the format cannot hold would fail the whole save; it could never be read back.
+                        // This holds for every KeptList (mail, recovery rows, machine runs, jobs, books): their owners
+                        // check what they add against the codec's caps (RecipeBook.fits), so this is the last guard.
                         LOGGER.error("Leaving out a saved entry that cannot be written: {}",
                                 encoded.error().map(DataResult.Error::message).orElse(""));
                         continue;

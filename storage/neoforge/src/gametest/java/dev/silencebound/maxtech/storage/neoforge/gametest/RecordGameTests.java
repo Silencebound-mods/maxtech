@@ -274,11 +274,13 @@ public final class RecordGameTests {
     }
 
     /**
-     * A kept recording saved with other amounts and priority stays recorded; saved with another output it is the
-     * player's own recipe and goes into the book as manual. Either way the kept recording is used up.
+     * A kept recording saved with other amounts and priority goes into the book as recorded; recorded again and saved
+     * with another output it is the player's own recipe and goes into the book as manual. Either way the kept recording
+     * is used up.
      */
     private static void edited(GameTestHelper helper) {
         ServerPlayer owner = BookTabGameTests.setUp(helper)[0];
+        Recipe[] saved = new Recipe[1];
         helper.startSequence().thenWaitUntil(() -> BookTabGameTests.ready(helper, LibraryContent.MEMORY_4.get()))
                 .thenExecute(() -> {
                     Recordings.dropKept(owner.getUUID());
@@ -289,16 +291,32 @@ public final class RecordGameTests {
                     Recipe recipe = kept(owner);
                     Recipe amounts = with(recipe, List.of(new PatternOutput(INGOT, 3, 1f)), 9);
                     helper.assertTrue(EditorPayloads.sameRecording(recipe, amounts), "amounts and priority edited");
+                    BookTabGameTests.open(helper, owner, new ArrayList<>(), 33);
+                    BookTabGameTests.is(helper, EditorPayloads.save(new EditorPayloads.Save(33, amounts, true), owner),
+                            EditorPayloads.Result.SAVED, "saved");
+                    Recipe stored = BookTabGameTests.core(helper).book().get(amounts.id())
+                            .orElseThrow(() -> new GameTestAssertException("not in the book"));
+                    helper.assertValueEqual(stored.source(), Recipe.Source.RECORDED, "in the book as recorded");
+                    helper.assertValueEqual(stored.outputs().getFirst().amount(), 3L, "with the edited amount");
+                    helper.assertTrue(Recordings.kept(owner.getUUID()).isEmpty(), "the kept draft went");
+                    saved[0] = stored;
+                    furnace(helper).setItem(2, ItemStack.EMPTY);
+                    Recordings.start(owner, iface(helper).craft());
+                }).thenIdle(5).thenExecute(() -> putIn(helper)).thenIdle(25).thenExecute(() -> smelt(helper))
+                .thenWaitUntil(() -> helper.assertFalse(Recordings.recording(owner.getUUID()), "still recording"))
+                .thenExecute(() -> {
+                    Recipe recipe = kept(owner);
                     Recipe other = with(recipe,
                             List.of(new PatternOutput(StorageKeys.of(ItemKey.of(Items.GOLD_INGOT)), 1, 1f)), 0);
                     helper.assertFalse(EditorPayloads.sameRecording(recipe, other), "another output");
-                    BookTabGameTests.open(helper, owner, new ArrayList<>(), 33);
                     BookTabGameTests.is(helper, EditorPayloads.save(new EditorPayloads.Save(33, other, true), owner),
                             EditorPayloads.Result.SAVED, "saved");
                     helper.assertValueEqual(
                             BookTabGameTests.core(helper).book().get(other.id()).map(Recipe::source).orElse(null),
                             Recipe.Source.MANUAL, "in the book as manual");
                     helper.assertTrue(Recordings.kept(owner.getUUID()).isEmpty(), "the kept draft went");
+                    helper.assertValueEqual(BookTabGameTests.core(helper).book().get(saved[0].id()),
+                            Optional.of(saved[0]), "the recorded one unchanged");
                 }).thenSucceed();
     }
 

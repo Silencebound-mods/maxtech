@@ -14,7 +14,7 @@ public final class PowerPriority {
     /** Never paused: the controller, drives, terminals, security and every device that is not sheddable. */
     public static final int ESSENTIAL = 1;
     public static final int HIGH = 2;
-    /** The default of devices that do work: ports, interfaces, pattern providers, sensors. */
+    /** The default of devices that do work: ports, interfaces, Crafters, sensors. */
     public static final int NORMAL = 3;
     public static final int LOW = 4;
     /** The default of display panels: the first to pause. */
