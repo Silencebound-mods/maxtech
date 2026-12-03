@@ -127,6 +127,16 @@ public final class CompiledGraph<K> {
         return nodes.length;
     }
 
+    /** The graph id of the node at evaluation position {@code position}; for tests. */
+    public int nodeIdAt(int position) {
+        return nodes[position].id;
+    }
+
+    /** The switch-back value of the node at evaluation position {@code position}; for tests. */
+    public long switchBackAt(int position) {
+        return nodes[position].switchBack;
+    }
+
     /**
      * Whether calls from other rules run this rule's call branch with their own values (M7L2 row 19): it has parameters
      * and a "Run by another rule" node. Such a rule is run with {@link LogicEvaluator#call}.

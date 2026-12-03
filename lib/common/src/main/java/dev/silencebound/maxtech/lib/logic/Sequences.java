@@ -40,7 +40,7 @@ public final class Sequences {
     public static final long MAX_SECONDS = NodeTypes.MAX_SECONDS;
 
     static final String STEPS = "steps";
-    static final String RESET = "reset";
+    public static final String RESET = "reset";
     /** The "step" output and the step-is node's input. */
     public static final String STEP = "step";
     /** The "time ran out" event (not "timed_out", which Wait until's "gave up" output is called). */

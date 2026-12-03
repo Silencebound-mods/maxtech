@@ -56,6 +56,7 @@
   "gui.maxtech_farms.lab_hub.status.refused": "Inactive: another hub runs this lab",
   "gui.maxtech_farms.lab_hub.status.running": "Running",
   "gui.maxtech_farms.lab_hub.status.tank_empty": "Nutrient tank empty",
+  "gui.maxtech_farms.logic.reading.vat_progress": "Gel vat cycle progress (%)",
   "gui.maxtech_farms.mixer.inventory": "Inventory",
   "gui.maxtech_farms.sampler_screen.analysing": "analysing...",
   "gui.maxtech_farms.sampler_screen.class_warning": "Above every medium",

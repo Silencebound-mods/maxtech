@@ -34,7 +34,9 @@ import org.jspecify.annotations.Nullable;
  * <li>{@code fluid.<fluid id>}: the millibuckets of one fluid;
  * <li>{@code tank.<n>.amount}, {@code tank.<n>.capacity}: one tank of a fluid handler with several, counted from 1;
  * <li>{@code data.<name>}: a value a pack reader names ({@link dev.silencebound.maxtech.lib.logic.reader.PackReader}),
- * read from the target's saved data.
+ * read from the target's saved data;
+ * <li>{@code reading.<namespace:path>}: a reading another mod registered for its blocks with Lib's logic api
+ * ({@link dev.silencebound.maxtech.lib.api.logic.SensorReading}), such as {@code reading.maxtech_farms:vat_progress}.
  * </ul>
  *
  * Immutable.
@@ -42,8 +44,9 @@ import org.jspecify.annotations.Nullable;
  * @param kind
  *            which value
  * @param name
- *            the property name for {@link Kind#STATE}, the value name for {@link Kind#DATA}, {@link #TANK_AMOUNT} or
- *            {@link #TANK_CAPACITY} for {@link Kind#TANK}; empty otherwise
+ *            the property name for {@link Kind#STATE}, the value name for {@link Kind#DATA}, the reading's id for
+ *            {@link Kind#READING}, {@link #TANK_AMOUNT} or {@link #TANK_CAPACITY} for {@link Kind#TANK}; empty
+ *            otherwise
  * @param item
  *            the item for {@link Kind#ITEM}
  * @param fluid
@@ -81,7 +84,8 @@ public record SensorRef(Kind kind, String name, @Nullable Item item, @Nullable F
 
     /**
      * The kinds of value, in the order the list shows them: signals, block state, FE, MaxTech energy, items, fluids,
-     * then pack reader values. The id of a fixed kind is its {@link #id}; the others append a name to it.
+     * then pack reader values and other mods' readings. The id of a fixed kind is its {@link #id}; the others append a
+     * name to it.
      */
     public enum Kind {
         REDSTONE("redstone", false, SensorUnit.SIGNAL), COMPARATOR("comparator", false, SensorUnit.SIGNAL), STATE(
@@ -127,7 +131,10 @@ public record SensorRef(Kind kind, String name, @Nullable Item item, @Nullable F
                                                                                                                                                                 SensorUnit.MILLIBUCKETS), DATA(
                                                                                                                                                                         "data.",
                                                                                                                                                                         true,
-                                                                                                                                                                        SensorUnit.CUSTOM);
+                                                                                                                                                                        SensorUnit.CUSTOM), READING(
+                                                                                                                                                                                "reading.",
+                                                                                                                                                                                true,
+                                                                                                                                                                                SensorUnit.CUSTOM);
 
         private static final Kind[] VALUES = values();
 
@@ -185,10 +192,15 @@ public record SensorRef(Kind kind, String name, @Nullable Item item, @Nullable F
         return new SensorRef(Kind.DATA, name, null, null, 0);
     }
 
+    /** Another mod's reading by id ({@code namespace:path}); whether it is registered is asked at read time. */
+    public static SensorRef reading(String id) {
+        return new SensorRef(Kind.READING, id, null, null, 0);
+    }
+
     /** The id the value is saved and listed by. */
     public String id() {
         return switch (kind) {
-            case STATE, DATA -> kind.id + name;
+            case STATE, DATA, READING -> kind.id + name;
             case ITEM -> kind.id + (item == null ? "" : BuiltInRegistries.ITEM.getKey(item));
             case FLUID -> kind.id + (fluid == null ? "" : BuiltInRegistries.FLUID.getKey(fluid));
             case TANK -> kind.id + number + "." + name;
@@ -226,6 +238,10 @@ public record SensorRef(Kind kind, String name, @Nullable Item item, @Nullable F
                 }
                 case TANK -> {
                     return tank(rest);
+                }
+                case READING -> {
+                    ResourceLocation reading = rest.indexOf(':') < 0 ? null : ResourceLocation.tryParse(rest);
+                    return reading == null ? Optional.empty() : Optional.of(reading(reading.toString()));
                 }
                 default -> {
                 }

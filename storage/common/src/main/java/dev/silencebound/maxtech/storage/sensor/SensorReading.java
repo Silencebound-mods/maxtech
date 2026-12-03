@@ -73,6 +73,8 @@ final class SensorReading {
     final long[] tankCapacity = new long[SensorRef.MAX_TANKS];
     /** The pack reader values of the target's block, read from its saved data by the worker. */
     final ReaderValues data = new ReaderValues();
+    /** Other mods' readings of the target's block, read with everything else. */
+    final AddonReadings addons = new AddonReadings();
 
     /**
      * Reads the block at {@code target}, which lies {@code towards} of the sensor, with the handlers it shows the
@@ -105,6 +107,7 @@ final class SensorReading {
         mu = network.isPresent() ? network.get().readout() : EnergyReadout.NONE;
         readItems(itemHandler);
         readFluids(fluidHandler);
+        addons.read(level, target, state);
     }
 
     /** Forgets everything read: values read 0 and the list is empty, as before the first read. */
@@ -122,6 +125,7 @@ final class SensorReading {
         readItems(null);
         readFluids(null);
         data.clear();
+        addons.clear();
     }
 
     private void readItems(@Nullable ResourceHandler<ItemResource> handler) {
@@ -216,16 +220,21 @@ final class SensorReading {
                 yield ref.name().equals(SensorRef.TANK_CAPACITY) ? tankCapacity[tank] : tankAmount[tank];
             }
             case DATA -> data.value(ref.name());
+            case READING -> addons.value(ref.name());
         };
     }
 
     /**
      * Whether the value {@code ref} names was found at the last read: false only for a pack reader value
-     * ({@code data.}) that no reader of the target gives or whose path was missing; the values every block gets read 0
-     * when absent.
+     * ({@code data.}) that no reader of the target gives or whose path was missing, and for another mod's reading
+     * ({@code reading.}) that does not apply to the target; the values every block gets read 0 when absent.
      */
     boolean found(SensorRef ref) {
-        return ref.kind() != SensorRef.Kind.DATA || data.found(ref.name());
+        return switch (ref.kind()) {
+            case DATA -> data.found(ref.name());
+            case READING -> addons.found(ref.name());
+            default -> true;
+        };
     }
 
     /**
@@ -258,8 +267,9 @@ final class SensorReading {
     /**
      * Every value the last read offers, in a stable order: redstone and comparator, the block state's properties by
      * name, energy, items (totals and slots, then each item by id), fluids (totals, each fluid by id, then each tank
-     * when there are several), then pack reader values grouped by reader. At most {@code max} entries, the reader
-     * values always among them; empty before the first read. Allocates; for screens and the editor, not for evaluation.
+     * when there are several), then other mods' readings, then pack reader values grouped by reader. At most
+     * {@code max} entries, the readings and reader values always among them; empty before the first read. Allocates;
+     * for screens and the editor, not for evaluation.
      */
     List<SensorValue> values(int max) {
         List<SensorValue> values = new ArrayList<>();
@@ -329,11 +339,12 @@ final class SensorReading {
                 }
             }
         }
-        // Pack reader values keep their room: a target with very many item kinds loses item rows, not reader rows.
-        int room = Math.max(0, max - data.size());
+        // Readings and pack reader values keep their room: a target with very many item kinds loses item rows.
+        int room = Math.max(0, max - addons.size() - data.size());
         if (values.size() > room) {
             values = new ArrayList<>(values.subList(0, room));
         }
+        addons.list(values);
         data.list(values, max);
         return values;
     }

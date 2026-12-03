@@ -21,7 +21,8 @@ does the same from a cable's face ([parts](parts.md)). It only looks and never c
 
 Open the sensor to see what the block offers: `redstone`, `comparator`, `state.<name>`, `energy.stored` and
 `energy.capacity` (MU), `items.total`, `items.capacity`, `item.<id>`, `fluids.total`, `fluid.<id>`, tanks and
-[pack reader](pack_readers.md) values (`data.<name>`). Blocks with a MaxTech energy network add `mu.*` values.
+[pack reader](pack_readers.md) values (`data.<name>`). Blocks with a MaxTech energy network add `mu.*` values, and other mods can add readings for
+their blocks (`reading.<mod>:<name>`).
 
 MU values change every tick but the sensor reads only on a change or a poll, so set **Polling** (1, 5 or 30 seconds) to
 keep them live. Polling also helps blocks that change without telling neighbours.
