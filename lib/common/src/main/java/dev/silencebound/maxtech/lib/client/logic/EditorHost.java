@@ -1,4 +1,4 @@
-package dev.silencebound.maxtech.storage.logic.controller.client;
+package dev.silencebound.maxtech.lib.client.logic;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;

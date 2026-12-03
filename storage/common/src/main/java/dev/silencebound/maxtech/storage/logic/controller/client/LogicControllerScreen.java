@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.logic.controller.client;
 
+import dev.silencebound.maxtech.lib.client.logic.NodeDiagram;
 import com.mojang.blaze3d.platform.Window;
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
@@ -155,7 +156,8 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
     private LogicControllerMenu.@Nullable CardView seenCard;
     private @Nullable RuleCard ruleCard;
     private Map<String, Long> cardValues = Map.of();
-    private final NodeDiagram diagram = new NodeDiagram();
+    private final NodeDiagram<LogicKey> diagram = new NodeDiagram<>(LogicEditorScreen::keyName,
+            ControllerTexts.NODES_OPEN_TIP, ControllerTexts.NODES_DRAG_TIP);
     // Editing on the card: what can be clicked this frame, the popup, which lines can be removed, and the edit on its
     // way (sent at most every save interval; the server's answer, then the card it sends again, end it).
     private final List<CardHit> cardHits = new ArrayList<>();
@@ -1141,7 +1143,7 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
             fitted(graphics, I18n.get(ControllerTexts.DETAIL_LOADING), x, y + 2, room, Accent.palette().label(), mouseX,
                     mouseY);
         } else {
-            diagram.show(font, shown.graph(), shown.values());
+            diagram.show(font, shown.graph(), shown.values(), LogicEditorScreen.LIVE);
             graphics.fill(x - 1, y - 1, x + room + 1, y + diagramHeight + 1, Accent.palette().slotEdge());
             long now = Minecraft.getInstance().level == null ? 0 : Minecraft.getInstance().level.getGameTime();
             diagram.draw(graphics, font, x, y, room, diagramHeight,

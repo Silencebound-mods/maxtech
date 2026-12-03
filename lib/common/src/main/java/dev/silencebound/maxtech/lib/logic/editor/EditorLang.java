@@ -1,0 +1,40 @@
+package dev.silencebound.maxtech.lib.logic.editor;
+
+import dev.silencebound.maxtech.lib.logic.LogicLang;
+
+/**
+ * The lang keys and English text of the node editor canvas ({@code lib.client.logic}): palette, wires, ports and the
+ * why line. The keys keep the {@code gui.maxtech_storage.logic_editor.} prefix the editor had in Storage, so
+ * translations and resource packs keep working; they reach datagen through {@link LogicLang#english()}. Plain
+ * constants, safe on any side.
+ */
+public final class EditorLang {
+    public static final String PALETTE_PICK = key("palette_pick", "Pick a node for the wire");
+    public static final String PALETTE_COMMON = key("palette_common", "Nodes: Common");
+    public static final String PALETTE_ALL = key("palette_all", "Nodes: All");
+    public static final String SHOW_ALL = key("show_all", "Click to show every node");
+    public static final String SHOW_COMMON = key("show_common", "Click to show only the common nodes");
+    public static final String TAKES_NO = key("takes_no", "takes no %s");
+    public static final String GIVES_NO = key("gives_no", "gives no %s");
+    public static final String FULL = key("full", "A graph holds at most %s nodes");
+    public static final String SAME_NODE = key("same_node", "A node can't feed itself");
+    public static final String PORT = key("port", "%s (%s)");
+    public static final String VALUE_YES = key("yes", "yes");
+    public static final String VALUE_NO = key("no", "no");
+    public static final String FIRED = key("fired", "fired in the last run");
+    public static final String NOT_FIRED = key("not_fired", "did not fire in the last run");
+    public static final String HELP = key("help",
+            "Drag from a port to wire; drop on empty space to pick a node. Del deletes, Ctrl+Z undoes.");
+    public static final String PINNED_MARK = key("pinned_mark", "Pinned to the controller screen");
+
+    private EditorLang() {
+    }
+
+    /** Loads the class so its keys are declared. */
+    public static void init() {
+    }
+
+    private static String key(String path, String english) {
+        return LogicLang.declare("gui." + LogicLang.CORE_NAMESPACE + ".logic_editor." + path, english);
+    }
+}

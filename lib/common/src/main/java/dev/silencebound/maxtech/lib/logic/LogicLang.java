@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.logic;
 
+import dev.silencebound.maxtech.lib.logic.editor.EditorLang;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -301,6 +302,17 @@ public final class LogicLang {
         return key;
     }
 
+    /**
+     * Declares the whole key {@code key} with its English text, for the logic module's texts outside {@link #PREFIX}
+     * (the node editor's, {@link EditorLang}), and returns it.
+     */
+    public static String declare(String key, String english) {
+        if (ENGLISH.putIfAbsent(key, english) != null) {
+            throw new IllegalStateException("Duplicate logic lang key " + key);
+        }
+        return key;
+    }
+
     /** Like {@link #add}, for keys several node types share (a port called "item"); the text must agree. */
     static String shared(String path, String english) {
         String key = PREFIX + path;
@@ -320,6 +332,7 @@ public final class LogicLang {
         GraphText.init();
         RuleCards.init();
         CardEdits.init();
+        EditorLang.init();
         return Collections.unmodifiableMap(ENGLISH);
     }
 }
