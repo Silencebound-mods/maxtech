@@ -1,0 +1,352 @@
+package dev.silencebound.maxtech.lib.api.logic;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Pattern;
+import org.jetbrains.annotations.ApiStatus;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * A kind of node: its id, ports, settings, palette category, lang keys, cost and memory, and for another mod's node the
+ * {@link NodeBehaviour} that runs it. Made with {@link #builder}, registered once with
+ * {@link LogicRegistry#register(LogicNodeType)}. Immutable and safe on any thread.
+ * <p>
+ * Ids: MaxTech's built-in nodes have bare ids ({@code item_count}); every other node's id is {@code namespace:path}
+ * ({@code mymod:vat_done}), at most {@link #MAX_ID} characters. Saved rules name the node by id, and its ports and
+ * settings by name, so none of them change once released.
+ * <p>
+ * Lang keys: the node's name is {@link #nameKey()}, its hover text {@code nameKey + ".desc"} and its card sentence
+ * {@code nameKey + ".sentence"} (a template whose {@code {name}} placeholders name settings and inputs). By default
+ * {@code nameKey} is {@code gui.<namespace>.logic.node.<path>}, where a bare id's namespace is its owner's mod id, and
+ * the ports and settings the builder names get {@code gui.<namespace>.logic.port.<name>} and {@code ...setting.<name>};
+ * {@link Builder#langPrefix} replaces the {@code gui.<namespace>.logic.} part.
+ */
+@ApiStatus.Experimental
+public final class LogicNodeType {
+    /** Longest node id. */
+    public static final int MAX_ID = 64;
+    /** Most inputs, and most outputs, a node with a behaviour has. */
+    public static final int MAX_BEHAVIOUR_PORTS = 16;
+    /** Most memory slots a node with a behaviour keeps. */
+    public static final int MAX_BEHAVIOUR_MEMORY = 64;
+    /** The most checks one run of a node with a behaviour may cost. */
+    public static final int MAX_BEHAVIOUR_COST = 64;
+
+    static final Pattern BARE_ID = Pattern.compile("[a-z0-9_]+");
+    static final Pattern NAMESPACED_ID = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
+    static final Pattern MOD_ID = Pattern.compile("[a-z0-9_.-]+");
+
+    private final String owner;
+    private final String id;
+    private final LogicCategory category;
+    private final List<LogicPort> inputs;
+    private final List<LogicPort> outputs;
+    private final List<LogicSetting> settings;
+    private final int cost;
+    private final int memory;
+    private final boolean breaksLoops;
+    private final boolean common;
+    private final String nameKey;
+    private final @Nullable NodeBehaviour behaviour;
+
+    private LogicNodeType(Builder builder, String nameKey) {
+        this.owner = builder.owner;
+        this.id = builder.id;
+        this.category = builder.category;
+        this.inputs = List.copyOf(builder.inputs);
+        this.outputs = List.copyOf(builder.outputs);
+        this.settings = List.copyOf(builder.settings);
+        this.cost = builder.cost;
+        this.memory = builder.memory;
+        this.breaksLoops = builder.breaksLoops;
+        this.common = builder.common;
+        this.nameKey = nameKey;
+        this.behaviour = builder.behaviour;
+    }
+
+    /**
+     * Starts a node type.
+     *
+     * @param owner
+     *            the mod id of the mod registering it; only MaxTech's mods ({@code maxtech_*}) may register bare ids
+     * @param id
+     *            the saved id: bare for MaxTech's built-in nodes, else {@code namespace:path}
+     */
+    public static Builder builder(String owner, String id) {
+        return new Builder(owner, id);
+    }
+
+    /** The mod id of the mod that registered the type. */
+    public String owner() {
+        return owner;
+    }
+
+    /** The saved id, stable across versions. */
+    public String id() {
+        return id;
+    }
+
+    /** Whether the id has no namespace: one of MaxTech's built-in nodes. */
+    public boolean bare() {
+        return id.indexOf(':') < 0;
+    }
+
+    /** The editor palette's group. */
+    public LogicCategory category() {
+        return category;
+    }
+
+    /** The inputs in display order. */
+    public List<LogicPort> inputs() {
+        return inputs;
+    }
+
+    /** The outputs in display order. */
+    public List<LogicPort> outputs() {
+        return outputs;
+    }
+
+    /** The settings in display order. */
+    public List<LogicSetting> settings() {
+        return settings;
+    }
+
+    /** The setting called {@code name}, or empty. */
+    public Optional<LogicSetting> setting(String name) {
+        for (LogicSetting setting : settings) {
+            if (setting.name().equals(name)) {
+                return Optional.of(setting);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** Checks one run of a node of this type costs against its team's budget. */
+    public int cost() {
+        return cost;
+    }
+
+    /** Longs of memory a node of this type keeps between runs (and saves). */
+    public int memory() {
+        return memory;
+    }
+
+    /**
+     * Whether a loop may pass through this node: its inputs inside a loop are read one run later, so the loop steps
+     * once per run instead of spinning.
+     */
+    public boolean breaksLoops() {
+        return breaksLoops;
+    }
+
+    /** Whether the editor's palette lists the type in its default "Common" view; "All" lists every type. */
+    public boolean common() {
+        return common;
+    }
+
+    /** The lang key of the node's player-facing name. */
+    public String nameKey() {
+        return nameKey;
+    }
+
+    /** The lang key of one or two plain sentences on what the node does, shown on hover in the palette. */
+    public String descriptionKey() {
+        return nameKey + ".desc";
+    }
+
+    /** The lang key of the node as a sentence for the card view, such as "every {interval} seconds". */
+    public String sentenceKey() {
+        return nameKey + ".sentence";
+    }
+
+    /** What runs a node of this type; empty for MaxTech's built-in nodes, which the engine runs itself. */
+    public Optional<NodeBehaviour> behaviour() {
+        return Optional.ofNullable(behaviour);
+    }
+
+    @Override
+    public String toString() {
+        return id;
+    }
+
+    /** Builds a {@link LogicNodeType}; every method returns this builder. Not thread-safe. */
+    public static final class Builder {
+        private final String owner;
+        private final String id;
+        private final String langPrefixDefault;
+        private final String path;
+        private LogicCategory category = LogicCategory.CHECK;
+        private final List<LogicPort> inputs = new ArrayList<>();
+        private final List<LogicPort> outputs = new ArrayList<>();
+        private final List<LogicSetting> settings = new ArrayList<>();
+        private int cost = 1;
+        private int memory;
+        private boolean breaksLoops;
+        private boolean common;
+        private @Nullable String langPrefix;
+        private @Nullable NodeBehaviour behaviour;
+
+        private Builder(String owner, String id) {
+            if (!MOD_ID.matcher(owner).matches()) {
+                throw new IllegalArgumentException("Node owner " + owner + " is not a mod id");
+            }
+            if (id.length() > MAX_ID || !(BARE_ID.matcher(id).matches() || NAMESPACED_ID.matcher(id).matches())) {
+                throw new IllegalArgumentException("Node id " + id
+                        + " must look like my_node or mymod:my_node (lower case, at most " + MAX_ID + " characters)");
+            }
+            this.owner = owner;
+            this.id = id;
+            int colon = id.indexOf(':');
+            this.path = colon < 0 ? id : id.substring(colon + 1);
+            this.langPrefixDefault = "gui." + (colon < 0 ? owner : id.substring(0, colon)) + ".logic.";
+        }
+
+        /** The palette group; {@link LogicCategory#CHECK} when not set. */
+        public Builder category(LogicCategory category) {
+            this.category = category;
+            return this;
+        }
+
+        /** Adds an input. */
+        public Builder input(LogicPort port) {
+            inputs.add(port);
+            return this;
+        }
+
+        /** Adds an optional input that reads 0 (no) without a wire, named by the port lang key. */
+        public Builder input(String name, LogicPortType type) {
+            return input(new LogicPort(name, type, false, 0, prefix() + "port." + name));
+        }
+
+        /** Adds an input the rule is incomplete without, named by the port lang key. */
+        public Builder requiredInput(String name, LogicPortType type) {
+            return input(new LogicPort(name, type, true, 0, prefix() + "port." + name));
+        }
+
+        /** Adds an output. */
+        public Builder output(LogicPort port) {
+            outputs.add(port);
+            return this;
+        }
+
+        /** Adds an output named by the port lang key. */
+        public Builder output(String name, LogicPortType type) {
+            return output(new LogicPort(name, type, false, 0, prefix() + "port." + name));
+        }
+
+        /** Adds a setting. */
+        public Builder setting(LogicSetting setting) {
+            settings.add(setting);
+            return this;
+        }
+
+        /** Adds a number setting named by the setting lang key. */
+        public Builder numberSetting(String name, long min, long max, long defaultValue) {
+            return setting(LogicSetting.number(name, min, max, defaultValue, prefix() + "setting." + name));
+        }
+
+        /** Adds a yes/no setting named by the setting lang key. */
+        public Builder flagSetting(String name, boolean defaultValue) {
+            return setting(LogicSetting.flag(name, defaultValue, prefix() + "setting." + name));
+        }
+
+        /** Checks one run costs, 1 when not set; at most {@link #MAX_BEHAVIOUR_COST} for a node with a behaviour. */
+        public Builder cost(int checks) {
+            this.cost = checks;
+            return this;
+        }
+
+        /** Memory slots kept between runs and saved; at most {@link #MAX_BEHAVIOUR_MEMORY} with a behaviour. */
+        public Builder memory(int slots) {
+            this.memory = slots;
+            return this;
+        }
+
+        /** Whether a loop may pass through the node (see {@link LogicNodeType#breaksLoops()}); no when not set. */
+        public Builder breaksLoops(boolean breaksLoops) {
+            this.breaksLoops = breaksLoops;
+            return this;
+        }
+
+        /** Whether the palette's "Common" view lists the node; no when not set. */
+        public Builder common(boolean common) {
+            this.common = common;
+            return this;
+        }
+
+        /**
+         * The start of the node's lang keys, such as {@code gui.mymod.logic.}; the node's name is
+         * {@code <prefix>node.<path>}. Set it before naming ports and settings by name, which use it too.
+         */
+        public Builder langPrefix(String prefix) {
+            if (prefix.isEmpty()) {
+                throw new IllegalArgumentException("Node " + id + " has an empty lang prefix");
+            }
+            this.langPrefix = prefix;
+            return this;
+        }
+
+        /** What runs the node. Required for every node but MaxTech's built-in (bare id) ones. */
+        public Builder behaviour(NodeBehaviour behaviour) {
+            this.behaviour = behaviour;
+            return this;
+        }
+
+        /**
+         * The node type. Throws {@link IllegalArgumentException} when a node with a namespaced id has no behaviour, two
+         * inputs (or two outputs) share a name and type, two settings share a name, the cost or memory is negative, or,
+         * for a node with a behaviour: two inputs (or outputs) share a name, a port carries items or labels, or the
+         * ports, memory or cost pass the {@code MAX_BEHAVIOUR_*} limits (cost at least 1).
+         */
+        public LogicNodeType build() {
+            boolean bare = id.indexOf(':') < 0;
+            if (behaviour == null && !bare) {
+                throw new IllegalArgumentException("Node " + id + " has no behaviour");
+            }
+            if (cost < 0 || memory < 0) {
+                throw new IllegalArgumentException("Node " + id + " has a negative cost or memory");
+            }
+            checkPorts(inputs, "inputs");
+            checkPorts(outputs, "outputs");
+            Set<String> names = new HashSet<>();
+            for (LogicSetting setting : settings) {
+                if (!names.add(setting.name())) {
+                    throw new IllegalArgumentException("Node " + id + " has two settings called " + setting.name());
+                }
+            }
+            if (behaviour != null) {
+                if (memory > MAX_BEHAVIOUR_MEMORY || cost < 1 || cost > MAX_BEHAVIOUR_COST) {
+                    throw new IllegalArgumentException("Node " + id + " needs a cost from 1 to " + MAX_BEHAVIOUR_COST
+                            + " and at most " + MAX_BEHAVIOUR_MEMORY + " memory slots");
+                }
+            }
+            return new LogicNodeType(this, prefix() + "node." + path);
+        }
+
+        private void checkPorts(List<LogicPort> ports, String what) {
+            Set<String> seen = new HashSet<>();
+            for (LogicPort port : ports) {
+                boolean free = behaviour != null
+                        ? seen.add(port.name())
+                        : seen.add(port.name() + '/' + port.type().id());
+                if (!free) {
+                    throw new IllegalArgumentException("Node " + id + " has two " + what + " called " + port.name());
+                }
+                if (behaviour != null && port.type().fixed()) {
+                    throw new IllegalArgumentException(
+                            "Node " + id + ": a node with a behaviour has no " + port.type().id() + " ports");
+                }
+            }
+            if (behaviour != null && ports.size() > MAX_BEHAVIOUR_PORTS) {
+                throw new IllegalArgumentException("Node " + id + " has more than " + MAX_BEHAVIOUR_PORTS + " " + what);
+            }
+        }
+
+        private String prefix() {
+            return langPrefix != null ? langPrefix : langPrefixDefault;
+        }
+    }
+}

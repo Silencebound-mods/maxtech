@@ -1,0 +1,22 @@
+{
+    version: 1,
+    nodes: [
+        {id: 1, type: "count_crosses", x: 10, y: 20, settings: {item: {kind: "item", value: {kind: "maxtech_lib:item", id: "minecraft:cobblestone"}}, mode: {kind: "text", value: "below"}, threshold: {kind: "number", value: 64L}, switch_back: {kind: "number", value: 128L}}},
+        {id: 2, type: "constant", x: 10, y: 80, settings: {kind: {kind: "text", value: "item"}, item: {kind: "item", value: {tag: "c:ingots/iron"}}}},
+        {id: 3, type: "request_craft", x: 120, y: 20, settings: {item: {kind: "item", value: {kind: "maxtech_lib:item", id: "minecraft:cobblestone"}}, amount: {kind: "number", value: 256L}}},
+        {id: 4, type: "latch", x: 120, y: 80},
+        {id: 5, type: "and", x: 200, y: 80},
+        {id: 6, type: "notify", x: 200, y: 20, settings: {text: {kind: "text", value: "Cobblestone is low"}, chat: {kind: "flag", value: 1b}}},
+        {id: 7, type: "delay", x: 280, y: 20, settings: {ticks: {kind: "number", value: 40L}}},
+        {id: 8, type: "compare", x: 280, y: 80, settings: {mode: {kind: "text", value: "between"}, threshold: {kind: "number", value: 5L}, upper: {kind: "number", value: 9L}}}
+    ],
+    wires: [
+        {from: 1, out: "crossed", to: 3, in: "do"},
+        {from: 1, out: "crossed", to: 4, in: "set"},
+        {from: 1, out: "past", to: 5, in: "a"},
+        {from: 4, out: "state", to: 5, in: "b"},
+        {from: 1, out: "crossed", to: 6, in: "do"},
+        {from: 1, out: "crossed", to: 7, in: "start"},
+        {from: 1, out: "count", to: 8, in: "value"}
+    ]
+}

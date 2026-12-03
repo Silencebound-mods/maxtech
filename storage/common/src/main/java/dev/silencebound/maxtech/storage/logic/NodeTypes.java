@@ -8,6 +8,14 @@ import static dev.silencebound.maxtech.storage.logic.PortType.YES_NO;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
+import dev.silencebound.maxtech.lib.api.logic.LogicCategory;
+import dev.silencebound.maxtech.lib.api.logic.LogicNodeType;
+import dev.silencebound.maxtech.lib.api.logic.LogicPort;
+import dev.silencebound.maxtech.lib.api.logic.LogicPortType;
+import dev.silencebound.maxtech.lib.api.logic.LogicRegistry;
+import dev.silencebound.maxtech.lib.api.logic.LogicSetting;
+import dev.silencebound.maxtech.lib.api.logic.LogicSettingKind;
+import dev.silencebound.maxtech.storage.MaxtechStorage;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -18,8 +26,9 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * The node type registry: the first node types of the logic prototype (M7L area A). Internal for now; registering from
- * outside Storage comes with an api later. Ids are saved in graphs and must never change.
+ * Storage's built-in node types (M7L area A), registered with Lib's logic api ({@link LogicRegistry}) as they load,
+ * under bare ids reserved for MaxTech. Storage's evaluator runs them by their {@link Op}. Ids are saved in graphs and
+ * must never change.
  */
 public final class NodeTypes {
     private static final Map<String, NodeType> BY_ID = new LinkedHashMap<>();
@@ -947,10 +956,33 @@ public final class NodeTypes {
             List<Port> outputs, List<SettingSpec> settings, int cost, int memory, boolean breaksLoops) {
         NodeType type = new NodeType(id, english, category, op, inputs, outputs, settings, cost, memory, breaksLoops,
                 COMMON.contains(id));
-        if (BY_ID.putIfAbsent(id, type) != null) {
-            throw new IllegalStateException("Duplicate node type " + id);
-        }
+        // Lib's registry checks the id and refuses a second registration or one after its freeze.
+        LogicRegistry.register(apiType(type));
+        BY_ID.put(id, type);
         return type;
+    }
+
+    /** {@code type} as Lib's logic api describes it: a built-in node with a bare id, run by Storage's evaluator. */
+    private static LogicNodeType apiType(NodeType type) {
+        LogicNodeType.Builder builder = LogicNodeType.builder(MaxtechStorage.MOD_ID, type.id())
+                .category(LogicCategory.valueOf(type.category().name())).cost(type.cost()).memory(type.memory())
+                .breaksLoops(type.breaksLoops()).common(type.common()).langPrefix(LogicLang.PREFIX);
+        for (Port port : type.inputs()) {
+            builder.input(apiPort(port));
+        }
+        for (Port port : type.declaredOutputs()) {
+            builder.output(apiPort(port));
+        }
+        for (SettingSpec spec : type.settings()) {
+            builder.setting(new LogicSetting(spec.name(), LogicSettingKind.valueOf(spec.kind().name()), spec.min(),
+                    spec.max(), spec.defaultValue(), spec.choices(), spec.required(), spec.nameKey()));
+        }
+        return builder.build();
+    }
+
+    private static LogicPort apiPort(Port port) {
+        return new LogicPort(port.name(), LogicPortType.valueOf(port.type().name()), port.required(), port.fallback(),
+                port.nameKey());
     }
 
     /** A task node's board: the team's (as the screens' default) or the network's. */
@@ -1129,8 +1161,12 @@ public final class NodeTypes {
         return CHANNEL_COLOURS[Math.clamp(channel, 0, CHANNEL_COLOURS.length - 1)];
     }
 
-    /** Loads the registry. */
-    static void init() {
+    /**
+     * Loads the registry, which registers every built-in type with Lib's {@link LogicRegistry}. Storage calls it during
+     * mod construction, before Lib's common setup freezes that registry, before the startup scripts close
+     * {@link ScriptNodes} (whose checks load this class too) and before any world loads a saved graph.
+     */
+    public static void init() {
     }
 
     /** Every node type in registration (palette) order: Storage's, then the pack's script types. */
