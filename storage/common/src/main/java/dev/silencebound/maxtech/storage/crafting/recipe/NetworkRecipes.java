@@ -24,13 +24,12 @@ import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The recipes one storage network plans with (recipe book design, "Planner changes"; replaced {@code NetworkPatterns}
- * with the pattern providers): its Recipe Book, the workers registered on it, and the {@link RecipeIndex} built from
- * both, plus its {@link GeneratorSource}s, no-input workers listed by the output they make, which counts as craftable
- * without a recipe. Nothing is copied per plan: the index is built again only after the book, the workers or the links
- * changed (the book's {@link RecipeBook#version() version}, a worker registration, another library taking over), and
- * the planner takes it as it is. Like the network it belongs to it is rebuilt with the network and never saved; the
- * book is saved by its library.
+ * The recipes one storage network plans with (recipe book design, "Planner changes"): its Recipe Book, the workers
+ * registered on it, and the {@link RecipeIndex} built from both, plus its {@link GeneratorSource}s, no-input workers
+ * listed by the output they make, which counts as craftable without a recipe. Nothing is copied per plan: the index is
+ * built again only after the book, the workers or the links changed (the book's {@link RecipeBook#version() version}, a
+ * worker registration, another library taking over), and the planner takes it as it is. Like the network it belongs to
+ * it is rebuilt with the network and never saved; the book is saved by its library.
  *
  * <p>
  * A network that sees another through a subnet view (M7 C30) also plans with that network's book and counts its workers

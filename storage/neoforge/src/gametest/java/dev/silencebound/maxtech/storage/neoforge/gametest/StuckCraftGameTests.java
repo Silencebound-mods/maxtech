@@ -21,6 +21,7 @@ import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.JobRun;
+import dev.silencebound.maxtech.storage.crafting.job.LostBatches;
 import dev.silencebound.maxtech.storage.crafting.job.JobState;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
@@ -51,15 +52,16 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
- * Why a craft is stuck (M7C item 9): a provider names a full machine, an output storage will not take, a machine
- * without FE and a network without power, and the job view's status lists the provider holding a running job up until
- * it is free again. A controller at x = 1, a test storage device at x = 2 (left out where storage must be missing) with
- * a CPU above it, the provider at x = 3 facing east and its machine at x = 4.
+ * Why a craft is stuck (M7C item 9): a worker names a full machine, an output storage will not take and a machine
+ * without FE, and the job view's status lists the worker holding a running job up until it is free again; it names
+ * inputs storage no longer has, and a job whose step has no recipe ends instead of waiting. A controller at x = 1, a
+ * test storage device at x = 2 (left out where storage must be missing) with a CPU above it and a library below it, the
+ * interface at x = 3 facing east and its machine at x = 4.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class StuckCraftGameTests {
     private static final String[] NAMES = {"stuck_machine_full_in_job_view", "stuck_output_blocked",
-            "stuck_machine_without_energy"};
+            "stuck_machine_without_energy", "stuck_job_without_recipe", "stuck_missing_inputs"};
     private static final StoredKey<ItemKey> RAW_IRON = StorageKeys.of(ItemKey.of(Items.RAW_IRON));
     private static final StoredKey<ItemKey> COAL = StorageKeys.of(ItemKey.of(Items.COAL));
     private static final StoredKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
@@ -70,6 +72,8 @@ public final class StuckCraftGameTests {
         register(NAMES[0], StuckCraftGameTests::machineFullInJobView);
         register(NAMES[1], StuckCraftGameTests::outputBlocked);
         register(NAMES[2], StuckCraftGameTests::machineWithoutEnergy);
+        register(NAMES[3], StuckCraftGameTests::jobWithoutRecipe);
+        register(NAMES[4], StuckCraftGameTests::missingInputs);
     }
 
     private StuckCraftGameTests() {
@@ -111,8 +115,8 @@ public final class StuckCraftGameTests {
         return BookCrafting.iface(helper, NetworkGameTests.at(3));
     }
 
-    private static NetworkState network(InterfaceBlockEntity provider) {
-        return BookCrafting.network(provider, Direction.EAST);
+    private static NetworkState network(InterfaceBlockEntity iface) {
+        return BookCrafting.network(iface, Direction.EAST);
     }
 
     /** The interface's worker for the machine at {@code NetworkGameTests.at(4)}; throws until it is registered. */
@@ -213,7 +217,7 @@ public final class StuckCraftGameTests {
                 "the output is blocked" + ": " + worker(provider).stuck())).thenSucceed();
     }
 
-    /** Silicon in a lithograph without FE: once the provider looks for the output, it says there is no power. */
+    /** Silicon in a lithograph without FE: once the worker looks for the output, it says there is no power. */
     private static void machineWithoutEnergy(GameTestHelper helper) {
         helper.setBlock(NetworkGameTests.at(4), MachineContent.block(MachineKind.LITHOGRAPH));
         StoredKey<ItemKey> silicon = StorageKeys.of(ItemKey.of(MaterialContent.SILICON.get()));
@@ -226,5 +230,84 @@ public final class StuckCraftGameTests {
                     "one craft in");
         }).thenWaitUntil(() -> helper.assertTrue(worker(provider).stuck() == StuckReason.NO_POWER,
                 "the machine has no power" + ": " + worker(provider).stuck())).thenSucceed();
+    }
+
+    /** For a job: an empty chest as the machine, the powered network with storage, a CPU and a library. */
+    private static InterfaceBlockEntity jobSetUp(GameTestHelper helper) {
+        helper.setBlock(NetworkGameTests.at(4), Blocks.CHEST);
+        InterfaceBlockEntity iface = setUp(helper, 1_000_000, true);
+        helper.setBlock(NetworkGameTests.at(2).above(), CpuContent.CORE_1.get());
+        BookCrafting.library(helper, NetworkGameTests.at(2).below());
+        return iface;
+    }
+
+    /** Puts one raw iron into storage and submits a job for one ingot from it. */
+    private static UUID submit(NetworkState network) {
+        NetworkGameTests.insert(network, RAW_IRON, 1);
+        CraftingPlanner.Result plan = CraftingPlanner.planNow(network, IRON, 1);
+        return JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
+                JobQueue.Request.player(UUID.randomUUID())).job().orElseThrow().id();
+    }
+
+    /**
+     * A job whose step has no recipe (as a job saved while pattern providers ran it loads) has nowhere to send it: the
+     * job ends cancelled and the raw iron it took comes back to storage, instead of waiting in the CPU for ever.
+     */
+    private static void jobWithoutRecipe(GameTestHelper helper) {
+        CraftingPattern pattern = processing(List.of(in(RAW_IRON)), IRON);
+        InterfaceBlockEntity iface = jobSetUp(helper);
+        UUID[] id = new UUID[1];
+        helper.startSequence().thenWaitUntil(() -> {
+            network(iface);
+            BookCrafting.book(helper, NetworkGameTests.at(2).below(), List.of(recipe(helper, pattern)));
+        }).thenExecute(() -> {
+            id[0] = submit(network(iface));
+            CraftingJobs jobs = CraftingJobs.get(helper.getLevel());
+            CraftingJob job = Objects.requireNonNull(jobs.get(id[0]));
+            helper.assertTrue(job.recipeOf(job.steps().getFirst().pattern()) != null, "planned from the book");
+            jobs.put(new CraftingJob(job.id(), job.requester(), job.key(), job.amount(), job.steps(), job.patterns(),
+                    job.state(), job.created(), job.more(), List.of()));
+        }).thenWaitUntil(
+                () -> helper.assertTrue(CraftingJobs.get(helper.getLevel()).get(id[0]) == null, "the job ended"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(network(iface).contents().amount(RAW_IRON), 1L,
+                            "the raw iron is back in storage");
+                    ChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4),
+                            ChestBlockEntity.class);
+                    helper.assertTrue(chest.isEmpty(), "nothing was sent");
+                }).thenSucceed();
+    }
+
+    /**
+     * A batch lost after storage ran out of its inputs: the job waits to take the raw iron again and its view names the
+     * step as stuck on missing inputs; once storage has raw iron the line is gone.
+     */
+    private static void missingInputs(GameTestHelper helper) {
+        CraftingPattern pattern = processing(List.of(in(RAW_IRON)), IRON);
+        InterfaceBlockEntity iface = jobSetUp(helper);
+        UUID[] id = new UUID[1];
+        helper.startSequence().thenWaitUntil(() -> {
+            network(iface);
+            BookCrafting.book(helper, NetworkGameTests.at(2).below(), List.of(recipe(helper, pattern)));
+        }).thenExecute(() -> id[0] = submit(network(iface)))
+                .thenWaitUntil(() -> helper.assertValueEqual(
+                        Objects.requireNonNull(JobQueue.progress(helper.getLevel(), id[0])).sent(0), 1L,
+                        "the batch went"))
+                .thenExecute(() -> {
+                    NetworkState network = network(iface);
+                    CraftingJob job = Objects.requireNonNull(CraftingJobs.get(helper.getLevel()).get(id[0]));
+                    JobRun run = Objects.requireNonNull(JobQueue.progress(helper.getLevel(), id[0]));
+                    helper.assertTrue(CraftingSession.stuck(network, job, run).isEmpty(), "nothing stuck yet");
+                    LostBatches.lost(helper.getLevel(), id[0], 0, 1);
+                    helper.assertValueEqual(run.pull().getLong(RAW_IRON), 1L, "the job takes the raw iron again");
+                    List<RequestPayloads.Stuck> stuck = CraftingSession.stuck(network, job, run);
+                    helper.assertValueEqual(stuck.size(), 1, "one stuck line");
+                    helper.assertValueEqual(stuck.getFirst().reason(), StuckReason.MISSING_INPUTS, "missing inputs");
+                    helper.assertValueEqual(stuck.getFirst().key(), IRON, "the waiting step");
+                    helper.assertValueEqual(job.state(), JobState.RUNNING, "the job waits");
+                    NetworkGameTests.insert(network, RAW_IRON, 1);
+                    helper.assertTrue(CraftingSession.stuck(network, job, run).isEmpty(),
+                            "storage has raw iron again: no line");
+                }).thenExecute(() -> JobQueue.cancel(helper.getLevel(), id[0])).thenSucceed();
     }
 }

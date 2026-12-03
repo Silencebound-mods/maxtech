@@ -65,9 +65,9 @@ public interface NetworkDevice extends StorageDevice, Owned {
     }
 
     /**
-     * Whether a logic graph can turn the device off (M7L): devices that do work (ports, interfaces, pattern providers,
-     * sensors). Storage (drives, bulk drives, chests) and the network's own blocks stay on, so their contents stay
-     * available. Must not change while the device exists. False by default.
+     * Whether a logic graph can turn the device off (M7L): devices that do work (ports, interfaces, Crafters, sensors).
+     * Storage (drives, bulk drives, chests) and the network's own blocks stay on, so their contents stay available.
+     * Must not change while the device exists. False by default.
      */
     default boolean switchable() {
         return false;

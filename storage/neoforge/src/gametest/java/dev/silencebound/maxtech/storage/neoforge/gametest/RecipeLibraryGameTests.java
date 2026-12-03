@@ -354,7 +354,8 @@ public final class RecipeLibraryGameTests {
     /**
      * A recipe with 7 outputs (the save holds 6) used to get into a book through code and then fail every save of the
      * world: now the book refuses it on add and update, the save writes the rest when one slips into a list anyway, and
-     * detection lists such a game recipe greyed with its first 6 outputs instead of offering it.
+     * detection lists such a game recipe greyed with its first 6 outputs instead of offering it. The book refuses an
+     * amount over what the save holds the same way.
      */
     private static void tooManyOutputs(GameTestHelper helper) {
         List<BlockPos> shelves = library(helper, 1);
@@ -370,6 +371,15 @@ public final class RecipeLibraryGameTests {
                     six.substitutes(), six.overrides());
             helper.assertFalse(core.update(grown), "update to seven refused");
             helper.assertValueEqual(List.copyOf(core.book().recipes()), List.of(six), "book unchanged");
+            Recipe base = recipe();
+            Recipe huge = new Recipe(base.id(), base.mode(), base.inputs(), base.picked(),
+                    List.of(new PatternOutput(STONE, PatternCodecs.MAX_AMOUNT + 1, 1f)), base.recipeType(),
+                    base.recipe(), base.worker(), base.priority(), base.enabled(), base.source(), base.substitutes(),
+                    base.overrides());
+            helper.assertValueEqual(core.add(huge), RecipeBook.AddResult.TOO_LARGE, "an amount over the cap refused");
+            helper.assertTrue(RecipeCodecs.RECIPE
+                    .encodeStart(helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE), huge)
+                    .isError(), "the codec refuses that amount");
 
             RegistryOps<Tag> ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
             int index = RecipeBooks.shardOf(core.libraryId());

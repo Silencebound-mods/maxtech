@@ -26,8 +26,8 @@ public enum JobNotice {
     /** Stopped: an input of a pattern is missing from storage. */
     MISSING("missing", Alert.ERROR),
     /**
-     * Held by a pattern provider's lock mode (a live state that toasts once per job), or stopped because a land claim
-     * locks the provider out of its machine.
+     * Held by its workers (a live state that toasts once per job), or stopped because a land claim locks a worker out
+     * of its machine.
      */
     PROVIDER_LOCKED("provider_locked", Alert.ERROR),
     /** Stopped: a pattern's recipe no longer makes the pattern's output. */
@@ -110,7 +110,7 @@ public enum JobNotice {
     /**
      * How a job that ended in {@code state} reads. {@code failed} says it stopped because something was missing (it
      * ended partial, or classic mode could not start it); {@code missing} that the job named what; {@code locked} and
-     * {@code recipeChanged} what its pattern providers report. A failed job names the first cause in that order.
+     * {@code recipeChanged} what its workers report. A failed job names the first cause in that order.
      */
     public static JobNotice ended(JobState state, boolean failed, boolean missing, boolean locked,
             boolean recipeChanged) {
@@ -133,8 +133,8 @@ public enum JobNotice {
     }
 
     /**
-     * The badge for a pattern provider or generator that reports why it holds a craft up: none without a reason, amber
-     * for no power, red for anything else (a full machine, blocked outputs, a changed recipe, a land claim).
+     * The badge for a worker or generator that reports why it holds a craft up: none without a reason, amber for no
+     * power, red for anything else (a full machine, blocked outputs, a changed recipe, a land claim).
      */
     public static Alert stuck(boolean reason, boolean noPower) {
         if (!reason) {

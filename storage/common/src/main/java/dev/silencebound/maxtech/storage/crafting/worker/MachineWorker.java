@@ -192,8 +192,7 @@ public final class MachineWorker implements WorkerPlace {
 
     /**
      * Whether the block at {@code target} is a machine: not air, not part of a storage network, and it has an item,
-     * fluid or other kind's handler (a chemical tank) on the face touching the interface, as a pattern provider took
-     * any of them.
+     * fluid or other kind's handler (a chemical tank) on the face touching the interface.
      */
     private boolean machine(ServerLevel current, BlockPos target, BlockState state) {
         if (state.isAir() || current.getBlockEntity(target) instanceof NetworkDevice

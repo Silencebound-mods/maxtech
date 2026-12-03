@@ -200,6 +200,8 @@ public final class CrafterBlockEntity extends StorageDeviceBlockEntity implement
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
         input.child(RUN).ifPresent(worker::load);
+        // A mover may load saved data into a Crafter that is already in a level; onLoad checks the others.
+        worker.dropIfMoved(level);
         core.load(input);
         // A client's update carries the display; a save never does, so a loaded crafter shows nothing.
         core.loadDisplay(input);

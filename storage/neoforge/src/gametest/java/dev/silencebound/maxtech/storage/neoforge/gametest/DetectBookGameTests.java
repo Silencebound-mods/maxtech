@@ -19,7 +19,10 @@ import dev.silencebound.maxtech.storage.crafting.detect.DetectedRecipes;
 import dev.silencebound.maxtech.storage.crafting.library.LibraryContent;
 import dev.silencebound.maxtech.storage.crafting.library.LibraryCoreBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.library.LibraryShelfBlockEntity;
+import dev.silencebound.maxtech.storage.crafting.detect.WorkerRecipeIndex;
 import dev.silencebound.maxtech.storage.crafting.library.RecipeBook;
+import dev.silencebound.maxtech.storage.crafting.library.RecipeBooks;
+import dev.silencebound.maxtech.storage.crafting.recipe.RecipeCodecs;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.iface.InterfaceBlockEntity;
 import dev.silencebound.maxtech.storage.iface.InterfaceContent;
@@ -34,10 +37,16 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -51,16 +60,18 @@ import net.neoforged.fml.common.EventBusSubscriber;
  * The Recipe Book's detected list (recipe book PR 8): an interface facing a furnace lists its smelting recipes greyed;
  * enabling one puts it in the book, where the planner uses it, and disabling takes it out; a stonecutter, which no
  * interface fills, lists Crafter recipes greyed for want of a worker; an enabled recipe whose game recipe is gone
- * stays, greyed as missing and not planned; the list pages and searches on the server and its payload survives the
- * trip. Layout: a powered controller at x = 1, a test storage device at x = 2, the library core at x = 3 with a shelf
- * south of it, the interface at x = 4 and the faced block at x = 5.
+ * stays, greyed as missing and not planned; an enabled one whose game recipe changed takes the new body, or is marked
+ * missing when the book cannot save it; the list pages and searches on the server and its payload survives the trip.
+ * Layout: a powered controller at x = 1, a test storage device at x = 2, the library core at x = 3 with a shelf south
+ * of it, the interface at x = 4 and the faced block at x = 5.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class DetectBookGameTests {
     private static final String[] NAMES = {"detect_book_enable", "detect_book_no_worker", "detect_book_missing",
-            "detect_book_pages", "detect_book_payload"};
+            "detect_book_pages", "detect_book_payload", "detect_book_refresh", "detect_book_refresh_refused"};
     private static final StoredKey<ItemKey> RAW = item(Items.RAW_IRON);
     private static final StoredKey<ItemKey> INGOT = item(Items.IRON_INGOT);
+    private static final StoredKey<ItemKey> COBBLE = item(Items.COBBLESTONE);
     private static final ResourceLocation RAW_SMELTING = ResourceLocation
             .withDefaultNamespace("iron_ingot_from_smelting_raw_iron");
     private static final WorkerType FURNACES = new WorkerType.Machine(
@@ -77,6 +88,8 @@ public final class DetectBookGameTests {
         register(NAMES[2], DetectBookGameTests::missing);
         register(NAMES[3], DetectBookGameTests::pages);
         register(NAMES[4], DetectBookGameTests::payload);
+        register(NAMES[5], DetectBookGameTests::refresh);
+        register(NAMES[6], DetectBookGameTests::refreshRefused);
     }
 
     private DetectBookGameTests() {
@@ -258,6 +271,78 @@ public final class DetectBookGameTests {
             helper.assertTrue(!read.entries().isEmpty(), "with rows");
             helper.assertValueEqual(read.entries().getFirst().reason(), Optional.of(DetectReason.NO_WORKER),
                     "the reason kept");
+        }).thenSucceed();
+    }
+
+    /**
+     * A detected raw iron smelting recipe saved with another body (as before a datapack changed the game recipe), with
+     * {@code priority}.
+     */
+    private static Recipe staleSmelting(int priority) {
+        return new Recipe(DetectedRecipe.bookId(RAW_SMELTING, FURNACES), Recipe.Mode.PROCESSING,
+                List.of(new PatternInput(new PatternIngredient.Exact(COBBLE), 2, Optional.empty(), false)),
+                List.of(COBBLE), List.of(new PatternOutput(INGOT, 3, 1f)),
+                Optional.of(ResourceLocation.withDefaultNamespace("smelting")), Optional.of(RAW_SMELTING), FURNACES,
+                priority, true, Recipe.Source.DETECTED, Recipe.Substitutes.NONE, Map.of());
+    }
+
+    /** The current body of raw iron smelting for furnaces, as detection reads it. */
+    private static Recipe freshSmelting(GameTestHelper helper) {
+        DetectedRecipe found = WorkerRecipeIndex.of(helper.getLevel().getServer())
+                .type(ResourceLocation.withDefaultNamespace("smelting")).byId().get(RAW_SMELTING);
+        if (found == null) {
+            throw new GameTestAssertException("raw iron smelting not detected");
+        }
+        return found.toRecipe(FURNACES).orElseThrow(() -> new GameTestAssertException("cannot be enabled"));
+    }
+
+    /**
+     * An enabled detected recipe whose game recipe changed takes the new inputs and outputs at the next refresh and
+     * keeps its own settings (priority, switches); it is not marked missing.
+     */
+    private static void refresh(GameTestHelper helper) {
+        setUp(helper, Blocks.FURNACE);
+        Recipe stale = staleSmelting(7);
+        helper.startSequence().thenWaitUntil(() -> ready(helper, Blocks.FURNACE)).thenExecute(() -> {
+            RecipeBook book = core(helper).book();
+            helper.assertValueEqual(core(helper).add(stale), RecipeBook.AddResult.ADDED, "added");
+            book.refreshDetected(WorkerRecipeIndex.of(helper.getLevel().getServer()));
+            Recipe fresh = freshSmelting(helper);
+            Recipe now = book.get(stale.id()).orElseThrow(() -> new GameTestAssertException("gone from the book"));
+            helper.assertValueEqual(now.inputs(), fresh.inputs(), "the game recipe's inputs");
+            helper.assertValueEqual(now.outputs(), fresh.outputs(), "the game recipe's outputs");
+            helper.assertValueEqual(now.picked(), fresh.picked(), "the game recipe's picked keys");
+            helper.assertValueEqual(now.priority(), 7, "its priority kept");
+            helper.assertTrue(now.enabled(), "still enabled");
+            helper.assertFalse(book.missing(stale.id()), "not missing");
+        }).thenSucceed();
+    }
+
+    /**
+     * A detected recipe whose new body the book cannot save (here a priority out of range from an old save, which the
+     * refreshed recipe keeps) stays as it was and is marked missing, so it is not planned with a stale body.
+     */
+    private static void refreshRefused(GameTestHelper helper) {
+        setUp(helper, Blocks.FURNACE);
+        Recipe stale = staleSmelting(BookList.MAX_PRIORITY + 1);
+        helper.startSequence().thenWaitUntil(() -> ready(helper, Blocks.FURNACE)).thenExecute(() -> {
+            RegistryOps<Tag> ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+            UUID library = UUID.randomUUID();
+            CompoundTag entry = new CompoundTag();
+            entry.put("id", UUIDUtil.CODEC.encodeStart(ops, library).getOrThrow());
+            ListTag recipes = new ListTag();
+            recipes.add(RecipeCodecs.RECIPE.encodeStart(ops, stale).getOrThrow());
+            entry.put("recipes", recipes);
+            ListTag shard = new ListTag();
+            shard.add(entry);
+            RecipeBook book = RecipeBooks.shardType(0).codec().parse(ops, shard).getOrThrow().books().get(library);
+            if (book == null) {
+                throw new GameTestAssertException("the book did not load");
+            }
+            book.refreshDetected(WorkerRecipeIndex.of(helper.getLevel().getServer()));
+            helper.assertTrue(book.missing(stale.id()), "marked missing");
+            helper.assertValueEqual(book.get(stale.id()), Optional.of(stale), "kept as it was");
+            helper.assertFalse(book.plannable().contains(stale), "not planned");
         }).thenSucceed();
     }
 }

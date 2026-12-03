@@ -100,6 +100,8 @@ public final class RequestContent {
     public static final String JOB_INDEX_KEY = gui("jobs.index");
     public static final String JOB_PROGRESS_KEY = gui("jobs.progress");
     public static final String STUCK_KEY = gui("jobs.stuck");
+    /** A stuck line without a place ({@code StuckReason.placed()} false). */
+    public static final String STUCK_UNPLACED_KEY = gui("jobs.stuck_unplaced");
 
     static {
         ModContent.CONTENT.translation(NO_ACCESS_KEY, "You need craft access on this network");
@@ -176,7 +178,8 @@ public final class RequestContent {
         ModContent.CONTENT.translation(JOB_NO_CPU_KEY, "Not on a CPU");
         ModContent.CONTENT.translation(JOB_INDEX_KEY, "%s / %s");
         ModContent.CONTENT.translation(JOB_PROGRESS_KEY, "%s%% done");
-        ModContent.CONTENT.translation(STUCK_KEY, "Stuck making %s: the provider at %s %s %s says %s");
+        ModContent.CONTENT.translation(STUCK_KEY, "Stuck making %s: the worker at %s %s %s says %s");
+        ModContent.CONTENT.translation(STUCK_UNPLACED_KEY, "Stuck making %s: %s");
         for (JobState state : JobState.values()) {
             ModContent.CONTENT.translation(stateKey(state), switch (state) {
                 case PLANNED -> "Waiting for a CPU";

@@ -15,6 +15,7 @@ import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.JobState;
+import dev.silencebound.maxtech.storage.crafting.job.JobRun;
 import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
 import dev.silencebound.maxtech.storage.display.template.Templates;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
@@ -61,7 +62,7 @@ public final class CraftingStatusGameTests {
     private static final DisplaySettings PANEL = DisplaySettings.DEFAULT.withSource(DisplaySourceKind.CRAFTING_STATUS);
     private static final String[] NAMES = {"crafting_status_rows", "crafting_status_unwatched",
             "crafting_blockers_missing", "crafting_blockers_stuck_steps", "crafting_detail_pick",
-            "crafting_detail_script"};
+            "crafting_detail_script", "crafting_blockers_no_power"};
 
     static {
         TestStorage.init();
@@ -72,6 +73,7 @@ public final class CraftingStatusGameTests {
         StorageTests.function(NAMES[3], StorageTestEnvironment.clearing(CraftingStatusGameTests::blockersStuckSteps));
         StorageTests.function(NAMES[4], StorageTestEnvironment.clearing(CraftingStatusGameTests::pick));
         StorageTests.function(NAMES[5], StorageTestEnvironment.clearing(CraftingStatusGameTests::script));
+        StorageTests.function(NAMES[6], StorageTestEnvironment.clearing(CraftingStatusGameTests::blockersNoPower));
     }
 
     private CraftingStatusGameTests() {
@@ -339,5 +341,38 @@ public final class CraftingStatusGameTests {
 
     private static String key(Component component) {
         return component.getContents() instanceof TranslatableContents contents ? contents.getKey() : "";
+    }
+
+    /**
+     * A job on a network whose FE ran out stalls: the blockers view names no power first (red) and the steps view shows
+     * the step waiting for power, since no worker can say so for a network it cannot reach.
+     */
+    private static void blockersNoPower(GameTestHelper helper) {
+        setUp(helper, false);
+        UUID[] id = new UUID[1];
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(network(helper).recipes().isCraftable(IRON), "set up"))
+                .thenExecute(() -> {
+                    NetworkState network = network(helper);
+                    NetworkGameTests.insert(network, RAW_IRON, 1);
+                    NetworkGameTests.controllerEntity(helper, NetworkGameTests.controller(helper, 1)).buffer().load(0);
+                    CraftingPlanner.Result plan = CraftingPlanner.planNow(network, IRON, 1);
+                    id[0] = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
+                            JobQueue.Request.player(UUID.randomUUID())).job().orElseThrow().id();
+                }).thenWaitUntil(() -> {
+                    JobRun run = JobQueue.progress(helper.getLevel(), id[0]);
+                    helper.assertTrue(run != null && run.stalled(), "stalled");
+                    ScreenRows blockers = CraftingDetail.rows(network(helper), CraftingDetail.View.BLOCKERS, null);
+                    // The raw iron the stalled start could not take yet is listed too, as waited for.
+                    ScreenRows.Row row = blockers.rows().getFirst();
+                    helper.assertValueEqual(row.tone(), ScreenRows.BAD, "red");
+                    helper.assertTrue(key(row.note()).equals(StuckReason.NO_POWER.translationKey()),
+                            "no power first: " + row.note());
+                    ScreenRows steps = CraftingDetail.rows(network(helper), CraftingDetail.View.STEPS, null);
+                    ScreenRows.Row step = steps.rows().getFirst();
+                    helper.assertTrue(
+                            key((Component) arg(step.note(), 2)).equals(StuckReason.NO_POWER.translationKey()),
+                            "the step waits for power: " + step.note());
+                }).thenExecute(() -> JobQueue.cancel(helper.getLevel(), id[0])).thenSucceed();
     }
 }

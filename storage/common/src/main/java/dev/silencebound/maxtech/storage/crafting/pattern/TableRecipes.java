@@ -20,11 +20,10 @@ import net.minecraft.world.item.crafting.StonecutterRecipe;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Stonecutter and smithing-table recipes for patterns (B09 item 16): finding the recipe a pattern terminal grid or a
- * pattern's inputs match, and one craft of it for the crafting assembler. A pattern names its recipe; when that recipe
- * is gone or no longer matches (a datapack changed), the inputs are matched again against every recipe of the type, and
- * for the stonecutter the one giving the pattern's main output wins. Called on encode and per batch, never per tick.
- * Server thread.
+ * Stonecutter and smithing-table recipes for patterns (B09 item 16): finding the recipe a pattern's inputs match, and
+ * one craft of it for the Crafter. A pattern names its recipe; when that recipe is gone or no longer matches (a
+ * datapack changed), the inputs are matched again against every recipe of the type, and for the stonecutter the one
+ * giving the pattern's main output wins. Called on encode and per batch, never per tick. Server thread.
  */
 public final class TableRecipes {
     /** The smithing slots a pattern's inputs may fill, in order, by input count: an empty slot is left out. */

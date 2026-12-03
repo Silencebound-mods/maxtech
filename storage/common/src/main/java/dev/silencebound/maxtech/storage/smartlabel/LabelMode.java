@@ -13,7 +13,7 @@ public enum LabelMode implements StringRepresentable {
     ITEM("item", 0, "Item count"),
     /** How full the block the label sits on is: items, else fluids, else energy, else the network's storage. */
     FILL("fill", 1, "Fill level"),
-    /** Whether the machine the label sits on works, waits or is stuck (its pattern provider or its lit state). */
+    /** Whether the machine the label sits on works, waits or is stuck (its worker or its lit state). */
     MACHINE("machine", 2, "Machine state");
 
     public static final Codec<LabelMode> CODEC = StringRepresentable.fromEnum(LabelMode::values);

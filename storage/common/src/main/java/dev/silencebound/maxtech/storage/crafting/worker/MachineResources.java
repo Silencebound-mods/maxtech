@@ -174,12 +174,12 @@ final class MachineResources {
             long stored = network == null ? 0 : Math.clamp(network.insert(keys[i], rest, root), 0, rest);
             if (stored < rest) {
                 LOGGER.error(
-                        "Pattern provider: a handler without transactions took {} of {} {} and kept it; the"
+                        "Machine worker: a handler without transactions took {} of {} {} and kept it; the"
                                 + " network took {} of the other {}; {} lost",
                         done[i], needs[i], keys[i], stored, rest, rest - stored);
             }
         }
-        LOGGER.warn("Pattern provider: a machine took less than it promised and kept it; a batch went in short");
+        LOGGER.warn("Machine worker: a machine took less than it promised and kept it; a batch went in short");
         return SHORT;
     }
 

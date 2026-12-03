@@ -5,10 +5,10 @@ import dev.silencebound.maxtech.storage.network.NetworkState;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 /**
- * Where crafting outputs are reported as they enter a network (M7 C13): a pattern provider calls it for what it pulls
- * out of a machine, an interface for what a machine pushes into it. Running jobs (M7c area A's executor) listen and
- * count it against what they wait for. Every call reports moves that are already committed, never a simulation. Server
- * thread only.
+ * Where crafting outputs are reported as they enter a network (M7 C13): a worker calls it for what it pulls out of a
+ * machine, an interface for what a machine pushes into it. Running jobs (M7c area A's executor) listen and count it
+ * against what they wait for. Every call reports moves that are already committed, never a simulation. Server thread
+ * only.
  */
 public final class CraftingDeliveries {
     /** What a job executor registers. */

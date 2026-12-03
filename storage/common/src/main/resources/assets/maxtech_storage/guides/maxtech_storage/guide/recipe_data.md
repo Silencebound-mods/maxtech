@@ -24,4 +24,7 @@ The recipes are kept in the world's save, not in the item, so the item works onl
 world keeps the recipes of up to 64 items (config `crafting.recipeLibrary.recipeDataEntries`); past that, the item
 written or imported from longest ago loses its recipes and shows **No data** at a library core.
 
+Recipe data split from a stack or copied in creative shares its recipes with the original: copying onto one of them
+changes both. Use a blank recipe data for a separate set.
+
 <RecipeFor id="maxtech_storage:recipe_data" />

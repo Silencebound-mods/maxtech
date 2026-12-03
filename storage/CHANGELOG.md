@@ -174,6 +174,10 @@ Api changes are marked **Api**.
   same in words.
 
 ### Fixed
+- A job saved while pattern providers ran it, with a step that has no Recipe Book recipe, now ends cancelled and returns its CPU's buffer instead of waiting forever.
+- A job step whose inputs storage no longer has (after a lost batch) shows "missing inputs" in the job view.
+- The Recipe Book also refuses amounts its save cannot hold; a detected recipe whose new body it cannot save after a datapack change is marked missing instead of keeping the old body.
+- A Crafter moved with its data by a mover that ignores its push block forgets the batches it was saved with, so they are not counted twice.
 - A recipe with more than 6 outputs no longer crashes the world save: the Recipe Book refuses it, detected recipes with more outputs are listed greyed with the reason, machine export says so, and recordings and recipe viewer transfers keep the first 6 and tell you. A save entry that cannot be written is left out with a log line instead of failing the save.
 - A crafting CPU's progress view no longer shows or cancels a job from a linked network the viewer may not access.
 - The pattern terminal's crafting, stonecutting and smithing modes no longer fill input slots they do not show.
