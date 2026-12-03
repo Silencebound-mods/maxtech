@@ -15,6 +15,7 @@ Api changes are marked **Api**.
 - **Api** `ResearchOption.offered()` (Lib 0.34.0) moved up from `CounterOption`, so player-action options can be shown as not offered too.
 - A shell with frame bars draws its glass in the plane of the bars' outer faces, between the bars, instead of one bar deep; the contents sit `inset` px behind it and the label marks lie on it.
 - MaxTech screens are flat: panels have a one-pixel accent edge and no bevel or accent line, slots are plain squares with a faint inset, Lib's accent is a brighter teal. Hovers fade, buttons press down, tab rows slide to the new tab and bars ease up to new values.
+- Lib's GUI icons (the toolkit's tick, cross and side-config glyphs, the demo icons, the energy overlay bolt) are redrawn as 1 px line icons.
 
 ### Added
 - **Api** GUI themes and motion (experimental, Lib 0.39.0): `GuiTheme` (dark, light, high contrast) with its `Palette`, `Accent.palette()`, `Accent.theme()` and `Accent.theme(AccentTheme)` (a mod's theme fitted to the GUI theme), `GuiMotion` (full, minimal, off) and `Motion` (durations, ease-out, `Fade`, `Tween`); `Accent.well`, animated `Accent.face`/`button` overloads and `AccentTag.ink`. The widgets read colours every frame, so screens built on them follow the theme. Client config `gui.theme` and `gui.motion`, also set from a small settings button on every MaxTech screen (above the panel's top right corner, or the nearest spot that covers no widget).

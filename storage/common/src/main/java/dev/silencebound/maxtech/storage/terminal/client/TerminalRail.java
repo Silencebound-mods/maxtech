@@ -41,8 +41,8 @@ final class TerminalRail extends ExtractWidget {
     private static final int ICON = 16;
     private static final int BADGE_ROOM = 8;
     /**
-     * The rail's own icons, drawn by {@code tools/rail_icons_to_png.py}; the screens' groups use theirs in
-     * TerminalTabs.
+     * The rail's own icons, drawn by {@code storage/neoforge/src/textures/mtx_gui_icons.py}; the screens' groups use
+     * theirs in TerminalTabs.
      */
     static final ResourceLocation FILTER_ICON = TerminalTab.sprite("rail_filter");
     static final ResourceLocation ITEMS_ICON = TerminalTab.sprite("rail_items");
@@ -254,12 +254,13 @@ final class TerminalRail extends ExtractWidget {
         int cw = width - 2 * RailLayout.PAD;
         AccentFrame.button(graphics, font, cx, cy, cw, RailLayout.COLLAPSE_HEIGHT, Component.empty(), overCollapse);
         if (expanded) {
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, COLLAPSE_ICON, cx + 3, cy - 2, ICON, ICON, 0xFFFFFFFF);
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, COLLAPSE_ICON, cx + 3, cy - 2, ICON, ICON,
+                    iconTint(true));
             graphics.text(font, Component.translatable(TerminalContent.RAIL_COLLAPSE_KEY), cx + 3 + ICON + 1,
                     cy + (RailLayout.COLLAPSE_HEIGHT - 8) / 2 + 1, AccentFrame.text(), false);
         } else {
             graphics.blitSprite(RenderPipelines.GUI_TEXTURED, EXPAND_ICON, cx + (cw - ICON) / 2, cy - 2, ICON, ICON,
-                    0xFFFFFFFF);
+                    iconTint(true));
         }
         if (overCollapse) {
             ScreenComponents.tooltip(graphics, font,
@@ -353,8 +354,9 @@ final class TerminalRail extends ExtractWidget {
         String text = save ? saveLabel() : searches.get(row.index());
         int textX = rx + 5;
         if (save) {
-            // The icon has two empty rows above and below its drawing, so it fits the 12 px row.
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SAVE_SEARCH_ICON, rx + 1, ry - 2, ICON, ICON, 0xFFFFFFFF);
+            // The icon has an empty row above and below its drawing, so it nearly fits the row.
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SAVE_SEARCH_ICON, rx + 1, ry - 2, ICON, ICON,
+                    iconTint(true));
             textX = rx + 1 + ICON;
         }
         graphics.text(font, TextFit.fit(text, rx + rw - textX - 2, font::width), textX, ry + (row.height() - 8) / 2,
@@ -387,7 +389,7 @@ final class TerminalRail extends ExtractWidget {
     }
 
     private void drawIcon(GuiGraphicsExtractor graphics, Row row, int x, int y, boolean enabled) {
-        int tint = enabled ? 0xFFFFFFFF : 0x70FFFFFF;
+        int tint = iconTint(enabled);
         ResourceLocation icon;
         if (row.group() == Group.SEARCHES) {
             icon = SEARCHES_ICON;
@@ -405,6 +407,11 @@ final class TerminalRail extends ExtractWidget {
             // Something is not at its default: a cyan corner says so.
             graphics.fill(x + ICON - 4, y + 1, x + ICON - 1, y + 4, AccentFrame.barTop());
         }
+    }
+
+    /** The rail icons are white line drawings tinted with the GUI theme: its heading colour, dim while unusable. */
+    private static int iconTint(boolean enabled) {
+        return enabled ? Accent.theme().heading() : Accent.palette().dim();
     }
 
     /** The right-hand mark of an expanded row: a badge, a checkbox for the filter, dots for a list, else a chevron. */

@@ -18,11 +18,10 @@ mirror left to right in silhouette, ramps and darkest shade; `TextureKitTest` ru
     pip install pillow
     python storage/neoforge/src/textures/generate.py [--out DIR] [--sheet DIR]
     python storage/neoforge/src/textures/generate_items.py [--out DIR] [--sheet FILE] [--only a,b]
-    python storage/neoforge/src/textures/generate_gui.py [--sheet DIR]
+    python storage/neoforge/src/textures/mtx_gui_icons.py [--check] [--sheet FILE]   # every GUI icon, Lib's too
     python storage/neoforge/src/textures/mtx_controller.py [--check] [--sheet FILE]
     python storage/neoforge/src/textures/texture_kit.py [--check] [--sheet FILE]
     python storage/neoforge/src/textures/mtx_ports.py [--check]
-    python storage/neoforge/src/textures/mtx_info.py [--check]   # 8 x 8 Jade overlay icons (gui/sprites/info)
 
 Shading is applied when an image is written, so drawings can be mirrored freely: the casing's bevel and frame land on
 untouched casing pixels, and a recess drawn with `socket` gets a rim shaded from the top left.
@@ -46,11 +45,11 @@ texture (sugar, iron ingot, nether quartz, raw iron) tinted per item (`MaterialL
 Cable parts have no textures of their own: their item models and the cable model draw them from the terminal, port
 and other device textures. Outside the jar: this folder is not a resource directory.
 
-`generate_gui.py` draws Storage's GUI sprites under `textures/gui/sprites/` (the GUI atlas stitches them): the
-terminal's side tab icons (`terminal/tab_grid`, `tab_jobs`, `tab_log`, `tab_stock`), 16 x 16 light grey parts with the
-dark outline and one cyan accent, so they read on the terminal's dark buttons and on the hover colour, and the view
-button's 10 x 10 icons (`terminal/view_all`, `view_items`, `view_fluids`).
-The rail's icons (`terminal/rail_*`) are not drawn here: `tools/rail_icons_to_png.py` converts the owner's chosen set (JSON) to PNGs.
+`mtx_gui_icons.py` draws every GUI icon of Storage and Lib in the minimal line style (owner decision 2026-12-03):
+1 px strokes in one colour on a 16 x 16 grid in a centred 14 x 14 area, at most one small detail in a dimmer tone,
+symmetric icons mirrored exactly. The terminal's rail, tab and view icons (`terminal/*`) and Lib's `accent/icon_*` are
+white with a grey detail and tinted by the screen with the GUI theme's colour; the 8 x 8 Jade overlay icons
+(`info/*`, Lib's `info/energy`) are drawn untinted in teal, the status dots in their status colour.
 
 `mtx_controller.py` draws the controller's face in the 2a style (MTX item 2, `aeTile()` on the family style 2a page):
 the runic sigil on a dark plate, on the M7R item 7 connected-texture model. 16 plates `block/controller/face/plate_<edges>`

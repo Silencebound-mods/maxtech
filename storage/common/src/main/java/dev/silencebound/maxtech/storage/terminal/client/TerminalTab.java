@@ -21,7 +21,7 @@ import org.jspecify.annotations.Nullable;
  *            a unique id, for ordering and tests
  * @param icon
  *            a 16x16 GUI sprite drawn on the button, relative to {@code textures/gui/sprites/} (Storage's own are under
- *            {@code terminal/}, drawn by {@code storage/neoforge/src/textures/generate_gui.py})
+ *            {@code terminal/}, drawn by {@code storage/neoforge/src/textures/mtx_gui_icons.py})
  * @param title
  *            the tooltip
  * @param visible
