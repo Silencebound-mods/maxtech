@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.storage.drive.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
+import dev.silencebound.maxtech.lib.api.info.InfoFormat;
+import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractButton;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.InputWithModifiers;
@@ -15,6 +17,7 @@ import dev.silencebound.maxtech.storage.drive.DriveMenu;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
@@ -31,6 +34,14 @@ import net.minecraft.world.item.ItemStack;
  */
 public final class DriveScreen extends DeviceScreen<DriveMenu> {
     private static final int GAUGE_WIDTH = 4;
+    /** Where the gauge starts, right of its slot. */
+    private static final int GAUGE_X = 19;
+    /** The totals line's top, under the cell rows. */
+    private static final int TOTALS_Y = DriveMenu.CELLS_Y + 2 * DriveMenu.ROW_HEIGHT + 2;
+    private long totalsUsed = -1;
+    private long totalsCapacity = -1;
+    private long totalsKinds = -1;
+    private Component totals = Component.empty();
 
     public DriveScreen(DriveMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, DriveMenu.WIDTH, DriveMenu.HEIGHT);
@@ -47,7 +58,8 @@ public final class DriveScreen extends DeviceScreen<DriveMenu> {
             int x = leftPos + DriveMenu.slotX(i) + DriveMenu.TRANSFER_X;
             int y = topPos + DriveMenu.slotY(i);
             addRenderableWidget(new TransferButton(i, CellTransfer.EMPTY, x, y));
-            addRenderableWidget(new TransferButton(i, CellTransfer.FILL, x, y + DriveMenu.TRANSFER_SIZE));
+            addRenderableWidget(
+                    new TransferButton(i, CellTransfer.FILL, x, y + DriveMenu.TRANSFER_SIZE + DriveMenu.TRANSFER_GAP));
         }
     }
 
@@ -64,18 +76,62 @@ public final class DriveScreen extends DeviceScreen<DriveMenu> {
             float fraction = data == null || data.totalBytes() <= 0
                     ? 0.0F
                     : (float) ((double) data.usedBytes() / data.totalBytes());
-            AccentFrame.verticalBar(graphics, leftPos + slot.x + 19, topPos + slot.y, GAUGE_WIDTH, 16, fraction);
+            AccentFrame.verticalBar(graphics, leftPos + slot.x + GAUGE_X, topPos + slot.y, GAUGE_WIDTH, 16, fraction);
+        }
+    }
+
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        long used = 0;
+        long capacity = 0;
+        long kinds = 0;
+        for (int i = 0; i < DriveBlockEntity.SLOTS; i++) {
+            CellData data = StorageCellItem.data(menu.slots.get(i).getItem());
+            if (data != null) {
+                used += data.usedBytes();
+                capacity += data.totalBytes();
+                kinds += data.kinds();
+            }
+        }
+        if (used != totalsUsed || capacity != totalsCapacity || kinds != totalsKinds) {
+            totalsUsed = used;
+            totalsCapacity = capacity;
+            totalsKinds = kinds;
+            totals = Component.translatable(DriveMenu.TOTALS_KEY, InfoFormat.number(kinds),
+                    InfoFormat.percent(used, capacity), InfoFormat.compact(capacity));
         }
     }
 
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
-        Component help = Component.translatable(DriveMenu.HELP_KEY);
-        int room = imageWidth - 16;
-        AccentFrame.text(graphics, font, help, Math.max(8, (imageWidth - font.width(help)) / 2),
-                DriveMenu.CELLS_Y + 2 * DriveMenu.ROW_HEIGHT, room, AccentFrame.label(), xm, ym);
+        AccentFrame.text(graphics, font, totals, DriveMenu.CELLS_X, TOTALS_Y, imageWidth - 2 * DriveMenu.CELLS_X,
+                AccentFrame.label(), xm, ym);
         TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY + 1, AccentFrame.label(),
                 false);
+    }
+
+    /** Over a cell's gauge, its numbers; over the title tab, how to take the last cell out by hand. */
+    @Override
+    protected void renderTooltip(GuiGraphics portGraphics, int mouseX, int mouseY) {
+        super.renderTooltip(portGraphics, mouseX, mouseY);
+        GuiGraphicsExtractor graphics = GuiGraphicsExtractor.of(portGraphics);
+        for (int i = 0; i < DriveBlockEntity.SLOTS; i++) {
+            Slot slot = menu.slots.get(i);
+            CellData data = StorageCellItem.data(slot.getItem());
+            if (data != null && ScreenComponents.isHovering(leftPos + slot.x + GAUGE_X - 1, topPos + slot.y,
+                    GAUGE_WIDTH + 2, 16, mouseX, mouseY)) {
+                ScreenComponents.tooltip(graphics, font, List.of(Component.translatable(DriveMenu.GAUGE_KEY,
+                        InfoFormat.percent(data.usedBytes(), data.totalBytes()), InfoFormat.compact(data.usedBytes()),
+                        InfoFormat.compact(data.totalBytes()), InfoFormat.number(data.kinds()))), mouseX, mouseY);
+                return;
+            }
+        }
+        if (ScreenComponents.isHovering(leftPos + 6, topPos - AccentFrame.TAB_HEIGHT + 1, font.width(title) + 12,
+                AccentFrame.TAB_HEIGHT, mouseX, mouseY)) {
+            ScreenComponents.tooltip(graphics, font, List.of(Component.translatable(DriveMenu.HELP_KEY)), mouseX,
+                    mouseY);
+        }
     }
 
     /** How full {@code slot}'s cell is in percent, from its item's stats; -1 without a cell. */
@@ -85,7 +141,7 @@ public final class DriveScreen extends DeviceScreen<DriveMenu> {
     }
 
     /**
-     * One slot's "empty into network" or "fill from network" button, 8 x 8 beside its gauge: an arrow out of the cell
+     * One slot's "empty into network" or "fill from network" button, 12 x 12 beside its gauge: an arrow out of the cell
      * or into it, lit while that transfer runs, edged green or amber after it finished or stopped. Clicks go through
      * the vanilla menu button packet; the server checks access and toggles.
      */
@@ -125,10 +181,10 @@ public final class DriveScreen extends DeviceScreen<DriveMenu> {
             graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1,
                     running ? AccentFrame.accent() : AccentFrame.slot());
             int ink = !cell ? AccentFrame.slotEdge() : running ? AccentFrame.outline() : AccentFrame.text();
-            // A three-row arrow: up (out of the cell) for emptying, down (into it) for filling.
-            for (int row = 0; row < 3; row++) {
-                int ry = mode == CellTransfer.EMPTY ? y + 2 + row : y + 4 - row;
-                graphics.fill(x + 3 - row, ry, x + 5 + row, ry + 1, ink);
+            // A four-row arrow: up (out of the cell) for emptying, down (into it) for filling.
+            for (int row = 0; row < 4; row++) {
+                int ry = mode == CellTransfer.EMPTY ? y + 3 + row : y + 8 - row;
+                graphics.fill(x + 5 - row, ry, x + 7 + row, ry + 1, ink);
             }
             if (isHovered()) {
                 graphics.setComponentTooltipForNextFrame(font, tooltip(running, result), mouseX, mouseY);

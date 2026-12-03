@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -24,21 +25,26 @@ import org.jspecify.annotations.Nullable;
  */
 public final class SensorMenu extends AbstractContainerMenu implements LabelMenu {
     public static final int WIDTH = 216;
-    public static final int HEIGHT = 196;
+    public static final int HEIGHT = 210;
     public static final int CYCLE_POLL = 0;
 
     private final @Nullable SensorDevice device;
     private final Player viewer;
     private final DataSlot poll;
     private final DataSlot claim;
+    private final BlockPos target;
+    private final Direction side;
     private long sentVersion = -1;
     private boolean loaded = true;
     private List<SensorValue> values = List.of();
 
-    private SensorMenu(int containerId, Inventory inventory, @Nullable SensorDevice device) {
+    private SensorMenu(int containerId, Inventory inventory, @Nullable SensorDevice device, BlockPos target,
+            Direction side) {
         super(SensorContent.MENU.get(), containerId);
         this.device = device;
         this.viewer = inventory.player;
+        this.target = target;
+        this.side = side;
         if (device == null) {
             poll = DataSlot.standalone();
             claim = DataSlot.standalone();
@@ -71,20 +77,34 @@ public final class SensorMenu extends AbstractContainerMenu implements LabelMenu
 
     /** The client's menu; the values arrive in a {@link SensorView}. */
     public static SensorMenu fromNetwork(int containerId, Inventory inventory, RegistryFriendlyByteBuf buffer) {
-        buffer.readBlockPos();
-        return new SensorMenu(containerId, inventory, null);
+        BlockPos target = buffer.readBlockPos();
+        return new SensorMenu(containerId, inventory, null, target, buffer.readEnum(Direction.class));
     }
 
     /** A server menu over {@code device} for {@code player}, as {@link #open} makes it; for tests. */
     public static SensorMenu server(int containerId, ServerPlayer player, SensorDevice device) {
-        return new SensorMenu(containerId, player.getInventory(), device);
+        return new SensorMenu(containerId, player.getInventory(), device, BlockPos.of(device.sensor().targetPos()),
+                device.sensor().facing());
     }
 
     /** Opens {@code device}'s screen for {@code player}. */
     public static void open(ServerPlayer player, SensorDevice device, BlockPos pos, Component title) {
-        Platform.get().menus().open(player,
-                new SimpleMenuProvider((id, inventory, opener) -> new SensorMenu(id, inventory, device), title),
-                buffer -> buffer.writeBlockPos(pos));
+        Platform.get().menus().open(player, new SimpleMenuProvider((id, inventory, opener) -> new SensorMenu(id,
+                inventory, device, BlockPos.of(device.sensor().targetPos()), device.sensor().facing()), title),
+                buffer -> {
+                    buffer.writeBlockPos(BlockPos.of(device.sensor().targetPos()));
+                    buffer.writeEnum(device.sensor().facing());
+                });
+    }
+
+    /** The block the sensor reads, as of opening the screen. */
+    public BlockPos target() {
+        return target;
+    }
+
+    /** The side of the sensor the target is on. */
+    public Direction side() {
+        return side;
     }
 
     /** The synced polling interval. */

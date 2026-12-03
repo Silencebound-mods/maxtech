@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.storage.storageblock;
 
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.storage.cell.CellContents;
+import dev.silencebound.maxtech.storage.cell.CellInventory;
 import dev.silencebound.maxtech.storage.label.LabelMenu;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
@@ -25,7 +27,9 @@ import org.jspecify.annotations.Nullable;
  */
 public final class StorageBlockMenu extends AbstractContainerMenu implements PriorityMenu, LabelMenu {
     public static final int WIDTH = 176;
-    public static final int HEIGHT = 64;
+    public static final int HEIGHT = 86;
+    /** How many of the biggest kinds the screen shows. */
+    public static final int SHOWN = 5;
     private static final int LONG_PARTS = 4;
     private static final double REACH = 8.0;
 
@@ -34,10 +38,12 @@ public final class StorageBlockMenu extends AbstractContainerMenu implements Pri
     private final DataSlot[] total = new DataSlot[LONG_PARTS];
     private final DataSlot[] kinds = new DataSlot[LONG_PARTS];
     private final PriorityControl.Sync priority;
+    private final CellContents top;
 
-    private StorageBlockMenu(int containerId, @Nullable StorageBlockEntity block) {
+    private StorageBlockMenu(int containerId, @Nullable StorageBlockEntity block, CellContents top) {
         super(StorageBlockContent.MENU.get(), containerId);
         this.block = block;
+        this.top = top;
         addLong(used, block == null ? null : block::usedBytes);
         addLong(total, block == null ? null : block::totalBytes);
         addLong(kinds, block == null ? null : block::kinds);
@@ -52,19 +58,31 @@ public final class StorageBlockMenu extends AbstractContainerMenu implements Pri
 
     /** The client's menu; everything comes from data slots. */
     public static StorageBlockMenu fromNetwork(int containerId, Inventory inventory, RegistryFriendlyByteBuf buffer) {
-        return new StorageBlockMenu(containerId, null);
+        return new StorageBlockMenu(containerId, null, CellContents.STREAM_CODEC.decode(buffer));
     }
 
     /** The server's menu over {@code block}. */
     public static StorageBlockMenu forBlock(int containerId, StorageBlockEntity block) {
-        return new StorageBlockMenu(containerId, block);
+        return new StorageBlockMenu(containerId, block, topOf(block));
     }
 
     /** Opens {@code block}'s screen for {@code player}. */
     public static void open(ServerPlayer player, StorageBlockEntity block, Component title) {
         Platform.get().menus().open(player,
-                new SimpleMenuProvider((id, inventory, opener) -> forBlock(id, block), title), buffer -> {
-                });
+                new SimpleMenuProvider((id, inventory, opener) -> forBlock(id, block), title),
+                buffer -> CellContents.STREAM_CODEC.encode(buffer, topOf(block)));
+    }
+
+    /** The biggest {@link #SHOWN} kinds the block holds now; what the screen shows of its contents. */
+    private static CellContents topOf(StorageBlockEntity block) {
+        CellInventory cell = block.cell();
+        CellContents all = cell == null ? CellContents.EMPTY : cell.summary();
+        return all.top().size() <= SHOWN ? all : new CellContents(all.top().subList(0, SHOWN), all.kinds());
+    }
+
+    /** The biggest kinds the block held when the screen opened, biggest first; empty for an empty block. */
+    public CellContents top() {
+        return top;
     }
 
     private static long read(DataSlot[] parts) {

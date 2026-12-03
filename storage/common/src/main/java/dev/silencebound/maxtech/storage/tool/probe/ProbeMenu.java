@@ -25,7 +25,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class ProbeMenu extends AbstractContainerMenu {
     public static final int WIDTH = 176;
-    public static final int HEIGHT = 140;
+    public static final int HEIGHT = 152;
 
     private final ProbeSeries series;
     private final int sampleTicks;

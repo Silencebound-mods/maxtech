@@ -14,6 +14,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.bulk.BulkContent;
 import dev.silencebound.maxtech.storage.bulk.BulkContents;
 import dev.silencebound.maxtech.storage.bulk.BulkDriveBlockEntity;
+import dev.silencebound.maxtech.storage.bulk.BulkDriveMenu;
 import dev.silencebound.maxtech.storage.bulk.BulkStore;
 import dev.silencebound.maxtech.storage.bulk.BulkTexts;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
@@ -69,7 +70,7 @@ import org.jspecify.annotations.Nullable;
 public final class BulkDriveGameTests {
     private static final String[] NAMES = {"bulk_drive_lock_and_clear", "bulk_drive_transactions", "bulk_drive_cap",
             "bulk_drive_priority", "bulk_drive_drops_once", "bulk_drive_save_size", "bulk_drive_hand_and_access",
-            "bulk_drive_wrench_and_blueprint"};
+            "bulk_drive_wrench_and_blueprint", "bulk_drive_menu_max"};
     private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     private static final StoredKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
     private static final long POWER = 100_000;
@@ -85,6 +86,7 @@ public final class BulkDriveGameTests {
         register(NAMES[5], BulkDriveGameTests::saveSize);
         register(NAMES[6], BulkDriveGameTests::handAndAccess);
         register(NAMES[7], BulkDriveGameTests::wrenchAndBlueprint);
+        register(NAMES[8], BulkDriveGameTests::menuMax);
     }
 
     private BulkDriveGameTests() {
@@ -314,6 +316,15 @@ public final class BulkDriveGameTests {
                 KeptValue.of(
                         new BulkContents((ItemKey) COBBLE.key(), StorageServerConfig.BULK_DRIVE_MAX_COUNT.getAsLong())),
                 "contents of the full drive's item");
+        helper.succeed();
+    }
+
+    /** The screen's limit line: the menu carries the configured maximum and the live count. */
+    private static void menuMax(GameTestHelper helper) {
+        BulkDriveBlockEntity drive = drive(helper, NetworkGameTests.at(2));
+        BulkDriveMenu menu = BulkDriveMenu.forDrive(1, drive);
+        helper.assertValueEqual(menu.max(), StorageServerConfig.BULK_DRIVE_MAX_COUNT.getAsLong(), "the limit");
+        helper.assertValueEqual(menu.count(), 0L, "the count");
         helper.succeed();
     }
 

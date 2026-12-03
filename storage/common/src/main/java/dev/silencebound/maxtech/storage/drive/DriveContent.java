@@ -53,6 +53,8 @@ public final class DriveContent {
     static {
         ModContent.CONTENT.translation(DriveItem.CELLS_KEY, "Holds %s cells");
         ModContent.CONTENT.translation(DriveMenu.HELP_KEY, "Sneak-use empty-handed: last cell out");
+        ModContent.CONTENT.translation(DriveMenu.TOTALS_KEY, "Drive: %s types, %s%% of %s bytes");
+        ModContent.CONTENT.translation(DriveMenu.GAUGE_KEY, "%s%% full: %s of %s bytes, %s types");
         ModContent.CONTENT.translation(DriveMenu.EMPTY_KEY, "Empty into network");
         ModContent.CONTENT.translation(DriveMenu.FILL_KEY, "Fill from network");
         ModContent.CONTENT.translation(DriveMenu.FILL_HINT_KEY, "A partitioned cell takes only what its filter allows");

@@ -57,6 +57,9 @@ public final class WorkbenchContent {
     public static final String KINDS_KEY = GUI + "kinds";
     public static final String KEPT_KEY = GUI + "kept";
     public static final String BULK_KEY = GUI + "bulk";
+    public static final String MODE_ALLOW_KEY = GUI + "mode_allow";
+    public static final String MODE_DENY_KEY = GUI + "mode_deny";
+    public static final String MATCH_HINT_KEY = GUI + "match_hint";
     public static final String FUZZY_KEY = GUI + "fuzzy";
     public static final String EXACT_KEY = GUI + "exact";
     public static final String ALLOW_KEY = GUI + "allow";
@@ -83,6 +86,10 @@ public final class WorkbenchContent {
         ModContent.CONTENT.translation(KINDS_KEY, "%s types");
         ModContent.CONTENT.translation(KEPT_KEY, "%s unknown kept");
         ModContent.CONTENT.translation(BULK_KEY, "Bulk: one type");
+        ModContent.CONTENT.translation(MODE_ALLOW_KEY, "Allow");
+        ModContent.CONTENT.translation(MODE_DENY_KEY, "Deny");
+        ModContent.CONTENT.translation(MATCH_HINT_KEY,
+                "Match: exact takes only the listed item as is; fuzzy also takes variants with other data (damaged, enchanted, named)");
         ModContent.CONTENT.translation(FUZZY_KEY, "Fuzzy");
         ModContent.CONTENT.translation(EXACT_KEY, "Exact");
         ModContent.CONTENT.translation(ALLOW_KEY, "Allow listed");

@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.bulk;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.label.LabelMenu;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
@@ -31,13 +32,16 @@ public final class BulkDriveMenu extends AbstractContainerMenu implements Priori
 
     private final @Nullable BulkDriveBlockEntity drive;
     private final @Nullable ItemKey openedKey;
+    private final long max;
     private final DataSlot[] count = new DataSlot[COUNT_SLOTS];
     private final PriorityControl.Sync priority;
 
-    private BulkDriveMenu(int containerId, @Nullable BulkDriveBlockEntity drive, @Nullable ItemKey openedKey) {
+    private BulkDriveMenu(int containerId, @Nullable BulkDriveBlockEntity drive, @Nullable ItemKey openedKey,
+            long max) {
         super(BulkContent.MENU.get(), containerId);
         this.drive = drive;
         this.openedKey = openedKey;
+        this.max = max;
         for (int i = 0; i < count.length; i++) {
             count[i] = addDataSlot(drive == null ? DataSlot.standalone() : new Count(drive, i));
         }
@@ -47,12 +51,13 @@ public final class BulkDriveMenu extends AbstractContainerMenu implements Priori
     /** The client's menu; the kind comes from the opening buffer, the rest from data slots. */
     public static BulkDriveMenu fromNetwork(int containerId, Inventory inventory, RegistryFriendlyByteBuf buffer) {
         ItemKey key = buffer.readBoolean() ? ItemKey.STREAM_CODEC.decode(buffer) : null;
-        return new BulkDriveMenu(containerId, null, key);
+        return new BulkDriveMenu(containerId, null, key, buffer.readVarLong());
     }
 
     /** The server's menu over {@code drive}. */
     public static BulkDriveMenu forDrive(int containerId, BulkDriveBlockEntity drive) {
-        return new BulkDriveMenu(containerId, drive, drive.store().key());
+        return new BulkDriveMenu(containerId, drive, drive.store().key(),
+                StorageServerConfig.BULK_DRIVE_MAX_COUNT.getAsLong());
     }
 
     /** Opens {@code drive}'s screen for {@code player}. */
@@ -64,7 +69,15 @@ public final class BulkDriveMenu extends AbstractContainerMenu implements Priori
                     if (key != null) {
                         ItemKey.STREAM_CODEC.encode(buffer, key);
                     }
+                    buffer.writeVarLong(StorageServerConfig.BULK_DRIVE_MAX_COUNT.getAsLong());
                 });
+    }
+
+    /**
+     * The most items one bulk drive holds, from the config when the screen opened; {@link Long#MAX_VALUE} for no limit.
+     */
+    public long max() {
+        return max;
     }
 
     /** Items held, from the live data slots. */
