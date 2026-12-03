@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.tool.belt.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.client.gui.OverItems;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen;
@@ -20,7 +21,6 @@ import net.minecraft.world.inventory.Slot;
  * clears on the server; the wheel over a marked slot changes its count by one (16 with shift). Client only.
  */
 public final class BeltScreen extends ExtractContainerScreen<BeltMenu> {
-    private static final int GHOST_SHADE = 0xA0101215;
 
     public BeltScreen(BeltMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, BeltMenu.WIDTH, BeltMenu.HEIGHT);
@@ -43,7 +43,7 @@ public final class BeltScreen extends ExtractContainerScreen<BeltMenu> {
             AccentFrame.slot(graphics, x, y);
             if (mark != null && !slot.hasItem()) {
                 graphics.item(mark.key().toStack(1), x, y);
-                graphics.fill(x, y, x + 16, y + 16, GHOST_SHADE);
+                graphics.fill(x, y, x + 16, y + 16, Accent.withAlpha(Accent.palette().slot(), 0xA0));
             }
         }
     }

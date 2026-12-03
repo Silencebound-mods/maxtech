@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.drive.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractButton;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
@@ -116,9 +117,9 @@ public final class DriveScreen extends DeviceScreen<DriveMenu> {
             int x = getX();
             int y = getY();
             int edge = result == CellTransfer.FINISHED
-                    ? DONE
+                    ? Accent.palette().green()
                     : result == CellTransfer.BLOCKED || result == CellTransfer.UNMOVABLE
-                            ? BLOCKED
+                            ? Accent.palette().amber()
                             : isHovered() && cell ? AccentFrame.accent() : AccentFrame.slotEdge();
             graphics.fill(x, y, x + width, y + height, edge);
             graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1,

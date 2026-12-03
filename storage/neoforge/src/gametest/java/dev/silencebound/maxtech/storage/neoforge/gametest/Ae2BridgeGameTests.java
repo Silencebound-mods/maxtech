@@ -27,9 +27,6 @@ import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
-import dev.silencebound.maxtech.storage.dev.Showcase;
-import dev.silencebound.maxtech.storage.dev.ShowcaseBridges;
-import dev.silencebound.maxtech.storage.dev.ShowcaseStation;
 import java.util.Objects;
 import net.minecraft.server.level.ServerLevel;
 import dev.silencebound.maxtech.storage.neoforge.compat.ae2.Ae2Lang;
@@ -89,7 +86,6 @@ public final class Ae2BridgeGameTests {
             register("ae2_bridge_two_bridges", 400, helper -> WithAe2.twoBridges(helper));
             // Two polls (bridges.pollIntervalTicks) and AE2's boot after each grid change.
             register("ae2_bridge_grid_merge_split", 1200, helper -> WithAe2.mergeSplit(helper));
-            register("ae2_showcase_bridges", 400, helper -> WithAe2.showcase(helper));
             register("ae2_bridge_components_round_trip", 400, helper -> WithAe2.componentsRoundTrip(helper));
             register("ae2_bridge_components_large", 400, helper -> WithAe2.componentsLarge(helper));
         }
@@ -370,33 +366,6 @@ public final class Ae2BridgeGameTests {
                 helper.assertValueEqual(device.provider.amount(StorageKeys.of(water)), BridgeStacks.LARGE - 1000,
                         "water taken out of Storage");
             }).thenSucceed();
-        }
-
-        /**
-         * The showcase's bridges station with AE2: the AE2 grid boots, is stocked, and gets its bridge; the Storage
-         * network lists AE2's amethyst shards and the AE2 grid the station's cobblestone.
-         */
-        static void showcase(GameTestHelper helper) {
-            ServerLevel level = helper.getLevel();
-            Showcase.Build build = Showcase.build(level, helper.absolutePos(new BlockPos(1, 1, 1)),
-                    List.of(ShowcaseStation.BRIDGES), null);
-            helper.assertTrue(build.warnings().isEmpty(), "builder warnings: " + build.warnings());
-            BlockPos pad = Objects.requireNonNull(build.pads().get(ShowcaseStation.BRIDGES));
-            BlockPos hub = Objects.requireNonNull(build.hubs().get(ShowcaseStation.BRIDGES));
-            helper.startSequence().thenWaitUntil(() -> {
-                helper.assertFalse(Showcase.stocking(), "the showcase is still stocking");
-                NetworkState network = StorageNetworks.network(level, StorageNetworks.ID, hub);
-                if (network == null) {
-                    throw new GameTestAssertException("no Storage network");
-                }
-                helper.assertTrue(level.getBlockEntity(pad.offset(3, 0, 8)) instanceof BridgeBlockEntity bridge
-                        && bridge.isMounted(), "the AE2 bridge is not mounted");
-                helper.assertValueEqual(network.contents().amount(StorageKeys.of(ShowcaseBridges.Foreign.AE2.marker())),
-                        256L, "AE2's shards in the Storage network");
-                IGrid grid = gridAt(helper, pad.offset(3, 0, 9).subtract(helper.absolutePos(BlockPos.ZERO)));
-                helper.assertTrue(amount(grid.getStorageService().getInventory(), COBBLE) >= 500,
-                        "the station's cobblestone in AE2");
-            }).thenExecute(() -> Showcase.clear(level, build.bounds())).thenSucceed();
         }
 
         /**

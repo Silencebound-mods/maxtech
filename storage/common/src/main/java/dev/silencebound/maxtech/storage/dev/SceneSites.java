@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.dev;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
+import net.minecraft.world.level.block.Blocks;
 
 /**
  * Where the showcase scenes go and where their files live; pure math and path checks, no game state, so any thread.
@@ -11,6 +12,10 @@ import java.util.Optional;
  * fixed start give the same sites every time.
  */
 public final class SceneSites {
+    /** Where a camera's eye goes and where it looks, in Minecraft's angles (yaw 0 looks south). */
+    public record Pose(double x, double y, double z, float yaw, float pitch) {
+    }
+
     /** Blocks between two scenes' corners along x; far more than a shot's view reaches sideways. */
     public static final int SPACING = 64;
     /** Blocks from the start spot to scene 0's corner along x and z, so the caller does not stand inside it. */
@@ -60,12 +65,11 @@ public final class SceneSites {
     }
 
     /** The camera pose of {@code scene} placed with its origin at ({@code x}, {@code y}, {@code z}). */
-    public static ShowcaseShots.Pose pose(ShowcaseScene scene, int x, int y, int z) {
+    public static Pose pose(ShowcaseScene scene, int x, int y, int z) {
         double dx = scene.targetX() - scene.eyeX();
         double dy = scene.targetY() - scene.eyeY();
         double dz = scene.targetZ() - scene.eyeZ();
-        return new ShowcaseShots.Pose(x + scene.eyeX(), y + scene.eyeY(), z + scene.eyeZ(), yaw(dx, dz),
-                pitch(dx, dy, dz));
+        return new Pose(x + scene.eyeX(), y + scene.eyeY(), z + scene.eyeZ(), yaw(dx, dz), pitch(dx, dy, dz));
     }
 
     /** Minecraft's yaw for a view along ({@code dx}, {@code dz}): 0 looks south (+z), 90 west, 180 north, -90 east. */

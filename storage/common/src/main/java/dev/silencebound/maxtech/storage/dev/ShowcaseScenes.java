@@ -5,6 +5,8 @@ import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.board.BoardContent;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cable.CableLook;
@@ -13,9 +15,9 @@ import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.cell.CellData;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
-import dev.silencebound.maxtech.storage.crafting.crafter.CrafterContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuCoreBlockEntity;
+import dev.silencebound.maxtech.storage.crafting.crafter.CrafterContent;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.creative.CreativeEnergyContent;
@@ -38,11 +40,13 @@ import dev.silencebound.maxtech.storage.port.PortBlockEntity;
 import dev.silencebound.maxtech.storage.port.PortContent;
 import dev.silencebound.maxtech.storage.port.PortMode;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
+import dev.silencebound.maxtech.storage.showcase.Later;
+import dev.silencebound.maxtech.storage.showcase.LogicExamples;
+import dev.silencebound.maxtech.storage.showcase.Site;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -81,10 +85,10 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlac
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
-// PLATFORM-LEAK: transfer types to feed the monitoring scene's network; allowed in common (ADR-0002).
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
+
+// PLATFORM-LEAK: transfer types to feed the monitoring scene's network; allowed in common (ADR-0002).
 
 /**
  * Builds the showcase scenes ({@link ShowcaseScene}) for the mod-page screenshots: a scene comes from its structure
@@ -203,7 +207,7 @@ public final class ShowcaseScenes {
             @Nullable StructureTemplate template) {
         OwnerRecord owner = player == null ? OwnerRecord.UNOWNED : OwnerRecord.of(player);
         if (player != null) {
-            Showcase.completeResearch(player);
+            Site.completeResearch(player);
         }
         List<String> warnings = new ArrayList<>();
         clear(level, origin);
@@ -215,7 +219,7 @@ public final class ShowcaseScenes {
             }
             renew(level, origin);
         } else {
-            Showcase.Pad pad = new Showcase.Pad(level, origin, owner, warnings);
+            Site pad = new Site(level, origin, owner, warnings);
             switch (scene) {
                 case HALL -> hall(pad);
                 case CRAFTING -> crafting(pad);
@@ -236,7 +240,7 @@ public final class ShowcaseScenes {
      */
     public static void clear(ServerLevel level, BlockPos origin) {
         AABB bounds = bounds(origin);
-        Showcase.dropTasks(level, bounds);
+        Later.drop(level, bounds);
         BlockPos corner = corner(origin);
         Vec3i size = size();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -393,7 +397,7 @@ public final class ShowcaseScenes {
             } else if (entity instanceof LogicControllerBlockEntity logic) {
                 logic.setOwner(owner);
             } else if (entity instanceof StorageMachineBlockEntity machine) {
-                Showcase.fillMachine(machine, fillWarnings, machineInputs(machine.getBlockState()));
+                Site.fillMachine(machine, fillWarnings, machineInputs(machine.getBlockState()));
             } else if (entity instanceof AbstractFurnaceBlockEntity furnace && furnace.getItem(1).isEmpty()) {
                 furnace.setItem(1, new ItemStack(Items.COAL, 64));
             }
@@ -403,12 +407,12 @@ public final class ShowcaseScenes {
             return;
         }
         for (Stock stock : stock(scene)) {
-            Showcase.stockLater(level, controller, stock.key(), stock.amount());
+            Later.stock(level, controller, stock.key(), stock.amount());
         }
         UUID requester = player == null ? new UUID(0, 0) : player.getUUID();
         switch (scene) {
-            case CRAFTING -> Showcase.later(level, controller, new Jobs(level, controller, requester));
-            case MONITORING -> Showcase.later(level, controller, new Feeder(level, controller));
+            case CRAFTING -> Later.task(level, controller, new Jobs(level, controller, requester));
+            case MONITORING -> Later.task(level, controller, new Feeder(level, controller));
             default -> {
             }
         }
@@ -462,7 +466,7 @@ public final class ShowcaseScenes {
     }
 
     /** Starts the crafting scene's jobs once its stock is in: ingots for the furnaces, sticks for the assembler. */
-    private static final class Jobs implements ShowcaseBridges.Task {
+    private static final class Jobs implements Later.Task {
         private final ServerLevel level;
         private final BlockPos controller;
         private final UUID requester;
@@ -476,7 +480,7 @@ public final class ShowcaseScenes {
         @Override
         public boolean tick() {
             NetworkState network = StorageNetworks.network(level, StorageNetworks.ID, controller);
-            if (network == null || !network.isPowered() || Showcase.stockPending(level, network)) {
+            if (network == null || !network.isPowered() || Later.stockPending(level, network)) {
                 return false;
             }
             submit(network, StorageKeys.of(ItemKey.of(Items.IRON_INGOT)), 64);
@@ -498,7 +502,7 @@ public final class ShowcaseScenes {
      * Moves the monitoring scene's cobblestone between about 40 and 160 for {@link #FEED_TICKS} ticks, so its graph has
      * a line and the "lamp" switch (on over 100) goes on and off.
      */
-    private static final class Feeder implements ShowcaseBridges.Task {
+    private static final class Feeder implements Later.Task {
         private final ServerLevel level;
         private final BlockPos controller;
         private int ticks;
@@ -531,11 +535,11 @@ public final class ShowcaseScenes {
         }
     }
 
-    // The code drafts. Local coordinates as in Showcase.Pad: y 0 is the first layer above the floor, the walls stand
+    // The code drafts. Local coordinates as in Site: y 0 is the first layer above the floor, the walls stand
     // on z 0 (north) and x 0 (west), device fronts face south towards the camera.
 
     /** Floor, the layer under it, the north and west walls up to {@code wallTop} (excluded) and a trim row on top. */
-    private static void room(Showcase.Pad pad, Block floor, Block wall, Block trim, int wallTop) {
+    private static void room(Site pad, Block floor, Block wall, Block trim, int wallTop) {
         int w = ShowcaseScene.WIDTH - 1;
         int d = ShowcaseScene.DEPTH - 1;
         pad.fill(0, -2, 0, w, -2, d, Blocks.DIRT.defaultBlockState());
@@ -547,13 +551,13 @@ public final class ShowcaseScenes {
     }
 
     /** A two-block controller at ({@code x}, 0..1, {@code z}) with the creative source hidden in the floor under it. */
-    private static void controller(Showcase.Pad pad, int x, int z) {
+    private static void controller(Site pad, int x, int z) {
         pad.place(x, -1, z, CreativeEnergyContent.CREATIVE_ENERGY_SOURCE.get(), null);
         pad.place(x, 0, z, ControllerContent.CONTROLLER.get(), null);
         pad.place(x, 1, z, ControllerContent.CONTROLLER.get(), null);
     }
 
-    private static void cable(Showcase.Pad pad, int x, int y, int z) {
+    private static void cable(Site pad, int x, int y, int z) {
         pad.cable(x, y, z, CableContent.STORAGE_CABLE_TIER_4.type().get(), null);
     }
 
@@ -562,7 +566,7 @@ public final class ShowcaseScenes {
         CellCasing[] casings = {CellCasing.SMALL, CellCasing.MEDIUM, CellCasing.LARGE, CellCasing.BULK};
         ItemStack[] cells = new ItemStack[3 + i % 4];
         for (int c = 0; c < cells.length; c++) {
-            cells[c] = Showcase.cell(casings[(i + c) % casings.length], CellContent.ITEM_TYPE.id());
+            cells[c] = Site.cell(casings[(i + c) % casings.length], CellContent.ITEM_TYPE.id());
         }
         return cells;
     }
@@ -572,7 +576,7 @@ public final class ShowcaseScenes {
      * tier-4 cable along the wall under the trim, and two terminals on a counter along the west wall, fed by a cable
      * over them.
      */
-    private static void hall(Showcase.Pad pad) {
+    private static void hall(Site pad) {
         room(pad, Blocks.DEEPSLATE_TILES, Blocks.DEEPSLATE_BRICKS, Blocks.POLISHED_DEEPSLATE, 5);
         controller(pad, 2, 1);
         pad.place(3, 0, 1, EnergyContent.TIER_3.get(), null);
@@ -582,8 +586,8 @@ public final class ShowcaseScenes {
         for (int x = 4; x <= 10; x++) {
             for (int y = 0; y <= 2; y++) {
                 ItemStack[] cells = x == 10 && y == 0
-                        ? new ItemStack[]{Showcase.cell(CellCasing.LARGE, CellContent.FLUID_TYPE.id()),
-                                Showcase.cell(CellCasing.MEDIUM, CellContent.FLUID_TYPE.id())}
+                        ? new ItemStack[]{Site.cell(CellCasing.LARGE, CellContent.FLUID_TYPE.id()),
+                                Site.cell(CellCasing.MEDIUM, CellContent.FLUID_TYPE.id())}
                         : cells(i);
                 pad.drive(x, y, 1, Direction.SOUTH, cells);
                 i++;
@@ -609,12 +613,12 @@ public final class ShowcaseScenes {
      * Recipe Library between the drops whose book holds the furnace's detected recipe and planks to sticks; a terminal
      * and the request board on the west counter.
      */
-    private static void crafting(Showcase.Pad pad) {
+    private static void crafting(Site pad) {
         room(pad, Blocks.POLISHED_ANDESITE, Blocks.STONE_BRICKS, Blocks.SMOOTH_STONE, 5);
         controller(pad, 2, 1);
-        pad.drive(3, 0, 1, Direction.SOUTH, Showcase.cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()),
-                Showcase.cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
-        pad.drive(3, 1, 1, Direction.SOUTH, Showcase.cell(CellCasing.MEDIUM, CellContent.ITEM_TYPE.id()));
+        pad.drive(3, 0, 1, Direction.SOUTH, Site.cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()),
+                Site.cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
+        pad.drive(3, 1, 1, Direction.SOUTH, Site.cell(CellCasing.MEDIUM, CellContent.ITEM_TYPE.id()));
         pad.place(3, 2, 1, EnergyContent.TIER_2.get(), null);
         // Bottom row first; the core sits in the top row, where it touches the cable (the parts link to nothing).
         Block[][] cpu = {{CpuContent.STORAGE.get(), CpuContent.STORAGE.get(), CpuContent.STORAGE.get()},
@@ -641,7 +645,7 @@ public final class ShowcaseScenes {
         }
         pad.library(8, 1, 1, Direction.UP, () -> {
             List<Recipe> recipes = new ArrayList<>(pad.smelting());
-            recipes.add(Showcase.STICKS);
+            recipes.add(Site.STICKS);
             return recipes;
         });
         for (int z = 1; z <= 6; z++) {
@@ -657,7 +661,7 @@ public final class ShowcaseScenes {
      * export ports above the lithograph and fabricator feeding their inputs, two more export ports filling chests, and
      * the controller with a drive and a terminal at the east end.
      */
-    private static void processing(Showcase.Pad pad) {
+    private static void processing(Site pad) {
         room(pad, Blocks.SMOOTH_STONE, Blocks.POLISHED_BLACKSTONE_BRICKS, Blocks.POLISHED_BLACKSTONE, 4);
         Block[] machines = {MachineContent.LITHOGRAPH.get(), MachineContent.FUEL_GENERATOR.get(),
                 MachineContent.FABRICATOR.get(), MachineContent.ASSEMBLER.get(), MachineContent.FUEL_GENERATOR.get()};
@@ -677,13 +681,13 @@ public final class ShowcaseScenes {
             cable(pad, x, 2, 1);
         }
         controller(pad, 11, 1);
-        pad.drive(12, 0, 1, Direction.SOUTH, Showcase.cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()),
-                Showcase.cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
+        pad.drive(12, 0, 1, Direction.SOUTH, Site.cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()),
+                Site.cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
         pad.place(12, 1, 1, TerminalContent.TERMINAL.get(), Direction.SOUTH);
     }
 
     /** An export port at ({@code x}, 1, 1) facing down into the block under it, moving only {@code item}. */
-    private static void export(Showcase.Pad pad, int x, Item item) {
+    private static void export(Site pad, int x, Item item) {
         PortBlockEntity port = pad.entity(pad.place(x, 1, 1, PortContent.PORT.get(), Direction.DOWN),
                 PortBlockEntity.class);
         if (port != null) {
@@ -697,7 +701,7 @@ public final class ShowcaseScenes {
      * over the Logic Controller with a lever on its front, two logic-driven condition switches with lamps ("lamp" over
      * 100 cobblestone, "lever lamp" following the lever), fed by a cable along the wall.
      */
-    private static void monitoring(Showcase.Pad pad) {
+    private static void monitoring(Site pad) {
         room(pad, Blocks.POLISHED_TUFF, Blocks.TUFF_BRICKS, Blocks.CHISELED_TUFF_BRICKS, 5);
         controller(pad, 2, 1);
         for (int x = 3; x <= 6; x++) {
@@ -732,7 +736,7 @@ public final class ShowcaseScenes {
         for (int x = 2; x <= 9; x++) {
             cable(pad, x, 3, 1);
         }
-        Showcase.graphsLater(pad.level, logic, LogicExamples.MONITORING_NAMES, LogicExamples.monitoring());
+        Later.graphs(pad.level, logic, LogicExamples.MONITORING_NAMES, LogicExamples.monitoring());
     }
 
     /**
@@ -740,7 +744,7 @@ public final class ShowcaseScenes {
      * look leaving it across the walls, stepping down from tier 4 to tier 1, into a drive, a terminal, a display and a
      * second drive.
      */
-    private static void cables(Showcase.Pad pad) {
+    private static void cables(Site pad) {
         room(pad, Blocks.POLISHED_DIORITE, Blocks.SMOOTH_QUARTZ, Blocks.QUARTZ_BRICKS, 6);
         controller(pad, 1, 1);
         for (int y = 2; y <= 5; y++) {

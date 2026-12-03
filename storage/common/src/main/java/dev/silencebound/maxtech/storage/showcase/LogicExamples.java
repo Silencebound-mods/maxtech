@@ -1,4 +1,4 @@
-package dev.silencebound.maxtech.storage.dev;
+package dev.silencebound.maxtech.storage.showcase;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.storage.logic.LogicGraph;

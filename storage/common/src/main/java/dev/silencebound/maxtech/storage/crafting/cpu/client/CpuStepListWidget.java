@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.cpu.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuStatus;
 import dev.silencebound.maxtech.storage.palette.StatusPalette;
@@ -28,8 +29,6 @@ import net.minecraft.network.chat.Component;
 final class CpuStepListWidget extends ExtractWidget {
     static final int ROW = 22;
     private static final int CHIP_WIDTH = 78;
-    private static final int WAIT_TINT = 0x22F0AA3C;
-    private static final int CHIP_FILL = 0x10FFFFFF;
 
     private final Font font;
     private final CpuNodes nodes;
@@ -79,7 +78,7 @@ final class CpuStepListWidget extends ExtractWidget {
             CpuNodeState state = nodes.state(node);
             int colour = CpuNodes.colour(state);
             if (state == CpuNodeState.WAITING) {
-                graphics.fill(getX(), y, getX() + width, y + ROW, WAIT_TINT);
+                graphics.fill(getX(), y, getX() + width, y + ROW, Accent.withAlpha(Accent.palette().amber(), 0x22));
             }
             KeyDisplay.draw(graphics, view.nodeKey(node), getX() + 2, y + 3);
             String count = nodes.count(node);
@@ -102,7 +101,7 @@ final class CpuStepListWidget extends ExtractWidget {
                         TextFit.fit(view.providers().get(provider).getString(), room, font::width), textX, y + 12,
                         AccentFrame.label(), false);
             }
-            graphics.fill(chipX, y + 5, chipX + CHIP_WIDTH, y + 17, CHIP_FILL);
+            graphics.fill(chipX, y + 5, chipX + CHIP_WIDTH, y + 17, Accent.palette().hoverFill());
             graphics.fill(chipX, y + 5, chipX + 2, y + 17, colour);
             TextScale.text(graphics, font,
                     TextFit.fit(nodes.chip(node, state).getString(), CHIP_WIDTH - 7, font::width), chipX + 5, y + 7,

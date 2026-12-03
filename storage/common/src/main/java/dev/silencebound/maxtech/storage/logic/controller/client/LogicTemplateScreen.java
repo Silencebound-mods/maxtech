@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.logic.controller.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
@@ -52,7 +53,6 @@ public final class LogicTemplateScreen extends ExtractScreen {
     private static final int BUTTON_Y = HEIGHT - 24;
     private static final int BUTTON_WIDTH = 44;
     private static final int BUTTON_HEIGHT = 16;
-    private static final int SELECTED = 0x30FFFFFF;
     private static final int ASK_AGAIN_TICKS = 20;
     /** The parameter form: where its rows start below the list's top, their height and the name column's width. */
     private static final int FORM_Y = 12;
@@ -364,7 +364,7 @@ public final class LogicTemplateScreen extends ExtractScreen {
             SharePayloads.TemplateInfo info = shown.get(scroll + row);
             int y = top + LIST_Y + row * ROW;
             if (info.equals(selected)) {
-                graphics.fill(x, y, x + listWidth, y + ROW, SELECTED);
+                graphics.fill(x, y, x + listWidth, y + ROW, Accent.withAlpha(Accent.theme().accent(), 0x40));
             }
             info.icon().flatMap(BuiltInRegistries.ITEM::getOptional)
                     .ifPresent(item -> graphics.item(new ItemStack(item), x + 1, y + 1));

@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.tool.probe.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
@@ -22,7 +23,6 @@ public final class ProbeScreen extends ExtractContainerScreen<ProbeMenu> {
     private static final int GRAPH_X = 8;
     private static final int GRAPH_Y = 40;
     private static final int GRAPH_HEIGHT = 64;
-    private static final int GAP_COLOUR = 0xFF5A3030;
 
     public ProbeScreen(ProbeMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, ProbeMenu.WIDTH, ProbeMenu.HEIGHT);
@@ -80,7 +80,7 @@ public final class ProbeScreen extends ExtractContainerScreen<ProbeMenu> {
             int value = series.get(i);
             int floor = y + GRAPH_HEIGHT - 2;
             if (value == ProbeSeries.NO_SIGNAL) {
-                graphics.fill(x0, floor - 2, x1, floor, GAP_COLOUR);
+                graphics.fill(x0, floor - 2, x1, floor, Accent.withAlpha(Accent.palette().red(), 0xA0));
                 continue;
             }
             int height = (GRAPH_HEIGHT - 4) * value / 100;

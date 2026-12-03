@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.board.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.client.gui.OverItems;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
@@ -158,7 +159,7 @@ public final class BoardScreen extends DeviceScreen<BoardMenu> {
             // The held item, dimmed: what the Post buttons ask for with nothing picked.
             graphics.item(minecraft.player.getMainHandItem(), leftPos + slotX(), topPos + slotY());
             graphics.fill(leftPos + slotX(), topPos + slotY(), leftPos + slotX() + 16, topPos + slotY() + 16,
-                    0x90101215);
+                    Accent.withAlpha(Accent.palette().slot(), 0x90));
         }
         List<BoardView.Entry> entries = menu.entries();
         for (int i = 0; i < VISIBLE && scroll + i < entries.size(); i++) {
@@ -369,7 +370,7 @@ public final class BoardScreen extends DeviceScreen<BoardMenu> {
         graphics.pose().popMatrix();
         OverItems.pop(graphics);
         if (picked != null && item.equals(picked)) {
-            graphics.fill(x + 1, y + 1, x + 17, y + 17, 0x6046B2BD);
+            graphics.fill(x + 1, y + 1, x + 17, y + 17, Accent.withAlpha(Accent.theme().barTop(), 0x60));
         }
     }
 }

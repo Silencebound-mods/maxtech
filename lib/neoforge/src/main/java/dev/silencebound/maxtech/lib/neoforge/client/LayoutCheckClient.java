@@ -3,12 +3,15 @@ package dev.silencebound.maxtech.lib.neoforge.client;
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck;
+import dev.silencebound.maxtech.lib.client.gui.accent.GuiSettings;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.loading.FMLEnvironment;
@@ -31,7 +34,8 @@ public final class LayoutCheckClient {
     private LayoutCheckClient() {
     }
 
-    @SubscribeEvent
+    // After GuiSettingsClient placed its button, so the check sees it.
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     static void laidOut(ScreenEvent.Init.Post event) {
         if (FMLEnvironment.production) {
             return;
@@ -44,8 +48,16 @@ public final class LayoutCheckClient {
                 ? List.of(new LayoutCheck.Box("panel", container.getGuiLeft(), container.getGuiTop(),
                         container.getXSize(), container.getYSize()))
                 : List.of();
-        for (String problem : LayoutCheck.problems(screen.width, screen.height, panels,
-                LayoutCheck.widgets(screen.children()))) {
+        List<LayoutCheck.Box> widgets = new ArrayList<>(LayoutCheck.widgets(screen.children()));
+        LayoutCheck.Box settings = GuiSettings.button();
+        if (settings != null) {
+            widgets.add(settings);
+        }
+        List<String> problems = new ArrayList<>(LayoutCheck.problems(screen.width, screen.height, panels, widgets));
+        if (settings == null && !screen.getClass().getSimpleName().equals("ScreenshotScreen")) {
+            problems.add(GuiSettings.NAME + " has no free spot");
+        }
+        for (String problem : problems) {
             String line = screen.getClass().getSimpleName() + " at " + screen.width + "x" + screen.height + ": "
                     + problem;
             if (REPORTED.add(line)) {

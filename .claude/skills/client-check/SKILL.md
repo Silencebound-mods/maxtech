@@ -54,15 +54,13 @@ world and its seed are in `docs/release/screenshots.md`.
 
 ## Building something to look at (dev runs only)
 
-- `/maxtech_storage showcase list` lists the stations; `showcase <station> here` builds one around you, `showcase`
-  builds them all next to you (rows of five, pads 15 blocks wide, each part with a display label), `showcase clear` removes every build in the dimension, `showcase reset-steps` resets
-  the step walls.
+- `/maxtech showcase` (or the showcase key, K) opens the showcase menu: every station of every mod in a showroom
+  dimension, with Build/Go to, a checklist per pad, Give items, Reset, a smoke test and screenshot mode with the
+  station's camera spots. `/maxtech showcase goto|build|reset|test <station>` do the same from chat; the old
+  `/maxtech_storage showcase <station>` names are aliases. Ops and players in creative only.
 - `/maxtech_storage scene place|save|view <scene>` places, saves and frames the five release scenes.
-- `/maxtech_storage shoot <station>` or `shoot all` frames each station and saves
-  `runs/storage-neoforge/client/screenshots/maxtech_<station>.png`; `shoot scenes` does the same for the release scenes
-  (`maxtech_scene_<scene>.png`). It sets spectator, noon and clear weather and restores them afterwards.
-- A station for a new feature goes in the `ShowcaseStation` enum (its shot in `ShowcaseShots`) with the feature, so
-  the next check needs one command.
+- A station for a new feature goes in `storage.showcase` (the area's `*Stations` class, on the pad template of
+  `docs/api/showcase.md`) with the feature, so the next check needs one menu click.
 
 ## Reading the result
 

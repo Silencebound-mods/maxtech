@@ -670,7 +670,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     private void renderCellOverlay(GuiGraphicsExtractor graphics, Icon icon, int id, int x, int y) {
         if (id <= CRAFT_ONLY) {
             // Not stored, only craftable: a greyed icon with the craftable mark and "craftable" under it.
-            graphics.fill(x + 1, y + 1, x + 17, y + 17, 0x90101215);
+            graphics.fill(x + 1, y + 1, x + 17, y + 17, Accent.withAlpha(Accent.palette().slot(), 0x90));
             craftableMark(graphics, x, y);
             String label = Component.translatable(RequestContent.CRAFTABLE_KEY).getString();
             graphics.pose().pushMatrix();

@@ -616,7 +616,7 @@ public final class RecipeBookScreen extends TerminalSubScreen {
         int room = WIDTH - 2 * MARGIN - countWidth - 6;
         Component text = said != null ? said : banner;
         if (text != null) {
-            graphics.fill(x - 2, y - 2, x + room, y + 9, 0x40E0A030);
+            graphics.fill(x - 2, y - 2, x + room, y + 9, Accent.withAlpha(Accent.palette().amber(), 0x40));
             AccentFrame.text(graphics, font, text, x, y, room - 2, Accent.palette().amber(), mouseX, mouseY);
         } else if (canEdit && selected > 0) {
             AccentFrame.text(graphics, font, Component.translatable(BookContent.SELECTED, selected), x, y, room,

@@ -9,7 +9,7 @@ import org.jetbrains.annotations.ApiStatus;
  * {@link #SIGN_X} and the checklist post (a lectern) at {@link #POST_X} on the front edge; the player arrives at the
  * front centre, between them, looking in. Build scripts place into the zones of {@link PadZone}: controls front centre,
  * outputs to the player's right (west), inputs to the left (east), machinery on a raised platform at the back and
- * cables in the floor. Constants only.
+ * cables in the floor and, under the machinery, in the platform. Constants only.
  */
 @ApiStatus.Experimental
 public final class PadTemplate {

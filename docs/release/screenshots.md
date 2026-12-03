@@ -46,8 +46,8 @@ To fix a scene by hand: stand on the start spot, `scene place <scene>`, change i
 the file. The next `scene place` and `shoot scenes` use it. Fill drives and machines as you like; their contents are
 not kept (the setup pass stocks them again), but devices, settings, patterns and graphs are.
 
-The old station shots (`/maxtech_storage shoot all` or `shoot <station>`, files `maxtech_<station>.png`) still work
-for checking the showcase stations; they are not for the mod pages.
+The showcase stations have their own camera spots in Lib's screenshot mode (`/maxtech showcase`, then the toolbar);
+those shots are for checking the stations, not for the mod pages.
 
 ## GUI shots (hold nothing, close the inventory, crop to the screen)
 

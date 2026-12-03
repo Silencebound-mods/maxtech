@@ -9,12 +9,15 @@ import org.jetbrains.annotations.ApiStatus;
  */
 @ApiStatus.Experimental
 public enum GuiMotion {
-    /** Hover fades, button presses, tab slides, bars and counts that ease; the default. */
+    /** Hover fades, button presses, tab slides, bars that ease; the default. */
     FULL("full"),
     /** Hover fades and button presses only. */
     MINIMAL("minimal"),
     /** Nothing moves. */
     OFF("off");
+
+    /** The constants, kept so resolving a config value every frame copies no array. */
+    private static final GuiMotion[] ALL = values();
 
     private final String configName;
 
@@ -32,14 +35,14 @@ public enum GuiMotion {
         return this != OFF;
     }
 
-    /** Whether tabs slide and bars and counts ease to new values. */
+    /** Whether tabs slide and bars ease to new values. */
     public boolean transitions() {
         return this == FULL;
     }
 
     /** The level a config value names; anything unknown is {@link #FULL}. */
     public static GuiMotion fromConfig(String value) {
-        for (GuiMotion motion : values()) {
+        for (GuiMotion motion : ALL) {
             if (motion.configName.equals(value)) {
                 return motion;
             }
