@@ -77,7 +77,8 @@ public final class CrafterGameTests {
             "crafter_recipe_changed", "crafter_break_keeps_contents", "crafter_display", "crafter_returns_leftovers",
             "crafter_leftovers_back_off", "crafter_crafts_at_once", "crafter_group_label", "crafter_research_gate",
             "crafter_broken_in_flight", "crafter_lost_cancelled", "crafter_speed_cards", "crafter_piston_blocked",
-            "crafter_unload_keeps_batch", "crafter_creative_drop", "crafter_moved_drops_batch"};
+            "crafter_unload_keeps_batch", "crafter_creative_drop", "crafter_moved_drops_batch",
+            "crafter_split_moves_origin"};
     /** Runs with {@code crafting.crafterSpeedCards.slots} lowered to 1. */
     private static final String LOWERED_SLOTS = "crafter_lowered_card_slots";
     private static final StoredKey<ItemKey> LOG = StorageKeys.of(ItemKey.of(Items.OAK_LOG));
@@ -119,6 +120,7 @@ public final class CrafterGameTests {
         register(NAMES[15], CrafterGameTests::unloadKeepsBatch);
         register(NAMES[16], CrafterGameTests::creativeDrop);
         register(NAMES[17], CrafterGameTests::movedDropsBatch);
+        register(NAMES[18], CrafterGameTests::splitMovesOrigin);
         register(LOWERED_SLOTS, CrafterGameTests::loweredCardSlots);
     }
 
@@ -492,11 +494,15 @@ public final class CrafterGameTests {
     }
 
     private static UUID submit(GameTestHelper helper, NetworkState network, StoredKey<?> output, long count) {
+        // The job's origin is a block no test removes (the storage device), so each test controls where it is.
+        return submit(helper, network, output, count, NetworkGameTests.at(2));
+    }
+
+    private static UUID submit(GameTestHelper helper, NetworkState network, StoredKey<?> output, long count,
+            BlockPos at) {
         CraftingPlanner.Result plan = CraftingPlanner.planNow(network, output, count);
         helper.assertTrue(plan.plan().complete(), "the plan is complete");
-        // The job's origin is a block no test removes (the storage device); an arbitrary node could be the Crafter that
-        // breaks or moves mid-job, which leaves the job's origin in a network of its own that is never powered.
-        long origin = helper.absolutePos(NetworkGameTests.at(2)).asLong();
+        long origin = helper.absolutePos(at).asLong();
         JobQueue.Submission submission = JobQueue.submit(network, origin, plan,
                 JobQueue.Request.player(UUID.randomUUID()));
         return submission.job().orElseThrow(() -> new GameTestAssertException("refused: " + submission.refusal())).id();
@@ -800,6 +806,45 @@ public final class CrafterGameTests {
                     NetworkState network = network(placed);
                     helper.assertValueEqual(network.contents().amount(SUGAR), 6L, "the moved sugar and the retry's");
                     helper.assertValueEqual(network.contents().amount(HONEY), 0L, "the retry took the spare honey");
+                }).thenSucceed();
+    }
+
+    /**
+     * The job's origin is the Recipe Library; breaking the Crafter between them splits the library off into a piece
+     * without the CPU or the controller. The job moves its origin to the CPU's piece (owner 2026-12-03) and finishes
+     * there with a new Crafter: the sugar crafted again, the honey used and the bottle back.
+     */
+    private static void splitMovesOrigin(GameTestHelper helper) {
+        TestStorage.TestDevice device = jobSetUp(helper);
+        Recipe recipe = BookCrafting.recipe(sugar());
+        BlockPos moved = NetworkGameTests.at(2).north();
+        long library = helper.absolutePos(LIBRARY).asLong();
+        UUID[] id = new UUID[1];
+        helper.startSequence().thenWaitUntil(() -> BookCrafting.book(helper, LIBRARY, List.of(recipe)))
+                .thenExecute(() -> {
+                    NetworkState network = network(crafterAt(helper));
+                    NetworkGameTests.insert(network, HONEY, 2);
+                    device.provider.refuseInserts = true;
+                    id[0] = submit(helper, network, SUGAR, 3, LIBRARY);
+                }).thenWaitUntil(() -> helper.assertTrue(crafterAt(helper).worker().inFlight() > 0, "crafting"))
+                .thenExecute(() -> {
+                    helper.destroyBlock(CRAFTER);
+                    device.provider.refuseInserts = false;
+                    BookCrafting.crafter(helper, moved);
+                }).thenWaitUntil(() -> {
+                    JobRun run = run(helper, id[0]);
+                    NetworkState network = network(
+                            GameTestHelpers.getBlockEntity(helper, moved, CrafterBlockEntity.class));
+                    helper.assertTrue(run.origin() != library && network.nodes().contains(run.origin()),
+                            "the origin moved to the CPU's piece");
+                }).thenWaitUntil(() -> helper.assertTrue(CraftingJobs.get(helper.getLevel()).get(id[0]) == null,
+                        "the job finished"))
+                .thenExecute(() -> {
+                    NetworkState network = network(
+                            GameTestHelpers.getBlockEntity(helper, moved, CrafterBlockEntity.class));
+                    helper.assertValueEqual(network.contents().amount(SUGAR), 3L, "the sugar, crafted again");
+                    helper.assertValueEqual(network.contents().amount(HONEY), 0L, "the retry took the spare honey");
+                    helper.assertValueEqual(network.contents().amount(BOTTLE), 1L, "the retry's bottle");
                 }).thenSucceed();
     }
 
