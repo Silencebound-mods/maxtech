@@ -7,6 +7,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Changed
+- Storage's logic reads and events (item counts, sensors, devices, crafting status, crafting failures, item moves, terminals, stock keepers, machine pools, load shedding and tasks) run as behaviours registered through Lib's logic api (needs Lib 0.44); ids, settings, saved rules and memory are unchanged. Another mod's logic nodes now run in the controller's rules.
 - The node editor's canvas and the controller's NODES diagram come from Lib (needs Lib 0.43); the editor looks and works as before.
 - The logic rule engine now lives in Lib (needs Lib 0.42). Rule templates and sensor pack readers also load from the `maxtech_lib/logic_templates` and `maxtech_lib/readers` data folders; a file with the same id in the `maxtech_storage` folder wins, with a warning in the log. Saved rules load as before.
 - The Logic Controller's rule buttons fold into an Add menu (paste, import, from card, templates) and a Share menu (copy, export, to card). The node editor's why line opens a panel listing every step, and a click selects that step's node; the settings panel is wider when the window has room. The remote's title tab says how old the notices shown out of range are, and the request wheel's empty slots show a "+" with a tooltip.

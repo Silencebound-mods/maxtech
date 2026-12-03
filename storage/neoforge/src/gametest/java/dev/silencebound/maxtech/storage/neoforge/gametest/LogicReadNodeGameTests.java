@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
@@ -21,7 +22,6 @@ import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
 import dev.silencebound.maxtech.lib.logic.LogicEvaluator;
 import dev.silencebound.maxtech.lib.logic.LogicGraph;
 import dev.silencebound.maxtech.lib.logic.NodeType;
-import dev.silencebound.maxtech.lib.logic.NodeTypes;
 import dev.silencebound.maxtech.storage.logic.controller.LogicContent;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
@@ -134,9 +134,9 @@ public final class LogicReadNodeGameTests {
         long[] runs = new long[1];
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity)).thenExecute(() -> {
             NetworkGameTests.controllerEntity(helper, core).setLabel(DeviceLabel.of("core", null));
-            entity.worker().setGraph(0, "Net", graph(NodeTypes.ENERGY, ""));
-            entity.worker().setGraph(1, "Core", graph(NodeTypes.ENERGY, "core"));
-            entity.worker().setGraph(2, "Missing", graph(NodeTypes.ENERGY, "bank"));
+            entity.worker().setGraph(0, "Net", graph(StorageNodes.ENERGY, ""));
+            entity.worker().setGraph(1, "Core", graph(StorageNodes.ENERGY, "core"));
+            entity.worker().setGraph(2, "Missing", graph(StorageNodes.ENERGY, "bank"));
         }).thenWaitUntil(() -> ran(helper, entity, 3)).thenIdle(SETTLE).thenExecute(() -> {
             NetworkState network = LogicControllerGameTests.network(helper, entity);
             helper.assertValueEqual(out(entity, 0, "stored"), network.storedEnergy(), "stored at the start");
@@ -163,8 +163,8 @@ public final class LogicReadNodeGameTests {
         LogicControllerBlockEntity entity = driveSetUp(helper, "lr_space", CellContent.ITEM_TYPE.id());
         long[] runs = new long[2];
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity)).thenExecute(() -> {
-            entity.worker().setGraph(0, "Space", graph(NodeTypes.FREE_SPACE, ""));
-            entity.worker().setGraph(1, "Missing", graph(NodeTypes.FREE_SPACE, "nothing"));
+            entity.worker().setGraph(0, "Space", graph(StorageNodes.FREE_SPACE, ""));
+            entity.worker().setGraph(1, "Missing", graph(StorageNodes.FREE_SPACE, "nothing"));
         }).thenWaitUntil(() -> ran(helper, entity, 2)).thenWaitUntil(() -> {
             NetworkState network = LogicControllerGameTests.network(helper, entity);
             helper.assertTrue(network.totalBytes() > 0, "the cell is mounted");
@@ -190,9 +190,9 @@ public final class LogicReadNodeGameTests {
         LogicControllerBlockEntity entity = driveSetUp(helper, "lr_fluid", CellContent.FLUID_TYPE.id());
         long[] runs = new long[1];
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity)).thenExecute(() -> {
-            entity.worker().setGraph(0, "Water", graph(NodeTypes.FLUID_AMOUNT, "fluid", LogicKey.of(WATER)));
+            entity.worker().setGraph(0, "Water", graph(StorageNodes.FLUID_AMOUNT, "fluid", LogicKey.of(WATER)));
             entity.worker().setGraph(1, "Tag",
-                    graph(NodeTypes.FLUID_AMOUNT, "fluid", LogicKey.fluidTag(FluidTags.WATER)));
+                    graph(StorageNodes.FLUID_AMOUNT, "fluid", LogicKey.fluidTag(FluidTags.WATER)));
         }).thenWaitUntil(() -> ran(helper, entity, 2)).thenIdle(3).thenExecute(() -> {
             runs[0] = entity.worker().runs();
             helper.assertValueEqual(
@@ -213,8 +213,8 @@ public final class LogicReadNodeGameTests {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "lr_tag");
         long[] runs = new long[1];
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity)).thenExecute(() -> {
-            entity.worker().setGraph(0, "Logs", graph(NodeTypes.COUNT_BY_TAG, "tag", LogicKey.tag(ItemTags.LOGS)));
-            entity.worker().setGraph(1, "Wool", graph(NodeTypes.COUNT_BY_TAG, "tag", LogicKey.tag(ItemTags.WOOL)));
+            entity.worker().setGraph(0, "Logs", graph(StorageNodes.COUNT_BY_TAG, "tag", LogicKey.tag(ItemTags.LOGS)));
+            entity.worker().setGraph(1, "Wool", graph(StorageNodes.COUNT_BY_TAG, "tag", LogicKey.tag(ItemTags.WOOL)));
         }).thenWaitUntil(() -> ran(helper, entity, 2)).thenIdle(3).thenExecute(() -> {
             runs[0] = entity.worker().runs();
             NetworkState network = LogicControllerGameTests.network(helper, entity);
@@ -249,7 +249,7 @@ public final class LogicReadNodeGameTests {
         long[] runs = new long[1];
         UUID[] job = new UUID[2];
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity)).thenExecute(() -> {
-            entity.worker().setGraph(0, "Sticks", graph(NodeTypes.CRAFT_STATUS, "item", LogicKey.of(STICK)));
+            entity.worker().setGraph(0, "Sticks", graph(StorageNodes.CRAFT_STATUS, "item", LogicKey.of(STICK)));
         }).thenWaitUntil(() -> {
             ran(helper, entity, 1);
             helper.assertValueEqual(out(entity, 0, "free_cpus"), 1L, "the CPU is free");
@@ -303,7 +303,7 @@ public final class LogicReadNodeGameTests {
         }).thenExecute(() -> {
             NetworkGameTests.power(helper, controller, 1_000_000);
             subnet.buffer().receive(1_000_000);
-            entity.worker().setGraph(0, "Any", graph(NodeTypes.CRAFT_STATUS, ""));
+            entity.worker().setGraph(0, "Any", graph(StorageNodes.CRAFT_STATUS, ""));
         }).thenWaitUntil(() -> {
             ran(helper, entity, 1);
             helper.assertValueEqual(out(entity, 0, "free_cpus"), 1L, "the subnet's CPU");

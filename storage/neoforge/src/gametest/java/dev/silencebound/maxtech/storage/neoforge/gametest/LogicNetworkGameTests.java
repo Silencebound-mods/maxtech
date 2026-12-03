@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
@@ -168,12 +169,12 @@ public final class LogicNetworkGameTests {
     /** Cobblestone on network {@code name} above 10 turns its "lamps" off (count, not, switch); node 4 reads it. */
     private static LogicGraph<LogicKey> lampsOff(String name) {
         return new LogicControllerGameTests.Graph()
-                .node(1, NodeTypes.COUNT_CROSSES,
+                .node(1, StorageNodes.COUNT_CROSSES,
                         s -> s.withItem("item", LogicKey.of(COBBLE)).withText("label", "@" + name)
                                 .withNumber("threshold", 10))
                 .node(2, NodeTypes.NOT, s -> s)
                 .node(3, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "lamps@" + name))
-                .node(4, NodeTypes.ITEM_COUNT,
+                .node(4, StorageNodes.ITEM_COUNT,
                         s -> s.withItem("item", LogicKey.of(COBBLE)).withText("label", "@" + name))
                 .wire(1, "past", 2, "value").wire(2, "result", 3, "on").build();
     }
@@ -350,11 +351,11 @@ public final class LogicNetworkGameTests {
                 .node(3, NodeTypes.MOVE_ITEMS,
                         s -> s.withItem("item", LogicKey.of(COBBLE)).withText("to", "lamps@" + name)
                                 .withNumber("amount", 1))
-                .node(4, NodeTypes.ITEM_COUNT,
+                .node(4, StorageNodes.ITEM_COUNT,
                         s -> s.withItem("item", LogicKey.of(COBBLE)).withText("label", "@" + name))
                 .node(5, NodeTypes.FOR_EACH,
                         s -> s.withText("source", "list").withItem(ForEach.item(1), LogicKey.of(COBBLE)))
-                .node(6, NodeTypes.ITEM_COUNT, s -> s.withText("label", "@" + name))
+                .node(6, StorageNodes.ITEM_COUNT, s -> s.withText("label", "@" + name))
                 .node(7, NodeTypes.COMPARE, s -> s.withText("mode", "below").withNumber("threshold", 1))
                 .node(8, NodeTypes.IF, s -> s).node(9, NodeTypes.NOTIFY, s -> s.withText("text", "empty"))
                 .wire(1, "changed", 3, "do").wire(1, "changed", 5, "do").wire(5, "item", 6, "item")

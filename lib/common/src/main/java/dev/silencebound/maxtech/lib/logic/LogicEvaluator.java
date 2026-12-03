@@ -1,8 +1,14 @@
 package dev.silencebound.maxtech.lib.logic;
 
+import dev.silencebound.maxtech.lib.api.logic.LogicNodeType;
+import dev.silencebound.maxtech.lib.api.logic.NodeAction;
+import dev.silencebound.maxtech.lib.api.logic.NodeBehaviour;
+import dev.silencebound.maxtech.lib.api.logic.NodeContext;
+import dev.silencebound.maxtech.lib.api.logic.NodeKey;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -78,8 +84,10 @@ public final class LogicEvaluator<K> {
     private @Nullable K runItem;
     private long runItemRun;
     private final long[] watchValue;
-    /** Per watch, whether only crossing nodes read it and nothing reads their value output; see {@link #matters}. */
-    private final boolean[] crossingOnly;
+    /** Per watch, whether only behaviour nodes read it; see {@link #matters}. */
+    private final boolean[] behavioursOnly;
+    /** Per watch, per node reading it ({@link CompiledGraph#watchNodes}), the node's own index of the watch. */
+    private final int[][] watchLocal;
     private final long[] actionRun;
     private final long[] actionValue;
     /** Per action slot, the position of the node whose action the run sends (the last one, for settings). */
@@ -117,6 +125,8 @@ public final class LogicEvaluator<K> {
     private boolean starting = true;
     /** What script nodes see; one per evaluator, bound to the node running. */
     private final Script scriptContext = new Script();
+    /** What behaviour nodes see; one per evaluator, bound to the node running. */
+    private final NodeRun nodeRun = new NodeRun();
     /** The context whose host services the fields below hold; looked up again only when another context runs this. */
     private @Nullable LogicContext<K> servicesOf;
     private HostServices.@Nullable Crafting<K> crafting;
@@ -193,10 +203,17 @@ public final class LogicEvaluator<K> {
         nodeItem = new Object[n];
         nodeItemRun = new long[n];
         watchValue = new long[watches];
-        crossingOnly = new boolean[watches];
+        behavioursOnly = new boolean[watches];
+        watchLocal = new int[watches][];
         volatileWatch = new boolean[watches];
         for (int w = 0; w < watches; w++) {
-            crossingOnly[w] = crossingOnly(graph, w);
+            behavioursOnly[w] = behavioursOnly(graph, w);
+            int[] readers = graph.watchNodes[w];
+            watchLocal[w] = new int[readers.length];
+            for (int r = 0; r < readers.length; r++) {
+                CompiledNode.Behaving reader = graph.nodes[readers[r]].behaving;
+                watchLocal[w][r] = reader == null ? -1 : reader.local(w);
+            }
             volatileWatch[w] = graph.watches().get(w).kind().volatileValue();
         }
         int actions = graph.actionNodes.length;
@@ -219,20 +236,11 @@ public final class LogicEvaluator<K> {
         return graph;
     }
 
-    private static <K> boolean crossingOnly(CompiledGraph<K> graph, int watch) {
+    /** Whether every node reading watch {@code watch} is a behaviour node, which {@link #matters} asks. */
+    private static <K> boolean behavioursOnly(CompiledGraph<K> graph, int watch) {
         for (int pos : graph.watchNodes[watch]) {
-            CompiledNode<K> node = graph.nodes[pos];
-            if (node.op != Op.COUNT_CROSSES && node.op != Op.SENSOR_CROSSES && node.op != Op.LOAD_CROSSES) {
+            if (graph.nodes[pos].behaving == null) {
                 return false;
-            }
-            // The third output carries the value itself: a node reading it needs every change.
-            int value = node.out + 2;
-            for (CompiledNode<K> other : graph.nodes) {
-                for (int slot : other.in) {
-                    if (slot == value) {
-                        return false;
-                    }
-                }
             }
         }
         return true;
@@ -240,21 +248,38 @@ public final class LogicEvaluator<K> {
 
     /**
      * Whether {@code value} as the new value of watch {@code watch} can change anything in the next run: false only
-     * when every node reading the watch is a crossing (count or sensor) whose remembered state the value keeps, and no
-     * node reads their value output. The controller asks before {@link #changed}, so a change that crosses no limit
-     * costs no run (PRD 8.1: triggers fire on crossings). Marks nothing; allocates nothing.
+     * when every node reading the watch is a behaviour node whose {@link NodeBehaviour#matters} says no (a crossing
+     * whose remembered state the value keeps, and nothing reads its value). The host asks before {@link #changed}, so a
+     * change that crosses no limit costs no run (PRD 8.1: triggers fire on crossings). Marks nothing; allocates
+     * nothing.
      */
     public boolean matters(int watch, long value) {
-        if (!crossingOnly[watch]) {
+        if (!behavioursOnly[watch]) {
             return true;
         }
-        for (int pos : graph.watchNodes[watch]) {
+        NodeRun context = nodeRun;
+        int[] readers = graph.watchNodes[watch];
+        int[] locals = watchLocal[watch];
+        for (int r = 0; r < readers.length; r++) {
+            int pos = readers[r];
             CompiledNode<K> node = nodes[pos];
-            long was = memory[node.mem];
-            if (Checks.state(node.mode, value, node.threshold, node.switchBack, 0, was) != was) {
+            CompiledNode.Behaving behaving = node.behaving;
+            if (behaving == null) {
+                return true;
+            }
+            context.bind(node, pos);
+            try {
+                if (behaving.behaviour.matters(context, locals[r], value)) {
+                    context.unbind();
+                    return true;
+                }
+            } catch (RuntimeException e) {
+                // A failing behaviour wakes the rule, whose run then reports it.
+                context.unbind();
                 return true;
             }
         }
+        context.unbind();
         return false;
     }
 
@@ -321,6 +346,7 @@ public final class LogicEvaluator<K> {
     /** Runs the graph at {@code gameTime}, reading from and acting through {@code context}. */
     public void run(LogicContext<K> context, long gameTime) {
         bindServices(context);
+        nodeRun.host = context;
         run++;
         cost = 0;
         points = 0;
@@ -434,60 +460,9 @@ public final class LogicEvaluator<K> {
         int out = node.out;
         int m = node.mem;
         return switch (node.op) {
-            case COUNT_CROSSES, SENSOR_CROSSES, LOAD_CROSSES -> {
-                long value = watchValue[node.watch];
-                boolean changed = set(out + 2, value);
-                long was = memory[m];
-                long state = Checks.state(node.mode, value, node.threshold, node.switchBack, 0, was);
-                // The level output follows the state on every run, so after a load it shows the remembered state.
-                changed |= set(out + 1, state == Checks.YES ? 1 : 0);
-                if (state == was) {
-                    trace.add(node.id, LogicLang.WHY_STILL, value, limit(node, state));
-                    yield changed;
-                }
-                memory[m] = state;
-                if (state == Checks.YES) {
-                    fire(out);
-                    changed = true;
-                }
-                yield changed;
-            }
-            case POWER_CHANGES -> {
-                long state = watchValue[node.watch] != 0 ? Checks.YES : Checks.NO;
-                yield changeEvent(node, state, state == Checks.YES ? 1 : 0);
-            }
             case REDSTONE_CHANGES -> {
                 long strength = Math.clamp(watchValue[node.watch], 0, 15);
                 yield changeEvent(node, strength + 1, strength);
-            }
-            case DEVICES_CHANGE -> {
-                long count = Math.max(0, watchValue[node.watch]);
-                boolean changed = set(out + 2, count);
-                long was = memory[m];
-                memory[m] = count + 1;
-                // 0 is "not looked yet": the first look fires nothing, as for change events.
-                if (was != 0 && count + 1 > was) {
-                    fire(out);
-                    changed = true;
-                } else if (was != 0 && count + 1 < was) {
-                    fire(out + 1);
-                    changed = true;
-                }
-                yield changed;
-            }
-            case CELLS_FULL -> {
-                long full = Math.max(0, watchValue[node.watch]);
-                boolean changed = set(out + 1, full > 0 ? 1 : 0);
-                changed |= set(out + 2, full);
-                long before = Math.max(0, memory[m] - 1);
-                memory[m] = full + 1;
-                // A cell turning full fires, including one already full on the first look; memory keeps a loaded
-                // graph from firing again for the same cells.
-                if (full > before) {
-                    fire(out);
-                    changed = true;
-                }
-                yield changed;
             }
             case RULE_CALLED -> {
                 if (current == graph.callOwner) {
@@ -498,24 +473,6 @@ public final class LogicEvaluator<K> {
                     yield true;
                 }
                 yield false;
-            }
-            case JOB_FINISHED, TERMINAL_OPENED -> {
-                if (watchSignal[node.watch]) {
-                    fire(out);
-                    yield true;
-                }
-                yield false;
-            }
-            case ITEM_MOVES, CRAFT_FAILED, POOL_IDLE -> {
-                if (!watchSignal[node.watch]) {
-                    yield false;
-                }
-                set(out + 1, watchValue[node.watch]);
-                if (node.op == Op.CRAFT_FAILED) {
-                    missingItem(node);
-                }
-                fire(out);
-                yield true;
             }
             case PLAYERS_NEAR -> {
                 long players = Math.max(0, watchValue[node.watch]);
@@ -537,11 +494,6 @@ public final class LogicEvaluator<K> {
                 long value = watchValue[node.watch];
                 boolean changed = set(out, value);
                 yield set(out + 1, value != 0 ? 1 : 0) || changed;
-            }
-            case TASK -> {
-                long value = watchValue[node.watch];
-                boolean changed = set(out, (value & 1) != 0 ? 1 : 0);
-                yield set(out + 1, value >>> 1) || changed;
             }
             case SET_TASK -> {
                 // As a shared variable's setter: unwired "when" writes whenever "done" changed.
@@ -568,26 +520,8 @@ public final class LogicEvaluator<K> {
             case SEQUENCE -> sequence(node, gameTime);
             case STEP_IS -> set(out, values[node.in[0]] == node.number ? 1 : 0);
             case SCRIPT -> script(node, gameTime);
+            case BEHAVIOUR -> behave(node, gameTime);
             case FOR_EACH -> forEach(node, context, gameTime);
-            case ITEM_COUNT -> {
-                if (node.eachItem || node.itemFrom >= 0) {
-                    // In a For each's or a call's branch the item of the pass, or a failed job's missing item: read
-                    // now.
-                    K item = itemOf(node);
-                    cost += READ_COST;
-                    reading = node.id;
-                    long count = item == null ? 0 : context.readEach(WatchKind.ITEM_COUNT, item, node.label, 0);
-                    reading = -1;
-                    yield set(out, count);
-                }
-                yield set(out, watchValue[node.watch]);
-            }
-            case SENSOR_VALUE -> {
-                yield set(out, watchValue[node.watch]);
-            }
-            case DEVICE_STATE -> {
-                yield set(out, watchValue[node.watch] != 0 ? 1 : 0);
-            }
             case REDSTONE_STRENGTH -> {
                 long strength = Math.clamp(watchValue[node.watch], 0, 15);
                 boolean changed = set(out, strength);
@@ -733,15 +667,6 @@ public final class LogicEvaluator<K> {
                 }
                 yield false;
             }
-            case POOL_STATUS -> {
-                long status = watchValue[node.watch];
-                int members = Pools.members(status);
-                int idle = Pools.idleMembers(status);
-                boolean changed = set(out, members);
-                changed |= set(out + 1, idle);
-                changed |= set(out + 2, members - idle);
-                yield set(out + 3, idle > 0 ? 1 : 0) || changed;
-            }
             case NOTIFY -> {
                 if (fired(node, 0)) {
                     emit(node, 0);
@@ -821,64 +746,6 @@ public final class LogicEvaluator<K> {
                 boolean changed = set(out, weather);
                 yield set(out + 1, weather > 0 ? 1 : 0) || changed;
             }
-            case ENERGY -> {
-                long stored = Math.clamp(watchValue[node.watch], 0, SettingSpec.MAX_NUMBER);
-                long capacity = Math.clamp(watchValue[node.watch2], 0, SettingSpec.MAX_NUMBER);
-                boolean changed = set(out, stored);
-                changed |= set(out + 1, capacity);
-                yield set(out + 2, percent(stored, capacity)) || changed;
-            }
-            case FREE_SPACE -> {
-                long total = Math.clamp(watchValue[node.watch2], 0, SettingSpec.MAX_NUMBER);
-                long used = Math.clamp(watchValue[node.watch], 0, total);
-                boolean changed = set(out, total - used);
-                changed |= set(out + 1, total);
-                yield set(out + 2, percent(used, total)) || changed;
-            }
-            case CRAFT_STATUS -> {
-                long jobs = Math.max(0, watchValue[node.watch]);
-                boolean changed = set(out, jobs & 1);
-                changed |= set(out + 1, jobs >>> 1);
-                long cpus = Math.max(0, watchValue[node.watch2]);
-                changed |= set(out + 2, cpus & 0xFFFF_FFFFL);
-                yield set(out + 3, cpus >>> 32) || changed;
-            }
-            case STOCK_STATUS -> {
-                if (node.eachItem) {
-                    // In a For each's branch: the keepers' rule for the item of the pass and its count, read now.
-                    K item = itemOf(node);
-                    if (item == null) {
-                        yield stockStatus(node, 0, 0, 0, 0, 0);
-                    }
-                    cost += 5 * READ_COST;
-                    yield stockStatus(node, context.readEach(WatchKind.STOCK, item, node.label, WatchKind.STOCK_KEEP),
-                            context.readEach(WatchKind.STOCK, item, node.label, WatchKind.STOCK_RESTART),
-                            context.readEach(WatchKind.STOCK, item, node.label, WatchKind.STOCK_BATCH),
-                            context.readEach(WatchKind.STOCK, item, node.label, WatchKind.STOCK_FLAGS),
-                            context.readEach(WatchKind.ITEM_COUNT, item, "", 0));
-                }
-                yield stockStatus(node, watchValue[node.watch], watchValue[node.more[0]], watchValue[node.more[1]],
-                        watchValue[node.more[2]], watchValue[node.more[3]]);
-            }
-            case STOCK_SHORT -> {
-                long state = (watchValue[node.watch] & WatchKind.STOCK_SHORT) != 0 ? Checks.YES : Checks.NO;
-                boolean changed = set(out + 2, state == Checks.YES ? 1 : 0);
-                long was = memory[m];
-                if (state == was) {
-                    yield changed;
-                }
-                memory[m] = state;
-                // A rule already short on the first look fires, like a crossing past its limit; memory keeps a loaded
-                // graph from firing again. "Recovered" needs a short look before it.
-                if (state == Checks.YES) {
-                    fire(out);
-                    changed = true;
-                } else if (was == Checks.YES) {
-                    fire(out + 1);
-                    changed = true;
-                }
-                yield changed;
-            }
             case STOCK_SWITCH -> {
                 long state = values[node.in[0]] != 0 ? Checks.YES : Checks.NO;
                 if (state != memory[m]) {
@@ -893,15 +760,6 @@ public final class LogicEvaluator<K> {
                     emit(node, Math.max(0, number(node, 1)));
                 }
                 yield false;
-            }
-            case SHED_LEVEL -> {
-                long level = Math.clamp(watchValue[node.watch], 0, 4);
-                boolean changed = set(out, level);
-                yield set(out + 1, level > 0 ? 1 : 0) || changed;
-            }
-            case SHEDDING_CHANGES -> {
-                long level = Math.clamp(watchValue[node.watch], 0, 4);
-                yield changeEvent(node, level + 1, level);
             }
             case SET_POWER_PRIORITY -> {
                 if (fired(node, 0)) {
@@ -1267,28 +1125,6 @@ public final class LogicEvaluator<K> {
     }
 
     /**
-     * A stock status node: the first matching rule's amounts, the item's count, whether the count is below where the
-     * rule starts filling ({@code StockRule#shouldStart}: the restart threshold, or keep when that is 0), whether a job
-     * is out and whether the rule is switched on.
-     */
-    private boolean stockStatus(CompiledNode<K> node, long keepRead, long restartRead, long batchRead, long flags,
-            long countRead) {
-        int out = node.out;
-        long keep = Math.max(0, keepRead);
-        long restart = Math.max(0, restartRead);
-        long batch = Math.max(0, batchRead);
-        long count = Math.max(0, countRead);
-        boolean found = (flags & WatchKind.STOCK_FOUND) != 0;
-        boolean changed = set(out, keep);
-        changed |= set(out + 1, restart);
-        changed |= set(out + 2, batch);
-        changed |= set(out + 3, count);
-        changed |= set(out + 4, found && count < (restart > 0 ? restart : keep) ? 1 : 0);
-        changed |= set(out + 5, (flags & WatchKind.STOCK_RUNNING) != 0 ? 1 : 0);
-        return set(out + 6, (flags & WatchKind.STOCK_ON) != 0 ? 1 : 0) || changed;
-    }
-
-    /**
      * The item {@code node} works on: the item of the running pass for a node fed by a For each's "item", the call's
      * item for a node fed by a parameter in a call branch, the missing item of this run for a node fed by a
      * crafting-job-failed node's "missing item" (null in a run where it did not fire), else its own.
@@ -1433,24 +1269,6 @@ public final class LogicEvaluator<K> {
             trace.add(node.id, LogicLang.WHY_EACH_POINTS, served, 0);
         }
         return true;
-    }
-
-    /**
-     * A crafting-job-failed node fired: keeps the job's first missing item for the nodes its "missing item" feeds and
-     * for a notice's {item} in this run, and adds the why line listing every missing item.
-     */
-    @SuppressWarnings("unchecked") // watchItem only holds the signals' items, which are K
-    private void missingItem(CompiledNode<K> node) {
-        K item = (K) watchItem[node.watch];
-        nodeItem[current] = item;
-        nodeItemRun[current] = run;
-        if (item != null) {
-            if (runItemRun != run) {
-                runItem = item;
-                runItemRun = run;
-            }
-            trace.add(node.id, LogicLang.WHY_MISSING, watchValue[node.watch], 0, watchText[node.watch]);
-        }
     }
 
     /**
@@ -1656,7 +1474,7 @@ public final class LogicEvaluator<K> {
      * {@code part} of {@code whole} in whole percent, rounded down and kept within 0 to 100; 0 when {@code whole} is 0
      * (an empty network, a label no device carries). Both are at least 0; no overflow for any long.
      */
-    static long percent(long part, long whole) {
+    public static long percent(long part, long whole) {
         if (whole <= 0 || part <= 0) {
             return 0;
         }
@@ -1709,6 +1527,439 @@ public final class LogicEvaluator<K> {
     /** The failed script node's error message from the last run; empty when none failed. */
     public String scriptFailure() {
         return scriptFailure;
+    }
+
+    /**
+     * Runs a behaviour node ({@link Op#BEHAVIOUR}): Storage's network nodes and other mods' nodes. A behaviour that
+     * throws stops the run like a failing script: {@link #scriptFailedNode} and {@link #scriptFailure} say which and
+     * why, and nothing the run asked for is carried out. Adds no allocation of its own.
+     */
+    private boolean behave(CompiledNode<K> node, long gameTime) {
+        CompiledNode.Behaving behaving = node.behaving;
+        if (behaving == null) {
+            return false;
+        }
+        NodeRun context = nodeRun;
+        context.bind(node, current);
+        context.time = gameTime;
+        try {
+            behaving.behaviour.evaluate(context);
+        } catch (RuntimeException e) {
+            // A failing behaviour (another mod's bug, a wrong port name) pauses this graph, never the server.
+            scriptFailedNode = node.id;
+            String message = e.getMessage();
+            scriptFailure = message == null || message.isBlank() ? e.getClass().getSimpleName() : message;
+            trace.add(node.id, LogicLang.WHY_SCRIPT_FAILED, 0, 0);
+        } finally {
+            context.unbind();
+        }
+        return context.changed;
+    }
+
+    /**
+     * What a behaviour node sees ({@link NodeContext}): its inputs, settings, outputs, memory and watches by name and
+     * index, bound to one node at a time. One per evaluator; name lookups walk the node's few ports and settings, and
+     * nothing here allocates but {@link #key} for an item that came while the rule runs.
+     */
+    private final class NodeRun implements NodeContext {
+        /*
+         * The node the context was last bound to. Kept after its call (only active says whether a call is under way),
+         * and written only when another node binds: reference stores cost a GC barrier, and a rule's behaviour nodes
+         * are often the same one over and over (matters checks, a lone crossing).
+         */
+        private @Nullable CompiledNode<K> node;
+        private CompiledNode.@Nullable Behaving behaving;
+        private boolean active;
+        /** The bound node's evaluation position. */
+        private int position;
+        long time;
+        boolean changed;
+        /** The context of the run in progress (or the last one); its services are the host's. */
+        @Nullable
+        LogicContext<K> host;
+
+        void bind(CompiledNode<K> bound, int at) {
+            if (node != bound) {
+                node = bound;
+                behaving = bound.behaving;
+            }
+            active = true;
+            position = at;
+            changed = false;
+        }
+
+        void unbind() {
+            active = false;
+        }
+
+        /** The exception for an index past the bound node's ports, watches or memory. */
+        private static IllegalArgumentException outside(String what, int index, int size) {
+            return new IllegalArgumentException(
+                    what + " " + index + " is outside 0 to " + (size - 1) + " of this node");
+        }
+
+        private CompiledNode<K> node() {
+            CompiledNode<K> bound = node;
+            if (bound == null || !active) {
+                throw new IllegalStateException("A node's context was used outside its run");
+            }
+            return bound;
+        }
+
+        private CompiledNode.Behaving behaving() {
+            CompiledNode.Behaving bound = behaving;
+            if (bound == null || !active) {
+                throw new IllegalStateException("A node's context was used outside its run");
+            }
+            return bound;
+        }
+
+        /** The index of input {@code name} of type {@code type}; -1 when the node has no input of that name. */
+        private int input(String name, PortType type) {
+            CompiledNode.Behaving bound = behaving();
+            int i = CompiledNode.Behaving.find(bound.inputNames, name);
+            if (i >= 0 && bound.inputs[i].type() != type) {
+                throw new IllegalArgumentException(
+                        "The input " + name + " is a " + bound.inputs[i].type().id() + ", not a " + type.id());
+            }
+            return i;
+        }
+
+        private int output(String name, PortType type) {
+            CompiledNode.Behaving bound = behaving();
+            int i = CompiledNode.Behaving.find(bound.outputNames, name);
+            if (i < 0) {
+                throw new IllegalArgumentException("This node has no output called " + name);
+            }
+            if (bound.outputs[i].type() != type) {
+                throw new IllegalArgumentException(
+                        "The output " + name + " is a " + bound.outputs[i].type().id() + ", not a " + type.id());
+            }
+            return i;
+        }
+
+        /** The index of setting {@code name}; -1 when the node has none of that name. */
+        private int setting(String name) {
+            return CompiledNode.Behaving.find(behaving().settingNames, name);
+        }
+
+        private int settingOf(String name, String what) {
+            int s = setting(name);
+            if (s < 0) {
+                throw new IllegalArgumentException("This node has no " + what + " called " + name);
+            }
+            return s;
+        }
+
+        /** The graph's watch index of the bound node's watch {@code watch}, or -1 for one read while the rule runs. */
+        private int watchSlot(int watch) {
+            int[] at = behaving().watches;
+            if (watch < 0 || watch >= at.length) {
+                throw outside("Watch", watch, at.length);
+            }
+            return at[watch];
+        }
+
+        @Override
+        public LogicNodeType type() {
+            return behaving().api;
+        }
+
+        @Override
+        public Object prepared() {
+            return behaving().prepared;
+        }
+
+        @Override
+        public long gameTime() {
+            return time;
+        }
+
+        @Override
+        public <T> Optional<T> service(Class<T> type) {
+            LogicContext<K> context = host;
+            return context == null ? Optional.empty() : context.service(type);
+        }
+
+        @Override
+        public boolean isWired(String name) {
+            CompiledNode<K> bound = node();
+            Port[] ports = behaving().inputs;
+            for (int i = 0; i < ports.length; i++) {
+                if (ports[i].name().equals(name)) {
+                    // A fixed input (item, label) has no slot; it counts as wired when a wire comes in.
+                    return bound.in[i] >= 0 ? wired(bound, i) : !behaving().inputLabels[i].isEmpty();
+                }
+            }
+            throw new IllegalArgumentException("This node has no input called " + name);
+        }
+
+        @Override
+        public long number(String name) {
+            int p = inputOrSetting(name, PortType.NUMBER);
+            if (p >= 0) {
+                return LogicEvaluator.this.number(node(), p);
+            }
+            return behaving().numbers[-1 - p];
+        }
+
+        @Override
+        public boolean yes(String name) {
+            int p = inputOrSetting(name, PortType.YES_NO);
+            if (p >= 0) {
+                return values[node().in[p]] != 0;
+            }
+            return behaving().numbers[-1 - p] != 0;
+        }
+
+        /**
+         * Input {@code name} of {@code type} (its index), else its setting ({@code -1 - index}); an input wins over a
+         * same-named setting. The constants a behaviour passes are usually the very instances its type declared, so one
+         * identity pass finds them; text equality is the fallback.
+         */
+        @SuppressWarnings({"ReferenceEquality", "StringEquality"}) // identity first on purpose; equals follows
+        private int inputOrSetting(String name, PortType type) {
+            CompiledNode.Behaving bound = behaving();
+            String[] inputs = bound.inputNames;
+            for (int i = 0; i < inputs.length; i++) {
+                if (inputs[i] == name) {
+                    return checked(bound, i, name, type);
+                }
+            }
+            String[] settings = bound.settingNames;
+            for (int s = 0; s < settings.length; s++) {
+                if (settings[s] == name && !bound.shadowed[s]) {
+                    return -1 - s;
+                }
+            }
+            int i = CompiledNode.Behaving.find(inputs, name);
+            if (i >= 0) {
+                return checked(bound, i, name, type);
+            }
+            return -1 - settingOf(name, type.id() + " input or setting");
+        }
+
+        private int checked(CompiledNode.Behaving bound, int input, String name, PortType type) {
+            if (bound.inputs[input].type() != type) {
+                throw new IllegalArgumentException(
+                        "The input " + name + " is a " + bound.inputs[input].type().id() + ", not a " + type.id());
+            }
+            return input;
+        }
+
+        @Override
+        public boolean fired(String name) {
+            int p = input(name, PortType.EVENT);
+            if (p < 0) {
+                throw new IllegalArgumentException("This node has no event input called " + name);
+            }
+            return LogicEvaluator.this.fired(node(), p);
+        }
+
+        @Override
+        public String text(String name) {
+            int s = setting(name);
+            return s < 0 ? "" : behaving().texts[s];
+        }
+
+        @Override
+        @SuppressWarnings("unchecked") // keys hold only the Optional<NodeKey> the compiler made
+        public Optional<NodeKey> key(String name) {
+            CompiledNode<K> bound = node();
+            if ((bound.eachItem || bound.itemFrom >= 0) && name.equals(itemInput(bound))) {
+                // The item of a For each's pass, a call or a failed job: only known now.
+                K item = itemOf(bound);
+                return item instanceof NodeKey key ? Optional.of(key) : Optional.empty();
+            }
+            int s = setting(name);
+            return s < 0 ? Optional.empty() : (Optional<NodeKey>) behaving().keys[s];
+        }
+
+        @Override
+        public String label(String name) {
+            CompiledNode.Behaving bound = behaving();
+            for (int i = 0; i < bound.inputs.length; i++) {
+                if (bound.inputs[i].name().equals(name) && bound.inputs[i].type() == PortType.LABEL) {
+                    return bound.inputLabels[i];
+                }
+            }
+            int s = setting(name);
+            return s < 0 ? "" : bound.texts[s];
+        }
+
+        @Override
+        public boolean isSet(String name) {
+            return behaving().set[settingOf(name, "setting")];
+        }
+
+        @Override
+        public boolean isUsed(String name) {
+            CompiledNode.Behaving bound = behaving();
+            int i = CompiledNode.Behaving.find(bound.outputNames, name);
+            if (i < 0) {
+                throw new IllegalArgumentException("This node has no output called " + name);
+            }
+            return bound.used[i];
+        }
+
+        @Override
+        public long watched(int watch) {
+            int w = watchSlot(watch);
+            CompiledNode.Behaving bound = behaving();
+            if (w >= 0) {
+                return bound.signals[watch] ? 0 : watchValue[w];
+            }
+            // The item comes while the rule runs (a For each's pass, a call, a failed job): read it now.
+            CompiledNode<K> self = node();
+            @Nullable
+            K item = itemOf(self);
+            LogicContext<K> context = host;
+            if (item == null || context == null) {
+                return 0;
+            }
+            cost += READ_COST;
+            reading = self.id;
+            try {
+                return context.readEach(bound.kinds[watch], item, bound.watchLabels[watch], bound.watchNumbers[watch]);
+            } finally {
+                reading = -1;
+            }
+        }
+
+        @Override
+        public boolean signalled(int watch) {
+            int w = watchSlot(watch);
+            return w >= 0 && watchSignal[w];
+        }
+
+        @Override
+        public long signalAmount(int watch) {
+            int w = watchSlot(watch);
+            return w >= 0 && watchSignal[w] ? watchValue[w] : 0;
+        }
+
+        @Override
+        public String signalText(int watch) {
+            int w = watchSlot(watch);
+            return w >= 0 && watchSignal[w] ? watchText[w] : "";
+        }
+
+        @Override
+        @SuppressWarnings("unchecked") // watchItem only holds the signals' items, which are K
+        public boolean passSignalItem(int watch, String output) {
+            output(output, PortType.ITEM);
+            int w = watchSlot(watch);
+            @Nullable
+            K item = w >= 0 && watchSignal[w] ? (K) watchItem[w] : null;
+            nodeItem[position] = item;
+            nodeItemRun[position] = run;
+            if (item == null) {
+                return false;
+            }
+            if (runItemRun != run) {
+                runItem = item;
+                runItemRun = run;
+            }
+            return true;
+        }
+
+        @Override
+        public void explain(String reasonKey, long a, long b, String text) {
+            trace.add(node().id, reasonKey, a, b, text);
+        }
+
+        @Override
+        public void setNumber(String name, long value) {
+            changed |= set(node().out + output(name, PortType.NUMBER),
+                    Math.clamp(value, -SettingSpec.MAX_NUMBER, SettingSpec.MAX_NUMBER));
+        }
+
+        @Override
+        public void setYes(String name, boolean value) {
+            changed |= set(node().out + output(name, PortType.YES_NO), value ? 1 : 0);
+        }
+
+        @Override
+        public void fire(String name) {
+            LogicEvaluator.this.fire(node().out + output(name, PortType.EVENT));
+            changed = true;
+        }
+
+        @Override
+        public void setNumber(int output, long value) {
+            changed |= set(node().out + outputAt(output, PortType.NUMBER),
+                    Math.clamp(value, -SettingSpec.MAX_NUMBER, SettingSpec.MAX_NUMBER));
+        }
+
+        @Override
+        public void setYes(int output, boolean value) {
+            changed |= set(node().out + outputAt(output, PortType.YES_NO), value ? 1 : 0);
+        }
+
+        @Override
+        public void fire(int output) {
+            LogicEvaluator.this.fire(node().out + outputAt(output, PortType.EVENT));
+            changed = true;
+        }
+
+        @Override
+        public boolean isUsed(int output) {
+            CompiledNode.Behaving bound = behaving();
+            if (output < 0 || output >= bound.outputs.length) {
+                throw outside("Output", output, bound.outputs.length);
+            }
+            return (bound.usedMask >>> output & 1) != 0;
+        }
+
+        /** {@code output} when the bound node has such an output of {@code type}; else throws. */
+        private int outputAt(int output, PortType type) {
+            Port[] ports = behaving().outputs;
+            if (output < 0 || output >= ports.length) {
+                throw outside("Output", output, ports.length);
+            }
+            if (ports[output].type() != type) {
+                throw new IllegalArgumentException("The output " + ports[output].name() + " is a "
+                        + ports[output].type().id() + ", not a " + type.id());
+            }
+            return output;
+        }
+
+        @Override
+        public long memory(int slot) {
+            return memory[node().mem + memorySlot(slot)];
+        }
+
+        @Override
+        public void setMemory(int slot, long value) {
+            memory[node().mem + memorySlot(slot)] = value;
+        }
+
+        private int memorySlot(int slot) {
+            int size = behaving().memory;
+            if (slot < 0 || slot >= size) {
+                throw outside("Memory slot", slot, size);
+            }
+            return slot;
+        }
+
+        @Override
+        public boolean act(NodeAction action) {
+            if (behaving().api.actionPoints() == 0) {
+                throw new IllegalArgumentException("Node " + behaving().api.id() + " has no action points to act with");
+            }
+            // Behaviour nodes' actions come with the next step of the logic move; until then a host takes none.
+            return false;
+        }
+    }
+
+    /** The input a node's item, fluid or tag setting is named after, as the compiler resolves it. */
+    private static <K> String itemInput(CompiledNode<K> node) {
+        for (SettingSpec spec : node.type.settings()) {
+            if (spec.kind().holdsKey()) {
+                return spec.name();
+            }
+        }
+        return NodeTypes.ITEM_NAME;
     }
 
     /** The script context, bound to one script node while it runs. */
@@ -2052,18 +2303,13 @@ public final class LogicEvaluator<K> {
     }
 
     /**
-     * Whether some crossing node reading watch {@code watch} is past its limit now. The controller asks for link load,
-     * which falls with time and no event says so: while it is past, the load is looked at again on a timer.
+     * Memory slot {@code slot} of the node at evaluation {@code position} ({@link CompiledGraph#position}); 0 for a
+     * slot outside its memory. For a host that reads its own behaviour nodes' state (a crossing past its limit) between
+     * runs; allocates nothing.
      */
-    public boolean past(int watch) {
-        for (int pos : graph.watchNodes[watch]) {
-            CompiledNode<K> node = nodes[pos];
-            if ((node.op == Op.COUNT_CROSSES || node.op == Op.SENSOR_CROSSES || node.op == Op.LOAD_CROSSES)
-                    && memory[node.mem] == Checks.YES) {
-                return true;
-            }
-        }
-        return false;
+    public long memoryAt(int position, int slot) {
+        CompiledNode<K> node = nodes[position];
+        return slot >= 0 && slot < node.type.memory() ? memory[node.mem + slot] : 0;
     }
 
     /** Checks the last run cost. */

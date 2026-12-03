@@ -119,6 +119,11 @@ class LogicNodeTypeTest {
             public String text(String name) {
                 return text;
             }
+
+            @Override
+            public boolean isSet(String name) {
+                return false;
+            }
         };
     }
 

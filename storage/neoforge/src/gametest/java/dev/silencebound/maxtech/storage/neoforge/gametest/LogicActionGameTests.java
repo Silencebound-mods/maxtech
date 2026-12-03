@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
@@ -33,6 +34,10 @@ import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
 import dev.silencebound.maxtech.storage.iface.InterfaceBlockEntity;
 import dev.silencebound.maxtech.storage.iface.InterfaceContent;
 import dev.silencebound.maxtech.storage.iface.InterfaceWorker;
+import dev.silencebound.maxtech.lib.api.logic.LogicCategory;
+import dev.silencebound.maxtech.lib.api.logic.LogicNodeType;
+import dev.silencebound.maxtech.lib.api.logic.LogicPortType;
+import dev.silencebound.maxtech.lib.api.logic.LogicRegistry;
 import dev.silencebound.maxtech.lib.logic.GraphError;
 import dev.silencebound.maxtech.lib.logic.LogicEvaluator;
 import dev.silencebound.maxtech.lib.logic.LogicGraph;
@@ -130,6 +135,7 @@ public final class LogicActionGameTests {
         StorageTestEnvironment.init();
         // Script node types register before Lib freezes its logic registry, as KubeJS's startup scripts do.
         Relay.init();
+        Doubler.init();
         register("logic_action_switch_pauses_port", LogicActionGameTests::switchPausesPort);
         register("logic_action_switch_saved_and_dropped", LogicActionGameTests::switchSaved);
         register("logic_action_storage_refuses_off", LogicActionGameTests::storageRefusesOff);
@@ -150,6 +156,7 @@ public final class LogicActionGameTests {
         register("logic_action_team_source_shares_notices_and_budget", LogicActionGameTests::teamSource);
         register("logic_action_team_source_cached", LogicActionGameTests::teamSourceCached);
         register("logic_script_node_runs_then_pauses", LogicActionGameTests::scriptNode);
+        register("logic_behaviour_addon_node_runs_with_storage_nodes", LogicActionGameTests::addonBehaviourNode);
         register("logic_action_terminal_log", LogicActionGameTests::terminalLog);
         register("logic_trigger_bulk_drive_full", LogicActionGameTests::bulkDriveFull);
         register("logic_trigger_storage_chest_full", LogicActionGameTests::storageChestFull);
@@ -261,7 +268,7 @@ public final class LogicActionGameTests {
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph().node(1, NodeTypes.REDSTONE_CHANGES, s -> s)
                 .node(2, NodeTypes.COMPARE, s -> s).node(3, NodeTypes.NOT, s -> s)
                 .node(4, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "intake"))
-                .node(5, NodeTypes.DEVICE_STATE, s -> s.withText("label", "intake")).wire(1, "strength", 2, "value")
+                .node(5, StorageNodes.DEVICE_STATE, s -> s.withText("label", "intake")).wire(1, "strength", 2, "value")
                 .wire(2, "result", 3, "value").wire(3, "result", 4, "on").build();
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))
                 .thenExecute(() -> entity.worker().setGraph(0, "Intake", graph))
@@ -755,6 +762,48 @@ public final class LogicActionGameTests {
         }
     }
 
+    /**
+     * Another mod's node, as an addon registers it through Lib's logic api: a namespaced id and a behaviour, no Storage
+     * code. It doubles the number wired in.
+     */
+    private static final class Doubler {
+        static final LogicNodeType TYPE = LogicRegistry
+                .register(LogicNodeType.builder("gametest", "gametest:doubler").category(LogicCategory.CHECK)
+                        .requiredInput("value", LogicPortType.NUMBER).output("twice", LogicPortType.NUMBER)
+                        .behaviour(context -> context.setNumber("twice", context.number("value") * 2)).build());
+
+        /** Loads the class, which registers the type; called during mod construction. */
+        static void init() {
+        }
+    }
+
+    /**
+     * An addon's behaviour node runs in a controller's rule between Storage's own behaviour nodes: the cobblestone
+     * count (Storage's item count) goes through the addon's doubler into a compare, and the notice comes once twice the
+     * count passes the limit, with the rule still running.
+     */
+    private static void addonBehaviourNode(GameTestHelper helper) {
+        NodeType doubler = NodeTypes.byId(Doubler.TYPE.id()).orElseThrow();
+        LogicControllerBlockEntity entity = setUp(helper, "la_addon_node");
+        LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
+                .node(1, StorageNodes.ITEM_COUNT, s -> s.withItem("item", LogicKey.of(COBBLE))).node(2, doubler, s -> s)
+                .node(3, NodeTypes.COMPARE, s -> s.withText("mode", "above").withNumber("threshold", 9))
+                .node(4, NodeTypes.NOTIFY, s -> s.withText("text", "doubled").withFlag("toast", false))
+                .wire(1, "count", 2, "value").wire(2, "twice", 3, "value").wire(3, "turned_yes", 4, "do").build();
+        helper.startSequence().thenWaitUntil(() -> network(helper, entity))
+                .thenExecute(() -> entity.worker().setGraph(0, "Addon rule", graph))
+                .thenWaitUntil(() -> ran(helper, entity)).thenExecute(() -> {
+                    helper.assertValueEqual(entity.worker().actions().size(), 0, "nothing before the items");
+                    NetworkGameTests.insert(network(helper, entity), COBBLE, 4);
+                }).thenIdle(5).thenExecute(() -> {
+                    helper.assertValueEqual(entity.worker().actions().size(), 0, "8 is not above 9");
+                    NetworkGameTests.insert(network(helper, entity), COBBLE, 1);
+                }).thenWaitUntil(() -> helper.assertValueEqual(entity.worker().actions().size(), 1, "the notice"))
+                .thenExecute(
+                        () -> helper.assertValueEqual(entity.worker().status(0), LogicWorker.Status.RUNNING, "status"))
+                .thenSucceed();
+    }
+
     /** What {@link LogicEvents} told, per controller position: {@code notice:<rule>:<text>} and {@code ran:<rule>}. */
     private static final Map<BlockPos, List<String>> HEARD = new ConcurrentHashMap<>();
     private static final LogicEvents.Listener HEARING = new LogicEvents.Listener() {
@@ -977,8 +1026,9 @@ public final class LogicActionGameTests {
     private static void labelDevices(GameTestHelper helper) {
         LogicControllerBlockEntity entity = setUp(helper, "lt_devices");
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
-                .node(1, NodeTypes.LABEL_DEVICES, s -> s.withText("label", "pumps")).node(2, NodeTypes.COUNTER, s -> s)
-                .node(3, NodeTypes.COUNTER, s -> s).wire(1, "added", 2, "up").wire(1, "removed", 3, "up").build();
+                .node(1, StorageNodes.LABEL_DEVICES, s -> s.withText("label", "pumps"))
+                .node(2, NodeTypes.COUNTER, s -> s).node(3, NodeTypes.COUNTER, s -> s).wire(1, "added", 2, "up")
+                .wire(1, "removed", 3, "up").build();
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))
                 .thenExecute(() -> entity.worker().setGraph(0, "Pumps", graph)).thenWaitUntil(() -> ran(helper, entity))
                 .thenIdle(5).thenExecute(() -> {
@@ -1009,7 +1059,7 @@ public final class LogicActionGameTests {
             network(helper, entity);
             CellGameTests.mounted(helper, drive, 0);
         }).thenExecute(() -> entity.worker().setGraph(0, "Full",
-                counting(NodeTypes.STORAGE_FULL, "filled", s -> s.withText("label", "bank"))))
+                counting(StorageNodes.STORAGE_FULL, "filled", s -> s.withText("label", "bank"))))
                 .thenWaitUntil(() -> ran(helper, entity)).thenIdle(5).thenExecute(() -> {
                     helper.assertValueEqual(counted(entity), 0L, "nothing full yet");
                     NetworkGameTests.insert(network(helper, entity), COBBLE, 100);
@@ -1041,7 +1091,7 @@ public final class LogicActionGameTests {
                         () -> helper.assertTrue(bulk.network() != null && bulk.network() == network(helper, entity),
                                 "the bulk drive is not in the network"))
                 .thenExecute(() -> entity.worker().setGraph(0, "Bulk full",
-                        counting(NodeTypes.STORAGE_FULL, "filled", s -> s.withText("label", "bank"))))
+                        counting(StorageNodes.STORAGE_FULL, "filled", s -> s.withText("label", "bank"))))
                 .thenWaitUntil(() -> ran(helper, entity)).thenIdle(5).thenExecute(() -> {
                     helper.assertValueEqual(counted(entity), 0L, "an empty drive");
                     helper.assertValueEqual(bulkMove(bulk, max - 1, true), max - 1, "filled to one below the cap");
@@ -1085,7 +1135,7 @@ public final class LogicActionGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(port.network() == network(helper, entity),
                         "the port is not in the network"))
                 .thenExecute(() -> entity.worker().setGraph(0, "Chest full",
-                        counting(NodeTypes.STORAGE_FULL, "filled", s -> s.withText("label", "bank"))))
+                        counting(StorageNodes.STORAGE_FULL, "filled", s -> s.withText("label", "bank"))))
                 .thenWaitUntil(() -> ran(helper, entity)).thenIdle(5).thenExecute(() -> {
                     helper.assertValueEqual(counted(entity), 0L, "an empty chest");
                     helper.assertValueEqual(chestMove(chest, COBBLE, stacks * 64L, true), stacks * 64L,
@@ -1127,7 +1177,7 @@ public final class LogicActionGameTests {
         LogicControllerBlockEntity entity = LogicControllerGameTests.entity(helper, NetworkGameTests.at(4));
         entity.setOwner(OwnerRecord.of(NetworkGameTests.player(helper.getLevel(), "lt_load")));
         long[] taskRuns = new long[1];
-        LogicGraph<LogicKey> graph = counting(NodeTypes.LINK_OVERLOADED, "overloaded",
+        LogicGraph<LogicKey> graph = counting(StorageNodes.LINK_OVERLOADED, "overloaded",
                 s -> s.withText("label", "busy").withNumber("threshold", 50).withNumber("switch_back", 30));
         List<BlockPos> more = List.of(new BlockPos(2, 1, 0), new BlockPos(2, 1, 2), new BlockPos(2, 2, 1));
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))

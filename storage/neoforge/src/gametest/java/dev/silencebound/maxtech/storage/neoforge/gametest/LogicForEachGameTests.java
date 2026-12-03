@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -104,7 +105,7 @@ public final class LogicForEachGameTests {
     /** "When the graph starts, for each item of the source: if its count is below 1,000, craft 64 of it." */
     private static LogicGraph<LogicKey> keepStocked(UnaryOperator<NodeSettings<LogicKey>> source) {
         return new LogicControllerGameTests.Graph().node(1, NodeTypes.GRAPH_START, s -> s)
-                .node(2, NodeTypes.FOR_EACH, source).node(3, NodeTypes.ITEM_COUNT, s -> s)
+                .node(2, NodeTypes.FOR_EACH, source).node(3, StorageNodes.ITEM_COUNT, s -> s)
                 .node(4, NodeTypes.COMPARE, s -> s.withText("mode", "below").withNumber("threshold", 1_000))
                 .node(5, NodeTypes.IF, s -> s).node(6, NodeTypes.REQUEST_CRAFT, s -> s.withNumber("amount", 64))
                 .wire(1, "started", 2, "do").wire(2, "item", 3, "item").wire(3, "count", 4, "value")
@@ -208,7 +209,7 @@ public final class LogicForEachGameTests {
         keeper.setLabel(DeviceLabel.of("keeper", null));
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph().node(1, NodeTypes.GRAPH_START, s -> s)
                 .node(2, NodeTypes.FOR_EACH, s -> s.withText("source", "stock_keeper").withText("label", "keeper"))
-                .node(3, NodeTypes.STOCK_STATUS, s -> s.withText("label", "keeper")).node(4, NodeTypes.IF, s -> s)
+                .node(3, StorageNodes.STOCK_STATUS, s -> s.withText("label", "keeper")).node(4, NodeTypes.IF, s -> s)
                 .node(5, NodeTypes.REQUEST_CRAFT, s -> s.withNumber("amount", 7)).wire(1, "started", 2, "do")
                 .wire(2, "item", 3, "item").wire(2, "each", 4, "when").wire(3, "below", 4, "condition")
                 .wire(4, "then", 5, "do").wire(2, "item", 5, "item").build();

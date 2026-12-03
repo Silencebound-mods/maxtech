@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.logic;
 
+import dev.silencebound.maxtech.lib.api.logic.LogicWatchKind;
 import java.util.Optional;
 
 /**
@@ -21,5 +22,5 @@ import java.util.Optional;
  * @param number
  *            the radius in blocks for players nearby, the direction for item moves (0 both, 1 in, 2 out); 0 otherwise
  */
-public record Watch<K>(int index, WatchKind kind, Optional<K> item, String label, String name, long number) {
+public record Watch<K>(int index, LogicWatchKind kind, Optional<K> item, String label, String name, long number) {
 }

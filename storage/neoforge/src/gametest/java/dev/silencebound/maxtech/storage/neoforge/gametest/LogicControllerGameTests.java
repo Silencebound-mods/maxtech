@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -136,7 +137,7 @@ public final class LogicControllerGameTests {
     /** "Cobblestone above {@code limit}" fires a notice saying {@code text}. */
     static LogicGraph<LogicKey> crossesNotify(StoredKey<?> key, long limit, String text) {
         return new Graph()
-                .node(1, NodeTypes.COUNT_CROSSES,
+                .node(1, StorageNodes.COUNT_CROSSES,
                         s -> s.withItem("item", LogicKey.of(key)).withNumber("threshold", limit))
                 .node(2, NodeTypes.NOTIFY, s -> s.withText("text", text)).wire(1, "crossed", 2, "do").build();
     }
@@ -202,7 +203,7 @@ public final class LogicControllerGameTests {
     private static void savedAndLoaded(GameTestHelper helper) {
         LogicControllerBlockEntity first = setUp(helper, "lc_saver");
         LogicGraph<LogicKey> graph = new Graph()
-                .node(1, NodeTypes.COUNT_CROSSES,
+                .node(1, StorageNodes.COUNT_CROSSES,
                         s -> s.withItem("item", LogicKey.of(COBBLE)).withNumber("threshold", 10))
                 .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "full"))
                 .node(3, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "lamps")).node(4, NodeTypes.COUNTER, s -> s)
@@ -254,7 +255,7 @@ public final class LogicControllerGameTests {
         LogicGraph<LogicKey> broken = new Graph()
                 .node(1, NodeTypes.CONSTANT, s -> s.withText("kind", "yes_no").withFlag("yes", true))
                 .node(2, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "lamps"))
-                .node(3, NodeTypes.COUNT_CROSSES,
+                .node(3, StorageNodes.COUNT_CROSSES,
                         s -> s.withItem("item", LogicKey.of(COBBLE)).withNumber("threshold", 10))
                 .node(4, NodeTypes.COMPARE, s -> s).node(5, NodeTypes.NOTIFY, s -> s.withText("text", "broken"))
                 .wire(1, "value", 2, "on").wire(3, "crossed", 5, "do").build();
@@ -494,7 +495,7 @@ public final class LogicControllerGameTests {
         LogicControllerBlockEntity entity = entity(helper, NetworkGameTests.at(0));
         entity.setOwner(OwnerRecord.of(NetworkGameTests.player(helper.getLevel(), "lc_sensor")));
         LogicGraph<LogicKey> graph = new Graph()
-                .node(1, NodeTypes.SENSOR_CROSSES,
+                .node(1, StorageNodes.SENSOR_CROSSES,
                         s -> s.withText("label", "tank").withText("value", "items.total").withNumber("threshold", 10))
                 .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "chest full")).wire(1, "crossed", 2, "do").build();
         long[] runs = new long[1];

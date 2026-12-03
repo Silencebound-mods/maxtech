@@ -98,12 +98,12 @@ public final class CompiledGraph<K> {
     public List<NetworkUse> networks() {
         List<NetworkUse> out = new ArrayList<>();
         for (CompiledNode<K> node : nodes) {
-            if (!NetworkRef.supports(node.op) || node.op == Op.CONSTANT || node.op == Op.PARAMETER) {
+            if (!NetworkRef.supports(node.type) || node.op == Op.CONSTANT || node.op == Op.PARAMETER) {
                 continue;
             }
             String from = NetworkRef.network(node.label);
             if (!from.isEmpty()) {
-                out.add(new NetworkUse(node.id, LogicCompiler.labelName(node.op), from));
+                out.add(new NetworkUse(node.id, LogicCompiler.labelName(node.type), from));
             }
             String to = node.op == Op.MOVE_ITEMS ? NetworkRef.network(node.to) : "";
             if (!to.isEmpty()) {
@@ -165,6 +165,16 @@ public final class CompiledGraph<K> {
         return nodes[watchNodes[watch][i]].id;
     }
 
+    /** The evaluation position of the {@code i}th node that reads watch {@code watch} ({@link #position}). */
+    public int readerPosition(int watch, int i) {
+        return watchNodes[watch][i];
+    }
+
+    /** The type of the node at evaluation {@code position}. */
+    public NodeType typeAt(int position) {
+        return nodes[position].type;
+    }
+
     /** The value slot of node {@code id}'s output {@code output}, for live values in the editor; -1 if none. */
     public int slot(int id, String output) {
         for (CompiledNode<K> node : nodes) {
@@ -193,9 +203,17 @@ public final class CompiledGraph<K> {
         return -1;
     }
 
-    /** The index of the watch the node at {@code position} reads ({@link #watches()}), or -1 if it reads none. */
+    /**
+     * The index of the watch the node at {@code position} reads ({@link #watches()}), for a behaviour node its first
+     * declared one; -1 if it reads none (or takes its item while the rule runs).
+     */
     public int watchAt(int position) {
-        return nodes[position].watch;
+        CompiledNode<K> node = nodes[position];
+        CompiledNode.Behaving behaving = node.behaving;
+        if (node.watch < 0 && behaving != null && behaving.watches.length > 0) {
+            return behaving.watches[0];
+        }
+        return node.watch;
     }
 
     /**

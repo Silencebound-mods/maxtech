@@ -17,4 +17,21 @@ public interface NodeAction {
      * missing. Throwing is reported by the host on the node and stops only this action.
      */
     void perform(LogicServices host);
+
+    /**
+     * Whether this action sets something to a value (a device on or off, a priority) rather than doing one-shot work (a
+     * craft request): a later action of a run that {@link #sameTarget targets the same thing} then replaces this one,
+     * so the last value asked wins; one-shot work asked twice is done once. No by default.
+     */
+    default boolean replaces() {
+        return false;
+    }
+
+    /**
+     * For an action that {@link #replaces()}: whether {@code other} sets the same thing (the same setting of the same
+     * devices), so the later of the two wins. By default whether the two are equal.
+     */
+    default boolean sameTarget(NodeAction other) {
+        return equals(other);
+    }
 }

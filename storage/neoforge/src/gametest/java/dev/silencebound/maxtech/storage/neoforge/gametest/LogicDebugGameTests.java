@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
@@ -401,7 +402,7 @@ public final class LogicDebugGameTests {
         board.setLabel(DeviceLabel.of("board", null));
         String before = board.settings().text();
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
-                .node(1, NodeTypes.ITEM_COUNT, s -> s.withItem("item", LogicKey.of(COBBLE)))
+                .node(1, StorageNodes.ITEM_COUNT, s -> s.withItem("item", LogicKey.of(COBBLE)))
                 .node(2, NodeTypes.WRITE_DISPLAY, s -> s.withText("label", "board").withText("text", "Cobble: {a}"))
                 .wire(1, "count", 2, "a").build();
         simulated(helper, entity, LOGIC, graph, LogicAction.Kind.WRITE_DISPLAY, false, LogicDebugGameTests::nothing,
@@ -656,7 +657,7 @@ public final class LogicDebugGameTests {
             }
             List<ControllerLog.Pin> pins = log.rules().getFirst().pins();
             helper.assertValueEqual(pins.size(), 1, "pins");
-            helper.assertValueEqual(pins.getFirst().node(), NodeTypes.COUNT_CROSSES.nameKey(), "node");
+            helper.assertValueEqual(pins.getFirst().node(), StorageNodes.COUNT_CROSSES.nameKey(), "node");
             helper.assertValueEqual(pins.getFirst().value(), 0L, "value");
             helper.assertValueEqual(pins.getFirst().limit(), 1000L, "limit");
             runs[0] = evaluator(entity, 0).runs();
@@ -676,7 +677,7 @@ public final class LogicDebugGameTests {
                 throw new GameTestAssertException("the editor did not open");
             }
             // The editor sends the count node and the notice: a notice has no value to pin and is dropped.
-            LogicGraph<LogicKey> counted = graph.with(new LogicNode<>(3, NodeTypes.ITEM_COUNT, 0, 40,
+            LogicGraph<LogicKey> counted = graph.with(new LogicNode<>(3, StorageNodes.ITEM_COUNT, 0, 40,
                     NodeSettings.<LogicKey>empty().withItem("item", LogicKey.of(COBBLE))));
             EditorPayloads.Saved saved = LogicEditing.save(owner, new EditorPayloads.Save(2, 0, "Pins",
                     LogicEditing.encode(helper.getLevel().registryAccess(), counted), List.of(3, 2)));

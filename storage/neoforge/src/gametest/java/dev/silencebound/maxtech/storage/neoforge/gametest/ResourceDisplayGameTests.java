@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.BlockHitResult;
@@ -337,7 +338,7 @@ public final class ResourceDisplayGameTests {
         StoredKey<?> hydrogen = PortResourceGameTests.chemical(helper, "mekanism:hydrogen");
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "kind_logic");
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
-                .node(1, NodeTypes.FLUID_AMOUNT, s -> s.withItem("fluid", LogicKey.of(hydrogen)))
+                .node(1, StorageNodes.FLUID_AMOUNT, s -> s.withItem("fluid", LogicKey.of(hydrogen)))
                 .node(2, NodeTypes.COMPARE, s -> s.withNumber("threshold", 1_000)).wire(1, "amount_mb", 2, "value")
                 .build();
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity)).thenExecute(() -> {

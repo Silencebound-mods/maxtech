@@ -294,7 +294,7 @@ public final class LogicLang {
     }
 
     /** Declares {@code PREFIX + path} with its English text and returns the full key. */
-    static String add(String path, String english) {
+    public static String add(String path, String english) {
         String key = PREFIX + path;
         if (ENGLISH.putIfAbsent(key, english) != null) {
             throw new IllegalStateException("Duplicate logic lang key " + key);
@@ -314,7 +314,7 @@ public final class LogicLang {
     }
 
     /** Like {@link #add}, for keys several node types share (a port called "item"); the text must agree. */
-    static String shared(String path, String english) {
+    public static String shared(String path, String english) {
         String key = PREFIX + path;
         String old = ENGLISH.putIfAbsent(key, english);
         if (old != null && !old.equals(english)) {

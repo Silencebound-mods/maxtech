@@ -7,17 +7,28 @@ import org.jetbrains.annotations.ApiStatus;
 
 /**
  * The actions one run asked for ({@link NodeContext#act}), for a host to keep during the run and carry out after it:
- * equal actions are kept once, in the order first asked. A host reuses one batch for every run; it allocates only while
- * growing past its largest run. Not thread-safe: one host's runs, on the server thread.
+ * equal actions are kept once, in the order first asked, and a setting asked again replaces the earlier one in its
+ * place ({@link NodeAction#replaces}). A host reuses one batch for every run; it allocates only while growing past its
+ * largest run. Not thread-safe: one host's runs, on the server thread.
  */
 @ApiStatus.Experimental
 public final class ActionBatch {
     private final List<NodeAction> actions = new ArrayList<>();
 
-    /** Keeps {@code action}; false when an equal one is kept already (it is kept once). */
+    /**
+     * Keeps {@code action}. An action that {@linkplain NodeAction#replaces replaces} takes the place of a kept one with
+     * the same target, so the last value asked wins (true); any other is kept once, and false when an equal one is kept
+     * already.
+     */
     public boolean add(NodeAction action) {
+        boolean replaces = action.replaces();
         for (int i = 0; i < actions.size(); i++) {
-            if (actions.get(i).equals(action)) {
+            NodeAction kept = actions.get(i);
+            if (replaces && kept.replaces() && kept.sameTarget(action)) {
+                actions.set(i, action);
+                return true;
+            }
+            if (kept.equals(action)) {
                 return false;
             }
         }

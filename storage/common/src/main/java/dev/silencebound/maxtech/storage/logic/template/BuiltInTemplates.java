@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.logic.template;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.logic.LogicGraph;
 import dev.silencebound.maxtech.lib.logic.LogicNode;
 import dev.silencebound.maxtech.lib.logic.NodeSettings;
@@ -59,7 +60,7 @@ public final class BuiltInTemplates {
                         + "at 64. Pick your item, limits and label.",
                 "items", "minecraft:redstone_lamp",
                 new Builder<K>()
-                        .node(1, NodeTypes.COUNT_CROSSES, 0, 0,
+                        .node(1, StorageNodes.COUNT_CROSSES, 0, 0,
                                 s -> s.withItem("item", cobble).withNumber("threshold", 100).withNumber("switch_back",
                                         64))
                         .node(2, NodeTypes.REDSTONE_OUT, 1, 0, s -> s.withText("label", "lamp"))
@@ -69,7 +70,7 @@ public final class BuiltInTemplates {
                         + "limit and the amount.",
                 "crafting", "minecraft:crafting_table",
                 new Builder<K>()
-                        .node(1, NodeTypes.COUNT_CROSSES, 0, 0,
+                        .node(1, StorageNodes.COUNT_CROSSES, 0, 0,
                                 s -> s.withItem("item", stick).withText("mode", "below").withNumber("threshold", 16))
                         .node(2, NodeTypes.REQUEST_CRAFT, 1, 0, s -> s.withItem("item", stick).withNumber("amount", 32))
                         .wire(1, "crossed", 2, "do").build()));
@@ -87,7 +88,7 @@ public final class BuiltInTemplates {
                         "Posts a notice to the network log, the team and bound displays when a crafting job for sticks "
                                 + "finishes.",
                         "alerts", "minecraft:bell",
-                        new Builder<K>().node(1, NodeTypes.JOB_FINISHED, 0, 0, s -> s.withItem("item", stick))
+                        new Builder<K>().node(1, StorageNodes.JOB_FINISHED, 0, 0, s -> s.withItem("item", stick))
                                 .node(2, NodeTypes.NOTIFY, 1, 0,
                                         s -> s.withText("text", "Sticks are ready").withFlag("displays", true))
                                 .wire(1, "finished", 2, "do").build()));
@@ -103,7 +104,7 @@ public final class BuiltInTemplates {
                 "Posts a notice when the network's stored energy falls below 20 percent; it can fire again once the "
                         + "store is back over 30 percent.",
                 "alerts", "minecraft:redstone_torch",
-                new Builder<K>().node(1, NodeTypes.ENERGY, 0, 0, s -> s).node(2, NodeTypes.COMPARE, 1, 0,
+                new Builder<K>().node(1, StorageNodes.ENERGY, 0, 0, s -> s).node(2, NodeTypes.COMPARE, 1, 0,
                         s -> s.withText("mode", "below").withNumber("threshold", 20).withNumber("switch_back", 30))
                         .node(3, NodeTypes.NOTIFY, 2, 0, s -> s.withText("text", "Network power is low"))
                         .wire(1, "percent", 2, "value").wire(2, "turned_yes", 3, "do").build()));
@@ -112,7 +113,7 @@ public final class BuiltInTemplates {
                         + "fire again after it fell to 16.",
                 "alerts", "minecraft:observer",
                 new Builder<K>()
-                        .node(1, NodeTypes.SENSOR_CROSSES, 0, 0,
+                        .node(1, StorageNodes.SENSOR_CROSSES, 0, 0,
                                 s -> s.withText("label", "chest sensor").withText("value", "items.total")
                                         .withNumber("threshold", 32).withNumber("switch_back", 16))
                         .node(2, NodeTypes.NOTIFY, 1, 0, s -> s.withText("text", "The sensed chest holds over 32 items")
@@ -131,7 +132,8 @@ public final class BuiltInTemplates {
                         + "then it starts again. Change the labels, item, amounts and time.",
                 "items", "minecraft:cauldron",
                 new Builder<K>()
-                        .node(1, NodeTypes.ITEM_COUNT, 0, 0, s -> s.withItem("item", cobble).withText("label", "batch"))
+                        .node(1, StorageNodes.ITEM_COUNT, 0, 0,
+                                s -> s.withItem("item", cobble).withText("label", "batch"))
                         .node(2, NodeTypes.COMPARE, 1, 0, s -> s.withText("mode", "above").withNumber("threshold", 63))
                         .node(3, NodeTypes.COMPARE, 1, 2, s -> s.withText("mode", "below").withNumber("threshold", 1))
                         .node(4, NodeTypes.SEQUENCE, 2, 0,
@@ -152,7 +154,7 @@ public final class BuiltInTemplates {
                         + "each furnace; it reads whether its furnace burns.",
                 "items", "minecraft:furnace",
                 new Builder<K>()
-                        .node(1, NodeTypes.POOL_MEMBER_IDLE, 0, 0,
+                        .node(1, StorageNodes.POOL_MEMBER_IDLE, 0, 0,
                                 s -> s.withText("label", "furnaces").withText("idle_value", "state.lit"))
                         .node(2, NodeTypes.MOVE_TO_POOL, 1, 0,
                                 s -> s.withText("label", "furnaces").withItem("item", rawIron).withNumber("amount", 8)
@@ -170,7 +172,7 @@ public final class BuiltInTemplates {
                 "crafting", "minecraft:iron_ore",
                 new Builder<K>().node(1, NodeTypes.TIMER, 0, 0, s -> s.withNumber("interval", 30))
                         .node(2, NodeTypes.FOR_EACH, 1, 0, s -> s.withText("source", "tag").withItem("tag", ores))
-                        .node(3, NodeTypes.ITEM_COUNT, 2, 1, s -> s)
+                        .node(3, StorageNodes.ITEM_COUNT, 2, 1, s -> s)
                         .node(4, NodeTypes.COMPARE, 3, 1,
                                 s -> s.withText("mode", "below").withNumber("threshold", 1_000))
                         .node(5, NodeTypes.IF, 3, 0, s -> s)
@@ -198,7 +200,7 @@ public final class BuiltInTemplates {
                         s -> s.withText("name", "amount").withText("kind", "number").withNumber("value", 64))
                 .node(3, NodeTypes.PARAMETER, 0, 2,
                         s -> s.withText("name", "batch").withText("kind", "number").withNumber("value", 32))
-                .node(4, NodeTypes.ITEM_COUNT, 1, 0, s -> s)
+                .node(4, StorageNodes.ITEM_COUNT, 1, 0, s -> s)
                 .node(5, NodeTypes.COMPARE, 2, 0, s -> s.withText("mode", "below"))
                 .node(6, NodeTypes.REQUEST_CRAFT, 3, 0, s -> s).wire(1, "value", 4, "item").wire(4, "count", 5, "value")
                 .wire(2, "value", 5, "threshold").wire(5, "turned_yes", 6, "do").wire(1, "value", 6, "item")

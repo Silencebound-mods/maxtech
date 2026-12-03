@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -381,7 +382,7 @@ public final class CraftLimitsGameTests {
         helper.startSequence().thenWaitUntil(() -> cpusReady(helper, controller, 1)).thenExecute(() -> {
             controller.setCraftLimits(new CraftLimits(CraftLimits.FOLLOW_CONFIG, 0));
             entity.worker().setGraph(0, "CPUs",
-                    new LogicControllerGameTests.Graph().node(1, NodeTypes.CRAFT_STATUS, s -> s).build());
+                    new LogicControllerGameTests.Graph().node(1, StorageNodes.CRAFT_STATUS, s -> s).build());
         }).thenWaitUntil(() -> helper.assertValueEqual(cpuOut(entity, "auto_cpus"), 1L, "none kept")).thenIdle(40)
                 // Settled: nothing else changes now, so only the limits edit can update the read value.
                 .thenExecute(() -> controller.setCraftLimits(new CraftLimits(CraftLimits.FOLLOW_CONFIG, 1))).thenIdle(3)

@@ -23,6 +23,7 @@ import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEnt
 import dev.silencebound.maxtech.storage.logic.controller.LogicEvents;
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.logic.controller.TeamBudget;
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
@@ -114,7 +115,7 @@ public final class LogicControllerPerfGameTests {
         for (Item item : items) {
             graphs.add(LogicControllerGameTests.crossesNotify(StorageKeys.of(ItemKey.of(item)), 100, "full"));
         }
-        graphs.add(new LogicControllerGameTests.Graph().node(1, NodeTypes.POWER_CHANGES, s -> s)
+        graphs.add(new LogicControllerGameTests.Graph().node(1, StorageNodes.POWER_CHANGES, s -> s)
                 .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "power")).wire(1, "changed", 2, "do").build());
         graphs.add(new LogicControllerGameTests.Graph().node(1, NodeTypes.REDSTONE_CHANGES, s -> s)
                 .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "lever")).wire(1, "changed", 2, "do").build());
@@ -168,24 +169,24 @@ public final class LogicControllerPerfGameTests {
      */
     private static List<LogicGraph<LogicKey>> twelveMoreGraphs() {
         List<LogicGraph<LogicKey>> graphs = new ArrayList<>();
-        graphs.add(counting(NodeTypes.JOB_FINISHED, "finished", s -> s));
-        graphs.add(counting(NodeTypes.LABEL_DEVICES, "added", s -> s.withText("label", "pumps")));
-        graphs.add(counting(NodeTypes.STORAGE_FULL, "filled", s -> s));
-        graphs.add(counting(NodeTypes.LINK_OVERLOADED, "overloaded", s -> s));
-        graphs.add(counting(NodeTypes.SENSOR_CROSSES, "crossed",
+        graphs.add(counting(StorageNodes.JOB_FINISHED, "finished", s -> s));
+        graphs.add(counting(StorageNodes.LABEL_DEVICES, "added", s -> s.withText("label", "pumps")));
+        graphs.add(counting(StorageNodes.STORAGE_FULL, "filled", s -> s));
+        graphs.add(counting(StorageNodes.LINK_OVERLOADED, "overloaded", s -> s));
+        graphs.add(counting(StorageNodes.SENSOR_CROSSES, "crossed",
                 s -> s.withText("label", "eye").withText("value", "items.total").withNumber("threshold", 100)));
-        graphs.add(counting(NodeTypes.COUNT_CROSSES, "crossed",
+        graphs.add(counting(StorageNodes.COUNT_CROSSES, "crossed",
                 s -> s.withItem("item", LogicKey.tag(ItemTags.LOGS)).withNumber("threshold", 100)));
-        graphs.add(counting(NodeTypes.COUNT_CROSSES, "crossed",
+        graphs.add(counting(StorageNodes.COUNT_CROSSES, "crossed",
                 s -> s.withItem("item", LogicKey.of(COBBLE)).withText("label", "bank").withNumber("threshold", 100)));
         graphs.add(counting(NodeTypes.REDSTONE_CHANGES, "changed", s -> s.withText("label", "eye")));
-        graphs.add(new LogicControllerGameTests.Graph().node(1, NodeTypes.POWER_CHANGES, s -> s)
+        graphs.add(new LogicControllerGameTests.Graph().node(1, StorageNodes.POWER_CHANGES, s -> s)
                 .node(2, NodeTypes.DELAY, s -> s.withNumber("ticks", 40))
                 .node(3, NodeTypes.NOTIFY, s -> s.withText("text", "late")).wire(1, "changed", 2, "start")
                 .wire(2, "done", 3, "do").build());
         graphs.add(
                 new LogicControllerGameTests.Graph()
-                        .node(1, NodeTypes.COUNT_CROSSES,
+                        .node(1, StorageNodes.COUNT_CROSSES,
                                 s -> s.withItem("item", LogicKey.of(ItemKey.of(Items.DIRT))).withNumber("threshold",
                                         100))
                         .node(2, NodeTypes.LATCH, s -> s)
@@ -193,19 +194,19 @@ public final class LogicControllerPerfGameTests {
                         .wire(2, "state", 3, "on").build());
         graphs.add(
                 new LogicControllerGameTests.Graph()
-                        .node(1, NodeTypes.COUNT_CROSSES,
+                        .node(1, StorageNodes.COUNT_CROSSES,
                                 s -> s.withItem("item", LogicKey.of(ItemKey.of(Items.SAND))).withNumber("threshold",
                                         100))
-                        .node(2, NodeTypes.SENSOR_VALUE,
+                        .node(2, StorageNodes.SENSOR_VALUE,
                                 s -> s.withText("label", "eye").withText("value", "items.total"))
                         .node(3, NodeTypes.HOLD, s -> s).wire(2, "value", 3, "value").wire(1, "crossed", 3, "store")
                         .build());
         graphs.add(
                 new LogicControllerGameTests.Graph()
-                        .node(1, NodeTypes.COUNT_CROSSES,
+                        .node(1, StorageNodes.COUNT_CROSSES,
                                 s -> s.withItem("item", LogicKey.of(ItemKey.of(Items.GRAVEL))).withNumber("threshold",
                                         100))
-                        .node(2, NodeTypes.ITEM_COUNT, s -> s.withItem("item", LogicKey.of(COBBLE)))
+                        .node(2, StorageNodes.ITEM_COUNT, s -> s.withItem("item", LogicKey.of(COBBLE)))
                         .node(3, NodeTypes.COMPARE, s -> s.withNumber("threshold", 10)).node(4, NodeTypes.IF, s -> s)
                         .node(5, NodeTypes.REQUEST_CRAFT, s -> s.withItem("item", LogicKey.of(ItemKey.of(Items.STICK))))
                         .wire(2, "count", 3, "value").wire(1, "crossed", 4, "when").wire(3, "result", 4, "condition")

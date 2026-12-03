@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -74,7 +75,7 @@ public final class LogicBudgetGameTests {
     /** "Cobblestone above 10": move one to the port "box". */
     private static LogicGraph<LogicKey> move() {
         return new LogicControllerGameTests.Graph()
-                .node(1, NodeTypes.COUNT_CROSSES,
+                .node(1, StorageNodes.COUNT_CROSSES,
                         s -> s.withItem("item", LogicKey.of(COBBLE)).withNumber("threshold", 10))
                 .node(2, NodeTypes.MOVE_ITEMS,
                         s -> s.withItem("item", LogicKey.of(COBBLE)).withText("to", "box").withNumber("amount", 1))
@@ -84,7 +85,7 @@ public final class LogicBudgetGameTests {
     /** "Cobblestone above 10": count up. No action, so it needs checks only. */
     private static LogicGraph<LogicKey> count() {
         return new LogicControllerGameTests.Graph()
-                .node(1, NodeTypes.COUNT_CROSSES,
+                .node(1, StorageNodes.COUNT_CROSSES,
                         s -> s.withItem("item", LogicKey.of(COBBLE)).withNumber("threshold", 10))
                 .node(2, NodeTypes.COUNTER, s -> s).wire(1, "crossed", 2, "up").build();
     }

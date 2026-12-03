@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -178,7 +179,7 @@ public final class LogicExtraNodeGameTests {
     private static void memory(GameTestHelper helper) {
         LogicControllerBlockEntity first = LogicControllerGameTests.setUp(helper, "lx_memory");
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
-                .node(1, NodeTypes.ITEM_COUNT, s -> s.withItem("item", LogicKey.of(COBBLE)))
+                .node(1, StorageNodes.ITEM_COUNT, s -> s.withItem("item", LogicKey.of(COBBLE)))
                 .node(2, NodeTypes.COMPARE, s -> s.withNumber("threshold", 10)).node(3, NodeTypes.EDGE, s -> s)
                 .node(4, NodeTypes.TOGGLE, s -> s).node(5, NodeTypes.COOLDOWN, s -> s.withNumber("seconds", 60))
                 .node(6, NodeTypes.NOTIFY, s -> s.withText("text", "cooled")).node(7, NodeTypes.STATS, s -> s)

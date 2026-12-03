@@ -1,5 +1,8 @@
 package dev.silencebound.maxtech.lib.logic;
 
+import dev.silencebound.maxtech.lib.api.logic.LogicNodeType;
+import dev.silencebound.maxtech.lib.api.logic.LogicWatchKind;
+import dev.silencebound.maxtech.lib.api.logic.NodeBehaviour;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
@@ -23,13 +26,8 @@ final class CompiledNode<K> {
     final int mem;
     /** The watch the node reads, or -1. */
     final int watch;
-    /** The second watch the node reads ({@link Op#secondWatch()}), or -1. */
-    final int watch2;
-    /**
-     * Further watches a node reads beyond two, in the op's order; empty for most. Stock status: the restart threshold,
-     * the batch, the state bits and the item's count in the network.
-     */
-    final int[] more;
+    /** For a node of a behaviour type ({@link Op#BEHAVIOUR}), what its behaviour reads; null for the core's nodes. */
+    final @Nullable Behaving behaving;
     /** The action slot the node emits into, or -1. */
     final int action;
     /** Positions of the nodes this one feeds within a run. */
@@ -98,11 +96,11 @@ final class CompiledNode<K> {
     static final int INCLUDE_LOW = 1;
     static final int INCLUDE_HIGH = 2;
 
-    CompiledNode(int id, NodeType type, int[] in, boolean[] late, int out, int mem, int watch, int watch2, int[] more,
-            int action, int[] down, int[] lateDown, int mode, long threshold, long switchBack, long upper, long number,
-            @Nullable K item, String label, String to, String text, int channels, int flags, int colour, long[] table,
-            int branch, boolean eachItem, int param, int itemFrom, int[] body, int[] entry, int[] bodyEvents,
-            List<K> items) {
+    CompiledNode(int id, NodeType type, int[] in, boolean[] late, int out, int mem, int watch,
+            @Nullable Behaving behaving, int action, int[] down, int[] lateDown, int mode, long threshold,
+            long switchBack, long upper, long number, @Nullable K item, String label, String to, String text,
+            int channels, int flags, int colour, long[] table, int branch, boolean eachItem, int param, int itemFrom,
+            int[] body, int[] entry, int[] bodyEvents, List<K> items) {
         this.table = table;
         this.itemFrom = itemFrom;
         this.branch = branch;
@@ -121,8 +119,7 @@ final class CompiledNode<K> {
         this.out = out;
         this.mem = mem;
         this.watch = watch;
-        this.watch2 = watch2;
-        this.more = more;
+        this.behaving = behaving;
         this.action = action;
         this.down = down;
         this.lateDown = lateDown;
@@ -137,5 +134,130 @@ final class CompiledNode<K> {
         this.text = text;
         this.channels = channels;
         this.flags = flags;
+    }
+
+    /**
+     * What a behaviour node reads, resolved when the rule is compiled: its ports as the node shows them, its settings'
+     * values, and per declared watch the graph's watch (or -1 when the node takes its item while the rule runs, so the
+     * evaluator reads it then with the kind, label and number here).
+     */
+    static final class Behaving {
+        final LogicNodeType api;
+        final NodeBehaviour behaviour;
+        /** What the behaviour prepared from the node's settings ({@link NodeBehaviour#prepare}). */
+        final Object prepared;
+        /** The node's input and output ports in its own order, which its value slots follow. */
+        final Port[] inputs;
+        final Port[] outputs;
+        /** The ports' names, for lookups by name ({@link #find}). */
+        final String[] inputNames;
+        final String[] outputNames;
+        /** Per output, whether a wire leaves it. */
+        final boolean[] used;
+        /** {@link #used} as bits, output 0 lowest (a behaviour node has at most 16 outputs). */
+        final int usedMask;
+        /** Memory slots the node keeps ({@link LogicNodeType#memory()}). */
+        final int memory;
+        /**
+         * Per setting (the type's order): its name, number (choice index, 1 or 0 for a flag), text, item and whether
+         * set.
+         */
+        final String[] settingNames;
+        final SettingKind[] settingKinds;
+        final long[] numbers;
+        final String[] texts;
+        /**
+         * Per setting, the {@code Optional<NodeKey>} {@link dev.silencebound.maxtech.lib.api.logic.NodeContext#key}
+         * hands out.
+         */
+        final Object[] keys;
+        final boolean[] set;
+        /** Per setting, whether an input has its name, so the input is read in its place. */
+        final boolean[] shadowed;
+        /** Per input, the label it carries (wired or its same-named setting); empty for other inputs. */
+        final String[] inputLabels;
+        /** Per declared watch: the graph's watch index or -1, and for -1 what to read while the rule runs. */
+        final int[] watches;
+        final LogicWatchKind[] kinds;
+        /** Per declared watch, whether its kind is a signal. */
+        final boolean[] signals;
+        final String[] watchLabels;
+        final long[] watchNumbers;
+
+        Behaving(LogicNodeType api, NodeBehaviour behaviour, Object prepared, Port[] inputs, Port[] outputs,
+                boolean[] used, String[] settingNames, SettingKind[] settingKinds, long[] numbers, String[] texts,
+                Object[] keys, boolean[] set, String[] inputLabels, int[] watches, LogicWatchKind[] kinds,
+                String[] watchLabels, long[] watchNumbers) {
+            this.api = api;
+            this.behaviour = behaviour;
+            this.prepared = prepared;
+            this.inputs = inputs;
+            this.outputs = outputs;
+            this.inputNames = names(inputs);
+            this.outputNames = names(outputs);
+            this.used = used;
+            int mask = 0;
+            for (int i = 0; i < used.length; i++) {
+                mask |= used[i] ? 1 << i : 0;
+            }
+            this.usedMask = mask;
+            this.memory = api.memory();
+            this.settingNames = settingNames;
+            this.settingKinds = settingKinds;
+            this.numbers = numbers;
+            this.texts = texts;
+            this.keys = keys;
+            this.set = set;
+            this.shadowed = new boolean[settingNames.length];
+            for (int s = 0; s < settingNames.length; s++) {
+                this.shadowed[s] = find(this.inputNames, settingNames[s]) >= 0;
+            }
+            this.inputLabels = inputLabels;
+            this.watches = watches;
+            this.kinds = kinds;
+            this.signals = new boolean[kinds.length];
+            for (int w = 0; w < kinds.length; w++) {
+                this.signals[w] = kinds[w].signal();
+            }
+            this.watchLabels = watchLabels;
+            this.watchNumbers = watchNumbers;
+        }
+
+        private static String[] names(Port[] ports) {
+            String[] names = new String[ports.length];
+            for (int i = 0; i < ports.length; i++) {
+                names[i] = ports[i].name();
+            }
+            return names;
+        }
+
+        /**
+         * The index of {@code name} in {@code names}, or -1. Behaviours name ports and settings with the constants
+         * their type was declared with, so the same instance usually matches first; equal text is the fallback.
+         */
+        @SuppressWarnings({"ReferenceEquality", "StringEquality"}) // identity first on purpose; equals follows
+        static int find(String[] names, String name) {
+            for (int i = 0; i < names.length; i++) {
+                if (names[i] == name) {
+                    return i;
+                }
+            }
+            for (int i = 0; i < names.length; i++) {
+                if (names[i].equals(name)) {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        /** The declared watch of this node that is graph watch {@code watch}, or -1. */
+        int local(int watch) {
+            for (int i = 0; i < watches.length; i++) {
+                if (watches[i] == watch) {
+                    return i;
+                }
+            }
+            return -1;
+        }
     }
 }

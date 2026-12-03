@@ -17,19 +17,19 @@ package dev.silencebound.maxtech.lib.logic;
  *            the port's player-facing name
  */
 public record Port(String name, PortType type, boolean required, long fallback, String nameKey) {
-    static Port required(String name, PortType type, String english) {
+    public static Port required(String name, PortType type, String english) {
         return new Port(name, type, true, 0, key(name, english));
     }
 
-    static Port optional(String name, PortType type, String english) {
+    public static Port optional(String name, PortType type, String english) {
         return new Port(name, type, false, 0, key(name, english));
     }
 
-    static Port optional(String name, PortType type, long fallback, String english) {
+    public static Port optional(String name, PortType type, long fallback, String english) {
         return new Port(name, type, false, fallback, key(name, english));
     }
 
-    static Port output(String name, PortType type, String english) {
+    public static Port output(String name, PortType type, String english) {
         return new Port(name, type, false, 0, key(name, english));
     }
 

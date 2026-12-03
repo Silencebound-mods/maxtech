@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
@@ -125,7 +126,7 @@ public final class LogicSequenceGameTests {
                 .node(SEQ, NodeTypes.SEQUENCE,
                         s -> s.withText("name_1", "fill").withText("name_2", "wait")
                                 .withNumber("timeout_2", waitSeconds).withText("name_3", "empty"))
-                .node(2, NodeTypes.ITEM_COUNT, s -> s.withItem("item", LogicKey.of(COBBLE)))
+                .node(2, StorageNodes.ITEM_COUNT, s -> s.withItem("item", LogicKey.of(COBBLE)))
                 .node(3, NodeTypes.COMPARE, s -> s.withNumber("threshold", 9))
                 .node(4, NodeTypes.COMPARE, s -> s.withText("mode", "below").withNumber("threshold", 1))
                 .wire(2, "count", 3, "value").wire(2, "count", 4, "value").wire(3, "result", SEQ, Sequences.next(1))
@@ -297,7 +298,7 @@ public final class LogicSequenceGameTests {
             for (int i = 0; i < graphs; i++) {
                 LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
                         .node(SEQ, NodeTypes.SEQUENCE, s -> s.withNumber("timeout_1", 600))
-                        .node(2, NodeTypes.ITEM_COUNT, s -> s.withItem("item", LogicKey.of(COBBLE)))
+                        .node(2, StorageNodes.ITEM_COUNT, s -> s.withItem("item", LogicKey.of(COBBLE)))
                         .node(3, NodeTypes.COMPARE, s -> s.withNumber("threshold", 999))
                         .node(4, NodeTypes.STEP_IS, s -> s.withText("which", "2"))
                         .node(5, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "pump")).wire(2, "count", 3, "value")

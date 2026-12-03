@@ -7,8 +7,8 @@ import java.util.Arrays;
  * items out over its idle members by a strategy. Pure: the controller gathers the members, decides which are idle (a
  * sensor value on each member's machine against a condition) and moves the items; this class packs the values the nodes
  * read and plans a send, with the split the crafting dispatcher uses too ({@link ShareSplit}) for "spread evenly" and
- * "least full". Members are numbered in the controller's order from 0. Moves to Storage with the pool nodes in the next
- * step of the logic move (PR D).
+ * "least full". Members are numbered in the controller's order from 0. Moves to Storage with the pool send node in the
+ * actions step of the logic move (PR D2).
  */
 public final class Pools {
     /** Strategy: everything to the first idle member, the rest to the next ones when it takes less. */

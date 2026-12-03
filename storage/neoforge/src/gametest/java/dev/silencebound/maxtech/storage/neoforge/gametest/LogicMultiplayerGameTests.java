@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -13,7 +14,6 @@ import dev.silencebound.maxtech.storage.controller.module.SecuritySettings;
 import dev.silencebound.maxtech.lib.logic.GraphChange;
 import dev.silencebound.maxtech.lib.logic.LogicGraph;
 import dev.silencebound.maxtech.lib.logic.LogicLang;
-import dev.silencebound.maxtech.lib.logic.NodeTypes;
 import dev.silencebound.maxtech.storage.logic.controller.EditorPayloads;
 import dev.silencebound.maxtech.storage.logic.controller.GraphSlot;
 import dev.silencebound.maxtech.storage.logic.controller.HistoryEntry;
@@ -214,11 +214,9 @@ public final class LogicMultiplayerGameTests {
             assertEntry(helper, saved, owner, LogicLang.HISTORY_RENAMED, "renamed");
             GraphChange setting = saved.changes().get(1);
             helper.assertValueEqual(setting.key(), LogicLang.HISTORY_SETTING, "then the setting");
-            helper.assertValueEqual(setting.args(),
-                    List.of(GraphChange.Arg.key(NodeTypes.COUNT_CROSSES.nameKey()),
-                            GraphChange.Arg.key(NodeTypes.COUNT_CROSSES.setting("threshold").orElseThrow().nameKey()),
-                            GraphChange.Arg.text("100"), GraphChange.Arg.text("200")),
-                    "Count crosses limit 100 -> 200");
+            helper.assertValueEqual(setting.args(), List.of(GraphChange.Arg.key(StorageNodes.COUNT_CROSSES.nameKey()),
+                    GraphChange.Arg.key(StorageNodes.COUNT_CROSSES.setting("threshold").orElseThrow().nameKey()),
+                    GraphChange.Arg.text("100"), GraphChange.Arg.text("200")), "Count crosses limit 100 -> 200");
             LogicEditing.close(owner, 30);
 
             menus[1] = menu(logician, 31, entity);

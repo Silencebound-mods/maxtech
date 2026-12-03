@@ -194,6 +194,68 @@ class LogicHostPartsTest {
         }
 
         @Override
+        public boolean isSet(String name) {
+            return false;
+        }
+
+        @Override
+        public Object prepared() {
+            return NodeBehaviour.NOTHING_PREPARED;
+        }
+
+        @Override
+        public boolean isUsed(String name) {
+            return true;
+        }
+
+        @Override
+        public void setNumber(int output, long value) {
+        }
+
+        @Override
+        public void setYes(int output, boolean value) {
+        }
+
+        @Override
+        public void fire(int output) {
+            fire(type.outputs().get(output).name());
+        }
+
+        @Override
+        public boolean isUsed(int output) {
+            return true;
+        }
+
+        @Override
+        public long watched(int watch) {
+            return 0;
+        }
+
+        @Override
+        public boolean signalled(int watch) {
+            return false;
+        }
+
+        @Override
+        public long signalAmount(int watch) {
+            return 0;
+        }
+
+        @Override
+        public String signalText(int watch) {
+            return "";
+        }
+
+        @Override
+        public boolean passSignalItem(int watch, String output) {
+            return false;
+        }
+
+        @Override
+        public void explain(String reasonKey, long a, long b, String text) {
+        }
+
+        @Override
         public boolean act(NodeAction action) {
             if (type.actionPoints() == 0) {
                 throw new IllegalArgumentException(type.id() + " does not act");

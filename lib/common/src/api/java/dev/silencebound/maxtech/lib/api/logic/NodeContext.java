@@ -6,15 +6,21 @@ import org.jetbrains.annotations.ApiStatus;
 /**
  * What a node sees while its {@link NodeBehaviour} runs: its inputs, settings, outputs and memory by the names its type
  * declared, the host's services, and a way to ask for actions. The host reuses one context for every node and run; it
- * is valid only during the call. A name the type does not have, a port of another type or a memory slot out of range
- * throws {@link IllegalArgumentException}, which pauses the rule with that message. Numbers stay within
- * {@link LogicSetting#MAX_NUMBER}. Server thread only; the methods allocate nothing (an {@code Optional} a method
- * returns is one the host keeps for that value).
+ * is valid only during the call. A name the type does not have, a port of another type, or an output, watch or memory
+ * index out of range throws {@link IllegalArgumentException}, which pauses the rule with that message. Numbers stay
+ * within {@link LogicSetting#MAX_NUMBER}. Server thread only; the methods allocate nothing (an {@code Optional} a
+ * method returns is one the host keeps for that value).
  */
 @ApiStatus.Experimental
 public interface NodeContext extends LogicServices {
     /** The type of the node running now. */
     LogicNodeType type();
+
+    /**
+     * What the node's behaviour {@linkplain NodeBehaviour#prepare prepared} from its settings when the rule was
+     * compiled; the same instance every run, {@link NodeBehaviour#NOTHING_PREPARED} when it prepared nothing.
+     */
+    Object prepared();
 
     /** The game time of the run. */
     long gameTime();
@@ -51,6 +57,80 @@ public interface NodeContext extends LogicServices {
 
     /** Fires event output {@code name}: the nodes it feeds run in this run. */
     void fire(String name);
+
+    /**
+     * {@link #setNumber(String, long)} by the output's index among the outputs the node shows (see
+     * {@link LogicNodeType#outputIndex}): no name lookup, for nodes that run often. Throws
+     * {@link IllegalArgumentException} for an index outside the node's outputs or an output that is not a number.
+     */
+    void setNumber(int output, long value);
+
+    /**
+     * {@link #setYes(String, boolean)} by the output's index (see {@link #setNumber(int, long)}). Throws
+     * {@link IllegalArgumentException} for an index outside the node's outputs or an output that is not a yes/no.
+     */
+    void setYes(int output, boolean value);
+
+    /**
+     * {@link #fire(String)} by the output's index (see {@link #setNumber(int, long)}). Throws
+     * {@link IllegalArgumentException} for an index outside the node's outputs or an output that is not an event.
+     */
+    void fire(int output);
+
+    /**
+     * Whether setting {@code name} holds a saved value rather than its default: for a setting that matters only once a
+     * player set it.
+     */
+    boolean isSet(String name);
+
+    /** Whether a wire leaves output {@code name}; a node may skip work for an output nothing reads. */
+    boolean isUsed(String name);
+
+    /**
+     * {@link #isUsed(String)} by the output's index (see {@link #setNumber(int, long)}). Throws
+     * {@link IllegalArgumentException} for an index outside the node's outputs.
+     */
+    boolean isUsed(int output);
+
+    /**
+     * The value of the node's watch {@code watch} (its index among its type's {@link LogicNodeType#watches()}) as the
+     * host offered it for this run. For a watch whose item the node takes while the rule runs (see {@link LogicWatch}),
+     * the host reads it now for that item, which costs the run a read. 0 for a signal watch; read those with
+     * {@link #signalAmount}.
+     */
+    long watched(int watch);
+
+    /** Whether the event of signal watch {@code watch} happened since the rule's last run. */
+    boolean signalled(int watch);
+
+    /**
+     * What came with the events of signal watch {@code watch} since the rule's last run, added up (items moved, items
+     * missing); 0 when none happened or the host tells no amount.
+     */
+    long signalAmount(int watch);
+
+    /**
+     * The text the host told with the first event of signal watch {@code watch} in this run, for why lines; or empty.
+     */
+    String signalText(int watch);
+
+    /**
+     * Sends the item the host told with the first event of signal watch {@code watch} in this run (a failed job's
+     * missing item, say) out of item output {@code output}: the item inputs it feeds take it in this run, and the
+     * host's notices name it as the run's item. False when no item came with the event; the output then carries none.
+     */
+    boolean passSignalItem(int watch, String output);
+
+    /**
+     * Adds a line for this node to the rule's why trace: lang key {@code reasonKey} formatted with {@code a} and
+     * {@code b}. The trace keeps the first few lines of a run.
+     */
+    default void explain(String reasonKey, long a, long b) {
+        explain(reasonKey, a, b, "");
+    }
+
+    /** {@link #explain(String, long, long)} with {@code text} filling the reason's first {@code %s} in place of a. */
+    void explain(String reasonKey, long a, long b, String text);
 
     /** Memory slot {@code slot} (0 until set); kept between runs and saved with the rule. */
     long memory(int slot);

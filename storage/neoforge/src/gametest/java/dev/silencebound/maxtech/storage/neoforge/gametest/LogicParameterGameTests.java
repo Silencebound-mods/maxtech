@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -166,7 +167,7 @@ public final class LogicParameterGameTests {
                         s -> s.withText("name", "item").withText("kind", "item").withItem("item", LogicKey.of(STICK)))
                 .node(3, NodeTypes.PARAMETER,
                         s -> s.withText("name", amountName).withText("kind", "number").withNumber("value", 100))
-                .node(4, NodeTypes.ITEM_COUNT, s -> s).node(5, NodeTypes.COMPARE, s -> s.withText("mode", "below"))
+                .node(4, StorageNodes.ITEM_COUNT, s -> s).node(5, NodeTypes.COMPARE, s -> s.withText("mode", "below"))
                 .node(6, NodeTypes.IF, s -> s).node(7, NodeTypes.REQUEST_CRAFT, s -> s.withNumber("amount", 5))
                 .wire(2, "value", 4, "item").wire(4, "count", 5, "value").wire(3, "value", 5, "threshold")
                 .wire(1, "ran", 6, "when").wire(5, "result", 6, "condition").wire(6, "then", 7, "do")

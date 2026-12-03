@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitType;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
@@ -458,8 +459,8 @@ public final class LogicPoolGameTests {
         Setup setup = setUp(helper, "lp_status", 3);
         LogicControllerBlockEntity entity = setup.controller();
         burn(setup.furnaces().get(0));
-        LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph().node(1, NodeTypes.POOL_STATUS, pool(s -> s))
-                .node(2, NodeTypes.POOL_MEMBER_IDLE, pool(s -> s))
+        LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
+                .node(1, StorageNodes.POOL_STATUS, pool(s -> s)).node(2, StorageNodes.POOL_MEMBER_IDLE, pool(s -> s))
                 .node(3, NodeTypes.NOTIFY, s -> s.withText("text", "a furnace is free")).wire(2, "turned_idle", 3, "do")
                 .build();
         long[] runs = new long[1];
@@ -557,7 +558,7 @@ public final class LogicPoolGameTests {
         GameTestHelpers.getBlockEntity(helper, chest, ChestBlockEntity.class).setItem(0,
                 new ItemStack(Items.COBBLESTONE, 10));
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
-                .node(1, NodeTypes.POOL_STATUS, s -> s.withText("label", POOL).withText("idle_value", "items.total"))
+                .node(1, StorageNodes.POOL_STATUS, s -> s.withText("label", POOL).withText("idle_value", "items.total"))
                 .build();
         int[] reads = new int[1];
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))

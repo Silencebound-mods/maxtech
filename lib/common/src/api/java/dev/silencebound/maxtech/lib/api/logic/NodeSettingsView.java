@@ -17,4 +17,7 @@ public interface NodeSettingsView {
 
     /** Text, label or choice setting {@code name} (a choice by its id); empty when unset or unknown. */
     String text(String name);
+
+    /** Whether setting {@code name} holds a saved value rather than its default. */
+    boolean isSet(String name);
 }

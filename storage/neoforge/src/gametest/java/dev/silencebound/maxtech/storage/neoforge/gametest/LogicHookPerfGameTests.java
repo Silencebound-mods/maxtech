@@ -12,6 +12,7 @@ import dev.silencebound.maxtech.lib.logic.LogicGraph;
 import dev.silencebound.maxtech.lib.logic.NodeTypes;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.Locale;
@@ -56,7 +57,7 @@ public final class LogicHookPerfGameTests {
 
     private static LogicGraph<LogicKey> listening(StoredKey<?> key) {
         return new LogicControllerGameTests.Graph()
-                .node(1, NodeTypes.ITEM_MOVES, s -> s.withItem("item", LogicKey.of(key)))
+                .node(1, StorageNodes.ITEM_MOVES, s -> s.withItem("item", LogicKey.of(key)))
                 .node(2, NodeTypes.COUNTER, s -> s).wire(1, "moved", 2, "up").build();
     }
 

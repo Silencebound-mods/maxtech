@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.showcase;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.logic.LogicGraph;
 import dev.silencebound.maxtech.lib.logic.LogicNode;
@@ -53,14 +54,14 @@ public final class LogicExamples {
         // Over 100 cobblestone lights the lamp; it goes out again at 64 or less.
         graphs.add(
                 new Builder()
-                        .node(1, NodeTypes.COUNT_CROSSES, 0, 0,
+                        .node(1, StorageNodes.COUNT_CROSSES, 0, 0,
                                 s -> s.withItem("item", COBBLE).withNumber("threshold", 100).withNumber("switch_back",
                                         64))
                         .node(2, NodeTypes.REDSTONE_OUT, 1, 0, s -> s.withText("label", "lamp"))
                         .wire(1, "past", 2, "on").build());
         // Fewer than 16 sticks: craft 32.
         graphs.add(new Builder()
-                .node(1, NodeTypes.COUNT_CROSSES, 0, 0,
+                .node(1, StorageNodes.COUNT_CROSSES, 0, 0,
                         s -> s.withItem("item", STICK).withText("mode", "below").withNumber("threshold", 16))
                 .node(2, NodeTypes.REQUEST_CRAFT, 1, 0, s -> s.withItem("item", STICK).withNumber("amount", 32))
                 .wire(1, "crossed", 2, "do").build());
@@ -71,12 +72,12 @@ public final class LogicExamples {
                         s -> s.withItem("item", COBBLE).withText("to", "outbox").withNumber("amount", 16))
                 .wire(1, "strength", 2, "value").wire(2, "turned_yes", 3, "do").build());
         // A finished sticks job posts a notice to the log, the team and the display wall.
-        graphs.add(new Builder().node(1, NodeTypes.JOB_FINISHED, 0, 0, s -> s.withItem("item", STICK))
+        graphs.add(new Builder().node(1, StorageNodes.JOB_FINISHED, 0, 0, s -> s.withItem("item", STICK))
                 .node(2, NodeTypes.NOTIFY, 1, 0, s -> s.withText("text", STICKS_READY).withFlag("displays", true))
                 .wire(1, "finished", 2, "do").build());
         // The sensor on the chest: over 32 items posts a notice to the log and the display wall.
         graphs.add(new Builder()
-                .node(1, NodeTypes.SENSOR_CROSSES, 0, 0,
+                .node(1, StorageNodes.SENSOR_CROSSES, 0, 0,
                         s -> s.withText("label", "chest sensor").withText("value", "items.total")
                                 .withNumber("threshold", 32).withNumber("switch_back", 16))
                 .node(2, NodeTypes.NOTIFY, 1, 0,
@@ -85,7 +86,7 @@ public final class LogicExamples {
         // Each time the lever over the cable turns on, count; the third sets the latch, which lights its lamp. The
         // lever on the controller resets both.
         graphs.add(new Builder()
-                .node(1, NodeTypes.SENSOR_CROSSES, 0, 0,
+                .node(1, StorageNodes.SENSOR_CROSSES, 0, 0,
                         s -> s.withText("label", "lever sensor").withText("value", "state.powered"))
                 .node(2, NodeTypes.COUNTER, 1, 0, s -> s)
                 .node(3, NodeTypes.COMPARE, 2, 0, s -> s.withNumber("threshold", 2))
@@ -120,7 +121,7 @@ public final class LogicExamples {
      */
     public static LogicGraph<LogicKey> lampOver(LogicKey key, long on, long off, String lamp) {
         return new Builder()
-                .node(1, NodeTypes.COUNT_CROSSES, 0, 0,
+                .node(1, StorageNodes.COUNT_CROSSES, 0, 0,
                         s -> s.withItem("item", key).withNumber("threshold", on).withNumber("switch_back", off))
                 .node(2, NodeTypes.REDSTONE_OUT, 1, 0, s -> s.withText("label", lamp)).wire(1, "past", 2, "on").build();
     }

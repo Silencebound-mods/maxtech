@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
+import dev.silencebound.maxtech.storage.logic.nodes.StorageWatch;
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
@@ -48,6 +50,7 @@ import dev.silencebound.maxtech.lib.logic.RuleCalls;
 import dev.silencebound.maxtech.lib.logic.SettingSpec;
 import dev.silencebound.maxtech.lib.logic.SettingValue;
 import dev.silencebound.maxtech.lib.logic.Watch;
+import dev.silencebound.maxtech.lib.api.logic.LogicWatchKind;
 import dev.silencebound.maxtech.lib.logic.WatchKind;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.ByteCapacity;
@@ -575,7 +578,7 @@ public final class LogicWorker
     private long[] poolMoved = new long[8];
     /** The stock keepers a running graph reads (M7L2 chunk 15); each tells {@link #stockWatcher} of its changes. */
     private final ObjectArrayList<StockKeeperWorker> keepers = new ObjectArrayList<>();
-    private final StockKeeperWorker.Listener stockWatcher = keeper -> offerAll(WatchKind.STOCK, false);
+    private final StockKeeperWorker.Listener stockWatcher = keeper -> offerAll(StorageWatch.STOCK, false);
     private final ObjectArrayList<LogicAction> actions = new ObjectArrayList<>();
     private final TagSum tagSum = new TagSum();
     /** For each (M7L2 row 18): the last label a branch read and its key, so a pass's reads allocate nothing. */
@@ -1615,20 +1618,20 @@ public final class LogicWorker
                     // A watch on another network listens there (bindRemotes).
                     continue;
                 }
-                if (watch.kind() == WatchKind.ITEM_MOVES) {
+                if (watch.kind() == StorageWatch.ITEM_MOVES) {
                     watchesMoves = true;
                     moveRefs.add(ref(g, w));
                 }
                 watchesPlayers |= watch.kind() == WatchKind.PLAYERS_NEAR;
-                watchesTerminals |= watch.kind() == WatchKind.TERMINAL_OPENED;
-                watchesFails |= watch.kind() == WatchKind.CRAFT_FAILED;
-                watchesTasks |= watch.kind() == WatchKind.TASK;
-                watchesLoad |= watch.kind() == WatchKind.LOAD;
+                watchesTerminals |= watch.kind() == StorageWatch.TERMINAL_OPENED;
+                watchesFails |= watch.kind() == StorageWatch.CRAFT_FAILED;
+                watchesTasks |= watch.kind() == StorageWatch.TASK;
+                watchesLoad |= watch.kind() == StorageWatch.LOAD;
                 watchesSky |= watch.kind() == WatchKind.DAYTIME || watch.kind() == WatchKind.WEATHER;
-                watchesEnergy |= watch.kind() == WatchKind.ENERGY || watch.kind() == WatchKind.ENERGY_CAPACITY;
-                watchesSpace |= watch.kind() == WatchKind.BYTES_USED || watch.kind() == WatchKind.BYTES_TOTAL;
-                watchesCraft |= watch.kind() == WatchKind.CRAFT_JOBS || watch.kind() == WatchKind.CRAFT_CPUS;
-                if (watch.kind() != WatchKind.ITEM_COUNT || watch.item().isEmpty()) {
+                watchesEnergy |= watch.kind() == StorageWatch.ENERGY || watch.kind() == StorageWatch.ENERGY_CAPACITY;
+                watchesSpace |= watch.kind() == StorageWatch.BYTES_USED || watch.kind() == StorageWatch.BYTES_TOTAL;
+                watchesCraft |= watch.kind() == StorageWatch.CRAFT_JOBS || watch.kind() == StorageWatch.CRAFT_CPUS;
+                if (watch.kind() != StorageWatch.ITEM_COUNT || watch.item().isEmpty()) {
                     continue;
                 }
                 switch (watch.item().get()) {
@@ -1812,8 +1815,8 @@ public final class LogicWorker
             }
             List<Watch<LogicKey>> watches = watches(g);
             for (int w = 0; w < watches.size(); w++) {
-                WatchKind kind = watches.get(w).kind();
-                if ((kind != WatchKind.SENSOR && kind != WatchKind.POOL && kind != WatchKind.POOL_IDLE)
+                LogicWatchKind kind = watches.get(w).kind();
+                if ((kind != StorageWatch.SENSOR && kind != StorageWatch.POOL && kind != StorageWatch.POOL_IDLE)
                         || !graphs.get(g).remoteKeys[w].isEmpty()) {
                     continue;
                 }
@@ -1851,7 +1854,7 @@ public final class LogicWorker
             List<Watch<LogicKey>> watches = evaluator.graph().watches();
             for (int w = 0; w < watches.size(); w++) {
                 Watch<LogicKey> watch = watches.get(w);
-                if (watch.kind() != WatchKind.POOL_IDLE) {
+                if (watch.kind() != StorageWatch.POOL_IDLE) {
                     continue;
                 }
                 MachinePools.Pool pool = pools.pool(network, graphs.get(g).labelKeys[w]);
@@ -1891,7 +1894,7 @@ public final class LogicWorker
             }
             List<Watch<LogicKey>> watches = watches(g);
             for (int w = 0; w < watches.size(); w++) {
-                if (watches.get(w).kind() != WatchKind.STOCK) {
+                if (watches.get(w).kind() != StorageWatch.STOCK) {
                     continue;
                 }
                 List<NetworkDevice> labelled = network.labels().devicesByKey(graphs.get(g).labelKeys[w]);
@@ -2125,7 +2128,10 @@ public final class LogicWorker
                 if (!remoteSaved.isEmpty() && graph.remoteSeed[w] == Long.MIN_VALUE) {
                     graph.remoteSeed[w] = remoteSaved.getOrDefault(remoteValueKey(graph, watch), Long.MIN_VALUE);
                 }
-                switch (watch.kind()) {
+                if (!(watch.kind() instanceof StorageWatch kind)) {
+                    continue;
+                }
+                switch (kind) {
                     case ITEM_COUNT -> {
                         if (graph.labelKeys[w].isEmpty() && watch.item().isPresent()
                                 && watch.item().get() instanceof LogicKey.Stack(StoredKey<?> key)) {
@@ -2197,7 +2203,7 @@ public final class LogicWorker
             int ref = remote.refs.getInt(i);
             int g = ref >>> 16;
             int w = ref & 0xFFFF;
-            if (watches(g).get(w).kind() != WatchKind.SENSOR) {
+            if (watches(g).get(w).kind() != StorageWatch.SENSOR) {
                 continue;
             }
             List<NetworkDevice> labelled = network.labels().devicesByKey(graphs.get(g).labelKeys[w]);
@@ -2295,6 +2301,11 @@ public final class LogicWorker
         return due;
     }
 
+    /** A watch kind's name in saved keys: the enum constant's name, as it was saved before kinds were registered. */
+    private static String kindName(LogicWatchKind kind) {
+        return kind instanceof Enum<?> constant ? constant.name() : kind.id();
+    }
+
     /** Most values of other networks saved with the controller. */
     private static final int MAX_REMOTE_VALUES = 256;
 
@@ -2302,7 +2313,7 @@ public final class LogicWorker
      * A watch's key among the saved values: the rule's id and what it watches, so edits that keep it keep its value.
      */
     private static String remoteValueKey(Graph graph, Watch<LogicKey> watch) {
-        return graph.slot.id() + "|" + watch.kind().name() + "|" + watch.item().map(LogicKey::savedText).orElse("")
+        return graph.slot.id() + "|" + kindName(watch.kind()) + "|" + watch.item().map(LogicKey::savedText).orElse("")
                 + "|" + watch.label() + "|" + watch.name() + "|" + watch.number();
     }
 
@@ -2441,7 +2452,7 @@ public final class LogicWorker
             List<Watch<LogicKey>> watches = evaluator.graph().watches();
             for (int w = 0; w < watches.size(); w++) {
                 Watch<LogicKey> watch = watches.get(w);
-                if (watch.kind() == WatchKind.JOB_FINISHED && (watch.item().isEmpty()
+                if (watch.kind() == StorageWatch.JOB_FINISHED && (watch.item().isEmpty()
                         || (watch.item().get() instanceof LogicKey.Stack(StoredKey<?> item) && key.equals(item)))) {
                     evaluator.signal(w);
                     any = true;
@@ -2475,7 +2486,7 @@ public final class LogicWorker
             for (int w = 0; w < watches.size(); w++) {
                 Watch<LogicKey> watch = watches.get(w);
                 // A tag matches a job for any item in it: one holder check per failed job, which is rare.
-                if (watch.kind() == WatchKind.CRAFT_FAILED
+                if (watch.kind() == StorageWatch.CRAFT_FAILED
                         && (watch.item().isEmpty() || matches(failed, watch.item().get()))) {
                     if (listed == null) {
                         listed = missingList(missingItems);
@@ -2579,7 +2590,7 @@ public final class LogicWorker
             }
             List<Watch<LogicKey>> watches = evaluator.graph().watches();
             for (int w = 0; w < watches.size(); w++) {
-                if (watches.get(w).kind() != WatchKind.TERMINAL_OPENED) {
+                if (watches.get(w).kind() != StorageWatch.TERMINAL_OPENED) {
                     continue;
                 }
                 String labelKey = graph.labelKeys[w];
@@ -2611,14 +2622,14 @@ public final class LogicWorker
         boolean now = network.isPowered();
         if (now != powered) {
             powered = now;
-            offerAll(WatchKind.POWER, false);
+            offerAll(StorageWatch.POWER, false);
         }
         // Devices joining, leaving or being relabelled change what labels hold.
-        offerAll(WatchKind.DEVICE, false);
+        offerAll(StorageWatch.DEVICE, false);
         offerAll(WatchKind.REDSTONE, false);
-        offerAll(WatchKind.SENSOR, false);
-        offerAll(WatchKind.DEVICE_COUNT, false);
-        offerAll(WatchKind.FULL, false);
+        offerAll(StorageWatch.SENSOR, false);
+        offerAll(StorageWatch.DEVICE_COUNT, false);
+        offerAll(StorageWatch.FULL, false);
         // CPUs, energy cells and drives join and leave with the devices; a split may take a job's origin away.
         if (watchesCraft) {
             craftTally.reset(network);
@@ -2628,28 +2639,28 @@ public final class LogicWorker
         spaceChanged();
         // Routes change with the devices; the next look reads the load again.
         loadChanged();
-        offerLabelled(WatchKind.ITEM_COUNT);
+        offerLabelled(StorageWatch.ITEM_COUNT);
         // Pools follow their labels: members and the sensors on their machines are matched again.
         pools.clear();
         bindSensors(network);
-        offerAll(WatchKind.POOL, false);
+        offerAll(StorageWatch.POOL, false);
         // Keepers joining, leaving or being relabelled change what the stock nodes read.
         bindKeepers(network);
-        offerAll(WatchKind.STOCK, false);
+        offerAll(StorageWatch.STOCK, false);
         // A new network (a merge or a split) may shed at another level.
-        offerAll(WatchKind.SHED_LEVEL, false);
+        offerAll(StorageWatch.SHED_LEVEL, false);
     }
 
     /**
      * A task board changed (M7C item 15): graphs reading tasks are offered their values; unchanged ones stay asleep.
      */
     private void tasksChanged() {
-        offerAll(WatchKind.TASK, false);
+        offerAll(StorageWatch.TASK, false);
     }
 
     /** The network's load shedding level changed (M7L2), from its tick: graphs reading it are offered the new level. */
     private void sheddingChanged() {
-        offerAll(WatchKind.SHED_LEVEL, false);
+        offerAll(StorageWatch.SHED_LEVEL, false);
     }
 
     /** A network redstone channel changed (M7L2): graphs reading that channel are offered its value. */
@@ -2707,7 +2718,7 @@ public final class LogicWorker
 
     /** A drive cell turned full or stopped being full somewhere on the network. */
     private void fillChanged() {
-        offerAll(WatchKind.FULL, false);
+        offerAll(StorageWatch.FULL, false);
         spaceChanged();
     }
 
@@ -2765,8 +2776,8 @@ public final class LogicWorker
     }
 
     private void sensorsChanged() {
-        offerAll(WatchKind.SENSOR, false);
-        offerAll(WatchKind.POOL, false);
+        offerAll(StorageWatch.SENSOR, false);
+        offerAll(StorageWatch.POOL, false);
         poolIdleChanged(true);
     }
 
@@ -2781,7 +2792,8 @@ public final class LogicWorker
     }
 
     /** Offers the current value of every watch of {@code kind}; with {@code own}, only those about the controller. */
-    private void offerAll(WatchKind kind, boolean own) {
+    @SuppressWarnings("ReferenceEquality") // watch kinds are one instance each (LogicWatchKind)
+    private void offerAll(LogicWatchKind kind, boolean own) {
         for (int g = 0; g < graphs.size(); g++) {
             if (!runnable(g)) {
                 continue;
@@ -2798,7 +2810,8 @@ public final class LogicWorker
     }
 
     /** Offers every labelled watch of {@code kind}. */
-    private void offerLabelled(WatchKind kind) {
+    @SuppressWarnings("ReferenceEquality") // watch kinds are one instance each (LogicWatchKind)
+    private void offerLabelled(LogicWatchKind kind) {
         for (int g = 0; g < graphs.size(); g++) {
             if (!runnable(g)) {
                 continue;
@@ -2876,7 +2889,7 @@ public final class LogicWorker
             if (gameTime >= nextLoadLook) {
                 loadDirty = false;
                 nextLoadLook = gameTime + StorageServerConfig.CONDITION_MIN_INTERVAL.getAsInt();
-                offerAll(WatchKind.LOAD, false);
+                offerAll(StorageWatch.LOAD, false);
             } else {
                 due = nextLoadLook;
             }
@@ -2885,7 +2898,7 @@ public final class LogicWorker
             if (gameTime >= nextPoolLook) {
                 poolsDirty = false;
                 nextPoolLook = gameTime + StorageServerConfig.CONDITION_MIN_INTERVAL.getAsInt();
-                offerAll(WatchKind.POOL, false);
+                offerAll(StorageWatch.POOL, false);
                 poolIdleChanged(true);
             } else {
                 due = Math.min(due, nextPoolLook);
@@ -2893,21 +2906,21 @@ public final class LogicWorker
         }
         if (craftDirty) {
             craftDirty = false;
-            offerAll(WatchKind.CRAFT_JOBS, false);
-            offerAll(WatchKind.CRAFT_CPUS, false);
+            offerAll(StorageWatch.CRAFT_JOBS, false);
+            offerAll(StorageWatch.CRAFT_CPUS, false);
         }
         if (energyDirty || spaceDirty) {
             if (gameTime >= nextSampleLook) {
                 nextSampleLook = gameTime + StorageServerConfig.CONDITION_MIN_INTERVAL.getAsInt();
                 if (energyDirty) {
                     energyDirty = false;
-                    offerAll(WatchKind.ENERGY, false);
-                    offerAll(WatchKind.ENERGY_CAPACITY, false);
+                    offerAll(StorageWatch.ENERGY, false);
+                    offerAll(StorageWatch.ENERGY_CAPACITY, false);
                 }
                 if (spaceDirty) {
                     spaceDirty = false;
-                    offerAll(WatchKind.BYTES_USED, false);
-                    offerAll(WatchKind.BYTES_TOTAL, false);
+                    offerAll(StorageWatch.BYTES_USED, false);
+                    offerAll(StorageWatch.BYTES_TOTAL, false);
                 }
             } else {
                 due = Math.min(due, nextSampleLook);
@@ -3021,7 +3034,7 @@ public final class LogicWorker
             }
             List<Watch<LogicKey>> watches = evaluator.graph().watches();
             for (int w = 0; w < watches.size(); w++) {
-                if (watches.get(w).kind() == WatchKind.LOAD && evaluator.past(w)) {
+                if (watches.get(w).kind() == StorageWatch.LOAD && StorageNodes.past(evaluator, w)) {
                     return true;
                 }
             }
@@ -3111,16 +3124,40 @@ public final class LogicWorker
 
     /** The current value of {@code watch} on {@code network}; {@code labelKey} is its label's key. */
     private long value(NetworkState network, Watch<LogicKey> watch, String labelKey) {
-        return switch (watch.kind()) {
+        if (!(watch.kind() instanceof StorageWatch kind)) {
+            return coreValue(network, watch, labelKey);
+        }
+        return switch (kind) {
             case ITEM_COUNT -> count(network, watch, labelKey);
             case POWER -> network.isPowered() ? 1 : 0;
-            case REDSTONE -> labelKey.isEmpty() ? redstone : labelRedstone(network, labelKey);
             case SENSOR -> sensor(network, labelKey, watch.name());
             case DEVICE -> deviceOn(network, labelKey) ? 1 : 0;
             case LOAD -> load(network, labelKey);
             case DEVICE_COUNT -> labelKey.isEmpty() ? 0 : network.labels().devicesByKey(labelKey).size();
             case FULL -> fullCells(network, labelKey);
-            case JOB_FINISHED -> 0;
+            case ENERGY -> labelKey.isEmpty() ? network.storedEnergy() : labelEnergy(network, labelKey, false);
+            case ENERGY_CAPACITY ->
+                labelKey.isEmpty() ? network.energyCapacity() : labelEnergy(network, labelKey, true);
+            case BYTES_USED -> labelKey.isEmpty() ? network.usedBytes() : labelBytes(network, labelKey, false);
+            case BYTES_TOTAL -> labelKey.isEmpty() ? network.totalBytes() : labelBytes(network, labelKey, true);
+            case CRAFT_JOBS -> craftJobs(watch);
+            case CRAFT_CPUS -> StorageWatch.packCpus(JobQueue.freeCpus(network), JobQueue.freeForAutomation(network));
+            case STOCK -> StockLogic.read(network, labelKey, watch.item().orElse(null), watch.number());
+            case SHED_LEVEL -> network.shedding().level();
+            case TASK -> TaskBoards.logicValue(network, watch.name());
+            case POOL -> pools.status(network, labelKey, watch.name(), watch.number(), network.level().getGameTime());
+            // Signals: never read.
+            case JOB_FINISHED, ITEM_MOVES, CRAFT_FAILED, TERMINAL_OPENED, POOL_IDLE -> 0;
+        };
+    }
+
+    /** The current value of a watch of the core's own kinds ({@link WatchKind}); 0 for another mod's kind. */
+    private long coreValue(NetworkState network, Watch<LogicKey> watch, String labelKey) {
+        if (!(watch.kind() instanceof WatchKind kind)) {
+            return 0;
+        }
+        return switch (kind) {
+            case REDSTONE -> labelKey.isEmpty() ? redstone : labelRedstone(network, labelKey);
             case DAYTIME -> {
                 ServerLevel level = host.serverLevel();
                 yield level == null ? 0 : SkyWatch.daytime(level);
@@ -3129,22 +3166,11 @@ public final class LogicWorker
                 ServerLevel level = host.serverLevel();
                 yield level == null ? 0 : SkyWatch.weather(level);
             }
-            case ENERGY -> labelKey.isEmpty() ? network.storedEnergy() : labelEnergy(network, labelKey, false);
-            case ENERGY_CAPACITY ->
-                labelKey.isEmpty() ? network.energyCapacity() : labelEnergy(network, labelKey, true);
-            case BYTES_USED -> labelKey.isEmpty() ? network.usedBytes() : labelBytes(network, labelKey, false);
-            case BYTES_TOTAL -> labelKey.isEmpty() ? network.totalBytes() : labelBytes(network, labelKey, true);
-            case CRAFT_JOBS -> craftJobs(watch);
-            case CRAFT_CPUS -> WatchKind.packCpus(JobQueue.freeCpus(network), JobQueue.freeForAutomation(network));
             case PLAYERS_NEAR -> playersNear(network, labelKey, watch.number());
             case VARIABLE -> variables.getLong(watch.name());
-            case STOCK -> StockLogic.read(network, labelKey, watch.item().orElse(null), watch.number());
             case CHANNEL -> network.channels().value((int) watch.number());
-            case SHED_LEVEL -> network.shedding().level();
-            case TASK -> TaskBoards.logicValue(network, watch.name());
-            case POOL -> pools.status(network, labelKey, watch.name(), watch.number(), network.level().getGameTime());
-            // Signals: never read.
-            case ITEM_MOVES, CRAFT_FAILED, TERMINAL_OPENED, RULE_CALLED, POOL_IDLE -> 0;
+            // A signal: never read.
+            case RULE_CALLED -> 0;
         };
     }
 
@@ -3232,8 +3258,8 @@ public final class LogicWorker
     }
 
     /**
-     * The network's jobs for the watch's item (any item when empty) as {@link WatchKind#packCraft}: how many wait for a
-     * CPU, and whether one runs. A tag names no job.
+     * The network's jobs for the watch's item (any item when empty) as {@link StorageWatch#packCraft}: how many wait
+     * for a CPU, and whether one runs. A tag names no job.
      */
     private long craftJobs(Watch<LogicKey> watch) {
         @Nullable
@@ -3245,7 +3271,7 @@ public final class LogicWorker
             }
             key = stack.key();
         }
-        return WatchKind.packCraft(craftTally.count(key, JobState.PLANNED),
+        return StorageWatch.packCraft(craftTally.count(key, JobState.PLANNED),
                 craftTally.count(key, JobState.RUNNING) > 0);
     }
 
@@ -3378,7 +3404,7 @@ public final class LogicWorker
         List<Watch<LogicKey>> watches = compiled.watches();
         for (int w = 0; w < watches.size(); w++) {
             Watch<LogicKey> watch = watches.get(w);
-            if (watch.kind() != WatchKind.SENSOR || graph.offered[w] != 0) {
+            if (watch.kind() != StorageWatch.SENSOR || graph.offered[w] != 0) {
                 continue;
             }
             Remote remote = remote(graph.remoteKeys[w]);
@@ -3477,7 +3503,7 @@ public final class LogicWorker
      * (tags are gone through item by item); allocates nothing.
      */
     @Override
-    public long readEach(WatchKind kind, LogicKey item, String label, long number) {
+    public long readEach(LogicWatchKind kind, LogicKey item, String label, long number) {
         String labelKey = eachLabelKey(label);
         NetworkState network = bound;
         if (!eachNetworkKey.isEmpty()) {
@@ -3493,11 +3519,10 @@ public final class LogicWorker
         if (network == null || !(item instanceof LogicKey.Stack)) {
             return 0;
         }
-        return switch (kind) {
-            case ITEM_COUNT -> count(network, item, labelKey);
-            case STOCK -> StockLogic.read(network, labelKey, item, number);
-            default -> 0;
-        };
+        if (kind == StorageWatch.ITEM_COUNT) {
+            return count(network, item, labelKey);
+        }
+        return kind == StorageWatch.STOCK ? StockLogic.read(network, labelKey, item, number) : 0;
     }
 
     /** {@code label} as a label key; the last one is kept, so a pass's reads allocate nothing. */

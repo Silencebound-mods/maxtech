@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
@@ -466,7 +467,7 @@ public final class LogicActionNodeGameTests {
         DisplayPanelBlockEntity board = DisplayGameTests.panel(helper, NetworkGameTests.at(4), Direction.EAST);
         board.setLabel(DeviceLabel.of("board", null));
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
-                .node(1, NodeTypes.ITEM_COUNT, s -> s.withItem("item", LogicKey.of(COBBLE)))
+                .node(1, StorageNodes.ITEM_COUNT, s -> s.withItem("item", LogicKey.of(COBBLE)))
                 .node(2, NodeTypes.WRITE_DISPLAY, s -> s.withText("label", "board").withText("text", "Cobble: {a}"))
                 .wire(1, "count", 2, "a").build();
         long[] written = new long[1];
@@ -503,7 +504,7 @@ public final class LogicActionNodeGameTests {
         owned.setLabel(DeviceLabel.of("board", null));
         ServerPlayer stranger = NetworkGameTests.player(helper.getLevel(), "lan_display_stranger");
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
-                .node(1, NodeTypes.ITEM_COUNT, s -> s.withItem("item", LogicKey.of(COBBLE)))
+                .node(1, StorageNodes.ITEM_COUNT, s -> s.withItem("item", LogicKey.of(COBBLE)))
                 .node(2, NodeTypes.WRITE_DISPLAY, s -> s.withText("label", "board").withText("text", "Cobble: {a}"))
                 .wire(1, "count", 2, "a").build();
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity))
