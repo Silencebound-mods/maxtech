@@ -10,6 +10,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.phys.AABB;
@@ -88,8 +89,10 @@ final class LayoutCheck {
                 problems.add("marker " + marker.step() + " names no checklist step");
             }
             BlockPos world = origin.offset(at);
-            if (level.getEntities(EntityType.TEXT_DISPLAY, new AABB(world),
-                    entity -> entity.getTags().contains(Pads.TAG)).isEmpty()) {
+            // A chunk whose entities are not loaded yet (a far pad nobody stands at) shows none; its marker is not
+            // checked there.
+            if (level.areEntitiesLoaded(ChunkPos.asLong(world)) && level.getEntities(EntityType.TEXT_DISPLAY,
+                    new AABB(world), entity -> entity.getTags().contains(Pads.TAG)).isEmpty()) {
                 problems.add("marker " + marker.step() + " has no text display at pad " + at.toShortString());
             }
         }

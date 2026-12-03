@@ -21,15 +21,21 @@ import org.jspecify.annotations.Nullable;
 /**
  * The smoke test: builds each station in turn on its pad, runs the checks of its checklist steps in order and records
  * pass, fail (with the failing step and why) or not run (a required mod is missing) in the hall's data. One test runs
- * at a time; it advances on the server tick, one check per tick, and keeps the pad's chunks ticking with a ticket while
+ * at a time; it advances on the server tick, one check per tick, and keeps the pad's chunks and the level ticking while
  * it works there. Without a running test the tick costs one null check. Server thread.
  */
 public final class SmokeTests {
-    /** Keeps a pad's chunks entity-ticking while its checks run. */
-    private static final TicketType<ChunkPos> TICKET = TicketType.create("maxtech_lib_showcase",
-            Comparator.comparingLong(ChunkPos::toLong));
     /** Ticket distance that makes the centre chunk and its neighbours entity-ticking. */
     private static final int TICKET_DISTANCE = 3;
+    /** Ticks the ticket outlives its last renewal. */
+    private static final int TICKET_LIFESPAN = 200;
+    /**
+     * Keeps a pad's chunks entity-ticking while its checks run: renewed every tick of the run and left to expire after
+     * it. Removing it at once could unload chunks still being generated for it, and the server's unload pass then waits
+     * on that generation in a loop on the main thread that never lets it finish (a GameTest server hung so).
+     */
+    private static final TicketType<ChunkPos> TICKET = TicketType.create("maxtech_lib_showcase",
+            Comparator.comparingLong(ChunkPos::toLong), TICKET_LIFESPAN);
 
     private static @Nullable Run run;
 
@@ -102,6 +108,14 @@ public final class SmokeTests {
             finish(current);
             return;
         }
+        // A level with no player stops ticking block entities after 300 ticks, and a block entity placed then never
+        // loads (NeoForge calls onLoad from that tick): a test started from the console, with nobody in the showroom,
+        // would find no network. The ticket keeps the pad loaded; this keeps the level ticking.
+        current.hall.level().resetEmptyTime();
+        ChunkPos held = current.ticket;
+        if (held != null) {
+            current.hall.level().getChunkSource().addRegionTicket(TICKET, held, TICKET_DISTANCE, held);
+        }
         ShowcaseStation station = current.queue.get(current.index);
         HallData data = current.hall.data();
         long now = current.hall.level().getGameTime();
@@ -167,11 +181,8 @@ public final class SmokeTests {
         } else {
             current.failed++;
         }
-        ChunkPos ticket = current.ticket;
-        if (ticket != null) {
-            current.hall.level().getChunkSource().removeRegionTicket(TICKET, ticket, TICKET_DISTANCE, ticket);
-            current.ticket = null;
-        }
+        // The ticket is left to expire (TICKET_LIFESPAN).
+        current.ticket = null;
         current.pad = null;
         current.index++;
     }

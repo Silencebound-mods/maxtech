@@ -35,12 +35,14 @@ Every station uses the same pad (`PadTemplate`, 15 by 15, height 8), so stations
   empty. Reset and Build clear the pad and its walkway at every height, so a spill does not outlive a rebuild.
 
 Add a GameTest per station that asserts `Showcases.checkLayout(server, id)` is empty: it builds the station and checks
-the pad, the walkway, the platform (no holes), the sign, the post and the markers.
+the pad, the walkway, the platform (no holes), the sign, the post and the markers. A marker in a chunk whose entities are not loaded
+(a far pad nobody stands at) is checked for its place only, not for its text display.
 
 ## Smoke test
 
 `StepCheck.check(pad, ticks)` answers `StepResult.pass()`, `fail(reason)` or `waiting()`; a waiting check runs again
-each tick for up to `StepCheck.TIMEOUT_TICKS`. The reason says what was found instead of what was expected
+each tick for up to `StepCheck.TIMEOUT_TICKS`. The smoke test keeps the pad loaded and the level ticking while
+it runs, so block entities load and networks form with nobody in the showroom. The reason says what was found instead of what was expected
 ("Expected 64 channels, found 32"). The smoke test builds each station fresh before its checks.
 
 ## Alias commands
