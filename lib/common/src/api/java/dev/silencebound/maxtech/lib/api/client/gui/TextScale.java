@@ -6,6 +6,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import org.jetbrains.annotations.ApiStatus;
+import org.joml.Matrix3x2f;
 
 /**
  * The client's text size option for MaxTech screens, independent of the GUI scale. Screens draw text through
@@ -91,6 +92,9 @@ public final class TextScale {
     public static void text(GuiGraphicsExtractor graphics, Font font, String text, int x, int y, int colour,
             boolean shadow) {
         float f = factor();
+        if (LayoutCheck.recording()) {
+            record(graphics, font, text, x, y, f);
+        }
         if (f == 1.0F) {
             graphics.text(font, text, x, y, colour, shadow);
             return;
@@ -104,6 +108,9 @@ public final class TextScale {
     public static void text(GuiGraphicsExtractor graphics, Font font, Component text, int x, int y, int colour,
             boolean shadow) {
         float f = factor();
+        if (LayoutCheck.recording()) {
+            record(graphics, font, text, x, y, f);
+        }
         if (f == 1.0F) {
             graphics.text(font, text, x, y, colour, shadow);
             return;
@@ -117,6 +124,9 @@ public final class TextScale {
     public static void text(GuiGraphicsExtractor graphics, Font font, FormattedCharSequence text, int x, int y,
             int colour, boolean shadow) {
         float f = factor();
+        if (LayoutCheck.recording()) {
+            record(graphics, font, text, x, y, f);
+        }
         if (f == 1.0F) {
             graphics.text(font, text, x, y, colour, shadow);
             return;
@@ -124,6 +134,33 @@ public final class TextScale {
         begin(graphics, x, y, f);
         graphics.text(font, text, 0, 0, colour, shadow);
         graphics.pose().popMatrix();
+    }
+
+    /** Records the run for {@link LayoutCheck}, in screen coordinates through the current pose. */
+    private static void record(GuiGraphicsExtractor graphics, Font font, Object text, int x, int y, float factor) {
+        String plain;
+        int width;
+        if (text instanceof String string) {
+            plain = string;
+            width = font.width(string);
+        } else if (text instanceof Component component) {
+            plain = component.getString();
+            width = font.width(component);
+        } else {
+            FormattedCharSequence sequence = (FormattedCharSequence) text;
+            StringBuilder out = new StringBuilder();
+            sequence.accept((index, style, codePoint) -> {
+                out.appendCodePoint(codePoint);
+                return true;
+            });
+            plain = out.toString();
+            width = font.width(sequence);
+        }
+        Matrix3x2f pose = graphics.pose();
+        int left = Math.round(pose.m00() * x + pose.m20());
+        int top = Math.round(pose.m11() * y + pose.m21());
+        LayoutCheck.text(plain, left, top, Math.round(pose.m00() * width * factor),
+                Math.round(pose.m11() * (font.lineHeight - 1) * factor));
     }
 
     private static void begin(GuiGraphicsExtractor graphics, int x, int y, float factor) {

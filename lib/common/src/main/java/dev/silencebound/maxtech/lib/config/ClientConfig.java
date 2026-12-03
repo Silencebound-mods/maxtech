@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.lib.config;
 
 import dev.silencebound.maxtech.lib.MaxtechLib;
+import dev.silencebound.maxtech.lib.api.client.gui.GuiMotion;
+import dev.silencebound.maxtech.lib.api.client.gui.GuiTheme;
 import dev.silencebound.maxtech.lib.api.config.ConfigBuilder;
 import dev.silencebound.maxtech.lib.api.config.ConfigFile;
 import dev.silencebound.maxtech.lib.api.config.ConfigType;
@@ -72,11 +74,11 @@ public final class ClientConfig {
         GUI_THEME = BUILDER
                 .comment("The look of MaxTech screens: dark, light (vanilla-like grey) or high_contrast. The settings",
                         "button in a MaxTech screen's corner changes it too.")
-                .define("theme", "dark", ClientConfig::validGuiTheme);
+                .define("theme", GuiTheme.DARK.configName(), ClientConfig::validGuiTheme);
         GUI_MOTION = BUILDER
                 .comment("How much MaxTech screens animate: full (hover fades, button presses, tab slides, bars that",
                         "ease), minimal (hover fades and button presses only) or off.")
-                .define("motion", "full", ClientConfig::validGuiMotion);
+                .define("motion", GuiMotion.FULL.configName(), ClientConfig::validGuiMotion);
         BUILDER.pop();
 
         BUILDER.push("tooltips");
@@ -137,12 +139,12 @@ public final class ClientConfig {
 
     /** The MaxTech screens' theme's config name: dark, light or high_contrast. Client thread. */
     public static String guiTheme() {
-        return FILE.isLoaded() ? GUI_THEME.get() : "dark";
+        return FILE.isLoaded() ? GUI_THEME.get() : GuiTheme.DARK.configName();
     }
 
     /** How much MaxTech screens animate: full, minimal or off. Client thread. */
     public static String guiMotion() {
-        return FILE.isLoaded() ? GUI_MOTION.get() : "full";
+        return FILE.isLoaded() ? GUI_MOTION.get() : GuiMotion.FULL.configName();
     }
 
     /**
@@ -165,12 +167,13 @@ public final class ClientConfig {
         }
     }
 
-    static boolean validGuiTheme(String value) {
-        return "dark".equals(value) || "light".equals(value) || "high_contrast".equals(value);
+    // Read from the enums, so a theme or motion level added there is valid in the file too.
+    private static boolean validGuiTheme(String value) {
+        return GuiTheme.fromConfig(value).configName().equals(value);
     }
 
-    static boolean validGuiMotion(String value) {
-        return "full".equals(value) || "minimal".equals(value) || "off".equals(value);
+    private static boolean validGuiMotion(String value) {
+        return GuiMotion.fromConfig(value).configName().equals(value);
     }
 
     private static boolean validOverlayDetail(String value) {

@@ -64,4 +64,61 @@ class LayoutCheckTest {
         assertEquals(5, LayoutCheck.rows(400, 30, 3, 5));
         assertEquals(3, LayoutCheck.rows(10, 30, 3, 5));
     }
+
+    @Test
+    void widgetsKeepTwoPixelsApart() {
+        Box a = new Box("a", 10, 10, 20, 12);
+        assertEquals(0, a.gap(new Box("touching", 30, 10, 20, 12)));
+        assertEquals(1, a.gap(new Box("one", 31, 10, 20, 12)));
+        assertEquals(-1, a.gap(new Box("over", 29, 10, 20, 12)));
+        assertEquals(List.of("a is 0 px from b"),
+                LayoutCheck.problems(320, 240, List.of(), List.of(a, new Box("b", 10, 22, 20, 12))));
+        assertEquals(List.of("a is 1 px from c"),
+                LayoutCheck.problems(320, 240, List.of(), List.of(a, new Box("c", 31, 10, 20, 12))));
+        assertEquals(List.of(), LayoutCheck.problems(320, 240, List.of(), List.of(a, new Box("d", 32, 10, 20, 12))),
+                "two pixels are enough");
+        assertEquals(List.of("a is 1 px from corner"),
+                LayoutCheck.problems(320, 240, List.of(), List.of(a, new Box("corner", 31, 23, 5, 5))),
+                "diagonal neighbours count too");
+        assertEquals(List.of(), LayoutCheck.problems(320, 240, List.of(), List.of(a, new Box("far", 31, 30, 5, 5))),
+                "far apart on one axis is enough");
+        assertFalse(a.tooClose(new Box("empty", 31, 10, 0, 12)), "empty boxes are never reported");
+    }
+
+    @Test
+    void runsOfTextAreCheckedAgainstWidgetsAndEachOther() {
+        Box button = new Box("button", 100, 100, 40, 16);
+        Box label = new Box("text \"Save\"", 104, 104, 24, 8);
+        assertEquals(List.of(), LayoutCheck.problems(320, 240, List.of(), List.of(button), List.of(label)),
+                "a label inside its button is the button's own");
+        Box overlapping = new Box("text \"Amount\"", 70, 104, 31, 8);
+        assertEquals(List.of("text \"Amount\" overlaps button"),
+                LayoutCheck.problems(320, 240, List.of(), List.of(button), List.of(overlapping)),
+                "a run reaching one pixel into a widget");
+        Box near = new Box("text \"Amount\"", 70, 104, 29, 8);
+        assertEquals(List.of("text \"Amount\" is 1 px from button"),
+                LayoutCheck.problems(320, 240, List.of(), List.of(button), List.of(near)));
+        Box line = new Box("text \"one\"", 10, 10, 30, 8);
+        Box next = new Box("text \"two\"", 10, 19, 30, 8);
+        assertEquals(List.of("text \"one\" is 1 px from text \"two\""),
+                LayoutCheck.problems(320, 240, List.of(), List.of(), List.of(line, next)), "rows 9 px apart");
+        Box spaced = new Box("text \"two\"", 10, 20, 30, 8);
+        assertEquals(List.of(), LayoutCheck.problems(320, 240, List.of(), List.of(), List.of(line, spaced)),
+                "rows 10 px apart");
+        Box off = new Box("text \"long\"", 300, 10, 30, 8);
+        assertEquals(1, LayoutCheck.problems(320, 240, List.of(), List.of(), List.of(off)).size(), "off the screen");
+    }
+
+    @Test
+    void textIsRecordedOnlyWhileRecording() {
+        LayoutCheck.text("ignored", 0, 0, 10, 8);
+        assertFalse(LayoutCheck.recording());
+        LayoutCheck.recordTexts();
+        assertTrue(LayoutCheck.recording());
+        LayoutCheck.text("Save", 4, 5, 20, 8);
+        LayoutCheck.text("   ", 4, 20, 20, 8);
+        assertEquals(List.of(new Box("text \"Save\"", 4, 5, 20, 8)), LayoutCheck.stopTexts());
+        assertFalse(LayoutCheck.recording());
+        assertEquals(List.of(), LayoutCheck.stopTexts());
+    }
 }

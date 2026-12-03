@@ -7,7 +7,11 @@ import dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck;
 import dev.silencebound.maxtech.lib.client.gui.accent.GuiSettings;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.Minecraft;
+import java.util.List;
+import java.util.Objects;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -20,10 +24,10 @@ import org.jspecify.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * Puts {@link GuiSettings}' button on every MaxTech screen: placed each time the screen lays itself out, where it
- * covers no widget, the panel or its title tab ({@link LayoutCheckClient} then checks it with the screen's widgets);
- * drawn after the screen (above its items and tooltips), and given left clicks and Escape before the screen. It is not
- * one of the screen's widgets, so screens never see it.
+ * Puts {@link GuiSettings}' button on every MaxTech screen: placed each time the screen lays itself out and again when
+ * its widgets change, where it covers no widget, the panel or its title tab ({@link LayoutCheckClient} then checks it
+ * with the screen's widgets); drawn after the screen (above its items and tooltips), and given left clicks and Escape
+ * before the screen. It is not one of the screen's widgets, so screens never see it.
  */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID, value = Dist.CLIENT)
 public final class GuiSettingsClient {
@@ -35,6 +39,10 @@ public final class GuiSettingsClient {
 
     /** The screen the button is on, decided once per layout; null when the current screen has none. */
     private static @Nullable Screen current;
+    private static LayoutCheck.@Nullable Box currentPanel;
+    private static LayoutCheck.@Nullable Box currentTab;
+    /** How many widgets the screen had when the button was last placed. */
+    private static int laidOutChildren;
 
     private GuiSettingsClient() {
     }
@@ -70,9 +78,46 @@ public final class GuiSettingsClient {
                     container.getGuiTop() - Accent.TAB_HEIGHT + 1, tabWidth, Accent.TAB_HEIGHT);
         }
         current = screen;
-        GuiSettings.attach(
-                GuiSettings.place(screen.width, screen.height, panel, tab, LayoutCheck.widgets(screen.children())),
-                screen.width, screen.height);
+        currentPanel = panel;
+        currentTab = tab;
+        GuiSettings.attach(place(screen), screen.width, screen.height);
+    }
+
+    private static LayoutCheck.@Nullable Box place(Screen screen) {
+        laidOutChildren = screen.children().size();
+        return GuiSettings.place(screen.width, screen.height, currentPanel, currentTab,
+                LayoutCheck.widgets(screen.children()));
+    }
+
+    /**
+     * Places the button again when the screen added or removed widgets since, or one now covers it (a screen that adds
+     * widgets after laying itself out, or moves them). Costs a walk over the screen's widgets per frame, without
+     * allocating, while nothing changed.
+     */
+    @SubscribeEvent
+    static void drawing(ScreenEvent.Render.Pre event) {
+        Screen screen = event.getScreen();
+        if (!isCurrent(screen)) {
+            return;
+        }
+        List<? extends GuiEventListener> children = screen.children();
+        if (children.size() == laidOutChildren && !covered(children)) {
+            return;
+        }
+        LayoutCheck.Box moved = place(screen);
+        if (!Objects.equals(moved, GuiSettings.button())) {
+            GuiSettings.attach(moved, screen.width, screen.height);
+        }
+    }
+
+    private static boolean covered(List<? extends GuiEventListener> children) {
+        for (int i = 0; i < children.size(); i++) {
+            if (children.get(i) instanceof AbstractWidget widget && widget.visible
+                    && GuiSettings.covers(widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @SubscribeEvent

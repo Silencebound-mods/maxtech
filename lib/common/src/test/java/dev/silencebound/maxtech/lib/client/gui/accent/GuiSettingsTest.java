@@ -32,12 +32,36 @@ class GuiSettingsTest {
         Box beside = GuiSettings.place(WIDTH, HEIGHT, PANEL, TAB, List.of(widget));
         assertNotNull(beside);
         assertEquals(PANEL.right() + GuiSettings.MARGIN, beside.x(), "right of the panel when the strip is taken");
-        Box longTab = new Box("title tab", PANEL.x() + 6, PANEL.y() - 11, PANEL.width() - 12, 12);
-        Box wide = new Box("panel", 0, 12, WIDTH, 200);
+        // A window-wide panel whose title tab spans its top: only the window's top left corner, left of the tab, is
+        // free.
+        Box wide = new Box("panel", 0, 14, WIDTH, 200);
+        Box longTab = new Box("title tab", 6 + GuiSettings.MARGIN + GuiSettings.BUTTON, 2, WIDTH - 19, 12);
         Box corner = GuiSettings.place(WIDTH, HEIGHT, wide, longTab, List.of());
-        assertTrue(corner == null || !corner.overlaps(longTab), "never on the title");
+        assertNotNull(corner);
+        assertEquals(GuiSettings.MARGIN, corner.x(), "the window's top left corner");
+        assertEquals(GuiSettings.MARGIN, corner.y());
+        assertFalse(corner.overlaps(longTab) || corner.overlaps(wide), "never on the title or the panel");
         Box full = new Box("panel", 0, 0, WIDTH, HEIGHT);
         assertNull(GuiSettings.place(WIDTH, HEIGHT, full, null, List.of()), "no spot on a screen-filling panel");
+    }
+
+    @Test
+    void aWidgetAddedOverTheButtonLaterIsNoticed() {
+        Box button = GuiSettings.place(WIDTH, HEIGHT, PANEL, TAB, List.of());
+        assertNotNull(button);
+        GuiSettings.attach(button, WIDTH, HEIGHT);
+        try {
+            assertTrue(GuiSettings.covers(button.x() + button.width() - 1, button.y(), 20, 14), "one shared pixel");
+            assertFalse(GuiSettings.covers(button.right(), button.y(), 20, 14), "touching the right edge");
+            assertFalse(GuiSettings.covers(button.x(), button.y(), 0, 14), "an empty widget");
+            Box moved = GuiSettings.place(WIDTH, HEIGHT, PANEL, TAB,
+                    List.of(new Box("added", button.x() - 5, button.y(), 20, 11)));
+            assertNotNull(moved);
+            assertFalse(moved.equals(button), "placed elsewhere once the widget is there");
+        } finally {
+            GuiSettings.attach(null, 0, 0);
+        }
+        assertFalse(GuiSettings.covers(0, 0, WIDTH, HEIGHT), "no button, nothing covered");
     }
 
     @Test

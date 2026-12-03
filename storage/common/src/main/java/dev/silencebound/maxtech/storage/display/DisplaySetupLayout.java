@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.display;
 
+import dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck;
 import dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck.Box;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,6 +26,8 @@ public final class DisplaySetupLayout {
     public static final int PRESET_STEP = 20;
     public static final int PICKER_BUTTON = 14;
     public static final int PICKER_LABEL = 9;
+    /** The room between two rows of picker buttons: Lib's layout check minimum. */
+    public static final int PICKER_GAP = LayoutCheck.MIN_GAP;
 
     public static final Box SOURCE = new Box("source", 8, ROW_SOURCE, 108, BUTTON_HEIGHT);
     public static final Box PRESETS = new Box("presets", 120, ROW_SOURCE, 48, BUTTON_HEIGHT);
@@ -98,9 +101,9 @@ public final class DisplaySetupLayout {
             for (int i = 0; i < sources.size(); i++) {
                 DisplaySourceKind source = sources.get(i);
                 out.add(new Cell(source, new Box(source.getSerializedName(), 8 + i % 3 * 54,
-                        y + i / 3 * (PICKER_BUTTON + 1), 52, PICKER_BUTTON)));
+                        y + i / 3 * (PICKER_BUTTON + PICKER_GAP), 52, PICKER_BUTTON)));
             }
-            y += (sources.size() + 2) / 3 * (PICKER_BUTTON + 1) + 2;
+            y += (sources.size() + 2) / 3 * (PICKER_BUTTON + PICKER_GAP) + 2;
         }
         return out;
     }
@@ -111,7 +114,7 @@ public final class DisplaySetupLayout {
         int y = PREVIEW_Y;
         for (DisplayControls.Group group : DisplayControls.Group.values()) {
             out.add(new Label(group, y));
-            y += PICKER_LABEL + (group.sources().size() + 2) / 3 * (PICKER_BUTTON + 1) + 2;
+            y += PICKER_LABEL + (group.sources().size() + 2) / 3 * (PICKER_BUTTON + PICKER_GAP) + 2;
         }
         return out;
     }
@@ -120,7 +123,7 @@ public final class DisplaySetupLayout {
     public static Box back() {
         int y = PREVIEW_Y;
         for (DisplayControls.Group group : DisplayControls.Group.values()) {
-            y += PICKER_LABEL + (group.sources().size() + 2) / 3 * (PICKER_BUTTON + 1) + 2;
+            y += PICKER_LABEL + (group.sources().size() + 2) / 3 * (PICKER_BUTTON + PICKER_GAP) + 2;
         }
         return new Box("back", 8, y, 160, PICKER_BUTTON);
     }
