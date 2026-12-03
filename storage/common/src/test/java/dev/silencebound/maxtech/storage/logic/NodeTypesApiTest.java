@@ -8,6 +8,7 @@ import dev.silencebound.maxtech.lib.api.logic.LogicNodeType;
 import dev.silencebound.maxtech.lib.api.logic.LogicPort;
 import dev.silencebound.maxtech.lib.api.logic.LogicRegistry;
 import dev.silencebound.maxtech.lib.api.logic.LogicSetting;
+import dev.silencebound.maxtech.lib.api.logic.NodeSettingsView;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -34,6 +35,7 @@ class NodeTypesApiTest {
             assertEquals(type.sentenceKey(), api.sentenceKey());
             assertEquals(type.cost(), api.cost());
             assertEquals(type.memory(), api.memory());
+            assertEquals(type.actionPoints(), api.actionPoints(), type.id());
             assertEquals(type.breaksLoops(), api.breaksLoops());
             assertEquals(type.common(), api.common());
             assertPorts(type.inputs(), api.inputs());
@@ -51,7 +53,35 @@ class NodeTypesApiTest {
             }
         }
         assertFalse(builtIn == 0);
-        assertTrue(LogicRegistry.nodes().size() >= builtIn);
+        List<String> storageIds = NodeTypes.all().stream().filter(type -> !type.scripted()).map(NodeType::id).toList();
+        List<String> bareIds = LogicRegistry.nodes().stream().filter(LogicNodeType::bare).map(LogicNodeType::id)
+                .toList();
+        assertEquals(storageIds, bareIds, "the registry's bare ids are Storage's built-in types, in palette order");
+        assertEquals(builtIn, bareIds.size());
+    }
+
+    /** The ports a node shows with its settings: the api type picks the same ones as Storage's type. */
+    @Test
+    void portShapesMatchStoragesTypes() {
+        List<NodeSettings<String>> samples = List.of(NodeSettings.empty(),
+                NodeSettings.<String>empty().withNumber(Sequences.STEPS, 2),
+                NodeSettings.<String>empty().withNumber(Sequences.STEPS, 99),
+                NodeSettings.<String>empty().withText(NodeTypes.KIND, "yes_no"),
+                NodeSettings.<String>empty().withText(NodeTypes.KIND, "label"),
+                NodeSettings.<String>empty().withText(NodeTypes.KIND, "nonsense"));
+        int shaped = 0;
+        for (NodeType type : NodeTypes.all()) {
+            LogicNodeType api = LogicRegistry.node(type.id()).orElseThrow();
+            for (NodeSettings<String> settings : samples) {
+                NodeSettingsView view = NodeTypes.settingsView(type, settings);
+                assertPorts(type.inputs(settings), api.inputs(view));
+                assertPorts(type.outputs(settings), api.outputs(view));
+                if (type.outputs(settings).size() != type.declaredOutputs().size()) {
+                    shaped++;
+                }
+            }
+        }
+        assertTrue(shaped > 0, "some types show fewer ports than they declare");
     }
 
     private static void assertPorts(List<Port> ports, List<LogicPort> api) {

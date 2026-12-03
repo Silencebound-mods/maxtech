@@ -128,6 +128,8 @@ public final class LogicActionGameTests {
     static {
         TestStorage.init();
         StorageTestEnvironment.init();
+        // Script node types register before Lib freezes its logic registry, as KubeJS's startup scripts do.
+        Relay.init();
         register("logic_action_switch_pauses_port", LogicActionGameTests::switchPausesPort);
         register("logic_action_switch_saved_and_dropped", LogicActionGameTests::switchSaved);
         register("logic_action_storage_refuses_off", LogicActionGameTests::storageRefusesOff);
@@ -747,6 +749,10 @@ public final class LogicActionGameTests {
                     }
                     ctx.fire("out");
                 }));
+
+        /** Loads the class, which registers the type; called during mod construction. */
+        static void init() {
+        }
     }
 
     /** What {@link LogicEvents} told, per controller position: {@code notice:<rule>:<text>} and {@code ran:<rule>}. */

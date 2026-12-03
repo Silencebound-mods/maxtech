@@ -34,6 +34,8 @@ public final class LogicNodeType {
     public static final int MAX_BEHAVIOUR_MEMORY = 64;
     /** The most checks one run of a node with a behaviour may cost. */
     public static final int MAX_BEHAVIOUR_COST = 64;
+    /** The most action points each action of a node with a behaviour may cost. */
+    public static final int MAX_BEHAVIOUR_ACTION_POINTS = 64;
 
     static final Pattern BARE_ID = Pattern.compile("[a-z0-9_]+");
     static final Pattern NAMESPACED_ID = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
@@ -47,10 +49,12 @@ public final class LogicNodeType {
     private final List<LogicSetting> settings;
     private final int cost;
     private final int memory;
+    private final int actionPoints;
+    private final PortShape shape;
     private final boolean breaksLoops;
     private final boolean common;
     private final String nameKey;
-    private final @Nullable NodeBehaviour behaviour;
+    private final Optional<NodeBehaviour> behaviour;
 
     private LogicNodeType(Builder builder, String nameKey) {
         this.owner = builder.owner;
@@ -61,10 +65,12 @@ public final class LogicNodeType {
         this.settings = List.copyOf(builder.settings);
         this.cost = builder.cost;
         this.memory = builder.memory;
+        this.actionPoints = builder.actionPoints;
+        this.shape = builder.shape;
         this.breaksLoops = builder.breaksLoops;
         this.common = builder.common;
         this.nameKey = nameKey;
-        this.behaviour = builder.behaviour;
+        this.behaviour = Optional.ofNullable(builder.behaviour);
     }
 
     /**
@@ -99,14 +105,24 @@ public final class LogicNodeType {
         return category;
     }
 
-    /** The inputs in display order. */
+    /** Every declared input in display order; a node shows {@link #inputs(NodeSettingsView)}. */
     public List<LogicPort> inputs() {
         return inputs;
     }
 
-    /** The outputs in display order. */
+    /** Every declared output in display order; a node shows {@link #outputs(NodeSettingsView)}. */
     public List<LogicPort> outputs() {
         return outputs;
+    }
+
+    /** The inputs a node with {@code settings} shows, by the type's {@link PortShape}. */
+    public List<LogicPort> inputs(NodeSettingsView settings) {
+        return shape.inputs(this, settings);
+    }
+
+    /** The outputs a node with {@code settings} shows, by the type's {@link PortShape}. */
+    public List<LogicPort> outputs(NodeSettingsView settings) {
+        return shape.outputs(this, settings);
     }
 
     /** The settings in display order. */
@@ -132,6 +148,11 @@ public final class LogicNodeType {
     /** Longs of memory a node of this type keeps between runs (and saves). */
     public int memory() {
         return memory;
+    }
+
+    /** Action points each action a node of this type asks for costs; 0 for types that never act. */
+    public int actionPoints() {
+        return actionPoints;
     }
 
     /**
@@ -162,9 +183,12 @@ public final class LogicNodeType {
         return nameKey + ".sentence";
     }
 
-    /** What runs a node of this type; empty for MaxTech's built-in nodes, which the engine runs itself. */
+    /**
+     * What runs a node of this type; empty for the types the engine's host runs itself (MaxTech's built-in nodes and
+     * pack script nodes). The same {@code Optional} every call.
+     */
     public Optional<NodeBehaviour> behaviour() {
-        return Optional.ofNullable(behaviour);
+        return behaviour;
     }
 
     @Override
@@ -184,9 +208,12 @@ public final class LogicNodeType {
         private final List<LogicSetting> settings = new ArrayList<>();
         private int cost = 1;
         private int memory;
+        private int actionPoints;
+        private PortShape shape = PortShape.ALL;
         private boolean breaksLoops;
         private boolean common;
         private @Nullable String langPrefix;
+        private @Nullable String nameKey;
         private @Nullable NodeBehaviour behaviour;
 
         private Builder(String owner, String id) {
@@ -265,6 +292,21 @@ public final class LogicNodeType {
             return this;
         }
 
+        /**
+         * Action points each action the node asks for costs, 0 (never acts) when not set; at most
+         * {@link #MAX_BEHAVIOUR_ACTION_POINTS} with a behaviour.
+         */
+        public Builder actionPoints(int points) {
+            this.actionPoints = points;
+            return this;
+        }
+
+        /** Which declared ports a node shows with its settings; {@link PortShape#ALL} when not set. */
+        public Builder ports(PortShape shape) {
+            this.shape = shape;
+            return this;
+        }
+
         /** Whether a loop may pass through the node (see {@link LogicNodeType#breaksLoops()}); no when not set. */
         public Builder breaksLoops(boolean breaksLoops) {
             this.breaksLoops = breaksLoops;
@@ -289,25 +331,37 @@ public final class LogicNodeType {
             return this;
         }
 
-        /** What runs the node. Required for every node but MaxTech's built-in (bare id) ones. */
+        /**
+         * The node's name key in full, replacing {@code <prefix>node.<path>}; its description and sentence keys follow
+         * it. For types whose keys were fixed before this api (pack script nodes keep the whole id in theirs).
+         */
+        public Builder nameKey(String key) {
+            if (key.isEmpty()) {
+                throw new IllegalArgumentException("Node " + id + " has an empty name key");
+            }
+            this.nameKey = key;
+            return this;
+        }
+
+        /**
+         * What runs the node. Required for every node but those the engine's host runs itself (see
+         * {@link LogicRegistry#register(LogicNodeType)}).
+         */
         public Builder behaviour(NodeBehaviour behaviour) {
             this.behaviour = behaviour;
             return this;
         }
 
         /**
-         * The node type. Throws {@link IllegalArgumentException} when a node with a namespaced id has no behaviour, two
-         * inputs (or two outputs) share a name and type, two settings share a name, the cost or memory is negative, or,
-         * for a node with a behaviour: two inputs (or outputs) share a name, a port carries items or labels, or the
-         * ports, memory or cost pass the {@code MAX_BEHAVIOUR_*} limits (cost at least 1).
+         * The node type. Throws {@link IllegalArgumentException} when two inputs (or two outputs) share a name and
+         * type, two settings share a name, the cost, memory or action points are negative, or, for a node with a
+         * behaviour: two inputs (or outputs) share a name, or the ports, memory, cost or action points pass the
+         * {@code MAX_BEHAVIOUR_*} limits (cost at least 1). Whether a node may lack a behaviour is the registry's
+         * check.
          */
         public LogicNodeType build() {
-            boolean bare = id.indexOf(':') < 0;
-            if (behaviour == null && !bare) {
-                throw new IllegalArgumentException("Node " + id + " has no behaviour");
-            }
-            if (cost < 0 || memory < 0) {
-                throw new IllegalArgumentException("Node " + id + " has a negative cost or memory");
+            if (cost < 0 || memory < 0 || actionPoints < 0) {
+                throw new IllegalArgumentException("Node " + id + " has a negative cost, memory or action points");
             }
             checkPorts(inputs, "inputs");
             checkPorts(outputs, "outputs");
@@ -317,13 +371,13 @@ public final class LogicNodeType {
                     throw new IllegalArgumentException("Node " + id + " has two settings called " + setting.name());
                 }
             }
-            if (behaviour != null) {
-                if (memory > MAX_BEHAVIOUR_MEMORY || cost < 1 || cost > MAX_BEHAVIOUR_COST) {
-                    throw new IllegalArgumentException("Node " + id + " needs a cost from 1 to " + MAX_BEHAVIOUR_COST
-                            + " and at most " + MAX_BEHAVIOUR_MEMORY + " memory slots");
-                }
+            if (behaviour != null && (memory > MAX_BEHAVIOUR_MEMORY || cost < 1 || cost > MAX_BEHAVIOUR_COST
+                    || actionPoints > MAX_BEHAVIOUR_ACTION_POINTS)) {
+                throw new IllegalArgumentException("Node " + id + " needs a cost from 1 to " + MAX_BEHAVIOUR_COST
+                        + ", at most " + MAX_BEHAVIOUR_MEMORY + " memory slots and at most "
+                        + MAX_BEHAVIOUR_ACTION_POINTS + " action points");
             }
-            return new LogicNodeType(this, prefix() + "node." + path);
+            return new LogicNodeType(this, nameKey != null ? nameKey : prefix() + "node." + path);
         }
 
         private void checkPorts(List<LogicPort> ports, String what) {
@@ -334,10 +388,6 @@ public final class LogicNodeType {
                         : seen.add(port.name() + '/' + port.type().id());
                 if (!free) {
                     throw new IllegalArgumentException("Node " + id + " has two " + what + " called " + port.name());
-                }
-                if (behaviour != null && port.type().fixed()) {
-                    throw new IllegalArgumentException(
-                            "Node " + id + ": a node with a behaviour has no " + port.type().id() + " ports");
                 }
             }
             if (behaviour != null && ports.size() > MAX_BEHAVIOUR_PORTS) {

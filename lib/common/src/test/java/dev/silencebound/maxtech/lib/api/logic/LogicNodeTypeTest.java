@@ -56,6 +56,9 @@ class LogicNodeTypeTest {
                 .output("out", LogicPortType.YES_NO).build();
         assertEquals("gui.x.rules.node.and", prefixed.nameKey());
         assertEquals("gui.x.rules.port.out", prefixed.outputs().getFirst().nameKey());
+        LogicNodeType named = LogicNodeType.builder("maxtech_storage", "mypack:clamp")
+                .nameKey("gui.maxtech_storage.logic.node.mypack:clamp").build();
+        assertEquals("gui.maxtech_storage.logic.node.mypack:clamp.sentence", named.sentenceKey());
     }
 
     @Test
@@ -68,8 +71,59 @@ class LogicNodeTypeTest {
     }
 
     @Test
-    void anAddonNodeNeedsABehaviour() {
-        assertThrows(IllegalArgumentException.class, () -> LogicNodeType.builder("mymod", "mymod:x").build());
+    void behaviourNodesMayUseItemAndLabelPortsAndAct() {
+        LogicNodeType type = addon("mymod:send").requiredInput("do", LogicPortType.EVENT)
+                .input("item", LogicPortType.ITEM).input("to", LogicPortType.LABEL).actionPoints(2).build();
+        assertEquals(2, type.actionPoints());
+        assertEquals(LogicPortType.ITEM, type.inputs().get(1).type());
+        assertEquals(0, addon("mymod:x").build().actionPoints());
+        assertThrows(IllegalArgumentException.class,
+                () -> addon("mymod:x").actionPoints(LogicNodeType.MAX_BEHAVIOUR_ACTION_POINTS + 1).build());
+        assertThrows(IllegalArgumentException.class, () -> addon("mymod:x").actionPoints(-1).build());
+    }
+
+    @Test
+    void behaviourIsTheSameOptionalEveryCall() {
+        LogicNodeType type = addon("mymod:x").build();
+        assertSame(type.behaviour(), type.behaviour());
+    }
+
+    @Test
+    void portShapesPickThePortsSettingsAsk() {
+        LogicNodeType steps = LogicNodeType.builder("maxtech_storage", "steps").input("a", LogicPortType.EVENT)
+                .input("b", LogicPortType.EVENT).input("c", LogicPortType.EVENT).output("x", LogicPortType.NUMBER)
+                .output("y", LogicPortType.NUMBER).numberSetting("n", 1, 3, 1)
+                .ports(PortShape.leading("n", n -> n + 1, n -> n)).build();
+        assertEquals(List.of("a", "b"), names(steps.inputs(view(1, ""))));
+        assertEquals(List.of("x"), names(steps.outputs(view(1, ""))));
+        assertEquals(3, steps.inputs(view(5, "")).size(), "capped at the declared ports");
+        LogicNodeType constant = LogicNodeType.builder("maxtech_storage", "constant")
+                .output("value", LogicPortType.NUMBER).output("value", LogicPortType.YES_NO)
+                .setting(LogicSetting.choice("kind", List.of("number", "yes_no"), "k"))
+                .ports(PortShape.chosenOutput("kind")).build();
+        assertEquals(LogicPortType.YES_NO, constant.outputs(view(0, "yes_no")).getFirst().type());
+        assertEquals(LogicPortType.NUMBER, constant.outputs(view(0, "nonsense")).getFirst().type());
+        assertEquals(1, constant.outputs(view(0, "")).size());
+        assertEquals(2, addon("mymod:x").output("a", LogicPortType.EVENT).output("b", LogicPortType.EVENT).build()
+                .outputs(view(0, "")).size(), "every port by default");
+    }
+
+    private static NodeSettingsView view(long number, String text) {
+        return new NodeSettingsView() {
+            @Override
+            public long number(String name) {
+                return number;
+            }
+
+            @Override
+            public String text(String name) {
+                return text;
+            }
+        };
+    }
+
+    private static List<String> names(List<LogicPort> ports) {
+        return ports.stream().map(LogicPort::name).toList();
     }
 
     @Test
@@ -87,7 +141,6 @@ class LogicNodeTypeTest {
 
     @Test
     void behaviourNodesStayInTheirLimits() {
-        assertThrows(IllegalArgumentException.class, () -> addon("mymod:x").input("item", LogicPortType.ITEM).build());
         assertThrows(IllegalArgumentException.class, () -> addon("mymod:x").cost(0).build());
         assertThrows(IllegalArgumentException.class,
                 () -> addon("mymod:x").cost(LogicNodeType.MAX_BEHAVIOUR_COST + 1).build());

@@ -27,6 +27,11 @@ import net.neoforged.fml.common.EventBusSubscriber;
  * {@code fixtures/logic_graph_bare_ids.snbt} names its nodes by their bare ids, each id decodes to the type
  * {@link NodeTypes} holds, which Lib's registry has under the same bare id (registered during mod construction, before
  * the freeze), and the graph saves back unchanged.
+ * <p>
+ * The fixture is what the code before the api (main at 3999f7d) saved: a throwaway GameTest there built a graph of 12
+ * node kinds (item, tag, text, choice, number and flag settings, a sequence, a parameter) with
+ * {@code LogicGraph}/{@code LogicNode}, encoded it with {@code LogicKey.GRAPH_CODEC} through {@code RegistryOps} over
+ * {@code NbtOps}, and wrote {@code Tag.toString()} to this file.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class LogicSavedGraphGameTests {
@@ -53,8 +58,8 @@ public final class LogicSavedGraphGameTests {
         RegistryOps<Tag> ops = RegistryOps.create(NbtOps.INSTANCE, helper.getLevel().registryAccess());
         LogicGraph<LogicKey> graph = LogicKey.GRAPH_CODEC.parse(ops, saved)
                 .getOrThrow(message -> new GameTestAssertException("the saved graph does not load: " + message));
-        helper.assertValueEqual(graph.nodes().size(), 8, "nodes");
-        helper.assertValueEqual(graph.wires().size(), 7, "wires");
+        helper.assertValueEqual(graph.nodes().size(), 12, "nodes");
+        helper.assertValueEqual(graph.wires().size(), 10, "wires");
         helper.assertTrue(LogicRegistry.isFrozen(), "Lib's logic registry is frozen once the game runs");
         for (LogicNode<LogicKey> node : graph.nodes()) {
             String id = node.type().id();

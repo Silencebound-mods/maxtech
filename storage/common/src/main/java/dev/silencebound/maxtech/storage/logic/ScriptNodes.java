@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.logic;
 
+import dev.silencebound.maxtech.lib.api.logic.LogicRegistry;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -13,7 +14,9 @@ import java.util.regex.Pattern;
 /**
  * Node types a pack adds with scripts (KubeJS through {@code compat.kubejs}; tests directly). Types are registered
  * once, while the game starts, before any graph loads, and never change after {@link #close}: saved graphs name them by
- * id. Their ids are {@code namespace:path}, so they never clash with Storage's own (which have no namespace).
+ * id. Their ids are {@code namespace:path}, so they never clash with Storage's own (which have no namespace), and they
+ * go into Lib's {@link LogicRegistry} with every other node id, so one another mod's node already has fails to
+ * register.
  *
  * <p>
  * A graph that names a script type no script registers now (the script was removed) still loads: the node becomes a
@@ -94,6 +97,8 @@ public final class ScriptNodes {
         }
         NodeType type = new NodeType(id, base, spec.categoryValue(), Op.SCRIPT, inputs, outputs, settings,
                 spec.costValue(), spec.memoryValue(), false, false, logic, false);
+        // Lib's registry holds every node id: a clash with another mod's node fails here, before anything is kept.
+        LogicRegistry.register(NodeTypes.apiType(type));
         BY_ID.put(id, type);
         ENGLISH.putAll(texts);
         return type;
@@ -167,6 +172,9 @@ public final class ScriptNodes {
 
     /** Forgets every script type; tests only. */
     static synchronized void clearForTests() {
+        for (String id : BY_ID.keySet()) {
+            LogicRegistry.unregisterForTests(id);
+        }
         BY_ID.clear();
         ENGLISH.clear();
         MISSING.clear();

@@ -15,6 +15,8 @@ import dev.silencebound.maxtech.lib.api.logic.LogicPortType;
 import dev.silencebound.maxtech.lib.api.logic.LogicRegistry;
 import dev.silencebound.maxtech.lib.api.logic.LogicSetting;
 import dev.silencebound.maxtech.lib.api.logic.LogicSettingKind;
+import dev.silencebound.maxtech.lib.api.logic.NodeSettingsView;
+import dev.silencebound.maxtech.lib.api.logic.PortShape;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -942,8 +944,9 @@ public final class NodeTypes {
     }
 
     /**
-     * Saved as the type's id. An unknown id fails to decode, except a script type's id ({@code namespace:path}) that no
-     * script registers now: it decodes to a stand-in ({@link ScriptNodes#missing}), so the graph is kept.
+     * Saved as the type's id, resolved through Lib's {@link LogicRegistry} ({@link #byId}). An unknown bare id fails to
+     * decode. A namespaced id ({@code namespace:path}) Storage cannot run, because no script registers it now or it is
+     * another mod's node, decodes to a stand-in ({@link ScriptNodes#missing}), so the graph is kept.
      */
     public static final Codec<NodeType> CODEC = Codec.STRING
             .comapFlatMap(id -> byId(id).or(() -> ScriptNodes.missing(id)).map(DataResult::success)
@@ -962,11 +965,15 @@ public final class NodeTypes {
         return type;
     }
 
-    /** {@code type} as Lib's logic api describes it: a built-in node with a bare id, run by Storage's evaluator. */
-    private static LogicNodeType apiType(NodeType type) {
+    /**
+     * {@code type} as Lib's logic api describes it: a type Storage's evaluator runs (a built-in one with a bare id, or
+     * a pack script type), so without a behaviour, owned by Storage.
+     */
+    static LogicNodeType apiType(NodeType type) {
         LogicNodeType.Builder builder = LogicNodeType.builder(MaxtechStorage.MOD_ID, type.id())
                 .category(LogicCategory.valueOf(type.category().name())).cost(type.cost()).memory(type.memory())
-                .breaksLoops(type.breaksLoops()).common(type.common()).langPrefix(LogicLang.PREFIX);
+                .actionPoints(type.actionPoints()).breaksLoops(type.breaksLoops()).common(type.common())
+                .langPrefix(LogicLang.PREFIX).nameKey(type.nameKey()).ports(portShape(type));
         for (Port port : type.inputs()) {
             builder.input(apiPort(port));
         }
@@ -978,6 +985,31 @@ public final class NodeTypes {
                     spec.max(), spec.defaultValue(), spec.choices(), spec.required(), spec.nameKey()));
         }
         return builder.build();
+    }
+
+    /** How {@link NodeType#inputs(NodeSettings)} and {@code outputs} pick ports, for the api type. */
+    private static PortShape portShape(NodeType type) {
+        return switch (type.op()) {
+            case SEQUENCE -> PortShape.leading(Sequences.STEPS, Sequences::inputCount, Sequences::outputCount);
+            case CONSTANT, PARAMETER -> PortShape.chosenOutput(KIND);
+            default -> PortShape.ALL;
+        };
+    }
+
+    /** {@code settings} of a node of {@code type} as the api's {@link PortShape}s read them. */
+    static NodeSettingsView settingsView(NodeType type, NodeSettings<?> settings) {
+        return new NodeSettingsView() {
+            @Override
+            public long number(String name) {
+                return type.setting(name).map(spec -> spec.clamp(settings.number(name).orElse(spec.defaultValue())))
+                        .orElse(0L);
+            }
+
+            @Override
+            public String text(String name) {
+                return settings.text(name).orElse("");
+            }
+        };
     }
 
     private static LogicPort apiPort(Port port) {
@@ -1176,8 +1208,15 @@ public final class NodeTypes {
         return Collections.unmodifiableList(all);
     }
 
-    /** The registered type {@code id}: one of Storage's or a script's ({@link ScriptNodes}). */
+    /**
+     * The type {@code id} as Storage runs it: one of Storage's or a script's ({@link ScriptNodes}). Lib's
+     * {@link LogicRegistry} holds every node id; an id it lacks is no type, and one of another mod's nodes is none
+     * Storage runs yet (empty).
+     */
     public static Optional<NodeType> byId(String id) {
+        if (LogicRegistry.node(id).isEmpty()) {
+            return Optional.empty();
+        }
         NodeType type = BY_ID.get(id);
         return type != null ? Optional.of(type) : ScriptNodes.byId(id);
     }

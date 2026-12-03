@@ -69,6 +69,66 @@ class LogicTableTest {
     }
 
     @Test
+    void onlyStorageRegistersTypesWithoutABehaviour() {
+        LogicTable table = new LogicTable();
+        assertThrows(IllegalArgumentException.class,
+                () -> table.register(LogicNodeType.builder("mymod", "mymod:x").build()));
+        table.register(LogicNodeType.builder("maxtech_storage", "mypack:script").build());
+        assertTrue(table.node("mypack:script").isPresent());
+    }
+
+    @Test
+    void hitsReturnTheSameOptional() {
+        LogicTable table = new LogicTable();
+        table.register(addon("mymod:x"));
+        SensorReading progress = table.register(reading("progress"));
+        assertSame(table.node("mymod:x"), table.node("mymod:x"));
+        assertSame(table.reading(progress.id()), table.reading(progress.id()));
+        assertSame(table.node("mymod:none"), table.node("mymod:other"), "misses are the empty Optional");
+    }
+
+    @Test
+    void unregisterWorksOnlyBeforeTheFreeze() {
+        LogicTable table = new LogicTable();
+        table.register(addon("mymod:x"));
+        table.unregister("mymod:x");
+        assertTrue(table.node("mymod:x").isEmpty());
+        assertTrue(table.nodes().isEmpty());
+        table.register(addon("mymod:x"));
+        table.freeze();
+        assertThrows(IllegalStateException.class, () -> table.unregister("mymod:x"));
+    }
+
+    @Test
+    void freezeWaitsForARunningRegistration() throws Exception {
+        LogicTable table = new LogicTable();
+        java.util.concurrent.CountDownLatch inside = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        Thread registering = new Thread(() -> {
+            synchronized (table) {
+                inside.countDown();
+                try {
+                    release.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                table.register(addon("mymod:during"));
+            }
+        });
+        registering.start();
+        inside.await();
+        Thread freezing = new Thread(table::freeze);
+        freezing.start();
+        freezing.join(200);
+        assertFalse(table.isFrozen(), "the freeze waits for the registration's lock");
+        release.countDown();
+        registering.join();
+        freezing.join();
+        assertTrue(table.isFrozen());
+        assertTrue(table.node("mymod:during").isPresent(), "the registration finished before the freeze");
+    }
+
+    @Test
     void registeringAfterFreezeThrows() {
         LogicTable table = new LogicTable();
         table.register(core("maxtech_storage", "or"));
