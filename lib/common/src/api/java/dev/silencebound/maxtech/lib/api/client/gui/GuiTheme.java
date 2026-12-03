@@ -16,6 +16,9 @@ public enum GuiTheme {
     /** Black panels, white edges and text, no gradients. */
     HIGH_CONTRAST("high_contrast");
 
+    /** The constants, kept so resolving a config value every frame copies no array. */
+    private static final GuiTheme[] ALL = values();
+
     private final String configName;
 
     GuiTheme(String configName) {
@@ -38,7 +41,7 @@ public enum GuiTheme {
 
     /** The theme a config value names; anything unknown is {@link #DARK}. */
     public static GuiTheme fromConfig(String value) {
-        for (GuiTheme theme : values()) {
+        for (GuiTheme theme : ALL) {
             if (theme.configName.equals(value)) {
                 return theme;
             }

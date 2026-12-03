@@ -1327,7 +1327,7 @@ public final class RecipeEditorScreen extends TerminalSubScreen {
             colour = AccentFrame.label();
         }
         if (colour == Accent.palette().amber()) {
-            graphics.fill(x - 2, y - 2, x + width, y + 9, 0x40E0A030);
+            graphics.fill(x - 2, y - 2, x + width, y + 9, Accent.withAlpha(Accent.palette().amber(), 0x40));
         }
         AccentFrame.text(graphics, font, text, x, y, width - 2, colour, mouseX, mouseY);
     }

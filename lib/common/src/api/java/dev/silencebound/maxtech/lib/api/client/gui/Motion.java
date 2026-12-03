@@ -6,7 +6,7 @@ import org.jetbrains.annotations.ApiStatus;
 
 /**
  * The toolkit's animation timing: durations, an ease-out curve and two small state holders a widget keeps as fields
- * ({@link Fade} for hovers, {@link Tween} for positions, bars and counts). Animations run on the client's frame time
+ * ({@link Fade} for hovers, {@link Tween} for positions and bars). Animations run on the client's frame time
  * ({@link #now()}), never on ticks, snap to whole pixels and never delay input: a click acts at once and the animation
  * follows. The player's {@link GuiMotion} level sets durations to zero instead of taking another code path. Nothing
  * here allocates per frame. Client thread only, except the pure math.
@@ -23,8 +23,6 @@ public final class Motion {
     public static final int SLIDE_MS = 140;
     /** How long a bar takes to ease up to a new value; about one or two server updates. */
     public static final int BAR_MS = 120;
-    /** How long a count takes to tick up, however far it jumps. */
-    public static final int COUNT_MS = 300;
     /** The longest frame gap a fade advances by, so a stalled frame does not skip an animation. */
     static final int MAX_STEP_MS = 50;
 
@@ -108,8 +106,8 @@ public final class Motion {
     }
 
     /**
-     * A whole number that eases to its target: a tab indicator's position, a bar's filled pixels, a count. Keep one per
-     * animated value and read {@link #value} each frame. Mutable; client thread.
+     * A whole number that eases to its target: a tab indicator's position, a bar's filled pixels. Keep one per animated
+     * value and read {@link #value} each frame. Mutable; client thread.
      */
     public static final class Tween {
         private long from;

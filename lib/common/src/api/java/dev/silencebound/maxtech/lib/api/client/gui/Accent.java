@@ -166,11 +166,23 @@ public final class Accent {
     private static final float MIN_LABEL_SCALE = 0.6F;
 
     private static volatile Supplier<String> themeSource = GuiTheme.DARK::configName;
-    /** Fitted accent themes per GUI theme, by identity; filled on first use, so drawing allocates nothing after. */
+    /**
+     * Fitted accent themes per GUI theme, by identity; filled on first use, so drawing allocates nothing after. Mods
+     * keep their themes in constants, so a few entries cover them; a cache that grows past {@link #FITTED_MAX} (themes
+     * made per frame) starts over instead of growing.
+     */
     private static final Map<GuiTheme, IdentityHashMap<AccentTheme, AccentTheme>> FITTED = new EnumMap<>(
             GuiTheme.class);
+    /** The most fitted themes kept per GUI theme. */
+    static final int FITTED_MAX = 16;
 
     private Accent() {
+    }
+
+    /** How many fitted themes the cache holds for {@code look}; for tests. */
+    static int fittedCount(GuiTheme look) {
+        IdentityHashMap<AccentTheme, AccentTheme> cache = FITTED.get(look);
+        return cache == null ? 0 : cache.size();
     }
 
     /**
@@ -202,7 +214,8 @@ public final class Accent {
 
     /**
      * {@code theme} fitted to the current GUI theme ({@link Palette#fit}); the same instance in the dark theme. Cached
-     * per instance, so keep a mod's theme in a constant. Client thread.
+     * per instance (a few per GUI theme), so keep a mod's theme in a constant: a theme made anew every frame works but
+     * is fitted again each time. Client thread.
      */
     public static AccentTheme theme(AccentTheme theme) {
         GuiTheme look = guiTheme();
@@ -216,6 +229,9 @@ public final class Accent {
         }
         AccentTheme fitted = cache.get(theme);
         if (fitted == null) {
+            if (cache.size() >= FITTED_MAX) {
+                cache.clear();
+            }
             fitted = Palette.fit(theme, look);
             cache.put(theme, fitted);
         }

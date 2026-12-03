@@ -67,25 +67,40 @@ public final class AccentTabRow {
     private final Motion.Tween slideX = new Motion.Tween();
     private final Motion.Tween slideWidth = new Motion.Tween();
     private int active;
+    /** Where the lit face is drawn this frame, set by {@link #slide}. */
+    private int litX;
+    private int litWidth;
     private AccentTheme theme = AccentTheme.LIB;
 
     /** Lays out {@code tabs} from ({@code x}, {@code y}) to the right; the first tab is active. */
     public AccentTabRow(Font font, int x, int y, List<Tab> tabs) {
+        this(x, y, tabs, measure(font, tabs));
+    }
+
+    /** Lays out {@code tabs} with the given widths (measured by the font, or given by a test). */
+    AccentTabRow(int x, int y, List<Tab> tabs, int[] widths) {
         this.tabs = List.copyOf(tabs);
         this.y = y;
         int size = this.tabs.size();
         this.xs = new int[size];
-        this.widths = new int[size];
+        this.widths = widths.clone();
         this.badges = new String[size];
         this.fades = new Motion.Fade[size];
         for (int i = 0; i < size; i++) {
             fades[i] = new Motion.Fade();
-            Tab tab = this.tabs.get(i);
-            badges[i] = badgeText(tab.count());
-            widths[i] = tabWidth(TextScale.width(font, tab.label()),
-                    badges[i].isEmpty() ? 0 : TextScale.width(font, badges[i]));
+            badges[i] = badgeText(this.tabs.get(i).count());
         }
-        positions(x, widths, xs);
+        positions(x, this.widths, xs);
+    }
+
+    private static int[] measure(Font font, List<Tab> tabs) {
+        int[] out = new int[tabs.size()];
+        for (int i = 0; i < out.length; i++) {
+            Tab tab = tabs.get(i);
+            String badge = badgeText(tab.count());
+            out[i] = tabWidth(TextScale.width(font, tab.label()), badge.isEmpty() ? 0 : TextScale.width(font, badge));
+        }
+        return out;
     }
 
     /** Draws the row in {@code theme}'s colours instead of Lib's cyan. */
@@ -161,6 +176,18 @@ public final class AccentTabRow {
         return AccentButton.COMPACT_HEIGHT;
     }
 
+    /** Moves the lit face toward the active tab: it slides with full motion, in whole pixels, and jumps without. */
+    void slide(long now, GuiMotion motion) {
+        int duration = motion.transitions() ? Motion.SLIDE_MS : 0;
+        litX = (int) slideX.to(xs[active], now, duration);
+        litWidth = (int) slideWidth.to(widths[active], now, duration);
+    }
+
+    /** The lit face's left edge after the last {@link #slide}. */
+    int litX() {
+        return litX;
+    }
+
     /** Draws the row. */
     public void draw(GuiGraphicsExtractor graphics, Font font, int mouseX, int mouseY) {
         int hovered = tabAt(mouseX, mouseY);
@@ -172,10 +199,7 @@ public final class AccentTabRow {
             Accent.face(graphics, xs[i], y, widths[i], height, fades[i].update(i == hovered, now, motion), theme);
         }
         if (xs.length > 0) {
-            // The lit face slides from the old tab to the new one, in whole pixels.
-            int duration = motion.transitions() ? Motion.SLIDE_MS : 0;
-            int litX = (int) slideX.to(xs[active], now, duration);
-            int litWidth = (int) slideWidth.to(widths[active], now, duration);
+            slide(now, motion);
             Accent.litFace(graphics, litX, y, litWidth, height, theme);
         }
         for (int i = 0; i < xs.length; i++) {

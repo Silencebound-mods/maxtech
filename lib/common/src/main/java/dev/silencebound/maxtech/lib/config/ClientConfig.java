@@ -165,11 +165,11 @@ public final class ClientConfig {
         }
     }
 
-    private static boolean validGuiTheme(String value) {
+    static boolean validGuiTheme(String value) {
         return "dark".equals(value) || "light".equals(value) || "high_contrast".equals(value);
     }
 
-    private static boolean validGuiMotion(String value) {
+    static boolean validGuiMotion(String value) {
         return "full".equals(value) || "minimal".equals(value) || "off".equals(value);
     }
 
