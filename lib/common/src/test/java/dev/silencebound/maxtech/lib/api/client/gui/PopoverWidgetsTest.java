@@ -22,6 +22,13 @@ class PopoverWidgetsTest {
     }
 
     @Test
+    void theCurrentOptionIsFoundAmongTheOptions() {
+        AccentStatus[] options = AccentStatus.values();
+        assertEquals(2, AccentDropdown.indexOf(options, AccentStatus.ERROR));
+        assertEquals(-1, AccentDropdown.indexOf(new AccentStatus[]{AccentStatus.OK}, AccentStatus.OFF));
+    }
+
+    @Test
     void theFaceKeepsRoomForTheChevron() {
         int face = AccentDropdown.faceWidth(50);
         assertEquals(50 + 3 * AccentDropdown.PAD + AccentDropdown.CHEVRON, face);

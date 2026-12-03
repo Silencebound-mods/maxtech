@@ -112,6 +112,19 @@ public class AccentDropdown extends ExtractButton {
         return Math.floorMod(from + steps, count);
     }
 
+    /**
+     * Where {@code value} is among {@code options} (by {@code equals}; enum constants and other fixed choices), or -1;
+     * for a dropdown's current option. Allocates nothing.
+     */
+    public static <T> int indexOf(T[] options, T value) {
+        for (int i = 0; i < options.length; i++) {
+            if (options[i].equals(value)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
     /** The steps a wheel turn of {@code scrollY} notches means: down (negative) is the next option. */
     public static int wheelSteps(double scrollY) {
         return scrollY < 0 ? 1 : scrollY > 0 ? -1 : 0;
