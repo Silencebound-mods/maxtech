@@ -42,9 +42,10 @@ public final class TeamBudget {
 
     /**
      * One team's current second and the checks and action points used in it (more than the budget when a run
-     * overspent).
+     * overspent). A caller that checks and spends many times in one tick (a controller's task, once per graph) keeps
+     * the team's window from {@link #window} for that tick instead of looking it up each time.
      */
-    private static final class Window {
+    static final class Window {
         long second;
         long used;
         long points;
@@ -52,6 +53,36 @@ public final class TeamBudget {
         long total;
         /** Every action point charged since the server started. */
         long pointsTotal;
+
+        /**
+         * {@link TeamBudget#wait} for this window (from {@link TeamBudget#window} for {@code gameTime}) under
+         * {@code limit}.
+         */
+        int waitChecks(int limit, long gameTime) {
+            return used < limit ? 0 : untilNextSecond(gameTime);
+        }
+
+        /**
+         * {@link TeamBudget#waitActions} for this window (from {@link TeamBudget#window} for {@code gameTime}) under
+         * {@code limit}.
+         */
+        int waitPoints(int limit, long gameTime) {
+            return points < limit ? 0 : untilNextSecond(gameTime);
+        }
+
+        /** {@link TeamBudget#spend} for this window. */
+        void spend(int checks) {
+            used += checks;
+            total += checks;
+        }
+
+        /** {@link TeamBudget#spendActions} for this window. */
+        void spendPoints(int spent) {
+            if (spent > 0) {
+                points += spent;
+                pointsTotal += spent;
+            }
+        }
     }
 
     private TeamBudget() {
@@ -122,8 +153,7 @@ public final class TeamBudget {
      * until the next second, when it may try again.
      */
     public static int wait(UUID team, long gameTime) {
-        Window window = window(team, gameTime);
-        return window.used < limit() ? 0 : untilNextSecond(gameTime);
+        return window(team, gameTime).waitChecks(limit(), gameTime);
     }
 
     /**
@@ -131,25 +161,19 @@ public final class TeamBudget {
      * otherwise the ticks until the next second.
      */
     public static int waitActions(UUID team, long gameTime) {
-        Window window = window(team, gameTime);
-        return window.points < actionLimit() ? 0 : untilNextSecond(gameTime);
+        return window(team, gameTime).waitPoints(actionLimit(), gameTime);
     }
 
     /** Counts {@code checks} a run used against {@code team}; an overspend is owed by the next second. */
     public static void spend(UUID team, int checks, long gameTime) {
-        Window window = window(team, gameTime);
-        window.used += checks;
-        window.total += checks;
+        window(team, gameTime).spend(checks);
     }
 
     /** Counts {@code points} a run's actions cost against {@code team}; an overspend is owed by the next second. */
     public static void spendActions(UUID team, int points, long gameTime) {
-        if (points <= 0) {
-            return;
+        if (points > 0) {
+            window(team, gameTime).spendPoints(points);
         }
-        Window window = window(team, gameTime);
-        window.points += points;
-        window.pointsTotal += points;
     }
 
     /**
@@ -217,7 +241,11 @@ public final class TeamBudget {
         return (int) (SECOND - Math.floorMod(gameTime, SECOND));
     }
 
-    private static Window window(UUID team, long gameTime) {
+    /**
+     * {@code team}'s window, rolled to the second of {@code gameTime}: the object every method here counts in, so what
+     * a caller spends through it is seen by all. Valid within the tick of {@code gameTime}.
+     */
+    static Window window(UUID team, long gameTime) {
         Window window = WINDOWS.get(team);
         if (window == null) {
             window = new Window();

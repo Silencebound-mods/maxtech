@@ -110,6 +110,12 @@ finish)` and keep `tick()` free of allocation, since it runs inside the measured
   (`-Pgametest.jfr=<file.jfr>,settings=<fast.jfc>`) and `-Pgametest.repeat=100` to get a few hundred samples in the
   measured code. Repeated copies run side by side in one level, so level-wide budgets fail then; only the profile
   counts.
+- On 1.21.1 the build has no `-Pgametest.repeat` (checked 2026-12-03: nothing in build-logic reads it) and a run is
+  the whole suite. For a hot path of a few microseconds per tick, a scratch GameTest that loops the path inside one
+  task run (tens of thousands of iterations, timed with `nanoTime`) gives stable numbers and enough JFR samples; keep
+  it out of the commit. Add `JAVA_TOOL_OPTIONS="-XX:+UnlockDiagnosticVMOptions -XX:+DebugNonSafepoints"` to the
+  Gradle call: without it JFR puts inlined frames on the wrong method (the logic speed PR, 2026-12-03:
+  `DeviceLink.adapter` showed 37% self time that belonged to `LogicEvaluator.matters`).
 
 Record what a profile or bench taught you about an API's cost in `neoforge-1-21-1/SKILL.md` or `storage-facts.md`, like
 the transaction stack walk above.

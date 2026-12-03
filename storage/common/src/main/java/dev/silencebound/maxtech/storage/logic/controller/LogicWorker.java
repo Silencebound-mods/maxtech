@@ -2889,6 +2889,11 @@ public final class LogicWorker
             }
         }
         UUID team = TeamBudget.team(level, device);
+        // One lookup of the team's window and limits per task run, not per graph: the window is the object the
+        // static methods count in, so a sensor's charge during a run is seen here too.
+        TeamBudget.Window budget = TeamBudget.window(team, gameTime);
+        int checkLimit = TeamBudget.limit();
+        int pointLimit = TeamBudget.actionLimit();
         long due = remotePass(level, gameTime);
         waiting = 0;
         if (pendingDisplays > 0 && displayDue <= gameTime) {
@@ -2956,10 +2961,10 @@ public final class LogicWorker
                 continue;
             }
             // A run needs checks, and action points too when the graph can act; the one used up is what it waits for.
-            int wait = TeamBudget.wait(team, gameTime);
+            int wait = budget.waitChecks(checkLimit, gameTime);
             Budget needed = Budget.CHECKS;
             if (wait == 0 && evaluator.graph().acts()) {
-                wait = TeamBudget.waitActions(team, gameTime);
+                wait = budget.waitPoints(pointLimit, gameTime);
                 needed = Budget.ACTIONS;
             }
             if (wait > 0) {
@@ -2977,8 +2982,8 @@ public final class LogicWorker
             now = gameTime;
             depthNow = graph.pendingDepth;
             graph.pendingDepth = 0;
-            budgetLeft = Math.max(1, TeamBudget.limit() - TeamBudget.used(team, gameTime));
-            pointsLeft = Math.max(1, TeamBudget.actionLimit() - TeamBudget.actionsUsed(team, gameTime));
+            budgetLeft = Math.max(1, checkLimit - budget.used);
+            pointsLeft = Math.max(1, pointLimit - budget.points);
             extraChecks = 0;
             extraPoints = 0;
             boolean timed = NetworkProfiler.on();
@@ -3000,11 +3005,11 @@ public final class LogicWorker
             int cost = evaluator.lastCost() + extraChecks;
             graph.lastCost = cost;
             graph.rate.add(cost, gameTime);
-            TeamBudget.spend(team, cost, gameTime);
+            budget.spend(cost);
             int points = evaluator.lastActionPoints() + extraPoints;
             graph.lastPoints = points;
             graph.pointsRate.add(points, gameTime);
-            TeamBudget.spendActions(team, points, gameTime);
+            budget.spendPoints(points);
             countChecks(cost, points, gameTime);
             if (evaluator.scriptFailedNode() >= 0) {
                 pauseForScript(graph, evaluator.scriptFailedNode(), evaluator.scriptFailure());

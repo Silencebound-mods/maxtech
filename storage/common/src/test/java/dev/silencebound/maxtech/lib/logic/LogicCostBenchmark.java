@@ -233,13 +233,23 @@ class LogicCostBenchmark {
                 case ITEM -> settings.withItem(spec.name(), "item" + copy);
                 case FLUID -> settings.withItem(spec.name(), "fluid" + copy);
                 case TAG -> settings.withItem(spec.name(), "#tag" + copy);
-                // A move goes from the network ("from" empty) to a label.
-                case LABEL -> spec.name().equals("from") ? settings : settings.withText(spec.name(), "L" + copy);
-                case TEXT -> settings.withText(spec.name(), "text" + copy);
+                // A move goes from the network ("from" empty) to a label; a craft is asked of this network (a
+                // request craft's "network" names only a network, empty for its own).
+                case LABEL -> spec.name().equals("from") || spec.name().equals(StorageActions.NETWORK)
+                        ? settings
+                        : settings.withText(spec.name(), "L" + copy);
+                // A step is names its step by number when no sequence is wired in.
+                case TEXT -> settings.withText(spec.name(),
+                        spec.name().equals(Sequences.WHICH) ? String.valueOf(copy + 1) : "text" + copy);
                 default -> settings;
             };
         }
         return settings;
+    }
+
+    /** Copies of {@code type} in its graph: a rule holds at most {@link Parameters#MAX} parameters. */
+    private static int copies(NodeType type) {
+        return type == NodeTypes.PARAMETER ? Parameters.MAX : COPIES;
     }
 
     private static CompiledGraph<String> compile(LogicGraph<String> graph, String what) {
@@ -255,7 +265,8 @@ class LogicCostBenchmark {
     }
 
     private static Result measure(NodeType type, CompiledGraph<String> base, ThreadMXBean threads) {
-        CompiledGraph<String> test = compile(graph(type, COPIES), type.id());
+        int copies = copies(type);
+        CompiledGraph<String> test = compile(graph(type, copies), type.id());
         Runner baseline = new Runner(base);
         Runner runner = new Runner(test);
         for (int s = 0; s < WARMUP_SAMPLES; s++) {
@@ -266,7 +277,7 @@ class LogicCostBenchmark {
         for (int s = 0; s < SAMPLES; s++) {
             long b = baseline.sample(RUNS_PER_SAMPLE);
             long t = runner.sample(RUNS_PER_SAMPLE);
-            perNode[s] = (double) (t - b) / RUNS_PER_SAMPLE / COPIES;
+            perNode[s] = (double) (t - b) / RUNS_PER_SAMPLE / copies;
         }
         Arrays.sort(perNode);
         long a0 = allocated(threads);
@@ -274,8 +285,8 @@ class LogicCostBenchmark {
         long a1 = allocated(threads);
         runner.sample(RUNS_PER_SAMPLE);
         long a2 = allocated(threads);
-        double alloc = a0 < 0 ? Double.NaN : (double) ((a2 - a1) - (a1 - a0)) / RUNS_PER_SAMPLE / COPIES;
-        int reads = (test.watches().size() - base.watches().size()) / COPIES;
+        double alloc = a0 < 0 ? Double.NaN : (double) ((a2 - a1) - (a1 - a0)) / RUNS_PER_SAMPLE / copies;
+        int reads = (test.watches().size() - base.watches().size()) / copies;
         int checks = type.cost() + reads * LogicEvaluator.READ_COST
                 + (type == StorageActions.REQUEST_CRAFT ? LogicEvaluator.READ_COST : 0);
         return new Result(type, reads, checks, perNode[SAMPLES / 2], perNode[SAMPLES * 95 / 100], alloc);
@@ -287,12 +298,15 @@ class LogicCostBenchmark {
         if (threads instanceof com.sun.management.ThreadMXBean sun && !sun.isThreadAllocatedMemoryEnabled()) {
             sun.setThreadAllocatedMemoryEnabled(true);
         }
+        // Storage's nodes register when their classes load; the list must hold them too.
+        StorageNodes.init();
+        StorageActions.init();
         List<NodeType> types = NodeTypes.all();
         CompiledGraph<String> base = compile(graph(NodeTypes.CONSTANT, 0), "baseline");
         // Warm the evaluator on every type first, so no type is timed with a JIT profile that saw only the earlier
         // ones.
         for (NodeType type : types) {
-            Runner runner = new Runner(compile(graph(type, COPIES), type.id()));
+            Runner runner = new Runner(compile(graph(type, copies(type)), type.id()));
             for (int s = 0; s < WARMUP_SAMPLES / 4; s++) {
                 runner.sample(RUNS_PER_SAMPLE);
             }

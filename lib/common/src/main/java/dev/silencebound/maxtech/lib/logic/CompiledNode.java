@@ -187,6 +187,16 @@ final class CompiledNode<K> {
         final long[] watchNumbers;
         /** The input the node's item, fluid or tag setting is named after, which takes an item while the rule runs. */
         final String itemInput;
+        /**
+         * Whether the behaviour is a {@link CrossingBehaviour} on a graph watch, which the evaluator runs and asks
+         * itself, without calls through the node's context; then the crossing's mode, limit and switch-back value and
+         * whether a wire leaves its value output.
+         */
+        final boolean crossing;
+        final int crossMode;
+        final long crossThreshold;
+        final long crossSwitchBack;
+        final boolean crossValueUsed;
 
         Behaving(LogicNodeType api, NodeBehaviour behaviour, Object prepared, Port[] inputs, Port[] outputs,
                 boolean[] used, String[] settingNames, SettingKind[] settingKinds, long[] numbers, String[] texts,
@@ -227,6 +237,17 @@ final class CompiledNode<K> {
             }
             this.watchLabels = watchLabels;
             this.watchNumbers = watchNumbers;
+            boolean fast = behaviour instanceof CrossingBehaviour && prepared instanceof CrossingBehaviour.Limits
+                    && watches.length == 1 && watches[0] >= 0 && !signals[0] && memory >= 1 && outputs.length == 3
+                    && outputs[CrossingBehaviour.CROSSED].type() == PortType.EVENT
+                    && outputs[CrossingBehaviour.PAST].type() == PortType.YES_NO
+                    && outputs[CrossingBehaviour.VALUE_OUT].type() == PortType.NUMBER;
+            CrossingBehaviour.Limits limits = fast ? (CrossingBehaviour.Limits) prepared : null;
+            this.crossing = limits != null;
+            this.crossMode = limits == null ? 0 : limits.mode();
+            this.crossThreshold = limits == null ? 0 : limits.threshold();
+            this.crossSwitchBack = limits == null ? 0 : limits.switchBack();
+            this.crossValueUsed = used.length > CrossingBehaviour.VALUE_OUT && used[CrossingBehaviour.VALUE_OUT];
         }
 
         private static String[] names(Port[] ports) {

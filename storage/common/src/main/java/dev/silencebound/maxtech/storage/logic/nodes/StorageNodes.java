@@ -28,6 +28,7 @@ import dev.silencebound.maxtech.lib.api.logic.NodeContext;
 import dev.silencebound.maxtech.lib.api.logic.NodeSettingsView;
 import dev.silencebound.maxtech.lib.logic.CardEdits;
 import dev.silencebound.maxtech.lib.logic.Checks;
+import dev.silencebound.maxtech.lib.logic.CrossingBehaviour;
 import dev.silencebound.maxtech.lib.logic.CompiledGraph;
 import dev.silencebound.maxtech.lib.logic.LogicEvaluator;
 import dev.silencebound.maxtech.lib.logic.LogicLang;
@@ -87,8 +88,8 @@ public final class StorageNodes {
             List.of(Port.output("crossed", EVENT, "Crossed"), Port.output("past", YES_NO, "Past the limit"),
                     Port.output("count", NUMBER, "Count")),
             List.of(ITEM_SETTING, NETWORK_LABEL, CROSS_MODE, THRESHOLD_SETTING, SWITCH_BACK_SETTING), 1, true,
-            List.of(LogicWatch.of(StorageWatch.ITEM_COUNT).item(ITEM_NAME).label(LABEL_NAME)), new Crossing(true),
-            NodeHints.NONE.reachingNetworks());
+            List.of(LogicWatch.of(StorageWatch.ITEM_COUNT).item(ITEM_NAME).label(LABEL_NAME)),
+            new CrossingBehaviour(true), NodeHints.NONE.reachingNetworks());
     public static final NodeType POWER_CHANGES = register("power_changes", "Power changes", NodeCategory.EVENTS,
             List.of(), List.of(Port.output("changed", EVENT, "Changed"), Port.output("powered", YES_NO, "Powered")),
             List.of(), 1, false, List.of(LogicWatch.of(StorageWatch.POWER)), StorageNodes::powerChanges,
@@ -103,7 +104,7 @@ public final class StorageNodes {
                     Port.output(VALUE, NUMBER, "Value")),
             List.of(DEVICE_LABEL, SENSOR_VALUE_NAME, CROSS_MODE, THRESHOLD_SETTING, SWITCH_BACK_SETTING), 1, true,
             List.of(LogicWatch.of(StorageWatch.SENSOR).label(LABEL_NAME).name(StorageNodes::sensorValue)),
-            new Crossing(true), NodeHints.NONE.reachingNetworks());
+            new CrossingBehaviour(true), NodeHints.NONE.reachingNetworks());
     /**
      * The busiest link on the route of the labelled devices (or the controller) crosses a load in percent, with a
      * switch-back value, like the condition switch's link load. Load falls with time and no event says so: while over
@@ -115,7 +116,8 @@ public final class StorageNodes {
                     Port.output("load", NUMBER, "Load")),
             List.of(NETWORK_LABEL, SettingSpec.number(THRESHOLD, 0, 100, 90, "Limit"),
                     SettingSpec.number(SWITCH_BACK, 0, 100, 90, "Switch back at")),
-            1, false, List.of(LogicWatch.of(StorageWatch.LOAD).label(LABEL_NAME)), new Crossing(false), NodeHints.NONE);
+            1, false, List.of(LogicWatch.of(StorageWatch.LOAD).label(LABEL_NAME)), new CrossingBehaviour(false),
+            NodeHints.NONE);
     /** A device with the label joined or left the network, or got or lost the label. */
     public static final NodeType LABEL_DEVICES = register("label_devices", "Labelled device added or removed",
             NodeCategory.EVENTS, List.of(IN_LABEL),
@@ -462,65 +464,6 @@ public final class StorageNodes {
 
     // Behaviours. They run on the server thread during a rule's run and allocate nothing. They set outputs by index,
     // the output's place in its type's list above, which skips the name lookup on every run.
-
-    /**
-     * A value crossing a limit with a switch-back value (count, sensor value, link load): fires when it turns past the
-     * limit; memory is the state ({@link Checks}). Its types' outputs are the event, the yes/no "past the limit" and
-     * the value, in that order.
-     */
-    private record Crossing(boolean hasMode) implements NodeBehaviour {
-        private static final int CROSSED = 0;
-        private static final int PAST = 1;
-        private static final int VALUE_OUT = 2;
-
-        /** The node's mode, limit and switch-back value, worked out when the rule is compiled. */
-        private record Limits(int mode, long threshold, long switchBack) {
-        }
-
-        @Override
-        public Object prepare(NodeSettingsView settings) {
-            int mode = hasMode && "below".equals(settings.text(MODE)) ? Checks.BELOW : Checks.ABOVE;
-            long threshold = settings.number(THRESHOLD);
-            long switchBack = threshold;
-            if (settings.isSet(SWITCH_BACK)) {
-                // The set switch-back value, at most the limit above it (at least the limit below).
-                long wanted = settings.number(SWITCH_BACK);
-                switchBack = mode == Checks.ABOVE ? Math.min(wanted, threshold) : Math.max(wanted, threshold);
-            }
-            return new Limits(mode, threshold, switchBack);
-        }
-
-        @Override
-        public void evaluate(NodeContext context) {
-            Limits limits = (Limits) context.prepared();
-            long current = context.watched(0);
-            context.setNumber(VALUE_OUT, current);
-            long was = context.memory(0);
-            long state = Checks.state(limits.mode, current, limits.threshold, limits.switchBack, 0, was);
-            // The yes/no follows the state on every run, so after a load it shows the remembered state.
-            context.setYes(PAST, state == Checks.YES);
-            if (state == was) {
-                context.explain(LogicLang.WHY_STILL, current,
-                        state == Checks.YES ? limits.switchBack : limits.threshold);
-                return;
-            }
-            context.setMemory(0, state);
-            if (state == Checks.YES) {
-                context.fire(CROSSED);
-            }
-        }
-
-        /** A new value matters only when it crosses (or something reads the value itself). */
-        @Override
-        public boolean matters(NodeContext context, int watch, long current) {
-            if (context.isUsed(VALUE_OUT)) {
-                return true;
-            }
-            Limits limits = (Limits) context.prepared();
-            long was = context.memory(0);
-            return Checks.state(limits.mode, current, limits.threshold, limits.switchBack, 0, was) != was;
-        }
-    }
 
     /** A state change event: fires when {@code state} differs from the remembered one, not on the first look. */
     private static void changeEvent(NodeContext context, long state, int event) {
