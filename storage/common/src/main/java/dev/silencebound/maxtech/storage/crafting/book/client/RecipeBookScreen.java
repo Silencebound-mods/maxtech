@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.storage.crafting.book.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentDropdown;
+import dev.silencebound.maxtech.lib.api.client.gui.RowLayout;
 import dev.silencebound.maxtech.lib.api.client.gui.ScrollBar;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
@@ -25,6 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -49,8 +52,19 @@ public final class RecipeBookScreen extends TerminalSubScreen {
     public static final int HEIGHT = 222;
     private static final int MARGIN = 8;
     private static final int LIST_TOP = 52;
-    private static final int ROW = 20;
-    private static final int ROWS = 7;
+    /** Two lines a row: the output's name and where the recipe came from. */
+    private static final int ROW = Accent.ROW_TWO;
+    /** The rows that fit above the footer line. */
+    private static final int ROWS = 6;
+    /**
+     * Where a row's one-line pieces (worker, priority, switch, mark) sit: centred in the row, which starts 1 px above
+     * y.
+     */
+    private static final int MID = (ROW - 8) / 2 - 1;
+    /** The toolbar's room between its pieces. */
+    private static final int TOOL_GAP = 4;
+    private static final BookList.Filter[] FILTERS = BookList.Filter.values();
+    private static final BookList.Sort[] SORTS = BookList.Sort.values();
     private static final int LIST_WIDTH = 292;
     private static final int WORKER_X = 136;
     private static final int PRIO_X = 228;
@@ -113,27 +127,37 @@ public final class RecipeBookScreen extends TerminalSubScreen {
     @Override
     protected void init() {
         super.init();
-        EditBox box = new EditBox(font, left + MARGIN, top + 20, 150, 14, Component.translatable(BookContent.SEARCH));
+        // The toolbar from measured widths: filter, sort and New as wide as their texts, the search box takes the rest.
+        Component newLabel = Component.translatable(BookContent.NEW);
+        int filterWidth = AccentDropdown.width(font, Component.empty(), FILTERS.length,
+                i -> Component.translatable(filterKey(FILTERS[i])));
+        int sortWidth = AccentDropdown.width(font, Component.empty(), SORTS.length,
+                i -> Component.translatable(sortKey(SORTS[i])));
+        int newWidth = AccentButton.width(font, newLabel);
+        int searchWidth = WIDTH - 2 * MARGIN - filterWidth - sortWidth - newWidth - 3 * TOOL_GAP;
+        RowLayout tools = new RowLayout(left + MARGIN, TOOL_GAP);
+        EditBox box = new EditBox(font, tools.next(searchWidth), top + 20, searchWidth, 14,
+                Component.translatable(BookContent.SEARCH));
         box.setHint(Component.translatable(BookContent.SEARCH));
         box.setMaxLength(BookList.MAX_QUERY);
         box.setValue(view.query());
         box.setTextColor(AccentFrame.text());
         box.setResponder(text -> setView(new BookList.View(text, view.filter(), view.sort(), view.worker())));
         addRenderableWidget(box);
-        addRenderableWidget(AccentButton
-                .dynamic(left + 162, top + 19, 52, AccentButton.HEIGHT,
-                        () -> Component.translatable(filterKey(view.filter())), () -> true,
-                        press -> setView(
-                                new BookList.View(view.query(), view.filter().next(), view.sort(), view.worker())))
-                .tooltip(Component.translatable(BookContent.FILTER_HINT)));
-        addRenderableWidget(AccentButton
-                .dynamic(left + 216, top + 19, 56, AccentButton.HEIGHT,
-                        () -> Component.translatable(sortKey(view.sort())), () -> true,
-                        press -> setView(
-                                new BookList.View(view.query(), view.filter(), view.sort().next(), view.worker())))
-                .tooltip(Component.translatable(BookContent.SORT_HINT)));
-        addRenderableWidget(new AccentButton(left + 276, top + 19, 36, AccentButton.HEIGHT,
-                Component.translatable(BookContent.NEW), this::changes, () -> {
+        AccentDropdown filter = new AccentDropdown(tools.next(filterWidth), top + 19, filterWidth, AccentButton.HEIGHT,
+                Component.empty(), () -> FILTERS.length, () -> AccentDropdown.indexOf(FILTERS, view.filter()),
+                i -> Component.translatable(filterKey(FILTERS[i])),
+                i -> setView(new BookList.View(view.query(), FILTERS[i], view.sort(), view.worker())));
+        filter.setTooltip(Tooltip.create(Component.translatable(BookContent.FILTER_HINT)));
+        addRenderableWidget(filter);
+        AccentDropdown sort = new AccentDropdown(tools.next(sortWidth), top + 19, sortWidth, AccentButton.HEIGHT,
+                Component.empty(), () -> SORTS.length, () -> AccentDropdown.indexOf(SORTS, view.sort()),
+                i -> Component.translatable(sortKey(SORTS[i])),
+                i -> setView(new BookList.View(view.query(), view.filter(), SORTS[i], view.worker())));
+        sort.setTooltip(Tooltip.create(Component.translatable(BookContent.SORT_HINT)));
+        addRenderableWidget(sort);
+        addRenderableWidget(new AccentButton(tools.next(newWidth), top + 19, newWidth, AccentButton.HEIGHT, newLabel,
+                this::changes, () -> {
                     if (minecraft != null) {
                         minecraft.setScreen(RecipeEditorScreen.create(menu, parent(), terminalTitle(), view));
                     }
@@ -422,7 +446,7 @@ public final class RecipeBookScreen extends TerminalSubScreen {
                 }
                 if (x >= PRIO_X - MARGIN - 6 && x < ON_X - MARGIN - 4) {
                     if (changes() && entry.inBook()) {
-                        startPriority(entry, left + PRIO_X - 8, rowTop + 4);
+                        startPriority(entry, left + PRIO_X - 8, rowTop + (ROW - 12) / 2 - 1);
                     }
                     return true;
                 }
@@ -479,7 +503,7 @@ public final class RecipeBookScreen extends TerminalSubScreen {
             int y = top + LIST_TOP + i * ROW;
             DetectPayloads.Entry entry = total < 0 ? null : entry(index);
             if (entry == null) {
-                AccentFrame.text(graphics, font, Component.translatable(BookContent.LOADING), x + NAME_X, y + 6, 200,
+                AccentFrame.text(graphics, font, Component.translatable(BookContent.LOADING), x + NAME_X, y + MID, 200,
                         AccentFrame.label(), mouseX, mouseY);
                 continue;
             }
@@ -497,13 +521,13 @@ public final class RecipeBookScreen extends TerminalSubScreen {
             graphics.fill(x - 2, y - 1, x + LIST_WIDTH, y + ROW - 1, Accent.palette().hoverFill());
         }
         if (canEdit && entry.selectable()) {
-            drawCheck(graphics, x, y + 5, entry.selected());
+            drawCheck(graphics, x, y + (ROW - CHECK) / 2 - 1, entry.selected());
             if (within(mouseX, mouseY, x - 1, y, CHECK + 2, ROW - 2)) {
                 graphics.setTooltipForNextFrame(font, Component.translatable(BookContent.SELECT_HINT), mouseX, mouseY);
             }
         }
-        AccentFrame.slot(graphics, x + ICON_X, y + 1);
-        KeyDisplay.draw(graphics, entry.mainOutput().key(), x + ICON_X, y + 1);
+        AccentFrame.slot(graphics, x + ICON_X, y + 2);
+        KeyDisplay.draw(graphics, entry.mainOutput().key(), x + ICON_X, y + 2);
         int main = off ? AccentFrame.label() : AccentFrame.text();
         Component name = KeyDisplay.name(entry.mainOutput().key());
         if (entry.mainOutput().amount() > 1) {
@@ -515,30 +539,30 @@ public final class RecipeBookScreen extends TerminalSubScreen {
         if (within(mouseX, mouseY, x + CHECK + 2, y, WORKER_X - MARGIN - 6 - CHECK, ROW - 2)) {
             graphics.setTooltipForNextFrame(font, Component.translatable(BookContent.OPEN_HINT), mouseX, mouseY);
         }
-        AccentFrame.text(graphics, font, Component.translatable(BookContent.source(entry.source())), x + NAME_X, y + 10,
+        AccentFrame.text(graphics, font, Component.translatable(BookContent.source(entry.source())), x + NAME_X, y + 11,
                 nameWidth, greyed ? Accent.palette().dim() : AccentFrame.label(), mouseX, mouseY);
         if (entry.reason().isPresent()) {
             int mark = x + NAME_X + nameWidth + 2;
-            graphics.text(font, "!", mark, y + 5, Accent.palette().amber(), false);
+            graphics.text(font, "!", mark, y + MID, Accent.palette().amber(), false);
             if (within(mouseX, mouseY, mark - 2, y, 8, ROW - 2)) {
                 graphics.setTooltipForNextFrame(font, Component.translatable(entry.reason().get().key()), mouseX,
                         mouseY);
             }
         }
-        AccentFrame.text(graphics, font, workerName(entry.worker()), left + WORKER_X, y + 5, PRIO_X - WORKER_X - 10,
+        AccentFrame.text(graphics, font, workerName(entry.worker()), left + WORKER_X, y + MID, PRIO_X - WORKER_X - 10,
                 main, mouseX, mouseY);
         if (within(mouseX, mouseY, left + WORKER_X, y, PRIO_X - WORKER_X - 10, ROW - 2) && view.worker().isEmpty()) {
             graphics.setTooltipForNextFrame(font, Component.translatable(BookContent.WORKER_HINT), mouseX, mouseY);
         }
         if (priorityRow == null || !priorityRow.bookId().equals(entry.bookId())) {
             String prio = Integer.toString(entry.priority());
-            graphics.text(font, prio, left + PRIO_X + 8 - font.width(prio) / 2, y + 5, main, false);
+            graphics.text(font, prio, left + PRIO_X + 8 - font.width(prio) / 2, y + MID, main, false);
             if (entry.inBook() && changes() && within(mouseX, mouseY, left + PRIO_X - 6, y, 34, ROW - 2)) {
                 graphics.setTooltipForNextFrame(font, Component.translatable(BookContent.PRIORITY_HINT), mouseX,
                         mouseY);
             }
         }
-        drawSwitch(graphics, entry, left + ON_X, y + 5, mouseX, mouseY);
+        drawSwitch(graphics, entry, left + ON_X, y + MID, mouseX, mouseY);
     }
 
     /** A select box: an outlined square, filled while {@code on}. */

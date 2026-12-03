@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.storage.controller.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
+import dev.silencebound.maxtech.lib.api.client.gui.RowLayout;
+import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
@@ -84,6 +86,8 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
     private int tab = TAB_NETWORK;
     private int scroll;
     private int alarmScroll;
+    /** The alarms' age column with the room after it: the widest age below a day, measured at layout. */
+    private int ageWidth;
     private int recoveryScroll;
     private @Nullable NetworkOverview shown;
     /** The installed cards the Network tab's rows were built with, one digit group per kind. */
@@ -269,11 +273,15 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
             return;
         }
         alarmScroll = Mth.clamp(alarmScroll, 0, Math.max(0, alarms.size() - VISIBLE));
+        long now = minecraft != null && minecraft.level != null ? minecraft.level.getGameTime() : 0;
         for (int i = 0; i < VISIBLE && alarmScroll + i < alarms.size(); i++) {
             Alarm alarm = alarms.get(alarmScroll + i);
             int y = topPos + LIST_Y + i * ROW_HEIGHT;
             int room = alarm.fresh() ? width - LOCATE_WIDTH - 4 : width;
-            AccentFrame.text(graphics, font, alarmLine(alarm), x, y + 1, room, alarmColour(alarm), mouseX, mouseY);
+            // The age first ("2m ago"), in its own column so the lines start together.
+            TextScale.text(graphics, font, InfoFormat.age(now - alarm.raised()), x, y + 1, AccentFrame.label(), false);
+            AccentFrame.text(graphics, font, alarmLine(alarm), x + ageWidth, y + 1, room - ageWidth, alarmColour(alarm),
+                    mouseX, mouseY);
             if (alarm.fresh()) {
                 int bx = x + width - LOCATE_WIDTH;
                 boolean hovered = over(mouseX, mouseY, bx, y, LOCATE_WIDTH, ROW_HEIGHT - 1);
@@ -779,6 +787,7 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
     protected void init() {
         super.init();
         records.layout(leftPos + LIST_X, topPos + LIST_Y, imageWidth - 2 * LIST_X);
+        ageWidth = RowLayout.width(font, 0, InfoFormat.age(59 * 20 * 60), InfoFormat.age(23 * 20 * 60 * 60)) + 6;
         for (int i = 0; i < TABS; i++) {
             int index = i;
             Supplier<Component> label = () -> tabLabel(index);

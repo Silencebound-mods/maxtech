@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.sensor.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck;
+import dev.silencebound.maxtech.lib.api.client.gui.ScrollBar;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.text.TextFit;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
@@ -23,8 +25,8 @@ import org.jspecify.annotations.Nullable;
  * values with their live values (one row each, name on the left, value on the right): the values every block gets
  * first, then each pack reader's values under a row naming the reader. A name or value too long for its row ends with
  * an ellipsis and shows whole, with the value's logic name, in a tooltip. The values come from
- * {@link dev.silencebound.maxtech.storage.sensor.SensorView}; the button is a menu button. The mouse wheel scrolls.
- * Client only.
+ * {@link dev.silencebound.maxtech.storage.sensor.SensorView}; the button is a menu button. The mouse wheel or the bar
+ * scrolls. Client only.
  */
 public final class SensorScreen extends DeviceScreen<SensorMenu> {
     private static final int ROW_POLL = 18;
@@ -56,6 +58,33 @@ public final class SensorScreen extends DeviceScreen<SensorMenu> {
         super.init();
         addRenderableWidget(MenuClick.button(leftPos + pollX(), topPos + ROW_POLL, POLL_WIDTH, BUTTON_HEIGHT,
                 () -> SensorTexts.poll(menu.poll()), menu, SensorMenu.CYCLE_POLL));
+        addRenderableWidget(new ScrollBar(leftPos + imageWidth - LIST_X - ScrollBar.WIDTH, topPos + LIST_Y,
+                VISIBLE * ROW_HEIGHT, new ScrollBar.Model() {
+                    @Override
+                    public int total() {
+                        return rows().size();
+                    }
+
+                    @Override
+                    public int visible() {
+                        return VISIBLE;
+                    }
+
+                    @Override
+                    public int offset() {
+                        return scroll;
+                    }
+
+                    @Override
+                    public void scrollTo(int offset) {
+                        scroll = Math.clamp(offset, 0, ScrollBar.maxOffset(rows().size(), VISIBLE));
+                    }
+                }));
+    }
+
+    /** The list's right edge for text, clear of the scroll bar. */
+    private int listRight() {
+        return imageWidth - LIST_X - ScrollBar.WIDTH - LayoutCheck.MIN_GAP;
     }
 
     private int pollX() {
@@ -95,7 +124,7 @@ public final class SensorScreen extends DeviceScreen<SensorMenu> {
 
     /** The width a value's text may take: at most half the row, so the name always keeps room. */
     private int valueRoom() {
-        return (imageWidth - 2 * LIST_X) / 2;
+        return (listRight() - LIST_X) / 2;
     }
 
     @Override
@@ -116,7 +145,7 @@ public final class SensorScreen extends DeviceScreen<SensorMenu> {
                     AccentFrame.label(), false);
             return;
         }
-        int right = imageWidth - LIST_X;
+        int right = listRight();
         int width = right - LIST_X;
         for (int i = 0; i < VISIBLE && scroll + i < list.size(); i++) {
             Row row = list.get(scroll + i);
@@ -151,7 +180,7 @@ public final class SensorScreen extends DeviceScreen<SensorMenu> {
         }
         int x = mouseX - leftPos;
         int y = mouseY - topPos - LIST_Y;
-        if (x < LIST_X || x >= imageWidth - LIST_X || y < 0 || y >= VISIBLE * ROW_HEIGHT) {
+        if (x < LIST_X || x >= listRight() || y < 0 || y >= VISIBLE * ROW_HEIGHT) {
             return;
         }
         List<Row> list = rows();

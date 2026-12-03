@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.storage.display.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentDropdown;
+import dev.silencebound.maxtech.lib.api.client.gui.ScrollBar;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
@@ -37,8 +39,10 @@ public final class TaskBoardScreen extends ExtractScreen {
     private static final int PAD = 8;
     private static final int LIST_TOP = 28;
     private static final int LIST_WIDTH = 104;
-    private static final int ROW = 11;
-    private static final int LIST_ROWS = 11;
+    private static final int ROW = Accent.ROW;
+    private static final int LIST_ROWS = 10;
+    /** The task names' room: the list less the scroll bar inside its right edge. */
+    private static final int LIST_TEXT = LIST_WIDTH - ScrollBar.WIDTH;
     private static final int RIGHT = PAD + LIST_WIDTH + 6;
     private static final int RIGHT_WIDTH = WIDTH - RIGHT - PAD;
     private static final int STATUS_Y = 172;
@@ -92,10 +96,35 @@ public final class TaskBoardScreen extends ExtractScreen {
         add(PAD, LIST_TOP + LIST_ROWS * ROW + 4, LIST_WIDTH, () -> Component.translatable(TaskTexts.NEW_TASK),
                 () -> pick(NEW));
         name = box(RIGHT, LIST_TOP + 10, RIGHT_WIDTH, Task.MAX_NAME, TaskTexts.NAME);
-        add(RIGHT, LIST_TOP + 36, RIGHT_WIDTH, () -> Component.translatable(kind.translationKey()), () -> {
-            kind = kind.next();
-            refreshGoalBoxes();
-        });
+        TaskGoal.Kind[] kinds = TaskGoal.Kind.values();
+        addRenderableWidget(new AccentDropdown(left + RIGHT, top + LIST_TOP + 36, RIGHT_WIDTH, 14, Component.empty(),
+                () -> kinds.length, () -> AccentDropdown.indexOf(kinds, kind),
+                i -> Component.translatable(kinds[i].translationKey()), i -> {
+                    kind = kinds[i];
+                    refreshGoalBoxes();
+                }));
+        addRenderableWidget(
+                new ScrollBar(left + PAD + LIST_TEXT, top + LIST_TOP, LIST_ROWS * ROW, new ScrollBar.Model() {
+                    @Override
+                    public int total() {
+                        return tasks().size();
+                    }
+
+                    @Override
+                    public int visible() {
+                        return LIST_ROWS;
+                    }
+
+                    @Override
+                    public int offset() {
+                        return scroll;
+                    }
+
+                    @Override
+                    public void scrollTo(int offset) {
+                        scroll = Math.clamp(offset, 0, ScrollBar.maxOffset(tasks().size(), LIST_ROWS));
+                    }
+                }));
         target = box(RIGHT, LIST_TOP + 54, RIGHT_WIDTH, TaskGoal.MAX_TARGET, TaskTexts.TARGET_ITEM);
         amount = box(RIGHT, LIST_TOP + 72, 60, 13, TaskTexts.AMOUNT);
         amount.setFilter(text -> text.chars().allMatch(Character::isDigit));
@@ -259,7 +288,7 @@ public final class TaskBoardScreen extends ExtractScreen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double x = event.x() - left - PAD;
         double y = event.y() - top - LIST_TOP;
-        if (event.button() == 0 && x >= 0 && x < LIST_WIDTH && y >= 0 && y < LIST_ROWS * ROW) {
+        if (event.button() == 0 && x >= 0 && x < LIST_TEXT && y >= 0 && y < LIST_ROWS * ROW) {
             int index = scroll + (int) (y / ROW);
             List<Task> tasks = tasks();
             if (index < tasks.size()) {
@@ -301,10 +330,10 @@ public final class TaskBoardScreen extends ExtractScreen {
             Task task = tasks.get(scroll + row);
             int y = top + LIST_TOP + row * ROW;
             if (task.id() == picked) {
-                graphics.fill(left + PAD, y, left + PAD + LIST_WIDTH, y + ROW, AccentFrame.accentDim());
+                graphics.fill(left + PAD, y, left + PAD + LIST_TEXT, y + ROW, AccentFrame.accentDim());
             }
             Component line = Component.literal((task.done() ? "✓ " : "· ") + task.name());
-            AccentFrame.text(graphics, font, line, left + PAD + 2, y + 2, LIST_WIDTH - 4,
+            AccentFrame.text(graphics, font, line, left + PAD + 2, y + 2, LIST_TEXT - 4,
                     task.done() ? AccentFrame.label() : AccentFrame.text(), mouseX, mouseY);
         }
         AccentFrame.text(graphics, font, Component.translatable(TaskTexts.NAME), left + RIGHT, top + LIST_TOP,

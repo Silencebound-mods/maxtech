@@ -118,11 +118,6 @@ public record TaskGoal(Kind kind, String target, long amount) {
             return id >= 0 && id < VALUES.length ? VALUES[id] : HAND;
         }
 
-        /** The next kind, after the last the first; for the editor's button. */
-        public Kind next() {
-            return byId((id + 1) % VALUES.length);
-        }
-
         public boolean auto() {
             return auto;
         }

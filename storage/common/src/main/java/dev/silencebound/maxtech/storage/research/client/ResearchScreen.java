@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.research.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
+import dev.silencebound.maxtech.lib.api.client.gui.RowLayout;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.research.PointsOption;
 import dev.silencebound.maxtech.lib.api.research.ResearchAction;
@@ -52,6 +53,10 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
     private static final int DETAIL_WIDTH = 137;
     private static final int TIER_Y = 166;
     private static final int BUTTON_HEIGHT = 12;
+    /** Room between the points and the tokens in the header. */
+    private static final int HEADER_GAP = 6;
+    /** The points take at least this much, so the tokens keep their place while the points are short. */
+    private static final int POINTS_MIN_WIDTH = 90 - HEADER_GAP;
 
     private final List<Row> rows = new ArrayList<>();
     private final Map<ResourceLocation, ItemStack> icons = new HashMap<>();
@@ -59,6 +64,7 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
     private final List<Hit> hits = new ArrayList<>();
     private ResearchTree tree = StorageResearch.TREE.index(RegistryAccess.EMPTY);
     private int scroll;
+    private final RowLayout header = RowLayout.at(LIST_X);
     private int selected = -1;
     /** The mouse in screen coordinates while the labels draw, for the tooltips of shortened lines. */
     private int screenMouseX;
@@ -155,10 +161,13 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
                     false);
             return;
         }
-        TextScale.text(graphics, font, Component.translatable(ResearchTexts.POINTS, view.points()), LIST_X, 12,
-                AccentFrame.text(), false);
-        TextScale.text(graphics, font, Component.translatable(ResearchTexts.TOKENS, view.tokens()), LIST_X + 90, 12,
-                AccentFrame.text(), false);
+        // Tokens follow the points by their measured width, so long numbers or languages never run into them.
+        Component points = Component.translatable(ResearchTexts.POINTS, view.points());
+        Component tokens = Component.translatable(ResearchTexts.TOKENS, view.tokens());
+        int pointsWidth = Math.max(TextScale.width(font, points), POINTS_MIN_WIDTH);
+        RowLayout row = header.start(LIST_X, HEADER_GAP);
+        TextScale.text(graphics, font, points, row.next(pointsWidth), 12, AccentFrame.text(), false);
+        TextScale.text(graphics, font, tokens, row.next(TextScale.width(font, tokens)), 12, AccentFrame.text(), false);
         TextScale.text(graphics, font,
                 Component.translatable(ResearchTexts.NEXT_TOKEN, view.tokenProgress(), view.pointsPerToken()), LIST_X,
                 22, AccentFrame.label(), false);

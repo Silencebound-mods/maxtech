@@ -1,7 +1,11 @@
 package dev.silencebound.maxtech.storage.terminal.client;
 
-import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
+import dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck;
+import dev.silencebound.maxtech.lib.api.client.gui.RowLayout;
+import dev.silencebound.maxtech.lib.api.client.gui.ScrollBar;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
+import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
@@ -18,9 +22,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The terminal's network log tab (M7L): the same logic log as the network controller's Network tab, newest at the
- * bottom, scrolled with the mouse wheel. The server sends the log when the tab opens and again every
- * {@link #REFRESH_TICKS} ticks while it stays open; it answers only players with view access to the terminal's network.
- * Client only.
+ * bottom, each line after its age ("2m ago"), scrolled with the mouse wheel or the scroll bar. The server sends the log
+ * when the tab opens and again every {@link #REFRESH_TICKS} ticks while it stays open; it answers only players with
+ * view access to the terminal's network. Client only.
  */
 public final class NetworkLogScreen extends TerminalSubScreen {
     private static final ResourceLocation TAB = MaxtechStorage.id("network_log");
@@ -28,13 +32,18 @@ public final class NetworkLogScreen extends TerminalSubScreen {
     public static final int HEIGHT = 222;
     private static final int MARGIN = 8;
     private static final int LIST_TOP = 34;
-    private static final int ROW = 10;
+    private static final int ROW = Accent.ROW;
     private static final int ROWS = (HEIGHT - LIST_TOP - MARGIN - 24) / ROW;
+    /** Room between the age and the line. */
+    private static final int AGE_GAP = 6;
     private static final int REFRESH_TICKS = 40;
 
     /** Lines scrolled up from the newest. */
     private int scroll;
     private int ticks;
+    /** The age column's width: the widest age the log shows below an hour. */
+    private int ageWidth;
+    private final RowLayout row = RowLayout.at(0);
 
     public NetworkLogScreen(TerminalMenu menu, @Nullable TerminalScreen parent, Component terminalTitle) {
         super(Component.translatable(TerminalContent.LOG_TAB_KEY), menu, parent, terminalTitle, WIDTH, HEIGHT);
@@ -57,6 +66,30 @@ public final class NetworkLogScreen extends TerminalSubScreen {
     protected void init() {
         super.init();
         addBackButton(left + MARGIN, top + HEIGHT - MARGIN - 16);
+        ageWidth = RowLayout.width(font, 0, InfoFormat.age(59 * 20 * 60), InfoFormat.age(23 * 20 * 60 * 60));
+        addRenderableWidget(new ScrollBar(left + WIDTH - MARGIN - ScrollBar.WIDTH, top + LIST_TOP, ROWS * ROW,
+                new ScrollBar.Model() {
+                    @Override
+                    public int total() {
+                        return lineCount();
+                    }
+
+                    @Override
+                    public int visible() {
+                        return ROWS;
+                    }
+
+                    @Override
+                    public int offset() {
+                        // The bar counts from the top, the log from the newest line at the bottom.
+                        return ScrollBar.maxOffset(lineCount(), ROWS) - Math.min(scroll, maxScroll());
+                    }
+
+                    @Override
+                    public void scrollTo(int offset) {
+                        scroll = Math.clamp(maxScroll() - offset, 0, maxScroll());
+                    }
+                }));
         ask();
     }
 
@@ -72,11 +105,18 @@ public final class NetworkLogScreen extends TerminalSubScreen {
         }
     }
 
+    private int lineCount() {
+        NetworkLogPayloads.Log log = NetworkLogPayloads.received(menu.containerId);
+        return log == null ? 0 : log.lines().size();
+    }
+
+    private int maxScroll() {
+        return ScrollBar.maxOffset(lineCount(), ROWS);
+    }
+
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        NetworkLogPayloads.Log log = NetworkLogPayloads.received(menu.containerId);
-        int lines = log == null ? 0 : log.lines().size();
-        scroll = Math.clamp(scroll + (scrollY > 0 ? 1 : scrollY < 0 ? -1 : 0), 0, Math.max(0, lines - ROWS));
+        scroll = Math.clamp(scroll + (scrollY > 0 ? 1 : scrollY < 0 ? -1 : 0), 0, maxScroll());
         return true;
     }
 
@@ -94,9 +134,16 @@ public final class NetworkLogScreen extends TerminalSubScreen {
         }
         int end = lines.size() - Math.min(scroll, Math.max(0, lines.size() - ROWS));
         int start = Math.max(0, end - ROWS);
+        long now = minecraft != null && minecraft.level != null ? minecraft.level.getGameTime() : 0;
+        int right = left + WIDTH - MARGIN - ScrollBar.WIDTH - LayoutCheck.MIN_GAP;
         for (int i = start; i < end; i++) {
-            AccentFrame.text(graphics, font, lines.get(i).line(), left + MARGIN, top + LIST_TOP + (i - start) * ROW,
-                    WIDTH - 2 * MARGIN, AccentFrame.text(), mouseX, mouseY);
+            NetworkNotices.Notice notice = lines.get(i);
+            int y = top + LIST_TOP + (i - start) * ROW + (ROW - Accent.textHeight(font)) / 2;
+            row.start(left + MARGIN, AGE_GAP);
+            TextScale.text(graphics, font, InfoFormat.age(now - notice.gameTime()), row.next(ageWidth), y,
+                    AccentFrame.label(), false);
+            int x = row.x();
+            AccentFrame.text(graphics, font, notice.line(), x, y, right - x, AccentFrame.text(), mouseX, mouseY);
         }
     }
 }

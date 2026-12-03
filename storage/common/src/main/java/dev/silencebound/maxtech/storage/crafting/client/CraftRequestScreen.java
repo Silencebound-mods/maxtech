@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.crafting.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentDropdown;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
@@ -35,7 +36,7 @@ import org.jspecify.annotations.Nullable;
  * -1000, shift for ten times the step), then the server's plan as a grid of tiles, one per item, with what comes from
  * storage, what is crafted and what is missing. Extended mode adds the tree ({@link PlanTreeWidget}) as a second view,
  * a CPU tier choice and "Start partial" for a plan with missing items; classic mode shows the tiles and starts only a
- * complete plan. A "deliver to" button beside the view switch picks where the finished items go
+ * complete plan. A "deliver to" dropdown beside the view switch picks where the finished items go
  * ({@link CraftDestinations}). Start queues the job and switches to the jobs screen. Client only.
  */
 public final class CraftRequestScreen extends TerminalSubScreen {
@@ -49,6 +50,8 @@ public final class CraftRequestScreen extends TerminalSubScreen {
     private static final int STEP_WIDTH = 44;
     private static final int[] STEPS = {1, 10, 100, 1000};
     private static final int DELIVER_WIDTH = 64;
+    /** The CPU tiers a request can ask for: 0 is automatic. */
+    private static final int CPU_TIERS = 4;
 
     private enum Step {
         AMOUNT, PLAN
@@ -170,18 +173,17 @@ public final class CraftRequestScreen extends TerminalSubScreen {
                     treeView = !treeView;
                     showView();
                 }));
-        AccentButton deliver = AccentButton.dynamic(left + WIDTH - MARGIN - 40 - 4 - DELIVER_WIDTH, top + 8,
-                DELIVER_WIDTH, 16, this::deliverLabel, () -> true, input -> {
-                    int choices = CraftDestinations.LABEL + destinations().size();
-                    deliverTo = Math.floorMod(deliverTo + (input.hasShiftDown() ? -1 : 1), choices);
-                });
+        AccentDropdown deliver = new AccentDropdown(left + WIDTH - MARGIN - 40 - 4 - DELIVER_WIDTH, top + 8,
+                DELIVER_WIDTH, 16, Component.empty(), () -> CraftDestinations.LABEL + destinations().size(),
+                this::deliverTo, this::deliverLabel, choice -> deliverTo = choice);
         deliver.setTooltip(Tooltip.create(Component.translatable(CraftDestinations.HINT_KEY)));
         addRenderableWidget(deliver);
         int buttonY = top + panelHeight - MARGIN - 16;
         addRenderableWidget(new AccentButton(left + MARGIN, buttonY, 50, 16,
                 Component.translatable(RequestContent.BACK_KEY), () -> true, this::toAmount));
-        AccentButton cpu = AccentButton.dynamic(left + MARGIN + 56, buttonY, 84, 16, this::cpuLabel, this::extended,
-                input -> cpuTier = Math.floorMod(cpuTier + (input.hasShiftDown() ? -1 : 1), 4));
+        AccentDropdown cpu = new AccentDropdown(left + MARGIN + 56, buttonY, 84, 16, Component.empty(), () -> CPU_TIERS,
+                () -> extended() ? cpuTier : 0, CraftRequestScreen::cpuLabel, tier -> cpuTier = tier)
+                .enabled(this::extended);
         cpu.setTooltip(Tooltip.create(Component.translatable(RequestContent.CPU_HINT_KEY)));
         addRenderableWidget(cpu);
         addRenderableWidget(AccentButton.dynamic(left + WIDTH - MARGIN - 80, buttonY, 80, 16, this::startLabel,
@@ -229,8 +231,7 @@ public final class CraftRequestScreen extends TerminalSubScreen {
         return deliverTo;
     }
 
-    private Component deliverLabel() {
-        int choice = deliverTo();
+    private Component deliverLabel(int choice) {
         if (choice == CraftDestinations.STORAGE) {
             return Component.translatable(CraftDestinations.STORAGE_KEY);
         }
@@ -241,10 +242,10 @@ public final class CraftRequestScreen extends TerminalSubScreen {
                 destinations().get(choice - CraftDestinations.LABEL).component());
     }
 
-    private Component cpuLabel() {
-        return cpuTier == 0 || !extended()
+    private static Component cpuLabel(int tier) {
+        return tier == 0
                 ? Component.translatable(RequestContent.CPU_AUTO_KEY)
-                : Component.translatable(RequestContent.CPU_TIER_KEY, cpuTier);
+                : Component.translatable(RequestContent.CPU_TIER_KEY, tier);
     }
 
     private boolean partial(PlanView plan) {
