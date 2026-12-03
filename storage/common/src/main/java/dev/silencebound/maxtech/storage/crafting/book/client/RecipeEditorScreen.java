@@ -65,7 +65,8 @@ import org.lwjgl.glfw.GLFW;
 public final class RecipeEditorScreen extends TerminalSubScreen {
     private static final ResourceLocation TAB = MaxtechStorage.id("recipe_book");
     public static final int WIDTH = 320;
-    public static final int HEIGHT = 244;
+    /** With its 12 px title tab it fits the smallest GUI, 320 x 240 (audit X8). */
+    public static final int HEIGHT = 228;
     private static final int GRID_X = 10;
     private static final int GRID_Y = 34;
     private static final int OUT_X = 104;
@@ -74,13 +75,16 @@ public final class RecipeEditorScreen extends TerminalSubScreen {
     private static final int WORKER_X = 172;
     private static final int STATUS_Y = 134;
     private static final int INV_X = 8;
-    private static final int INV_Y = 150;
+    private static final int INV_Y = 146;
     private static final int NET_X = 176;
-    private static final int NET_Y = 162;
+    /** Under the search box at {@code INV_Y - 2}, 2 px clear of it. */
+    private static final int NET_Y = INV_Y + 12;
     private static final int NET_COLUMNS = 7;
-    private static final int NET_ROWS = 4;
+    private static final int NET_ROWS = 3;
     private static final int POPUP_ROWS = 6;
-    private static final int POPUP_ROW = 11;
+    private static final int POPUP_ROW = Accent.ROW;
+    /** The worker list's scroll bar, inside its right edge. */
+    private static final int POPUP_BAR = 3;
     private static final int POPUP_WIDTH = 140;
     /** Selection numbers from here on are outputs. */
     private static final int OUTPUT = 1000;
@@ -1413,8 +1417,13 @@ public final class RecipeEditorScreen extends TerminalSubScreen {
             Component text = index < options.size()
                     ? workerName(options.get(index))
                     : Component.translatable(BookContent.WORKER_TYPE_LABEL);
-            AccentFrame.text(graphics, font, text, x + 3, rowY + 2, POPUP_WIDTH - 6,
-                    index < options.size() ? AccentFrame.text() : AccentFrame.label(), mouseX, mouseY);
+            AccentFrame.text(graphics, font, text, x + 3, rowY + (POPUP_ROW - Accent.textHeight(font)) / 2,
+                    POPUP_WIDTH - 6 - POPUP_BAR, index < options.size() ? AccentFrame.text() : AccentFrame.label(),
+                    mouseX, mouseY);
+        }
+        if (options.size() + 1 > POPUP_ROWS) {
+            ScrollBar.draw(graphics, x + POPUP_WIDTH - POPUP_BAR, y, POPUP_BAR, shown * POPUP_ROW, options.size() + 1,
+                    POPUP_ROWS, workerScroll, false);
         }
     }
 

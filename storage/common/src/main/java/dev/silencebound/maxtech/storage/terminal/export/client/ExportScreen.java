@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.terminal.export.client;
 
 import com.mojang.logging.LogUtils;
-import dev.silencebound.maxtech.lib.api.client.gui.Accent;
+import dev.silencebound.maxtech.storage.palette.StatusPalette;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
@@ -280,7 +280,7 @@ public final class ExportScreen extends TerminalSubScreen {
         Component line = status;
         if (line != null) {
             AccentFrame.text(graphics, font, line, left + MARGIN, top + 128, WIDTH - 2 * MARGIN,
-                    statusError ? Accent.palette().red() : AccentFrame.label(), mouseX, mouseY);
+                    statusError ? StatusPalette.bad() : AccentFrame.label(), mouseX, mouseY);
         }
     }
 }

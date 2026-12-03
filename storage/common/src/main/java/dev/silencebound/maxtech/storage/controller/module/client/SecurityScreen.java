@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.storage.controller.module.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
+import dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck;
+import dev.silencebound.maxtech.lib.api.client.gui.ScrollBar;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.platform.Platform;
@@ -22,11 +24,12 @@ import net.minecraft.world.entity.player.Inventory;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The security module's screen in the Accent Frame style: a scrolling list of rows (everyone else, the owner's team,
- * each player, each scoreboard team) with each row's access level on the right; clicking a row cycles its level through
- * a menu button click. Player rows start with a trust mark (filled while trusted) that the owner clicks to trust or
- * distrust the player. Below the list a name box and an add button send {@link SecurityPayloads.AddPlayer} for a player
- * who is not online. Levels and marks come from the menu's data slots. Client only.
+ * The security module's screen in the Accent Frame style: a scrolling list of rows with a scroll bar (everyone else,
+ * the owner's team, each player, each scoreboard team) with each row's access level on the right; clicking a row cycles
+ * its level through a menu button click. Player rows start with a trust mark (filled while trusted) that the owner
+ * clicks to trust or distrust the player. Below the list a name box and an add button send
+ * {@link SecurityPayloads.AddPlayer} for a player who is not online. Levels and marks come from the menu's data slots.
+ * Client only.
  */
 public final class SecurityScreen extends DeviceScreen<SecurityMenu> {
     private static final int LIST_X = 8;
@@ -38,6 +41,8 @@ public final class SecurityScreen extends DeviceScreen<SecurityMenu> {
     private static final int ADD_Y = LIST_Y + VISIBLE * ROW_HEIGHT + 4;
     private static final int ADD_WIDTH = 36;
     private static final int ADD_HEIGHT = 13;
+    /** The scroll bar's width: what is left right of the list. */
+    private static final int BAR_WIDTH = 4;
 
     private int scroll;
     private @Nullable EditBox name;
@@ -61,6 +66,29 @@ public final class SecurityScreen extends DeviceScreen<SecurityMenu> {
         name = addRenderableWidget(box);
         addRenderableWidget(new AccentButton(leftPos + LIST_X + LIST_WIDTH - ADD_WIDTH, topPos + ADD_Y, ADD_WIDTH,
                 ADD_HEIGHT, Component.translatable(SecurityTexts.ADD), this::sendName));
+        // Between the list and the panel's edge, 2 px clear of both.
+        addRenderableWidget(new ScrollBar(leftPos + LIST_X + LIST_WIDTH + LayoutCheck.MIN_GAP, topPos + LIST_Y,
+                BAR_WIDTH, VISIBLE * ROW_HEIGHT, new ScrollBar.Model() {
+                    @Override
+                    public int total() {
+                        return menu.rows().size();
+                    }
+
+                    @Override
+                    public int visible() {
+                        return VISIBLE;
+                    }
+
+                    @Override
+                    public int offset() {
+                        return scroll;
+                    }
+
+                    @Override
+                    public void scrollTo(int offset) {
+                        scroll = Math.clamp(offset, 0, ScrollBar.maxOffset(menu.rows().size(), VISIBLE));
+                    }
+                }));
     }
 
     @Override
@@ -88,11 +116,6 @@ public final class SecurityScreen extends DeviceScreen<SecurityMenu> {
             TextScale.text(graphics, font, value, valueX, y + 2, AccentFrame.label(), false);
             AccentFrame.text(graphics, font, label(menu.rows().get(index)), textX, y + 2, valueX - 4 - textX,
                     AccentFrame.text(), mouseX, mouseY);
-        }
-        if (menu.rows().size() > VISIBLE) {
-            int track = VISIBLE * ROW_HEIGHT;
-            float fraction = (float) scroll / (menu.rows().size() - VISIBLE);
-            AccentFrame.verticalBar(graphics, leftPos + imageWidth - 6, topPos + LIST_Y, 2, track, 1.0F - fraction);
         }
         int boxWidth = LIST_WIDTH - ADD_WIDTH - 2;
         graphics.fill(leftPos + LIST_X, topPos + ADD_Y, leftPos + LIST_X + boxWidth, topPos + ADD_Y + ADD_HEIGHT,

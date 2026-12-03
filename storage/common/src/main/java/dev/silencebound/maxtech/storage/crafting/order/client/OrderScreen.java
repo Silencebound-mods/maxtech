@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.storage.crafting.order.client;
 
-import dev.silencebound.maxtech.lib.api.client.gui.Accent;
+import dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck;
+import dev.silencebound.maxtech.lib.api.client.gui.ScrollBar;
+import dev.silencebound.maxtech.storage.palette.StatusPalette;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
@@ -32,7 +34,15 @@ public final class OrderScreen extends TerminalSubScreen {
     private static final int MARGIN = 8;
     private static final int LIST_TOP = 52;
     private static final int ROW = 18;
-    private static final int ROWS = (HEIGHT - LIST_TOP - MARGIN - 34) / ROW;
+    /** The info line's top, above the buttons. */
+    private static final int INFO_Y = HEIGHT - MARGIN - 30;
+    /** The notice line's top, above the info line. */
+    private static final int NOTICE_Y = INFO_Y - 11;
+    /** The rows that fit above the notice line, 2 px clear of it. */
+    private static final int ROWS = (NOTICE_Y - LayoutCheck.MIN_GAP - LIST_TOP) / ROW;
+
+    /** A row's text room: right of the icon, clear of the scroll bar. */
+    private static final int LIST_TEXT_WIDTH = WIDTH - 2 * MARGIN - 20 - ScrollBar.WIDTH - LayoutCheck.MIN_GAP;
 
     private String text;
     private OrderList.Resolved resolved;
@@ -82,6 +92,28 @@ public final class OrderScreen extends TerminalSubScreen {
                 Component.translatable(OrderList.COPY_KEY), () -> !resolved.roots().isEmpty(), this::copy));
         addRenderableWidget(new AccentButton(left + WIDTH - MARGIN - 60, buttonY, 60, 16,
                 Component.translatable(OrderList.PLAN_KEY), () -> !resolved.roots().isEmpty(), this::plan));
+        addRenderableWidget(new ScrollBar(left + WIDTH - MARGIN - ScrollBar.WIDTH, top + LIST_TOP, ROWS * ROW,
+                new ScrollBar.Model() {
+                    @Override
+                    public int total() {
+                        return resolved.roots().size();
+                    }
+
+                    @Override
+                    public int visible() {
+                        return ROWS;
+                    }
+
+                    @Override
+                    public int offset() {
+                        return scroll;
+                    }
+
+                    @Override
+                    public void scrollTo(int offset) {
+                        scroll = Math.clamp(offset, 0, ScrollBar.maxOffset(resolved.roots().size(), ROWS));
+                    }
+                }));
     }
 
     private void copy() {
@@ -121,10 +153,10 @@ public final class OrderScreen extends TerminalSubScreen {
             boolean craftable = menu.craftingData().isCraftable(root.key());
             Component line = Component.literal(KeyDisplay.amount(root.key(), root.amount()) + " x ")
                     .append(KeyDisplay.name(root.key()));
-            AccentFrame.text(graphics, font, line, left + MARGIN + 20, y + 4, WIDTH - 2 * MARGIN - 20,
+            AccentFrame.text(graphics, font, line, left + MARGIN + 20, y + 4, LIST_TEXT_WIDTH,
                     craftable ? AccentFrame.text() : AccentFrame.label(), mouseX, mouseY);
         }
-        int infoY = top + HEIGHT - MARGIN - 30;
+        int infoY = top + INFO_Y;
         Component info = null;
         if (!resolved.errors().isEmpty()) {
             info = Component.translatable(OrderList.UNKNOWN_KEY, String.join(", ", resolved.errors()));
@@ -133,13 +165,12 @@ public final class OrderScreen extends TerminalSubScreen {
         }
         if (info != null) {
             AccentFrame.text(graphics, font, info, left + MARGIN, infoY, WIDTH - 2 * MARGIN,
-                    copied && resolved.errors().isEmpty() ? AccentFrame.label() : Accent.palette().red(), mouseX,
-                    mouseY);
+                    copied && resolved.errors().isEmpty() ? AccentFrame.label() : StatusPalette.bad(), mouseX, mouseY);
         }
         String notice = menu.craftingData().notice();
         if (notice != null) {
-            AccentFrame.text(graphics, font, Component.translatable(notice), left + MARGIN, infoY - 11,
-                    WIDTH - 2 * MARGIN, Accent.palette().red(), mouseX, mouseY);
+            AccentFrame.text(graphics, font, Component.translatable(notice), left + MARGIN, top + NOTICE_Y,
+                    WIDTH - 2 * MARGIN, StatusPalette.bad(), mouseX, mouseY);
         }
     }
 }

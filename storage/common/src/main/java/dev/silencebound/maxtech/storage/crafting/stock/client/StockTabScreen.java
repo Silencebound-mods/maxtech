@@ -1,7 +1,11 @@
 package dev.silencebound.maxtech.storage.crafting.stock.client;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentDropdown;
+import dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck;
+import dev.silencebound.maxtech.lib.api.client.gui.ScrollBar;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
@@ -41,13 +45,22 @@ public final class StockTabScreen extends TerminalSubScreen {
     public static final int HEIGHT = 222;
     private static final int MARGIN = 8;
     private static final int LIST_TOP = 40;
-    private static final int ROW = 10;
+    private static final int ROW = Accent.ROW;
     private static final int LIST_WIDTH = 140;
+    /** The rule rows that fit above the Back button, 2 px clear of it. */
+    private static final int LIST_ROWS = (HEIGHT - MARGIN - AccentButton.HEIGHT - LayoutCheck.MIN_GAP - LIST_TOP) / ROW;
+    /** A rule row's width: the list less its scroll bar. */
+    private static final int ROW_WIDTH = LIST_WIDTH - ScrollBar.WIDTH - LayoutCheck.MIN_GAP;
+    private static final StockKeeperMenu.Field[] FIELDS = StockKeeperMenu.Field.values();
+    private static final StockRule.Redstone[] REDSTONE = StockRule.Redstone.values();
+    /** The CPU tiers a rule can ask for: 0 is any. */
+    private static final int CPU_TIERS = 4;
     private static final int RIGHT = MARGIN + LIST_WIDTH + 8;
     private static final int RIGHT_WIDTH = WIDTH - RIGHT - MARGIN;
 
     private int keeper;
     private int rule;
+    private int ruleScroll;
     private StockKeeperMenu.Field field = StockKeeperMenu.Field.KEEP;
 
     public StockTabScreen(TerminalMenu menu, @Nullable TerminalScreen parent, Component terminalTitle) {
@@ -93,8 +106,10 @@ public final class StockTabScreen extends TerminalSubScreen {
                 () -> pickKeeper(1));
         int x = RIGHT;
         y = top + 64;
-        button(x, y, RIGHT_WIDTH, () -> Component.translatable(field.translationKey()), this::editable,
-                () -> field = field.next());
+        addRenderableWidget(new AccentDropdown(left + x, y, RIGHT_WIDTH, AccentButton.HEIGHT, Component.empty(),
+                () -> FIELDS.length, () -> AccentDropdown.indexOf(FIELDS, field),
+                i -> Component.translatable(FIELDS[i].translationKey()), i -> field = FIELDS[i])
+                .enabled(this::editable));
         y += 18;
         for (int i = 0; i < StockKeeperMenu.STEP_COUNT; i++) {
             int step = i;
@@ -111,15 +126,41 @@ public final class StockTabScreen extends TerminalSubScreen {
         button(x + RIGHT_WIDTH - 14, y, 14, () -> Component.literal("+"), this::editable,
                 () -> edit(current -> current.withPriority(current.priority() + 1)));
         y += 18;
-        button(x, y, RIGHT_WIDTH / 2 - 1, this::cpuLabel, this::editable,
-                () -> edit(current -> current.withCpuTier((current.cpuTier() + 1) % 4)));
-        button(x + RIGHT_WIDTH / 2 + 1, y, RIGHT_WIDTH / 2 - 1, this::redstoneLabel, this::editable,
-                () -> edit(current -> current.withRedstone(current.redstone().next())));
+        addRenderableWidget(new AccentDropdown(left + x, y, RIGHT_WIDTH / 2 - 1, AccentButton.HEIGHT, Component.empty(),
+                () -> CPU_TIERS, this::cpuTier, StockTabScreen::cpuLabel,
+                tier -> edit(current -> current.withCpuTier(tier))).enabled(this::editable));
+        addRenderableWidget(
+                new AccentDropdown(left + x + RIGHT_WIDTH / 2 + 1, y, RIGHT_WIDTH / 2 - 1, AccentButton.HEIGHT,
+                        Component.empty(), () -> REDSTONE.length, () -> AccentDropdown.indexOf(REDSTONE, redstone()),
+                        i -> Component.translatable(REDSTONE[i].translationKey()),
+                        i -> edit(current -> current.withRedstone(REDSTONE[i]))).enabled(this::editable));
         y += 18;
         button(x, y, RIGHT_WIDTH / 2 - 1, () -> Component.translatable(StockTexts.SET_HELD), this::editable,
                 this::setHeld);
         button(x + RIGHT_WIDTH / 2 + 1, y, RIGHT_WIDTH / 2 - 1, () -> Component.translatable(StockTexts.CLEAR),
                 this::editable, () -> edit(current -> current.withKey(Optional.empty())));
+        addRenderableWidget(new ScrollBar(left + MARGIN + LIST_WIDTH - ScrollBar.WIDTH, top + LIST_TOP, LIST_ROWS * ROW,
+                new ScrollBar.Model() {
+                    @Override
+                    public int total() {
+                        return ruleCount();
+                    }
+
+                    @Override
+                    public int visible() {
+                        return LIST_ROWS;
+                    }
+
+                    @Override
+                    public int offset() {
+                        return ruleScroll;
+                    }
+
+                    @Override
+                    public void scrollTo(int offset) {
+                        ruleScroll = Math.clamp(offset, 0, ScrollBar.maxOffset(ruleCount(), LIST_ROWS));
+                    }
+                }));
         addBackButton(left + MARGIN, top + HEIGHT - MARGIN - 16);
         Platform.get().network().sendToServer(new StockPayloads.Watch(menu.containerId));
     }
@@ -129,18 +170,35 @@ public final class StockTabScreen extends TerminalSubScreen {
                 AccentButton.dynamic(left + x, y, width, AccentButton.HEIGHT, label, enabled, input -> action.run()));
     }
 
-    private Component cpuLabel() {
+    private int cpuTier() {
         StockRule current = shownRule();
-        int tier = current == null ? 0 : current.cpuTier();
+        return current == null ? 0 : current.cpuTier();
+    }
+
+    private static Component cpuLabel(int tier) {
         return tier == 0
                 ? Component.translatable(StockTexts.CPU_ANY)
                 : Component.translatable(StockTexts.CPU_TIER, tier);
     }
 
-    private Component redstoneLabel() {
+    private StockRule.Redstone redstone() {
         StockRule current = shownRule();
-        return Component
-                .translatable((current == null ? StockRule.Redstone.ALWAYS : current.redstone()).translationKey());
+        return current == null ? StockRule.Redstone.ALWAYS : current.redstone();
+    }
+
+    private int ruleCount() {
+        StockPayloads.KeeperView view = shownKeeper();
+        return view == null ? 0 : view.rules().size();
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (super.mouseScrolled(mouseX, mouseY, scrollX, scrollY)) {
+            return true;
+        }
+        ruleScroll = Math.clamp(ruleScroll - (int) Math.signum(scrollY), 0,
+                ScrollBar.maxOffset(ruleCount(), LIST_ROWS));
+        return true;
     }
 
     private void pickKeeper(int delta) {
@@ -148,6 +206,7 @@ public final class StockTabScreen extends TerminalSubScreen {
         if (data != null && !data.keepers().isEmpty()) {
             int size = data.keepers().size();
             keeper = (Math.min(keeper, size - 1) + delta + size) % size;
+            ruleScroll = 0;
         }
     }
 
@@ -178,9 +237,9 @@ public final class StockTabScreen extends TerminalSubScreen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         StockPayloads.KeeperView view = shownKeeper();
-        if (view != null && event.x() >= left + MARGIN && event.x() < left + MARGIN + LIST_WIDTH
-                && event.y() >= top + LIST_TOP) {
-            int row = (int) ((event.y() - top - LIST_TOP) / ROW);
+        if (view != null && event.x() >= left + MARGIN && event.x() < left + MARGIN + ROW_WIDTH
+                && event.y() >= top + LIST_TOP && event.y() < top + LIST_TOP + LIST_ROWS * ROW) {
+            int row = ruleScroll + (int) ((event.y() - top - LIST_TOP) / ROW);
             if (row < view.rules().size()) {
                 rule = row;
                 return true;
@@ -203,19 +262,20 @@ public final class StockTabScreen extends TerminalSubScreen {
         AccentFrame.text(graphics, font, Component.translatable(StockTexts.KEEPER, shown + 1, data.keepers().size()),
                 left + MARGIN + 22, top + 24, LIST_WIDTH - 44, AccentFrame.label(), mouseX, mouseY);
         int picked = Math.min(rule, view.rules().size() - 1);
-        for (int i = 0; i < view.rules().size(); i++) {
+        ruleScroll = Math.clamp(ruleScroll, 0, ScrollBar.maxOffset(view.rules().size(), LIST_ROWS));
+        for (int i = ruleScroll; i < view.rules().size() && i < ruleScroll + LIST_ROWS; i++) {
             StockRule line = view.rules().get(i);
-            int y = top + LIST_TOP + i * ROW;
+            int y = top + LIST_TOP + (i - ruleScroll) * ROW;
             if (i == picked) {
-                graphics.fill(left + MARGIN, y - 1, left + MARGIN + LIST_WIDTH, y + ROW - 1, AccentFrame.slot());
+                graphics.fill(left + MARGIN, y, left + MARGIN + ROW_WIDTH, y + ROW, AccentFrame.slot());
             }
             boolean filling = (view.filling() & (1 << i)) != 0;
             Component text = line.key().isPresent()
                     ? Component.literal((i + 1) + ". " + InfoFormat.number(line.keep()) + " ")
                             .append(KeyDisplay.name(line.key().get()))
                     : Component.literal((i + 1) + ". ").append(Component.translatable(StockTexts.NOTHING));
-            AccentFrame.text(graphics, font, text, left + MARGIN + 2, y, LIST_WIDTH - 4,
-                    filling ? AccentFrame.barTop() : AccentFrame.text(), mouseX, mouseY);
+            AccentFrame.text(graphics, font, text, left + MARGIN + 2, y + (ROW - Accent.textHeight(font)) / 2,
+                    ROW_WIDTH - 4, filling ? AccentFrame.barTop() : AccentFrame.text(), mouseX, mouseY);
         }
         StockRule current = view.rules().get(picked);
         int x = left + RIGHT;

@@ -124,7 +124,10 @@ public final class LogicEditorScreen extends ExtractScreen {
     private static final int MIN_CANVAS = 180;
     private static final int PANEL_WIDTH = 116;
     private static final int WHY_HEIGHT = 12;
-    private static final int ROW = 10;
+    /** A palette row: one line of text, 2 px clear above and below. */
+    private static final int ROW = Accent.ROW;
+    /** Where a palette row's text sits in it. */
+    private static final int ROW_TEXT = (ROW - 8) / 2;
     private static final int GRID = 16;
     private static final int BUTTON_WIDTH = 30;
     private static final int BUTTON_HEIGHT = 12;
@@ -1664,7 +1667,7 @@ public final class LogicEditorScreen extends ExtractScreen {
             int y = palette.screenY(i * ROW);
             int x = palette.bodyLeft();
             if (row.type().isEmpty()) {
-                TextScale.text(graphics, font, I18n.get(row.category().nameKey()), x, y + 1,
+                TextScale.text(graphics, font, I18n.get(row.category().nameKey()), x, y + ROW_TEXT,
                         NodeArt.categoryColour(row.category()), false);
                 continue;
             }
@@ -1673,9 +1676,9 @@ public final class LogicEditorScreen extends ExtractScreen {
             if (i == hovered && usable) {
                 graphics.fill(x - 1, y, x + palette.bodyWidth(), y + ROW, HOVER);
             }
-            graphics.fill(x + 1, y + 3, x + 4, y + 6,
+            graphics.fill(x + 1, y + ROW_TEXT + 2, x + 4, y + ROW_TEXT + 5,
                     usable ? NodeArt.categoryColour(type.category()) : Accent.palette().dim());
-            TextScale.text(graphics, font, paletteTitles.getOrDefault(type, ""), x + 7, y + 1,
+            TextScale.text(graphics, font, paletteTitles.getOrDefault(type, ""), x + 7, y + ROW_TEXT,
                     usable ? AccentFrame.text() : Accent.palette().dim(), false);
             if (i == hovered && filtering && !accepts[i] && i < reasons.size()) {
                 tooltip = List.of(Component.literal(title(type)), reasons.get(i));
