@@ -5,8 +5,8 @@ import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
-import dev.silencebound.maxtech.storage.logic.CompileResult;
-import dev.silencebound.maxtech.storage.logic.LogicCompiler;
+import dev.silencebound.maxtech.lib.logic.CompileResult;
+import dev.silencebound.maxtech.lib.logic.LogicCompiler;
 import dev.silencebound.maxtech.storage.logic.controller.ControllerTexts;
 import dev.silencebound.maxtech.storage.logic.controller.GraphSharing;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;
@@ -14,7 +14,7 @@ import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.logic.controller.LogicWorker;
 import dev.silencebound.maxtech.storage.logic.controller.SharePayloads;
 import dev.silencebound.maxtech.storage.logic.template.BuiltInTemplates;
-import dev.silencebound.maxtech.storage.logic.template.LogicTemplate;
+import dev.silencebound.maxtech.lib.logic.template.LogicTemplate;
 import dev.silencebound.maxtech.storage.logic.controller.LogicTemplateListener;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -95,7 +95,10 @@ public final class LogicTemplateGameTests {
                         StorageServerConfig.LOGIC_MAX_NODES.getAsInt());
                 helper.assertTrue(result.errors().isEmpty(), path + " compiles: " + result.errors());
             }
+            // Lib's folder has a file with the same id: Storage's folder wins.
             helper.assertValueEqual(loaded(TEST).name(), "Test lamp", "the test template");
+            helper.assertValueEqual(loaded(MaxtechStorage.id("test/lib_folder")).name(), "Lib folder lamp",
+                    "a template in Lib's folder");
             helper.assertTrue(LogicTemplateListener.TEMPLATES.get(MaxtechStorage.id("test/broken")).isEmpty(),
                     "broken file left out");
 

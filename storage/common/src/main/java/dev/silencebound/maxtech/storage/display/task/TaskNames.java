@@ -1,9 +1,9 @@
 package dev.silencebound.maxtech.storage.display.task;
 
-import dev.silencebound.maxtech.storage.logic.LogicCompiler;
-import dev.silencebound.maxtech.storage.logic.NodeSettings;
-import dev.silencebound.maxtech.storage.logic.NodeType;
-import dev.silencebound.maxtech.storage.logic.NodeTypes;
+import dev.silencebound.maxtech.lib.logic.LogicCompiler;
+import dev.silencebound.maxtech.lib.logic.NodeSettings;
+import dev.silencebound.maxtech.lib.logic.NodeType;
+import dev.silencebound.maxtech.lib.logic.NodeTypes;
 
 /**
  * How a logic node names a task (M7C item 15): scope, board and task in one text, so a compiled watch or action holds

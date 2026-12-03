@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.logic.controller;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.silencebound.maxtech.storage.logic.SettingSpec;
+import dev.silencebound.maxtech.lib.logic.SettingSpec;
 import java.util.List;
 
 /**

@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.logic.controller;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.silencebound.maxtech.storage.logic.GraphChange;
+import dev.silencebound.maxtech.lib.logic.GraphChange;
 import io.netty.buffer.ByteBuf;
 import java.util.ArrayList;
 import java.util.List;

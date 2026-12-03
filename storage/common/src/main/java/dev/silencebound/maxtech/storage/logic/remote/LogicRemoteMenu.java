@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.logic.remote;
 import dev.silencebound.maxtech.lib.api.carried.CarriedSlot;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.energy.ItemEnergy;
-import dev.silencebound.maxtech.storage.logic.LogicLang;
+import dev.silencebound.maxtech.lib.logic.LogicLang;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlock;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;
 import dev.silencebound.maxtech.storage.logic.controller.LogicWorker;

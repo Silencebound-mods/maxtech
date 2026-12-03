@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.sensor;
 
-import dev.silencebound.maxtech.storage.sensor.reader.PackReaders;
-import dev.silencebound.maxtech.storage.sensor.reader.ReaderType;
-import dev.silencebound.maxtech.storage.sensor.reader.ReaderValue;
+import dev.silencebound.maxtech.lib.logic.reader.PackReaders;
+import dev.silencebound.maxtech.lib.logic.reader.ReaderType;
+import dev.silencebound.maxtech.lib.logic.reader.ReaderValue;
 import java.util.List;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NumericTag;

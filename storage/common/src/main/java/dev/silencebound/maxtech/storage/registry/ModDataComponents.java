@@ -21,7 +21,7 @@ import dev.silencebound.maxtech.storage.crafting.worker.BlockingMode;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.iface.FluidStock;
 import dev.silencebound.maxtech.storage.iface.InterfaceItems;
-import dev.silencebound.maxtech.storage.logic.NetworkRef;
+import dev.silencebound.maxtech.lib.logic.NetworkRef;
 import dev.silencebound.maxtech.storage.logic.controller.GraphSlot;
 import dev.silencebound.maxtech.storage.logic.controller.LogicCard;
 import dev.silencebound.maxtech.storage.logic.controller.SharedVariable;

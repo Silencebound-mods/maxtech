@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.showcase;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
-import dev.silencebound.maxtech.storage.logic.LogicGraph;
+import dev.silencebound.maxtech.lib.logic.LogicGraph;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.network.NetworkState;

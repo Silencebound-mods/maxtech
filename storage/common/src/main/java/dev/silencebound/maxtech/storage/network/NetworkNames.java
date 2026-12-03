@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.lib.save.LegacySavedData;
 import dev.silencebound.maxtech.lib.shim.saving.CodecSavedData;
 import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.logic.NetworkRef;
+import dev.silencebound.maxtech.lib.logic.NetworkRef;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import java.util.ArrayList;

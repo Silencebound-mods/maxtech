@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.resource.UnknownResource;
-import dev.silencebound.maxtech.storage.logic.LogicGraph;
+import dev.silencebound.maxtech.lib.logic.LogicGraph;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;

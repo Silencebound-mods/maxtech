@@ -3,8 +3,8 @@ package dev.silencebound.maxtech.storage.logic.controller;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.silencebound.maxtech.storage.logic.Parameters;
-import dev.silencebound.maxtech.storage.logic.SettingValue;
+import dev.silencebound.maxtech.lib.logic.Parameters;
+import dev.silencebound.maxtech.lib.logic.SettingValue;
 import java.util.HashMap;
 import java.util.Map;
 

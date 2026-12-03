@@ -1,10 +1,10 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
-import dev.silencebound.maxtech.storage.logic.CompiledGraph;
-import dev.silencebound.maxtech.storage.logic.LogicEvaluator;
-import dev.silencebound.maxtech.storage.logic.LogicLang;
-import dev.silencebound.maxtech.storage.logic.LogicNode;
-import dev.silencebound.maxtech.storage.logic.editor.LiveLine;
+import dev.silencebound.maxtech.lib.logic.CompiledGraph;
+import dev.silencebound.maxtech.lib.logic.LogicEvaluator;
+import dev.silencebound.maxtech.lib.logic.LogicLang;
+import dev.silencebound.maxtech.lib.logic.LogicNode;
+import dev.silencebound.maxtech.lib.logic.editor.LiveLine;
 import java.util.List;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;

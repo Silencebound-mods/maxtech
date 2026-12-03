@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.logic.controller.client;
 
-import dev.silencebound.maxtech.storage.logic.GraphChange;
+import dev.silencebound.maxtech.lib.logic.GraphChange;
 import dev.silencebound.maxtech.storage.logic.controller.EditorTexts;
 import dev.silencebound.maxtech.storage.logic.controller.HistoryEntry;
 import java.time.Instant;

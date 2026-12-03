@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.logic.controller;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
-import dev.silencebound.maxtech.storage.logic.NetworkRef;
+import dev.silencebound.maxtech.lib.logic.NetworkRef;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.NetworkNames;
 import dev.silencebound.maxtech.storage.network.NetworkState;

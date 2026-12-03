@@ -1,11 +1,12 @@
 package dev.silencebound.maxtech.storage.logic.template;
 
-import dev.silencebound.maxtech.storage.logic.LogicGraph;
-import dev.silencebound.maxtech.storage.logic.LogicNode;
-import dev.silencebound.maxtech.storage.logic.NodeSettings;
-import dev.silencebound.maxtech.storage.logic.NodeType;
-import dev.silencebound.maxtech.storage.logic.NodeTypes;
-import dev.silencebound.maxtech.storage.logic.Wire;
+import dev.silencebound.maxtech.lib.logic.LogicGraph;
+import dev.silencebound.maxtech.lib.logic.LogicNode;
+import dev.silencebound.maxtech.lib.logic.NodeSettings;
+import dev.silencebound.maxtech.lib.logic.NodeType;
+import dev.silencebound.maxtech.lib.logic.NodeTypes;
+import dev.silencebound.maxtech.lib.logic.Wire;
+import dev.silencebound.maxtech.lib.logic.template.LogicTemplate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -18,9 +19,10 @@ import net.minecraft.resources.ResourceLocation;
 /**
  * The rule templates in Storage's jar (M7L2 sharing): the logic showcase's examples as starting points. Datagen writes
  * them to {@code data/maxtech_storage/maxtech_storage/logic_templates/<path>.json}; the server loads them like any
- * pack's ({@link LogicTemplates}). Labels ("lamp", "intake") and item choices are examples the player changes; a label
- * no device carries shows the editor's "not on this network" note. Notice texts are plain text a player would type,
- * like the showcase's, not lang keys. Built over any item type so tests can check them without the game.
+ * pack's ({@link dev.silencebound.maxtech.lib.logic.template.LogicTemplates}). Labels ("lamp", "intake") and item
+ * choices are examples the player changes; a label no device carries shows the editor's "not on this network" note.
+ * Notice texts are plain text a player would type, like the showcase's, not lang keys. Built over any item type so
+ * tests can check them without the game.
  */
 public final class BuiltInTemplates {
     /** The categories the built-in templates use, with their English names, in list order. */

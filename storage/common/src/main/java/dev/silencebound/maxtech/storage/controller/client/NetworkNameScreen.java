@@ -7,7 +7,7 @@ import dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
 import dev.silencebound.maxtech.storage.controller.NetworkRenamePayload;
-import dev.silencebound.maxtech.storage.logic.NetworkRef;
+import dev.silencebound.maxtech.lib.logic.NetworkRef;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
