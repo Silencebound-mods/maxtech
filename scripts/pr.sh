@@ -214,9 +214,10 @@ await_queue() {
                 if [ "$in_queue" = true ] || [ "$auto" = true ]; then
                     gone=0
                 else
-                    # Auto-merge turns off a moment before the queue entry shows up: trust "neither" only twice.
+                    # Auto-merge turns off a moment before the queue entry shows up: trust "neither" only after
+                    # four consecutive polls (30s apart).
                     gone=$((gone + 1))
-                    if [ "$gone" -ge 2 ]; then
+                    if [ "$gone" -ge 4 ]; then
                         queue_removal
                         return 1
                     fi

@@ -5,17 +5,19 @@
 #   needs-owner label           failure  (the owner wants to look first)
 #   no tier label               failure  (add trivial, normal or risky)
 #   trivial or normal           success  (no review in that tier, docs/workflow.md)
-#   risky                       success only when the repository owner's latest "Verdict:" review approves the head,
+#   risky                       success only when the latest "Verdict:" review by a reviewer login approves the head,
 #                               or a commit whose only successors up to the head are merge commits (main merged in);
 #                               "Request changes" fails; no verdict yet stays pending
 #
 # Reads PR data with gh and never checks out the PR's code, so it is safe under pull_request_target.
 #   review-gate.sh <repo> <pr>     needs GH_TOKEN with statuses:write and pull-requests:read
+#   REVIEW_GATE_REVIEWERS          comma-separated logins whose verdict reviews count (default Silencebound; the
+#                                  reviewers post as a user, which is not the repository's org owner)
 set -euo pipefail
 
 repo=$1
 pr=$2
-owner=${repo%%/*}
+reviewers=${REVIEW_GATE_REVIEWERS:-Silencebound}
 
 head=$(gh api "repos/$repo/pulls/$pr" --jq .head.sha)
 labels=$(gh api "repos/$repo/pulls/$pr" --jq '[.labels[].name] | join(",")')
@@ -39,9 +41,12 @@ if ! has risky; then
     exit 0
 fi
 
-# Latest verdict review by the repository owner (reviewers post as the owner's account).
-verdict=$(gh api --paginate "repos/$repo/pulls/$pr/reviews" --jq \
-    ".[] | select(.user.login == \"$owner\" and .state != \"DISMISSED\" and (.body | test(\"^Verdict:\"))) | [.submitted_at, .commit_id, (.body | split(\"\n\")[0])] | @tsv" \
+# Latest verdict review by one of the reviewer logins.
+verdict=$(gh api --paginate "repos/$repo/pulls/$pr/reviews" \
+    | jq -r --arg reviewers "$reviewers" \
+        '.[] | select(.user.login as $l | ($reviewers | split(",") | map(gsub("^\\s+|\\s+$"; "")) | index($l)) != null)
+         | select(.state != "DISMISSED" and (.body | test("^Verdict:")))
+         | [.submitted_at, .commit_id, (.body | split("\n")[0])] | @tsv' \
     | sort | tail -n 1)
 if [ -z "$verdict" ]; then
     set_status pending "Risky: waiting for a reviewer verdict"

@@ -8,7 +8,8 @@ name: Review gate
 #
 # Merge queue: branch protection requires review-gate on the queue's commit too, but that commit is new and has no
 # reviews. A PR can only enter the queue once its own review-gate status is green on its head, so the queued commit
-# inherits that verdict: the queued job marks it success without asking the gate script again. A push to the PR
+# inherits that verdict: the queued job (script from the base commit, not the queue ref) reads the PR number from the queue ref, requires
+# that PR's head to have review-gate success and sets the same state on the queued commit. A push to the PR
 # removes it from the queue, and the gate runs again on the new head before it can re-enter.
 on:
   pull_request_target:
@@ -41,6 +42,7 @@ jobs:
       - name: Set the review-gate status
         env:
           GH_TOKEN: ${{ github.token }}
+          REVIEW_GATE_REVIEWERS: ${{ vars.REVIEW_GATE_REVIEWERS || 'Silencebound' }}
         run: bash .github/scripts/review-gate.sh "${{ github.repository }}" "${{ github.event.pull_request.number }}"
 
   queued:
@@ -48,10 +50,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Mark the queued commit as passing the review gate
+      - name: Checkout from the base branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.merge_group.base_sha }}
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: false
+      - name: Carry the PR's review-gate status to the queued commit
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.event.merge_group.head_sha }}
-        run: >-
-          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state=success -f context=review-gate
-          -f description="Passed on the PR before it entered the merge queue" > /dev/null
+          HEAD_REF: ${{ github.event.merge_group.head_ref }}
+        run: bash .github/scripts/review-gate-queued.sh "$GITHUB_REPOSITORY" "$HEAD_REF" "$SHA"
