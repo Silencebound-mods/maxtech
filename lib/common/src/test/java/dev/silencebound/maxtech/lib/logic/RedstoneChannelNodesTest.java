@@ -95,7 +95,7 @@ class RedstoneChannelNodesTest {
         assertEquals("red", NodeTypes.channelId(RED));
         assertEquals("black", NodeTypes.channelId(15));
         assertEquals(-1, NodeTypes.channel(NodeTypes.REDSTONE_OUT, NodeSettings.<String>empty()));
-        assertEquals(-1, NodeTypes.channel(NodeTypes.NOTIFY, NodeSettings.<String>empty().withText("channel", "red")));
+        assertEquals(-1, NodeTypes.channel(NodeTypes.COMPARE, NodeSettings.<String>empty().withText("channel", "red")));
         assertFalse(NodeTypes.byId("redstone_out").orElseThrow().setting("channel").isEmpty());
     }
 

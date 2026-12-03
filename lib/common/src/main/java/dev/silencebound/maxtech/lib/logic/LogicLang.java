@@ -73,6 +73,8 @@ public final class LogicLang {
     public static final String WHY_IF_NO = add("why.if_no", "The condition was no");
     public static final String WHY_CRAFT_RUNNING = add("why.craft_running", "A craft of this item is already running");
     public static final String WHY_ALREADY_DONE = add("why.already_done", "The same action already ran this time");
+    /** An action of another mod's node threw; the argument is its message. */
+    public static final String WHY_ACTION_FAILED = add("why.action_failed", "This action failed: %s");
     public static final String WHY_DELAY_WAITING = add("why.delay_waiting", "The delay is already counting down");
 
     // Extra node types (batch 1).

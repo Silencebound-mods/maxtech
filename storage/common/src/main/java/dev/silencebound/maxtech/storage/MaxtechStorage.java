@@ -7,6 +7,7 @@ import dev.silencebound.maxtech.storage.config.StorageModules;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.guide.StorageGuideData;
 import dev.silencebound.maxtech.lib.logic.NodeTypes;
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import net.minecraft.resources.ResourceLocation;
@@ -30,6 +31,7 @@ public final class MaxtechStorage {
         // Logic node types go into Lib's logic registry now: it freezes at Lib's common setup.
         NodeTypes.init();
         StorageNodes.init();
+        StorageActions.init();
         ModContent.init();
         StorageModules.init();
         // The guide pages are GuideME's (drawn through Lib); their <Config> values come from the server config here.

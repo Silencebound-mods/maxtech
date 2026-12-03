@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.logic;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.Test;
 class NodeTypesTest {
     @Test
     void everyOpHasANodeType() {
+        new TestGraph();
         Set<Op> ops = new HashSet<>();
         for (NodeType type : NodeTypes.all()) {
             ops.add(type.op());
@@ -62,8 +64,8 @@ class NodeTypesTest {
             }
             assertTrue(type.op().watch() == null || type.inputs().stream().noneMatch(p -> !p.type().fixed()),
                     type + " reads the network, so it takes no runtime inputs");
-            assertEquals(type.op().acts(), type.outputs(NodeSettings.empty()).isEmpty(),
-                    type + ": actions and only actions have no outputs");
+            assertEquals(type.op().acts() || type.category() == NodeCategory.ACT,
+                    type.outputs(NodeSettings.empty()).isEmpty(), type + ": actions and only actions have no outputs");
         }
     }
 
@@ -80,6 +82,10 @@ class NodeTypesTest {
     void everyKeyHasPlainEnglish() {
         Map<String, String> english = LogicLang.english();
         for (NodeType type : NodeTypes.all()) {
+            if (type.id().startsWith("testmod:")) {
+                // A test's stand-in for another mod's node brings no lang.
+                continue;
+            }
             assertNotNull(english.get(type.nameKey()), type.id());
             assertNotNull(english.get(type.category().nameKey()), type.id());
             for (Port port : type.inputs()) {
@@ -106,6 +112,9 @@ class NodeTypesTest {
         Map<String, String> english = LogicLang.english();
         UnaryOperator<String> lang = key -> english.getOrDefault(key, key);
         for (NodeType type : NodeTypes.all()) {
+            if (type.id().startsWith("testmod:")) {
+                continue;
+            }
             assertNotNull(english.get(type.descriptionKey()), type + " has no description");
             String template = english.get(type.sentenceKey());
             assertNotNull(template, type + " has no sentence");
@@ -130,6 +139,7 @@ class NodeTypesTest {
 
     @Test
     void theCommonSetIsSmallAndCoversEveryKindOfWork() {
+        new TestGraph();
         Set<NodeCategory> categories = new HashSet<>();
         int common = 0;
         for (NodeType type : NodeTypes.all()) {
@@ -140,7 +150,7 @@ class NodeTypesTest {
         }
         assertTrue(common >= 12 && common <= 18, "about 15 common types, not " + common);
         assertEquals(Set.of(NodeCategory.values()), categories, "every palette group has a common type");
-        assertTrue(NodeTypes.TIMER.common() && StorageNodes.COUNT_CROSSES.common() && NodeTypes.NOTIFY.common());
+        assertTrue(NodeTypes.TIMER.common() && StorageNodes.COUNT_CROSSES.common() && StorageActions.NOTIFY.common());
         assertFalse(NodeTypes.STATS.common());
     }
 

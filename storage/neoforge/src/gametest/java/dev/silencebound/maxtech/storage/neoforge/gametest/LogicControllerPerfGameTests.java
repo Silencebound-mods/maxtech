@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
@@ -116,9 +117,9 @@ public final class LogicControllerPerfGameTests {
             graphs.add(LogicControllerGameTests.crossesNotify(StorageKeys.of(ItemKey.of(item)), 100, "full"));
         }
         graphs.add(new LogicControllerGameTests.Graph().node(1, StorageNodes.POWER_CHANGES, s -> s)
-                .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "power")).wire(1, "changed", 2, "do").build());
+                .node(2, StorageActions.NOTIFY, s -> s.withText("text", "power")).wire(1, "changed", 2, "do").build());
         graphs.add(new LogicControllerGameTests.Graph().node(1, NodeTypes.REDSTONE_CHANGES, s -> s)
-                .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "lever")).wire(1, "changed", 2, "do").build());
+                .node(2, StorageActions.NOTIFY, s -> s.withText("text", "lever")).wire(1, "changed", 2, "do").build());
         return graphs;
     }
 
@@ -182,7 +183,7 @@ public final class LogicControllerPerfGameTests {
         graphs.add(counting(NodeTypes.REDSTONE_CHANGES, "changed", s -> s.withText("label", "eye")));
         graphs.add(new LogicControllerGameTests.Graph().node(1, StorageNodes.POWER_CHANGES, s -> s)
                 .node(2, NodeTypes.DELAY, s -> s.withNumber("ticks", 40))
-                .node(3, NodeTypes.NOTIFY, s -> s.withText("text", "late")).wire(1, "changed", 2, "start")
+                .node(3, StorageActions.NOTIFY, s -> s.withText("text", "late")).wire(1, "changed", 2, "start")
                 .wire(2, "done", 3, "do").build());
         graphs.add(
                 new LogicControllerGameTests.Graph()
@@ -190,8 +191,8 @@ public final class LogicControllerPerfGameTests {
                                 s -> s.withItem("item", LogicKey.of(ItemKey.of(Items.DIRT))).withNumber("threshold",
                                         100))
                         .node(2, NodeTypes.LATCH, s -> s)
-                        .node(3, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "lamp")).wire(1, "crossed", 2, "set")
-                        .wire(2, "state", 3, "on").build());
+                        .node(3, StorageActions.DEVICE_SWITCH, s -> s.withText("label", "lamp"))
+                        .wire(1, "crossed", 2, "set").wire(2, "state", 3, "on").build());
         graphs.add(
                 new LogicControllerGameTests.Graph()
                         .node(1, StorageNodes.COUNT_CROSSES,
@@ -208,7 +209,8 @@ public final class LogicControllerPerfGameTests {
                                         100))
                         .node(2, StorageNodes.ITEM_COUNT, s -> s.withItem("item", LogicKey.of(COBBLE)))
                         .node(3, NodeTypes.COMPARE, s -> s.withNumber("threshold", 10)).node(4, NodeTypes.IF, s -> s)
-                        .node(5, NodeTypes.REQUEST_CRAFT, s -> s.withItem("item", LogicKey.of(ItemKey.of(Items.STICK))))
+                        .node(5, StorageActions.REQUEST_CRAFT,
+                                s -> s.withItem("item", LogicKey.of(ItemKey.of(Items.STICK))))
                         .wire(2, "count", 3, "value").wire(1, "crossed", 4, "when").wire(3, "result", 4, "condition")
                         .wire(4, "then", 5, "do").build());
         return graphs;

@@ -2,15 +2,8 @@ package dev.silencebound.maxtech.storage.logic.nodes;
 
 import static dev.silencebound.maxtech.lib.logic.NodeTypes.AMOUNT;
 import static dev.silencebound.maxtech.lib.logic.NodeTypes.ANY_ITEM;
-import static dev.silencebound.maxtech.lib.logic.NodeTypes.BOARD;
-import static dev.silencebound.maxtech.lib.logic.NodeTypes.BOARD_SCOPE;
 import static dev.silencebound.maxtech.lib.logic.NodeTypes.DEVICE_LABEL;
-import static dev.silencebound.maxtech.lib.logic.NodeTypes.DIRECTION;
-import static dev.silencebound.maxtech.lib.logic.NodeTypes.DONE;
 import static dev.silencebound.maxtech.lib.logic.NodeTypes.FLUID;
-import static dev.silencebound.maxtech.lib.logic.NodeTypes.IDLE_LIMIT;
-import static dev.silencebound.maxtech.lib.logic.NodeTypes.IDLE_VALUE;
-import static dev.silencebound.maxtech.lib.logic.NodeTypes.IDLE_WHEN;
 import static dev.silencebound.maxtech.lib.logic.NodeTypes.IN_ITEM;
 import static dev.silencebound.maxtech.lib.logic.NodeTypes.IN_LABEL;
 import static dev.silencebound.maxtech.lib.logic.NodeTypes.ITEM_NAME;
@@ -18,11 +11,9 @@ import static dev.silencebound.maxtech.lib.logic.NodeTypes.ITEM_SETTING;
 import static dev.silencebound.maxtech.lib.logic.NodeTypes.LABEL_NAME;
 import static dev.silencebound.maxtech.lib.logic.NodeTypes.MODE;
 import static dev.silencebound.maxtech.lib.logic.NodeTypes.NETWORK_LABEL;
-import static dev.silencebound.maxtech.lib.logic.NodeTypes.PROGRESS;
 import static dev.silencebound.maxtech.lib.logic.NodeTypes.SWITCH_BACK;
 import static dev.silencebound.maxtech.lib.logic.NodeTypes.SWITCH_BACK_SETTING;
 import static dev.silencebound.maxtech.lib.logic.NodeTypes.TAG;
-import static dev.silencebound.maxtech.lib.logic.NodeTypes.TASK;
 import static dev.silencebound.maxtech.lib.logic.NodeTypes.THRESHOLD;
 import static dev.silencebound.maxtech.lib.logic.NodeTypes.THRESHOLD_SETTING;
 import static dev.silencebound.maxtech.lib.logic.NodeTypes.VALUE;
@@ -45,7 +36,6 @@ import dev.silencebound.maxtech.lib.logic.NodeHints;
 import dev.silencebound.maxtech.lib.logic.NodeSettings;
 import dev.silencebound.maxtech.lib.logic.NodeType;
 import dev.silencebound.maxtech.lib.logic.NodeTypes;
-import dev.silencebound.maxtech.lib.logic.Pools;
 import dev.silencebound.maxtech.lib.logic.Port;
 import dev.silencebound.maxtech.lib.logic.SettingSpec;
 import dev.silencebound.maxtech.storage.display.task.TaskNames;
@@ -62,6 +52,25 @@ import java.util.Optional;
 public final class StorageNodes {
     /** The crafting-job-failed node's item output (M7L2): the job's first missing item, in the run it failed. */
     public static final String MISSING_ITEM = "missing_item";
+    /** A task node's outputs (M7C item 15). */
+    public static final String DONE = "done";
+    public static final String PROGRESS = "progress";
+    /** The item moves node's direction setting. */
+    public static final String DIRECTION = "direction";
+
+    // Yes/no outputs a rule card says as checks of their own, with their subject (moved here from the core's cards).
+    private static final String CHECK_DEVICE_ON = LogicLang.add("card.check.device_on", "%s is on");
+    private static final String CHECK_DEVICE_OFF = LogicLang.add("card.check.device_off", "%s is off");
+    private static final String CHECK_CRAFTING = LogicLang.add("card.check.crafting", "%s is being crafted");
+    // Stock status yes/no outputs (M7L2 row 15); the arguments are the item and the keeper's label.
+    private static final String CHECK_STOCK_BELOW = LogicLang.add("card.check.stock_below",
+            "%s in %s is below its restart amount");
+    private static final String CHECK_STOCK_CRAFTING = LogicLang.add("card.check.stock_crafting",
+            "stock keeper %2$s is crafting %1$s");
+    private static final String CHECK_STOCK_ON = LogicLang.add("card.check.stock_on",
+            "the stock rule for %s in %s is on");
+    // Pool status (M7L2 row 17): "any idle" as a check of its own; the argument is the pool's label.
+    private static final String CHECK_POOL_IDLE = LogicLang.add("card.check.pool_idle", "a member of %s is idle");
 
     private static final long MAX = SettingSpec.MAX_NUMBER;
     private static final SettingSpec CROSS_MODE = SettingSpec.choice(MODE, "Mode", "above", "Above", "below", "Below");
@@ -128,7 +137,7 @@ public final class StorageNodes {
             List.of(ITEM_SETTING, NETWORK_LABEL), 0, true,
             List.of(LogicWatch.of(StorageWatch.ITEM_COUNT).item(ITEM_NAME).label(LABEL_NAME)),
             context -> context.setNumber(0, context.watched(0)),
-            NodeHints.NONE.reachingNetworks().takingRuntimeItem()
+            NodeHints.NONE.reachingNetworks().takingRuntimeItem().fittingBranches()
                     .withEachSentence(settings -> Optional.of(LogicLang.PREFIX + "node.item_count."
                             + (unlabelled(settings) ? "each_network" : "each") + "_sentence"))
                     .withMissingSentence(settings -> Optional.of(LogicLang.PREFIX + "node.item_count.missing"
@@ -140,7 +149,8 @@ public final class StorageNodes {
     public static final NodeType DEVICE_STATE = register("device_state", "Device state", NodeCategory.READ,
             List.of(IN_LABEL), List.of(Port.output("on", YES_NO, "On")), List.of(DEVICE_LABEL), 0, false,
             List.of(LogicWatch.of(StorageWatch.DEVICE).label(LABEL_NAME)),
-            context -> context.setYes(0, context.watched(0) != 0), NodeHints.NONE.reachingNetworks());
+            context -> context.setYes(0, context.watched(0) != 0), NodeHints.NONE.reachingNetworks().withCheckPhrase(
+                    "on", new NodeHints.Phrase(CHECK_DEVICE_ON, CHECK_DEVICE_OFF, List.of(LABEL_NAME))));
     /**
      * Millibuckets of a fluid, or of every fluid in a fluid tag, on the network or in the labelled storage: the item
      * count's read, through the same watch.
@@ -184,7 +194,8 @@ public final class StorageNodes {
                     Port.output("auto_cpus", NUMBER, "Free CPUs for automation")),
             List.of(ANY_ITEM), 0, false,
             List.of(LogicWatch.of(StorageWatch.CRAFT_JOBS).item(ITEM_NAME), LogicWatch.of(StorageWatch.CRAFT_CPUS)),
-            StorageNodes::craftStatus, NodeHints.NONE);
+            StorageNodes::craftStatus,
+            NodeHints.NONE.withCheckPhrase("running", new NodeHints.Phrase(CHECK_CRAFTING, "", List.of(ITEM_NAME))));
     /** How many items of an item tag the network (or the labelled storage) holds: the item count's read for tags. */
     public static final NodeType COUNT_BY_TAG = register("count_by_tag", "Count by tag", NodeCategory.READ,
             List.of(Port.optional(TAG, ITEM, "Tag"), IN_LABEL), List.of(Port.output("count", NUMBER, "Count")),
@@ -230,8 +241,8 @@ public final class StorageNodes {
      */
     public static final NodeType TASK_STATE = register("task_state", "Task", NodeCategory.READ, List.of(),
             List.of(Port.output(DONE, YES_NO, "Done"), Port.output(PROGRESS, NUMBER, "Progress")),
-            List.of(SettingSpec.text(BOARD, false, "Board"), SettingSpec.text(TASK, true, "Task"),
-                    NodeTypes.taskScope()),
+            List.of(SettingSpec.text(TaskNames.BOARD, false, "Board"), SettingSpec.text(TaskNames.TASK, true, "Task"),
+                    TaskNames.scopeSetting()),
             0, false, List.of(LogicWatch.of(StorageWatch.TASK).name(StorageNodes::taskName)), StorageNodes::task,
             NodeHints.NONE);
 
@@ -249,8 +260,12 @@ public final class StorageNodes {
             List.of(ITEM_SETTING, DEVICE_LABEL), 0, false,
             List.of(stock(StorageWatch.STOCK_KEEP), stock(StorageWatch.STOCK_RESTART), stock(StorageWatch.STOCK_BATCH),
                     stock(StorageWatch.STOCK_FLAGS), LogicWatch.of(StorageWatch.ITEM_COUNT).item(ITEM_NAME)),
-            StorageNodes::stockStatus, NodeHints.NONE
-                    .withEachSentence(settings -> Optional.of(LogicLang.PREFIX + "node.stock_status.each_sentence")));
+            StorageNodes::stockStatus,
+            NodeHints.NONE.fittingBranches()
+                    .withEachSentence(settings -> Optional.of(LogicLang.PREFIX + "node.stock_status.each_sentence"))
+                    .withCheckPhrase("below", stockPhrase(CHECK_STOCK_BELOW))
+                    .withCheckPhrase("crafting", stockPhrase(CHECK_STOCK_CRAFTING))
+                    .withCheckPhrase("on", stockPhrase(CHECK_STOCK_ON)));
     /**
      * Fires when a labelled stock keeper's rule for the item (any rule when empty) cannot be satisfied: its request was
      * refused or its job ended with something missing. Once per change, and "recovered" once it can again.
@@ -268,15 +283,16 @@ public final class StorageNodes {
             List.of(IN_LABEL),
             List.of(Port.output("members", NUMBER, "Members"), Port.output("idle", NUMBER, "Idle"),
                     Port.output("busy", NUMBER, "Busy"), Port.output("any_idle", YES_NO, "Any idle")),
-            List.of(DEVICE_LABEL, NodeTypes.idleValue(false), NodeTypes.idleWhen(), NodeTypes.idleLimit()), 0, false,
+            List.of(DEVICE_LABEL, Pools.idleValue(false), Pools.idleWhen(), Pools.idleLimit()), 0, false,
             List.of(pool(StorageWatch.POOL)), StorageNodes::poolStatus,
-            NodeHints.NONE
-                    .withSentence(settings -> noIdleValue(settings)
+            NodeHints.NONE.withCheckPhrase("any_idle", new NodeHints.Phrase(CHECK_POOL_IDLE, "", List.of(LABEL_NAME)))
+                    .withSentence(settings -> Pools.noIdleValue(settings)
                             ? Optional.of(LogicLang.PREFIX + "node.pool_status.any_sentence")
                             : Optional.empty())
                     // The idle condition applies only once a sensor value says what idle is.
-                    .withSettingShown((name, settings) -> !(name.equals(IDLE_WHEN) || name.equals(IDLE_LIMIT))
-                            || !noIdleValue(settings)));
+                    .withSettingShown(
+                            (name, settings) -> !(name.equals(Pools.IDLE_WHEN) || name.equals(Pools.IDLE_LIMIT))
+                                    || !Pools.noIdleValue(settings)));
     /**
      * Fires when members of a machine pool turn idle, with how many did since the last run. Needs an idle value; the
      * first look after a change of the pool's devices fires nothing.
@@ -284,7 +300,7 @@ public final class StorageNodes {
     public static final NodeType POOL_MEMBER_IDLE = register("pool_member_idle", "Pool member turns idle",
             NodeCategory.EVENTS, List.of(IN_LABEL),
             List.of(Port.output("turned_idle", EVENT, "Turned idle"), Port.output("count", NUMBER, "Count")),
-            List.of(DEVICE_LABEL, NodeTypes.idleValue(true), NodeTypes.idleWhen(), NodeTypes.idleLimit()), 0, false,
+            List.of(DEVICE_LABEL, Pools.idleValue(true), Pools.idleWhen(), Pools.idleLimit()), 0, false,
             List.of(pool(StorageWatch.POOL_IDLE)), context -> amountEvent(context, 0, 1), NodeHints.NONE);
 
     // Load shedding (M7L2 row 21)
@@ -412,14 +428,13 @@ public final class StorageNodes {
     }
 
     private static LogicWatch pool(StorageWatch kind) {
-        return LogicWatch.of(kind).label(LABEL_NAME).name(settings -> settings.text(IDLE_VALUE).strip())
-                .number(StorageNodes::idleCondition);
+        return LogicWatch.of(kind).label(LABEL_NAME).name(settings -> settings.text(Pools.IDLE_VALUE).strip())
+                .number(Pools::idleCondition);
     }
 
-    /** A pool's idle condition: the comparison and the limit, packed ({@link Pools#packIdle}). */
-    private static long idleCondition(NodeSettingsView settings) {
-        return Pools.packIdle(choice(settings.text(IDLE_WHEN), "equal_to", "below", "above"),
-                settings.number(IDLE_LIMIT));
+    /** A stock status yes/no output as a check: its item and the keeper's label. */
+    private static NodeHints.Phrase stockPhrase(String key) {
+        return new NodeHints.Phrase(key, "", List.of(ITEM_NAME, LABEL_NAME));
     }
 
     private static String sensorValue(NodeSettingsView settings) {
@@ -427,8 +442,8 @@ public final class StorageNodes {
     }
 
     private static String taskName(NodeSettingsView settings) {
-        return TaskNames.logicName("network".equals(settings.text(BOARD_SCOPE)), settings.text(BOARD),
-                settings.text(TASK));
+        return TaskNames.logicName("network".equals(settings.text(TaskNames.BOARD_SCOPE)),
+                settings.text(TaskNames.BOARD), settings.text(TaskNames.TASK));
     }
 
     /** The index of {@code id} among {@code ids}; the first for an unknown one, as a choice setting reads it. */
@@ -443,10 +458,6 @@ public final class StorageNodes {
 
     private static boolean unlabelled(NodeSettings<?> settings) {
         return settings.text(LABEL_NAME).filter(text -> !text.isBlank()).isEmpty();
-    }
-
-    private static boolean noIdleValue(NodeSettings<?> settings) {
-        return settings.text(IDLE_VALUE).filter(text -> !text.isBlank()).isEmpty();
     }
 
     // Behaviours. They run on the server thread during a rule's run and allocate nothing. They set outputs by index,

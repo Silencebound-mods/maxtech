@@ -5,11 +5,12 @@ import org.jetbrains.annotations.ApiStatus;
 
 /**
  * What a node sees while its {@link NodeBehaviour} runs: its inputs, settings, outputs and memory by the names its type
- * declared, the host's services, and a way to ask for actions. The host reuses one context for every node and run; it
- * is valid only during the call. A name the type does not have, a port of another type, or an output, watch or memory
- * index out of range throws {@link IllegalArgumentException}, which pauses the rule with that message. Numbers stay
- * within {@link LogicSetting#MAX_NUMBER}. Server thread only; the methods allocate nothing (an {@code Optional} a
- * method returns is one the host keeps for that value).
+ * declared, the host's services, and a way to ask for actions. The services are the host's read-only ones: a node
+ * changes the world only through {@link #act}, which the host carries out after the run with its own checks. The host
+ * reuses one context for every node and run; it is valid only during the call. A name the type does not have, a port of
+ * another type, or an output, watch or memory index out of range throws {@link IllegalArgumentException}, which pauses
+ * the rule with that message. Numbers stay within {@link LogicSetting#MAX_NUMBER}. Server thread only; the methods
+ * allocate nothing (an {@code Optional} a method returns is one the host keeps for that value).
  */
 @ApiStatus.Experimental
 public interface NodeContext extends LogicServices {

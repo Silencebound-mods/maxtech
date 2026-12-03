@@ -154,8 +154,8 @@ final class CompiledNode<K> {
         final String[] outputNames;
         /** Per output, whether a wire leaves it. */
         final boolean[] used;
-        /** {@link #used} as bits, output 0 lowest (a behaviour node has at most 16 outputs). */
-        final int usedMask;
+        /** {@link #used} of the first 64 outputs as bits, output 0 lowest; later outputs read {@link #used}. */
+        final long usedMask;
         /** Memory slots the node keeps ({@link LogicNodeType#memory()}). */
         final int memory;
         /**
@@ -171,6 +171,8 @@ final class CompiledNode<K> {
          * hands out.
          */
         final Object[] keys;
+        /** Per setting holding a key, the item the graph names (its {@code K}); null for none and other settings. */
+        final @Nullable Object[] items;
         final boolean[] set;
         /** Per setting, whether an input has its name, so the input is read in its place. */
         final boolean[] shadowed;
@@ -183,11 +185,14 @@ final class CompiledNode<K> {
         final boolean[] signals;
         final String[] watchLabels;
         final long[] watchNumbers;
+        /** The input the node's item, fluid or tag setting is named after, which takes an item while the rule runs. */
+        final String itemInput;
 
         Behaving(LogicNodeType api, NodeBehaviour behaviour, Object prepared, Port[] inputs, Port[] outputs,
                 boolean[] used, String[] settingNames, SettingKind[] settingKinds, long[] numbers, String[] texts,
-                Object[] keys, boolean[] set, String[] inputLabels, int[] watches, LogicWatchKind[] kinds,
-                String[] watchLabels, long[] watchNumbers) {
+                Object[] keys, @Nullable Object[] items, boolean[] set, String[] inputLabels, int[] watches,
+                LogicWatchKind[] kinds, String[] watchLabels, long[] watchNumbers, String itemInput) {
+            this.itemInput = itemInput;
             this.api = api;
             this.behaviour = behaviour;
             this.prepared = prepared;
@@ -196,9 +201,9 @@ final class CompiledNode<K> {
             this.inputNames = names(inputs);
             this.outputNames = names(outputs);
             this.used = used;
-            int mask = 0;
-            for (int i = 0; i < used.length; i++) {
-                mask |= used[i] ? 1 << i : 0;
+            long mask = 0;
+            for (int i = 0; i < used.length && i < Long.SIZE; i++) {
+                mask |= used[i] ? 1L << i : 0;
             }
             this.usedMask = mask;
             this.memory = api.memory();
@@ -207,6 +212,7 @@ final class CompiledNode<K> {
             this.numbers = numbers;
             this.texts = texts;
             this.keys = keys;
+            this.items = items;
             this.set = set;
             this.shadowed = new boolean[settingNames.length];
             for (int s = 0; s < settingNames.length; s++) {

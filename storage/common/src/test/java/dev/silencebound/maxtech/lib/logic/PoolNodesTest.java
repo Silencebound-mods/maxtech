@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.lib.logic;
 
+import dev.silencebound.maxtech.storage.logic.nodes.Pools;
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageWatch;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -159,7 +161,7 @@ class PoolNodesTest {
 
     private static TestGraph send(String strategy) {
         return new TestGraph().node(1, NodeTypes.GRAPH_START)
-                .node(2, NodeTypes.MOVE_TO_POOL,
+                .node(2, StorageActions.MOVE_TO_POOL,
                         s -> s.withText("label", "furnaces").withItem("item", "iron").withNumber("amount", 12)
                                 .withText("strategy", strategy).withText("idle_value", "state.lit"))
                 .wire(1, "started", 2, "do");
@@ -190,7 +192,7 @@ class PoolNodesTest {
     void sendWithoutAnIdleValueAndWithAWiredAmount() {
         CompiledGraph<String> graph = new TestGraph().node(1, NodeTypes.GRAPH_START)
                 .node(2, NodeTypes.CONSTANT, s -> s.withNumber("value", 5))
-                .node(3, NodeTypes.MOVE_TO_POOL,
+                .node(3, StorageActions.MOVE_TO_POOL,
                         s -> s.withText("label", "presses").withItem("item", "plate").withText("strategy", "least_full")
                                 .withText("idle_when", "above").withNumber("idle_limit", 3))
                 .wire(1, "started", 3, "do").wire(2, "value", 3, "amount").compiled();
@@ -201,7 +203,7 @@ class PoolNodesTest {
 
     @Test
     void sendNeedsALabelAndAnItem() {
-        CompileResult<String> result = new TestGraph().node(1, NodeTypes.MOVE_TO_POOL).compile();
+        CompileResult<String> result = new TestGraph().node(1, StorageActions.MOVE_TO_POOL).compile();
         assertTrue(result.errors().stream().anyMatch(error -> "item".equals(error.port())), result.errors()::toString);
         assertTrue(result.errors().stream().anyMatch(error -> "label".equals(error.port())), result.errors()::toString);
     }
@@ -257,7 +259,8 @@ class PoolNodesTest {
         CompiledGraph<String> graph = new TestGraph()
                 .node(1, StorageNodes.POOL_MEMBER_IDLE,
                         s -> s.withText("label", "furnaces").withText("idle_value", "state.lit"))
-                .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "idle")).wire(1, "turned_idle", 2, "do").compiled();
+                .node(2, StorageActions.NOTIFY, s -> s.withText("text", "idle")).wire(1, "turned_idle", 2, "do")
+                .compiled();
         Watch<String> watch = graph.watches().getFirst();
         assertEquals(StorageWatch.POOL_IDLE, watch.kind());
         assertTrue(watch.kind().signal());
@@ -325,11 +328,11 @@ class PoolNodesTest {
         NodeSettings<String> pool = NodeSettings.<String>empty().withText("label", "furnaces").withItem("item", "iron")
                 .withNumber("amount", 16);
         assertEquals("send 16 iron to the idle members of furnaces (First idle), idle while state.lit is Equal to 0",
-                NodeSentence.of(NodeTypes.MOVE_TO_POOL, pool.withText("idle_value", "state.lit"), PoolNodesTest::text,
-                        item -> item));
-        assertEquals("send 16 iron to the members of furnaces (Round robin); idle check: {idle_value}", NodeSentence
-                .of(NodeTypes.MOVE_TO_POOL, pool.withText("strategy", "round_robin"), PoolNodesTest::text, item -> item)
-                .replace("Idle value", "{idle_value}"));
+                NodeSentence.of(StorageActions.MOVE_TO_POOL, pool.withText("idle_value", "state.lit"),
+                        PoolNodesTest::text, item -> item));
+        assertEquals("send 16 iron to the members of furnaces (Round robin); idle check: {idle_value}",
+                NodeSentence.of(StorageActions.MOVE_TO_POOL, pool.withText("strategy", "round_robin"),
+                        PoolNodesTest::text, item -> item).replace("Idle value", "{idle_value}"));
         assertEquals("the members of furnaces, idle while comparator is Below 1",
                 NodeSentence.of(StorageNodes.POOL_STATUS,
                         NodeSettings.<String>empty().withText("label", "furnaces").withText("idle_value", "comparator")
@@ -346,11 +349,11 @@ class PoolNodesTest {
         LogicGraph<String> graph = new TestGraph()
                 .node(1, StorageNodes.POOL_MEMBER_IDLE,
                         s -> s.withText("label", "furnaces").withText("idle_value", "state.lit"))
-                .node(2, NodeTypes.MOVE_TO_POOL,
+                .node(2, StorageActions.MOVE_TO_POOL,
                         s -> s.withText("label", "furnaces").withItem("item", "iron").withNumber("amount", 8)
                                 .withText("idle_value", "state.lit"))
                 .wire(1, "turned_idle", 2, "do").node(3, StorageNodes.POOL_STATUS, s -> s.withText("label", "furnaces"))
-                .node(4, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "lamp")).wire(3, "any_idle", 4, "on")
+                .node(4, StorageActions.DEVICE_SWITCH, s -> s.withText("label", "lamp")).wire(3, "any_idle", 4, "on")
                 .build();
         List<String> lines = RuleCardsTest.text(RuleCards.build(graph, LANG, item -> item));
         assertTrue(lines.contains("WHEN a member of furnaces turns idle (state.lit is equal to 0)"), lines::toString);
@@ -365,7 +368,7 @@ class PoolNodesTest {
     void cardEditsOfferAndChangeThePoolNodes() {
         assertTrue(CardEdits.choices(CardEdits.Add.TRIGGER).contains(StorageNodes.POOL_MEMBER_IDLE));
         assertTrue(CardEdits.choices(CardEdits.Add.CONDITION).contains(StorageNodes.POOL_STATUS));
-        assertTrue(CardEdits.choices(CardEdits.Add.ACTION).contains(NodeTypes.MOVE_TO_POOL));
+        assertTrue(CardEdits.choices(CardEdits.Add.ACTION).contains(StorageActions.MOVE_TO_POOL));
         LogicGraph<String> graph = send("first_idle").build();
         CardEdits.Result<String> strategy = CardEdits.set(graph, 2, "strategy",
                 new SettingValue.Text<>("spread_evenly"));

@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
+import dev.silencebound.maxtech.storage.logic.nodes.ActionHost;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -25,17 +26,20 @@ import java.util.Optional;
  *            (1) or off (0), a stock rule's new amount, or what a pool member took (or would take)
  * @param text
  *            a notice's text or a display's text with the values filled in, a shared variable's name, the rule a graph
- *            runs, or which stock amount is set ({@code keep}, {@code restart}, {@code batch}); empty for other kinds
+ *            runs, which stock amount is set ({@code keep}, {@code restart}, {@code batch}), or the lang key of another
+ *            mod's node type; empty for other kinds
  * @param channels
- *            a notice's channel bits ({@code LogicContext.CHANNEL_*}); 0 for other kinds
+ *            a notice's channel bits ({@code ActionHost.CHANNEL_*}); 0 for other kinds
  * @param simulated
  *            the graph was in simulate mode: the action was only recorded, nothing in the world changed
  */
 public record LogicAction(int graph, Kind kind, String label, Optional<LogicKey> item, String to, long value,
         String text, int channels, boolean simulated) {
-    /** The action kinds, one per {@code LogicContext} action call. */
+    /**
+     * The action kinds, one per {@code LogicContext} action call; {@code ADDON} is any action of another mod's node.
+     */
     public enum Kind {
-        SWITCH_DEVICE, SET_PRIORITY, REDSTONE, REQUEST_CRAFT, MOVE_ITEMS, NOTIFY, CANCEL_CRAFT, WRITE_DISPLAY, SET_FILTER, SET_VARIABLE, RUN_RULE, CHANNEL, STOCK_SWITCH, STOCK_SET, POOL_SEND, POWER_PRIORITY, SET_TASK
+        SWITCH_DEVICE, SET_PRIORITY, REDSTONE, REQUEST_CRAFT, MOVE_ITEMS, NOTIFY, CANCEL_CRAFT, WRITE_DISPLAY, SET_FILTER, SET_VARIABLE, RUN_RULE, CHANNEL, STOCK_SWITCH, STOCK_SET, POOL_SEND, POWER_PRIORITY, SET_TASK, ADDON
     }
 
     /** An action that was carried out (or tried). */
@@ -67,7 +71,7 @@ public record LogicAction(int graph, Kind kind, String label, Optional<LogicKey>
         }
         if (kind == Kind.NOTIFY || kind == Kind.WRITE_DISPLAY) {
             out.append(" \"").append(text).append("\" ").append(channels);
-        } else if (kind == Kind.RUN_RULE) {
+        } else if (kind == Kind.RUN_RULE || kind == Kind.ADDON) {
             out.append(" \"").append(text).append('"');
         } else {
             if (kind == Kind.SET_VARIABLE || kind == Kind.STOCK_SET) {

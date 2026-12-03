@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
@@ -269,7 +270,7 @@ public final class LogicDebugGameTests {
 
     /** A notice without a trigger: a graph that does not compile. */
     private static LogicGraph<LogicKey> broken() {
-        return new LogicControllerGameTests.Graph().node(1, NodeTypes.NOTIFY, s -> s.withText("text", "lonely"))
+        return new LogicControllerGameTests.Graph().node(1, StorageActions.NOTIFY, s -> s.withText("text", "lonely"))
                 .build();
     }
 
@@ -281,7 +282,8 @@ public final class LogicDebugGameTests {
         PortBlockEntity port = port(helper, TARGET, PortMode.IMPORT, "intake");
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
                 .node(1, NodeTypes.CONSTANT, s -> s.withText("kind", "yes_no").withFlag("yes", false))
-                .node(2, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "intake")).wire(1, "value", 2, "on").build();
+                .node(2, StorageActions.DEVICE_SWITCH, s -> s.withText("label", "intake")).wire(1, "value", 2, "on")
+                .build();
         simulated(helper, entity, LOGIC, graph, LogicAction.Kind.SWITCH_DEVICE, false, LogicDebugGameTests::nothing,
                 () -> helper.assertTrue(!port.switchedOff(), "the port was turned off"));
     }
@@ -292,7 +294,7 @@ public final class LogicDebugGameTests {
         DriveBlockEntity drive = CellGameTests.drive(helper, TARGET);
         drive.setLabel(DeviceLabel.of("bank", null));
         simulated(helper, entity, LOGIC,
-                onRedstone(NodeTypes.SET_PRIORITY, s -> s.withText("label", "bank").withNumber("priority", 42)),
+                onRedstone(StorageActions.SET_PRIORITY, s -> s.withText("label", "bank").withNumber("priority", 42)),
                 LogicAction.Kind.SET_PRIORITY, true, LogicDebugGameTests::nothing,
                 () -> helper.assertValueEqual(drive.priority(), 0, "priority"));
     }
@@ -329,7 +331,7 @@ public final class LogicDebugGameTests {
         port(helper, TARGET, PortMode.EXPORT, "box");
         ChestBlockEntity chest = chest(helper);
         simulated(helper, entity, LOGIC,
-                onRedstone(NodeTypes.MOVE_ITEMS,
+                onRedstone(StorageActions.MOVE_ITEMS,
                         s -> s.withItem("item", LogicKey.of(COBBLE)).withText("to", "box").withNumber("amount", 10)),
                 LogicAction.Kind.MOVE_ITEMS, true,
                 () -> NetworkGameTests.insert(LogicControllerGameTests.network(helper, entity), COBBLE, 100), () -> {
@@ -344,7 +346,7 @@ public final class LogicDebugGameTests {
     private static void simCraft(GameTestHelper helper) {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "ld_craft");
         simulated(helper, entity, LOGIC,
-                onRedstone(NodeTypes.REQUEST_CRAFT,
+                onRedstone(StorageActions.REQUEST_CRAFT,
                         s -> s.withItem("item", LogicKey.of(COBBLE)).withNumber("amount", 5)),
                 LogicAction.Kind.REQUEST_CRAFT, true, LogicDebugGameTests::nothing,
                 () -> helper.assertValueEqual(
@@ -365,7 +367,7 @@ public final class LogicDebugGameTests {
         entity.setOwner(OwnerRecord.of(NetworkGameTests.player(helper.getLevel(), "ld_cancel")));
         UUID[] job = new UUID[1];
         simulated(helper, entity, TARGET,
-                onRedstone(NodeTypes.CANCEL_CRAFT, s -> s.withItem("item", LogicKey.of(STICK))),
+                onRedstone(StorageActions.CANCEL_CRAFT, s -> s.withItem("item", LogicKey.of(STICK))),
                 LogicAction.Kind.CANCEL_CRAFT, true, () -> {
                     NetworkState network = LogicControllerGameTests.network(helper, entity);
                     NetworkGameTests.insert(network, PLANKS, 8);
@@ -387,7 +389,7 @@ public final class LogicDebugGameTests {
     private static void simNotify(GameTestHelper helper) {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "ld_notify");
         simulated(helper, entity, LOGIC,
-                onRedstone(NodeTypes.NOTIFY, s -> s.withText("text", "hello").withFlag("displays", true)),
+                onRedstone(StorageActions.NOTIFY, s -> s.withText("text", "hello").withFlag("displays", true)),
                 LogicAction.Kind.NOTIFY, true, LogicDebugGameTests::nothing, () -> {
                     NetworkState network = LogicControllerGameTests.network(helper, entity);
                     helper.assertValueEqual(network.notices().posted(), 0L, "log notices");
@@ -403,7 +405,8 @@ public final class LogicDebugGameTests {
         String before = board.settings().text();
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
                 .node(1, StorageNodes.ITEM_COUNT, s -> s.withItem("item", LogicKey.of(COBBLE)))
-                .node(2, NodeTypes.WRITE_DISPLAY, s -> s.withText("label", "board").withText("text", "Cobble: {a}"))
+                .node(2, StorageActions.WRITE_DISPLAY,
+                        s -> s.withText("label", "board").withText("text", "Cobble: {a}"))
                 .wire(1, "count", 2, "a").build();
         simulated(helper, entity, LOGIC, graph, LogicAction.Kind.WRITE_DISPLAY, false, LogicDebugGameTests::nothing,
                 () -> helper.assertValueEqual(board.settings().text(), before, "display text"));
@@ -413,7 +416,7 @@ public final class LogicDebugGameTests {
     private static void simFilter(GameTestHelper helper) {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "ld_filter");
         PortBlockEntity port = port(helper, TARGET, PortMode.EXPORT, "out");
-        simulated(helper, entity, LOGIC, onRedstone(NodeTypes.SET_FILTER,
+        simulated(helper, entity, LOGIC, onRedstone(StorageActions.SET_FILTER,
                 s -> s.withText("label", "out").withItem("item", LogicKey.of(COBBLE)).withText("port_mode", "import")),
                 LogicAction.Kind.SET_FILTER, true, LogicDebugGameTests::nothing, () -> {
                     helper.assertTrue(port.filter().getItem(0).isEmpty(), "filter slot 1 set");

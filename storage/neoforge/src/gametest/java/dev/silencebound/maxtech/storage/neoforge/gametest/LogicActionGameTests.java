@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.ActionHost;
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
@@ -38,6 +40,13 @@ import dev.silencebound.maxtech.lib.api.logic.LogicCategory;
 import dev.silencebound.maxtech.lib.api.logic.LogicNodeType;
 import dev.silencebound.maxtech.lib.api.logic.LogicPortType;
 import dev.silencebound.maxtech.lib.api.logic.LogicRegistry;
+import dev.silencebound.maxtech.lib.api.logic.LogicServices;
+import dev.silencebound.maxtech.lib.api.logic.LogicSetting;
+import dev.silencebound.maxtech.lib.api.logic.LogicSettingKind;
+import dev.silencebound.maxtech.lib.api.logic.NodeAction;
+import dev.silencebound.maxtech.lib.api.logic.NodeContext;
+import dev.silencebound.maxtech.lib.logic.LogicContext;
+import dev.silencebound.maxtech.storage.logic.nodes.CraftLookup;
 import dev.silencebound.maxtech.lib.logic.GraphError;
 import dev.silencebound.maxtech.lib.logic.LogicEvaluator;
 import dev.silencebound.maxtech.lib.logic.LogicGraph;
@@ -55,6 +64,7 @@ import dev.silencebound.maxtech.storage.logic.controller.LogicEvents;
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.logic.controller.LogicNoticePayload;
 import dev.silencebound.maxtech.storage.logic.controller.LogicWorker;
+import dev.silencebound.maxtech.storage.logic.controller.LogicAction;
 import dev.silencebound.maxtech.storage.logic.controller.NoticeDelivery;
 import dev.silencebound.maxtech.storage.logic.controller.TeamBudget;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
@@ -80,6 +90,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -136,6 +147,7 @@ public final class LogicActionGameTests {
         // Script node types register before Lib freezes its logic registry, as KubeJS's startup scripts do.
         Relay.init();
         Doubler.init();
+        Marker.init();
         register("logic_action_switch_pauses_port", LogicActionGameTests::switchPausesPort);
         register("logic_action_switch_saved_and_dropped", LogicActionGameTests::switchSaved);
         register("logic_action_storage_refuses_off", LogicActionGameTests::storageRefusesOff);
@@ -157,6 +169,11 @@ public final class LogicActionGameTests {
         register("logic_action_team_source_cached", LogicActionGameTests::teamSourceCached);
         register("logic_script_node_runs_then_pauses", LogicActionGameTests::scriptNode);
         register("logic_behaviour_addon_node_runs_with_storage_nodes", LogicActionGameTests::addonBehaviourNode);
+        register("logic_behaviour_addon_action_runs_after_the_run", helper -> addonAction(helper, "real"));
+        register("logic_behaviour_addon_action_not_simulated", helper -> addonAction(helper, "simulated"));
+        register("logic_behaviour_addon_action_not_after_failed_run", helper -> addonAction(helper, "failed"));
+        register("logic_behaviour_addon_action_needs_logic_access", helper -> addonAction(helper, "denied"));
+        register("logic_behaviour_addon_action_runs_with_logic_access", helper -> addonAction(helper, "allowed"));
         register("logic_action_terminal_log", LogicActionGameTests::terminalLog);
         register("logic_trigger_bulk_drive_full", LogicActionGameTests::bulkDriveFull);
         register("logic_trigger_storage_chest_full", LogicActionGameTests::storageChestFull);
@@ -267,7 +284,7 @@ public final class LogicActionGameTests {
         // On while there is no redstone: compare above 0, not, switch; device_state mirrors it in node 5.
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph().node(1, NodeTypes.REDSTONE_CHANGES, s -> s)
                 .node(2, NodeTypes.COMPARE, s -> s).node(3, NodeTypes.NOT, s -> s)
-                .node(4, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "intake"))
+                .node(4, StorageActions.DEVICE_SWITCH, s -> s.withText("label", "intake"))
                 .node(5, StorageNodes.DEVICE_STATE, s -> s.withText("label", "intake")).wire(1, "strength", 2, "value")
                 .wire(2, "result", 3, "value").wire(3, "result", 4, "on").build();
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))
@@ -331,7 +348,8 @@ public final class LogicActionGameTests {
         drive.setLabel(DeviceLabel.of("bank", null));
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
                 .node(1, NodeTypes.CONSTANT, s -> s.withText("kind", "yes_no").withFlag("yes", false))
-                .node(2, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "bank")).wire(1, "value", 2, "on").build();
+                .node(2, StorageActions.DEVICE_SWITCH, s -> s.withText("label", "bank")).wire(1, "value", 2, "on")
+                .build();
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))
                 .thenExecute(() -> entity.worker().setGraph(0, "Bank", graph)).thenWaitUntil(() -> ran(helper, entity))
                 .thenExecute(() -> {
@@ -347,13 +365,15 @@ public final class LogicActionGameTests {
         drive.setLabel(DeviceLabel.of("bank", null));
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))
                 .thenExecute(() -> entity.worker().setGraph(0, "Priority",
-                        onPulse(NodeTypes.SET_PRIORITY, s -> s.withText("label", "bank").withNumber("priority", 42))))
+                        onPulse(StorageActions.SET_PRIORITY,
+                                s -> s.withText("label", "bank").withNumber("priority", 42))))
                 .thenWaitUntil(() -> ran(helper, entity)).thenExecute(() -> {
                     helper.assertValueEqual(drive.priority(), 0, "priority before the pulse");
                     pulse(helper);
                 }).thenWaitUntil(() -> helper.assertValueEqual(drive.priority(), 42, "priority"))
                 .thenExecute(() -> entity.worker().setGraph(0, "Priority",
-                        onPulse(NodeTypes.SET_PRIORITY, s -> s.withText("label", "bank").withNumber("priority", 5000))))
+                        onPulse(StorageActions.SET_PRIORITY,
+                                s -> s.withText("label", "bank").withNumber("priority", 5000))))
                 .thenWaitUntil(() -> ran(helper, entity)).thenExecute(() -> pulse(helper))
                 .thenWaitUntil(() -> helper.assertValueEqual(drive.priority(), 5000, "priority beyond the old range"))
                 .thenSucceed();
@@ -412,7 +432,7 @@ public final class LogicActionGameTests {
         StockKeepingGameTests.FakeQueue queue = StockKeepingGameTests.QUEUE;
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))
                 .thenExecute(() -> entity.worker().setGraph(0, "Craft",
-                        onPulse(NodeTypes.REQUEST_CRAFT,
+                        onPulse(StorageActions.REQUEST_CRAFT,
                                 s -> s.withItem("item", LogicKey.of(COBBLE)).withNumber("amount", 5))))
                 .thenWaitUntil(() -> ran(helper, entity)).thenExecute(() -> pulse(helper))
                 .thenWaitUntil(() -> helper.assertValueEqual(queue.calls(network(helper, entity)).size(), 1, "calls"))
@@ -455,7 +475,7 @@ public final class LogicActionGameTests {
         StoredKey<Integer> key = new StoredKey<>(ResourceTestContent.SIMULATING, 7);
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))
                 .thenExecute(() -> entity.worker().setGraph(0, "Craft",
-                        onPulse(NodeTypes.REQUEST_CRAFT,
+                        onPulse(StorageActions.REQUEST_CRAFT,
                                 s -> s.withItem("item", LogicKey.of(key)).withNumber("amount", 500))))
                 .thenWaitUntil(() -> ran(helper, entity)).thenExecute(() -> pulse(helper))
                 .thenWaitUntil(() -> helper.assertValueEqual(queue.calls(network(helper, entity)).size(), 1, "calls"))
@@ -486,14 +506,14 @@ public final class LogicActionGameTests {
         long[] before = new long[1];
         helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenExecute(() -> {
             NetworkGameTests.insert(network(helper, entity), COBBLE, 100);
-            entity.worker().setGraph(0, "Move", onPulse(NodeTypes.MOVE_ITEMS,
+            entity.worker().setGraph(0, "Move", onPulse(StorageActions.MOVE_ITEMS,
                     s -> s.withItem("item", LogicKey.of(COBBLE)).withText("to", "box").withNumber("amount", 10)));
         }).thenWaitUntil(() -> ran(helper, entity)).thenIdle(20).thenExecute(() -> pulse(helper))
                 .thenWaitUntil(() -> helper.assertValueEqual(count(chest, Items.COBBLESTONE), 10, "in the chest"))
                 .thenIdle(5).thenExecute(() -> {
                     helper.assertValueEqual(stored(helper, entity), 90L, "stored");
                     helper.assertValueEqual(entity.worker().lastMoved(), 10L, "moved");
-                    entity.worker().setGraph(0, "Move", onPulse(NodeTypes.MOVE_ITEMS, s -> s
+                    entity.worker().setGraph(0, "Move", onPulse(StorageActions.MOVE_ITEMS, s -> s
                             .withItem("item", LogicKey.of(COBBLE)).withText("to", "box").withNumber("amount", 64)));
                 }).thenIdle(25).thenExecute(() -> pulse(helper)).thenIdle(5).thenExecute(() -> {
                     long moved = entity.worker().lastMoved();
@@ -501,7 +521,7 @@ public final class LogicActionGameTests {
                     helper.assertValueEqual(count(chest, Items.COBBLESTONE) + stored(helper, entity), 100L, "total");
                     helper.assertValueEqual(why(entity, 2), LogicLang.WHY_MOVED, "why for a short move");
                     before[0] = count(chest, Items.COBBLESTONE);
-                    entity.worker().setGraph(0, "Back", onPulse(NodeTypes.MOVE_ITEMS, s -> s
+                    entity.worker().setGraph(0, "Back", onPulse(StorageActions.MOVE_ITEMS, s -> s
                             .withItem("item", LogicKey.of(COBBLE)).withText("from", "box").withNumber("amount", 5)));
                 }).thenIdle(25).thenExecute(() -> pulse(helper)).thenIdle(5).thenExecute(() -> {
                     helper.assertValueEqual((long) count(chest, Items.COBBLESTONE), before[0] - 5, "taken back");
@@ -522,7 +542,7 @@ public final class LogicActionGameTests {
         StoredKey<Integer> key = new StoredKey<>(ResourceTestContent.SIMULATING, 7);
         helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenExecute(() -> {
             NetworkGameTests.insert(network(helper, entity), key, 100);
-            entity.worker().setGraph(0, "Move", onPulse(NodeTypes.MOVE_ITEMS,
+            entity.worker().setGraph(0, "Move", onPulse(StorageActions.MOVE_ITEMS,
                     s -> s.withItem("item", LogicKey.of(key)).withText("to", "box").withNumber("amount", 10)));
         }).thenWaitUntil(() -> ran(helper, entity)).thenIdle(20).thenExecute(() -> pulse(helper))
                 .thenWaitUntil(() -> helper.assertValueEqual(store.amount, 10, "in the store")).thenIdle(5)
@@ -546,7 +566,7 @@ public final class LogicActionGameTests {
         chest.setItem(0, new ItemStack(Items.COBBLESTONE, 60));
         helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenExecute(() -> {
             NetworkGameTests.insert(network(helper, entity), COBBLE, 100);
-            entity.worker().setGraph(0, "Move", onPulse(NodeTypes.MOVE_ITEMS,
+            entity.worker().setGraph(0, "Move", onPulse(StorageActions.MOVE_ITEMS,
                     s -> s.withItem("item", LogicKey.of(COBBLE)).withText("to", "box").withNumber("amount", 10)));
         }).thenWaitUntil(() -> ran(helper, entity)).thenIdle(20).thenExecute(() -> pulse(helper))
                 .thenWaitUntil(() -> helper.assertValueEqual(count(chest, Items.COBBLESTONE), 64, "filled up"))
@@ -591,7 +611,7 @@ public final class LogicActionGameTests {
                     helper.assertValueEqual(worker.itemStock().getAmountAsLong(0), 11L, "stock after moving out");
                     helper.assertValueEqual(stored(helper, entity), 89L, "stored after moving out");
                     helper.assertValueEqual(iface.logicMove(dirt, 5, false, time), 0L, "moved dirt out");
-                    entity.worker().setGraph(0, "Out", onPulse(NodeTypes.MOVE_ITEMS, s -> s
+                    entity.worker().setGraph(0, "Out", onPulse(StorageActions.MOVE_ITEMS, s -> s
                             .withItem("item", LogicKey.of(COBBLE)).withText("from", "stock").withNumber("amount", 3)));
                 }).thenWaitUntil(() -> ran(helper, entity)).thenIdle(5).thenExecute(() -> pulse(helper))
                 .thenWaitUntil(() -> helper.assertValueEqual(entity.worker().lastMoved(), 3L, "the graph's move"))
@@ -676,8 +696,8 @@ public final class LogicActionGameTests {
     private static void notifyLog(GameTestHelper helper) {
         LogicControllerBlockEntity entity = setUp(helper, "la_notify");
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph().node(1, NodeTypes.REDSTONE_CHANGES, s -> s)
-                .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "logged").withFlag("chat", true))
-                .node(3, NodeTypes.NOTIFY, s -> s.withText("text", "toast only").withFlag("log", false))
+                .node(2, StorageActions.NOTIFY, s -> s.withText("text", "logged").withFlag("chat", true))
+                .node(3, StorageActions.NOTIFY, s -> s.withText("text", "toast only").withFlag("log", false))
                 .wire(1, "changed", 2, "do").wire(1, "changed", 3, "do").build();
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))
                 .thenExecute(() -> entity.worker().setGraph(0, "Notify", graph))
@@ -728,7 +748,7 @@ public final class LogicActionGameTests {
         boolean toast = channel.equals("toast");
         String text = "door open";
         String expected = toast ? "toast:" + text : "chat:" + ControllerTexts.CHAT + ":" + text;
-        LogicGraph<LogicKey> graph = onPulse(NodeTypes.NOTIFY,
+        LogicGraph<LogicKey> graph = onPulse(StorageActions.NOTIFY,
                 s -> s.withText("text", text).withFlag("log", false).withFlag("toast", toast).withFlag("chat", !toast));
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))
                 .thenExecute(() -> entity.worker().setGraph(0, "Team", graph)).thenWaitUntil(() -> ran(helper, entity))
@@ -778,6 +798,185 @@ public final class LogicActionGameTests {
     }
 
     /**
+     * Another mod's action node, as an addon registers it through Lib's logic api: a namespaced id, action points and a
+     * behaviour that asks for its action; the action counts itself per tag. And a node that fails when it runs.
+     */
+    private static final class Marker {
+        static final Map<String, Integer> DONE = new ConcurrentHashMap<>();
+
+        /**
+         * The addon's action: counts one for its tag, and one for {@code tag + LEAK} when the host's services hand out
+         * more than the action service.
+         */
+        record Mark(String tag) implements NodeAction {
+            @Override
+            public void perform(LogicServices host) {
+                DONE.merge(tag, 1, Integer::sum);
+                if (host.service(LogicWorker.class).isPresent() || host.service(Object.class).isPresent()
+                        || host.service(ActionHost.class).orElse(null) instanceof LogicWorker) {
+                    DONE.merge(tag + LEAK, 1, Integer::sum);
+                }
+            }
+        }
+
+        static final String LEAK = "/leak";
+        /** Counted when the node, while the rule evaluates, gets something that could act around the host's checks. */
+        static final String NODE_LEAK = "/node-leak";
+
+        /** Whether a node's services hand out the action service, or the worker under any type the node tries. */
+        static boolean leaks(NodeContext context) {
+            if (context.service(ActionHost.class).isPresent() || context.service(LogicWorker.class).isPresent()) {
+                return true;
+            }
+            for (Class<?> type : List.of(Object.class, CraftLookup.class, LogicContext.class)) {
+                if (context.service(type).orElse(null) instanceof LogicWorker) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        static final LogicNodeType TYPE = LogicRegistry
+                .register(LogicNodeType.builder("gametest", "gametest:marker").category(LogicCategory.ACT)
+                        .actionPoints(5).requiredInput("in", LogicPortType.EVENT).setting(new LogicSetting("tag",
+                                LogicSettingKind.TEXT, 0, 0, 0, List.of(), false, "gui.gametest.logic.setting.tag"))
+                        .behaviour(context -> {
+                            if (context.fired("in")) {
+                                if (leaks(context)) {
+                                    DONE.merge(context.text("tag") + NODE_LEAK, 1, Integer::sum);
+                                }
+                                context.act(new Mark(context.text("tag")));
+                            }
+                        }).build());
+        static final LogicNodeType BREAKS = LogicRegistry.register(LogicNodeType.builder("gametest", "gametest:breaks")
+                .category(LogicCategory.CHECK).requiredInput("in", LogicPortType.EVENT).behaviour(context -> {
+                    if (context.fired("in")) {
+                        throw new IllegalStateException("broken on purpose");
+                    }
+                }).build());
+
+        /** Loads the class, which registers the types; called during mod construction. */
+        static void init() {
+        }
+    }
+
+    /** The kinds of the actions the controller recorded, with {@code would } before a simulated one. */
+    private static List<String> recorded(LogicControllerBlockEntity entity) {
+        List<String> kinds = new ArrayList<>();
+        for (LogicAction action : entity.worker().actions()) {
+            kinds.add((action.simulated() ? "would " : "") + action.kind().name().toLowerCase(Locale.ROOT));
+        }
+        return kinds;
+    }
+
+    /**
+     * An addon's action node goes through the controller's checks: it is carried out after a run without error, charged
+     * its action points, recorded like Storage's actions and handed only the controller's action service
+     * ({@code real}); a simulating rule records it and only says so on the node ({@code simulated}); a run in which
+     * another node fails does nothing it asked for ({@code failed}). On a secured network it runs only when the rule's
+     * owner has the logic level there ({@code allowed}); with less the node says why, while Storage's own notice in the
+     * same run still goes out ({@code denied}).
+     */
+    private static void addonAction(GameTestHelper helper, String mode) {
+        String tag = mode + "@" + helper.absolutePos(BlockPos.ZERO).toShortString();
+        Marker.DONE.remove(tag);
+        Marker.DONE.remove(tag + Marker.LEAK);
+        Marker.DONE.remove(tag + Marker.NODE_LEAK);
+        LogicControllerBlockEntity entity = setUp(helper, "la_addon_" + mode);
+        boolean secured = mode.equals("denied") || mode.equals("allowed");
+        if (secured) {
+            // A test player has a new id each time: the rule names the controller's owner itself.
+            ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "lao_" + mode);
+            entity.setOwner(OwnerRecord.of(owner));
+            BlockPos core = NetworkGameTests.at(1);
+            // The network is another player's: an unowned network's rules let anyone edit.
+            NetworkGameTests.controllerEntity(helper, core)
+                    .setOwner(OwnerRecord.of(NetworkGameTests.player(helper.getLevel(), "lan_" + mode)));
+            ControllerClusterGameTests.expansion(helper, core.above(), ExpansionContent.SECURITY_MODULE);
+            NetworkGameTests.controllerEntity(helper, core)
+                    .setSecurity(SecuritySettings.DEFAULT.withPlayer(owner.getUUID(), owner.getGameProfile().getName(),
+                            mode.equals("denied") ? AccessLevel.CRAFT : AccessLevel.LOGIC));
+        }
+        LogicControllerGameTests.Graph graph = new LogicControllerGameTests.Graph()
+                .node(1, NodeTypes.REDSTONE_CHANGES, s -> s)
+                .node(2, NodeTypes.byId(Marker.TYPE.id()).orElseThrow(), s -> s.withText("tag", tag))
+                .wire(1, "changed", 2, "in");
+        if (mode.equals("failed")) {
+            graph.node(3, NodeTypes.byId(Marker.BREAKS.id()).orElseThrow(), s -> s).wire(1, "changed", 3, "in");
+        }
+        if (secured) {
+            graph.node(3, StorageActions.NOTIFY, s -> s.withText("text", "storage").withFlag("toast", false)).wire(1,
+                    "changed", 3, "do");
+        }
+        LogicGraph<LogicKey> built = graph.build();
+        helper.startSequence().thenWaitUntil(() -> network(helper, entity))
+                .thenWaitUntil(() -> helper.assertTrue(
+                        !secured || NetworkGameTests.controllerEntity(helper, NetworkGameTests.at(1)).secured(),
+                        "the security module is not active yet"))
+                .thenExecute(() -> entity.worker().setGraph(0, "Addon action", built))
+                .thenWaitUntil(() -> ran(helper, entity)).thenExecute(() -> {
+                    if (mode.equals("simulated")) {
+                        entity.worker().setSimulate(0, true);
+                    }
+                    Marker.DONE.remove(tag);
+                    pulse(helper);
+                }).thenWaitUntil(() -> {
+                    if (mode.equals("failed")) {
+                        helper.assertValueEqual(entity.worker().status(0), LogicWorker.Status.PAUSED, "paused");
+                    } else {
+                        helper.assertTrue(evaluator(entity).trace().find(2) >= 0 || Marker.DONE.containsKey(tag),
+                                "the marker ran");
+                    }
+                }).thenIdle(3).thenExecute(() -> {
+                    int done = Marker.DONE.getOrDefault(tag, 0);
+                    helper.assertValueEqual(Marker.DONE.getOrDefault(tag + Marker.NODE_LEAK, 0), 0,
+                            "the node got the action service or the worker while the rule evaluated");
+                    switch (mode) {
+                        case "real" -> {
+                            helper.assertValueEqual(done, 1, "carried out once");
+                            helper.assertTrue(entity.worker().lastActionPoints(0) >= 5, "charged its points");
+                            helper.assertValueEqual(recorded(entity), List.of("addon"), "recorded");
+                            helper.assertValueEqual(entity.worker().actions().get(0).text(), Marker.TYPE.nameKey(),
+                                    "recorded with its node's name");
+                            helper.assertValueEqual(Marker.DONE.getOrDefault(tag + Marker.LEAK, 0), 0,
+                                    "the action reached more of the controller than its action service");
+                            helper.assertTrue(entity.worker().service(ActionHost.class).isPresent(), "action service");
+                            helper.assertTrue(
+                                    !(entity.worker().service(ActionHost.class).orElseThrow() instanceof LogicWorker),
+                                    "the action service is the worker");
+                            helper.assertTrue(entity.worker().readService(ActionHost.class).isEmpty(),
+                                    "nodes get the action service");
+                            helper.assertTrue(
+                                    entity.worker().readService(CraftLookup.class).<Object>map(crafts -> crafts)
+                                            .filter(crafts -> !(crafts instanceof LogicWorker)).isPresent(),
+                                    "craft lookup");
+                            helper.assertTrue(entity.worker().service(LogicWorker.class).isEmpty(),
+                                    "the worker itself");
+                            helper.assertTrue(entity.worker().service(Object.class).isEmpty(), "any object");
+                        }
+                        case "simulated" -> {
+                            helper.assertValueEqual(done, 0, "not carried out while simulating");
+                            helper.assertValueEqual(why(entity, 2), LogicLang.WHY_SIMULATED, "the why line");
+                            helper.assertValueEqual(recorded(entity), List.of("would addon"), "recorded as simulated");
+                        }
+                        case "denied" -> {
+                            helper.assertValueEqual(done, 0, "not carried out without the logic level");
+                            helper.assertValueEqual(why(entity, 2), StorageActions.WHY_ADDON_DENIED, "the why line");
+                            helper.assertTrue(recorded(entity).contains("notify"), "Storage's notice still went out");
+                        }
+                        case "allowed" -> {
+                            helper.assertValueEqual(done, 1,
+                                    "carried out with the logic level; why: " + why(entity, 2));
+                            helper.assertTrue(recorded(entity).contains("notify"), "Storage's notice");
+                        }
+                        default -> helper.assertValueEqual(done, 0, "nothing of the failed run");
+                    }
+                    Marker.DONE.remove(tag);
+                    Marker.DONE.remove(tag + Marker.LEAK);
+                }).thenSucceed();
+    }
+
+    /**
      * An addon's behaviour node runs in a controller's rule between Storage's own behaviour nodes: the cobblestone
      * count (Storage's item count) goes through the addon's doubler into a compare, and the notice comes once twice the
      * count passes the limit, with the rule still running.
@@ -788,7 +987,7 @@ public final class LogicActionGameTests {
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
                 .node(1, StorageNodes.ITEM_COUNT, s -> s.withItem("item", LogicKey.of(COBBLE))).node(2, doubler, s -> s)
                 .node(3, NodeTypes.COMPARE, s -> s.withText("mode", "above").withNumber("threshold", 9))
-                .node(4, NodeTypes.NOTIFY, s -> s.withText("text", "doubled").withFlag("toast", false))
+                .node(4, StorageActions.NOTIFY, s -> s.withText("text", "doubled").withFlag("toast", false))
                 .wire(1, "count", 2, "value").wire(2, "twice", 3, "value").wire(3, "turned_yes", 4, "do").build();
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))
                 .thenExecute(() -> entity.worker().setGraph(0, "Addon rule", graph))
@@ -838,7 +1037,7 @@ public final class LogicActionGameTests {
         HEARD.remove(pos);
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph().node(1, NodeTypes.REDSTONE_CHANGES, s -> s)
                 .node(2, relay, s -> s)
-                .node(3, NodeTypes.NOTIFY, s -> s.withText("text", "relayed").withFlag("toast", false))
+                .node(3, StorageActions.NOTIFY, s -> s.withText("text", "relayed").withFlag("toast", false))
                 .wire(1, "changed", 2, "in").wire(2, "out", 3, "do").build();
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))
                 .thenExecute(() -> entity.worker().setGraph(0, "Relay rule", graph))
@@ -913,7 +1112,7 @@ public final class LogicActionGameTests {
                 Teams.soloTeam(outsider.getUUID()), "the outsider's team");
         String text = "pump on";
         String expected = "toast:" + text;
-        LogicGraph<LogicKey> graph = onPulse(NodeTypes.NOTIFY,
+        LogicGraph<LogicKey> graph = onPulse(StorageActions.NOTIFY,
                 s -> s.withText("text", text).withFlag("log", false).withFlag("toast", true).withFlag("chat", false));
         long[] before = new long[1];
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))

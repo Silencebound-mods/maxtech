@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -468,7 +469,7 @@ public final class LoadSheddingGameTests {
         other.setOwner(OwnerRecord.of(stranger));
         pump.setOwner(entity.ownerRecord());
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph().node(1, StorageNodes.SHEDDING_CHANGES, s -> s)
-                .node(2, NodeTypes.SET_POWER_PRIORITY, s -> s.withText("label", "pumps").withNumber("priority", 1))
+                .node(2, StorageActions.SET_POWER_PRIORITY, s -> s.withText("label", "pumps").withNumber("priority", 1))
                 .wire(1, "changed", 2, "do").build();
         helper.startSequence().thenWaitUntil(() -> {
             NetworkState network = LogicControllerGameTests.network(helper, entity);

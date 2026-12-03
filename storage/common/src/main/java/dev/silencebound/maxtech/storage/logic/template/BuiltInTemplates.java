@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.logic.template;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.logic.LogicGraph;
 import dev.silencebound.maxtech.lib.logic.LogicNode;
@@ -72,7 +73,8 @@ public final class BuiltInTemplates {
                 new Builder<K>()
                         .node(1, StorageNodes.COUNT_CROSSES, 0, 0,
                                 s -> s.withItem("item", stick).withText("mode", "below").withNumber("threshold", 16))
-                        .node(2, NodeTypes.REQUEST_CRAFT, 1, 0, s -> s.withItem("item", stick).withNumber("amount", 32))
+                        .node(2, StorageActions.REQUEST_CRAFT, 1, 0,
+                                s -> s.withItem("item", stick).withNumber("amount", 32))
                         .wire(1, "crossed", 2, "do").build()));
         all.put("button_moves_out", template("Button moves items out",
                 "A button on the port labelled \"outbox\" moves 16 cobblestone from the network into the block that "
@@ -80,7 +82,7 @@ public final class BuiltInTemplates {
                 "items", "minecraft:stone_button",
                 new Builder<K>().node(1, NodeTypes.REDSTONE_CHANGES, 0, 0, s -> s.withText("label", "outbox"))
                         .node(2, NodeTypes.COMPARE, 1, 0, s -> s)
-                        .node(3, NodeTypes.MOVE_ITEMS, 2, 0,
+                        .node(3, StorageActions.MOVE_ITEMS, 2, 0,
                                 s -> s.withItem("item", cobble).withText("to", "outbox").withNumber("amount", 16))
                         .wire(1, "strength", 2, "value").wire(2, "turned_yes", 3, "do").build()));
         all.put("craft_finished_notice",
@@ -89,7 +91,7 @@ public final class BuiltInTemplates {
                                 + "finishes.",
                         "alerts", "minecraft:bell",
                         new Builder<K>().node(1, StorageNodes.JOB_FINISHED, 0, 0, s -> s.withItem("item", stick))
-                                .node(2, NodeTypes.NOTIFY, 1, 0,
+                                .node(2, StorageActions.NOTIFY, 1, 0,
                                         s -> s.withText("text", "Sticks are ready").withFlag("displays", true))
                                 .wire(1, "finished", 2, "do").build()));
         all.put("lever_switches_device", template("Turn a device on with a lever",
@@ -98,7 +100,7 @@ public final class BuiltInTemplates {
                 "redstone", "minecraft:lever",
                 new Builder<K>().node(1, NodeTypes.REDSTONE_CHANGES, 0, 0, s -> s)
                         .node(2, NodeTypes.COMPARE, 1, 0, s -> s)
-                        .node(3, NodeTypes.DEVICE_SWITCH, 2, 0, s -> s.withText("label", "intake"))
+                        .node(3, StorageActions.DEVICE_SWITCH, 2, 0, s -> s.withText("label", "intake"))
                         .wire(1, "strength", 2, "value").wire(2, "result", 3, "on").build()));
         all.put("low_power_alert", template("Alert when power is low",
                 "Posts a notice when the network's stored energy falls below 20 percent; it can fire again once the "
@@ -106,7 +108,7 @@ public final class BuiltInTemplates {
                 "alerts", "minecraft:redstone_torch",
                 new Builder<K>().node(1, StorageNodes.ENERGY, 0, 0, s -> s).node(2, NodeTypes.COMPARE, 1, 0,
                         s -> s.withText("mode", "below").withNumber("threshold", 20).withNumber("switch_back", 30))
-                        .node(3, NodeTypes.NOTIFY, 2, 0, s -> s.withText("text", "Network power is low"))
+                        .node(3, StorageActions.NOTIFY, 2, 0, s -> s.withText("text", "Network power is low"))
                         .wire(1, "percent", 2, "value").wire(2, "turned_yes", 3, "do").build()));
         all.put("sensor_alert", template("Notice on a sensor value",
                 "Posts a notice when the sensor labelled \"chest sensor\" sees more than 32 items in its block; it can "
@@ -116,15 +118,16 @@ public final class BuiltInTemplates {
                         .node(1, StorageNodes.SENSOR_CROSSES, 0, 0,
                                 s -> s.withText("label", "chest sensor").withText("value", "items.total")
                                         .withNumber("threshold", 32).withNumber("switch_back", 16))
-                        .node(2, NodeTypes.NOTIFY, 1, 0, s -> s.withText("text", "The sensed chest holds over 32 items")
-                                .withFlag("toast", false).withFlag("displays", true))
+                        .node(2, StorageActions.NOTIFY, 1, 0,
+                                s -> s.withText("text", "The sensed chest holds over 32 items").withFlag("toast", false)
+                                        .withFlag("displays", true))
                         .wire(1, "crossed", 2, "do").build()));
         all.put("priority_follows_lever", template("Priority follows a lever",
                 "Sets the priority of the storage labelled \"bank\" to the redstone strength on the controller: 15 "
                         + "with a lever on, 0 off.",
                 "redstone", "minecraft:comparator",
                 new Builder<K>().node(1, NodeTypes.REDSTONE_CHANGES, 0, 0, s -> s)
-                        .node(2, NodeTypes.SET_PRIORITY, 1, 0, s -> s.withText("label", "bank"))
+                        .node(2, StorageActions.SET_PRIORITY, 1, 0, s -> s.withText("label", "bank"))
                         .wire(1, "changed", 2, "do").wire(1, "strength", 2, "priority").build()));
         all.put("batch_process", template("Batch process: fill, wait, empty",
                 "Three steps in turn: the device labelled \"inlet\" runs until the storage labelled \"batch\" holds 64 "
@@ -141,9 +144,9 @@ public final class BuiltInTemplates {
                                         .withNumber("timeout_2", 30).withText("name_3", "empty"))
                         .node(5, NodeTypes.STEP_IS, 4, 0, s -> s.withText("which", "fill"))
                         .node(6, NodeTypes.STEP_IS, 4, 2, s -> s.withText("which", "empty"))
-                        .node(7, NodeTypes.DEVICE_SWITCH, 5, 0, s -> s.withText("label", "inlet"))
-                        .node(8, NodeTypes.DEVICE_SWITCH, 5, 2, s -> s.withText("label", "outlet"))
-                        .node(9, NodeTypes.NOTIFY, 5, 4, s -> s.withText("text", "Batch ready, emptying it"))
+                        .node(7, StorageActions.DEVICE_SWITCH, 5, 0, s -> s.withText("label", "inlet"))
+                        .node(8, StorageActions.DEVICE_SWITCH, 5, 2, s -> s.withText("label", "outlet"))
+                        .node(9, StorageActions.NOTIFY, 5, 4, s -> s.withText("text", "Batch ready, emptying it"))
                         .wire(1, "count", 2, "value").wire(1, "count", 3, "value").wire(2, "result", 4, "next_1")
                         .wire(3, "result", 4, "next_3").wire(4, "step", 5, "step").wire(4, "step", 6, "step")
                         .wire(5, "result", 7, "on").wire(6, "result", 8, "on").wire(4, "entered_3", 9, "do").build()));
@@ -156,11 +159,11 @@ public final class BuiltInTemplates {
                 new Builder<K>()
                         .node(1, StorageNodes.POOL_MEMBER_IDLE, 0, 0,
                                 s -> s.withText("label", "furnaces").withText("idle_value", "state.lit"))
-                        .node(2, NodeTypes.MOVE_TO_POOL, 1, 0,
+                        .node(2, StorageActions.MOVE_TO_POOL, 1, 0,
                                 s -> s.withText("label", "furnaces").withItem("item", rawIron).withNumber("amount", 8)
                                         .withText("idle_value", "state.lit"))
                         .node(3, NodeTypes.TIMER, 0, 2, s -> s.withNumber("interval", 30))
-                        .node(4, NodeTypes.MOVE_TO_POOL, 1, 2,
+                        .node(4, StorageActions.MOVE_TO_POOL, 1, 2,
                                 s -> s.withText("label", "furnaces").withItem("item", rawIron).withNumber("amount", 16)
                                         .withText("strategy", "spread_evenly").withText("idle_value", "state.lit"))
                         .wire(1, "turned_idle", 2, "do").wire(3, "fired", 4, "do").build()));
@@ -176,7 +179,7 @@ public final class BuiltInTemplates {
                         .node(4, NodeTypes.COMPARE, 3, 1,
                                 s -> s.withText("mode", "below").withNumber("threshold", 1_000))
                         .node(5, NodeTypes.IF, 3, 0, s -> s)
-                        .node(6, NodeTypes.REQUEST_CRAFT, 4, 0, s -> s.withNumber("amount", 64))
+                        .node(6, StorageActions.REQUEST_CRAFT, 4, 0, s -> s.withNumber("amount", 64))
                         .wire(1, "fired", 2, "do").wire(2, "item", 3, "item").wire(3, "count", 4, "value")
                         .wire(2, "each", 5, "when").wire(4, "result", 5, "condition").wire(5, "then", 6, "do")
                         .wire(2, "item", 6, "item").build()));
@@ -202,9 +205,9 @@ public final class BuiltInTemplates {
                         s -> s.withText("name", "batch").withText("kind", "number").withNumber("value", 32))
                 .node(4, StorageNodes.ITEM_COUNT, 1, 0, s -> s)
                 .node(5, NodeTypes.COMPARE, 2, 0, s -> s.withText("mode", "below"))
-                .node(6, NodeTypes.REQUEST_CRAFT, 3, 0, s -> s).wire(1, "value", 4, "item").wire(4, "count", 5, "value")
-                .wire(2, "value", 5, "threshold").wire(5, "turned_yes", 6, "do").wire(1, "value", 6, "item")
-                .wire(3, "value", 6, "amount").build();
+                .node(6, StorageActions.REQUEST_CRAFT, 3, 0, s -> s).wire(1, "value", 4, "item")
+                .wire(4, "count", 5, "value").wire(2, "value", 5, "threshold").wire(5, "turned_yes", 6, "do")
+                .wire(1, "value", 6, "item").wire(3, "value", 6, "amount").build();
     }
 
     private static <K> LogicTemplate<K> template(String name, String description, String category, String icon,

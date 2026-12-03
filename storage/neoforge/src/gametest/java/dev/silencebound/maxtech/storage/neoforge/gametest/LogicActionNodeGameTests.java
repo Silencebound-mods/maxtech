@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
@@ -255,7 +256,7 @@ public final class LogicActionNodeGameTests {
         UUID[] job = new UUID[1];
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity)).thenExecute(() -> {
             entity.worker().setGraph(0, "Cancel",
-                    onRedstone(NodeTypes.CANCEL_CRAFT, s -> s.withItem("item", LogicKey.of(STICK))));
+                    onRedstone(StorageActions.CANCEL_CRAFT, s -> s.withItem("item", LogicKey.of(STICK))));
         }).thenWaitUntil(() -> ran(helper, entity)).thenExecute(() -> {
             NetworkState network = LogicControllerGameTests.network(helper, entity);
             NetworkGameTests.insert(network, PLANKS, 32);
@@ -286,9 +287,11 @@ public final class LogicActionNodeGameTests {
         UUID player = UUID.randomUUID();
         UUID[] jobs = new UUID[2];
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph().node(1, NodeTypes.GRAPH_START, s -> s)
-                .node(2, NodeTypes.REQUEST_CRAFT, s -> s.withItem("item", LogicKey.of(STICK)).withNumber("amount", 8))
+                .node(2, StorageActions.REQUEST_CRAFT,
+                        s -> s.withItem("item", LogicKey.of(STICK)).withNumber("amount", 8))
                 .node(3, NodeTypes.REDSTONE_CHANGES, s -> s)
-                .node(4, NodeTypes.CANCEL_CRAFT, s -> s.withItem("item", LogicKey.of(STICK)).withText("scope", "own"))
+                .node(4, StorageActions.CANCEL_CRAFT,
+                        s -> s.withItem("item", LogicKey.of(STICK)).withText("scope", "own"))
                 .wire(1, "started", 2, "do").wire(3, "changed", 4, "do").build();
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity)).thenExecute(() -> {
             NetworkState network = LogicControllerGameTests.network(helper, entity);
@@ -337,7 +340,7 @@ public final class LogicActionNodeGameTests {
                     NetworkGameTests.insert(network, PLANKS, 8);
                     job[0] = submitSticks(network, 8, UUID.randomUUID());
                     entity.worker().setGraph(0, "Cancel",
-                            onRedstone(NodeTypes.CANCEL_CRAFT, s -> s.withItem("item", LogicKey.of(STICK))));
+                            onRedstone(StorageActions.CANCEL_CRAFT, s -> s.withItem("item", LogicKey.of(STICK))));
                 }).thenWaitUntil(() -> ran(helper, entity)).thenExecute(() -> toggle(helper, logic)).thenIdle(5)
                 .thenExecute(() -> {
                     helper.assertTrue(JobQueue.progress(helper.getLevel(), job[0]) != null, "the job stays");
@@ -468,7 +471,8 @@ public final class LogicActionNodeGameTests {
         board.setLabel(DeviceLabel.of("board", null));
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
                 .node(1, StorageNodes.ITEM_COUNT, s -> s.withItem("item", LogicKey.of(COBBLE)))
-                .node(2, NodeTypes.WRITE_DISPLAY, s -> s.withText("label", "board").withText("text", "Cobble: {a}"))
+                .node(2, StorageActions.WRITE_DISPLAY,
+                        s -> s.withText("label", "board").withText("text", "Cobble: {a}"))
                 .wire(1, "count", 2, "a").build();
         long[] written = new long[1];
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity))
@@ -505,7 +509,8 @@ public final class LogicActionNodeGameTests {
         ServerPlayer stranger = NetworkGameTests.player(helper.getLevel(), "lan_display_stranger");
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
                 .node(1, StorageNodes.ITEM_COUNT, s -> s.withItem("item", LogicKey.of(COBBLE)))
-                .node(2, NodeTypes.WRITE_DISPLAY, s -> s.withText("label", "board").withText("text", "Cobble: {a}"))
+                .node(2, StorageActions.WRITE_DISPLAY,
+                        s -> s.withText("label", "board").withText("text", "Cobble: {a}"))
                 .wire(1, "count", 2, "a").build();
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity))
                 .thenExecute(() -> entity.worker().setGraph(0, "Board", graph)).thenWaitUntil(() -> {
@@ -539,7 +544,7 @@ public final class LogicActionNodeGameTests {
         BlockPos logic = NetworkGameTests.at(3);
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity)).thenExecute(() -> {
             NetworkGameTests.insert(LogicControllerGameTests.network(helper, entity), COBBLE, 100);
-            entity.worker().setGraph(0, "Filter", onRedstone(NodeTypes.SET_FILTER,
+            entity.worker().setGraph(0, "Filter", onRedstone(StorageActions.SET_FILTER,
                     s -> s.withText("label", "out").withItem("item", LogicKey.of(COBBLE))));
         }).thenWaitUntil(() -> ran(helper, entity)).thenIdle(20).thenExecute(() -> {
             helper.assertValueEqual(count(chest, Items.COBBLESTONE), 0, "nothing exported with an empty filter");
@@ -577,10 +582,10 @@ public final class LogicActionNodeGameTests {
         board.setOwner(OwnerRecord.of(stranger));
         BlockPos logic = NetworkGameTests.at(3);
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph().node(1, NodeTypes.REDSTONE_CHANGES, s -> s)
-                .node(2, NodeTypes.SET_FILTER,
+                .node(2, StorageActions.SET_FILTER,
                         s -> s.withText("label", "out").withItem("item", LogicKey.of(COBBLE)).withText("port_mode",
                                 "import"))
-                .node(3, NodeTypes.WRITE_DISPLAY, s -> s.withText("label", "board").withText("text", "Hello"))
+                .node(3, StorageActions.WRITE_DISPLAY, s -> s.withText("label", "board").withText("text", "Hello"))
                 .wire(1, "changed", 2, "do").wire(1, "changed", 3, "do").build();
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity))
                 .thenExecute(() -> entity.worker().setGraph(0, "Access", graph))
@@ -620,13 +625,14 @@ public final class LogicActionNodeGameTests {
         bank.setLabel(DeviceLabel.of("bank", null));
         bank.setOwner(OwnerRecord.of(stranger));
         LogicGraph<LogicKey> priority = new LogicControllerGameTests.Graph().node(1, NodeTypes.GRAPH_START, s -> s)
-                .node(2, NodeTypes.SET_PRIORITY, s -> s.withText("label", "bank").withNumber("priority", 7))
+                .node(2, StorageActions.SET_PRIORITY, s -> s.withText("label", "bank").withNumber("priority", 7))
                 .wire(1, "started", 2, "do").build();
         LogicGraph<LogicKey> off = new LogicControllerGameTests.Graph()
                 .node(1, NodeTypes.CONSTANT, s -> s.withText("kind", "yes_no").withFlag("yes", false))
-                .node(2, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "intake")).wire(1, "value", 2, "on").build();
+                .node(2, StorageActions.DEVICE_SWITCH, s -> s.withText("label", "intake")).wire(1, "value", 2, "on")
+                .build();
         LogicGraph<LogicKey> move = new LogicControllerGameTests.Graph().node(1, NodeTypes.GRAPH_START, s -> s)
-                .node(2, NodeTypes.MOVE_ITEMS,
+                .node(2, StorageActions.MOVE_ITEMS,
                         s -> s.withItem("item", LogicKey.of(COBBLE)).withText("to", "box").withNumber("amount", 10))
                 .wire(1, "started", 2, "do").build();
         LogicGraph<LogicKey> redstone = new LogicControllerGameTests.Graph()

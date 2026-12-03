@@ -11,6 +11,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
@@ -88,22 +89,8 @@ public final class RuleCards {
     static final String MEM_STEP = LogicLang.add("card.memory.step", "%s, in steps of %s");
     static final String MEM_RESET = LogicLang.add("card.memory.reset", "%s, back to 0 when %s");
     // Checks read from a node's yes/no output, and values of event nodes, with their subject.
-    static final String CHECK_DEVICE_ON = LogicLang.add("card.check.device_on", "%s is on");
     static final String CHECK_DAY = LogicLang.add("card.check.day", "it is day");
     static final String CHECK_RAINING = LogicLang.add("card.check.raining", "it is raining");
-    static final String CHECK_CRAFTING = LogicLang.add("card.check.crafting", "%s is being crafted");
-    // Stock status yes/no outputs (M7L2 row 15); the arguments are the item and the keeper's label.
-    static final String CHECK_STOCK_BELOW = LogicLang.add("card.check.stock_below",
-            "%s in %s is below its restart amount");
-    static final String CHECK_STOCK_CRAFTING = LogicLang.add("card.check.stock_crafting",
-            "stock keeper %2$s is crafting %1$s");
-    static final String CHECK_STOCK_ON = LogicLang.add("card.check.stock_on", "the stock rule for %s in %s is on");
-    static final String STOCK_SWITCH_WHILE = LogicLang.add("card.stock_switch_while",
-            "switch the stock rule for %s in %s on while %s, otherwise off");
-    static final String STOCK_SWITCH_LIFTED = LogicLang.add("card.stock_switch_lifted",
-            "switch the stock rule for %s in %s on, otherwise off");
-    // Pool status (M7L2 row 17): "any idle" as a check of its own; the argument is the pool's label.
-    static final String CHECK_POOL_IDLE = LogicLang.add("card.check.pool_idle", "a member of %s is idle");
     static final String CHECK_PAST = LogicLang.add("card.check.past", "%s is %s %s");
     static final String CHECK_SENSOR_PAST = LogicLang.add("card.check.sensor_past", "%s of %s is %s %s");
     static final String CHECK_OVERLOADED = LogicLang.add("card.check.overloaded",
@@ -120,7 +107,6 @@ public final class RuleCards {
     static final String EVENT_TIMER = LogicLang.add("card.event.timer", "the timer fires");
     static final String EVENT_START = LogicLang.add("card.event.start", "the graph starts");
     static final String EVENT_OTHER = LogicLang.add("card.event.other", "%s happens");
-    static final String SWITCH_WHILE = LogicLang.add("card.switch_while", "switch %s on while %s, otherwise off");
     static final String REDSTONE_WHILE = LogicLang.add("card.redstone_while",
             "send redstone %s from %s while %s, otherwise off");
     static final String IS_ON = LogicLang.add("card.is_on", "%s is on");
@@ -144,7 +130,6 @@ public final class RuleCards {
     static final String ONLY_ON = LogicLang.add("card.only_on", "on %s: %s");
     static final String JOIN_AND = LogicLang.add("card.join_and", "%s and %s");
     static final String JOIN_OR = LogicLang.add("card.join_or", "%s or %s");
-    static final String SWITCH_LIFTED = LogicLang.add("card.switch_lifted", "switch %s on, otherwise off");
     static final String REDSTONE_LIFTED = LogicLang.add("card.redstone_lifted",
             "send redstone %s from %s, otherwise off");
     // Network redstone channels (M7L2): "set the red channel to 15 ...", "the red channel changes".
@@ -161,7 +146,6 @@ public final class RuleCards {
     static final String COMPARE_NOT_EQUAL = LogicLang.add("card.compare.not_equal", "%s is not %s");
     static final String IS_OFF = LogicLang.add("card.is_off", "%s is off");
     static final String IS_NO = LogicLang.add("card.is_no", "%s is no");
-    static final String CHECK_DEVICE_OFF = LogicLang.add("card.check.device_off", "%s is off");
     static final String CHECK_NIGHT = LogicLang.add("card.check.night", "it is night");
     static final String CHECK_NOT_RAINING = LogicLang.add("card.check.not_raining", "it is not raining");
     static final String MATH_ADD = LogicLang.add("card.math.add", "%s + %s");
@@ -197,10 +181,8 @@ public final class RuleCards {
     static final String STEP_WHILE_HERE = LogicLang.add("card.sequence.while_here", "while here: %s");
     static final String SEQ_RESET = LogicLang.add("card.sequence.reset", "back to step 1 when %s");
     static final String SEQ_TIME_UP = LogicLang.add("card.sequence.time_up", "when a step's time runs out: %s");
-    static final String WHILE_SWITCH = LogicLang.add("card.sequence.switch", "switch %s on");
     static final String WHILE_REDSTONE = LogicLang.add("card.sequence.redstone", "send redstone %s from %s");
     static final String WHILE_CHANNEL = LogicLang.add("card.sequence.channel", "set %s to %s");
-    static final String WHILE_STOCK = LogicLang.add("card.sequence.stock", "switch the stock rule for %s in %s on");
     static final String CHECK_STEP_NOT = LogicLang.add("card.check.step_not", "%s is not at %s");
     static final String EVENT_ENTERED = LogicLang.add("card.event.entered", "%s enters %s");
     static final String EVENT_TIME_UP = LogicLang.add("card.event.time_up", "a step of %s runs out of time");
@@ -954,9 +936,10 @@ public final class RuleCards {
                         ? lang.format(IS_OFF, ref(id))
                         : lang.format(IS_NO, ref(id));
             }
-            if ("device_state".equals(type.id())) {
+            NodeHints.Phrase phrase = type.hints().checkPhrases().get(output);
+            if (phrase != null && !phrase.negatedKey().isEmpty()) {
                 reads.add(id);
-                return lang.format(CHECK_DEVICE_OFF, placeholder(node, NodeTypes.LABEL_NAME, reads, 0));
+                return lang.format(phrase.negatedKey(), placeholders(node, phrase.names(), null, reads, 0));
             }
             if (type == NodeTypes.STEP_IS) {
                 reads.add(id);
@@ -1023,13 +1006,10 @@ public final class RuleCards {
                     return lang.format(REDSTONE_WHILE, placeholder(action, NodeTypes.STRENGTH, reads, 0),
                             placeholder(action, NodeTypes.LABEL_NAME, reads, 0), placeholder(action, "on", reads, 0));
                 }
-                if (action.type() == NodeTypes.DEVICE_SWITCH) {
-                    return lang.format(SWITCH_WHILE, placeholder(action, NodeTypes.LABEL_NAME, reads, 0),
-                            placeholder(action, "on", reads, 0));
-                }
-                if (action.type() == NodeTypes.STOCK_RULE_SWITCH) {
-                    return lang.format(STOCK_SWITCH_WHILE, placeholder(action, NodeTypes.ITEM_NAME, reads, 0),
-                            placeholder(action, NodeTypes.LABEL_NAME, reads, 0), placeholder(action, "on", reads, 0));
+                Optional<NodeHints.Switching> switching = action.type().hints().switching();
+                if (switching.isPresent()) {
+                    return lang.format(switching.get().whileKey(),
+                            placeholders(action, switching.get().names(), "on", reads, 0));
                 }
             }
             return sentence(action, reads, 0);
@@ -1045,12 +1025,10 @@ public final class RuleCards {
                 return lang.format(REDSTONE_LIFTED, placeholder(action, NodeTypes.STRENGTH, reads, 0),
                         placeholder(action, NodeTypes.LABEL_NAME, reads, 0));
             }
-            if (action.type() == NodeTypes.DEVICE_SWITCH) {
-                return lang.format(SWITCH_LIFTED, placeholder(action, NodeTypes.LABEL_NAME, reads, 0));
-            }
-            if (action.type() == NodeTypes.STOCK_RULE_SWITCH) {
-                return lang.format(STOCK_SWITCH_LIFTED, placeholder(action, NodeTypes.ITEM_NAME, reads, 0),
-                        placeholder(action, NodeTypes.LABEL_NAME, reads, 0));
+            Optional<NodeHints.Switching> switching = action.type().hints().switching();
+            if (switching.isPresent()) {
+                return lang.format(switching.get().liftedKey(),
+                        placeholders(action, switching.get().names(), null, reads, 0));
             }
             return sentence(action, reads, 0);
         }
@@ -1139,8 +1117,10 @@ public final class RuleCards {
         /** An action that runs while a step lasts, without its on/off: "switch inlet on". */
         private String whileText(LogicNode<K> action, Set<Integer> reads) {
             NodeType type = action.type();
-            if (type == NodeTypes.DEVICE_SWITCH) {
-                return lang.format(WHILE_SWITCH, placeholder(action, NodeTypes.LABEL_NAME, reads, 0));
+            Optional<NodeHints.Switching> switching = type.hints().switching();
+            if (switching.isPresent()) {
+                return lang.format(switching.get().stepKey(),
+                        placeholders(action, switching.get().names(), null, reads, 0));
             }
             if (type == NodeTypes.REDSTONE_OUT && NodeTypes.channel(type, action.settings()) >= 0) {
                 return lang.format(WHILE_CHANNEL, placeholder(action, NodeTypes.LABEL_NAME, reads, 0),
@@ -1148,10 +1128,6 @@ public final class RuleCards {
             }
             if (type == NodeTypes.REDSTONE_OUT) {
                 return lang.format(WHILE_REDSTONE, placeholder(action, NodeTypes.STRENGTH, reads, 0),
-                        placeholder(action, NodeTypes.LABEL_NAME, reads, 0));
-            }
-            if (type == NodeTypes.STOCK_RULE_SWITCH) {
-                return lang.format(WHILE_STOCK, placeholder(action, NodeTypes.ITEM_NAME, reads, 0),
                         placeholder(action, NodeTypes.LABEL_NAME, reads, 0));
             }
             return sentence(action, reads, 0);
@@ -1199,36 +1175,24 @@ public final class RuleCards {
                             ? lang.text(EACH_IT)
                             : ForEach.CHECKED.equals(output) ? lang.text(EACH_CHECKED) : eachText(node);
                 }
+                NodeHints.Phrase phrase = node.type().hints().checkPhrases().get(output);
+                if (phrase != null) {
+                    // The host's phrase of this yes/no output as a check of its own ("lamps is on").
+                    return lang.format(phrase.key(), placeholders(node, phrase.names(), null, reads, depth));
+                }
                 String text = switch (node.type().id()) {
                     case "constant", "parameter" -> constant(node);
                     case "math" -> math(node, reads, depth);
                     case "compare" -> compare(node, reads, depth);
-                    case "device_state" ->
-                        lang.format(CHECK_DEVICE_ON, placeholder(node, NodeTypes.LABEL_NAME, reads, depth));
                     case "daytime" -> "day".equals(output) ? lang.text(CHECK_DAY) : sentence(node, reads, depth);
                     case "weather" ->
                         "raining".equals(output) ? lang.text(CHECK_RAINING) : sentence(node, reads, depth);
-                    case "craft_status" -> "running".equals(output)
-                            ? lang.format(CHECK_CRAFTING, placeholder(node, NodeTypes.ITEM_NAME, reads, depth))
-                            : sentence(node, reads, depth);
-                    case "stock_status" -> stockCheck(node, output, reads, depth);
-                    case "pool_status" -> "any_idle".equals(output)
-                            ? lang.format(CHECK_POOL_IDLE, placeholder(node, NodeTypes.LABEL_NAME, reads, depth))
-                            : sentence(node, reads, depth);
                     default -> sentence(node, reads, depth);
                 };
-                if ("pool_status".equals(node.type().id()) && "any_idle".equals(output)) {
-                    return text;
-                }
-                if ("stock_status".equals(node.type().id())
-                        && ("below".equals(output) || "crafting".equals(output) || "on".equals(output))) {
-                    return text;
-                }
-                if (node.type() == NodeTypes.DAYTIME || node.type() == NodeTypes.WEATHER
-                        || "craft_status".equals(node.type().id())) {
+                if (node.type() == NodeTypes.DAYTIME || node.type() == NodeTypes.WEATHER) {
                     // These phrase each output on its own.
                     Port part = output(node, output);
-                    return "day".equals(output) || "raining".equals(output) || "running".equals(output) || part == null
+                    return "day".equals(output) || "raining".equals(output) || part == null
                             ? text
                             : lang.format(PART, text, portName(part));
                 }
@@ -1240,21 +1204,6 @@ public final class RuleCards {
             } finally {
                 rendering.remove(node.id());
             }
-        }
-
-        /** A stock status node's yes/no outputs as a check of their own; its numbers as its sentence. */
-        private String stockCheck(LogicNode<K> node, String output, Set<Integer> reads, int depth) {
-            String key = switch (output) {
-                case "below" -> CHECK_STOCK_BELOW;
-                case "crafting" -> CHECK_STOCK_CRAFTING;
-                case "on" -> CHECK_STOCK_ON;
-                default -> "";
-            };
-            if (key.isEmpty()) {
-                return sentence(node, reads, depth);
-            }
-            return lang.format(key, placeholder(node, NodeTypes.ITEM_NAME, reads, depth),
-                    placeholder(node, NodeTypes.LABEL_NAME, reads, depth));
         }
 
         /** What an event out of node {@code id} reads as inside another line. */
@@ -1319,6 +1268,22 @@ public final class RuleCards {
                 text = lang.format(WITH, text, portName(input), value(wire.from(), wire.output(), reads, depth + 1));
             }
             return text;
+        }
+
+        /**
+         * The placeholders of {@code names} of {@code node} as format arguments, then {@code last}'s when not null.
+         * Allocates; cards are made when a screen asks.
+         */
+        private Object[] placeholders(LogicNode<K> node, List<String> names, @Nullable String last, Set<Integer> reads,
+                int depth) {
+            Object[] args = new Object[names.size() + (last == null ? 0 : 1)];
+            for (int i = 0; i < names.size(); i++) {
+                args[i] = placeholder(node, names.get(i), reads, depth);
+            }
+            if (last != null) {
+                args[names.size()] = placeholder(node, last, reads, depth);
+            }
+            return args;
         }
 
         /** One placeholder: a wired input, a setting, or an unwired input's fallback. */

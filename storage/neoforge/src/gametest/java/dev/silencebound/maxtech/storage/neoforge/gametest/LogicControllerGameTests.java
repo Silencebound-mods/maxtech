@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
@@ -139,7 +140,7 @@ public final class LogicControllerGameTests {
         return new Graph()
                 .node(1, StorageNodes.COUNT_CROSSES,
                         s -> s.withItem("item", LogicKey.of(key)).withNumber("threshold", limit))
-                .node(2, NodeTypes.NOTIFY, s -> s.withText("text", text)).wire(1, "crossed", 2, "do").build();
+                .node(2, StorageActions.NOTIFY, s -> s.withText("text", text)).wire(1, "crossed", 2, "do").build();
     }
 
     // ---- set-up
@@ -205,9 +206,10 @@ public final class LogicControllerGameTests {
         LogicGraph<LogicKey> graph = new Graph()
                 .node(1, StorageNodes.COUNT_CROSSES,
                         s -> s.withItem("item", LogicKey.of(COBBLE)).withNumber("threshold", 10))
-                .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "full"))
-                .node(3, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "lamps")).node(4, NodeTypes.COUNTER, s -> s)
-                .wire(1, "crossed", 2, "do").wire(1, "past", 3, "on").wire(1, "crossed", 4, "up").build();
+                .node(2, StorageActions.NOTIFY, s -> s.withText("text", "full"))
+                .node(3, StorageActions.DEVICE_SWITCH, s -> s.withText("label", "lamps"))
+                .node(4, NodeTypes.COUNTER, s -> s).wire(1, "crossed", 2, "do").wire(1, "past", 3, "on")
+                .wire(1, "crossed", 4, "up").build();
         BlockPos pos = NetworkGameTests.at(3);
         BlockPos dropPos = NetworkGameTests.at(4);
         CompoundTag[] saved = new CompoundTag[1];
@@ -254,10 +256,10 @@ public final class LogicControllerGameTests {
         LogicControllerBlockEntity entity = setUp(helper, "lc_pauser");
         LogicGraph<LogicKey> broken = new Graph()
                 .node(1, NodeTypes.CONSTANT, s -> s.withText("kind", "yes_no").withFlag("yes", true))
-                .node(2, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "lamps"))
+                .node(2, StorageActions.DEVICE_SWITCH, s -> s.withText("label", "lamps"))
                 .node(3, StorageNodes.COUNT_CROSSES,
                         s -> s.withItem("item", LogicKey.of(COBBLE)).withNumber("threshold", 10))
-                .node(4, NodeTypes.COMPARE, s -> s).node(5, NodeTypes.NOTIFY, s -> s.withText("text", "broken"))
+                .node(4, NodeTypes.COMPARE, s -> s).node(5, StorageActions.NOTIFY, s -> s.withText("text", "broken"))
                 .wire(1, "value", 2, "on").wire(3, "crossed", 5, "do").build();
         helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenExecute(() -> {
             entity.worker().setGraph(0, "Full", crossesNotify(COBBLE, 10, "full"));
@@ -412,7 +414,7 @@ public final class LogicControllerGameTests {
     private static void offline(GameTestHelper helper) {
         LogicControllerBlockEntity entity = setUp(helper, "lc_offline");
         LogicGraph<LogicKey> redstone = new Graph().node(1, NodeTypes.REDSTONE_CHANGES, s -> s)
-                .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "lever")).wire(1, "changed", 2, "do").build();
+                .node(2, StorageActions.NOTIFY, s -> s.withText("text", "lever")).wire(1, "changed", 2, "do").build();
         long[] runs = new long[2];
         helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenExecute(() -> {
             entity.worker().setGraph(0, "Lever", redstone);
@@ -497,7 +499,8 @@ public final class LogicControllerGameTests {
         LogicGraph<LogicKey> graph = new Graph()
                 .node(1, StorageNodes.SENSOR_CROSSES,
                         s -> s.withText("label", "tank").withText("value", "items.total").withNumber("threshold", 10))
-                .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "chest full")).wire(1, "crossed", 2, "do").build();
+                .node(2, StorageActions.NOTIFY, s -> s.withText("text", "chest full")).wire(1, "crossed", 2, "do")
+                .build();
         long[] runs = new long[1];
         helper.startSequence().thenWaitUntil(() -> {
             network(helper, entity);
@@ -525,7 +528,7 @@ public final class LogicControllerGameTests {
         LogicControllerMenu[] menu = new LogicControllerMenu[1];
         helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenExecute(() -> {
             entity.worker().setGraph(0, "Priority", new Graph().node(1, NodeTypes.GRAPH_START, s -> s)
-                    .node(2, NodeTypes.SET_PRIORITY, s -> s.withText("label", "nobody").withNumber("priority", 7))
+                    .node(2, StorageActions.SET_PRIORITY, s -> s.withText("label", "nobody").withNumber("priority", 7))
                     .wire(1, "started", 2, "do").build());
             menu[0] = LogicControllerMenu.forController(20, entity);
         }).thenWaitUntil(() -> helper.assertTrue(entity.worker().lastRun(0) >= 0, "the graph ran")).thenExecute(() -> {
@@ -547,13 +550,13 @@ public final class LogicControllerGameTests {
                     "the action, then the why line");
             helper.assertValueEqual(rule.lines().getFirst().a(), "nobody", "the action's label");
             helper.assertValueEqual(rule.lines().getFirst().b(), "7", "the action's priority");
-            helper.assertValueEqual(rule.lines().get(1).node(), NodeTypes.SET_PRIORITY.nameKey(),
+            helper.assertValueEqual(rule.lines().get(1).node(), StorageActions.SET_PRIORITY.nameKey(),
                     "the why line names its node");
             helper.assertTrue(rule.errors().isEmpty(), "no errors");
             helper.assertTrue(menu[0].logUpdate(time + 1) == null, "not within the interval");
             helper.assertTrue(menu[0].logUpdate(time + ControllerLog.INTERVAL) == null, "nothing changed");
             entity.worker().setGraph(0, "Priority",
-                    new Graph().node(1, NodeTypes.NOTIFY, s -> s.withText("text", "lonely")).build());
+                    new Graph().node(1, StorageActions.NOTIFY, s -> s.withText("text", "lonely")).build());
             ControllerLog.Update broken = menu[0].logUpdate(time + 2L * ControllerLog.INTERVAL);
             if (broken == null) {
                 throw new GameTestAssertException("expected the log after a save");
@@ -571,7 +574,7 @@ public final class LogicControllerGameTests {
     private static void cardSyncsOnce(GameTestHelper helper) {
         LogicControllerBlockEntity entity = setUp(helper, "lc_card");
         LogicGraph<LogicKey> second = new Graph().node(1, NodeTypes.GRAPH_START, s -> s)
-                .node(2, NodeTypes.SET_PRIORITY, s -> s.withText("label", "nobody"))
+                .node(2, StorageActions.SET_PRIORITY, s -> s.withText("label", "nobody"))
                 .node(3, NodeTypes.CONSTANT, s -> s.withNumber("value", 5)).wire(1, "started", 2, "do")
                 .wire(3, "value", 2, "priority").build();
         LogicControllerMenu[] menu = new LogicControllerMenu[1];

@@ -28,6 +28,8 @@ public final class CompiledGraph<K> {
     final int[] timed;
     /** Per action slot, the position of the first node emitting into it; its settings name the target. */
     final int[] actionNodes;
+    /** Whether the graph has an action node ({@link #acts()}). */
+    private final boolean acts;
     /**
      * The position of the "Run by another rule" node that runs the call branch once per call (M7L2 row 19), or -1 when
      * the rule has no parameters or no such node.
@@ -76,6 +78,7 @@ public final class CompiledGraph<K> {
         this.watchNodes = watchNodes;
         this.timed = timed;
         this.actionNodes = actionNodes;
+        this.acts = acts(nodes, actionNodes);
     }
 
     /**
@@ -105,9 +108,10 @@ public final class CompiledGraph<K> {
             if (!from.isEmpty()) {
                 out.add(new NetworkUse(node.id, LogicCompiler.labelName(node.type), from));
             }
-            String to = node.op == Op.MOVE_ITEMS ? NetworkRef.network(node.to) : "";
+            List<String> labels = node.type.hints().labels();
+            String to = labels.size() > 1 ? NetworkRef.network(node.to) : "";
             if (!to.isEmpty()) {
-                out.add(new NetworkUse(node.id, NodeTypes.TO, to));
+                out.add(new NetworkUse(node.id, labels.get(1), to));
             }
         }
         return out;
@@ -223,7 +227,7 @@ public final class CompiledGraph<K> {
     public int maxCost() {
         int cost = watches.size() * LogicEvaluator.READ_COST;
         for (CompiledNode<K> node : nodes) {
-            cost += node.type.cost() + (node.op == Op.REQUEST_CRAFT ? LogicEvaluator.READ_COST : 0);
+            cost += node.type.cost() + node.type.hints().readCost();
         }
         return cost;
     }
@@ -242,6 +246,19 @@ public final class CompiledGraph<K> {
 
     /** Whether the graph has an action node, so its runs need action points as well as checks. */
     public boolean acts() {
-        return actionNodes.length > 0;
+        return acts;
+    }
+
+    /** Whether {@code nodes} hold a core action or a behaviour node that can act. */
+    private static <K> boolean acts(CompiledNode<K>[] nodes, int[] actionNodes) {
+        if (actionNodes.length > 0) {
+            return true;
+        }
+        for (CompiledNode<K> node : nodes) {
+            if (node.behaving != null && node.type.actionPoints() > 0) {
+                return true;
+            }
+        }
+        return false;
     }
 }

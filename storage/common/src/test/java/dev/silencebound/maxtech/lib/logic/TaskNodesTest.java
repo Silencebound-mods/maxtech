@@ -1,42 +1,16 @@
 package dev.silencebound.maxtech.lib.logic;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageWatch;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /** The task board nodes (M7C item 15): what a "task" node watches and reads, and what "set task" sends. */
 class TaskNodesTest {
-    /**
-     * The host's text hook, as Storage's task boards register it during mod construction: scope, board and task, one
-     * per line.
-     */
-    @BeforeEach
-    void registerTaskNames() {
-        LogicCompiler.registerText(StorageNodes.TASK_STATE.id(), TaskNodesTest::taskName);
-        LogicCompiler.registerText(NodeTypes.SET_TASK.id(), TaskNodesTest::taskName);
-    }
-
-    private static String taskName(NodeType type, NodeSettings<?> settings) {
-        String scope = "network".equals(settings.text("board_scope").orElse("")) ? "n" : "t";
-        return scope + "\n" + settings.text("board").orElse("").strip() + "\n"
-                + settings.text("task").orElse("").strip();
-    }
-
-    @Test
-    void theTaskNodeNamesItsTaskThroughItsWatchNotTheTextHook() {
-        LogicCompiler.registerText(StorageNodes.TASK_STATE.id(), (type, settings) -> "hooked " + type.id());
-        CompiledGraph<String> graph = new TestGraph()
-                .node(1, StorageNodes.TASK_STATE, s -> s.withText("board", "Base").withText("task", "Furnaces"))
-                .compiled();
-        assertEquals("t\nBase\nFurnaces", graph.watches().getFirst().name(), "Storage's watch names the task");
-        LogicCompiler.unregisterTextForTests(StorageNodes.TASK_STATE.id());
-    }
-
     @Test
     void aTaskNodeWatchesItsBoardAndTaskAndSplitsDoneFromProgress() {
         CompiledGraph<String> graph = new TestGraph().node(1, StorageNodes.TASK_STATE,
@@ -62,7 +36,7 @@ class TaskNodesTest {
     void setTaskSendsOnItsEventAndDefaultsToDone() {
         FakeContext context = new FakeContext();
         CompiledGraph<String> graph = new TestGraph().node(1, NodeTypes.REDSTONE_CHANGES)
-                .node(2, NodeTypes.SET_TASK, s -> s.withText("board", "Base").withText("task", "Furnaces"))
+                .node(2, StorageActions.SET_TASK, s -> s.withText("board", "Base").withText("task", "Furnaces"))
                 .wire(1, "changed", 2, "do").compiled();
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
         evaluator.run(context, 0);

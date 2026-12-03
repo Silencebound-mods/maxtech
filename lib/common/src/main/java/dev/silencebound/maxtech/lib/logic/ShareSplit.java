@@ -5,7 +5,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Shares an amount out over targets: evenly, or levelled by what each target already holds and how long one unit takes
- * there. Pure arithmetic on caller arrays that allocates nothing; machine pools ({@link Pools}) and the crafting
+ * there. Pure arithmetic on caller arrays that allocates nothing; machine pools (Storage's logic) and the crafting
  * dispatcher both split this way. Any thread.
  */
 public final class ShareSplit {

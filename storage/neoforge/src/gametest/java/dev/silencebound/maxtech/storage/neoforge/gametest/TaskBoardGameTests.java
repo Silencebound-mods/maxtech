@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
@@ -565,7 +566,7 @@ public final class TaskBoardGameTests {
         DisplayGameTests.rowCables(helper, Direction.SOUTH, 3, 4);
         panel.applyToWall(BOARD.withBoard(new TaskBoardRef("Base goals", true)));
         LogicGraph<LogicKey> setter = new LogicControllerGameTests.Graph().node(1, NodeTypes.REDSTONE_CHANGES, s -> s)
-                .node(2, NodeTypes.SET_TASK, s -> s.withText("board", "Base goals").withText("task", "furnaces")
+                .node(2, StorageActions.SET_TASK, s -> s.withText("board", "Base goals").withText("task", "furnaces")
                         .withText("board_scope", "network"))
                 .wire(1, "changed", 2, "do").build();
         LogicGraph<LogicKey> reader = new LogicControllerGameTests.Graph().node(1, StorageNodes.TASK_STATE,

@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.logic;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -25,10 +26,15 @@ class ActionPointsTest {
 
     // ---- the cost table
 
+    /** Whether nodes of {@code type} act: the core's acting ops, and behaviour types in the Act category. */
+    private static boolean acts(NodeType type) {
+        return type.op().acts() || (type.op() == Op.BEHAVIOUR && type.category() == NodeCategory.ACT);
+    }
+
     @Test
     void everyActionTypeCostsPointsAndNoOtherTypeDoes() {
         for (NodeType type : NodeTypes.all()) {
-            if (type.op().acts()) {
+            if (acts(type)) {
                 assertTrue(type.actionPoints() >= 1, type.id() + " acts but costs no action points");
             } else {
                 assertEquals(0, type.actionPoints(), type.id() + " does not act but costs action points");
@@ -40,13 +46,13 @@ class ActionPointsTest {
     void theWeightsFollowTheBenchmark() {
         // 1 point is about 1 microsecond (cost-benchmark.md): a move 12 µs, a craft request 4, a switch 1.5, a notice
         // to the log 0.3.
-        assertEquals(12, NodeTypes.MOVE_ITEMS.actionPoints());
-        assertEquals(13, NodeTypes.MOVE_TO_POOL.actionPoints());
-        assertEquals(4, NodeTypes.REQUEST_CRAFT.actionPoints());
-        assertEquals(2, NodeTypes.DEVICE_SWITCH.actionPoints());
+        assertEquals(12, StorageActions.MOVE_ITEMS.actionPoints());
+        assertEquals(13, StorageActions.MOVE_TO_POOL.actionPoints());
+        assertEquals(4, StorageActions.REQUEST_CRAFT.actionPoints());
+        assertEquals(2, StorageActions.DEVICE_SWITCH.actionPoints());
         assertEquals(2, NodeTypes.REDSTONE_OUT.actionPoints());
-        assertEquals(1, NodeTypes.NOTIFY.actionPoints());
-        assertEquals(1, NodeTypes.SET_PRIORITY.actionPoints());
+        assertEquals(1, StorageActions.NOTIFY.actionPoints());
+        assertEquals(1, StorageActions.SET_PRIORITY.actionPoints());
         // The two remember nodes the benchmark found undercosted, in checks.
         assertEquals(8, NodeTypes.STATS.cost());
         assertEquals(3, NodeTypes.CHANGE_RATE.cost());
@@ -57,8 +63,8 @@ class ActionPointsTest {
     @Test
     void aRunCostsThePointsOfTheActionsItSentApartFromItsChecks() {
         TestGraph graph = new TestGraph().node(1, NodeTypes.GRAPH_START)
-                .node(2, NodeTypes.MOVE_ITEMS, s -> s.withItem("item", "iron").withText("to", "box"))
-                .node(3, NodeTypes.SET_PRIORITY, s -> s.withText("label", "bank")).wire(1, "started", 2, "do")
+                .node(2, StorageActions.MOVE_ITEMS, s -> s.withItem("item", "iron").withText("to", "box"))
+                .node(3, StorageActions.SET_PRIORITY, s -> s.withText("label", "bank")).wire(1, "started", 2, "do")
                 .wire(1, "started", 3, "do");
         CompiledGraph<String> compiled = graph.compiled();
         assertTrue(compiled.acts());
@@ -68,7 +74,8 @@ class ActionPointsTest {
         evaluator.run(context, 0);
         assertEquals(2, context.take().size());
         assertEquals(12 + 1, evaluator.lastActionPoints());
-        assertEquals(NodeTypes.GRAPH_START.cost() + NodeTypes.MOVE_ITEMS.cost() + NodeTypes.SET_PRIORITY.cost(),
+        assertEquals(
+                NodeTypes.GRAPH_START.cost() + StorageActions.MOVE_ITEMS.cost() + StorageActions.SET_PRIORITY.cost(),
                 evaluator.lastCost(), "checks count the nodes only");
         evaluator.run(context, 1);
         assertEquals(0, evaluator.lastActionPoints(), "a run that sends nothing costs no points");
@@ -85,8 +92,8 @@ class ActionPointsTest {
     @Test
     void aSettingSentTwiceInARunCostsOnce() {
         TestGraph graph = new TestGraph().node(1, NodeTypes.GRAPH_START)
-                .node(2, NodeTypes.SET_PRIORITY, s -> s.withText("label", "bank").withNumber("priority", 1))
-                .node(3, NodeTypes.SET_PRIORITY, s -> s.withText("label", "bank").withNumber("priority", 2))
+                .node(2, StorageActions.SET_PRIORITY, s -> s.withText("label", "bank").withNumber("priority", 1))
+                .node(3, StorageActions.SET_PRIORITY, s -> s.withText("label", "bank").withNumber("priority", 2))
                 .wire(1, "started", 2, "do").wire(1, "started", 3, "do");
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph.compiled());
         FakeContext context = new FakeContext();
@@ -101,7 +108,7 @@ class ActionPointsTest {
     private static TestGraph craftEachOre() {
         return new TestGraph().node(1, NodeTypes.GRAPH_START)
                 .node(2, NodeTypes.FOR_EACH, s -> s.withText("source", "tag").withItem("tag", "#ores"))
-                .node(3, NodeTypes.REQUEST_CRAFT, s -> s.withNumber("amount", 64)).wire(1, "started", 2, "do")
+                .node(3, StorageActions.REQUEST_CRAFT, s -> s.withNumber("amount", 64)).wire(1, "started", 2, "do")
                 .wire(2, "each", 3, "do").wire(2, "item", 3, "item");
     }
 
@@ -134,7 +141,7 @@ class ActionPointsTest {
         CompiledGraph<String> graph = new TestGraph().node(1, NodeTypes.RUN_BY_RULE)
                 .node(2, NodeTypes.PARAMETER,
                         s -> s.withText("name", "item").withText("kind", "item").withItem("item", "stick"))
-                .node(3, NodeTypes.REQUEST_CRAFT, s -> s.withNumber("amount", 5)).wire(1, "ran", 3, "do")
+                .node(3, StorageActions.REQUEST_CRAFT, s -> s.withNumber("amount", 5)).wire(1, "ran", 3, "do")
                 .wire(2, "value", 3, "item").compiled();
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
         FakeContext context = new FakeContext();

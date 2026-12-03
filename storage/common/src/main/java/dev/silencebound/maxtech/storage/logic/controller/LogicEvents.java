@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
+import dev.silencebound.maxtech.storage.logic.nodes.ActionHost;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -25,7 +26,7 @@ public final class LogicEvents {
 
         /**
          * A notify node of rule {@code rule} at {@code pos} posted {@code text} to {@code channels}
-         * ({@code LogicContext.CHANNEL_*} bits), for the team {@code team} ({@code TeamBudget#UNOWNED} for none).
+         * ({@code ActionHost.CHANNEL_*} bits), for the team {@code team} ({@code TeamBudget#UNOWNED} for none).
          */
         void notice(ServerLevel level, BlockPos pos, String rule, String text, int channels, UUID team);
     }

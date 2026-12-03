@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.logic.controller.client;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
@@ -835,10 +836,10 @@ public final class LogicEditorScreen extends ExtractScreen {
             // An empty label that is not required means the whole network.
             box.setHint(Component.translatable(spec.required() ? EditorTexts.LABEL_HINT : EditorTexts.WHOLE_NETWORK));
         }
-        if (spec.kind() == SettingKind.TEXT && NodeTypes.NOTIFY.equals(node.type())) {
+        if (spec.kind() == SettingKind.TEXT && StorageActions.NOTIFY.equals(node.type())) {
             box.setHint(Component.translatable(EditorTexts.MARKUP_HINT));
             box.setTooltip(Tooltip.create(Component.translatable(EditorTexts.MARKUP_TIP)));
-        } else if (spec.kind() == SettingKind.TEXT && NodeTypes.WRITE_DISPLAY.equals(node.type())) {
+        } else if (spec.kind() == SettingKind.TEXT && StorageActions.WRITE_DISPLAY.equals(node.type())) {
             box.setHint(Component.translatable(EditorTexts.DISPLAY_TEXT_HINT));
             box.setTooltip(Tooltip.create(Component.translatable(EditorTexts.DISPLAY_TEXT_TIP)));
         }

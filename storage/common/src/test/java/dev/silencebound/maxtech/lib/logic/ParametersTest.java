@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.logic;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.lib.api.logic.LogicWatchKind;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageWatch;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
@@ -40,7 +41,7 @@ class ParametersTest {
                                 .withNumber("value", 32)),
                 node(4, StorageNodes.ITEM_COUNT, 1, 0, NodeSettings.empty()),
                 node(5, NodeTypes.COMPARE, 2, 0, NodeSettings.<String>empty().withText("mode", "below")),
-                node(6, NodeTypes.REQUEST_CRAFT, 3, 0, NodeSettings.empty()));
+                node(6, StorageActions.REQUEST_CRAFT, 3, 0, NodeSettings.empty()));
         List<Wire> wires = List.of(new Wire(1, "value", 4, "item"), new Wire(4, "count", 5, "value"),
                 new Wire(2, "value", 5, "threshold"), new Wire(5, "turned_yes", 6, "do"),
                 new Wire(1, "value", 6, "item"), new Wire(3, "value", 6, "amount"));
@@ -62,7 +63,7 @@ class ParametersTest {
                 .node(3, NodeTypes.PARAMETER,
                         s -> s.withText("name", "amount").withText("kind", "number").withNumber("value", 100))
                 .node(4, StorageNodes.ITEM_COUNT).node(5, NodeTypes.COMPARE, s -> s.withText("mode", "below"))
-                .node(6, NodeTypes.IF).node(7, NodeTypes.REQUEST_CRAFT, s -> s.withNumber("amount", 5))
+                .node(6, NodeTypes.IF).node(7, StorageActions.REQUEST_CRAFT, s -> s.withNumber("amount", 5))
                 .wire(2, "value", 4, "item").wire(4, "count", 5, "value").wire(3, "value", 5, "threshold")
                 .wire(1, "ran", 6, "when").wire(5, "result", 6, "condition").wire(6, "then", 7, "do")
                 .wire(2, "value", 7, "item");

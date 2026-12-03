@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.showcase;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.logic.LogicGraph;
@@ -45,12 +46,12 @@ public final class LogicExamples {
         // The lever on the controller: on turns the intake port on, off turns it off.
         graphs.add(
                 new Builder().node(1, NodeTypes.REDSTONE_CHANGES, 0, 0, s -> s).node(2, NodeTypes.COMPARE, 1, 0, s -> s)
-                        .node(3, NodeTypes.DEVICE_SWITCH, 2, 0, s -> s.withText("label", "intake"))
+                        .node(3, StorageActions.DEVICE_SWITCH, 2, 0, s -> s.withText("label", "intake"))
                         .wire(1, "strength", 2, "value").wire(2, "result", 3, "on").build());
         // The drive's priority is the lever's strength: 15 on, 0 off.
         graphs.add(new Builder().node(1, NodeTypes.REDSTONE_CHANGES, 0, 0, s -> s)
-                .node(2, NodeTypes.SET_PRIORITY, 1, 0, s -> s.withText("label", "bank")).wire(1, "changed", 2, "do")
-                .wire(1, "strength", 2, "priority").build());
+                .node(2, StorageActions.SET_PRIORITY, 1, 0, s -> s.withText("label", "bank"))
+                .wire(1, "changed", 2, "do").wire(1, "strength", 2, "priority").build());
         // Over 100 cobblestone lights the lamp; it goes out again at 64 or less.
         graphs.add(
                 new Builder()
@@ -63,24 +64,24 @@ public final class LogicExamples {
         graphs.add(new Builder()
                 .node(1, StorageNodes.COUNT_CROSSES, 0, 0,
                         s -> s.withItem("item", STICK).withText("mode", "below").withNumber("threshold", 16))
-                .node(2, NodeTypes.REQUEST_CRAFT, 1, 0, s -> s.withItem("item", STICK).withNumber("amount", 32))
+                .node(2, StorageActions.REQUEST_CRAFT, 1, 0, s -> s.withItem("item", STICK).withNumber("amount", 32))
                 .wire(1, "crossed", 2, "do").build());
         // The button on the outbox port moves 16 cobblestone from the network into the chest it faces.
         graphs.add(new Builder().node(1, NodeTypes.REDSTONE_CHANGES, 0, 0, s -> s.withText("label", "outbox"))
                 .node(2, NodeTypes.COMPARE, 1, 0, s -> s)
-                .node(3, NodeTypes.MOVE_ITEMS, 2, 0,
+                .node(3, StorageActions.MOVE_ITEMS, 2, 0,
                         s -> s.withItem("item", COBBLE).withText("to", "outbox").withNumber("amount", 16))
                 .wire(1, "strength", 2, "value").wire(2, "turned_yes", 3, "do").build());
         // A finished sticks job posts a notice to the log, the team and the display wall.
         graphs.add(new Builder().node(1, StorageNodes.JOB_FINISHED, 0, 0, s -> s.withItem("item", STICK))
-                .node(2, NodeTypes.NOTIFY, 1, 0, s -> s.withText("text", STICKS_READY).withFlag("displays", true))
+                .node(2, StorageActions.NOTIFY, 1, 0, s -> s.withText("text", STICKS_READY).withFlag("displays", true))
                 .wire(1, "finished", 2, "do").build());
         // The sensor on the chest: over 32 items posts a notice to the log and the display wall.
         graphs.add(new Builder()
                 .node(1, StorageNodes.SENSOR_CROSSES, 0, 0,
                         s -> s.withText("label", "chest sensor").withText("value", "items.total")
                                 .withNumber("threshold", 32).withNumber("switch_back", 16))
-                .node(2, NodeTypes.NOTIFY, 1, 0,
+                .node(2, StorageActions.NOTIFY, 1, 0,
                         s -> s.withText("text", CHEST_FULL).withFlag("toast", false).withFlag("displays", true))
                 .wire(1, "crossed", 2, "do").build());
         // Each time the lever over the cable turns on, count; the third sets the latch, which lights its lamp. The

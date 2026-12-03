@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.lib.logic;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.silencebound.maxtech.lib.api.logic.LogicNodeType;
@@ -213,6 +214,52 @@ class BehaviourNodesTest {
         evaluator.run(new FakeContext(), 0);
         assertFalse(evaluator.matters(0, 5));
         assertTrue(evaluator.matters(0, 10));
+    }
+
+    /** What the wide node's behaviour last saw of its outputs' wires, one entry per output. */
+    private static final boolean[] WIDE_USED = new boolean[LogicNodeType.MAX_BEHAVIOUR_PORTS];
+
+    /** A node with as many number outputs as a behaviour may have. */
+    private static final NodeType WIDE = wide();
+
+    private static LogicNodeType.Builder wideBuilder(String id, int outputs) {
+        LogicNodeType.Builder builder = LogicNodeType.builder("testmod", id).behaviour(context -> {
+            for (int i = 0; i < WIDE_USED.length; i++) {
+                WIDE_USED[i] = context.isUsed(i);
+            }
+        });
+        for (int i = 0; i < outputs; i++) {
+            builder.output("o" + i, LogicPortType.NUMBER);
+        }
+        return builder;
+    }
+
+    private static NodeType wide() {
+        NodeTypes.init();
+        String id = "testmod:wide";
+        if (LogicRegistry.node(id).isEmpty()) {
+            LogicRegistry.register(wideBuilder(id, WIDE_USED.length).build());
+        }
+        return NodeTypes.byId(id).orElseThrow();
+    }
+
+    @Test
+    void aBehaviourWithMoreOutputsThanTheUsedMaskHoldsIsRefused() {
+        // 33 outputs would wrap an int's bits; the cap keeps every output inside the mask.
+        assertThrows(IllegalArgumentException.class, () -> wideBuilder("testmod:too_wide", 33).build());
+        assertThrows(IllegalArgumentException.class,
+                () -> wideBuilder("testmod:too_wide", LogicNodeType.MAX_BEHAVIOUR_PORTS + 1).build());
+    }
+
+    @Test
+    void everyOutputUpToTheCapTellsWhetherItIsWired() {
+        int last = WIDE_USED.length - 1;
+        CompiledGraph<String> graph = new TestGraph().node(1, WIDE).node(2, NodeTypes.COMPARE)
+                .node(3, NodeTypes.COMPARE).wire(1, "o" + last, 2, "value").wire(1, "o1", 3, "value").compiled();
+        new LogicEvaluator<>(graph).run(new FakeContext(), 0);
+        for (int i = 0; i < WIDE_USED.length; i++) {
+            assertEquals(i == 1 || i == last, WIDE_USED[i], "output " + i);
+        }
     }
 
     @Test

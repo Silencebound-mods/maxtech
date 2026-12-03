@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -113,7 +114,7 @@ public final class LogicEditorGameTests {
 
     /** A graph with an error: a notice without a trigger. */
     private static LogicGraph<LogicKey> broken() {
-        return new LogicControllerGameTests.Graph().node(1, NodeTypes.NOTIFY, s -> s.withText("text", "lonely"))
+        return new LogicControllerGameTests.Graph().node(1, StorageActions.NOTIFY, s -> s.withText("text", "lonely"))
                 .build();
     }
 

@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.logic;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageWatch;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -104,8 +105,9 @@ class StockNodesTest {
     void shortFiresOncePerChangeAndRecoveredAfterIt() {
         CompiledGraph<String> graph = new TestGraph()
                 .node(1, StorageNodes.STOCK_SHORT, s -> s.withText("label", "keeper"))
-                .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "short")).wire(1, "went_short", 2, "do")
-                .node(3, NodeTypes.NOTIFY, s -> s.withText("text", "back")).wire(1, "recovered", 3, "do").compiled();
+                .node(2, StorageActions.NOTIFY, s -> s.withText("text", "short")).wire(1, "went_short", 2, "do")
+                .node(3, StorageActions.NOTIFY, s -> s.withText("text", "back")).wire(1, "recovered", 3, "do")
+                .compiled();
         assertEquals(Optional.empty(), stockWatch(graph, StorageWatch.STOCK_FLAGS).item(), "any rule");
         int flags = stockWatch(graph, StorageWatch.STOCK_FLAGS).index();
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
@@ -133,7 +135,8 @@ class StockNodesTest {
     void shortRemembersItsStateThroughASave() {
         CompiledGraph<String> graph = new TestGraph()
                 .node(1, StorageNodes.STOCK_SHORT, s -> s.withText("label", "keeper"))
-                .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "short")).wire(1, "went_short", 2, "do").compiled();
+                .node(2, StorageActions.NOTIFY, s -> s.withText("text", "short")).wire(1, "went_short", 2, "do")
+                .compiled();
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
         FakeContext context = new FakeContext().stock("", "keeper", StorageWatch.STOCK_FLAGS, StorageWatch.STOCK_SHORT);
         evaluator.run(context, 0);
@@ -149,7 +152,8 @@ class StockNodesTest {
     void switchActsOnChangesOnly() {
         CompiledGraph<String> graph = new TestGraph()
                 .node(1, StorageNodes.STOCK_STATUS, s -> s.withItem("item", "cobble").withText("label", "keeper"))
-                .node(2, NodeTypes.STOCK_RULE_SWITCH, s -> s.withText("label", "keeper").withItem("item", "cobble"))
+                .node(2, StorageActions.STOCK_RULE_SWITCH,
+                        s -> s.withText("label", "keeper").withItem("item", "cobble"))
                 .wire(1, "below", 2, "on").compiled();
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
         FakeContext context = new FakeContext().stock("cobble", "keeper", StorageWatch.STOCK_KEEP, 10).stock("cobble",
@@ -169,7 +173,7 @@ class StockNodesTest {
     void switchWithoutAnItemSwitchesEveryRule() {
         CompiledGraph<String> graph = new TestGraph()
                 .node(1, NodeTypes.CONSTANT, s -> s.withText("kind", "yes_no").withFlag("yes", false))
-                .node(2, NodeTypes.STOCK_RULE_SWITCH, s -> s.withText("label", "keeper")).wire(1, "value", 2, "on")
+                .node(2, StorageActions.STOCK_RULE_SWITCH, s -> s.withText("label", "keeper")).wire(1, "value", 2, "on")
                 .compiled();
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
         FakeContext context = new FakeContext();
@@ -180,12 +184,12 @@ class StockNodesTest {
     @Test
     void setSendsItsAmountWhenFiredAndTwoFieldsOfOneRuleBothGo() {
         CompiledGraph<String> graph = new TestGraph().node(1, NodeTypes.GRAPH_START)
-                .node(2, NodeTypes.STOCK_RULE_SET,
+                .node(2, StorageActions.STOCK_RULE_SET,
                         s -> s.withText("label", "keeper").withItem("item", "cobble").withNumber("amount", 500))
-                .node(3, NodeTypes.STOCK_RULE_SET,
+                .node(3, StorageActions.STOCK_RULE_SET,
                         s -> s.withText("label", "keeper").withItem("item", "cobble").withText("field", "restart_below")
                                 .withNumber("amount", 100))
-                .node(4, NodeTypes.STOCK_RULE_SET,
+                .node(4, StorageActions.STOCK_RULE_SET,
                         s -> s.withText("label", "keeper").withItem("item", "cobble").withNumber("amount", 600))
                 .wire(1, "started", 2, "do").wire(1, "started", 3, "do").wire(1, "started", 4, "do").compiled();
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
@@ -204,7 +208,7 @@ class StockNodesTest {
     void setUnwiredFollowsItsAmountAndNeverSendsBelowZero() {
         CompiledGraph<String> graph = new TestGraph()
                 .node(1, StorageNodes.SENSOR_VALUE, s -> s.withText("label", "tank").withText("value", "level"))
-                .node(2, NodeTypes.STOCK_RULE_SET,
+                .node(2, StorageActions.STOCK_RULE_SET,
                         s -> s.withText("label", "keeper").withItem("item", "cobble").withText("field", "batch_size"))
                 .wire(1, "value", 2, "amount").compiled();
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
@@ -220,7 +224,7 @@ class StockNodesTest {
     @Test
     void setNeedsAnItem() {
         CompileResult<String> result = new TestGraph()
-                .node(1, NodeTypes.STOCK_RULE_SET, s -> s.withText("label", "keeper")).compile();
+                .node(1, StorageActions.STOCK_RULE_SET, s -> s.withText("label", "keeper")).compile();
         assertTrue(result.errors().stream().anyMatch(error -> "item".equals(error.port())), result.errors()::toString);
     }
 
@@ -233,9 +237,9 @@ class StockNodesTest {
         assertEquals("when the stock rule for cobble in keeper runs short",
                 NodeSentence.of(StorageNodes.STOCK_SHORT, rule, lang, item -> item));
         assertEquals("switch the stock rule for cobble in keeper on while On",
-                NodeSentence.of(NodeTypes.STOCK_RULE_SWITCH, rule, lang, item -> item));
+                NodeSentence.of(StorageActions.STOCK_RULE_SWITCH, rule, lang, item -> item));
         assertEquals("set Restart below of the stock rule for cobble in keeper to 32",
-                NodeSentence.of(NodeTypes.STOCK_RULE_SET,
+                NodeSentence.of(StorageActions.STOCK_RULE_SET,
                         rule.withText("field", "restart_below").withNumber("amount", 32), lang, item -> item));
     }
 
@@ -243,11 +247,11 @@ class StockNodesTest {
     void cardsReadTheStockNodes() {
         LogicGraph<String> graph = new TestGraph()
                 .node(1, StorageNodes.STOCK_SHORT, s -> s.withItem("item", "cobble").withText("label", "keeper"))
-                .node(2, NodeTypes.STOCK_RULE_SET,
+                .node(2, StorageActions.STOCK_RULE_SET,
                         s -> s.withText("label", "keeper").withItem("item", "cobble").withNumber("amount", 32))
                 .wire(1, "went_short", 2, "do")
                 .node(3, StorageNodes.STOCK_STATUS, s -> s.withItem("item", "cobble").withText("label", "keeper"))
-                .node(4, NodeTypes.STOCK_RULE_SWITCH, s -> s.withText("label", "keeper").withItem("item", "dirt"))
+                .node(4, StorageActions.STOCK_RULE_SWITCH, s -> s.withText("label", "keeper").withItem("item", "dirt"))
                 .wire(3, "below", 4, "on").build();
         List<String> lines = RuleCardsTest.text(RuleCards.build(graph, LANG, item -> item));
         assertTrue(lines.contains("WHEN the stock rule for cobble in keeper runs short"), lines::toString);
@@ -261,10 +265,10 @@ class StockNodesTest {
     void cardEditsOfferAndChangeTheStockNodes() {
         assertTrue(CardEdits.choices(CardEdits.Add.TRIGGER).contains(StorageNodes.STOCK_SHORT));
         assertTrue(CardEdits.choices(CardEdits.Add.CONDITION).contains(StorageNodes.STOCK_STATUS));
-        assertTrue(CardEdits.choices(CardEdits.Add.ACTION).contains(NodeTypes.STOCK_RULE_SWITCH));
-        assertTrue(CardEdits.choices(CardEdits.Add.ACTION).contains(NodeTypes.STOCK_RULE_SET));
+        assertTrue(CardEdits.choices(CardEdits.Add.ACTION).contains(StorageActions.STOCK_RULE_SWITCH));
+        assertTrue(CardEdits.choices(CardEdits.Add.ACTION).contains(StorageActions.STOCK_RULE_SET));
         LogicGraph<String> graph = new TestGraph()
-                .node(1, NodeTypes.STOCK_RULE_SET, s -> s.withText("label", "keeper").withItem("item", "cobble"))
+                .node(1, StorageActions.STOCK_RULE_SET, s -> s.withText("label", "keeper").withItem("item", "cobble"))
                 .build();
         CardEdits.Result<String> field = CardEdits.set(graph, 1, "field", new SettingValue.Text<>("batch_size"));
         assertEquals("", field.refusal());
@@ -284,7 +288,7 @@ class StockNodesTest {
         com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) bean;
         Assumptions.assumeTrue(threads.isThreadAllocatedMemorySupported() && threads.isThreadAllocatedMemoryEnabled());
         CompiledGraph<String> graph = status().node(2, StorageNodes.STOCK_SHORT, s -> s.withText("label", "keeper"))
-                .node(3, NodeTypes.STOCK_RULE_SWITCH, s -> s.withText("label", "keeper")).wire(1, "below", 3, "on")
+                .node(3, StorageActions.STOCK_RULE_SWITCH, s -> s.withText("label", "keeper")).wire(1, "below", 3, "on")
                 .compiled();
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
         long[] value = new long[1];

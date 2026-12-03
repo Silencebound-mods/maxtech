@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.logic;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -27,7 +28,7 @@ class LogicGraphCodecTest {
                         s -> s.withItem("item", "minecraft:cobblestone").withText("label", "chest")
                                 .withText("mode", "below").withNumber("threshold", Long.MAX_VALUE / 16)
                                 .withNumber("switch_back", -5))
-                .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "Low on cobble").withFlag("chat", true))
+                .node(2, StorageActions.NOTIFY, s -> s.withText("text", "Low on cobble").withFlag("chat", true))
                 .wire(1, "crossed", 2, "do").build();
         LogicGraph<String> loaded = roundTrip(graph);
         assertEquals(graph, loaded);

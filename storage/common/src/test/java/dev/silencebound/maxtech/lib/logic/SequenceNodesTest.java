@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.logic;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageWatch;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -339,10 +340,10 @@ class SequenceNodesTest {
                 .node(4, NodeTypes.COMPARE, s -> s.withText("mode", "below").withNumber("threshold", 1))
                 .wire(2, "count", 3, "value").wire(2, "count", 4, "value").wire(3, "result", SEQ, Sequences.next(1))
                 .wire(4, "result", SEQ, Sequences.next(3)).node(5, NodeTypes.STEP_IS, s -> s.withText("which", "fill"))
-                .wire(SEQ, "step", 5, "step").node(6, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "inlet"))
+                .wire(SEQ, "step", 5, "step").node(6, StorageActions.DEVICE_SWITCH, s -> s.withText("label", "inlet"))
                 .wire(5, "result", 6, "on").node(7, NodeTypes.STEP_IS, s -> s.withText("which", "empty"))
-                .wire(SEQ, "step", 7, "step").node(8, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "outlet"))
-                .wire(7, "result", 8, "on").node(9, NodeTypes.NOTIFY, s -> s.withText("text", "Batch done"))
+                .wire(SEQ, "step", 7, "step").node(8, StorageActions.DEVICE_SWITCH, s -> s.withText("label", "outlet"))
+                .wire(7, "result", 8, "on").node(9, StorageActions.NOTIFY, s -> s.withText("text", "Batch done"))
                 .wire(SEQ, Sequences.entered(3), 9, "do");
     }
 

@@ -1,5 +1,8 @@
 package dev.silencebound.maxtech.lib.logic;
 
+import dev.silencebound.maxtech.storage.logic.nodes.Pools;
+import dev.silencebound.maxtech.storage.logic.nodes.ActionHost;
+import dev.silencebound.maxtech.storage.logic.nodes.CraftLookup;
 import dev.silencebound.maxtech.lib.api.logic.LogicWatchKind;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageWatch;
 import java.util.ArrayList;
@@ -11,17 +14,20 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /** A logic context over maps: values by watch, running crafts, and every action as a line of text. */
-class FakeContext
-        implements
-            LogicContext<String>,
-            HostServices.Crafting<String>,
-            HostServices.PoolSends<String>,
-            HostServices.Stock<String>,
-            HostServices.Tasks,
-            HostServices.Displays {
+class FakeContext implements LogicContext<String>, ActionHost<String>, CraftLookup<String> {
+    /** Lookups hand out one Optional, as Lib's services contract says. */
+    private final java.util.Optional<Object> self = java.util.Optional.of(this);
+
     @Override
+    @SuppressWarnings("unchecked") // self holds this, an instance of type
     public <T> java.util.Optional<T> service(Class<T> type) {
-        return type.isInstance(this) ? java.util.Optional.of(type.cast(this)) : java.util.Optional.empty();
+        return type.isInstance(this) ? (java.util.Optional<T>) self : java.util.Optional.empty();
+    }
+
+    @Override
+    @SuppressWarnings("unchecked") // self holds this, the CraftLookup asked for
+    public <T> java.util.Optional<T> readService(Class<T> type) {
+        return type == CraftLookup.class ? (java.util.Optional<T>) self : java.util.Optional.empty();
     }
 
     final Map<String, Long> values = new HashMap<>();
@@ -62,7 +68,7 @@ class FakeContext
     }
 
     @Override
-    public boolean craftRunning(String item) {
+    public boolean craftRunning(String item, String label) {
         return runningCrafts.contains(item);
     }
 
@@ -96,7 +102,6 @@ class FakeContext
         actions.add("pulse channel " + channel + " " + strength + (on ? "" : " off"));
     }
 
-    @Override
     public void requestCraft(String item, long amount) {
         actions.add("craft " + item + " " + amount);
     }
@@ -132,7 +137,7 @@ class FakeContext
 
     @Override
     public void writeDisplay(String label, String text, long a, long b) {
-        actions.add("display " + label + " " + HostServices.Displays.fillValues(text, a, b));
+        actions.add("display " + label + " " + ActionHost.fillValues(text, a, b));
     }
 
     @Override
@@ -213,7 +218,7 @@ class FakeContext
     }
 
     @Override
-    public void stockItems(String label, List<String> out, int max) {
+    public void labelItems(String label, List<String> out, int max) {
         for (String item : keepers.getOrDefault(label, List.of())) {
             if (out.size() < max) {
                 out.add(item);

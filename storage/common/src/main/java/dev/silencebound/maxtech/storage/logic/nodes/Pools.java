@@ -1,5 +1,9 @@
-package dev.silencebound.maxtech.lib.logic;
+package dev.silencebound.maxtech.storage.logic.nodes;
 
+import dev.silencebound.maxtech.lib.api.logic.NodeSettingsView;
+import dev.silencebound.maxtech.lib.logic.NodeSettings;
+import dev.silencebound.maxtech.lib.logic.SettingSpec;
+import dev.silencebound.maxtech.lib.logic.ShareSplit;
 import java.util.Arrays;
 
 /**
@@ -7,8 +11,7 @@ import java.util.Arrays;
  * items out over its idle members by a strategy. Pure: the controller gathers the members, decides which are idle (a
  * sensor value on each member's machine against a condition) and moves the items; this class packs the values the nodes
  * read and plans a send, with the split the crafting dispatcher uses too ({@link ShareSplit}) for "spread evenly" and
- * "least full". Members are numbered in the controller's order from 0. Moves to Storage with the pool send node in the
- * actions step of the logic move (PR D2).
+ * "least full". Members are numbered in the controller's order from 0.
  */
 public final class Pools {
     /** Strategy: everything to the first idle member, the rest to the next ones when it takes less. */
@@ -29,7 +32,38 @@ public final class Pools {
     /** Largest idle limit either way, so a limit and its condition pack into one long. */
     public static final long MAX_IDLE_LIMIT = 1L << 40;
 
+    /** The pool nodes' settings: which sensor value of a member's machine says it is idle, and when. */
+    public static final String IDLE_VALUE = "idle_value";
+    public static final String IDLE_WHEN = "idle_when";
+    public static final String IDLE_LIMIT = "idle_limit";
+
     private Pools() {
+    }
+
+    /** The value of a pool member's machine (a sensor value id) that says it is idle; the pool event needs one. */
+    public static SettingSpec idleValue(boolean required) {
+        return SettingSpec.text(IDLE_VALUE, required, "Idle value");
+    }
+
+    public static SettingSpec idleWhen() {
+        return SettingSpec.choice(IDLE_WHEN, "Idle while it is", "equal_to", "Equal to", "below", "Below", "above",
+                "Above");
+    }
+
+    public static SettingSpec idleLimit() {
+        return SettingSpec.number(IDLE_LIMIT, -MAX_IDLE_LIMIT, MAX_IDLE_LIMIT, 0, "Idle limit");
+    }
+
+    /** A pool node's idle condition: the comparison and the limit, packed ({@link #packIdle}). */
+    public static long idleCondition(NodeSettingsView settings) {
+        String when = settings.text(IDLE_WHEN);
+        int compare = "below".equals(when) ? IDLE_BELOW : "above".equals(when) ? IDLE_ABOVE : IDLE_EQUAL;
+        return packIdle(compare, settings.number(IDLE_LIMIT));
+    }
+
+    /** Whether a pool node with {@code settings} names no idle value, so every member counts as idle. */
+    public static boolean noIdleValue(NodeSettings<?> settings) {
+        return settings.text(IDLE_VALUE).filter(text -> !text.isBlank()).isEmpty();
     }
 
     /** The idle condition {@code compare} ({@code IDLE_*}) with {@code limit}, as one number (a watch's number). */

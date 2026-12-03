@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.lib.logic;
 
+import dev.silencebound.maxtech.storage.logic.nodes.ActionHost;
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.lib.api.logic.LogicWatchKind;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageWatch;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
@@ -23,10 +25,10 @@ class MissingItemTest {
     /** Craft failed (1) into request craft 16 (2), a notice (3) and an item count (4), item from "missing item". */
     private static TestGraph refill() {
         return new TestGraph().node(1, StorageNodes.CRAFT_FAILED, s -> s.withItem("item", "torch"))
-                .node(2, NodeTypes.REQUEST_CRAFT, s -> s.withNumber("amount", 16))
-                .node(3, NodeTypes.NOTIFY, s -> s.withText("text", "Short of {item}")).node(4, StorageNodes.ITEM_COUNT)
-                .wire(1, "failed", 2, "do").wire(1, "missing_item", 2, "item").wire(1, "failed", 3, "do")
-                .wire(1, "missing_item", 4, "item");
+                .node(2, StorageActions.REQUEST_CRAFT, s -> s.withNumber("amount", 16))
+                .node(3, StorageActions.NOTIFY, s -> s.withText("text", "Short of {item}"))
+                .node(4, StorageNodes.ITEM_COUNT).wire(1, "failed", 2, "do").wire(1, "missing_item", 2, "item")
+                .wire(1, "failed", 3, "do").wire(1, "missing_item", 4, "item");
     }
 
     private static int failWatch(CompiledGraph<String> graph) {
@@ -50,8 +52,7 @@ class MissingItemTest {
         evaluator.signal(failWatch(graph), 12, "coal", "12 coal, 3 stick");
         evaluator.run(context, 1);
         assertEquals(
-                List.of("craft coal 16",
-                        "notify Short of coal " + (LogicContext.CHANNEL_LOG | LogicContext.CHANNEL_TOAST)),
+                List.of("craft coal 16", "notify Short of coal " + (ActionHost.CHANNEL_LOG | ActionHost.CHANNEL_TOAST)),
                 context.actions);
         assertEquals(12, evaluator.value(graph.slot(1, "missing")), "the first item's amount");
         assertEquals(5, evaluator.value(graph.slot(4, "count")), "the missing item's count, read when it fired");

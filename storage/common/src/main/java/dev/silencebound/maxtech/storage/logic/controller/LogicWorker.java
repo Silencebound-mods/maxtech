@@ -1,5 +1,8 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
+import dev.silencebound.maxtech.storage.logic.nodes.ActionHost;
+import dev.silencebound.maxtech.storage.logic.nodes.CraftLookup;
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageWatch;
 import com.mojang.logging.LogUtils;
@@ -31,12 +34,12 @@ import dev.silencebound.maxtech.storage.display.DisplayText;
 import dev.silencebound.maxtech.storage.display.task.TaskBoards;
 import dev.silencebound.maxtech.storage.display.task.TaskNames;
 import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
+import dev.silencebound.maxtech.lib.logic.ActingNode;
 import dev.silencebound.maxtech.lib.logic.CompileResult;
 import dev.silencebound.maxtech.lib.logic.CompiledGraph;
 import dev.silencebound.maxtech.lib.logic.GraphChange;
 import dev.silencebound.maxtech.lib.logic.GraphError;
 import dev.silencebound.maxtech.lib.logic.LogicCompiler;
-import dev.silencebound.maxtech.lib.logic.HostServices;
 import dev.silencebound.maxtech.lib.logic.LogicContext;
 import dev.silencebound.maxtech.lib.logic.LogicEvaluator;
 import dev.silencebound.maxtech.lib.logic.LogicGraph;
@@ -45,12 +48,14 @@ import dev.silencebound.maxtech.lib.logic.LogicMemory;
 import dev.silencebound.maxtech.lib.logic.NetworkRef;
 import dev.silencebound.maxtech.lib.logic.NodeTypes;
 import dev.silencebound.maxtech.lib.logic.Parameters;
-import dev.silencebound.maxtech.lib.logic.Pools;
+import dev.silencebound.maxtech.storage.logic.nodes.Pools;
 import dev.silencebound.maxtech.lib.logic.RuleCalls;
 import dev.silencebound.maxtech.lib.logic.SettingSpec;
 import dev.silencebound.maxtech.lib.logic.SettingValue;
 import dev.silencebound.maxtech.lib.logic.Watch;
+import dev.silencebound.maxtech.lib.api.logic.LogicServices;
 import dev.silencebound.maxtech.lib.api.logic.LogicWatchKind;
+import dev.silencebound.maxtech.lib.api.logic.NodeAction;
 import dev.silencebound.maxtech.lib.logic.WatchKind;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.ByteCapacity;
@@ -166,11 +171,7 @@ public final class LogicWorker
         implements
             StorageTask,
             LogicContext<LogicKey>,
-            HostServices.Crafting<LogicKey>,
-            HostServices.PoolSends<LogicKey>,
-            HostServices.Stock<LogicKey>,
-            HostServices.Tasks,
-            HostServices.Displays,
+            ActionHost<LogicKey>,
             KeyListener,
             ContentsWatcher,
             JobEvents.KeyWatcher,
@@ -178,6 +179,9 @@ public final class LogicWorker
             ItemMoveListener,
             NetworkState.TerminalWatcher {
     private static final Logger LOGGER = LogUtils.getLogger();
+    private static final byte OWNER_UNKNOWN = 0;
+    private static final byte OWNER_MAY = 1;
+    private static final byte OWNER_MAY_NOT = 2;
     /** Collected actions kept for area E and tests; the oldest go first. */
     public static final int KEPT_ACTIONS = 64;
 
@@ -432,8 +436,11 @@ public final class LogicWorker
         }
     }
 
-    // What service() hands out for every host service: the worker itself, in one Optional.
-    private final Optional<LogicWorker> self = Optional.of(this);
+    // What service() hands out for ActionHost, the one service it offers: a view that only forwards the
+    // ActionHost calls, so an action cannot cast it to the worker. Made once.
+    private final Optional<ActionHost<LogicKey>> actionService = Optional.of(new Actions(this));
+    // What readService() hands out for CraftLookup, the one service nodes get while a rule evaluates.
+    private final Optional<CraftLookup<LogicKey>> crafts = Optional.of(new Crafts(this));
     private final NetworkDevice device;
     private final Host host;
     private final ObjectArrayList<Graph> graphs = new ObjectArrayList<>();
@@ -630,6 +637,8 @@ public final class LogicWorker
     private int redstone;
     /** The graph running now, for the action calls; -1 between runs. */
     private int running = -1;
+    // Whether the owner may run other mods' actions in the run in progress: OWNER_UNKNOWN until the first one asks.
+    private byte ownerLogic = OWNER_UNKNOWN;
     /** The game time of the run in progress, for the action calls. */
     private long now;
     /** Some running graph watches link load: the load watcher is bound. */
@@ -2964,6 +2973,7 @@ public final class LogicWorker
             graph.lastActions = 0;
             graph.lastRun = gameTime;
             running = g;
+            ownerLogic = OWNER_UNKNOWN;
             now = gameTime;
             depthNow = graph.pendingDepth;
             graph.pendingDepth = 0;
@@ -3454,15 +3464,129 @@ public final class LogicWorker
         };
     }
 
-    /** The worker offers every host service itself, through one {@code Optional} made once. */
-    // Unchecked: self holds this worker, and type.isInstance(this) checked it is a T.
+    /**
+     * The services the worker offers actions: only {@link ActionHost}, through one {@code Optional} made once, as a
+     * view that is not the worker. Any other type, the worker's own class included, is empty, so another mod's action
+     * reaches nothing else of the worker.
+     */
+    // Unchecked: actionService holds the ActionHost asked for.
     @SuppressWarnings("unchecked")
     @Override
     public <T> Optional<T> service(Class<T> type) {
-        return type.isInstance(this) ? (Optional<T>) self : Optional.empty();
+        return type == ActionHost.class ? (Optional<T>) actionService : Optional.empty();
     }
 
+    /**
+     * What nodes may use while a rule evaluates: only the read-only {@link CraftLookup}, as a view that is not the
+     * worker. Nodes act only through {@code NodeContext.act}, so another mod's node cannot skip {@link #perform}.
+     */
+    // Unchecked: crafts holds the CraftLookup asked for.
+    @SuppressWarnings("unchecked")
     @Override
+    public <T> Optional<T> readService(Class<T> type) {
+        return type == CraftLookup.class ? (Optional<T>) crafts : Optional.empty();
+    }
+
+    /** The craft lookup nodes get: forwards to the worker without being it. */
+    private static final class Crafts implements CraftLookup<LogicKey> {
+        private final LogicWorker worker;
+
+        Crafts(LogicWorker worker) {
+            this.worker = worker;
+        }
+
+        @Override
+        public boolean craftRunning(LogicKey item, String label) {
+            return worker.craftRunning(item, label);
+        }
+    }
+
+    /** The action host actions get: forwards each {@link ActionHost} call to the worker without being it. */
+    private static final class Actions implements ActionHost<LogicKey> {
+        private final LogicWorker worker;
+
+        Actions(LogicWorker worker) {
+            this.worker = worker;
+        }
+
+        @Override
+        public void switchDevice(String label, boolean on) {
+            worker.switchDevice(label, on);
+        }
+
+        @Override
+        public void setPriority(String label, long priority) {
+            worker.setPriority(label, priority);
+        }
+
+        @Override
+        public void setPowerPriority(String label, long priority) {
+            worker.setPowerPriority(label, priority);
+        }
+
+        @Override
+        public void moveItems(LogicKey item, String from, String to, long amount) {
+            worker.moveItems(item, from, to, amount);
+        }
+
+        @Override
+        public void notify(String text, int channels) {
+            worker.notify(text, channels);
+        }
+
+        @Override
+        public String itemName(LogicKey item) {
+            return worker.itemName(item);
+        }
+
+        @Override
+        public void setFilter(String label, @Nullable LogicKey item, int slot, int portMode) {
+            worker.setFilter(label, item, slot, portMode);
+        }
+
+        @Override
+        public boolean craftRunning(LogicKey item, String label) {
+            return worker.craftRunning(item, label);
+        }
+
+        @Override
+        public void requestCraft(LogicKey item, long amount, String label) {
+            worker.requestCraft(item, amount, label);
+        }
+
+        @Override
+        public void cancelCraft(LogicKey item, boolean ownOnly) {
+            worker.cancelCraft(item, ownOnly);
+        }
+
+        @Override
+        public long sendToPool(LogicKey item, String label, long amount, int strategy, String idleValue, long idle,
+                long cursor) {
+            return worker.sendToPool(item, label, amount, strategy, idleValue, idle, cursor);
+        }
+
+        @Override
+        public void switchStockRule(String label, @Nullable LogicKey item, boolean on) {
+            worker.switchStockRule(label, item, on);
+        }
+
+        @Override
+        public void setStockAmount(String label, LogicKey item, int field, long amount) {
+            worker.setStockAmount(label, item, field, amount);
+        }
+
+        @Override
+        public void setTask(String name, boolean done) {
+            worker.setTask(name, done);
+        }
+
+        @Override
+        public void writeDisplay(String label, String text, long a, long b) {
+            worker.writeDisplay(label, text, a, b);
+        }
+    }
+
+    /** {@link #craftRunning(LogicKey, String)} on the own network; tests read it. */
     public boolean craftRunning(LogicKey item) {
         return craftRunning(item, "");
     }
@@ -3561,7 +3685,7 @@ public final class LogicWorker
      * is skipped, as the keeper skips it.
      */
     @Override
-    public void stockItems(String label, List<LogicKey> out, int max) {
+    public void labelItems(String label, List<LogicKey> out, int max) {
         NetworkState network = bound;
         if (network == null || label.isBlank()) {
             return;
@@ -3640,6 +3764,44 @@ public final class LogicWorker
             LOGGER.debug("Logic controller at {} graph {}: {}", BlockPos.of(device.nodePos()).toShortString(),
                     kept.graph(), kept.describe());
         }
+    }
+
+    /**
+     * Carries out an action of a behaviour node: Storage's own through their {@link ActionHost} calls, which check
+     * access and record the action (only record it while the rule simulates) as before. Another mod's is recorded the
+     * same way and then runs only for a rule that does not simulate and whose owner has at least the logic level on
+     * this network (owner decision 2026-12-03); else the why line says why not.
+     */
+    @Override
+    public void perform(NodeAction action, LogicServices services) {
+        if (action instanceof StorageActions.StorageAction) {
+            action.perform(services);
+            return;
+        }
+        String nameKey = services.service(ActingNode.class).map(ActingNode::nameKey).orElse("");
+        if (!collect(new LogicAction(running, LogicAction.Kind.ADDON, "", Optional.empty(), "", 0, nameKey, 0))) {
+            return;
+        }
+        if (!ownerMayLogic()) {
+            why(StorageActions.WHY_ADDON_DENIED, 0, 0);
+            return;
+        }
+        action.perform(services);
+    }
+
+    /**
+     * Whether the controller's owner has at least the logic level on this network, as for editing its rules: the
+     * network's security rules, else the owner security of the controller. An unowned controller has no owner to ask.
+     * Looked up once per run.
+     */
+    private boolean ownerMayLogic() {
+        if (ownerLogic == OWNER_UNKNOWN) {
+            ServerPlayer actor = device.ownerRecord().isOwned() ? actor() : null;
+            ownerLogic = actor != null && NetworkAccess.level(actor, device).atLeast(AccessLevel.LOGIC)
+                    ? OWNER_MAY
+                    : OWNER_MAY_NOT;
+        }
+        return ownerLogic == OWNER_MAY;
     }
 
     /** Whether the graph running now simulates its actions. */
@@ -3952,7 +4114,6 @@ public final class LogicWorker
      * network's log; a refusal also to the why line. The network's craft limits (M7L2 chunk 20) show there too: an
      * amount capped to the most per job, and a job that will wait because the free CPUs are kept for players.
      */
-    @Override
     public void requestCraft(LogicKey item, long amount) {
         requestCraft(item, amount, "");
     }
@@ -4470,10 +4631,10 @@ public final class LogicWorker
             return;
         }
         NetworkState network = bound;
-        if (network != null && (channels & LogicContext.CHANNEL_LOG) != 0) {
+        if (network != null && (channels & ActionHost.CHANNEL_LOG) != 0) {
             network.notices().post(new NetworkNotices.Notice(now, "", text, ""));
         }
-        if (network != null && (channels & LogicContext.CHANNEL_DISPLAYS) != 0) {
+        if (network != null && (channels & ActionHost.CHANNEL_DISPLAYS) != 0) {
             network.postDisplayNotice(new NetworkNotices.Notice(now, "", text, ""));
         }
         ServerLevel level = host.serverLevel();
@@ -4656,7 +4817,7 @@ public final class LogicWorker
      */
     @Override
     public void writeDisplay(String label, String text, long a, long b) {
-        String markup = HostServices.Displays.fillValues(text, a, b);
+        String markup = ActionHost.fillValues(text, a, b);
         if (!collect(
                 new LogicAction(running, LogicAction.Kind.WRITE_DISPLAY, label, Optional.empty(), "", 0, markup, 0))) {
             return;
@@ -4797,9 +4958,9 @@ public final class LogicWorker
             if (slot >= 1 && slot <= PortFilter.SIZE && !ItemStack.matches(port.filter().getItem(slot - 1), stack)) {
                 port.filter().setItem(slot - 1, stack.copy());
             }
-            if (portMode == LogicContext.PORT_IMPORT) {
+            if (portMode == ActionHost.PORT_IMPORT) {
                 port.setMode(PortMode.IMPORT);
-            } else if (portMode == LogicContext.PORT_EXPORT) {
+            } else if (portMode == ActionHost.PORT_EXPORT) {
                 port.setMode(PortMode.EXPORT);
             }
         }

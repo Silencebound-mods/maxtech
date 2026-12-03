@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.logic;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -40,9 +41,10 @@ class NetworkRefTest {
         CompiledGraph<String> graph = new TestGraph()
                 .node(1, StorageNodes.COUNT_CROSSES,
                         s -> s.withItem("item", "iron").withText("label", "@North Base").withNumber("threshold", 10))
-                .node(2, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "lamps@north base"))
-                .node(3, NodeTypes.REQUEST_CRAFT, s -> s.withItem("item", "iron").withText("network", "@North Base"))
-                .node(4, NodeTypes.MOVE_ITEMS, s -> s.withItem("item", "iron").withText("to", "intake@North Base"))
+                .node(2, StorageActions.DEVICE_SWITCH, s -> s.withText("label", "lamps@north base"))
+                .node(3, StorageActions.REQUEST_CRAFT,
+                        s -> s.withItem("item", "iron").withText("network", "@North Base"))
+                .node(4, StorageActions.MOVE_ITEMS, s -> s.withItem("item", "iron").withText("to", "intake@North Base"))
                 .wire(1, "past", 2, "on").wire(1, "crossed", 3, "do").wire(1, "crossed", 4, "do").compiled();
         assertEquals(List.of(new CompiledGraph.NetworkUse(1, "label", "North Base"),
                 new CompiledGraph.NetworkUse(2, "label", "north base"),
@@ -55,7 +57,7 @@ class NetworkRefTest {
     @Test
     void theCraftTakesItsNetwork() {
         CompiledGraph<String> graph = new TestGraph().node(1, NodeTypes.GRAPH_START)
-                .node(2, NodeTypes.REQUEST_CRAFT,
+                .node(2, StorageActions.REQUEST_CRAFT,
                         s -> s.withItem("item", "iron").withNumber("amount", 4).withText("network", "@North Base"))
                 .wire(1, "started", 2, "do").compiled();
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
@@ -74,7 +76,7 @@ class NetworkRefTest {
     @Test
     void aCraftNamesOnlyANetwork() {
         CompileResult<String> result = new TestGraph().node(1, NodeTypes.GRAPH_START)
-                .node(2, NodeTypes.REQUEST_CRAFT, s -> s.withItem("item", "iron").withText("network", "smelters"))
+                .node(2, StorageActions.REQUEST_CRAFT, s -> s.withItem("item", "iron").withText("network", "smelters"))
                 .wire(1, "started", 2, "do").compile();
         assertEquals(List.of(new GraphError(2, "network", LogicLang.NET_NETWORK_ONLY, "smelters")), result.errors());
     }
@@ -82,13 +84,13 @@ class NetworkRefTest {
     @Test
     void aMoveStaysOnOneNetwork() {
         CompileResult<String> result = new TestGraph().node(1, NodeTypes.GRAPH_START)
-                .node(2, NodeTypes.MOVE_ITEMS,
+                .node(2, StorageActions.MOVE_ITEMS,
                         s -> s.withItem("item", "iron").withText("from", "out@North Base").withText("to", "intake"))
                 .wire(1, "started", 2, "do").compile();
         assertEquals(List.of(new GraphError(2, "to", LogicLang.NET_MOVE_SIDES, "North Base")), result.errors());
         assertTrue(
                 new TestGraph().node(1, NodeTypes.GRAPH_START)
-                        .node(2, NodeTypes.MOVE_ITEMS,
+                        .node(2, StorageActions.MOVE_ITEMS,
                                 s -> s.withItem("item", "iron").withText("from", "@North Base").withText("to",
                                         "intake@NORTH BASE"))
                         .wire(1, "started", 2, "do").compile().errors().isEmpty(),
@@ -102,10 +104,10 @@ class NetworkRefTest {
                         .node(1, StorageNodes.COUNT_CROSSES,
                                 s -> s.withItem("item", "iron").withText("label", "@North Base").withNumber("threshold",
                                         10))
-                        .node(2, NodeTypes.REQUEST_CRAFT,
+                        .node(2, StorageActions.REQUEST_CRAFT,
                                 s -> s.withItem("item", "iron").withNumber("amount", 8).withText("network",
                                         "@North Base"))
-                        .node(3, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "lamps@North Base"))
+                        .node(3, StorageActions.DEVICE_SWITCH, s -> s.withText("label", "lamps@North Base"))
                         .wire(1, "crossed", 2, "do").wire(1, "past", 3, "on").build(), LANG, item -> item);
         List<String> text = RuleCardsTest.text(card);
         assertTrue(text.contains("WHEN the count of iron in North Base goes above 10"), text.toString());

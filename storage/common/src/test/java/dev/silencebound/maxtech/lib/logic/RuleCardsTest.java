@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.logic;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -36,6 +37,10 @@ class RuleCardsTest {
     @Test
     void everyNodeTypeReadsAlone() {
         for (NodeType type : NodeTypes.all()) {
+            if (type.id().startsWith("testmod:")) {
+                // A test's stand-in for another mod's node brings no lang.
+                continue;
+            }
             RuleCard card = card(new TestGraph().node(1, type));
             assertFalse(card.lines().isEmpty(), type.id());
             for (RuleCard.Line line : card.lines()) {
@@ -82,12 +87,13 @@ class RuleCardsTest {
                 }
             }
             if (event != null) {
-                graph.node(3, NodeTypes.NOTIFY, s -> s.withText("text", "hi")).wire(1, event.name(), 3, "do");
+                graph.node(3, StorageActions.NOTIFY, s -> s.withText("text", "hi")).wire(1, event.name(), 3, "do");
             } else if (value != null && value.type() == PortType.NUMBER) {
-                graph.node(3, NodeTypes.SET_PRIORITY, s -> s.withText("label", "bank")).wire(2, "started", 3, "do")
+                graph.node(3, StorageActions.SET_PRIORITY, s -> s.withText("label", "bank")).wire(2, "started", 3, "do")
                         .wire(1, value.name(), 3, "priority");
             } else if (value != null) {
-                graph.node(3, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "lamp")).wire(1, value.name(), 3, "on");
+                graph.node(3, StorageActions.DEVICE_SWITCH, s -> s.withText("label", "lamp")).wire(1, value.name(), 3,
+                        "on");
             } else if (type.category() != NodeCategory.ACT) {
                 continue;
             }
@@ -128,10 +134,10 @@ class RuleCardsTest {
     static List<TestGraph> showcase() {
         List<TestGraph> graphs = new ArrayList<>();
         graphs.add(new TestGraph().node(1, NodeTypes.REDSTONE_CHANGES).node(2, NodeTypes.COMPARE)
-                .node(3, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "intake")).wire(1, "strength", 2, "value")
-                .wire(2, "result", 3, "on"));
+                .node(3, StorageActions.DEVICE_SWITCH, s -> s.withText("label", "intake"))
+                .wire(1, "strength", 2, "value").wire(2, "result", 3, "on"));
         graphs.add(new TestGraph().node(1, NodeTypes.REDSTONE_CHANGES)
-                .node(2, NodeTypes.SET_PRIORITY, s -> s.withText("label", "bank")).wire(1, "changed", 2, "do")
+                .node(2, StorageActions.SET_PRIORITY, s -> s.withText("label", "bank")).wire(1, "changed", 2, "do")
                 .wire(1, "strength", 2, "priority"));
         graphs.add(new TestGraph()
                 .node(1, StorageNodes.COUNT_CROSSES,
@@ -141,21 +147,21 @@ class RuleCardsTest {
         graphs.add(new TestGraph()
                 .node(1, StorageNodes.COUNT_CROSSES,
                         s -> s.withItem("item", "Stick").withText("mode", "below").withNumber("threshold", 16))
-                .node(2, NodeTypes.REQUEST_CRAFT, s -> s.withItem("item", "Stick").withNumber("amount", 32))
+                .node(2, StorageActions.REQUEST_CRAFT, s -> s.withItem("item", "Stick").withNumber("amount", 32))
                 .wire(1, "crossed", 2, "do"));
         graphs.add(new TestGraph().node(1, NodeTypes.REDSTONE_CHANGES, s -> s.withText("label", "outbox"))
                 .node(2, NodeTypes.COMPARE)
-                .node(3, NodeTypes.MOVE_ITEMS,
+                .node(3, StorageActions.MOVE_ITEMS,
                         s -> s.withItem("item", "Cobblestone").withText("to", "outbox").withNumber("amount", 16))
                 .wire(1, "strength", 2, "value").wire(2, "turned_yes", 3, "do"));
         graphs.add(new TestGraph().node(1, StorageNodes.JOB_FINISHED, s -> s.withItem("item", "Stick"))
-                .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "Sticks are ready").withFlag("displays", true))
+                .node(2, StorageActions.NOTIFY, s -> s.withText("text", "Sticks are ready").withFlag("displays", true))
                 .wire(1, "finished", 2, "do"));
         graphs.add(new TestGraph()
                 .node(1, StorageNodes.SENSOR_CROSSES,
                         s -> s.withText("label", "chest sensor").withText("value", "items.total")
                                 .withNumber("threshold", 32).withNumber("switch_back", 16))
-                .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "The sensed chest holds over 32 items")
+                .node(2, StorageActions.NOTIFY, s -> s.withText("text", "The sensed chest holds over 32 items")
                         .withFlag("toast", false).withFlag("displays", true))
                 .wire(1, "crossed", 2, "do"));
         graphs.add(new TestGraph()
@@ -179,9 +185,9 @@ class RuleCardsTest {
                 .node(5, NodeTypes.NOT).node(6, StorageNodes.DEVICE_STATE, s -> s.withText("label", "furnaces"))
                 .node(7, NodeTypes.NOT).node(8, NodeTypes.DAYTIME).node(15, NodeTypes.AND).node(9, NodeTypes.OR)
                 .node(10, NodeTypes.AND).node(11, NodeTypes.AND)
-                .node(12, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "furnaces")).wire(3, "count", 4, "value")
-                .wire(4, "result", 5, "value").wire(6, "on", 7, "value").wire(8, "day", 15, "a")
-                .wire(4, "result", 15, "b").wire(7, "result", 9, "a").wire(15, "result", 9, "b")
+                .node(12, StorageActions.DEVICE_SWITCH, s -> s.withText("label", "furnaces"))
+                .wire(3, "count", 4, "value").wire(4, "result", 5, "value").wire(6, "on", 7, "value")
+                .wire(8, "day", 15, "a").wire(4, "result", 15, "b").wire(7, "result", 9, "a").wire(15, "result", 9, "b")
                 .wire(5, "result", 10, "a").wire(9, "result", 10, "b").wire(1, "past", 11, "a")
                 .wire(10, "result", 11, "b").wire(11, "result", 12, "on");
         RuleCard card = card(graph);
@@ -204,8 +210,8 @@ class RuleCardsTest {
         TestGraph graph = new TestGraph().node(1, NodeTypes.REDSTONE_CHANGES)
                 .node(3, StorageNodes.DEVICE_STATE, s -> s.withText("label", "lamp")).node(2, NodeTypes.IF)
                 .node(5, NodeTypes.DELAY, s -> s.withNumber("ticks", 40))
-                .node(4, NodeTypes.NOTIFY, s -> s.withText("text", "on"))
-                .node(6, NodeTypes.NOTIFY, s -> s.withText("text", "off")).wire(1, "changed", 2, "when")
+                .node(4, StorageActions.NOTIFY, s -> s.withText("text", "on"))
+                .node(6, StorageActions.NOTIFY, s -> s.withText("text", "off")).wire(1, "changed", 2, "when")
                 .wire(3, "on", 2, "condition").wire(2, "then", 5, "start").wire(5, "done", 4, "do")
                 .wire(2, "otherwise", 6, "do");
         RuleCard card = card(graph);
@@ -220,7 +226,7 @@ class RuleCardsTest {
         TestGraph graph = new TestGraph().node(1, NodeTypes.TIMER, s -> s.withNumber("interval", 30))
                 .node(2, StorageNodes.ENERGY).node(3, NodeTypes.COMPARE, s -> s.withNumber("threshold", 50))
                 .node(4, NodeTypes.IF).node(5, NodeTypes.COOLDOWN, s -> s.withNumber("seconds", 60))
-                .node(6, NodeTypes.NOTIFY, s -> s.withText("text", "full"))
+                .node(6, StorageActions.NOTIFY, s -> s.withText("text", "full"))
                 .node(7, NodeTypes.RUN_RULE, s -> s.withText("rule", "Cleanup")).wire(2, "percent", 3, "value")
                 .wire(1, "fired", 4, "when").wire(3, "result", 4, "condition").wire(4, "then", 5, "in")
                 .wire(5, "passed", 6, "do").wire(4, "then", 7, "do");
@@ -231,8 +237,8 @@ class RuleCardsTest {
     @Test
     void severalTriggersAreCustom() {
         TestGraph graph = new TestGraph().node(1, NodeTypes.TIMER).node(2, NodeTypes.RUN_BY_RULE)
-                .node(3, NodeTypes.NOTIFY, s -> s.withText("text", "a"))
-                .node(4, NodeTypes.NOTIFY, s -> s.withText("text", "b")).wire(1, "fired", 3, "do")
+                .node(3, StorageActions.NOTIFY, s -> s.withText("text", "a"))
+                .node(4, StorageActions.NOTIFY, s -> s.withText("text", "b")).wire(1, "fired", 3, "do")
                 .wire(2, "ran", 4, "do");
         RuleCard card = card(graph);
         assertTrue(card.custom());
@@ -246,8 +252,8 @@ class RuleCardsTest {
         TestGraph graph = new TestGraph().node(1, NodeTypes.GRAPH_START)
                 .node(2, NodeTypes.SHARED_VARIABLE, s -> s.withText("name", "level"))
                 .node(3, NodeTypes.MATH, s -> s.withText("operation", "multiply").withNumber("b", 2))
-                .node(4, NodeTypes.SET_PRIORITY, s -> s.withText("label", "bank"))
-                .node(5, NodeTypes.WRITE_DISPLAY, s -> s.withText("label", "wall").withText("text", "{a}"))
+                .node(4, StorageActions.SET_PRIORITY, s -> s.withText("label", "bank"))
+                .node(5, StorageActions.WRITE_DISPLAY, s -> s.withText("label", "wall").withText("text", "{a}"))
                 .wire(2, "value", 3, "a").wire(2, "value", 5, "a").wire(1, "started", 4, "do")
                 .wire(3, "result", 4, "priority");
         assertEquals(
@@ -260,9 +266,9 @@ class RuleCardsTest {
     void fallbacks() {
         // A value nothing reads, and a loop of value nodes, cannot be placed.
         TestGraph graph = new TestGraph().node(1, NodeTypes.GRAPH_START)
-                .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "x")).node(3, StorageNodes.ITEM_COUNT)
+                .node(2, StorageActions.NOTIFY, s -> s.withText("text", "x")).node(3, StorageNodes.ITEM_COUNT)
                 .node(4, NodeTypes.AND).node(5, NodeTypes.OR)
-                .node(6, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "a")).wire(1, "started", 2, "do")
+                .node(6, StorageActions.DEVICE_SWITCH, s -> s.withText("label", "a")).wire(1, "started", 2, "do")
                 .wire(4, "result", 5, "a").wire(5, "result", 4, "a").wire(4, "result", 6, "on");
         RuleCard card = card(graph);
         assertTrue(card.custom());
@@ -276,7 +282,7 @@ class RuleCardsTest {
     @Test
     void lowerCaseFollowsTheLanguage() {
         TestGraph graph = new TestGraph().node(1, StorageNodes.COUNT_CROSSES, s -> s.withItem("item", "Stick"))
-                .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "x")).wire(1, "crossed", 2, "do");
+                .node(2, StorageActions.NOTIFY, s -> s.withText("text", "x")).wire(1, "crossed", 2, "do");
         RuleCards.Lang keepCase = key -> key.equals(RuleCards.LOWER_WORDS) ? "no" : ENGLISH.getOrDefault(key, key);
         assertEquals("the count of Stick in the network goes Above 0",
                 RuleCards.build(graph.build(), keepCase, item -> item).lines().getFirst().text());

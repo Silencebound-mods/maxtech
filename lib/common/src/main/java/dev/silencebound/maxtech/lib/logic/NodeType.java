@@ -272,6 +272,14 @@ public final class NodeType {
         return described == null ? List.of() : described.watches();
     }
 
+    /**
+     * Whether a node of this type saves its memory with the rule: the core's actions do not (they set their devices
+     * once more after a load), a behaviour type unless its host says so ({@link NodeHints#savesMemory}).
+     */
+    public boolean savesMemory() {
+        return op == Op.BEHAVIOUR ? hints.savesMemory() : op.savesMemory();
+    }
+
     /** What the host mod tells the engine of this behaviour type; {@link NodeHints#NONE} for others. */
     public NodeHints hints() {
         return hints;

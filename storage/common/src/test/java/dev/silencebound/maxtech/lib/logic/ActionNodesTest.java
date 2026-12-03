@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.lib.logic;
 
+import dev.silencebound.maxtech.storage.logic.nodes.ActionHost;
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -47,14 +49,14 @@ class ActionNodesTest {
     @Test
     void cancelCraftSendsItsItemAndScope() {
         FakeContext context = new FakeContext();
-        LogicEvaluator<String> all = started(onRedstone(NodeTypes.CANCEL_CRAFT, s -> s.withItem("item", "stick")),
+        LogicEvaluator<String> all = started(onRedstone(StorageActions.CANCEL_CRAFT, s -> s.withItem("item", "stick")),
                 context, 0);
         flip(all, context);
         all.run(context, 1);
         assertEquals(List.of("cancel stick all"), context.take());
         LogicEvaluator<String> own = started(
-                onRedstone(NodeTypes.CANCEL_CRAFT, s -> s.withItem("item", "stick").withText("scope", "own")), context,
-                0);
+                onRedstone(StorageActions.CANCEL_CRAFT, s -> s.withItem("item", "stick").withText("scope", "own")),
+                context, 0);
         flip(own, context);
         own.run(context, 1);
         assertEquals(List.of("cancel stick own"), context.take());
@@ -71,8 +73,8 @@ class ActionNodesTest {
                 return java.util.Optional.empty();
             }
         };
-        LogicEvaluator<String> cancel = started(onRedstone(NodeTypes.CANCEL_CRAFT, s -> s.withItem("item", "stick")),
-                context, 0);
+        LogicEvaluator<String> cancel = started(
+                onRedstone(StorageActions.CANCEL_CRAFT, s -> s.withItem("item", "stick")), context, 0);
         flip(cancel, context);
         cancel.run(context, 1);
         assertEquals(List.of(), context.take());
@@ -81,7 +83,7 @@ class ActionNodesTest {
     @Test
     void cancelCraftNeedsAnItem() {
         CompileResult<String> result = new TestGraph().node(1, NodeTypes.REDSTONE_CHANGES)
-                .node(2, NodeTypes.CANCEL_CRAFT).wire(1, "changed", 2, "do").compile();
+                .node(2, StorageActions.CANCEL_CRAFT).wire(1, "changed", 2, "do").compile();
         assertTrue(result.paused());
         assertTrue(result.errors().stream().anyMatch(error -> "item".equals(error.port())), result.errors()::toString);
     }
@@ -191,9 +193,9 @@ class ActionNodesTest {
     @Test
     void writeDisplayFillsInItsInputs() {
         assertEquals("Cobble: 12 of 64 {count:stone}",
-                HostServices.Displays.fillValues("Cobble: {a} of {b} {count:stone}", 12, 64));
-        assertEquals("no braces", HostServices.Displays.fillValues("no braces", 1, 2));
-        assertEquals("{c} -5", HostServices.Displays.fillValues("{c} {a}", -5, 0));
+                ActionHost.fillValues("Cobble: {a} of {b} {count:stone}", 12, 64));
+        assertEquals("no braces", ActionHost.fillValues("no braces", 1, 2));
+        assertEquals("{c} -5", ActionHost.fillValues("{c} {a}", -5, 0));
     }
 
     @Test
@@ -201,7 +203,8 @@ class ActionNodesTest {
         FakeContext context = new FakeContext().count("cobble", 12);
         CompiledGraph<String> graph = new TestGraph()
                 .node(1, StorageNodes.ITEM_COUNT, s -> s.withItem("item", "cobble"))
-                .node(2, NodeTypes.WRITE_DISPLAY, s -> s.withText("label", "board").withText("text", "Cobble: {a}"))
+                .node(2, StorageActions.WRITE_DISPLAY,
+                        s -> s.withText("label", "board").withText("text", "Cobble: {a}"))
                 .wire(1, "count", 2, "a").compiled();
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
         evaluator.run(context, 0);
@@ -219,7 +222,7 @@ class ActionNodesTest {
         FakeContext context = new FakeContext().count("cobble", 12);
         CompiledGraph<String> graph = new TestGraph().node(1, NodeTypes.REDSTONE_CHANGES)
                 .node(2, StorageNodes.ITEM_COUNT, s -> s.withItem("item", "cobble"))
-                .node(3, NodeTypes.WRITE_DISPLAY,
+                .node(3, StorageActions.WRITE_DISPLAY,
                         s -> s.withText("label", "board").withText("text", "{a}/{b}").withNumber("b", 100))
                 .wire(1, "changed", 3, "do").wire(2, "count", 3, "a").compiled();
         LogicEvaluator<String> evaluator = started(graph, context, 0);
@@ -236,8 +239,8 @@ class ActionNodesTest {
     void twoWritesToOneLabelInARunSendTheLast() {
         FakeContext context = new FakeContext();
         CompiledGraph<String> graph = new TestGraph().node(1, NodeTypes.REDSTONE_CHANGES)
-                .node(2, NodeTypes.WRITE_DISPLAY, s -> s.withText("label", "board").withText("text", "first"))
-                .node(3, NodeTypes.WRITE_DISPLAY, s -> s.withText("label", "board").withText("text", "second"))
+                .node(2, StorageActions.WRITE_DISPLAY, s -> s.withText("label", "board").withText("text", "first"))
+                .node(3, StorageActions.WRITE_DISPLAY, s -> s.withText("label", "board").withText("text", "second"))
                 .wire(1, "changed", 2, "do").wire(1, "changed", 3, "do").compiled();
         LogicEvaluator<String> evaluator = started(graph, context, 0);
         flip(evaluator, context);
@@ -251,11 +254,11 @@ class ActionNodesTest {
     void setFilterSendsSlotItemAndMode() {
         FakeContext context = new FakeContext();
         CompiledGraph<String> graph = new TestGraph().node(1, NodeTypes.REDSTONE_CHANGES)
-                .node(2, NodeTypes.SET_FILTER,
+                .node(2, StorageActions.SET_FILTER,
                         s -> s.withText("label", "out").withNumber("slot", 3).withItem("item", "iron"))
-                .node(3, NodeTypes.SET_FILTER,
+                .node(3, StorageActions.SET_FILTER,
                         s -> s.withText("label", "out").withNumber("slot", 4).withText("port_mode", "export"))
-                .node(4, NodeTypes.SET_FILTER,
+                .node(4, StorageActions.SET_FILTER,
                         s -> s.withText("label", "out").withNumber("slot", 0).withText("port_mode", "import"))
                 .wire(1, "changed", 2, "do").wire(1, "changed", 3, "do").wire(1, "changed", 4, "do").compiled();
         LogicEvaluator<String> evaluator = started(graph, context, 0);
@@ -268,7 +271,7 @@ class ActionNodesTest {
     @Test
     void setFilterMustChangeSomething() {
         CompileResult<String> result = new TestGraph().node(1, NodeTypes.REDSTONE_CHANGES)
-                .node(2, NodeTypes.SET_FILTER, s -> s.withText("label", "out").withNumber("slot", 0))
+                .node(2, StorageActions.SET_FILTER, s -> s.withText("label", "out").withNumber("slot", 0))
                 .wire(1, "changed", 2, "do").compile();
         assertTrue(result.paused());
         assertTrue(result.errors().stream().anyMatch(error -> LogicLang.FILTER_NOTHING.equals(error.key())),
@@ -277,17 +280,19 @@ class ActionNodesTest {
 
     @Test
     void setFilterShowsItsItemOnlyForASlot() {
-        SettingSpec item = NodeTypes.SET_FILTER.setting("item").orElseThrow();
-        assertTrue(SettingRules.shows(NodeTypes.SET_FILTER, NodeSettings.<String>empty(), item), "slot 1 by default");
-        assertFalse(SettingRules.shows(NodeTypes.SET_FILTER, NodeSettings.<String>empty().withNumber("slot", 0), item));
+        SettingSpec item = StorageActions.SET_FILTER.setting("item").orElseThrow();
+        assertTrue(SettingRules.shows(StorageActions.SET_FILTER, NodeSettings.<String>empty(), item),
+                "slot 1 by default");
+        assertFalse(SettingRules.shows(StorageActions.SET_FILTER, NodeSettings.<String>empty().withNumber("slot", 0),
+                item));
     }
 
     // ---- shared
 
     @Test
     void theActionsAreNotCommonAndCostTwo() {
-        for (NodeType type : List.of(NodeTypes.CANCEL_CRAFT, NodeTypes.PULSE_REDSTONE, NodeTypes.WRITE_DISPLAY,
-                NodeTypes.SET_FILTER)) {
+        for (NodeType type : List.of(StorageActions.CANCEL_CRAFT, NodeTypes.PULSE_REDSTONE,
+                StorageActions.WRITE_DISPLAY, StorageActions.SET_FILTER)) {
             assertFalse(type.common(), type + " is not in the Common set");
             assertEquals(2, type.cost(), type + " costs as other actions");
             assertEquals(NodeCategory.ACT, type.category());
@@ -298,17 +303,17 @@ class ActionNodesTest {
     void sentencesReadPlainly() {
         Map<String, String> english = LogicLang.english();
         UnaryOperator<String> lang = key -> english.getOrDefault(key, key);
-        assertEquals("cancel the crafts of stick (Only this graph's)", NodeSentence.of(NodeTypes.CANCEL_CRAFT,
+        assertEquals("cancel the crafts of stick (Only this graph's)", NodeSentence.of(StorageActions.CANCEL_CRAFT,
                 NodeSettings.<String>empty().withItem("item", "stick").withText("scope", "own"), lang, item -> item));
         assertEquals("pulse redstone 15 from lamp for 10 ticks", NodeSentence.of(NodeTypes.PULSE_REDSTONE,
                 NodeSettings.<String>empty().withText("label", "lamp"), lang, item -> item));
         assertEquals("show \"Cobble: {a}\" on board",
-                NodeSentence.of(NodeTypes.WRITE_DISPLAY,
+                NodeSentence.of(StorageActions.WRITE_DISPLAY,
                         NodeSettings.<String>empty().withText("label", "board").withText("text", "Cobble: {a}"), lang,
                         item -> item));
         assertEquals("set filter slot 2 of out to iron, port mode Export",
                 NodeSentence.of(
-                        NodeTypes.SET_FILTER, NodeSettings.<String>empty().withText("label", "out")
+                        StorageActions.SET_FILTER, NodeSettings.<String>empty().withText("label", "out")
                                 .withNumber("slot", 2).withItem("item", "iron").withText("port_mode", "export"),
                         lang, item -> item));
     }
@@ -317,11 +322,13 @@ class ActionNodesTest {
     void graphsWithTheActionsSurviveTheTextFormat() {
         Codec<LogicGraph<String>> codec = LogicGraph.codec(Codec.STRING);
         LogicGraph<String> graph = new TestGraph().node(1, NodeTypes.REDSTONE_CHANGES)
-                .node(2, NodeTypes.CANCEL_CRAFT, s -> s.withItem("item", "minecraft:stick").withText("scope", "own"))
+                .node(2, StorageActions.CANCEL_CRAFT,
+                        s -> s.withItem("item", "minecraft:stick").withText("scope", "own"))
                 .node(3, NodeTypes.PULSE_REDSTONE,
                         s -> s.withText("label", "lamp").withNumber("ticks", 7).withText("again", "ignore"))
-                .node(4, NodeTypes.WRITE_DISPLAY, s -> s.withText("label", "board").withText("text", "<red>{a}</red>"))
-                .node(5, NodeTypes.SET_FILTER,
+                .node(4, StorageActions.WRITE_DISPLAY,
+                        s -> s.withText("label", "board").withText("text", "<red>{a}</red>"))
+                .node(5, StorageActions.SET_FILTER,
                         s -> s.withText("label", "out").withNumber("slot", 9).withItem("item", "minecraft:iron_ingot")
                                 .withText("port_mode", "export"))
                 .wire(1, "changed", 2, "do").wire(1, "changed", 3, "do").wire(1, "changed", 5, "do").build();

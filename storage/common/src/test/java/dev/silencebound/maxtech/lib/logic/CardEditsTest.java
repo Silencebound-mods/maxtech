@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.logic;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -108,7 +109,7 @@ class CardEditsTest {
         RuleCard priority = card(showcase.get(1).build());
         assertEquals(List.of("2/label=bank"), fields(priority.lines().get(1)));
         LogicGraph<String> delayed = new TestGraph().node(1, NodeTypes.TIMER).node(2, NodeTypes.DELAY)
-                .node(3, NodeTypes.NOTIFY, s -> s.withText("text", "hi")).wire(1, "fired", 2, "start")
+                .node(3, StorageActions.NOTIFY, s -> s.withText("text", "hi")).wire(1, "fired", 2, "start")
                 .wire(2, "done", 3, "do").build();
         assertEquals(List.of("2/ticks=1", "3/text=hi"), fields(card(delayed).lines().get(1)));
     }
@@ -116,7 +117,7 @@ class CardEditsTest {
     @Test
     void typedTextCannotFakeAField() {
         LogicGraph<String> graph = new TestGraph().node(1, NodeTypes.TIMER)
-                .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "abc")).wire(1, "fired", 2, "do").build();
+                .node(2, StorageActions.NOTIFY, s -> s.withText("text", "abc")).wire(1, "fired", 2, "do").build();
         RuleCard.Line then = card(graph).lines().get(1);
         assertEquals("notify \"abc\"", then.text());
         assertEquals(List.of("2/text=abc"), fields(then));
@@ -179,10 +180,10 @@ class CardEditsTest {
         LogicGraph<String> trigger = add(empty, CardEdits.Add.TRIGGER, StorageNodes.COUNT_CROSSES);
         assertTrue(CardEdits.hasTrigger(trigger));
         assertFalse(CardEdits.hasAction(trigger));
-        LogicGraph<String> rule = add(trigger, CardEdits.Add.ACTION, NodeTypes.REQUEST_CRAFT);
+        LogicGraph<String> rule = add(trigger, CardEdits.Add.ACTION, StorageActions.REQUEST_CRAFT);
         assertTrue(CardEdits.hasAction(rule));
         int crossing = id(rule, StorageNodes.COUNT_CROSSES);
-        int craft = id(rule, NodeTypes.REQUEST_CRAFT);
+        int craft = id(rule, StorageActions.REQUEST_CRAFT);
         assertEquals(List.of(new Wire(crossing, "crossed", craft, "do")), rule.wires());
         rule = set(rule, crossing, "item", new SettingValue.Item<>("Stick"));
         rule = set(rule, craft, "item", new SettingValue.Item<>("Stick"));
@@ -192,9 +193,9 @@ class CardEditsTest {
         assertTrue(node(rule, craft).x() > node(rule, crossing).x());
 
         // An action first, then its trigger: the trigger goes into the waiting action.
-        LogicGraph<String> later = add(add(empty, CardEdits.Add.ACTION, NodeTypes.NOTIFY), CardEdits.Add.TRIGGER,
+        LogicGraph<String> later = add(add(empty, CardEdits.Add.ACTION, StorageActions.NOTIFY), CardEdits.Add.TRIGGER,
                 NodeTypes.TIMER);
-        assertEquals(List.of(new Wire(id(later, NodeTypes.TIMER), "fired", id(later, NodeTypes.NOTIFY), "do")),
+        assertEquals(List.of(new Wire(id(later, NodeTypes.TIMER), "fired", id(later, StorageActions.NOTIFY), "do")),
                 later.wires());
     }
 
@@ -227,8 +228,8 @@ class CardEditsTest {
     void actionsRunAfterTheLast() {
         LogicGraph<String> sticks = add(RuleCardsTest.showcase().get(3).build(), CardEdits.Add.CONDITION,
                 NodeTypes.DAYTIME);
-        LogicGraph<String> two = add(sticks, CardEdits.Add.ACTION, NodeTypes.NOTIFY);
-        two = set(two, id(two, NodeTypes.NOTIFY), "text", new SettingValue.Text<>("crafting"));
+        LogicGraph<String> two = add(sticks, CardEdits.Add.ACTION, StorageActions.NOTIFY);
+        two = set(two, id(two, StorageActions.NOTIFY), "text", new SettingValue.Text<>("crafting"));
         assertEquals(List.of("WHEN the count of Stick in the network goes below 16", "IF it is day",
                 "THEN craft 32 Stick", "AND notify \"crafting\""), text(two));
         assertFalse(card(two).custom());
@@ -244,8 +245,8 @@ class CardEditsTest {
         assertFalse(card(lever).custom());
         // After a switch, an action with an event runs on the trigger when the switch's check is yes.
         LogicGraph<String> notify = add(RuleCardsTest.showcase().get(0).build(), CardEdits.Add.ACTION,
-                NodeTypes.NOTIFY);
-        notify = set(notify, id(notify, NodeTypes.NOTIFY), "text", new SettingValue.Text<>("lever"));
+                StorageActions.NOTIFY);
+        notify = set(notify, id(notify, StorageActions.NOTIFY), "text", new SettingValue.Text<>("lever"));
         assertEquals(List.of("LET Compare: strength is above 0", "WHEN the redstone into the controller changes",
                 "IF Compare", "THEN switch intake on, otherwise off", "AND notify \"lever\""), text(notify));
         assertFalse(card(notify).custom());
@@ -269,11 +270,12 @@ class CardEditsTest {
                 CardEdits.Add.TRIGGER, NodeTypes.TIMER);
         assertEquals(List.of("WHEN every 10 seconds", "IF it is day", "THEN craft 32 Stick"), text(again));
         // A trigger with a yes/no fills a switch's open on/off.
-        LogicGraph<String> lamp = add(LogicGraph.empty(), CardEdits.Add.ACTION, NodeTypes.DEVICE_SWITCH);
+        LogicGraph<String> lamp = add(LogicGraph.empty(), CardEdits.Add.ACTION, StorageActions.DEVICE_SWITCH);
         lamp = add(lamp, CardEdits.Add.TRIGGER, NodeTypes.DAYTIME_CHANGES);
         assertEquals(1, lamp.wires().size());
         assertEquals("day", lamp.wires().getFirst().output());
-        assertEquals(CardEdits.REFUSED_TYPE, CardEdits.add(sticks, CardEdits.Add.TRIGGER, NodeTypes.NOTIFY).refusal());
+        assertEquals(CardEdits.REFUSED_TYPE,
+                CardEdits.add(sticks, CardEdits.Add.TRIGGER, StorageActions.NOTIFY).refusal());
     }
 
     // ---- removing
@@ -302,7 +304,7 @@ class CardEditsTest {
         // A switch's check: the switch loses its on/off and waits for a new one.
         LogicGraph<String> lever = RuleCardsTest.showcase().get(0).build();
         LogicGraph<String> open = applied(CardEdits.remove(lever, RuleCard.Section.IF, 2));
-        assertEquals(List.of(NodeTypes.REDSTONE_CHANGES, NodeTypes.DEVICE_SWITCH), types(open));
+        assertEquals(List.of(NodeTypes.REDSTONE_CHANGES, StorageActions.DEVICE_SWITCH), types(open));
         assertEquals(List.of(), open.wires());
         // A group header takes its whole group.
         LogicGraph<String> group = applied(CardEdits.remove(two, RuleCard.Section.IF, id(two, NodeTypes.AND)));
@@ -323,7 +325,7 @@ class CardEditsTest {
         // A check an Otherwise branch reads.
         LogicGraph<String> otherwise = new TestGraph().node(1, NodeTypes.REDSTONE_CHANGES)
                 .node(3, StorageNodes.DEVICE_STATE, s -> s.withText("label", "lamp")).node(2, NodeTypes.IF)
-                .node(4, NodeTypes.NOTIFY).node(6, NodeTypes.NOTIFY).wire(1, "changed", 2, "when")
+                .node(4, StorageActions.NOTIFY).node(6, StorageActions.NOTIFY).wire(1, "changed", 2, "when")
                 .wire(3, "on", 2, "condition").wire(2, "then", 4, "do").wire(2, "otherwise", 6, "do").build();
         assertEquals(CardEdits.REFUSED_REMOVE, CardEdits.remove(otherwise, RuleCard.Section.IF, 3).refusal());
     }
@@ -354,7 +356,7 @@ class CardEditsTest {
         assertFalse(CardEdits.choices(CardEdits.Add.CONDITION).contains(NodeTypes.AND));
         assertFalse(CardEdits.choices(CardEdits.Add.CONDITION).contains(NodeTypes.LATCH));
         assertFalse(CardEdits.choices(CardEdits.Add.CONDITION).contains(StorageNodes.ITEM_COUNT));
-        assertTrue(CardEdits.choices(CardEdits.Add.ACTION).contains(NodeTypes.NOTIFY));
+        assertTrue(CardEdits.choices(CardEdits.Add.ACTION).contains(StorageActions.NOTIFY));
         assertTrue(CardEdits.choices(CardEdits.Add.TRIGGER).contains(NodeTypes.TIMER));
     }
 
