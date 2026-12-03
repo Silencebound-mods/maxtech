@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.cpu;
 
+import com.mojang.authlib.GameProfile;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.sync.ClientSyncedList;
 import dev.silencebound.maxtech.lib.sync.SyncedListHolder;
@@ -20,6 +21,7 @@ import dev.silencebound.maxtech.storage.crafting.request.RequestPayloads;
 import dev.silencebound.maxtech.storage.crafting.worker.WorkerCounts;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.registry.ModMenus;
+import dev.silencebound.maxtech.storage.shim.NameCache;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -320,7 +322,20 @@ public final class CpuMenu extends AbstractContainerMenu implements SyncedListHo
         }
         return new CpuStatus(containerId, at.cpuTier().level(), stats, at.conflict(), Optional.ofNullable(id),
                 run == null ? JobRun.NO_TIME : run.startedAt(), crafts, left, run != null && run.stalled(), flights,
-                workers);
+                starter(level, job), workers);
+    }
+
+    /** The name of the player who asked for {@code job}: online, else from the name cache; empty if none or unknown. */
+    private static String starter(ServerLevel level, @Nullable CraftingJob job) {
+        UUID who = job == null ? null : job.requester().orElse(null);
+        if (who == null) {
+            return "";
+        }
+        ServerPlayer online = level.getServer().getPlayerList().getPlayer(who);
+        String name = online != null
+                ? online.getGameProfile().getName()
+                : NameCache.of(level.getServer()).get(who).map(GameProfile::getName).orElse("");
+        return name.length() > CpuStatus.MAX_STARTER ? name.substring(0, CpuStatus.MAX_STARTER) : name;
     }
 
     @Override

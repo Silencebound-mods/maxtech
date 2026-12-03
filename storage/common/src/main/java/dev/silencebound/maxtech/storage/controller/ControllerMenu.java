@@ -77,6 +77,12 @@ public final class ControllerMenu extends AbstractContainerMenu implements Label
     public static final int KEPT_FREE_DOWN = LIMIT_BUTTON + 2;
     public static final int KEPT_FREE_UP = LIMIT_BUTTON + 3;
     public static final int LIMITS_DEFAULT = LIMIT_BUTTON + 4;
+    /**
+     * The four step buttons again, ten steps at once (shift on the screen): {@code BIG_STEP + 0..3} in the order above.
+     */
+    public static final int BIG_STEP = LIMIT_BUTTON + 5;
+    /** How many steps a {@link #BIG_STEP} button takes. */
+    public static final int BIG_STEPS = 10;
     /** Alarms tab (M7C item 16): button {@code ALARM_BUTTON + i} acknowledges the i-th alarm sent. */
     public static final int ALARM_BUTTON = 2000;
     /** Recovery tab (M7C item 20): button {@code RECOVER_BUTTON + id} recovers the row with that id. */
@@ -108,11 +114,11 @@ public final class ControllerMenu extends AbstractContainerMenu implements Label
     /** Where the card slots and the player's inventory sit on the Cards tab. */
     public static final int CARD_X = 21;
     public static final int CARD_Y = 54;
-    public static final int INVENTORY_X = 48;
+    public static final int INVENTORY_X = 59;
     public static final int INVENTORY_Y = 132;
     /** Ticks a located position stays lit. */
     public static final int LOCATE_TICKS = 200;
-    public static final int WIDTH = 256;
+    public static final int WIDTH = 280;
     public static final int HEIGHT = 216;
     private static final double REACH = 8.0;
 
@@ -439,6 +445,15 @@ public final class ControllerMenu extends AbstractContainerMenu implements Label
             return false;
         }
         CraftLimits now = at.craftLimits();
+        if (id >= BIG_STEP && id < BIG_STEP + 4) {
+            int which = id - BIG_STEP;
+            CraftLimits big = now;
+            for (int i = 0; i < BIG_STEPS; i++) {
+                big = which < 2 ? big.stepMaxPerJob((which & 1) == 1) : big.stepKeptFree((which & 1) == 1);
+            }
+            at.setCraftLimits(big);
+            return true;
+        }
         CraftLimits next = switch (id) {
             case MAX_PER_JOB_DOWN -> now.stepMaxPerJob(false);
             case MAX_PER_JOB_UP -> now.stepMaxPerJob(true);

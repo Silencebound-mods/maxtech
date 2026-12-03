@@ -1,7 +1,11 @@
 package dev.silencebound.maxtech.storage.controller.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentStatus;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentTabRow;
 import dev.silencebound.maxtech.lib.api.client.gui.RowLayout;
+import dev.silencebound.maxtech.lib.api.client.gui.StatusLine;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
@@ -9,6 +13,7 @@ import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import dev.silencebound.maxtech.storage.analyzer.AnalyzerReport;
 import dev.silencebound.maxtech.storage.analyzer.AnalyzerTexts;
 import dev.silencebound.maxtech.storage.analyzer.NetworkOverview;
+import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.cluster.ClusterNeeds;
 import dev.silencebound.maxtech.storage.cluster.ClusterLines;
 import dev.silencebound.maxtech.storage.controller.ClusterStats;
@@ -60,14 +65,18 @@ import org.jspecify.annotations.Nullable;
  */
 public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
     private static final int TAB_Y = 18;
-    /** Six tabs of 38 with gaps of 2 fill the 240 between the frame's edges. */
-    private static final int TAB_WIDTH = 38;
-    private static final int TAB_STEP = TAB_WIDTH + 2;
-    private static final int TAB_HEIGHT = 14;
+    /** The tab row starts 3 px in: sized to their text the six tabs need more than the list margins leave. */
+    private static final int TAB_X = 3;
     private static final int LIST_X = 8;
     private static final int LIST_Y = 38;
-    private static final int ROW_HEIGHT = 11;
-    private static final int VISIBLE = 15;
+    /** Rows are {@link Accent#ROW} high; a row's button is 2 px shorter, so buttons are 2 px apart. */
+    private static final int ROW_HEIGHT = Accent.ROW;
+    private static final int BUTTON_HEIGHT = ROW_HEIGHT - 2;
+    private static final int VISIBLE = 14;
+    /** The Network tab's summary block (status line, power, counts) with 2 px between its rows, then the list. */
+    private static final int SUMMARY_HEIGHT = 3 * ROW_HEIGHT + 2 * 2 + 4;
+    private static final int NETWORK_VISIBLE = VISIBLE - 4;
+    private static final int POWER_BAR_WIDTH = 70;
     private static final int LOCATE_WIDTH = 40;
 
     private static final int TAB_NETWORK = 0;
@@ -84,6 +93,11 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
     private static final int RENAME_BUTTON = Integer.MAX_VALUE;
 
     private int tab = TAB_NETWORK;
+    private @Nullable AccentTabRow tabRow;
+    /** The fresh alarms the tab row's badge was built for. */
+    private int tabFresh = -1;
+    private @Nullable StatusLine stateLine;
+    private final StateModel state = new StateModel();
     private int scroll;
     private int alarmScroll;
     /** The alarms' age column with the room after it: the widest age below a day, measured at layout. */
@@ -100,6 +114,58 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
 
     /** One line of the Network tab; {@code button} is the menu button that locates it, or -1. */
     private record Row(Component text, int colour, int button) {
+    }
+
+    /** What the Network tab's status line says: the first warning and how many, else the alarms or "all fine". */
+    private final class StateModel implements StatusLine.Model {
+        private AccentStatus tone = AccentStatus.OFF;
+        private Component text = Component.empty();
+        private int count;
+        private final List<Component> lines = new ArrayList<>();
+        /** Per detail row the menu button that locates it, or -1. */
+        private final List<Integer> buttons = new ArrayList<>();
+
+        @Override
+        public AccentStatus tone() {
+            return tone;
+        }
+
+        @Override
+        public int colour() {
+            return switch (tone) {
+                case OK -> StatusPalette.good();
+                case WARN -> StatusPalette.warn();
+                case ERROR -> StatusPalette.bad();
+                case OFF -> StatusPalette.dim();
+            };
+        }
+
+        @Override
+        public Component text() {
+            return text;
+        }
+
+        @Override
+        public int count() {
+            return count;
+        }
+
+        @Override
+        public int rows() {
+            return lines.size();
+        }
+
+        @Override
+        public Component row(int index) {
+            return lines.get(index);
+        }
+
+        @Override
+        public void select(int index) {
+            if (index >= 0 && index < buttons.size() && buttons.get(index) >= 0) {
+                MenuClick.send(menu, buttons.get(index));
+            }
+        }
     }
 
     public ControllerScreen(ControllerMenu menu, Inventory inventory, Component title) {
@@ -123,6 +189,7 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
     protected void extractPanel(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         AccentFrame.panel(graphics, font, leftPos, topPos, imageWidth, imageHeight, title, mouseX, mouseY);
         menu.showCards(tab == TAB_CARDS);
+        drawTabs(graphics, mouseX, mouseY);
         if (tab == TAB_CARDS) {
             cards(graphics, mouseX, mouseY);
             return;
@@ -155,9 +222,71 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
             shown = overview;
             shownCards = installed;
             rebuild(overview);
-            scroll = Mth.clamp(scroll, 0, Math.max(0, rows.size() - VISIBLE));
+            scroll = Mth.clamp(scroll, 0, Math.max(0, rows.size() - NETWORK_VISIBLE));
         }
+        summary(graphics, overview, mouseX, mouseY);
         list(graphics, mouseX, mouseY);
+    }
+
+    /** The tab row, rebuilt when the number of fresh alarms (its badge) changes. */
+    private void drawTabs(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        int fresh = freshAlarms();
+        AccentTabRow row = tabRow;
+        if (row == null || fresh != tabFresh) {
+            tabFresh = fresh;
+            List<AccentTabRow.Tab> tabs = new ArrayList<>(TABS);
+            for (int i = 0; i < TABS; i++) {
+                AccentTabRow.Tab t = AccentTabRow.Tab.text(tabLabel(i).getString());
+                tabs.add(i == TAB_ALARMS ? t.withCount(fresh) : t);
+            }
+            row = new AccentTabRow(font, leftPos + TAB_X, topPos + TAB_Y, tabs);
+            row.setActive(tab);
+            tabRow = row;
+        }
+        row.draw(graphics, font, mouseX, mouseY);
+    }
+
+    private int freshAlarms() {
+        int fresh = 0;
+        List<Alarm> alarms = menu.alarms();
+        for (int i = 0; i < alarms.size(); i++) {
+            if (alarms.get(i).fresh()) {
+                fresh++;
+            }
+        }
+        return fresh;
+    }
+
+    /**
+     * The Network tab's summary: the status line (a widget), stored power as a bar with its numbers and the flow, and
+     * the network's size, so the long list below starts with what needs a look.
+     */
+    private void summary(GuiGraphicsExtractor graphics, NetworkOverview overview, int mouseX, int mouseY) {
+        NetworkOverview.Summary s = overview.summary();
+        int x = leftPos + LIST_X;
+        int room = imageWidth - 2 * LIST_X;
+        int power = topPos + LIST_Y + ROW_HEIGHT + 2;
+        float fraction = s.capacityFe() <= 0 ? 0 : Math.min(1.0F, (float) s.storedFe() / s.capacityFe());
+        AccentFrame.horizontalBar(graphics, x, power + 2, POWER_BAR_WIDTH, ROW_HEIGHT - 4, fraction);
+        int textX = x + POWER_BAR_WIDTH + 4;
+        int half = (room - POWER_BAR_WIDTH - 4) / 2;
+        AccentFrame.text(graphics, font,
+                Component.translatable(AnalyzerTexts.POWER, InfoFormat.number(s.storedFe()),
+                        InfoFormat.number(s.capacityFe())),
+                textX, power + 2, half - 4, AccentFrame.text(), mouseX, mouseY);
+        AccentFrame.text(graphics, font,
+                Component.translatable(AnalyzerTexts.ENERGY_FLOW, InfoFormat.number(s.feIn()),
+                        InfoFormat.number(s.feOut())),
+                textX + half, power + 2, half, AccentFrame.label(), mouseX, mouseY);
+        AccentFrame.text(graphics, font,
+                Component.translatable(AnalyzerTexts.SUMMARY, InfoFormat.number(s.networkId()),
+                        InfoFormat.number(s.nodes()), InfoFormat.number(s.devices()), InfoFormat.number(s.zoneCount())),
+                x, power + ROW_HEIGHT + 4, room, AccentFrame.label(), mouseX, mouseY);
+    }
+
+    /** Where the Network tab's list starts, below the summary. */
+    private int listTop() {
+        return tab == TAB_NETWORK ? LIST_Y + SUMMARY_HEIGHT : LIST_Y;
     }
 
     /** The tab row's label for tab {@code index}; the Alarms tab counts fresh alarms. */
@@ -166,7 +295,7 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
             case TAB_NETWORK -> Component.translatable(AnalyzerTexts.TAB_NETWORK);
             case TAB_HISTORY -> Component.translatable(AnalyzerTexts.TAB_HISTORY);
             case TAB_CRAFTING -> Component.translatable(AnalyzerTexts.TAB_CRAFTING);
-            case TAB_ALARMS -> alarmsLabel();
+            case TAB_ALARMS -> Component.translatable(AlarmTexts.TAB);
             case TAB_RECOVERY -> Component.translatable(RecoveryTexts.TAB);
             default -> Component.translatable(CardContent.TAB_KEY);
         };
@@ -180,6 +309,14 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
         menu.showCards(tab == TAB_CARDS);
         for (AccentButton button : limitButtons) {
             button.visible = tab == TAB_CRAFTING;
+        }
+        AccentTabRow row = tabRow;
+        if (row != null) {
+            row.setActive(tab);
+        }
+        StatusLine line = stateLine;
+        if (line != null) {
+            line.visible = tab == TAB_NETWORK;
         }
     }
 
@@ -249,19 +386,6 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
         }
     }
 
-    /** "Alarms", with the number of fresh ones when there are any. */
-    private Component alarmsLabel() {
-        int fresh = 0;
-        List<Alarm> alarms = menu.alarms();
-        for (int i = 0; i < alarms.size(); i++) {
-            if (alarms.get(i).fresh()) {
-                fresh++;
-            }
-        }
-        Component label = Component.translatable(AlarmTexts.TAB);
-        return fresh == 0 ? label : label.copy().append(" (" + fresh + ")");
-    }
-
     /** The Alarms tab: one line per alarm, an Ack button on fresh ones. */
     private void alarms(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         List<Alarm> alarms = menu.alarms();
@@ -284,8 +408,8 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
                     mouseX, mouseY);
             if (alarm.fresh()) {
                 int bx = x + width - LOCATE_WIDTH;
-                boolean hovered = over(mouseX, mouseY, bx, y, LOCATE_WIDTH, ROW_HEIGHT - 1);
-                AccentFrame.button(graphics, font, bx, y, LOCATE_WIDTH, ROW_HEIGHT - 1,
+                boolean hovered = over(mouseX, mouseY, bx, y, LOCATE_WIDTH, BUTTON_HEIGHT);
+                AccentFrame.button(graphics, font, bx, y, LOCATE_WIDTH, BUTTON_HEIGHT,
                         Component.translatable(AlarmTexts.ACK), hovered);
             }
         }
@@ -319,18 +443,19 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
             RecoveryBin.Row row = rows.get(recoveryScroll + i);
             int y = topPos + LIST_Y + i * ROW_HEIGHT;
             long left = Math.max(0, row.created() + shownBin.keepTicks() - now);
+            TextScale.text(graphics, font, InfoFormat.age(now - row.created()), x, y + 1, AccentFrame.label(), false);
             Component line = KeyDisplay.name(row.key()).copy()
                     .append(" x " + KeyDisplay.amount(row.key(), row.amount())).append(" - ")
                     .append(Component.translatable(RecoveryTexts.LEFT, RecoveryBin.duration(left)));
-            AccentFrame.text(graphics, font, line, x, y + 1, width - LOCATE_WIDTH - 4, AccentFrame.text(), mouseX,
-                    mouseY);
+            AccentFrame.text(graphics, font, line, x + ageWidth, y + 1, width - LOCATE_WIDTH - 4 - ageWidth,
+                    AccentFrame.text(), mouseX, mouseY);
             int bx = x + width - LOCATE_WIDTH;
             Component recover = Component.translatable(RecoveryTexts.RECOVER);
             if (shownBin.mayRecover()) {
-                AccentFrame.button(graphics, font, bx, y, LOCATE_WIDTH, ROW_HEIGHT - 1, recover,
-                        over(mouseX, mouseY, bx, y, LOCATE_WIDTH, ROW_HEIGHT - 1));
+                AccentFrame.button(graphics, font, bx, y, LOCATE_WIDTH, BUTTON_HEIGHT, recover,
+                        over(mouseX, mouseY, bx, y, LOCATE_WIDTH, BUTTON_HEIGHT));
             } else {
-                AccentFrame.disabledButton(graphics, font, bx, y, LOCATE_WIDTH, ROW_HEIGHT - 1, recover);
+                AccentFrame.disabledButton(graphics, font, bx, y, LOCATE_WIDTH, BUTTON_HEIGHT, recover);
             }
         }
         if (!shownBin.mayRecover()) {
@@ -392,27 +517,27 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
 
     private void list(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         int width = imageWidth - 2 * LIST_X - 6;
-        for (int i = 0; i < VISIBLE && scroll + i < rows.size(); i++) {
+        for (int i = 0; i < NETWORK_VISIBLE && scroll + i < rows.size(); i++) {
             Row row = rows.get(scroll + i);
             int x = leftPos + LIST_X;
-            int y = topPos + LIST_Y + i * ROW_HEIGHT;
+            int y = topPos + listTop() + i * ROW_HEIGHT;
             // A row with a Locate button leaves it room.
             int room = row.button() >= 0 ? width - LOCATE_WIDTH - 4 : width;
             AccentFrame.text(graphics, font, row.text(), x, y + 1, room, row.colour(), mouseX, mouseY);
             if (row.button() >= 0) {
                 int bx = x + width - LOCATE_WIDTH;
                 boolean hovered = mouseX >= bx && mouseX < bx + LOCATE_WIDTH && mouseY >= y
-                        && mouseY < y + ROW_HEIGHT - 1;
-                AccentFrame.button(graphics, font, bx, y, LOCATE_WIDTH, ROW_HEIGHT - 1,
+                        && mouseY < y + BUTTON_HEIGHT;
+                AccentFrame.button(graphics, font, bx, y, LOCATE_WIDTH, BUTTON_HEIGHT,
                         Component.translatable(
                                 row.button() == RENAME_BUTTON ? NetworkRenamePayload.RENAME_KEY : AnalyzerTexts.LOCATE),
                         hovered);
             }
         }
-        if (rows.size() > VISIBLE) {
-            float fraction = (float) scroll / (rows.size() - VISIBLE);
-            AccentFrame.verticalBar(graphics, leftPos + imageWidth - 8, topPos + LIST_Y, 2, VISIBLE * ROW_HEIGHT,
-                    1.0F - fraction);
+        if (rows.size() > NETWORK_VISIBLE) {
+            float fraction = (float) scroll / (rows.size() - NETWORK_VISIBLE);
+            AccentFrame.verticalBar(graphics, leftPos + imageWidth - 8, topPos + listTop(), 2,
+                    NETWORK_VISIBLE * ROW_HEIGHT, 1.0F - fraction);
         }
     }
 
@@ -481,14 +606,24 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
     private void rebuild(NetworkOverview overview) {
         rows.clear();
         NetworkOverview.Summary s = overview.summary();
+        state(overview);
+        header(AnalyzerTexts.HEADER_WARNINGS);
+        if (overview.warnings().isEmpty()) {
+            text(Component.translatable(AnalyzerTexts.NO_WARNINGS));
+        }
+        for (int i = 0; i < overview.warnings().size(); i++) {
+            NetworkOverview.Warning warning = overview.warnings().get(i);
+            rows.add(new Row(warningText(warning), StatusPalette.warn(), warning.pos() == Long.MIN_VALUE ? -1 : i));
+        }
+
         header(AnalyzerTexts.HEADER_NETWORK);
         if (!overview.name().isEmpty()) {
             rows.add(new Row(Component.translatable(NetworkRenamePayload.ROW_KEY, overview.name()), AccentFrame.text(),
                     RENAME_BUTTON));
         }
-        text(Component.translatable(AnalyzerTexts.SUMMARY, InfoFormat.number(s.networkId()),
-                InfoFormat.number(s.nodes()), InfoFormat.number(s.devices()), InfoFormat.number(s.zoneCount())));
-        text(Component.translatable(NetworkInfo.statusKey(s.status())));
+        if (s.status() != StorageNetwork.Status.ONLINE) {
+            text(Component.translatable(NetworkInfo.statusKey(s.status())));
+        }
         List<Integer> roles = s.roles();
         if (roles.size() >= 5) {
             text(Component.translatable(AnalyzerTexts.ROLES, InfoFormat.number(roles.get(1)),
@@ -511,27 +646,12 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
                     cap(s.capBytes())));
         }
 
-        header(AnalyzerTexts.HEADER_POWER);
-        text(Component.translatable(AnalyzerTexts.POWER, InfoFormat.number(s.storedFe()),
-                InfoFormat.number(s.capacityFe())));
-        text(Component.translatable(AnalyzerTexts.ENERGY_FLOW, InfoFormat.number(s.feIn()),
-                InfoFormat.number(s.feOut())));
         if (s.subnetMode() >= 0) {
+            header(AnalyzerTexts.HEADER_POWER);
             text(Component.translatable(AnalyzerTexts.PARENT, mode(s.subnetMode()),
                     s.parentId() < 0 ? "-" : InfoFormat.number(s.parentId()),
                     InfoFormat.number(Math.max(0, s.parentStoredFe())),
                     InfoFormat.number(Math.max(0, s.parentCapacityFe()))));
-        }
-
-        header(AnalyzerTexts.HEADER_WARNINGS);
-        if (overview.warnings().isEmpty()) {
-            text(Component.translatable(AnalyzerTexts.NO_WARNINGS));
-        }
-        for (int i = 0; i < overview.warnings().size(); i++) {
-            NetworkOverview.Warning warning = overview.warnings().get(i);
-            rows.add(new Row(
-                    Component.translatable(AnalyzerTexts.warning(warning.kind()), InfoFormat.number(warning.count())),
-                    StatusPalette.warn(), warning.pos() == Long.MIN_VALUE ? -1 : i));
         }
 
         if (!overview.clusters().isEmpty()) {
@@ -617,6 +737,36 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
         production(overview.history().production());
     }
 
+    /**
+     * The status line's model for {@code overview}: the first warning and how many there are; with none, fresh alarms
+     * or "all fine"; the warnings it opens to locate their device.
+     */
+    private void state(NetworkOverview overview) {
+        List<NetworkOverview.Warning> warnings = overview.warnings();
+        state.lines.clear();
+        state.buttons.clear();
+        state.count = warnings.size();
+        int fresh = freshAlarms();
+        if (!warnings.isEmpty()) {
+            state.tone = AccentStatus.WARN;
+            state.text = warningText(warnings.get(0));
+            for (int i = 0; i < warnings.size(); i++) {
+                state.lines.add(warningText(warnings.get(i)));
+                state.buttons.add(warnings.get(i).pos() == Long.MIN_VALUE ? -1 : i);
+            }
+        } else if (fresh > 0) {
+            state.tone = AccentStatus.ERROR;
+            state.text = Component.translatable(AnalyzerTexts.STATE_ALARMS, InfoFormat.number(fresh));
+        } else {
+            state.tone = AccentStatus.OK;
+            state.text = Component.translatable(AnalyzerTexts.STATE_OK);
+        }
+    }
+
+    private static Component warningText(NetworkOverview.Warning warning) {
+        return Component.translatable(AnalyzerTexts.warning(warning.kind()), InfoFormat.number(warning.count()));
+    }
+
     /** The Network tab's card section: each kind installed, with how many count. */
     private void installedCards() {
         header(CardContent.HEADER_KEY);
@@ -694,6 +844,12 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        AccentTabRow row = tabRow;
+        int clicked = row == null || event.button() != 0 ? -1 : row.tabAt(event.x(), event.y());
+        if (clicked >= 0) {
+            selectTab(clicked);
+            return true;
+        }
         if (event.button() == 0) {
             if (tab == TAB_HISTORY && records.click(event.x(), event.y())) {
                 return true;
@@ -725,8 +881,8 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
         }
         int width = imageWidth - 2 * LIST_X - 6;
         double x = mouseX - leftPos - LIST_X - (width - LOCATE_WIDTH);
-        double y = mouseY - topPos - LIST_Y;
-        if (x < 0 || x >= LOCATE_WIDTH || y < 0 || y >= VISIBLE * ROW_HEIGHT) {
+        double y = mouseY - topPos - listTop();
+        if (x < 0 || x >= LOCATE_WIDTH || y < 0 || y >= NETWORK_VISIBLE * ROW_HEIGHT) {
             return -1;
         }
         int index = scroll + (int) (y / ROW_HEIGHT);
@@ -748,7 +904,7 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
             alarmScroll = Mth.clamp(alarmScroll - (int) Math.signum(scrollY), 0, most);
             return true;
         }
-        int most = Math.max(0, rows.size() - VISIBLE);
+        int most = Math.max(0, rows.size() - NETWORK_VISIBLE);
         scroll = Mth.clamp(scroll - (int) Math.signum(scrollY), 0, most);
         return true;
     }
@@ -788,21 +944,21 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
         super.init();
         records.layout(leftPos + LIST_X, topPos + LIST_Y, imageWidth - 2 * LIST_X);
         ageWidth = RowLayout.width(font, 0, InfoFormat.age(59 * 20 * 60), InfoFormat.age(23 * 20 * 60 * 60)) + 6;
-        for (int i = 0; i < TABS; i++) {
-            int index = i;
-            Supplier<Component> label = () -> tabLabel(index);
-            addRenderableWidget(new AccentButton(leftPos + LIST_X + i * TAB_STEP, topPos + TAB_Y, TAB_WIDTH, TAB_HEIGHT,
-                    label.get(), () -> selectTab(index)).label(label).lit(() -> tab == index));
-        }
+        tabRow = null;
+        tabFresh = -1;
+        stateLine = addRenderableWidget(
+                new StatusLine(leftPos + LIST_X, topPos + LIST_Y, imageWidth - 2 * LIST_X - 6, state));
         limitButtons.clear();
         int y = topPos + LIST_Y;
         for (int row = 0; row < 2; row++) {
             for (int i = 0; i < 2; i++) {
                 String step = i == 0 ? "-" : "+";
-                limitButtons
-                        .add(addRenderableWidget(MenuClick
-                                .button(stepX(i), y + 14 + 16 * row, STEP_WIDTH, STEP_HEIGHT,
-                                        () -> Component.literal(step), menu, ControllerMenu.LIMIT_BUTTON + 2 * row + i)
+                int id = 2 * row + i;
+                // Shift takes ten steps at once, like the craft request's amount buttons.
+                limitButtons.add(addRenderableWidget(
+                        new AccentButton(stepX(i), y + 14 + 16 * row, STEP_WIDTH, STEP_HEIGHT, Component.literal(step),
+                                () -> MenuClick.send(menu,
+                                        (hasShiftDown() ? ControllerMenu.BIG_STEP : ControllerMenu.LIMIT_BUTTON) + id))
                                 .enabled(this::mayConfigure)));
             }
         }

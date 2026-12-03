@@ -97,6 +97,7 @@ public final class BookContent {
     public static final String WORKER_RECIPE_TYPE = key("editor.worker.recipe_type");
     public static final String PRIORITY = key("editor.priority");
     public static final String SLOTS_HINT = key("editor.slots.hint");
+    public static final String FILL_HINT = key("editor.slots.fill");
     public static final String NO_WORKER = key("editor.no_worker");
     public static final String READ_ONLY = key("editor.read_only");
     public static final String LOADING_RECIPE = key("editor.loading");
@@ -218,6 +219,7 @@ public final class BookContent {
         ModContent.CONTENT.translation(WORKER_TYPE_LABEL, "Type a label...");
         ModContent.CONTENT.translation(WORKER_RECIPE_TYPE, "Machines for %s");
         ModContent.CONTENT.translation(PRIORITY, "Prio");
+        ModContent.CONTENT.translation(FILL_HINT, "Click an item to put it in slot %s");
         ModContent.CONTENT.translation(SLOTS_HINT,
                 "Click a slot, then an item below or in JEI. Shift-click clears, right-click for options");
         ModContent.CONTENT.translation(NO_WORKER, "No worker on this network runs this recipe");

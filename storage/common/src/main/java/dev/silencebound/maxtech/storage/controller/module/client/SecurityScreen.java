@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.storage.controller.module.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentDropdown;
 import dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck;
 import dev.silencebound.maxtech.lib.api.client.gui.ScrollBar;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
@@ -16,6 +18,7 @@ import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import java.util.List;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -25,17 +28,19 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The security module's screen in the Accent Frame style: a scrolling list of rows with a scroll bar (everyone else,
- * the owner's team, each player, each scoreboard team) with each row's access level on the right; clicking a row cycles
- * its level through a menu button click. Player rows start with a trust mark (filled while trusted) that the owner
- * clicks to trust or distrust the player. Below the list a name box and an add button send
+ * the owner's team, each player, each scoreboard team) with each row's access level on the right as a dropdown (audit
+ * X2); picking a level sends {@link SecurityMenu#SET_BUTTON} through a menu button click, so the server sets what was
+ * picked instead of cycling. Hovering a level shows what it allows. Player rows start with a trust mark (filled while
+ * trusted) that the owner clicks to trust or distrust the player. Below the list a name box and an add button send
  * {@link SecurityPayloads.AddPlayer} for a player who is not online. Levels and marks come from the menu's data slots.
  * Client only.
  */
 public final class SecurityScreen extends DeviceScreen<SecurityMenu> {
     private static final int LIST_X = 8;
     private static final int LIST_Y = 18;
-    private static final int ROW_HEIGHT = 13;
-    private static final int VISIBLE = 9;
+    /** The row pitch: a 12 px dropdown and 2 px between rows. */
+    private static final int ROW_HEIGHT = Accent.ROW + 2;
+    private static final int VISIBLE = 8;
     private static final int LIST_WIDTH = SecurityMenu.WIDTH - 16;
     private static final int MARK = 7;
     private static final int ADD_Y = LIST_Y + VISIBLE * ROW_HEIGHT + 4;
@@ -44,8 +49,49 @@ public final class SecurityScreen extends DeviceScreen<SecurityMenu> {
     /** The scroll bar's width: what is left right of the list. */
     private static final int BAR_WIDTH = 4;
 
+    private static final AccessLevel[] LEVELS = AccessLevel.values();
+    private static final Component NO_RULE = Component.translatable(SecurityTexts.NO_RULE);
+    private static final Component[] LEVEL_TEXT = new Component[LEVELS.length];
+    private static final List<Component>[] LEVEL_TIPS = tips();
+
+    static {
+        for (AccessLevel level : LEVELS) {
+            LEVEL_TEXT[level.id()] = Component.translatable(level.translationKey());
+        }
+    }
+
     private int scroll;
     private @Nullable EditBox name;
+    /** One level dropdown per visible row, moved with the scroll. */
+    private final AccentDropdown[] faces = new AccentDropdown[VISIBLE];
+    private int faceWidth;
+
+    @SuppressWarnings("unchecked")
+    private static List<Component>[] tips() {
+        List<Component>[] tips = new List[LEVELS.length + 1];
+        tips[0] = List.of(NO_RULE, Component.translatable(SecurityTexts.NO_RULE_TIP).withStyle(ChatFormatting.GRAY));
+        for (AccessLevel level : LEVELS) {
+            tips[level.id() + 1] = List.of(Component.translatable(level.translationKey()),
+                    Component.translatable(SecurityTexts.tip(level)).withStyle(ChatFormatting.GRAY));
+        }
+        return tips;
+    }
+
+    /** 1 for the two fixed rows, which always have a level, else 0: how many options "no rule" takes off the front. */
+    private int base(int index) {
+        SecurityMenu.Kind kind = menu.rows().get(index).kind();
+        return kind == SecurityMenu.Kind.EVERYONE || kind == SecurityMenu.Kind.OWNER_TEAM ? 1 : 0;
+    }
+
+    /** The code of row {@code index}'s level as the menu sends it: 0 for no rule, else 1 + the level's id. */
+    private int code(int index) {
+        AccessLevel level = menu.level(index);
+        return level == null ? 0 : level.id() + 1;
+    }
+
+    private Component optionText(int code) {
+        return code == 0 ? NO_RULE : LEVEL_TEXT[code - 1];
+    }
 
     public SecurityScreen(SecurityMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, SecurityMenu.WIDTH, SecurityMenu.HEIGHT);
@@ -64,6 +110,21 @@ public final class SecurityScreen extends DeviceScreen<SecurityMenu> {
         box.setHint(Component.translatable(SecurityTexts.ADD_HINT));
         box.setFilter(text -> text.isEmpty() || StringUtil.isValidPlayerName(text));
         name = addRenderableWidget(box);
+        faceWidth = AccentDropdown.width(font, Component.empty(), LEVELS.length + 1, i -> optionText(i));
+        for (int i = 0; i < VISIBLE; i++) {
+            int slot = i;
+            faces[i] = addRenderableWidget(new AccentDropdown(leftPos + LIST_X + LIST_WIDTH - faceWidth - 1,
+                    topPos + LIST_Y + i * ROW_HEIGHT, faceWidth, Accent.ROW, Component.empty(),
+                    () -> rowOf(slot) < 0 ? 0 : LEVELS.length + 1 - base(rowOf(slot)),
+                    () -> rowOf(slot) < 0 ? -1 : code(rowOf(slot)) - base(rowOf(slot)),
+                    k -> optionText(k + base(Math.max(rowOf(slot), 0))), k -> {
+                        int row = rowOf(slot);
+                        if (row >= 0 && minecraft != null && minecraft.gameMode != null) {
+                            minecraft.gameMode.handleInventoryButtonClick(menu.containerId,
+                                    SecurityMenu.SET_BUTTON + row * SecurityMenu.SET_OPTIONS + k + base(row));
+                        }
+                    }));
+        }
         addRenderableWidget(new AccentButton(leftPos + LIST_X + LIST_WIDTH - ADD_WIDTH, topPos + ADD_Y, ADD_WIDTH,
                 ADD_HEIGHT, Component.translatable(SecurityTexts.ADD), this::sendName));
         // Between the list and the panel's edge, 2 px clear of both.
@@ -91,31 +152,35 @@ public final class SecurityScreen extends DeviceScreen<SecurityMenu> {
                 }));
     }
 
+    /** The row dropdown {@code slot} stands for, or -1 past the end of the list. */
+    private int rowOf(int slot) {
+        int row = scroll + slot;
+        return row < menu.rows().size() ? row : -1;
+    }
+
     @Override
     protected void extractPanel(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         AccentFrame.panel(graphics, font, leftPos, topPos, imageWidth, imageHeight, title, mouseX, mouseY);
         int hovered = rowAt(mouseX, mouseY);
+        for (int i = 0; i < VISIBLE; i++) {
+            faces[i].visible = rowOf(i) >= 0;
+        }
         for (int i = 0; i < VISIBLE && scroll + i < menu.rows().size(); i++) {
             int index = scroll + i;
             int x = leftPos + LIST_X;
             int y = topPos + LIST_Y + i * ROW_HEIGHT;
-            AccessLevel level = menu.level(index);
-            Component value = level == null
-                    ? Component.translatable(SecurityTexts.NO_RULE)
-                    : Component.translatable(level.translationKey());
-            AccentFrame.button(graphics, font, x, y, LIST_WIDTH, ROW_HEIGHT - 1, Component.empty(), index == hovered);
+            graphics.fill(x, y, x + LIST_WIDTH, y + Accent.ROW,
+                    index == hovered ? AccentFrame.slotEdge() : AccentFrame.slot());
             int textX = x + 4;
             if (menu.rows().get(index).kind() == SecurityMenu.Kind.PLAYER) {
-                int markY = y + (ROW_HEIGHT - 1 - MARK) / 2;
+                int markY = y + (Accent.ROW - MARK) / 2;
                 graphics.fill(textX, markY, textX + MARK, markY + MARK, AccentFrame.slotEdge());
                 graphics.fill(textX + 1, markY + 1, textX + MARK - 1, markY + MARK - 1,
                         menu.trusted(index) ? AccentFrame.barTop() : AccentFrame.slot());
                 textX += MARK + 3;
             }
-            int valueX = x + LIST_WIDTH - 4 - font.width(value);
-            TextScale.text(graphics, font, value, valueX, y + 2, AccentFrame.label(), false);
-            AccentFrame.text(graphics, font, label(menu.rows().get(index)), textX, y + 2, valueX - 4 - textX,
-                    AccentFrame.text(), mouseX, mouseY);
+            AccentFrame.text(graphics, font, label(menu.rows().get(index)), textX, y + 2,
+                    LIST_WIDTH - faceWidth - 4 - (textX - x) - 4, AccentFrame.text(), mouseX, mouseY);
         }
         int boxWidth = LIST_WIDTH - ADD_WIDTH - 2;
         graphics.fill(leftPos + LIST_X, topPos + ADD_Y, leftPos + LIST_X + boxWidth, topPos + ADD_Y + ADD_HEIGHT,
@@ -124,6 +189,11 @@ public final class SecurityScreen extends DeviceScreen<SecurityMenu> {
                 topPos + ADD_Y + ADD_HEIGHT - 1, AccentFrame.slot());
         AccentFrame.text(graphics, font, Component.translatable(SecurityTexts.HINT), leftPos + LIST_X,
                 topPos + ADD_Y + 16, LIST_WIDTH, AccentFrame.label(), mouseX, mouseY);
+        for (int i = 0; i < VISIBLE; i++) {
+            if (faces[i].visible && !faces[i].isOpen() && faces[i].isMouseOver(mouseX, mouseY)) {
+                graphics.setComponentTooltipForNextFrame(font, LEVEL_TIPS[code(rowOf(i))], mouseX, mouseY);
+            }
+        }
         if (hovered >= 0 && overMark(hovered, mouseX)) {
             graphics.setComponentTooltipForNextFrame(font,
                     List.of(Component
@@ -161,9 +231,9 @@ public final class SecurityScreen extends DeviceScreen<SecurityMenu> {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         int index = rowAt(event.x(), event.y());
-        if (index >= 0 && event.button() == 0 && minecraft != null && minecraft.gameMode != null) {
-            int button = overMark(index, event.x()) ? SecurityMenu.TRUST_BUTTON + index : index;
-            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, button);
+        if (index >= 0 && event.button() == 0 && overMark(index, event.x()) && minecraft != null
+                && minecraft.gameMode != null) {
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, SecurityMenu.TRUST_BUTTON + index);
             return true;
         }
         return super.mouseClicked(event, doubleClick);

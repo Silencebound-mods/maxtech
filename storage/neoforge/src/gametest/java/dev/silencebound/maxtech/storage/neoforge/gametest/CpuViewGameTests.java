@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import io.netty.buffer.Unpooled;
+import io.netty.handler.codec.EncoderException;
 import dev.silencebound.maxtech.lib.api.multiblock.Multiblocks;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
@@ -18,6 +20,7 @@ import dev.silencebound.maxtech.storage.crafting.cpu.CpuCluster;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuCoreBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuMenu;
+import dev.silencebound.maxtech.storage.crafting.cpu.CpuStats;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuStatus;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
@@ -44,6 +47,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.RegistryOps;
@@ -74,7 +78,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class CpuViewGameTests {
     private static final String[] NAMES = {"cpu_view_start_time_saved", "cpu_view_refused_without_access",
             "cpu_view_idle_opens", "cpu_view_cancel", "cpu_view_cancel_refused", "cpu_view_origin_access",
-            "cpu_view_opens_from_part"};
+            "cpu_view_opens_from_part", "cpu_view_starter_and_lanes", "cpu_view_status_codec"};
     private static final StoredKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
     private static final StoredKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
     private static final CraftingPattern STICKS = new CraftingPattern(CraftingPattern.Kind.CRAFTING,
@@ -92,6 +96,8 @@ public final class CpuViewGameTests {
         register(NAMES[4], CpuViewGameTests::cancelRefused);
         register(NAMES[5], CpuViewGameTests::originAccess);
         register(NAMES[6], CpuViewGameTests::opensFromPart);
+        register(NAMES[7], CpuViewGameTests::starterAndLanes);
+        register(NAMES[8], CpuViewGameTests::statusCodec);
     }
 
     private CpuViewGameTests() {
@@ -148,10 +154,72 @@ public final class CpuViewGameTests {
     }
 
     private static CraftingJob submit(NetworkState network, long amount) {
+        return submit(network, amount, UUID.randomUUID());
+    }
+
+    private static CraftingJob submit(NetworkState network, long amount, UUID requester) {
         CraftingPlanner.Result plan = CraftingPlanner.planNow(network, STICK, amount);
         JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
-                JobQueue.Request.player(UUID.randomUUID()));
+                JobQueue.Request.player(requester));
         return submission.job().orElseThrow(() -> new GameTestAssertException("refused: " + submission.refusal()));
+    }
+
+    /** The status codec keeps the starter name up to its 16-character bound and refuses a longer one. */
+    private static void statusCodec(GameTestHelper helper) {
+        for (String starter : new String[]{"", "Steve", "a".repeat(CpuStatus.MAX_STARTER)}) {
+            CpuStatus status = new CpuStatus(3, 2, new CpuStats(8, 4, 2, 5, 1), false, Optional.empty(), 100L, 12, 7,
+                    false, List.of(new CpuStatus.Flight(1, 4)), starter,
+                    List.of(new CpuStatus.Workers(1, 1, 2, List.of())));
+            RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(),
+                    helper.getLevel().registryAccess());
+            CpuStatus.CODEC.encode(buf, status);
+            helper.assertValueEqual(CpuStatus.CODEC.decode(buf), status, "round trip of starter '" + starter + "'");
+        }
+        CpuStatus tooLong = new CpuStatus(3, 2, CpuStats.NONE, false, Optional.empty(), 0L, 0, 0, false, List.of(),
+                "a".repeat(CpuStatus.MAX_STARTER + 1), List.of());
+        RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(),
+                helper.getLevel().registryAccess());
+        boolean refused = false;
+        try {
+            CpuStatus.CODEC.encode(buf, tooLong);
+        } catch (EncoderException expected) {
+            refused = true;
+        }
+        helper.assertTrue(refused, "a starter past the bound is refused");
+        helper.succeed();
+    }
+
+    /**
+     * The status carries who started the job (the requester's name, empty for a player the server does not know) and
+     * how many lanes have crafts in flight, for the screen's usage line.
+     */
+    @SuppressWarnings("removal") // makeMockServerPlayerInLevel puts the player on the player list
+    private static void starterAndLanes(GameTestHelper helper) {
+        Setup setup = setUp(helper);
+        // A mock player on the player list, so the server knows the name.
+        ServerPlayer player = GameTestHelpers.makeMockServerPlayerInLevel(helper);
+        // The requester hears of its job's start: let the mock connection take the toast payload.
+        ChannelAttributes.getOrCreateAdHocChannels(player.connection.getConnection())
+                .add(ResourceLocation.fromNamespaceAndPath(MaxtechStorage.MOD_ID, "job_toast"));
+        List<CustomPacketPayload> sent = new ArrayList<>();
+        helper.startSequence().thenWaitUntil(() -> {
+            core(helper, setup);
+            network(setup);
+        }).thenExecute(() -> {
+            NetworkState network = network(setup);
+            NetworkGameTests.insert(network, PLANKS, 8);
+            submit(network, 8, player.getUUID());
+        }).thenWaitUntil(() -> helper.assertTrue(setup.host().pushed >= 1, "a craft sent")).thenExecute(() -> {
+            near(helper, player, setup);
+            CpuMenu menu = CpuMenu.server(5, player, core(helper, setup), sent::add);
+            menu.clickMenuButton(player, CpuMenu.WATCH);
+            menu.broadcastChanges();
+            CpuStatus status = of(sent, CpuStatus.class).getLast();
+            helper.assertValueEqual(status.starter(), player.getGameProfile().getName(), "who started it");
+            helper.assertTrue(status.lanesInUse() >= 1, "a lane in use while a craft is out");
+            helper.assertTrue(status.lanesInUse() <= status.stats().lanes(), "never more than the CPU has");
+            menu.removed(player);
+        }).thenSucceed();
     }
 
     /**

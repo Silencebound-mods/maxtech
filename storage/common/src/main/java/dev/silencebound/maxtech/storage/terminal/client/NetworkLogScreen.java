@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.terminal.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentStatus;
 import dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck;
 import dev.silencebound.maxtech.lib.api.client.gui.RowLayout;
 import dev.silencebound.maxtech.lib.api.client.gui.ScrollBar;
@@ -9,6 +10,7 @@ import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.controller.alarm.AlarmTexts;
 import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.network.NetworkNotices;
@@ -105,6 +107,18 @@ public final class NetworkLogScreen extends TerminalSubScreen {
         }
     }
 
+    /**
+     * A line's tone from its lang key (the log has no kind field): alarms and failures are errors, refusals warnings,
+     * everything else, including a player's own text, plain ({@code OFF} here).
+     */
+    private static AccentStatus tone(NetworkNotices.Notice notice) {
+        String key = notice.key();
+        if (key.equals(AlarmTexts.NOTICE) || key.contains("failed")) {
+            return AccentStatus.ERROR;
+        }
+        return key.contains("denied") || key.contains("refused") ? AccentStatus.WARN : AccentStatus.OFF;
+    }
+
     private int lineCount() {
         NetworkLogPayloads.Log log = NetworkLogPayloads.received(menu.containerId);
         return log == null ? 0 : log.lines().size();
@@ -140,10 +154,17 @@ public final class NetworkLogScreen extends TerminalSubScreen {
             NetworkNotices.Notice notice = lines.get(i);
             int y = top + LIST_TOP + (i - start) * ROW + (ROW - Accent.textHeight(font)) / 2;
             row.start(left + MARGIN, AGE_GAP);
+            AccentStatus tone = tone(notice);
+            int dotX = row.next(AccentStatus.SIZE);
+            if (tone != AccentStatus.OFF) {
+                AccentStatus.dot(graphics, dotX, AccentStatus.dotY(top + LIST_TOP + (i - start) * ROW, ROW),
+                        tone.colour());
+            }
             TextScale.text(graphics, font, InfoFormat.age(now - notice.gameTime()), row.next(ageWidth), y,
                     AccentFrame.label(), false);
             int x = row.x();
-            AccentFrame.text(graphics, font, notice.line(), x, y, right - x, AccentFrame.text(), mouseX, mouseY);
+            AccentFrame.text(graphics, font, notice.line(), x, y, right - x,
+                    tone == AccentStatus.OFF ? AccentFrame.text() : tone.colour(), mouseX, mouseY);
         }
     }
 }

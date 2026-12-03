@@ -22,6 +22,7 @@ public final class CraftingClientData {
     private int craftablesVersion = -1;
     private int nextRequest = 1;
     private int pendingRequest;
+    private boolean discardPlan;
     private @Nullable PlanView plan;
     private List<RequestPayloads.JobSummary> jobs = List.of();
     private @Nullable UUID job;
@@ -66,10 +67,22 @@ public final class CraftingClientData {
     /** A number for a new plan request; the next {@link #plan()} answers it. */
     public int newRequest() {
         pendingRequest = nextRequest++;
+        discardPlan = false;
         plan = null;
         notice = null;
         version++;
         return pendingRequest;
+    }
+
+    /**
+     * Forgets the plan, for an amount with nothing to craft. A plan still on its way is dropped when it arrives;
+     * {@link #planning()} stays true until then, as the server runs one plan at a time.
+     */
+    public void clearPlan() {
+        plan = null;
+        notice = null;
+        discardPlan = pendingRequest != 0;
+        version++;
     }
 
     /** Whether a plan was asked for and has not come back. */
@@ -143,7 +156,8 @@ public final class CraftingClientData {
     void accept(RequestPayloads.Plan payload) {
         if (payload.request() == pendingRequest) {
             pendingRequest = 0;
-            plan = payload.view();
+            plan = discardPlan ? null : payload.view();
+            discardPlan = false;
             version++;
         }
     }

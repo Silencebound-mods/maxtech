@@ -77,6 +77,8 @@ public final class AnalyzerTexts {
     public static final String THROUGH_HUB = info("through_hub");
     public static final String NONE = gui("none");
     public static final String NO_WARNINGS = gui("no_warnings");
+    public static final String STATE_OK = gui("state_ok");
+    public static final String STATE_ALARMS = gui("state_alarms");
     public static final String LOCATE = gui("locate");
     public static final String NO_RECORDER = gui("no_recorder");
     public static final String HISTORY_OPERATIONS = gui("history.operations");
@@ -107,9 +109,9 @@ public final class AnalyzerTexts {
         ModContent.CONTENT.translation(bucket(SmartLoad.SATURATED), "full");
 
         ModContent.CONTENT.translation(DENIED, "You have no access to this network");
-        ModContent.CONTENT.translation(TAB_NETWORK, "Network");
+        ModContent.CONTENT.translation(TAB_NETWORK, "Status");
         ModContent.CONTENT.translation(TAB_HISTORY, "History");
-        ModContent.CONTENT.translation(TAB_CRAFTING, "Crafting");
+        ModContent.CONTENT.translation(TAB_CRAFTING, "Limits");
         ModContent.CONTENT.translation(HEADER_AUTOMATION, "Limits for automated crafting");
         ModContent.CONTENT.translation(LIMIT_MAX_PER_JOB, "Most items per job: %s");
         ModContent.CONTENT.translation(LIMIT_KEPT_FREE, "CPUs kept free for players: %s");
@@ -153,6 +155,8 @@ public final class AnalyzerTexts {
         ModContent.CONTENT.translation(THROUGH_HUB, "Counts against the hub at %s: %s of %s channels in use");
         ModContent.CONTENT.translation(NONE, "None");
         ModContent.CONTENT.translation(NO_WARNINGS, "Nothing to report");
+        ModContent.CONTENT.translation(STATE_OK, "All fine");
+        ModContent.CONTENT.translation(STATE_ALARMS, "%s alarms need a look");
         ModContent.CONTENT.translation(LOCATE, "Locate");
         ModContent.CONTENT.translation(NO_RECORDER, "Telemetry is turned off in this server's config");
         ModContent.CONTENT.translation(HISTORY_OPERATIONS, "Operations per sample, peak %s");

@@ -39,16 +39,20 @@ import org.jspecify.annotations.Nullable;
  *            the job waits for power
  * @param inFlight
  *            steps with crafts in machines now; the others have none
+ * @param starter
+ *            the name of the player who asked for the job, empty for stock keeping, logic and unknown players
  * @param workers
  *            for each Recipe Book step, how its worker group is doing (recipe book PR 13); sent again when a worker's
  *            status changes, never on a timer
  */
 public record CpuStatus(int containerId, int tier, CpuStats stats, boolean conflict, Optional<UUID> job, long startedAt,
-        long crafts, long remaining, boolean stalled, List<Flight> inFlight,
+        long crafts, long remaining, boolean stalled, List<Flight> inFlight, String starter,
         List<Workers> workers) implements CustomPacketPayload {
     public static final Type<CpuStatus> TYPE = new Type<>(MaxtechStorage.id("cpu_status"));
     /** Steps in flight a status names at most; a bound on the payload, as many as a job view has nodes. */
     public static final int MAX_FLIGHTS = PlanView.MAX_NODES;
+    /** The longest starter name a status carries: a player name. */
+    public static final int MAX_STARTER = 16;
 
     /** Main output in flight for step {@code step}. */
     public record Flight(int step, long count) {
@@ -100,7 +104,8 @@ public record CpuStatus(int containerId, int tier, CpuStats stats, boolean confl
                     STATS_CODEC.decode(buffer), ByteBufCodecs.BOOL.decode(buffer),
                     ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC).decode(buffer), buffer.readLong(),
                     ByteBufCodecs.VAR_LONG.decode(buffer), ByteBufCodecs.VAR_LONG.decode(buffer),
-                    ByteBufCodecs.BOOL.decode(buffer), FLIGHTS_CODEC.decode(buffer), WORKERS_CODEC.decode(buffer));
+                    ByteBufCodecs.BOOL.decode(buffer), FLIGHTS_CODEC.decode(buffer),
+                    ByteBufCodecs.stringUtf8(MAX_STARTER).decode(buffer), WORKERS_CODEC.decode(buffer));
         }
 
         @Override
@@ -115,6 +120,7 @@ public record CpuStatus(int containerId, int tier, CpuStats stats, boolean confl
             ByteBufCodecs.VAR_LONG.encode(buffer, status.remaining);
             ByteBufCodecs.BOOL.encode(buffer, status.stalled);
             FLIGHTS_CODEC.encode(buffer, status.inFlight);
+            ByteBufCodecs.stringUtf8(MAX_STARTER).encode(buffer, status.starter);
             WORKERS_CODEC.encode(buffer, status.workers);
         }
     };
@@ -122,6 +128,11 @@ public record CpuStatus(int containerId, int tier, CpuStats stats, boolean confl
     public CpuStatus {
         inFlight = List.copyOf(inFlight);
         workers = List.copyOf(workers);
+    }
+
+    /** Lanes in use now; a lane is a step waiting on machines ({@link CpuStats#lanes}), so one per step in flight. */
+    public int lanesInUse() {
+        return inFlight.size();
     }
 
     /** The worker group of step {@code step}, or null for a step without one (a pattern or a stored input). */
