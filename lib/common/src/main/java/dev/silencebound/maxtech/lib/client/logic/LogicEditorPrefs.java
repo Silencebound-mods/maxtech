@@ -1,4 +1,4 @@
-package dev.silencebound.maxtech.storage.logic.controller.client;
+package dev.silencebound.maxtech.lib.client.logic;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -12,8 +12,8 @@ import org.slf4j.Logger;
 
 /**
  * The node editor's choices this player keeps on this machine, in {@code config/maxtech_storage-logic-editor.json} of
- * the game directory: whether the palette lists all node types or the common ones (the default). Read once per game
- * session, written when the choice changes. Client thread.
+ * the game directory (the name it had in Storage, so the choice survives the move): whether the palette lists all node
+ * types or the common ones (the default). Read once per game session, written when the choice changes. Client thread.
  */
 public final class LogicEditorPrefs {
     private static final Logger LOGGER = LogUtils.getLogger();

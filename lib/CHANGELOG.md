@@ -7,6 +7,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Changed
+- The logic node editor's canvas, palette, why line and read-only diagram moved from Storage into Lib (Lib 0.43.0, internal); the screen that hosts them stays in Storage. Nodes draw with the category, port types and port shape their type registered with `lib.api.logic`, so another mod's nodes show their own ports and colours. Lang keys and the palette choice file (`config/maxtech_storage-logic-editor.json`) are unchanged.
 - The logic rule engine (graphs, compiler, evaluator, editor model, templates and pack readers) moved from Storage into Lib (Lib 0.42.0), internal for now. Rule templates and pack readers also load from `data/<namespace>/maxtech_lib/logic_templates` and `.../maxtech_lib/readers`; on the same file id the `maxtech_storage` folder wins. Saved rules, node ids and lang keys are unchanged.
 - Screenshot mode keeps a station's sign and checklist post hidden when the server sends them again, and hides floor markers that come into view after it started.
 - The showcase smoke test keeps the showroom ticking while it runs, so a station's block entities load and networks form when nobody is in the showroom (a test started from the console).

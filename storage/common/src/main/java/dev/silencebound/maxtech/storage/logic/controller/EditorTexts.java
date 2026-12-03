@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
+import dev.silencebound.maxtech.lib.logic.editor.EditorLang;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 
@@ -23,28 +24,28 @@ public final class EditorTexts {
     public static final String LEAVE_UNSAVED = key("leave_unsaved",
             "Unsaved changes: press Esc again to leave without saving");
     public static final String PROBLEMS = key("problems", "%s problems to fix before it runs");
-    public static final String PALETTE_PICK = key("palette_pick", "Pick a node for the wire");
-    public static final String PALETTE_COMMON = key("palette_common", "Nodes: Common");
-    public static final String PALETTE_ALL = key("palette_all", "Nodes: All");
-    public static final String SHOW_ALL = key("show_all", "Click to show every node");
-    public static final String SHOW_COMMON = key("show_common", "Click to show only the common nodes");
-    public static final String TAKES_NO = key("takes_no", "takes no %s");
-    public static final String GIVES_NO = key("gives_no", "gives no %s");
+    public static final String PALETTE_PICK = EditorLang.PALETTE_PICK;
+    public static final String PALETTE_COMMON = EditorLang.PALETTE_COMMON;
+    public static final String PALETTE_ALL = EditorLang.PALETTE_ALL;
+    public static final String SHOW_ALL = EditorLang.SHOW_ALL;
+    public static final String SHOW_COMMON = EditorLang.SHOW_COMMON;
+    public static final String TAKES_NO = EditorLang.TAKES_NO;
+    public static final String GIVES_NO = EditorLang.GIVES_NO;
     public static final String SETTINGS = key("settings", "Settings");
     public static final String NO_SELECTION = key("no_selection", "Click a node to change its settings");
     public static final String NO_SETTINGS = key("no_settings", "This node has no settings");
     public static final String FROM_WIRE = key("from_wire", "Set by the wire");
-    public static final String FULL = key("full", "A graph holds at most %s nodes");
-    public static final String SAME_NODE = key("same_node", "A node can't feed itself");
+    public static final String FULL = EditorLang.FULL;
+    public static final String SAME_NODE = EditorLang.SAME_NODE;
     public static final String WHY_NONE = key("why_none", "Not run yet since the editor opened");
     public static final String WHY_OK = key("why_ok", "Last run went through: %s");
     public static final String WHY_LINE = key("why_line", "Why: %s");
     public static final String WHY_MORE = key("why_more", "and %s more");
-    public static final String PORT = key("port", "%s (%s)");
-    public static final String VALUE_YES = key("yes", "yes");
-    public static final String VALUE_NO = key("no", "no");
-    public static final String FIRED = key("fired", "fired in the last run");
-    public static final String NOT_FIRED = key("not_fired", "did not fire in the last run");
+    public static final String PORT = EditorLang.PORT;
+    public static final String VALUE_YES = EditorLang.VALUE_YES;
+    public static final String VALUE_NO = EditorLang.VALUE_NO;
+    public static final String FIRED = EditorLang.FIRED;
+    public static final String NOT_FIRED = EditorLang.NOT_FIRED;
     public static final String HELD_ITEM = key("held_item", "Use held item");
     public static final String SEARCH_HINT = key("search_hint", "Search items, or #tag");
     public static final String SEARCH_FLUID_HINT = key("search_fluid_hint", "Search fluids, or #tag");
@@ -65,8 +66,7 @@ public final class EditorTexts {
     public static final String NO_TAG = key("no_tag", "No tag yet");
     public static final String LABEL_HINT = key("label_hint", "Type or pick a label");
     public static final String WHOLE_NETWORK = key("whole_network", "Empty: the whole network");
-    public static final String HELP = key("help",
-            "Drag from a port to wire; drop on empty space to pick a node. Del deletes, Ctrl+Z undoes.");
+    public static final String HELP = EditorLang.HELP;
 
     // Debugging (M7L2 chunk 8): pinned values, simulate mode and revert in the editor.
     public static final String PIN = key("pin", "Pin value to the controller");
@@ -74,7 +74,7 @@ public final class EditorTexts {
     public static final String PIN_TIP = key("pin_tip",
             "Pinned values show in this rule's detail on the controller screen; save to keep the change");
     public static final String PINS_FULL = key("pins_full", "A rule pins at most %s values");
-    public static final String PINNED_MARK = key("pinned_mark", "Pinned to the controller screen");
+    public static final String PINNED_MARK = EditorLang.PINNED_MARK;
     public static final String SIMULATING = key("simulating", "Simulating: actions are only logged, nothing changes");
     public static final String REVERT_ASK = key("revert_ask",
             "Click Revert again to put back the last working version; unsaved changes are lost");

@@ -1,21 +1,20 @@
-package dev.silencebound.maxtech.storage.logic.controller.client;
+package dev.silencebound.maxtech.lib.client.logic;
 
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
+import dev.silencebound.maxtech.lib.api.logic.LogicCategory;
+import dev.silencebound.maxtech.lib.api.logic.LogicPortType;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.logic.ForEach;
 import dev.silencebound.maxtech.lib.logic.LogicLang;
 import dev.silencebound.maxtech.lib.logic.LogicNode;
-import dev.silencebound.maxtech.lib.logic.NodeCategory;
 import dev.silencebound.maxtech.lib.logic.NodeSettings;
 import dev.silencebound.maxtech.lib.logic.NodeType;
 import dev.silencebound.maxtech.lib.logic.NodeTypes;
-import dev.silencebound.maxtech.lib.logic.PortType;
 import dev.silencebound.maxtech.lib.logic.Sequences;
 import dev.silencebound.maxtech.lib.logic.SettingKind;
 import dev.silencebound.maxtech.lib.logic.SettingSpec;
-import dev.silencebound.maxtech.storage.logic.controller.EditorTexts;
-import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
+import dev.silencebound.maxtech.lib.logic.editor.EditorLang;
 import dev.silencebound.maxtech.lib.logic.editor.LiveLine;
 import dev.silencebound.maxtech.lib.logic.editor.NodeLayout;
 import dev.silencebound.maxtech.lib.logic.editor.SettingRules;
@@ -25,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.Function;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
@@ -32,21 +32,22 @@ import net.minecraft.network.chat.MutableComponent;
 import org.jspecify.annotations.Nullable;
 
 /**
- * How a logic node and its wires look, shared by the node editor ({@link LogicEditorScreen}) and the controller's
- * read-only NODES diagram ({@link NodeDiagram}): the node's box with its category-coloured title bar, summary and live
- * lines, the typed ports and the wire colours. Positions are in editor units relative to the node ({@link NodeLayout});
- * a caller that draws smaller pushes a scale on {@code pose()} first. Client only.
+ * How a logic node and its wires look, shared by the node editor's canvas ({@link NodeCanvas}) and the read-only
+ * diagram ({@link NodeDiagram}): the node's box with its category-coloured title bar, summary and live lines, the typed
+ * ports and the wire colours. Colours go by the logic api's categories and port types, so another mod's nodes get them
+ * too ({@link NodeLook}). Positions are in editor units relative to the node ({@link NodeLayout}); a caller that draws
+ * smaller pushes a scale on {@code pose()} first. Client only.
  */
-final class NodeArt {
-    static final int TITLE_TEXT = 0xFFFFFFFF;
+public final class NodeArt {
+    public static final int TITLE_TEXT = 0xFFFFFFFF;
     /** A number a live line is sized for; larger values end with an ellipsis and show whole in the tooltip. */
-    static final long LIVE_SAMPLE = 99_999;
+    public static final long LIVE_SAMPLE = 99_999;
 
     /**
      * A node's live line in words: {@code text} is not yet fitted to the node; {@code tips} explain a crossing's
      * position; {@code countdown} is set while a delay counts down, so the line is made again each tick.
      */
-    record Live(String text, int colour, List<Component> tips, boolean countdown) {
+    public record Live(String text, int colour, List<Component> tips, boolean countdown) {
     }
 
     private NodeArt() {
@@ -56,8 +57,8 @@ final class NodeArt {
      * Draws a node's box at ({@code x}, {@code y}): outline, body, title bar in its category's colour, the fitted
      * title, the summary line and the live line when they are not null. Ports and badges are drawn by the caller.
      */
-    static void body(GuiGraphicsExtractor graphics, Font font, int x, int y, int width, int height,
-            NodeCategory category, String title, @Nullable String summary, @Nullable String live, int liveColour) {
+    public static void body(GuiGraphicsExtractor graphics, Font font, int x, int y, int width, int height,
+            LogicCategory category, String title, @Nullable String summary, @Nullable String live, int liveColour) {
         graphics.fill(x, y, x + width, y + height, AccentFrame.outline());
         graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, AccentFrame.graphite());
         graphics.fill(x + 1, y + 1, x + width - 1, y + NodeLayout.HEADER, categoryColour(category));
@@ -71,7 +72,7 @@ final class NodeArt {
     }
 
     /** A port centred on ({@code cx}, {@code cy}) in its type's colour and shape (the concept page's legend). */
-    static void port(GuiGraphicsExtractor graphics, PortType type, int cx, int cy, boolean bad) {
+    public static void port(GuiGraphicsExtractor graphics, LogicPortType type, int cx, int cy, boolean bad) {
         int colour = bad ? StatusPalette.bad() : portColour(type);
         switch (type) {
             case EVENT -> {
@@ -102,7 +103,7 @@ final class NodeArt {
         }
     }
 
-    static int portColour(PortType type) {
+    public static int portColour(LogicPortType type) {
         return switch (type) {
             case EVENT -> 0xFFE0892A;
             case NUMBER -> 0xFF4F86D8;
@@ -113,11 +114,11 @@ final class NodeArt {
     }
 
     /** Event wires are thicker than value wires, as on the concept page. */
-    static int thickness(PortType type) {
-        return type == PortType.EVENT ? 2 : 1;
+    public static int thickness(LogicPortType type) {
+        return type == LogicPortType.EVENT ? 2 : 1;
     }
 
-    static int categoryColour(NodeCategory category) {
+    public static int categoryColour(LogicCategory category) {
         return switch (category) {
             case EVENTS -> 0xFFB06A20;
             case READ -> 0xFF2F62A8;
@@ -128,17 +129,17 @@ final class NodeArt {
         };
     }
 
-    /** A node's height from its port rows and whether it has a live line. */
-    static int height(LogicNode<?> node) {
-        return NodeLayout.height(node.type().inputs(node.settings()).size(),
-                node.type().outputs(node.settings()).size(), LiveLine.has(node.type()));
+    /** A node's height from its port rows ({@link NodeLook}) and whether it has a live line. */
+    public static int height(LogicNode<?> node) {
+        return NodeLayout.height(NodeLook.inputs(node).size(), NodeLook.outputs(node).size(),
+                LiveLine.has(node.type()));
     }
 
     /** The highlight behind a step sequence's current step. */
-    static final int STEP_NOW = 0xFF2E5A66;
+    public static final int STEP_NOW = 0xFF2E5A66;
 
     /** Step {@code k}'s name in a sequence with {@code settings}: the player's, else "Step k". */
-    static String stepName(NodeSettings<?> settings, int k) {
+    public static String stepName(NodeSettings<?> settings, int k) {
         return Sequences.shownName(settings, k, number -> I18n.get(LogicLang.STEP_DEFAULT_NAME, number));
     }
 
@@ -148,7 +149,7 @@ final class NodeArt {
     }
 
     /** How wide a step sequence's step rows are; 0 for other nodes. */
-    static int stepRowsWidth(Font font, LogicNode<?> node) {
+    public static int stepRowsWidth(Font font, LogicNode<?> node) {
         if (node.type() != NodeTypes.SEQUENCE) {
             return 0;
         }
@@ -163,7 +164,7 @@ final class NodeArt {
      * A step sequence's steps as rows under its live line, the step it is at ({@code current}, 0 when unknown) on a
      * highlight; nothing for other nodes. The rows fit in the body, which is two port rows high per step.
      */
-    static void stepRows(GuiGraphicsExtractor graphics, Font font, int x, int y, int width, LogicNode<?> node,
+    public static void stepRows(GuiGraphicsExtractor graphics, Font font, int x, int y, int width, LogicNode<?> node,
             long current) {
         if (node.type() != NodeTypes.SEQUENCE) {
             return;
@@ -179,17 +180,20 @@ final class NodeArt {
         }
     }
 
-    /** A short line under a node's title: its item, label, mode and limit, or other main setting. */
-    static String summary(LogicNode<LogicKey> node) {
+    /**
+     * A short line under a node's title: its item, label, mode and limit, or other main setting; {@code keyName} names
+     * an item setting's value.
+     */
+    public static <K> String summary(LogicNode<K> node, Function<K, String> keyName) {
         NodeType type = node.type();
-        NodeSettings<LogicKey> settings = node.settings();
+        NodeSettings<K> settings = node.settings();
         if (type == NodeTypes.SEQUENCE) {
             return I18n.get(LogicLang.STEP_COUNT, Sequences.steps(settings));
         }
         if (type == NodeTypes.FOR_EACH) {
             // What it goes through: the tag, how many items the list holds, or the stock keeper's label.
             return switch (ForEach.source(settings)) {
-                case ForEach.SOURCE_TAG -> settings.item("tag").map(LogicEditorScreen::keyName).orElse("");
+                case ForEach.SOURCE_TAG -> settings.item("tag").map(keyName).orElse("");
                 case ForEach.SOURCE_LIST -> {
                     int count = 0;
                     for (int k = 1; k <= ForEach.listSize(settings); k++) {
@@ -201,10 +205,10 @@ final class NodeArt {
             };
         }
         StringBuilder out = new StringBuilder();
-        Optional<LogicKey> item = settings.item("item");
+        Optional<K> item = settings.item("item");
         if (item.isPresent()
                 && type.setting("item").filter(spec -> SettingRules.shows(type, settings, spec)).isPresent()) {
-            out.append(LogicEditorScreen.keyName(item.get()));
+            out.append(keyName.apply(item.get()));
         }
         Optional<SettingSpec> mode = type.setting("mode");
         if (mode.isPresent()) {
@@ -226,11 +230,10 @@ final class NodeArt {
                         .ifPresent(text -> out.append(spec.kind() == SettingKind.LABEL ? "@" + text : text));
                 case NUMBER -> settings.number(spec.name()).ifPresent(value -> out.append(InfoFormat.number(value)));
                 case FLAG -> settings.flag(spec.name())
-                        .ifPresent(value -> out.append(I18n.get(value ? EditorTexts.VALUE_YES : EditorTexts.VALUE_NO)));
+                        .ifPresent(value -> out.append(I18n.get(value ? EditorLang.VALUE_YES : EditorLang.VALUE_NO)));
                 case CHOICE ->
                     out.append(I18n.get(SettingSpec.choiceKey(SettingRules.choice(type, settings, spec.name()))));
-                case ITEM, FLUID, TAG ->
-                    settings.item(spec.name()).ifPresent(key -> out.append(LogicEditorScreen.keyName(key)));
+                case ITEM, FLUID, TAG -> settings.item(spec.name()).ifPresent(key -> out.append(keyName.apply(key)));
             }
         }
         return out.toString();
@@ -244,7 +247,7 @@ final class NodeArt {
     }
 
     /** How wide {@code node}'s live line is with a typical value, so the node is sized for it before values arrive. */
-    static int liveSampleWidth(Font font, LogicNode<LogicKey> node) {
+    public static int liveSampleWidth(Font font, LogicNode<?> node) {
         Optional<LiveLine.Spec> spec = LiveLine.of(node.type());
         if (spec.isEmpty()) {
             return 0;
@@ -262,7 +265,7 @@ final class NodeArt {
             case DUE -> Math.max(font.width(I18n.get(LogicLang.LIVE_IDLE)),
                     font.width(I18n.get(spec.get().key(), LiveLine.secondsLeft(NodeTypes.MAX_DELAY_TICKS))));
             case NUMBER -> font.width(I18n.get(spec.get().key(), InfoFormat.number(LIVE_SAMPLE)));
-            case YES_NO -> font.width(I18n.get(spec.get().key(), I18n.get(EditorTexts.VALUE_YES)));
+            case YES_NO -> font.width(I18n.get(spec.get().key(), I18n.get(EditorLang.VALUE_YES)));
         };
     }
 
@@ -270,7 +273,7 @@ final class NodeArt {
      * {@code node}'s live line for {@code value} of its watched entry ({@code spec}) at game time {@code now}: the
      * watched count against its limit, a state, or the time a delay has left.
      */
-    static Live live(LogicNode<LogicKey> node, LiveLine.Spec spec, long value, long now) {
+    public static Live live(LogicNode<?> node, LiveLine.Spec spec, long value, long now) {
         int colour = AccentFrame.text();
         boolean countdown = false;
         List<Component> tips = new ArrayList<>(3);
@@ -308,7 +311,7 @@ final class NodeArt {
                         : I18n.get(spec.key(), LiveLine.secondsLeft(LiveLine.ticksLeft(value, now)));
             }
             case NUMBER -> I18n.get(spec.key(), InfoFormat.number(value));
-            case YES_NO -> I18n.get(spec.key(), I18n.get(value != 0 ? EditorTexts.VALUE_YES : EditorTexts.VALUE_NO));
+            case YES_NO -> I18n.get(spec.key(), I18n.get(value != 0 ? EditorLang.VALUE_YES : EditorLang.VALUE_NO));
         };
         return new Live(text, colour, tips, countdown);
     }

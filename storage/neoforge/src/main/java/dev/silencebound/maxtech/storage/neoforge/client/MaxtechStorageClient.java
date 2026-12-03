@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.api.client.gui.StatusPalette;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageClientConfig;
-import dev.silencebound.maxtech.storage.logic.controller.client.EditorHost;
+import dev.silencebound.maxtech.lib.client.logic.EditorHost;
 import dev.silencebound.maxtech.storage.logic.controller.client.StorageEditorHost;
 import dev.silencebound.maxtech.storage.board.client.BoardScreen;
 import dev.silencebound.maxtech.storage.bulk.BulkContent;

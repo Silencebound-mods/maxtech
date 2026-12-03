@@ -1,4 +1,4 @@
-package dev.silencebound.maxtech.storage.logic.controller.client;
+package dev.silencebound.maxtech.lib.client.logic;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
