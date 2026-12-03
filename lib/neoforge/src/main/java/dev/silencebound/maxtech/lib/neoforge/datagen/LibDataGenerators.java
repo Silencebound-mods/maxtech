@@ -14,6 +14,7 @@ final class LibDataGenerators {
 
     @SubscribeEvent
     static void gatherData(GatherDataEvent event) {
+        event.createDatapackRegistryObjects(ShowroomDatagen.entries());
         event.createProvider(LibLanguageProvider::new);
         event.createProvider(LibItemTagsProvider::new);
         event.createProvider(LibModelProvider::new);

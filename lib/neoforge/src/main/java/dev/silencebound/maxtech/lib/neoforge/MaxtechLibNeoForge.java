@@ -64,6 +64,7 @@ public final class MaxtechLibNeoForge {
         ResourceHandlerBridge.register();
         ContentEnabledCondition.init();
         ResearchTrees.setSender(MaxtechLibNeoForge::sendResearch);
+        ShowcaseSetup.init();
         Platform.get().network().registerToClient(MaxtechLib.MOD_ID, MenuValuesPayload.TYPE, MenuValuesPayload.CODEC,
                 MenuValuesPayload::receive);
         Platform.get().network().registerToServer(MaxtechLib.MOD_ID, FilterDropPayload.TYPE, FilterDropPayload.CODEC,
