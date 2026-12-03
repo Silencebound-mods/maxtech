@@ -494,7 +494,10 @@ public final class CrafterGameTests {
     private static UUID submit(GameTestHelper helper, NetworkState network, StoredKey<?> output, long count) {
         CraftingPlanner.Result plan = CraftingPlanner.planNow(network, output, count);
         helper.assertTrue(plan.plan().complete(), "the plan is complete");
-        JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
+        // The job's origin is a block no test removes (the storage device); an arbitrary node could be the Crafter that
+        // breaks or moves mid-job, which leaves the job's origin in a network of its own that is never powered.
+        long origin = helper.absolutePos(NetworkGameTests.at(2)).asLong();
+        JobQueue.Submission submission = JobQueue.submit(network, origin, plan,
                 JobQueue.Request.player(UUID.randomUUID()));
         return submission.job().orElseThrow(() -> new GameTestAssertException("refused: " + submission.refusal())).id();
     }
