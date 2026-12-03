@@ -9,19 +9,19 @@ import dev.silencebound.maxtech.lib.api.showcase.ShowcaseArea;
 import dev.silencebound.maxtech.lib.api.showcase.ShowcaseStation;
 import dev.silencebound.maxtech.lib.api.showcase.Showcases;
 import dev.silencebound.maxtech.lib.api.showcase.StationPad;
+import dev.silencebound.maxtech.lib.api.showcase.StepCheck;
 import dev.silencebound.maxtech.lib.api.showcase.StepResult;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.ItemStack;
-import dev.silencebound.maxtech.lib.api.showcase.StepCheck;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.AbstractFurnaceBlock;
 import net.minecraft.world.Container;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.AbstractFurnaceBlock;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * A tiny showcase station for the GameTests ({@link ShowcaseGameTests}) and dev runs: a chest of inputs with an item

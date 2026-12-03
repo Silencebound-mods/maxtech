@@ -20,12 +20,12 @@ import java.util.Map;
 import java.util.Optional;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Clearable;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
@@ -37,7 +37,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
  * one station at a time. Stations of an optional mod are tested only with that mod loaded (the {@code -PwithX=true}
  * runs). The station list here is the expected one, so a station lost from registration fails
  * {@code showcase_storage_stations}; {@code showcase_aliases} checks the old command names. The GameTest server has no
- * datapack dimensions, so the hall stands in the End; each test clears its pad when it is done.
+ * datapack dimensions, so the hall stands in the End; the batch teardown clears a test's pad whatever the outcome
+ * (checked by {@code showcase_cleanup}).
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class ShowcaseGameTests {
@@ -47,7 +48,9 @@ public final class ShowcaseGameTests {
     private static final String ALIASES = "showcase_aliases";
     /** Ticks a station's test may take: its build and every checked step up to Lib's timeout. */
     private static final int MAX_TICKS = 2_400;
+    private static final String CLEANUP = "showcase_cleanup";
     private static final List<String> NAMES = new ArrayList<>();
+    private static final List<Built> BUILT = new ArrayList<>();
 
     static {
         for (String station : List.of("core", "access", "chests", "priority", "tools", "cables", "channels", "hubs",
@@ -73,6 +76,7 @@ public final class ShowcaseGameTests {
         ShowcaseEnvironment.useStandIn(Level.END, new BlockPos(-1_600, 64, -1_600));
         StorageTests.function(REGISTRY, ShowcaseGameTests::registry);
         StorageTests.function(ALIASES, ShowcaseGameTests::aliases);
+        StorageTests.function(CLEANUP, ShowcaseGameTests::cleanup);
         for (Map.Entry<String, String> station : STATIONS.entrySet()) {
             // Building the Thaumaturge station in the stand-in hall hangs the GameTest server (its unload pass spins,
             // even with only the jar placed); the station is left to the in-game check until that is understood.
@@ -94,6 +98,8 @@ public final class ShowcaseGameTests {
                 REGISTRY, StorageTests.SMALL, 20);
         StorageTests.test(event, event.registerEnvironment(MaxtechStorage.id(ALIASES), StorageTestEnvironment.plain()),
                 ALIASES, StorageTests.SMALL, 20);
+        StorageTests.test(event, event.registerEnvironment(MaxtechStorage.id(CLEANUP), StorageTestEnvironment.plain()),
+                CLEANUP, StorageTests.SMALL, 100);
         for (String name : NAMES) {
             // One batch each: the smoke test runs one station at a time.
             StorageTests.test(event, event.registerEnvironment(MaxtechStorage.id(name), StorageTestEnvironment.plain()),
@@ -158,6 +164,8 @@ public final class ShowcaseGameTests {
         List<String> problems = Showcases.checkLayout(helper.getLevel().getServer(), station.id());
         helper.assertValueEqual(problems, List.of(), path + " layout problems");
         long started = hall.level().getGameTime();
+        // Cleared by the batch's teardown (StorageTestEnvironment), whether the test passes, fails or times out.
+        BUILT.add(new Built(hall.level(), pad));
         helper.assertTrue(SmokeTests.start(hall, List.of(station), null), "the smoke test did not start");
         helper.succeedWhen(() -> {
             helper.assertFalse(SmokeTests.running(), "the smoke test is still running");
@@ -167,27 +175,58 @@ public final class ShowcaseGameTests {
             String step = found.step() == 0 ? "" : " at step " + found.step();
             helper.assertValueEqual(found.status(), HallData.Result.PASS,
                     path + " smoke test" + step + ": " + found.message().getString());
-            StockKeepingGameTests.QUEUE.forget(pad);
-            clear(hall.level(), pad);
         });
     }
 
+    /** A pad a test builds on, in the level of the hall. */
+    private record Built(ServerLevel level, AABB pad) {
+    }
+
     /**
-     * Removes the station's blocks while its chunks are loaded, as other tests clear their areas: a GameTest server
-     * whose showroom stations were left to unload at shutdown hung in its unload pass ("Saving worlds").
+     * Stops a smoke test still running and removes the blocks of every pad a showcase test built on, while the chunks
+     * are loaded, as other tests clear their areas: a GameTest server whose showroom stations were left to unload hung
+     * in its unload pass ("Saving worlds"). Called from the batch's teardown, which runs after a failed or timed-out
+     * test too. Returns how many pads it cleared.
      */
-    private static void clear(ServerLevel level, AABB pad) {
+    static int clearBuilt() {
+        int cleared = BUILT.size();
+        if (cleared > 0) {
+            SmokeTests.stop();
+        }
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (int pass = 0; pass < 2; pass++) {
-            for (int x = (int) pad.minX; x < (int) pad.maxX; x++) {
-                for (int z = (int) pad.minZ; z < (int) pad.maxZ; z++) {
-                    for (int y = (int) pad.minY + 1; y < (int) pad.maxY; y++) {
-                        pos.set(x, y, z);
-                        Clearable.tryClear(level.getBlockEntity(pos));
-                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        for (Built built : BUILT) {
+            AABB pad = built.pad();
+            for (int pass = 0; pass < 2; pass++) {
+                for (int x = (int) pad.minX; x < (int) pad.maxX; x++) {
+                    for (int z = (int) pad.minZ; z < (int) pad.maxZ; z++) {
+                        for (int y = (int) pad.minY + 1; y < (int) pad.maxY; y++) {
+                            pos.set(x, y, z);
+                            Clearable.tryClear(built.level().getBlockEntity(pos));
+                            built.level().setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                        }
                     }
                 }
             }
         }
+        BUILT.clear();
+        return cleared;
+    }
+
+    /**
+     * The batch teardown clears a pad whose test failed: a pad is registered, a block is placed on it, and the
+     * environment's teardown (what the framework runs after a failed test as after a passing one) removes it.
+     */
+    private static void cleanup(GameTestHelper helper) {
+        Showroom.Hall hall = Showroom.hall(helper.getLevel().getServer()).orElseThrow();
+        ShowcaseStation station = Showcases.station(MaxtechStorage.id("core")).orElseThrow();
+        Showroom.ensure(hall);
+        AABB pad = Pads.bounds(hall.pad(station.id()).orElseThrow());
+        BlockPos probe = BlockPos.containing(pad.minX + 1, pad.minY + 1, pad.minZ + 1);
+        BUILT.add(new Built(hall.level(), pad));
+        hall.level().setBlock(probe, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        StorageTestEnvironment.plain().teardown(helper.getLevel(), "");
+        helper.assertTrue(hall.level().getBlockState(probe).isAir(), "teardown left the pad's block");
+        helper.assertTrue(BUILT.isEmpty(), "teardown kept the pad");
+        helper.succeed();
     }
 }

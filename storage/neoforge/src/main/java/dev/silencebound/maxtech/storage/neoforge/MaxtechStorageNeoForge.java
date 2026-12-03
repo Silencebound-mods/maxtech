@@ -16,8 +16,8 @@ import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.MekanismDetect;
 import dev.silencebound.maxtech.storage.neoforge.compat.polymorph.PolymorphCompat;
 import dev.silencebound.maxtech.storage.neoforge.compat.refinedstorage.RefinedStorageCompat;
 import dev.silencebound.maxtech.storage.neoforge.compat.thaumaturge.EssentiaCellContent;
-import net.neoforged.bus.api.IEventBus;
 import dev.silencebound.maxtech.storage.showcase.StorageShowcase;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 

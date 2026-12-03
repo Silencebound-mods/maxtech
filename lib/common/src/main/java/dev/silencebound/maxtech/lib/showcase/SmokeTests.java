@@ -31,8 +31,9 @@ public final class SmokeTests {
     private static final int TICKET_LIFESPAN = 200;
     /**
      * Keeps a pad's chunks entity-ticking while its checks run: renewed every tick of the run and left to expire after
-     * it. Removing it at once could unload chunks still being generated for it, and the server's unload pass then waits
-     * on that generation in a loop on the main thread that never lets it finish (a GameTest server hung so).
+     * it. A GameTest server has hung in the chunk unload pass (a holder that never became ready for saving), once right
+     * after a ticket was removed and at shutdown with built stations still in the level; the cause is not understood.
+     * Letting the ticket expire and clearing the pad after a test are what the tests do about it.
      */
     private static final TicketType<ChunkPos> TICKET = TicketType.create("maxtech_lib_showcase",
             Comparator.comparingLong(ChunkPos::toLong), TICKET_LIFESPAN);

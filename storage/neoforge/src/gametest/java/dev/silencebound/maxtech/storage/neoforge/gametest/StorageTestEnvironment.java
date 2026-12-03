@@ -282,6 +282,8 @@ record StorageTestEnvironment(String option, String value,
         // Likewise a delivery test's requester lookup (CraftDeliveryGameTests).
         CraftDelivery.setPlayerLookup(null);
         StockKeepingGameTests.QUEUE.forgetAll();
+        // Pads a showcase test built, also of a failed or timed-out one.
+        ShowcaseGameTests.clearBuilt();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int i = 0; i < AREAS.size(); i++) {
             AABB area = AREAS.get(i);
