@@ -69,8 +69,10 @@ final class CpuNodes {
             for (int i = 0; i < size; i++) {
                 if (reasons[i] == null && shown.nodes().get(i).crafts() > 0 && shown.nodeKey(i).equals(stuck.key())) {
                     reasons[i] = Component.translatable(stuck.reason().translationKey());
-                    where[i] = Component.translatable(CpuContent.VIEW_PROVIDER_AT, stuck.pos().getX(),
-                            stuck.pos().getY(), stuck.pos().getZ());
+                    where[i] = stuck.reason().placed()
+                            ? Component.translatable(CpuContent.VIEW_PROVIDER_AT, stuck.pos().getX(),
+                                    stuck.pos().getY(), stuck.pos().getZ())
+                            : null;
                 }
             }
         }

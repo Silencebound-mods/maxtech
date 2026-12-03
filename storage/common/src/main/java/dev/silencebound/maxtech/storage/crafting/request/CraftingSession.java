@@ -493,8 +493,9 @@ public final class CraftingSession {
     /**
      * The workers holding up {@code job} (M7C item 9): for each step still owed its output, the workers that run the
      * step's recipe on {@code net} and linked networks and report a {@link StuckReason}, and for a generator step (M7C
-     * item 11) the generators for its key that report one; each worker once, at most {@link RequestPayloads#MAX_STUCK}.
-     * Empty for a job without progress. Called every status interval while a player watches the job, not per tick.
+     * item 11) the generators for its key that report one; each worker once, and a step whose inputs storage no longer
+     * has ({@link StuckReason#MISSING_INPUTS}, at the job's origin); at most {@link RequestPayloads#MAX_STUCK}. Empty
+     * for a job without progress. Called every status interval while a player watches the job, not per tick.
      */
     public static List<RequestPayloads.Stuck> stuck(NetworkState net, CraftingJob job, @Nullable JobRun run) {
         if (run == null) {
@@ -523,8 +524,31 @@ public final class CraftingSession {
             if (recipe != null && stuckWorkers(net, recipe, stepKey, seen, out)) {
                 return out;
             }
+            if (run.sent(i) < step.crafts() && !run.stalled() && inputsGone(net, job, run, i)) {
+                out.add(new RequestPayloads.Stuck(BlockPos.of(run.origin()), stepKey, StuckReason.MISSING_INPUTS));
+                if (out.size() >= RequestPayloads.MAX_STUCK) {
+                    return out;
+                }
+            }
         }
         return out;
+    }
+
+    /**
+     * Whether step {@code index} waits for an input the job takes from storage again ({@code run.pull()}) that storage
+     * no longer holds enough of. The job keeps waiting for it; this only names it.
+     */
+    private static boolean inputsGone(NetworkState net, CraftingJob job, JobRun run, int index) {
+        List<CraftingJob.Step> steps = job.steps();
+        int end = index + steps.get(index).size();
+        for (int child = index + 1; child < end; child += steps.get(child).size()) {
+            StoredKey<?> key = steps.get(child).key();
+            long wanted = run.pull().getLong(key);
+            if (wanted > 0 && net.contents().amount(key) < wanted) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The measured ticks per 1,000 units of {@code net}'s generators per key, for the plan view's estimate. */

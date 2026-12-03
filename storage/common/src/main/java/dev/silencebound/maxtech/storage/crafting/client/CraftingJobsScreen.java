@@ -350,16 +350,17 @@ public final class CraftingJobsScreen extends TerminalSubScreen {
         }
     }
 
-    /** The first provider holding the job up, in amber; hovering lists every one (M7C item 9). */
+    /** The first worker holding the job up, in amber; hovering lists every one (M7C item 9). */
     private void extractStuck(GuiGraphicsExtractor graphics, List<RequestPayloads.Stuck> stuck, int mouseX,
             int mouseY) {
         int y = top + panelHeight - MARGIN - 28;
         List<Component> lines = new ArrayList<>(stuck.size());
         for (RequestPayloads.Stuck line : stuck) {
-            lines.add(Component.literal(StatusPalette.mark(StatusPalette.Tone.WARN))
-                    .append(Component.translatable(RequestContent.STUCK_KEY, KeyDisplay.name(line.key()),
-                            line.pos().getX(), line.pos().getY(), line.pos().getZ(),
-                            Component.translatable(line.reason().translationKey()))));
+            Component reason = Component.translatable(line.reason().translationKey());
+            lines.add(Component.literal(StatusPalette.mark(StatusPalette.Tone.WARN)).append(line.reason().placed()
+                    ? Component.translatable(RequestContent.STUCK_KEY, KeyDisplay.name(line.key()), line.pos().getX(),
+                            line.pos().getY(), line.pos().getZ(), reason)
+                    : Component.translatable(RequestContent.STUCK_UNPLACED_KEY, KeyDisplay.name(line.key()), reason)));
         }
         TextScale.text(graphics, font, lines.getFirst(), left + MARGIN, y, StatusPalette.warn(), false);
         if (mouseX >= left + MARGIN && mouseX < left + WIDTH - MARGIN && mouseY >= y && mouseY < y + 9) {

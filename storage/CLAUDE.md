@@ -22,7 +22,7 @@ Rules for the Storage addon (`maxtech_storage`). The root `CLAUDE.md` holds the 
 ## Autocrafting
 
 - Storage has its own planner/executor in Storage. Within Storage there is one planner/executor; extended features (planner GUI, tiered CPUs, stock keeping, machine-aware dispatch, partial results) are config-gated, default on, with `classic` mode = AE2 behaviour. Never fork the planner per mode. Design the job tree so a v2 distributed-CPU split is possible.
-- Autocrafting patterns come from the pattern terminal *and* machine export; both must write the identical pattern format.
+- Autocrafting recipes live in the Recipe Book (Recipe Library): drafted in the editor, recorded, detected, exported from machines or imported from Recipe Data; all write the same recipe format.
 
 ## Look, guide and recipe viewers
 

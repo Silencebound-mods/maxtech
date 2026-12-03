@@ -12,7 +12,7 @@ import org.slf4j.Logger;
 /**
  * Single-key moves for a type other than items and fluids between a block's {@link ResourceStorage} (from the type's
  * bridge) and the network, each one operation in its own root transaction (ADR-0017, ADR-0018); the ports' moves and
- * the pattern providers' output pulls:
+ * the workers' output pulls:
  * <ul>
  * <li>A transactional handler moves as items do: simulated, the network moves, then the handler moves exactly that, and
  * a broken promise rolls everything back.</li>

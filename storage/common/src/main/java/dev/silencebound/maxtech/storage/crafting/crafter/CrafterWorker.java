@@ -30,6 +30,7 @@ import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 // PLATFORM-LEAK: the run pulls the results from the core's buffer, a NeoForge transfer handler (PRD 7.2).
 import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 // PLATFORM-LEAK: see above.
@@ -54,6 +55,10 @@ import org.jspecify.annotations.Nullable;
  */
 public final class CrafterWorker implements BoundedWorker, WorkerPlace {
     private static final String CARDS = "cards";
+    private static final String SAVED_AT = "saved_at";
+    private static final String SAVED_IN = "saved_in";
+    /** {@link #savedAt} when the save named no place. */
+    private static final long NOWHERE = Long.MIN_VALUE;
 
     private final DeviceLink link;
     private final CrafterCore core;
@@ -70,6 +75,10 @@ public final class CrafterWorker implements BoundedWorker, WorkerPlace {
     private long retryAt = -1;
     private @Nullable Recipe lastRecipe;
     private @Nullable CraftingPattern lastPattern;
+    /** Where the loaded batches were saved (a block position), or {@link #NOWHERE}; see {@link #dropIfMoved}. */
+    private long savedAt = NOWHERE;
+    /** The dimension the loaded batches were saved in, or null. */
+    private @Nullable String savedIn;
 
     /**
      * @param facing
@@ -93,6 +102,7 @@ public final class CrafterWorker implements BoundedWorker, WorkerPlace {
     /** Starts work in {@code level}: schedules the run's task, which pulls what the buffer holds. */
     public void start(ServerLevel level) {
         this.level = level;
+        dropIfMoved(level);
         run.start(level);
         run.wake();
     }
@@ -265,9 +275,16 @@ public final class CrafterWorker implements BoundedWorker, WorkerPlace {
         }
     }
 
-    /** Writes the crafts in flight and the card count. */
+    /** Writes the crafts in flight with where they are, and the card count. */
     public void save(ValueOutput output) {
         run.save(output);
+        if (run.inFlight() > 0) {
+            output.putLong(SAVED_AT, pos.get().asLong());
+            ServerLevel current = level;
+            if (current != null) {
+                output.putString(SAVED_IN, current.dimension().location().toString());
+            }
+        }
         if (cards.held() > 0) {
             output.putInt(CARDS, cards.held());
         }
@@ -277,6 +294,31 @@ public final class CrafterWorker implements BoundedWorker, WorkerPlace {
     public void load(ValueInput input) {
         run.load(input);
         cards.fill(Nbt.getIntOr(input, CARDS, 0));
+        savedAt = input.getLongOr(SAVED_AT, NOWHERE);
+        savedIn = input.getString(SAVED_IN).orElse(null);
+    }
+
+    /**
+     * Forgets the loaded batches when they were saved at another position or in another dimension: a mover that ignores
+     * {@code PushReaction.BLOCK} carried the Crafter's data along, while breaking it at the old place told the jobs to
+     * send the batches again. The results it holds stay in its buffer and go to storage uncounted, so nothing is
+     * counted twice. {@code current} is null while the Crafter is in no level yet; the dimension is checked once it is.
+     */
+    public void dropIfMoved(@Nullable Level current) {
+        long at = savedAt;
+        String in = savedIn;
+        if (at == NOWHERE) {
+            return;
+        }
+        boolean moved = at != pos.get().asLong()
+                || (current != null && in != null && !in.equals(current.dimension().location().toString()));
+        if (current != null) {
+            savedAt = NOWHERE;
+            savedIn = null;
+        }
+        if (moved && run.inFlight() > 0) {
+            run.clearPending(false);
+        }
     }
 
     private final class RunHost implements MachineRun.Host {

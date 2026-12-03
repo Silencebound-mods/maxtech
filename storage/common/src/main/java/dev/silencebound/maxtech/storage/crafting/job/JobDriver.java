@@ -69,6 +69,8 @@ public final class JobDriver {
     private long seenVersion = -1;
     /** Set by a dispatch pass when a step had inputs but its workers were busy, blocked or stuck. */
     private boolean lockHeld;
+    /** Set by a dispatch pass when a step still to send has no recipe, so the job can never finish. */
+    private boolean orphaned;
 
     /** The network a job's storage belongs to, or null while its origin node is in none (unloaded). */
     public static @Nullable NetworkState network(ServerLevel level, long origin) {
@@ -136,6 +138,11 @@ public final class JobDriver {
         CraftDelivery.handOver(level, job, run, network);
         settleChance(job, run);
         int sent = dispatch(job, run, limits, network);
+        if (orphaned) {
+            // A step with no recipe (a job saved while pattern providers ran it) has nowhere to go: the job ends
+            // cancelled, which returns its CPU's buffer to storage, instead of waiting forever with the inputs.
+            return CANCELLED;
+        }
         if (complete(job, run)) {
             // A delivery (M7C item 5): finished outputs went to storage as they arrived, and to the player batch by
             // batch; what the CPU still holds of the job's key goes to the player before the buffer goes to storage,
@@ -307,6 +314,7 @@ public final class JobDriver {
         int lanes = activeLanes(run);
         int sentTotal = 0;
         lockHeld = false;
+        orphaned = false;
         List<CraftingJob.Step> steps = job.steps();
         // Pre-order reversed visits every child before its parent.
         for (int i = steps.size() - 1; i >= 0; i--) {
@@ -327,6 +335,13 @@ public final class JobDriver {
             }
             if (step.pattern() < 0 || run.sent[i] >= step.crafts() || run.received[i] >= step.toCraft()) {
                 continue;
+            }
+            // A step goes to the group of its recipe's workers (recipe book PR 5), the network's own first, then the
+            // linked ones.
+            Recipe recipe = job.recipeOf(step.pattern());
+            if (recipe == null) {
+                orphaned = true;
+                return sentTotal;
             }
             boolean active = run.inflight[i] > 0;
             if (!active && lanes >= limits.lanes()) {
@@ -351,12 +366,6 @@ public final class JobDriver {
             fillInputs(job, i, pattern, batch);
             wanted.clear();
             wanted.putAll(inputs);
-            // A step goes to the group of its recipe's workers (recipe book PR 5), the network's own first, then the
-            // linked ones. A step without a recipe (a job saved while pattern providers ran it) has nowhere to go.
-            Recipe recipe = job.recipeOf(step.pattern());
-            if (recipe == null) {
-                continue;
-            }
             int done = WorkerDispatch.dispatch(network, recipe, pattern, batch, inputs, job.id(), i);
             List<NetworkState> linked = done > 0 ? List.of() : network.linkedNetworks();
             for (int l = 0; l < linked.size() && done == 0; l++) {
