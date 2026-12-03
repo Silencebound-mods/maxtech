@@ -100,6 +100,17 @@ public final class NodeArt {
                 graphics.fill(cx - 1, cy - 1, cx + 2, cy + 1, colour);
                 graphics.fill(cx - 2, cy + 1, cx + 3, cy + 3, colour);
             }
+            case LIST -> {
+                // Three rows, like lines of a list.
+                graphics.fill(cx - 2, cy - 2, cx + 3, cy - 1, colour);
+                graphics.fill(cx - 2, cy, cx + 3, cy + 1, colour);
+                graphics.fill(cx - 2, cy + 2, cx + 3, cy + 3, colour);
+            }
+            case TEXT -> {
+                // A T.
+                graphics.fill(cx - 2, cy - 2, cx + 3, cy - 1, colour);
+                graphics.fill(cx, cy - 1, cx + 1, cy + 3, colour);
+            }
         }
     }
 
@@ -110,6 +121,8 @@ public final class NodeArt {
             case YES_NO -> 0xFF3BA33B;
             case ITEM -> 0xFF9A5AD0;
             case LABEL -> 0xFF2FA3A3;
+            case LIST -> 0xFFC9A93A;
+            case TEXT -> 0xFFD06A9A;
         };
     }
 

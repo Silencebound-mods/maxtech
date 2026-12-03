@@ -513,6 +513,18 @@ public final class LogicCompiler {
         }
     }
 
+    /**
+     * What a slot of {@code type} keeps beside its value: {@link CompiledGraph.ListSlot#LIST} for a list, the starting
+     * text for a text, null for the rest.
+     */
+    private static @Nullable Object slotTemplate(PortType type, String text) {
+        return switch (type) {
+            case LIST -> CompiledGraph.ListSlot.LIST;
+            case TEXT -> text;
+            default -> null;
+        };
+    }
+
     @SuppressWarnings("unchecked") // A generic array of compiled nodes; only CompiledNode<K> goes in.
     private static <K> CompiledGraph<K> build(LogicGraph<K> graph, List<List<Port>> inputs, int[][] fromNode,
             int[][] fromPort, boolean[][] late, int[] branch, List<List<Integer>> bodies, int owner) {
@@ -527,10 +539,19 @@ public final class LogicCompiler {
         // Value slots: outputs first, in evaluation order, then one per unwired number or yes/no input.
         int[] outBase = new int[n];
         int slots = 0;
+        // List and text slots: what the evaluator keeps beside them (CompiledGraph#slotTemplates).
+        Map<Integer, Object> templates = new HashMap<>();
         for (int pos = 0; pos < n; pos++) {
             int i = order[pos];
             outBase[i] = slots;
-            slots += nodes.get(i).type().outputs(nodes.get(i).settings()).size();
+            List<Port> outs = nodes.get(i).type().outputs(nodes.get(i).settings());
+            for (int k = 0; k < outs.size(); k++) {
+                Object template = slotTemplate(outs.get(k).type(), "");
+                if (template != null) {
+                    templates.put(slots + k, template);
+                }
+            }
+            slots += outs.size();
         }
         List<Long> constants = new ArrayList<>();
         int[][] in = new int[n][];
@@ -555,6 +576,14 @@ public final class LogicCompiler {
                         value = node.settings().flag(port.name()).orElse(spec.get().defaultValue() != 0) ? 1 : 0;
                     }
                     in[i][p] = slots + constants.size();
+                    // An unwired text input reads its same-named text setting; an unwired list is empty.
+                    String text = spec.isPresent() && spec.get().kind() == SettingKind.TEXT
+                            ? node.settings().text(port.name()).orElse("")
+                            : "";
+                    Object template = slotTemplate(port.type(), text);
+                    if (template != null) {
+                        templates.put(in[i][p], template);
+                    }
                     constants.add(value);
                 }
             }
@@ -562,6 +591,11 @@ public final class LogicCompiler {
         long[] initial = new long[slots + constants.size()];
         for (int c = 0; c < constants.size(); c++) {
             initial[slots + c] = constants.get(c);
+        }
+        @Nullable
+        Object[] slotTemplates = new Object[initial.length];
+        for (Map.Entry<Integer, Object> template : templates.entrySet()) {
+            slotTemplates[template.getKey()] = template.getValue();
         }
 
         // Fed nodes, split into this run's and next run's.
@@ -782,8 +816,8 @@ public final class LogicCompiler {
             paramNumbers[k] = made.number;
             paramItems[k] = node.settings().item(NodeTypes.ITEM_NAME).orElse(null);
         }
-        return new CompiledGraph<>(graph, compiled, initial, slots, memory, watches, watchArrays, toArray(timed),
-                toArray(actionNodes), owner >= 0 ? position[owner] : -1,
+        return new CompiledGraph<>(graph, compiled, initial, slotTemplates, slots, memory, watches, watchArrays,
+                toArray(timed), toArray(actionNodes), owner >= 0 ? position[owner] : -1,
                 new CompiledGraph.Params(paramSlots, paramKeys, paramKinds, paramNumbers, paramItems));
     }
 

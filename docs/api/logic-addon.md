@@ -46,7 +46,7 @@ public final class MyNodes {
 
 Lang keys default to `gui.<namespace>.logic.node.<path>` for the name, `.desc`, `.sentence`, and `.port.<name>` and
 `.setting.<name>` for ports and settings; `langPrefix` or `nameKey` override them. A node type with a behaviour has
-number, yes/no, event, item and label ports, at most 16 a side, a cost of 1 to 64 checks and up to 64 memory slots.
+number, yes/no, event, item, label, list and text ports, at most 16 a side, a cost of 1 to 64 checks and up to 64 memory slots.
 
 The behaviour runs on the server thread, while a rule runs, at most once per node per run and only when an input or a
 watch changed. It reads inputs, settings, memory and watches through the `NodeContext`, sets outputs and memory, and
@@ -54,6 +54,15 @@ must return quickly, allocate nothing and change nothing in the world. Work out 
 `prepare(settings)` (it may run on the client, so it must be pure) and read them with `context.prepared()`. Output
 indices from `LogicNodeType.outputIndex` let a hot node set outputs without name lookups. Throwing pauses the rule with
 the message on the node; nothing the run asked for is done.
+
+## Lists and texts
+
+A list wire carries up to 64 entries, each a `NodeKey` with an amount (a server may allow fewer:
+`context.listLimit()`); a text wire carries up to 256 characters. Read them with `context.list(name)` and
+`context.text(name)`; write a list with `context.writeList(output)` (it starts empty, `add` returns false once full) and
+a text with `context.setText(output, chars)`. The engine keeps one list or text per wire and reuses it, so keep nothing
+from a list after the run; the nodes a wire feeds run only when its contents changed. Keys are the host's: put keys the
+node read (`context.key`, another list's `key(i)`) into lists, never ones the node made.
 
 ## Watches
 

@@ -828,10 +828,21 @@ public final class NodeTypes {
     public static NodeType registerHosted(String id, String english, NodeCategory category, List<Port> inputs,
             List<Port> outputs, List<SettingSpec> settings, int cost, int actionPoints, int memory, boolean common,
             List<LogicWatch> watches, NodeBehaviour behaviour, NodeHints hints) {
+        return registerHosted(id, english, category, inputs, outputs, settings, cost, actionPoints, memory, common,
+                watches, behaviour, hints, PortShape.ALL);
+    }
+
+    /**
+     * {@link #registerHosted(String, String, NodeCategory, List, List, List, int, int, int, boolean, List, NodeBehaviour, NodeHints)}
+     * for a type whose settings pick the ports it shows ({@code shape}).
+     */
+    public static NodeType registerHosted(String id, String english, NodeCategory category, List<Port> inputs,
+            List<Port> outputs, List<SettingSpec> settings, int cost, int actionPoints, int memory, boolean common,
+            List<LogicWatch> watches, NodeBehaviour behaviour, NodeHints hints, PortShape shape) {
         LogicNodeType.Builder builder = LogicNodeType.builder(LogicLang.CORE_NAMESPACE, id)
                 .category(LogicCategory.valueOf(category.name())).cost(cost).actionPoints(actionPoints).memory(memory)
                 .common(common).langPrefix(LogicLang.PREFIX).nameKey(LogicLang.add("node." + id, english))
-                .behaviour(behaviour);
+                .behaviour(behaviour).ports(shape);
         for (Port port : inputs) {
             builder.input(apiPort(port));
         }
@@ -850,6 +861,11 @@ public final class NodeTypes {
     /** Hover description and card sentence of a type registered with {@link #registerHosted}. */
     public static void describeHosted(NodeType type, String description, String sentence) {
         describe(type, description, sentence);
+    }
+
+    // The core's behaviour types (Band, lists, Text format) register after the types above, before any host's.
+    static {
+        CoreNodes.init();
     }
 
     /** Whether {@code id} is one of Storage's own types. */

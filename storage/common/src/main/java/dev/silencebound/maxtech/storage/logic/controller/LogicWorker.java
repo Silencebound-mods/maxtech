@@ -2890,7 +2890,8 @@ public final class LogicWorker
         }
         UUID team = TeamBudget.team(level, device);
         // One lookup of the team's window and limits per task run, not per graph: the window is the object the
-        // static methods count in, so a sensor's charge during a run is seen here too.
+        // static methods count in, so a sensor's charge during a run is seen here too. Run-local: never kept past
+        // this run, since the window rolls over each second.
         TeamBudget.Window budget = TeamBudget.window(team, gameTime);
         int checkLimit = TeamBudget.limit();
         int pointLimit = TeamBudget.actionLimit();
@@ -3723,6 +3724,11 @@ public final class LogicWorker
     @Override
     public int maxEachItems() {
         return StorageServerConfig.LOGIC_FOR_EACH_MAX_ITEMS.getAsInt();
+    }
+
+    @Override
+    public int maxListItems() {
+        return StorageServerConfig.LOGIC_LIST_MAX_ITEMS.getAsInt();
     }
 
     @Override

@@ -20,6 +20,16 @@ public final class CompiledGraph<K> {
     final int outputSlots;
     /** Each slot's value before the first run: setting values for unwired inputs, 0 otherwise. */
     final long[] initialValues;
+    /**
+     * Per slot, what the evaluator keeps beside it: {@link ListSlot#LIST} for a list slot, the starting text (a
+     * {@code String}) for a text slot, null for the rest. A list or text slot's value is a version that changes with
+     * its contents.
+     */
+    final @Nullable Object[] slotTemplates;
+    /** In {@link #slotTemplates}: a list slot. */
+    enum ListSlot {
+        LIST
+    }
     final int memory;
     private final List<Watch<K>> watches;
     /** Per watch, the positions of the nodes that read it. */
@@ -64,8 +74,10 @@ public final class CompiledGraph<K> {
         }
     }
 
-    CompiledGraph(LogicGraph<K> source, CompiledNode<K>[] nodes, long[] initialValues, int outputSlots, int memory,
-            List<Watch<K>> watches, int[][] watchNodes, int[] timed, int[] actionNodes, int callOwner, Params params) {
+    CompiledGraph(LogicGraph<K> source, CompiledNode<K>[] nodes, long[] initialValues, @Nullable Object[] slotTemplates,
+            int outputSlots, int memory, List<Watch<K>> watches, int[][] watchNodes, int[] timed, int[] actionNodes,
+            int callOwner, Params params) {
+        this.slotTemplates = slotTemplates;
         this.callOwner = callOwner;
         this.params = params;
         this.source = source;

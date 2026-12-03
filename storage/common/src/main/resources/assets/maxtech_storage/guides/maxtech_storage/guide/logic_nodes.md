@@ -61,6 +61,7 @@ Player nearby looks every <Config key="logic.playerCheckTicks" unit="ticks" /> a
 | Constant | number, yes/no, item or label |
 | Parameter | a [rule input](#rules-with-parameters) |
 | Daytime, Weather | time of day, 0 clear / 1 rain / 2 thunder |
+| Make a list | a [list](#lists) of up to 8 items with amounts |
 
 Energy and Free storage are read at most every <Config key="condition.minIntervalTicks" unit="ticks" />.
 
@@ -76,12 +77,26 @@ Energy and Free storage are read at most every <Config key="condition.minInterva
 | Math | add, subtract, multiply, divide, min, max, remainder |
 | Step is | a [step sequence](#step-sequences) is at a step |
 | For each | runs the nodes after it once per item |
+| Band | on below one value, off above another, unchanged between |
+| Text format | a text from a template and its inputs |
+| Top of a list, Filter a list | the highest or lowest entries; a tag's entries kept or dropped |
+| List statistics, Check a list | entries, total, lowest, highest, average; any or all above or below a limit |
 
 ### For each
 
 Goes through an item tag, a list of up to 32 items or a stock keeper's rules. Wire "item" into Item count, Stock rule
 status, Request craft, Move items, Send to pool or Cancel craft. Only nodes without memory may be in the branch. One
 run handles at most <Config key="logic.forEachMaxItems" /> items.
+
+### Lists
+
+A list wire carries items, each with an amount, at most <Config key="logic.listMaxItems" /> of them. Make a list
+starts one; other mods' nodes can give lists too.
+
+### Text format
+
+`{a}` shows input A, `{a:short}` shows it short (1.2k), `{text}` the text input. Each input's name can be changed, so
+"Iron: {iron}" works. A name that is no input stays as typed.
 
 ### Rules with parameters
 

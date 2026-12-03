@@ -6,9 +6,12 @@ import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.resource.UnknownResource;
+import dev.silencebound.maxtech.lib.api.logic.NodeKey;
 import dev.silencebound.maxtech.lib.logic.LogicGraph;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.material.Fluid;
@@ -25,20 +28,52 @@ import net.minecraft.world.level.material.Fluid;
  * ({@code {"kind": "item", "id": ...}}); {@link StorageKeys#CODEC} reads them as their stored keys. A key of a kind no
  * loaded mod registers loads as an unknown resource, counts 0, is never moved and saves back unchanged.
  */
-public sealed interface LogicKey {
+public sealed interface LogicKey extends NodeKey {
     /**
      * One resource, components included: an item, a fluid or a resource of another stored kind (a Mekanism chemical),
-     * which logic counts and moves through ports; energy and unknown kinds count 0 and are never moved.
+     * which logic counts and moves through ports; energy and unknown kinds count 0 and are never moved. As a
+     * {@link NodeKey}, an item or fluid by its registry id; another kind by its type's id.
      */
     record Stack(StoredKey<?> key) implements LogicKey {
+        @Override
+        public Kind kind() {
+            return key.key() instanceof ItemKey ? Kind.ITEM : key.key() instanceof FluidKey ? Kind.FLUID : Kind.OTHER;
+        }
+
+        @Override
+        public ResourceLocation id() {
+            return switch (key.key()) {
+                case ItemKey item -> BuiltInRegistries.ITEM.getKey(item.item());
+                case FluidKey fluid -> BuiltInRegistries.FLUID.getKey(fluid.fluid());
+                default -> key.typeId();
+            };
+        }
     }
 
     /** Every item in an item tag. */
     record Tag(TagKey<Item> tag) implements LogicKey {
+        @Override
+        public Kind kind() {
+            return Kind.ITEM_TAG;
+        }
+
+        @Override
+        public ResourceLocation id() {
+            return tag.location();
+        }
     }
 
     /** Every fluid in a fluid tag (M7L2 batch 2: the fluid amount node). */
     record FluidTag(TagKey<Fluid> tag) implements LogicKey {
+        @Override
+        public Kind kind() {
+            return Kind.FLUID_TAG;
+        }
+
+        @Override
+        public ResourceLocation id() {
+            return tag.location();
+        }
     }
 
     Codec<Tag> TAG_CODEC = TagKey.codec(Registries.ITEM).fieldOf("tag").xmap(Tag::new, Tag::tag).codec();
