@@ -7,6 +7,10 @@ import dev.silencebound.maxtech.lib.api.logic.LogicWatchKind;
  * What Storage's logic nodes watch on a network ({@link StorageNodes}): the Logic Controller subscribes to each such
  * watch of its rules and offers a new value when the network tells it one changed, or passes an event on. Registered
  * with Lib's logic api while Storage is constructed.
+ * <p>
+ * Do not rename the constants: a controller saves the values it last read from other networks under keys that hold the
+ * constant's name ({@code LogicWorker.remoteValueKey}), so a renamed kind loses them.
+ * {@code StorageWatchSavedNamesTest} pins the names.
  */
 public enum StorageWatch implements LogicWatchKind {
     /** The count of the watch's item in the network, or in the devices labelled with its label. */

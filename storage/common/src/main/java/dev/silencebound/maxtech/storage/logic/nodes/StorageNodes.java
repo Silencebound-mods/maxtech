@@ -78,15 +78,15 @@ public final class StorageNodes {
             List.of(Port.output("crossed", EVENT, "Crossed"), Port.output("past", YES_NO, "Past the limit"),
                     Port.output("count", NUMBER, "Count")),
             List.of(ITEM_SETTING, NETWORK_LABEL, CROSS_MODE, THRESHOLD_SETTING, SWITCH_BACK_SETTING), 1, true,
-            List.of(LogicWatch.of(StorageWatch.ITEM_COUNT).item(ITEM_NAME).label(LABEL_NAME)),
-            new Crossing("crossed", "past", "count", true), NodeHints.NONE.reachingNetworks());
+            List.of(LogicWatch.of(StorageWatch.ITEM_COUNT).item(ITEM_NAME).label(LABEL_NAME)), new Crossing(true),
+            NodeHints.NONE.reachingNetworks());
     public static final NodeType POWER_CHANGES = register("power_changes", "Power changes", NodeCategory.EVENTS,
             List.of(), List.of(Port.output("changed", EVENT, "Changed"), Port.output("powered", YES_NO, "Powered")),
             List.of(), 1, false, List.of(LogicWatch.of(StorageWatch.POWER)), StorageNodes::powerChanges,
             NodeHints.NONE);
     public static final NodeType JOB_FINISHED = register("job_finished", "Crafting job finished", NodeCategory.EVENTS,
             List.of(IN_ITEM), List.of(Port.output("finished", EVENT, "Finished")), List.of(ANY_ITEM), 0, false,
-            List.of(LogicWatch.of(StorageWatch.JOB_FINISHED).item(ITEM_NAME)), context -> event(context, "finished"),
+            List.of(LogicWatch.of(StorageWatch.JOB_FINISHED).item(ITEM_NAME)), context -> event(context, 0),
             NodeHints.NONE);
     public static final NodeType SENSOR_CROSSES = register("sensor_crosses", "Sensor value crosses",
             NodeCategory.EVENTS, List.of(IN_LABEL),
@@ -94,7 +94,7 @@ public final class StorageNodes {
                     Port.output(VALUE, NUMBER, "Value")),
             List.of(DEVICE_LABEL, SENSOR_VALUE_NAME, CROSS_MODE, THRESHOLD_SETTING, SWITCH_BACK_SETTING), 1, true,
             List.of(LogicWatch.of(StorageWatch.SENSOR).label(LABEL_NAME).name(StorageNodes::sensorValue)),
-            new Crossing("crossed", "past", VALUE, true), NodeHints.NONE.reachingNetworks());
+            new Crossing(true), NodeHints.NONE.reachingNetworks());
     /**
      * The busiest link on the route of the labelled devices (or the controller) crosses a load in percent, with a
      * switch-back value, like the condition switch's link load. Load falls with time and no event says so: while over
@@ -106,8 +106,7 @@ public final class StorageNodes {
                     Port.output("load", NUMBER, "Load")),
             List.of(NETWORK_LABEL, SettingSpec.number(THRESHOLD, 0, 100, 90, "Limit"),
                     SettingSpec.number(SWITCH_BACK, 0, 100, 90, "Switch back at")),
-            1, false, List.of(LogicWatch.of(StorageWatch.LOAD).label(LABEL_NAME)),
-            new Crossing("overloaded", "over", "load", false), NodeHints.NONE);
+            1, false, List.of(LogicWatch.of(StorageWatch.LOAD).label(LABEL_NAME)), new Crossing(false), NodeHints.NONE);
     /** A device with the label joined or left the network, or got or lost the label. */
     public static final NodeType LABEL_DEVICES = register("label_devices", "Labelled device added or removed",
             NodeCategory.EVENTS, List.of(IN_LABEL),
@@ -128,7 +127,7 @@ public final class StorageNodes {
             List.of(IN_ITEM, IN_LABEL), List.of(Port.output("count", NUMBER, "Count")),
             List.of(ITEM_SETTING, NETWORK_LABEL), 0, true,
             List.of(LogicWatch.of(StorageWatch.ITEM_COUNT).item(ITEM_NAME).label(LABEL_NAME)),
-            context -> context.setNumber("count", context.watched(0)),
+            context -> context.setNumber(0, context.watched(0)),
             NodeHints.NONE.reachingNetworks().takingRuntimeItem()
                     .withEachSentence(settings -> Optional.of(LogicLang.PREFIX + "node.item_count."
                             + (unlabelled(settings) ? "each_network" : "each") + "_sentence"))
@@ -137,11 +136,11 @@ public final class StorageNodes {
     public static final NodeType SENSOR_VALUE = register("sensor_value", "Sensor value", NodeCategory.READ,
             List.of(IN_LABEL), List.of(Port.output(VALUE, NUMBER, "Value")), List.of(DEVICE_LABEL, SENSOR_VALUE_NAME),
             0, false, List.of(LogicWatch.of(StorageWatch.SENSOR).label(LABEL_NAME).name(StorageNodes::sensorValue)),
-            context -> context.setNumber(VALUE, context.watched(0)), NodeHints.NONE.reachingNetworks());
+            context -> context.setNumber(0, context.watched(0)), NodeHints.NONE.reachingNetworks());
     public static final NodeType DEVICE_STATE = register("device_state", "Device state", NodeCategory.READ,
             List.of(IN_LABEL), List.of(Port.output("on", YES_NO, "On")), List.of(DEVICE_LABEL), 0, false,
             List.of(LogicWatch.of(StorageWatch.DEVICE).label(LABEL_NAME)),
-            context -> context.setYes("on", context.watched(0) != 0), NodeHints.NONE.reachingNetworks());
+            context -> context.setYes(0, context.watched(0) != 0), NodeHints.NONE.reachingNetworks());
     /**
      * Millibuckets of a fluid, or of every fluid in a fluid tag, on the network or in the labelled storage: the item
      * count's read, through the same watch.
@@ -151,7 +150,7 @@ public final class StorageNodes {
             List.of(Port.output("amount_mb", NUMBER, "Amount (mB)")),
             List.of(SettingSpec.fluid(FLUID, true, "Fluid"), NETWORK_LABEL), 0, false,
             List.of(LogicWatch.of(StorageWatch.ITEM_COUNT).item(FLUID).label(LABEL_NAME)),
-            context -> context.setNumber("amount_mb", context.watched(0)), NodeHints.NONE.reachingNetworks());
+            context -> context.setNumber(0, context.watched(0)), NodeHints.NONE.reachingNetworks());
     /**
      * MU stored in the network's store, or in the labelled energy cells and controllers, with the capacity and how full
      * it is in percent. Looked at most once per {@code condition.minIntervalTicks}, since it can change every tick.
@@ -191,7 +190,7 @@ public final class StorageNodes {
             List.of(Port.optional(TAG, ITEM, "Tag"), IN_LABEL), List.of(Port.output("count", NUMBER, "Count")),
             List.of(SettingSpec.tag(TAG, true, "Tag"), NETWORK_LABEL), 0, false,
             List.of(LogicWatch.of(StorageWatch.ITEM_COUNT).item(TAG).label(LABEL_NAME)),
-            context -> context.setNumber("count", context.watched(0)), NodeHints.NONE.reachingNetworks());
+            context -> context.setNumber(0, context.watched(0)), NodeHints.NONE.reachingNetworks());
 
     // Hooks
     /**
@@ -207,7 +206,7 @@ public final class StorageNodes {
             0, false,
             List.of(LogicWatch.of(StorageWatch.ITEM_MOVES).item(ITEM_NAME).label(LABEL_NAME)
                     .number(settings -> choice(settings.text(DIRECTION), "both", "into", "out_of"))),
-            context -> amountEvent(context, "moved", AMOUNT), NodeHints.NONE);
+            context -> amountEvent(context, 0, 1), NodeHints.NONE);
     /**
      * Fires when a crafting job for the item, or any item of the tag (any job when empty), stops with something
      * missing. "Missing" is how many of the first missing item were short, and "missing item" is that item: wired into
@@ -224,7 +223,7 @@ public final class StorageNodes {
     public static final NodeType PLAYER_USES_TERMINAL = register("player_uses_terminal", "Player opens a terminal",
             NodeCategory.EVENTS, List.of(IN_LABEL), List.of(Port.output("opened", EVENT, "Opened")),
             List.of(NETWORK_LABEL), 0, false, List.of(LogicWatch.of(StorageWatch.TERMINAL_OPENED).label(LABEL_NAME)),
-            context -> event(context, "opened"), NodeHints.NONE);
+            context -> event(context, 0), NodeHints.NONE);
     /**
      * A task on a task board (M7C item 15), by board and task name, the team's board or the network's: whether it is
      * done, and its goal's progress. The board's screens and every other change tell the controller.
@@ -286,8 +285,7 @@ public final class StorageNodes {
             NodeCategory.EVENTS, List.of(IN_LABEL),
             List.of(Port.output("turned_idle", EVENT, "Turned idle"), Port.output("count", NUMBER, "Count")),
             List.of(DEVICE_LABEL, NodeTypes.idleValue(true), NodeTypes.idleWhen(), NodeTypes.idleLimit()), 0, false,
-            List.of(pool(StorageWatch.POOL_IDLE)), context -> amountEvent(context, "turned_idle", "count"),
-            NodeHints.NONE);
+            List.of(pool(StorageWatch.POOL_IDLE)), context -> amountEvent(context, 0, 1), NodeHints.NONE);
 
     // Load shedding (M7L2 row 21)
     /** The network's load shedding level (0 to 4) and whether any device is paused for low power. */
@@ -451,13 +449,19 @@ public final class StorageNodes {
         return settings.text(IDLE_VALUE).filter(text -> !text.isBlank()).isEmpty();
     }
 
-    // Behaviours. They run on the server thread during a rule's run and allocate nothing.
+    // Behaviours. They run on the server thread during a rule's run and allocate nothing. They set outputs by index,
+    // the output's place in its type's list above, which skips the name lookup on every run.
 
     /**
      * A value crossing a limit with a switch-back value (count, sensor value, link load): fires when it turns past the
-     * limit; memory is the state ({@link Checks}).
+     * limit; memory is the state ({@link Checks}). Its types' outputs are the event, the yes/no "past the limit" and
+     * the value, in that order.
      */
-    private record Crossing(String crossed, String past, String value, boolean hasMode) implements NodeBehaviour {
+    private record Crossing(boolean hasMode) implements NodeBehaviour {
+        private static final int CROSSED = 0;
+        private static final int PAST = 1;
+        private static final int VALUE_OUT = 2;
+
         /** The node's mode, limit and switch-back value, worked out when the rule is compiled. */
         private record Limits(int mode, long threshold, long switchBack) {
         }
@@ -479,11 +483,11 @@ public final class StorageNodes {
         public void evaluate(NodeContext context) {
             Limits limits = (Limits) context.prepared();
             long current = context.watched(0);
-            context.setNumber(value, current);
+            context.setNumber(VALUE_OUT, current);
             long was = context.memory(0);
             long state = Checks.state(limits.mode, current, limits.threshold, limits.switchBack, 0, was);
             // The yes/no follows the state on every run, so after a load it shows the remembered state.
-            context.setYes(past, state == Checks.YES);
+            context.setYes(PAST, state == Checks.YES);
             if (state == was) {
                 context.explain(LogicLang.WHY_STILL, current,
                         state == Checks.YES ? limits.switchBack : limits.threshold);
@@ -491,14 +495,14 @@ public final class StorageNodes {
             }
             context.setMemory(0, state);
             if (state == Checks.YES) {
-                context.fire(crossed);
+                context.fire(CROSSED);
             }
         }
 
         /** A new value matters only when it crosses (or something reads the value itself). */
         @Override
         public boolean matters(NodeContext context, int watch, long current) {
-            if (context.isUsed(value)) {
+            if (context.isUsed(VALUE_OUT)) {
                 return true;
             }
             Limits limits = (Limits) context.prepared();
@@ -508,7 +512,7 @@ public final class StorageNodes {
     }
 
     /** A state change event: fires when {@code state} differs from the remembered one, not on the first look. */
-    private static void changeEvent(NodeContext context, long state, String event) {
+    private static void changeEvent(NodeContext context, long state, int event) {
         long was = context.memory(0);
         if (state == was) {
             return;
@@ -521,31 +525,31 @@ public final class StorageNodes {
 
     private static void powerChanges(NodeContext context) {
         boolean powered = context.watched(0) != 0;
-        context.setYes("powered", powered);
-        changeEvent(context, powered ? Checks.YES : Checks.NO, "changed");
+        context.setYes(1, powered);
+        changeEvent(context, powered ? Checks.YES : Checks.NO, 0);
     }
 
     private static void sheddingChanges(NodeContext context) {
         long level = Math.clamp(context.watched(0), 0, 4);
-        context.setNumber("level", level);
-        changeEvent(context, level + 1, "changed");
+        context.setNumber(1, level);
+        changeEvent(context, level + 1, 0);
     }
 
     private static void shedLevel(NodeContext context) {
         long level = Math.clamp(context.watched(0), 0, 4);
-        context.setNumber("level", level);
-        context.setYes("shedding", level > 0);
+        context.setNumber(0, level);
+        context.setYes(1, level > 0);
     }
 
     /** A signal that fires an event. */
-    private static void event(NodeContext context, String event) {
+    private static void event(NodeContext context, int event) {
         if (context.signalled(0)) {
             context.fire(event);
         }
     }
 
     /** A signal with an amount: the amount since the last run, then the event. */
-    private static void amountEvent(NodeContext context, String event, String amount) {
+    private static void amountEvent(NodeContext context, int event, int amount) {
         if (!context.signalled(0)) {
             return;
         }
@@ -557,78 +561,78 @@ public final class StorageNodes {
         if (!context.signalled(0)) {
             return;
         }
-        context.setNumber("missing", context.signalAmount(0));
+        context.setNumber(1, context.signalAmount(0));
         if (context.passSignalItem(0, MISSING_ITEM)) {
             context.explain(LogicLang.WHY_MISSING, context.signalAmount(0), 0, context.signalText(0));
         }
-        context.fire("failed");
+        context.fire(0);
     }
 
     private static void devicesChange(NodeContext context) {
         long count = Math.max(0, context.watched(0));
-        context.setNumber("devices", count);
+        context.setNumber(2, count);
         long was = context.memory(0);
         context.setMemory(0, count + 1);
         // 0 is "not looked yet": the first look fires nothing, as for change events.
         if (was != 0 && count + 1 > was) {
-            context.fire("added");
+            context.fire(0);
         } else if (was != 0 && count + 1 < was) {
-            context.fire("removed");
+            context.fire(1);
         }
     }
 
     private static void cellsFull(NodeContext context) {
         long full = Math.max(0, context.watched(0));
-        context.setYes("any_full", full > 0);
-        context.setNumber("full_cells", full);
+        context.setYes(1, full > 0);
+        context.setNumber(2, full);
         long before = Math.max(0, context.memory(0) - 1);
         context.setMemory(0, full + 1);
         // A cell turning full fires, including one already full on the first look; memory keeps a loaded graph from
         // firing again for the same cells.
         if (full > before) {
-            context.fire("filled");
+            context.fire(0);
         }
     }
 
     private static void energy(NodeContext context) {
         long stored = Math.clamp(context.watched(0), 0, MAX);
         long capacity = Math.clamp(context.watched(1), 0, MAX);
-        context.setNumber("stored", stored);
-        context.setNumber("capacity", capacity);
-        context.setNumber("percent", LogicEvaluator.percent(stored, capacity));
+        context.setNumber(0, stored);
+        context.setNumber(1, capacity);
+        context.setNumber(2, LogicEvaluator.percent(stored, capacity));
     }
 
     private static void freeSpace(NodeContext context) {
         long total = Math.clamp(context.watched(1), 0, MAX);
         long used = Math.clamp(context.watched(0), 0, total);
-        context.setNumber("free_bytes", total - used);
-        context.setNumber("total_bytes", total);
-        context.setNumber("percent", LogicEvaluator.percent(used, total));
+        context.setNumber(0, total - used);
+        context.setNumber(1, total);
+        context.setNumber(2, LogicEvaluator.percent(used, total));
     }
 
     private static void craftStatus(NodeContext context) {
         long jobs = Math.max(0, context.watched(0));
-        context.setYes("running", (jobs & 1) != 0);
-        context.setNumber("waiting", jobs >>> 1);
+        context.setYes(0, (jobs & 1) != 0);
+        context.setNumber(1, jobs >>> 1);
         long cpus = Math.max(0, context.watched(1));
-        context.setNumber("free_cpus", cpus & 0xFFFF_FFFFL);
-        context.setNumber("auto_cpus", cpus >>> 32);
+        context.setNumber(2, cpus & 0xFFFF_FFFFL);
+        context.setNumber(3, cpus >>> 32);
     }
 
     private static void task(NodeContext context) {
         long value = context.watched(0);
-        context.setYes(DONE, (value & 1) != 0);
-        context.setNumber(PROGRESS, value >>> 1);
+        context.setYes(0, (value & 1) != 0);
+        context.setNumber(1, value >>> 1);
     }
 
     private static void poolStatus(NodeContext context) {
         long status = context.watched(0);
         int members = Pools.members(status);
         int idle = Pools.idleMembers(status);
-        context.setNumber("members", members);
-        context.setNumber("idle", idle);
-        context.setNumber("busy", members - idle);
-        context.setYes("any_idle", idle > 0);
+        context.setNumber(0, members);
+        context.setNumber(1, idle);
+        context.setNumber(2, members - idle);
+        context.setYes(3, idle > 0);
     }
 
     /**
@@ -643,18 +647,18 @@ public final class StorageNodes {
         long flags = context.watched(3);
         long count = Math.max(0, context.watched(4));
         boolean found = (flags & StorageWatch.STOCK_FOUND) != 0;
-        context.setNumber("keep", keep);
-        context.setNumber("restart", restart);
-        context.setNumber("batch", batch);
-        context.setNumber("count", count);
-        context.setYes("below", found && count < (restart > 0 ? restart : keep));
-        context.setYes("crafting", (flags & StorageWatch.STOCK_RUNNING) != 0);
-        context.setYes("on", (flags & StorageWatch.STOCK_ON) != 0);
+        context.setNumber(0, keep);
+        context.setNumber(1, restart);
+        context.setNumber(2, batch);
+        context.setNumber(3, count);
+        context.setYes(4, found && count < (restart > 0 ? restart : keep));
+        context.setYes(5, (flags & StorageWatch.STOCK_RUNNING) != 0);
+        context.setYes(6, (flags & StorageWatch.STOCK_ON) != 0);
     }
 
     private static void stockShort(NodeContext context) {
         long state = (context.watched(0) & StorageWatch.STOCK_SHORT) != 0 ? Checks.YES : Checks.NO;
-        context.setYes("short", state == Checks.YES);
+        context.setYes(2, state == Checks.YES);
         long was = context.memory(0);
         if (state == was) {
             return;
@@ -663,9 +667,9 @@ public final class StorageNodes {
         // A rule already short on the first look fires, like a crossing past its limit; memory keeps a loaded graph
         // from firing again. "Recovered" needs a short look before it.
         if (state == Checks.YES) {
-            context.fire("went_short");
+            context.fire(0);
         } else if (was == Checks.YES) {
-            context.fire("recovered");
+            context.fire(1);
         }
     }
 }

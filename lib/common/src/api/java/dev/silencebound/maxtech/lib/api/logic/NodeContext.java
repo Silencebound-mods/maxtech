@@ -6,10 +6,10 @@ import org.jetbrains.annotations.ApiStatus;
 /**
  * What a node sees while its {@link NodeBehaviour} runs: its inputs, settings, outputs and memory by the names its type
  * declared, the host's services, and a way to ask for actions. The host reuses one context for every node and run; it
- * is valid only during the call. A name the type does not have, a port of another type or a memory slot out of range
- * throws {@link IllegalArgumentException}, which pauses the rule with that message. Numbers stay within
- * {@link LogicSetting#MAX_NUMBER}. Server thread only; the methods allocate nothing (an {@code Optional} a method
- * returns is one the host keeps for that value).
+ * is valid only during the call. A name the type does not have, a port of another type, or an output, watch or memory
+ * index out of range throws {@link IllegalArgumentException}, which pauses the rule with that message. Numbers stay
+ * within {@link LogicSetting#MAX_NUMBER}. Server thread only; the methods allocate nothing (an {@code Optional} a
+ * method returns is one the host keeps for that value).
  */
 @ApiStatus.Experimental
 public interface NodeContext extends LogicServices {
@@ -59,6 +59,25 @@ public interface NodeContext extends LogicServices {
     void fire(String name);
 
     /**
+     * {@link #setNumber(String, long)} by the output's index among the outputs the node shows (see
+     * {@link LogicNodeType#outputIndex}): no name lookup, for nodes that run often. Throws
+     * {@link IllegalArgumentException} for an index outside the node's outputs or an output that is not a number.
+     */
+    void setNumber(int output, long value);
+
+    /**
+     * {@link #setYes(String, boolean)} by the output's index (see {@link #setNumber(int, long)}). Throws
+     * {@link IllegalArgumentException} for an index outside the node's outputs or an output that is not a yes/no.
+     */
+    void setYes(int output, boolean value);
+
+    /**
+     * {@link #fire(String)} by the output's index (see {@link #setNumber(int, long)}). Throws
+     * {@link IllegalArgumentException} for an index outside the node's outputs or an output that is not an event.
+     */
+    void fire(int output);
+
+    /**
      * Whether setting {@code name} holds a saved value rather than its default: for a setting that matters only once a
      * player set it.
      */
@@ -66,6 +85,12 @@ public interface NodeContext extends LogicServices {
 
     /** Whether a wire leaves output {@code name}; a node may skip work for an output nothing reads. */
     boolean isUsed(String name);
+
+    /**
+     * {@link #isUsed(String)} by the output's index (see {@link #setNumber(int, long)}). Throws
+     * {@link IllegalArgumentException} for an index outside the node's outputs.
+     */
+    boolean isUsed(int output);
 
     /**
      * The value of the node's watch {@code watch} (its index among its type's {@link LogicNodeType#watches()}) as the

@@ -86,6 +86,8 @@ public final class LogicEvaluator<K> {
     private final long[] watchValue;
     /** Per watch, whether only behaviour nodes read it; see {@link #matters}. */
     private final boolean[] behavioursOnly;
+    /** Per watch, per node reading it ({@link CompiledGraph#watchNodes}), the node's own index of the watch. */
+    private final int[][] watchLocal;
     private final long[] actionRun;
     private final long[] actionValue;
     /** Per action slot, the position of the node whose action the run sends (the last one, for settings). */
@@ -202,9 +204,16 @@ public final class LogicEvaluator<K> {
         nodeItemRun = new long[n];
         watchValue = new long[watches];
         behavioursOnly = new boolean[watches];
+        watchLocal = new int[watches][];
         volatileWatch = new boolean[watches];
         for (int w = 0; w < watches; w++) {
             behavioursOnly[w] = behavioursOnly(graph, w);
+            int[] readers = graph.watchNodes[w];
+            watchLocal[w] = new int[readers.length];
+            for (int r = 0; r < readers.length; r++) {
+                CompiledNode.Behaving reader = graph.nodes[readers[r]].behaving;
+                watchLocal[w][r] = reader == null ? -1 : reader.local(w);
+            }
             volatileWatch[w] = graph.watches().get(w).kind().volatileValue();
         }
         int actions = graph.actionNodes.length;
@@ -249,7 +258,10 @@ public final class LogicEvaluator<K> {
             return true;
         }
         NodeRun context = nodeRun;
-        for (int pos : graph.watchNodes[watch]) {
+        int[] readers = graph.watchNodes[watch];
+        int[] locals = watchLocal[watch];
+        for (int r = 0; r < readers.length; r++) {
+            int pos = readers[r];
             CompiledNode<K> node = nodes[pos];
             CompiledNode.Behaving behaving = node.behaving;
             if (behaving == null) {
@@ -257,16 +269,17 @@ public final class LogicEvaluator<K> {
             }
             context.bind(node, pos);
             try {
-                if (behaving.behaviour.matters(context, behaving.local(watch), value)) {
+                if (behaving.behaviour.matters(context, locals[r], value)) {
+                    context.unbind();
                     return true;
                 }
             } catch (RuntimeException e) {
                 // A failing behaviour wakes the rule, whose run then reports it.
-                return true;
-            } finally {
                 context.unbind();
+                return true;
             }
         }
+        context.unbind();
         return false;
     }
 
@@ -1549,8 +1562,14 @@ public final class LogicEvaluator<K> {
      * nothing here allocates but {@link #key} for an item that came while the rule runs.
      */
     private final class NodeRun implements NodeContext {
+        /*
+         * The node the context was last bound to. Kept after its call (only active says whether a call is under way),
+         * and written only when another node binds: reference stores cost a GC barrier, and a rule's behaviour nodes
+         * are often the same one over and over (matters checks, a lone crossing).
+         */
         private @Nullable CompiledNode<K> node;
         private CompiledNode.@Nullable Behaving behaving;
+        private boolean active;
         /** The bound node's evaluation position. */
         private int position;
         long time;
@@ -1560,20 +1579,28 @@ public final class LogicEvaluator<K> {
         LogicContext<K> host;
 
         void bind(CompiledNode<K> bound, int at) {
-            node = bound;
-            behaving = bound.behaving;
+            if (node != bound) {
+                node = bound;
+                behaving = bound.behaving;
+            }
+            active = true;
             position = at;
             changed = false;
         }
 
         void unbind() {
-            node = null;
-            behaving = null;
+            active = false;
+        }
+
+        /** The exception for an index past the bound node's ports, watches or memory. */
+        private static IllegalArgumentException outside(String what, int index, int size) {
+            return new IllegalArgumentException(
+                    what + " " + index + " is outside 0 to " + (size - 1) + " of this node");
         }
 
         private CompiledNode<K> node() {
             CompiledNode<K> bound = node;
-            if (bound == null) {
+            if (bound == null || !active) {
                 throw new IllegalStateException("A node's context was used outside its run");
             }
             return bound;
@@ -1581,7 +1608,7 @@ public final class LogicEvaluator<K> {
 
         private CompiledNode.Behaving behaving() {
             CompiledNode.Behaving bound = behaving;
-            if (bound == null) {
+            if (bound == null || !active) {
                 throw new IllegalStateException("A node's context was used outside its run");
             }
             return bound;
@@ -1624,13 +1651,13 @@ public final class LogicEvaluator<K> {
             return s;
         }
 
-        private int watchIndex(int watch) {
-            int[] watches = behaving().watches;
-            if (watch < 0 || watch >= watches.length) {
-                throw new IllegalArgumentException(
-                        "Watch " + watch + " is outside 0 to " + (watches.length - 1) + " of this node");
+        /** The graph's watch index of the bound node's watch {@code watch}, or -1 for one read while the rule runs. */
+        private int watchSlot(int watch) {
+            int[] at = behaving().watches;
+            if (watch < 0 || watch >= at.length) {
+                throw outside("Watch", watch, at.length);
             }
-            return watch;
+            return at[watch];
         }
 
         @Override
@@ -1777,8 +1804,8 @@ public final class LogicEvaluator<K> {
 
         @Override
         public long watched(int watch) {
+            int w = watchSlot(watch);
             CompiledNode.Behaving bound = behaving();
-            int w = bound.watches[watchIndex(watch)];
             if (w >= 0) {
                 return bound.signals[watch] ? 0 : watchValue[w];
             }
@@ -1801,19 +1828,19 @@ public final class LogicEvaluator<K> {
 
         @Override
         public boolean signalled(int watch) {
-            int w = behaving().watches[watchIndex(watch)];
+            int w = watchSlot(watch);
             return w >= 0 && watchSignal[w];
         }
 
         @Override
         public long signalAmount(int watch) {
-            int w = behaving().watches[watchIndex(watch)];
+            int w = watchSlot(watch);
             return w >= 0 && watchSignal[w] ? watchValue[w] : 0;
         }
 
         @Override
         public String signalText(int watch) {
-            int w = behaving().watches[watchIndex(watch)];
+            int w = watchSlot(watch);
             return w >= 0 && watchSignal[w] ? watchText[w] : "";
         }
 
@@ -1821,7 +1848,7 @@ public final class LogicEvaluator<K> {
         @SuppressWarnings("unchecked") // watchItem only holds the signals' items, which are K
         public boolean passSignalItem(int watch, String output) {
             output(output, PortType.ITEM);
-            int w = behaving().watches[watchIndex(watch)];
+            int w = watchSlot(watch);
             @Nullable
             K item = w >= 0 && watchSignal[w] ? (K) watchItem[w] : null;
             nodeItem[position] = item;
@@ -1859,6 +1886,45 @@ public final class LogicEvaluator<K> {
         }
 
         @Override
+        public void setNumber(int output, long value) {
+            changed |= set(node().out + outputAt(output, PortType.NUMBER),
+                    Math.clamp(value, -SettingSpec.MAX_NUMBER, SettingSpec.MAX_NUMBER));
+        }
+
+        @Override
+        public void setYes(int output, boolean value) {
+            changed |= set(node().out + outputAt(output, PortType.YES_NO), value ? 1 : 0);
+        }
+
+        @Override
+        public void fire(int output) {
+            LogicEvaluator.this.fire(node().out + outputAt(output, PortType.EVENT));
+            changed = true;
+        }
+
+        @Override
+        public boolean isUsed(int output) {
+            CompiledNode.Behaving bound = behaving();
+            if (output < 0 || output >= bound.outputs.length) {
+                throw outside("Output", output, bound.outputs.length);
+            }
+            return (bound.usedMask >>> output & 1) != 0;
+        }
+
+        /** {@code output} when the bound node has such an output of {@code type}; else throws. */
+        private int outputAt(int output, PortType type) {
+            Port[] ports = behaving().outputs;
+            if (output < 0 || output >= ports.length) {
+                throw outside("Output", output, ports.length);
+            }
+            if (ports[output].type() != type) {
+                throw new IllegalArgumentException("The output " + ports[output].name() + " is a "
+                        + ports[output].type().id() + ", not a " + type.id());
+            }
+            return output;
+        }
+
+        @Override
         public long memory(int slot) {
             return memory[node().mem + memorySlot(slot)];
         }
@@ -1869,10 +1935,9 @@ public final class LogicEvaluator<K> {
         }
 
         private int memorySlot(int slot) {
-            int size = node().type.memory();
+            int size = behaving().memory;
             if (slot < 0 || slot >= size) {
-                throw new IllegalArgumentException(
-                        "Memory slot " + slot + " is outside 0 to " + (size - 1) + " of this node");
+                throw outside("Memory slot", slot, size);
             }
             return slot;
         }

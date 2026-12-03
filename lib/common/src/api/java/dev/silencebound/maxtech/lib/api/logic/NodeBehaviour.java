@@ -20,9 +20,14 @@ public interface NodeBehaviour {
 
     /**
      * Works out once, when the rule is compiled, what the node needs from its settings on every run (a limit, a mode),
-     * so the run reads it with {@link NodeContext#prepared()} instead of looking settings up by name. Pure; called on
-     * whatever thread compiles the rule. Return an immutable object; throwing leaves the node unprepared. Nothing by
-     * default.
+     * so the run reads it with {@link NodeContext#prepared()} instead of looking settings up by name; output indices
+     * for {@link NodeContext}'s index-based methods come from {@link LogicNodeType#outputIndex} here.
+     * <p>
+     * Called once per node each time its rule is compiled (when it is loaded or changed), never per run; the result
+     * serves every run until the next compile. It may run off the server thread (the editor compiles rules on the
+     * client to check them), so it must be pure: read only {@code settings}, touch no world or shared state. Return an
+     * immutable object. Throwing leaves the node with {@link #NOTHING_PREPARED}, which its runs then see from
+     * {@link NodeContext#prepared()}. Nothing by default.
      */
     default Object prepare(NodeSettingsView settings) {
         return NOTHING_PREPARED;

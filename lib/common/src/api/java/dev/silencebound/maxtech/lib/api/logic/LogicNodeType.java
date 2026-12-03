@@ -129,6 +129,22 @@ public final class LogicNodeType {
         return shape.outputs(this, settings);
     }
 
+    /**
+     * The index of output {@code name} among the {@linkplain #outputs(NodeSettingsView) outputs a node with {@code
+     * settings} shows}, for {@link NodeContext}'s index-based output methods; -1 when that node does not show it. With
+     * the default shape it is the output's place among {@link #outputs()}. Meant for {@link NodeBehaviour#prepare}, not
+     * for every run: it walks the ports and may build the shape's list.
+     */
+    public int outputIndex(NodeSettingsView settings, String name) {
+        List<LogicPort> shown = outputs(settings);
+        for (int i = 0; i < shown.size(); i++) {
+            if (shown.get(i).name().equals(name)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
     /** The settings in display order. */
     public List<LogicSetting> settings() {
         return settings;
