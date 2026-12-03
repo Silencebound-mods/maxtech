@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Classifies the files a CI run has to cover and prints flags as key=value lines (also appended to $GITHUB_OUTPUT).
 # Usage: changed-areas.sh [base [head]]. Defaults: base HEAD^1, head HEAD. On a pull_request the checkout is the merge
-# of the PR into its base and on a push to main it is the squash commit, so HEAD^1 is the base in both cases.
+# of the PR into its base and on a push to main it is the squash commit, so HEAD^1 is the base in both cases. A
+# merge-queue run passes github.event.merge_group.base_sha as base (build.yml).
 # Flags: docs_only, lib, lib_client, storage, farms, all, ae2, rs. `all` implies every module flag. An unrecognised
 # path sets `all`.
 # lib_client: the Lib change touches only client code (render, screens, models), its hand-made assets or its unit

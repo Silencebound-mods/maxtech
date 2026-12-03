@@ -5,11 +5,17 @@ name: Review gate
 # pull_request_review on a fork PR gets a read-only token and cannot set the status (the owner merges those by hand).
 # pull_request_review runs this workflow file from the PR's merge ref, so a same-repo branch could change it; the
 # script itself always comes from main, and only people with write access can push such a branch.
+#
+# Merge queue: branch protection requires review-gate on the queue's commit too, but that commit is new and has no
+# reviews. A PR can only enter the queue once its own review-gate status is green on its head, so the queued commit
+# inherits that verdict: the queued job marks it success without asking the gate script again. A push to the PR
+# removes it from the queue, and the gate runs again on the new head before it can re-enter.
 on:
   pull_request_target:
     types: [opened, reopened, synchronize, labeled, unlabeled, ready_for_review]
   pull_request_review:
     types: [submitted, edited, dismissed]
+  merge_group:
 
 permissions:
   contents: read
@@ -17,11 +23,12 @@ permissions:
   statuses: write
 
 concurrency:
-  group: review-gate-${{ github.event.pull_request.number }}
+  group: review-gate-${{ github.event.pull_request.number || github.event.merge_group.head_sha }}
   cancel-in-progress: false
 
 jobs:
   gate:
+    if: github.event_name != 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -35,3 +42,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/review-gate.sh "${{ github.repository }}" "${{ github.event.pull_request.number }}"
+
+  queued:
+    if: github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Mark the queued commit as passing the review gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.merge_group.head_sha }}
+        run: >-
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state=success -f context=review-gate
+          -f description="Passed on the PR before it entered the merge queue" > /dev/null

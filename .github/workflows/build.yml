@@ -4,13 +4,17 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The merge queue on main (squash) tests each queued PR on top of the latest main and the PRs ahead of it; this run
+  # has to report the same `build` check as a PR run, so it runs the same steps.
+  merge_group:
   workflow_dispatch:
   schedule:
     # 01:00 UTC is 02:00 or 03:00 in Berlin depending on DST. Runs on the default branch.
     - cron: '0 1 * * *'
 
 concurrency:
-  # The nightly run gets its own group so a push to main cannot cancel it.
+  # The nightly run gets its own group so a push to main cannot cancel it. Each merge-queue entry has its own ref
+  # (gh-readonly-queue/main/pr-<n>-<sha>), so queue runs never cancel each other or a PR run.
   group: build-${{ github.ref }}-${{ github.event_name == 'schedule' }}
   cancel-in-progress: true
 
@@ -34,8 +38,9 @@ jobs:
     env:
       # What runs when (see .claude/skills/pr-flow/SKILL.md):
       # - docs-only PR or push: conflict markers (and the doc size guard on PRs) only;
-      # - other PR: build always; GameTests and datagen for the flagged mods (a lib change flags storage and farms too,
-      #   except a client-only lib change: build and Lib datagen, no GameTests; see changed-areas.sh);
+      # - other PR or merge-queue entry: build always; GameTests and datagen for the flagged mods (a lib change flags
+      #   storage and farms too, except a client-only lib change: build and Lib datagen, no GameTests; see
+      #   changed-areas.sh);
       # - push to main: conflict markers and build (the build is skipped for docs-only commits);
       # - nightly and manual runs: everything, including datagen and the dedicated-server smoke.
       PUSH: ${{ github.event_name == 'push' }}
@@ -45,12 +50,25 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          # The classification and the doc size guard diff against the first parent.
-          fetch-depth: 2
+          # The classification and the doc size guard diff against the first parent; a merge-queue run diffs against
+          # merge_group.base_sha and needs the history back to it.
+          fetch-depth: ${{ github.event_name == 'merge_group' && 50 || 2 }}
 
       - name: Classify changed files
         id: areas
-        run: .github/scripts/changed-areas.sh
+        env:
+          # Empty except in the merge queue: the commit the queue entry was built on. The squash commit's first parent
+          # is the entry ahead or main; diffing against the base covers at least this PR's changes.
+          QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
+        run: |
+          if [ -n "$QUEUE_BASE" ]; then
+            if ! git cat-file -e "$QUEUE_BASE^{commit}" 2>/dev/null; then
+              git fetch -q --no-tags --deepen=500 origin "$GITHUB_SHA"
+            fi
+            .github/scripts/changed-areas.sh "$QUEUE_BASE"
+          else
+            .github/scripts/changed-areas.sh
+          fi
 
       - name: No merge conflict markers
         # Nothing compiles docs or skill files, so a merge that commits markers there would otherwise pass.
@@ -70,13 +88,15 @@ jobs:
 
       - name: Docs did not balloon
         # A looped replace once grew a milestone doc from 168 to 41,694 lines. A pull_request checkout is the merge
-        # of the PR into its base, so its first parent is the base.
-        if: github.event_name == 'pull_request'
+        # of the PR into its base, so its first parent is the base; a merge-queue run compares with the queue's base.
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        env:
+          GUARD_BASE: ${{ github.event.merge_group.base_sha || 'HEAD^1' }}
         run: |
           # python3 is a Microsoft Store stub on Windows and python is missing on some Linux images: take the first that runs.
           for candidate in python3 python py; do
             if "$candidate" -c 'import sys' > /dev/null 2>&1; then
-              "$candidate" .github/scripts/doc-size-guard.py HEAD^1
+              "$candidate" .github/scripts/doc-size-guard.py "$GUARD_BASE"
               exit $?
             fi
           done

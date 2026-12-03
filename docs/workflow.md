@@ -15,8 +15,9 @@ Nothing is reviewed twice by default.
 
 Every PR carries its tier as a label (`trivial`, `normal`, `risky`). The `review-gate` status, required on `main` with
 the build check (owner decision 2026-10-19), fails without a tier label or with `needs-owner`, and for `risky` waits
-for a reviewer's `Verdict: Approve` on the head (later merges of main keep it). With both green, GitHub's auto-merge
-merges the PR, so merges no longer wait for the owner. A fix pushed after an approval needs a short re-verdict from the
+for a reviewer's `Verdict: Approve` on the head (later merges of main keep it). With both green, the PR enters the
+merge queue on `main` (squash, 2026-12-03), which builds it on top of the latest main and the PRs ahead and merges it
+when that passes; the queued commit gets `review-gate` from the PR it came from. A fix pushed after an approval needs a short re-verdict from the
 same reviewer.
 
 ## Work units
@@ -67,9 +68,10 @@ same reviewer.
   and session cost; GitHub data is cached and refreshed in the background.
 - Bring main into a pushed branch with a normal merge. Generated files are regenerated, never hand-merged.
 - Merge PRs with `scripts/pr.sh merge <pr>` (usage: `scripts/pr.sh` without arguments; more in the `pr-flow` skill).
-  It merges only on an up-to-date base (owner decision 2026-10-18): when the PR branch does not contain the current
-  `origin/main` (the PR's base), it merges it in through a temporary worktree, pushes and waits for CI on the new head;
-  on a conflict it stops and names the files, to be merged by hand (`scripts/merge-main.sh`).
+  It puts the PR in the merge queue and waits until it is merged, or says why it left the queue (reason and failing
+  run). A branch that is behind main is not updated, since the queue tests against the latest main; only a conflict
+  makes it merge main in through a temporary worktree, and a real conflict stops it with the files named, to be
+  merged by hand (`scripts/merge-main.sh`).
 - Milestone items: `docs/IMPLEMENTER_CHECKLIST.md` (section "Milestone item") lists what every item PR needs.
 - Versions: Storage imports internal Lib packages (`docs/api/lib-1.0.md`), so each Storage release pins exactly one Lib
   minor in `lib_version_range` (e.g. `[0.9,0.10)`), and a Lib minor bump moves the range in the same PR. Third-party

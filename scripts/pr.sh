@@ -2,29 +2,35 @@
 # PR helper for the main session and reviewers: status, waiting for CI, and merging (including stacked PRs).
 #
 #   scripts/pr.sh status <pr>   one line: state, head, CI, auto-merge, mergeable, base
-#   scripts/pr.sh wait <pr>     block until CI on the current head finishes; exit 0 if green, 1 if not
-#   scripts/pr.sh merge <pr>    merge its base in only on a conflict, wait for green CI, squash-merge, then fix up any
-#                               PR stacked on it
+#   scripts/pr.sh wait <pr>     block until CI on the current head finishes; exit 0 if green, 1 if not; a queued PR:
+#                               until it merged (0) or left the queue (1)
+#   scripts/pr.sh merge <pr>    merge its base in only on a conflict, put it in the merge queue (or turn on
+#                               auto-merge), wait until it is merged, then fix up any PR stacked on it
 #   scripts/pr.sh merge-all <pr>...  merge several PRs in order (one background job for a whole wave)
-#   scripts/pr.sh auto <pr>     merge its base in only on a conflict and turn on GitHub auto-merge (squash), then
-#                               return; GitHub merges it once CI and the review-gate status are green
+#   scripts/pr.sh auto <pr>     merge its base in only on a conflict and put it in the merge queue (or turn on
+#                               auto-merge), then return; GitHub merges it once CI and the review-gate status are green
 #   --dry-run (with merge, merge-all, auto)  only check whether the base would merge in, or whether the stack resolver
 #                               would resolve its conflict; commits, pushes and merges nothing
 #
 # Merge gate (owner decision 2026-10-19): branch protection requires the build check and the review-gate status
 # (.github/scripts/review-gate.sh): a risk label on every PR (trivial, normal, risky), a reviewer's "Verdict: Approve"
-# on the head for risky PRs, and no needs-owner label. `merge` turns auto-merge on too, so a PR merges even when
-# this script stops waiting. Auto-merge never deletes the branch; `merge` does that after fixing stacked PRs.
+# on the head for risky PRs, and no needs-owner label. The PR is queued or set to auto-merge, so it merges even when
+# this script stops waiting. Neither deletes the branch; `merge` does that after fixing stacked PRs.
 #
-# Up to date first (owner decision 2026-10-18): before waiting for CI, `merge` checks that the PR branch contains the
-# current origin/<base> (origin/main for a normal PR). If not, it merges the base into the branch in a temporary
-# worktree (a normal merge commit; the checkout you run it from is not touched), pushes, and waits for CI on that new
-# head, so nothing is merged on CI results from an old main. On a conflict it aborts, names the files and stops.
-# PRs from forks are refused (their branch is not origin's); temporary worktrees are removed on every exit.
+# Merge queue (owner decision 2026-12-03): when the PR's base has a merge queue (main), `gh pr merge --auto` queues
+# the PR once its own checks are green, and GitHub tests it on top of the latest main and the PRs queued ahead before
+# it squashes it in; a direct merge is refused. `merge` waits until the PR is merged, or reports when it left the
+# queue, with the reason and the failing queue run. A branch that is only behind its base is never updated: the queue
+# tests against the latest main anyway.
 #
-# Auto-merge sometimes does not fire after CI goes green. When it is on, `wait` and `merge` give it AUTO_MERGE_GRACE
-# seconds after the last check finished; if the PR is still open then, they merge it themselves (the `merge` path) and
-# say so.
+# Conflicts: GitHub queues no PR that conflicts with its base. Then `merge` and `auto` merge the base into the branch
+# in a temporary worktree (a normal merge commit; the checkout you run it from is not touched), push, and CI runs on
+# that new head. When that merge conflicts too, they abort, name the files and stop. PRs from forks are refused (their
+# branch is not origin's); temporary worktrees are removed on every exit.
+#
+# Without a merge queue (a stacked PR's base, or before the queue is on), auto-merge sometimes does not fire after CI
+# goes green: `wait` and `merge` give it AUTO_MERGE_GRACE seconds after the last check finished; if the PR is still
+# open then, they merge it themselves and say so.
 #
 # Stacked PRs: this repo deletes a branch on merge and GitHub then retargets PRs stacked on it to the merged PR's base;
 # `merge` also retargets them itself in case that setting changes. It then brings the base into each child: when the
@@ -146,6 +152,82 @@ await_auto_merge() {
         fi
         sleep 30
     done
+}
+
+# Exit 0 when branch $1 has a merge queue (then GitHub refuses a direct merge).
+# shellcheck disable=SC2016 # $o, $n, $b and $p are GraphQL variables
+queue_on() {
+    local repo
+    repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
+    [ -n "$(gh api graphql -F o="${repo%%/*}" -F n="${repo#*/}" -F b="$1" \
+        -f query='query($o:String!,$n:String!,$b:String!){repository(owner:$o,name:$n){mergeQueue(branch:$b){id}}}' \
+        --jq '.data.repository.mergeQueue.id // ""')" ]
+}
+
+# Prints "<state> <in queue> <auto-merge on> <queue entry state>" of the PR.
+# shellcheck disable=SC2016 # $o, $n, $b and $p are GraphQL variables
+queue_line() {
+    local repo
+    repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
+    gh api graphql -F o="${repo%%/*}" -F n="${repo#*/}" -F p="$pr" \
+        -f query='query($o:String!,$n:String!,$p:Int!){repository(owner:$o,name:$n){pullRequest(number:$p){
+            state isInMergeQueue autoMergeRequest{enabledAt} mergeQueueEntry{state}}}}' \
+        --jq '.data.repository.pullRequest
+            | "\(.state) \(.isInMergeQueue) \(.autoMergeRequest != null) \(.mergeQueueEntry.state // "-")"'
+}
+
+# Says why the PR left the merge queue: the reason GitHub gives and the latest queue run of this PR that failed.
+# shellcheck disable=SC2016 # $o, $n, $b and $p are GraphQL variables
+queue_removal() {
+    local repo reason run
+    repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
+    reason=$(gh api graphql -F o="${repo%%/*}" -F n="${repo#*/}" -F p="$pr" \
+        -f query='query($o:String!,$n:String!,$p:Int!){repository(owner:$o,name:$n){pullRequest(number:$p){
+            timelineItems(last:1,itemTypes:[REMOVED_FROM_MERGE_QUEUE_EVENT]){nodes{... on RemovedFromMergeQueueEvent{reason}}}}}}' \
+        --jq '.data.repository.pullRequest.timelineItems.nodes[0].reason // ""' 2>/dev/null || true)
+    # Queue branches are named gh-readonly-queue/<base>/pr-<number>-<sha>.
+    run=$(gh run list --event merge_group --limit 50 --json headBranch,workflowName,conclusion,url \
+        --jq "[.[] | select(.headBranch | contains(\"/pr-$pr-\"))
+            | select(.conclusion != \"success\" and .conclusion != \"\")][0] // empty
+            | \"\\(.workflowName) \\(.conclusion): \\(.url)\"" 2>/dev/null || true)
+    echo "#$pr left the merge queue without merging: ${reason:-no reason given}${run:+; failing queue run: $run}"
+}
+
+# Waits until the queued PR is merged: 0 when merged, 1 when it is closed or left the queue (with the reason), or after
+# QUEUE_TIMEOUT seconds. A PR whose own checks still run has auto-merge on and is not in the queue yet.
+QUEUE_TIMEOUT=10800
+await_queue() {
+    local line state in_queue auto entry gone=0 waited=0
+    while [ "$waited" -lt "$QUEUE_TIMEOUT" ]; do
+        line=$(queue_line 2>/dev/null || true)
+        read -r state in_queue auto entry <<<"$line"
+        case "$state" in
+            MERGED)
+                echo "#$pr is merged"
+                return 0
+                ;;
+            CLOSED)
+                echo "#$pr was closed"
+                return 1
+                ;;
+            OPEN)
+                if [ "$in_queue" = true ] || [ "$auto" = true ]; then
+                    gone=0
+                else
+                    # Auto-merge turns off a moment before the queue entry shows up: trust "neither" only twice.
+                    gone=$((gone + 1))
+                    if [ "$gone" -ge 2 ]; then
+                        queue_removal
+                        return 1
+                    fi
+                fi
+                ;;
+        esac
+        sleep 30
+        waited=$((waited + 30))
+    done
+    echo "#$pr still not merged after $((QUEUE_TIMEOUT / 60)) minutes (queue entry: ${entry:-unknown})"
+    return 1
 }
 
 children() {
@@ -292,8 +374,25 @@ update_branch() {
     drop_worktree
 }
 
+# 1 when the PR's base has a merge queue; set by enable_auto.
+queued=0
+
 enable_auto() {
-    # Squash without --delete-branch: a PR stacked on this branch must keep its base until merge_now retargets it.
+    # Without --delete-branch: a PR stacked on this branch must keep its base until merge_now retargets it.
+    local base
+    base=$(gh pr view "$pr" --json baseRefName --jq .baseRefName)
+    if queue_on "$base"; then
+        queued=1
+        # The queue sets the merge method (squash). gh queues the PR at once when its checks are green, otherwise it
+        # turns on auto-merge, which queues it once they are.
+        if gh pr merge "$pr" --auto >/dev/null; then
+            echo "#$pr: queued for $base, or auto-merge on until its checks are green"
+            return 0
+        fi
+        echo "#$pr: could not put it in the merge queue"
+        return 1
+    fi
+    queued=0
     if gh pr merge "$pr" --auto --squash >/dev/null 2>&1; then
         echo "#$pr: auto-merge on"
     else
@@ -305,10 +404,14 @@ merge() {
     # Explicit returns: merge-all calls this inside `||`, where `set -e` does not apply.
     update_branch || return 1
     [ "$dry_run" = 0 ] || return 0
-    enable_auto
+    enable_auto || return 1
     wait_ci || return 1
-    # Returns at once without auto-merge; the PR is then merged below as before.
-    await_auto_merge || true
+    if [ "$queued" = 1 ]; then
+        await_queue || return 1
+    else
+        # Returns at once without auto-merge; the PR is then merged below as before.
+        await_auto_merge || true
+    fi
     merge_now || return 1
     sync_main_checkout
 }
@@ -341,7 +444,16 @@ sync_main_checkout() {
 
 wait_and_watch() {
     wait_ci || return 1
-    local rc=0
+    local rc=0 line
+    if queue_on "$(gh pr view "$pr" --json baseRefName --jq .baseRefName)"; then
+        line=$(queue_line)
+        case "$line" in
+            "OPEN false false"*) echo "#$pr: CI green, not queued (scripts/pr.sh merge or auto queues it)" ;;
+            OPEN*) await_queue ;;
+            *) echo "#$pr is ${line%% *}" ;;
+        esac
+        return
+    fi
     await_auto_merge || rc=$?
     if [ "$rc" = 1 ]; then
         merge_now
@@ -355,6 +467,11 @@ merge_now() {
     branch=$(gh pr view "$pr" --json headRefName --jq .headRefName)
     kids=$(children "$branch")
     if [ "$(gh pr view "$pr" --json state --jq .state)" != "MERGED" ]; then
+        # With a merge queue only the queue merges.
+        if [ "$queued" = 1 ]; then
+            echo "#$pr is not merged yet"
+            return 1
+        fi
         gh pr merge "$pr" --squash --match-head-commit "$head" || { echo "#$pr: gh pr merge failed"; return 1; }
     fi
     echo "#$pr merged"

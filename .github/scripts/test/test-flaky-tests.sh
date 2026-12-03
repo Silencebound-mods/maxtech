@@ -15,7 +15,7 @@ fail() {
 cat >"$tmp/list.txt" <<'EOF'
 # comment
 maxtech_lib:flaky_one #80 sometimes slow
-maxtech_lib:flaky_two https://github.com/Silencebound/maxtech/issues/81 sometimes slower
+maxtech_lib:flaky_two https://github.com/Silencebound-mods/maxtech/issues/81 sometimes slower
 maxtech_storage:flaky_storage #82 only in storage
 EOF
 

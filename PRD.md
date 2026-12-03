@@ -81,7 +81,7 @@ Each mod ships as one NeoForge jar. Lib additionally publishes an `-api` jar.
 - Breaking `api` change → Lib MAJOR bump; addons re-release only if they need the new version.
 - Each mod has its own changelog and tag (`lib-v0.2.0`, `storage-v0.9.1`). CI publishes per-mod jars to CurseForge/Modrinth.
 - Minecraft version support: one MC version line at a time (1.21.1 for v1); port when a new line stabilises.
-- **Repository:** public GitHub repo `Silencebound/maxtech` (all MaxTech mods as folders). CI via GitHub Actions on GitHub-hosted runners.
+- **Repository:** public GitHub repo `Silencebound-mods/maxtech` (all MaxTech mods as folders). CI via GitHub Actions on GitHub-hosted runners.
 
 ### 5.9 Code quality
 
