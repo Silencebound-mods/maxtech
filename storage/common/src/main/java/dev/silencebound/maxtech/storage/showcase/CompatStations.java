@@ -125,6 +125,9 @@ final class CompatStations {
                     kit.pos(PadZone.MACHINERY, BRIDGE_DX - 1, 0, Kit.MACHINE_DZ + 2);
                     kit.pos(PadZone.MACHINERY, BRIDGE_DX + 1, 0, Kit.MACHINE_DZ + 2);
                     BlockPos bridge = kit.pos(PadZone.MACHINERY, BRIDGE_DX, 0, Kit.MACHINE_DZ);
+                    // A bridge links to Storage through its back only: a cable there, joined to the platform's row.
+                    kit.cable(PadZone.MACHINERY, BRIDGE_DX, 0, Kit.MACHINE_DZ - 1, 4);
+                    kit.cable(PadZone.PLATFORM, BRIDGE_DX, 0, Kit.MACHINE_DZ - 1, 4);
                     Optional<Bridges.Builder> builder = Bridges.builder(foreign);
                     if (builder.isPresent()) {
                         Bridges.Spot spot = new Bridges.Spot(kit.level, bridge, Direction.SOUTH, Direction.EAST,
@@ -133,7 +136,7 @@ final class CompatStations {
                     } else {
                         kit.warn(foreign.english() + " is loaded but its bridge builder is not registered");
                     }
-                    kit.marker(2, PadZone.MACHINERY, BRIDGE_DX, 1);
+                    kit.marker(2, PadZone.MACHINERY, BRIDGE_DX - 1, 1);
                     kit.marker(3, PadZone.CONTROLS, 2, 0);
                     kit.marker(4, PadZone.MACHINERY, BRIDGE_DX + 1, 1);
                 });

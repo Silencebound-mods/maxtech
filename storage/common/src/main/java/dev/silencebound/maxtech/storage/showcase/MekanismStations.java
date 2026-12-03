@@ -182,10 +182,21 @@ final class MekanismStations {
 
     /** Waits for {@code from} mB of {@code path}, takes {@code amount} out and passes once it is under {@code from}. */
     private static StepCheck takeOut(String path, long from, long amount) {
-        Optional<StoredKey<?>> key = chemical(path);
-        return key.isEmpty()
-                ? (pad, ticks) -> StepResult.fail(Component.translatable(Checks.NO_RESOURCE, "mekanism:" + path))
-                : StorageStations.takeOut(key.get(), from, amount);
+        // Looked up when the check runs: Mekanism's chemicals are not registered yet when the stations are.
+        @Nullable
+        StepCheck[] check = {null};
+        return (pad, ticks) -> {
+            StepCheck current = check[0];
+            if (ticks == 0 || current == null) {
+                Optional<StoredKey<?>> key = chemical(path);
+                if (key.isEmpty()) {
+                    return StepResult.fail(Component.translatable(Checks.NO_RESOURCE, "mekanism:" + path));
+                }
+                current = StorageStations.takeOut(key.get(), from, amount);
+                check[0] = current;
+            }
+            return current.check(pad, ticks);
+        };
     }
 
     /** Puts {@code amount} mB of {@code path} into the network, as clicking the terminal with a full tank does. */
