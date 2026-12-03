@@ -3,7 +3,6 @@ package dev.silencebound.maxtech.storage.logic.nodes;
 import static dev.silencebound.maxtech.lib.logic.NodeTypes.AMOUNT;
 import static dev.silencebound.maxtech.lib.logic.NodeTypes.ANY_ITEM;
 import static dev.silencebound.maxtech.lib.logic.NodeTypes.DEVICE_LABEL;
-import static dev.silencebound.maxtech.lib.logic.NodeTypes.DIRECTION;
 import static dev.silencebound.maxtech.lib.logic.NodeTypes.FLUID;
 import static dev.silencebound.maxtech.lib.logic.NodeTypes.IN_ITEM;
 import static dev.silencebound.maxtech.lib.logic.NodeTypes.IN_LABEL;
@@ -56,6 +55,8 @@ public final class StorageNodes {
     /** A task node's outputs (M7C item 15). */
     public static final String DONE = "done";
     public static final String PROGRESS = "progress";
+    /** The item moves node's direction setting. */
+    public static final String DIRECTION = "direction";
 
     // Yes/no outputs a rule card says as checks of their own, with their subject (moved here from the core's cards).
     private static final String CHECK_DEVICE_ON = LogicLang.add("card.check.device_on", "%s is on");

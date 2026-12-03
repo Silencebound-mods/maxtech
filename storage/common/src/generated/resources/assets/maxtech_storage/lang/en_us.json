@@ -1846,6 +1846,7 @@
   "gui.maxtech_storage.logic.type.label": "label",
   "gui.maxtech_storage.logic.type.number": "number",
   "gui.maxtech_storage.logic.type.yes_no": "yes/no",
+  "gui.maxtech_storage.logic.why.action_failed": "This action failed: %s",
   "gui.maxtech_storage.logic.why.already_done": "The same action already ran this time",
   "gui.maxtech_storage.logic.why.calls": "Ran for %s calls, %s actions",
   "gui.maxtech_storage.logic.why.calls_full": "That rule holds %s calls waiting already; this one was not run",

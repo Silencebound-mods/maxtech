@@ -64,17 +64,7 @@ public final class NodeTypes {
     public static final String STEP = "step";
     public static final String TICKS = "ticks";
     public static final String AMOUNT = "amount";
-    public static final String PRIORITY = "priority";
     public static final String STRENGTH = "strength";
-    public static final String FROM = "from";
-    /** A request craft's network (M7L2 row 13): {@code @name} crafts on another network, empty on its own. */
-    public static final String NETWORK = "network";
-    public static final String TO = "to";
-    public static final String TEXT = "text";
-    public static final String LOG = "log";
-    public static final String TOAST = "toast";
-    public static final String CHAT = "chat";
-    public static final String DISPLAYS = "displays";
     public static final String INTERVAL = "interval";
     public static final String SECONDS = "seconds";
     public static final String SAMPLES = "samples";
@@ -85,28 +75,13 @@ public final class NodeTypes {
     public static final String INCLUDE_HIGH = "include_high";
     public static final String FLUID = "fluid";
     public static final String TAG = "tag";
-    public static final String SLOT = "slot";
-    public static final String PORT_MODE = "port_mode";
-    public static final String SCOPE = "scope";
-    /** A task node's board and task names (M7C item 15). */
-    public static final String BOARD = "board";
-    public static final String TASK = "task";
-    public static final String DONE = "done";
-    public static final String PROGRESS = "progress";
-    public static final String BOARD_SCOPE = "board_scope";
     public static final String AGAIN = "again";
-    public static final String DIRECTION = "direction";
     public static final String RADIUS = "radius";
     public static final String NAME = "name";
     public static final String RULE = "rule";
     public static final String TIMEOUT = "timeout";
     public static final String HOLD_MOST = "hold";
-    public static final String FIELD = "field";
     public static final String CHANNEL = "channel";
-    public static final String STRATEGY = "strategy";
-    public static final String IDLE_VALUE = "idle_value";
-    public static final String IDLE_WHEN = "idle_when";
-    public static final String IDLE_LIMIT = "idle_limit";
     /** A run-rule node's settings naming the called rule's parameters its item and amount fill (M7L2 row 19). */
     public static final String ITEM_PARAM = "item_param";
     public static final String AMOUNT_PARAM = "amount_param";
@@ -633,11 +608,6 @@ public final class NodeTypes {
     private static LogicPort apiPort(Port port) {
         return new LogicPort(port.name(), LogicPortType.valueOf(port.type().name()), port.required(), port.fallback(),
                 port.nameKey());
-    }
-
-    /** A task node's board: the team's (as the screens' default) or the network's. */
-    public static SettingSpec taskScope() {
-        return SettingSpec.choice(BOARD_SCOPE, "Board of", "team", "The team", "network", "This network");
     }
 
     private static void describe(NodeType type, String description, String sentence) {

@@ -39,6 +39,10 @@ import dev.silencebound.maxtech.lib.api.logic.LogicCategory;
 import dev.silencebound.maxtech.lib.api.logic.LogicNodeType;
 import dev.silencebound.maxtech.lib.api.logic.LogicPortType;
 import dev.silencebound.maxtech.lib.api.logic.LogicRegistry;
+import dev.silencebound.maxtech.lib.api.logic.LogicServices;
+import dev.silencebound.maxtech.lib.api.logic.LogicSetting;
+import dev.silencebound.maxtech.lib.api.logic.LogicSettingKind;
+import dev.silencebound.maxtech.lib.api.logic.NodeAction;
 import dev.silencebound.maxtech.lib.logic.GraphError;
 import dev.silencebound.maxtech.lib.logic.LogicEvaluator;
 import dev.silencebound.maxtech.lib.logic.LogicGraph;
@@ -137,6 +141,7 @@ public final class LogicActionGameTests {
         // Script node types register before Lib freezes its logic registry, as KubeJS's startup scripts do.
         Relay.init();
         Doubler.init();
+        Marker.init();
         register("logic_action_switch_pauses_port", LogicActionGameTests::switchPausesPort);
         register("logic_action_switch_saved_and_dropped", LogicActionGameTests::switchSaved);
         register("logic_action_storage_refuses_off", LogicActionGameTests::storageRefusesOff);
@@ -158,6 +163,9 @@ public final class LogicActionGameTests {
         register("logic_action_team_source_cached", LogicActionGameTests::teamSourceCached);
         register("logic_script_node_runs_then_pauses", LogicActionGameTests::scriptNode);
         register("logic_behaviour_addon_node_runs_with_storage_nodes", LogicActionGameTests::addonBehaviourNode);
+        register("logic_behaviour_addon_action_runs_after_the_run", helper -> addonAction(helper, "real"));
+        register("logic_behaviour_addon_action_not_simulated", helper -> addonAction(helper, "simulated"));
+        register("logic_behaviour_addon_action_not_after_failed_run", helper -> addonAction(helper, "failed"));
         register("logic_action_terminal_log", LogicActionGameTests::terminalLog);
         register("logic_trigger_bulk_drive_full", LogicActionGameTests::bulkDriveFull);
         register("logic_trigger_storage_chest_full", LogicActionGameTests::storageChestFull);
@@ -779,6 +787,91 @@ public final class LogicActionGameTests {
         /** Loads the class, which registers the type; called during mod construction. */
         static void init() {
         }
+    }
+
+    /**
+     * Another mod's action node, as an addon registers it through Lib's logic api: a namespaced id, action points and a
+     * behaviour that asks for its action; the action counts itself per tag. And a node that fails when it runs.
+     */
+    private static final class Marker {
+        static final Map<String, Integer> DONE = new ConcurrentHashMap<>();
+
+        /** The addon's action: counts one for its tag. */
+        record Mark(String tag) implements NodeAction {
+            @Override
+            public void perform(LogicServices host) {
+                DONE.merge(tag, 1, Integer::sum);
+            }
+        }
+
+        static final LogicNodeType TYPE = LogicRegistry
+                .register(LogicNodeType.builder("gametest", "gametest:marker").category(LogicCategory.ACT)
+                        .actionPoints(5).requiredInput("in", LogicPortType.EVENT).setting(new LogicSetting("tag",
+                                LogicSettingKind.TEXT, 0, 0, 0, List.of(), false, "gui.gametest.logic.setting.tag"))
+                        .behaviour(context -> {
+                            if (context.fired("in")) {
+                                context.act(new Mark(context.text("tag")));
+                            }
+                        }).build());
+        static final LogicNodeType BREAKS = LogicRegistry.register(LogicNodeType.builder("gametest", "gametest:breaks")
+                .category(LogicCategory.CHECK).requiredInput("in", LogicPortType.EVENT).behaviour(context -> {
+                    if (context.fired("in")) {
+                        throw new IllegalStateException("broken on purpose");
+                    }
+                }).build());
+
+        /** Loads the class, which registers the types; called during mod construction. */
+        static void init() {
+        }
+    }
+
+    /**
+     * An addon's action node goes through the controller's checks: it is carried out after a run without error and
+     * charged its action points ({@code real}); a simulating rule only says so on the node ({@code simulated}); a run
+     * in which another node fails does nothing it asked for ({@code failed}).
+     */
+    private static void addonAction(GameTestHelper helper, String mode) {
+        String tag = mode + "@" + helper.absolutePos(BlockPos.ZERO).toShortString();
+        Marker.DONE.remove(tag);
+        LogicControllerBlockEntity entity = setUp(helper, "la_addon_" + mode);
+        LogicControllerGameTests.Graph graph = new LogicControllerGameTests.Graph()
+                .node(1, NodeTypes.REDSTONE_CHANGES, s -> s)
+                .node(2, NodeTypes.byId(Marker.TYPE.id()).orElseThrow(), s -> s.withText("tag", tag))
+                .wire(1, "changed", 2, "in");
+        if (mode.equals("failed")) {
+            graph.node(3, NodeTypes.byId(Marker.BREAKS.id()).orElseThrow(), s -> s).wire(1, "changed", 3, "in");
+        }
+        LogicGraph<LogicKey> built = graph.build();
+        helper.startSequence().thenWaitUntil(() -> network(helper, entity))
+                .thenExecute(() -> entity.worker().setGraph(0, "Addon action", built))
+                .thenWaitUntil(() -> ran(helper, entity)).thenExecute(() -> {
+                    if (mode.equals("simulated")) {
+                        entity.worker().setSimulate(0, true);
+                    }
+                    Marker.DONE.remove(tag);
+                    pulse(helper);
+                }).thenWaitUntil(() -> {
+                    if (mode.equals("failed")) {
+                        helper.assertValueEqual(entity.worker().status(0), LogicWorker.Status.PAUSED, "paused");
+                    } else {
+                        helper.assertTrue(evaluator(entity).trace().find(2) >= 0 || Marker.DONE.containsKey(tag),
+                                "the marker ran");
+                    }
+                }).thenIdle(3).thenExecute(() -> {
+                    int done = Marker.DONE.getOrDefault(tag, 0);
+                    switch (mode) {
+                        case "real" -> {
+                            helper.assertValueEqual(done, 1, "carried out once");
+                            helper.assertTrue(entity.worker().lastActionPoints(0) >= 5, "charged its points");
+                        }
+                        case "simulated" -> {
+                            helper.assertValueEqual(done, 0, "not carried out while simulating");
+                            helper.assertValueEqual(why(entity, 2), LogicLang.WHY_SIMULATED, "the why line");
+                        }
+                        default -> helper.assertValueEqual(done, 0, "nothing of the failed run");
+                    }
+                    Marker.DONE.remove(tag);
+                }).thenSucceed();
     }
 
     /**
