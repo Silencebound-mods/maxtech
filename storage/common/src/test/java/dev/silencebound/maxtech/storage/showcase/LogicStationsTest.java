@@ -1,4 +1,4 @@
-package dev.silencebound.maxtech.storage.dev;
+package dev.silencebound.maxtech.storage.showcase;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -8,10 +8,10 @@ import java.util.EnumSet;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
-class ShowcaseExtrasTest {
+class LogicStationsTest {
     @Test
     void theScriptStationShowsEveryWidgetButTheCraftingOnes() {
-        LayoutScript script = LayoutScript.parse(ShowcaseExtras.SCRIPT_TEXT, 24, 32, id -> true);
+        LayoutScript script = LayoutScript.parse(LogicStations.SCRIPT_TEXT, 24, 32, id -> true);
         assertTrue(script.ok(), script.problems().toString());
         Set<LayoutScript.Kind> shown = EnumSet.noneOf(LayoutScript.Kind.class);
         boolean columns = false;
@@ -27,13 +27,5 @@ class ShowcaseExtrasTest {
         expected.removeIf(LayoutScript.Kind::job);
         assertEquals(expected, shown);
         assertTrue(columns && row, "rows and columns");
-    }
-
-    @Test
-    void everyStationHasHintsAndASummary() {
-        for (ShowcaseStation station : ShowcaseStation.values()) {
-            assertEquals(3, station.hints().size(), station.id());
-            assertTrue(!station.summary().isEmpty(), station.id());
-        }
     }
 }

@@ -17,6 +17,7 @@ import dev.silencebound.maxtech.storage.neoforge.compat.polymorph.PolymorphCompa
 import dev.silencebound.maxtech.storage.neoforge.compat.refinedstorage.RefinedStorageCompat;
 import dev.silencebound.maxtech.storage.neoforge.compat.thaumaturge.EssentiaCellContent;
 import net.neoforged.bus.api.IEventBus;
+import dev.silencebound.maxtech.storage.showcase.StorageShowcase;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 
@@ -47,5 +48,6 @@ public final class MaxtechStorageNeoForge {
         }
         RefinedStorageCompat.init();
         PolymorphCompat.install(ModList.get().isLoaded(PolymorphCompat.MOD_ID));
+        StorageShowcase.register();
     }
 }

@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.dev;
 
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cable.CableLook;
 import dev.silencebound.maxtech.storage.cable.StorageCableBlock;
@@ -11,9 +12,9 @@ import dev.silencebound.maxtech.storage.condition.ConditionContent;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.crafter.CrafterContent;
+import dev.silencebound.maxtech.storage.crafting.library.LibraryContent;
 import dev.silencebound.maxtech.storage.creative.CreativeEnergyContent;
 import dev.silencebound.maxtech.storage.energy.EnergyContent;
-import dev.silencebound.maxtech.storage.crafting.library.LibraryContent;
 import dev.silencebound.maxtech.storage.hub.HubContent;
 import dev.silencebound.maxtech.storage.iface.InterfaceContent;
 import dev.silencebound.maxtech.storage.ioport.IoPortContent;
@@ -25,6 +26,7 @@ import dev.silencebound.maxtech.storage.port.PortContent;
 import dev.silencebound.maxtech.storage.port.PortMode;
 import dev.silencebound.maxtech.storage.port.PortPart;
 import dev.silencebound.maxtech.storage.sensor.SensorContent;
+import dev.silencebound.maxtech.storage.showcase.Site;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalContent;
 import java.util.ArrayList;
@@ -37,6 +39,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -100,7 +103,7 @@ public final class GuideScenes {
      */
     public static List<String> build(ServerLevel level, Scene scene, BlockPos origin) {
         List<String> warnings = new ArrayList<>();
-        Showcase.Pad pad = new Showcase.Pad(level, origin, OwnerRecord.UNOWNED, warnings);
+        Site pad = new Site(level, origin, OwnerRecord.UNOWNED, warnings);
         pad.place(0, -1, scene.controllerZ, CreativeEnergyContent.CREATIVE_ENERGY_SOURCE.get(), null);
         pad.place(0, 0, scene.controllerZ, ControllerContent.CONTROLLER.get(), null);
         switch (scene) {
@@ -147,16 +150,16 @@ public final class GuideScenes {
         return root;
     }
 
-    private static void cable(Showcase.Pad pad, int x, int y, int z, int tier) {
+    private static void cable(Site pad, int x, int y, int z, int tier) {
         pad.cable(x, y, z, CableContent.cable(CableLook.PLAIN, tier).type().get(), null);
     }
 
     private static ItemStack itemCell(CellCasing casing) {
-        return Showcase.cell(casing, CellContent.ITEM_TYPE.id());
+        return Site.cell(casing, CellContent.ITEM_TYPE.id());
     }
 
     /** Controller, two cables, two drives stacked, a chest beside the cable. */
-    private static void firstNetwork(Showcase.Pad pad) {
+    private static void firstNetwork(Site pad) {
         cable(pad, 1, 0, 1, 1);
         cable(pad, 2, 0, 1, 1);
         pad.drive(3, 0, 1, Direction.NORTH, itemCell(CellCasing.SMALL), itemCell(CellCasing.SMALL),
@@ -166,7 +169,7 @@ public final class GuideScenes {
     }
 
     /** Tiers 4 down to 2 from the controller, a hub, then a tier-1 branch with a terminal and a drive. */
-    private static void cables(Showcase.Pad pad) {
+    private static void cables(Site pad) {
         cable(pad, 1, 0, 1, 4);
         cable(pad, 2, 0, 1, 3);
         cable(pad, 3, 0, 1, 2);
@@ -177,18 +180,18 @@ public final class GuideScenes {
     }
 
     /** Four drives beside the controller with cells of each casing, and a terminal on the controller. */
-    private static void drives(Showcase.Pad pad) {
+    private static void drives(Site pad) {
         pad.drive(1, 0, 0, Direction.NORTH, itemCell(CellCasing.SMALL), itemCell(CellCasing.SMALL),
                 itemCell(CellCasing.MEDIUM), itemCell(CellCasing.MEDIUM), itemCell(CellCasing.LARGE));
         pad.drive(2, 0, 0, Direction.NORTH, itemCell(CellCasing.LARGE), itemCell(CellCasing.BULK),
-                Showcase.cell(CellCasing.MEDIUM, CellContent.FLUID_TYPE.id()));
+                Site.cell(CellCasing.MEDIUM, CellContent.FLUID_TYPE.id()));
         pad.drive(1, 1, 0, Direction.NORTH, itemCell(CellCasing.SMALL));
         pad.drive(2, 1, 0, Direction.NORTH);
         pad.place(0, 1, 0, TerminalContent.TERMINAL.get(), Direction.NORTH);
     }
 
     /** A cable along the controller with the two terminals on its north side. */
-    private static void terminals(Showcase.Pad pad) {
+    private static void terminals(Site pad) {
         for (int x = 1; x <= 2; x++) {
             cable(pad, x, 0, 1, 1);
         }
@@ -197,7 +200,7 @@ public final class GuideScenes {
     }
 
     /** An import port on a chest, an export port on a furnace and a storage bus (port part) on a barrel. */
-    private static void ports(Showcase.Pad pad) {
+    private static void ports(Site pad) {
         for (int x = 1; x <= 3; x++) {
             cable(pad, x, 0, 2, 1);
         }
@@ -215,7 +218,7 @@ public final class GuideScenes {
         pad.set(3, 0, 1, Blocks.BARREL.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.UP));
     }
 
-    private static void port(Showcase.Pad pad, int x, PortMode mode) {
+    private static void port(Site pad, int x, PortMode mode) {
         PortBlockEntity port = pad.entity(pad.place(x, 0, 1, PortContent.PORT.get(), Direction.NORTH),
                 PortBlockEntity.class);
         if (port != null) {
@@ -227,7 +230,7 @@ public final class GuideScenes {
      * The Recipe Book's workers: an interface on a furnace, an interface part on a smoker and a Crafter along a cable,
      * with a Recipe Library (core and a shelf on top) at its end.
      */
-    private static void workers(Showcase.Pad pad) {
+    private static void workers(Site pad) {
         for (int x = 1; x <= 3; x++) {
             cable(pad, x, 0, 2, 1);
         }
@@ -245,7 +248,7 @@ public final class GuideScenes {
      * A CPU cluster: a core on the cable with its top in view, storage north of it, a cache east of it, a lane in the
      * corner and a second lane on top of that one.
      */
-    private static void cpu(Showcase.Pad pad) {
+    private static void cpu(Site pad) {
         cable(pad, 1, 0, 1, 1);
         pad.place(2, 0, 1, CpuContent.CORE_1.get(), null);
         pad.place(2, 0, 0, CpuContent.STORAGE.get(), null);
@@ -255,7 +258,7 @@ public final class GuideScenes {
     }
 
     /** An IO port and a drive on a cable. */
-    private static void ioPort(Showcase.Pad pad) {
+    private static void ioPort(Site pad) {
         cable(pad, 1, 0, 1, 1);
         cable(pad, 2, 0, 1, 1);
         pad.place(1, 0, 0, IoPortContent.IO_PORT.get(), Direction.NORTH);
@@ -263,7 +266,7 @@ public final class GuideScenes {
     }
 
     /** An interface fed by a hopper under a chest. */
-    private static void iface(Showcase.Pad pad) {
+    private static void iface(Site pad) {
         cable(pad, 1, 0, 1, 1);
         pad.place(1, 0, 0, InterfaceContent.INTERFACE.get(), Direction.NORTH);
         pad.set(0, 0, 0,
@@ -272,7 +275,7 @@ public final class GuideScenes {
     }
 
     /** A logic controller, a sensor on a chest and a condition switch with a lamp on top. */
-    private static void logic(Showcase.Pad pad) {
+    private static void logic(Site pad) {
         for (int x = 1; x <= 3; x++) {
             cable(pad, x, 0, 2, 1);
         }
@@ -284,7 +287,7 @@ public final class GuideScenes {
     }
 
     /** A fuel generator and the three energy cell tiers on a cable. */
-    private static void energy(Showcase.Pad pad) {
+    private static void energy(Site pad) {
         for (int x = 1; x <= 4; x++) {
             cable(pad, x, 0, 1, 1);
         }

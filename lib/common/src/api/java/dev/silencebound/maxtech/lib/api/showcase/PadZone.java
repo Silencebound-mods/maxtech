@@ -18,6 +18,11 @@ public enum PadZone {
     INPUTS(10, 0, 2, 4, 4, 6),
     /** The back: on top of a one-block platform Lib lays in the area's border colour. */
     MACHINERY(2, 1, 9, 11, 6, 5),
+    /**
+     * The machinery platform itself (pad y 0, under {@link #MACHINERY}): a station swaps platform blocks for cables
+     * here, so the machinery joins the cables in the floor below. Since Lib 0.38.0.
+     */
+    PLATFORM(2, 0, 9, 11, 1, 5),
     /** The floor layer itself (pad y -1), inside the border: cables run here. */
     FLOOR(1, -1, 1, 13, 1, 13);
 

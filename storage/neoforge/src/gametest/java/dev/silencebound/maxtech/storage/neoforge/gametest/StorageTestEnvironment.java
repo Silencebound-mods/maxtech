@@ -18,7 +18,6 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.crafting.job.CraftDelivery;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingMode;
-import dev.silencebound.maxtech.storage.dev.Showcase;
 import dev.silencebound.maxtech.storage.logic.controller.LogicEvents;
 import dev.silencebound.maxtech.storage.network.ChannelMode;
 import dev.silencebound.maxtech.storage.research.ResearchPreset;
@@ -282,9 +281,6 @@ record StorageTestEnvironment(String option, String value,
         LogicEvents.setListener(null);
         // Likewise a delivery test's requester lookup (CraftDeliveryGameTests).
         CraftDelivery.setPlayerLookup(null);
-        // Showcase builds reach above their tests' areas, and a showcase test that failed never got to its own clear:
-        // its stations would keep working through later batches, perf budgets among them.
-        Showcase.clear(level);
         StockKeepingGameTests.QUEUE.forgetAll();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int i = 0; i < AREAS.size(); i++) {

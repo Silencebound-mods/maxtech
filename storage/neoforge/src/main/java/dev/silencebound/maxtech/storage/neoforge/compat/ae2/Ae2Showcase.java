@@ -12,7 +12,8 @@ import appeng.blockentity.storage.DriveBlockEntity;
 import appeng.core.definitions.AEBlocks;
 import appeng.core.definitions.AEItems;
 import appeng.core.definitions.AEParts;
-import dev.silencebound.maxtech.storage.dev.ShowcaseBridges;
+import dev.silencebound.maxtech.storage.showcase.Bridges;
+import dev.silencebound.maxtech.storage.showcase.Later;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -20,12 +21,12 @@ import net.minecraft.server.level.ServerLevel;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The AE2 grid of the dev showcase's bridges station: a creative energy cell touching the bridge, an ME drive with a 1k
+ * The AE2 grid of the showcase's AE2 bridge station: a creative energy cell touching the bridge, an ME drive with a 1k
  * item cell on one side of it and an ME glass cable carrying an ME terminal on the other. The drive is placed with its
  * default north front, which must not face the cell (a drive does not connect on its front), so it sits beside the cell
  * rather than behind it. Once the grid is powered and booted it is stocked with the station's marker item and the
- * bridge is placed, as the {@code ae2_*} GameTests do (the bridge then finds an active node at once). Dev tooling;
- * registered only with AE2 loaded.
+ * bridge is placed, as the {@code ae2_*} GameTests do (the bridge then finds an active node at once). Registered only
+ * with AE2 loaded.
  */
 final class Ae2Showcase {
     private static final long STOCK = 256;
@@ -34,10 +35,10 @@ final class Ae2Showcase {
     }
 
     static void register() {
-        ShowcaseBridges.register(ShowcaseBridges.Foreign.AE2, Ae2Showcase::build);
+        Bridges.register(Bridges.Foreign.AE2, Ae2Showcase::build);
     }
 
-    private static ShowcaseBridges.Task build(ShowcaseBridges.Site site) {
+    private static Later.Task build(Bridges.Spot site) {
         ServerLevel level = site.level();
         BlockPos cell = site.pos(0, 0);
         BlockPos drivePos = site.pos(1, 0);
@@ -55,7 +56,7 @@ final class Ae2Showcase {
             site.warn("no AE2 terminal at " + cablePos.toShortString());
         }
         Direction towardsBridge = site.facing().getOpposite();
-        AEKey marker = Ae2Keys.ae(StorageKeys.of(ShowcaseBridges.Foreign.AE2.marker()));
+        AEKey marker = Ae2Keys.ae(StorageKeys.of(Bridges.Foreign.AE2.marker()));
         return () -> {
             if (!level.getBlockState(cell).is(AEBlocks.CREATIVE_ENERGY_CELL.block())) {
                 // Cleared meanwhile.

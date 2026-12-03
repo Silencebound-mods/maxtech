@@ -137,6 +137,7 @@ public final class ScreenshotMode {
             if (target != null && !HiddenSigns.station().map(target::equals).orElse(false)) {
                 Showcases.station(target).ifPresent(HiddenSigns::hide);
             }
+            HiddenSigns.tick();
         }
         if (captureIn > 0) {
             captureIn--;

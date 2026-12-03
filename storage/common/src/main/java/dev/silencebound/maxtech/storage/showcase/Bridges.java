@@ -1,4 +1,4 @@
-package dev.silencebound.maxtech.storage.dev;
+package dev.silencebound.maxtech.storage.showcase;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.storage.bridge.BridgeBlock;
@@ -13,40 +13,38 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Items;
 
 /**
- * The foreign networks of the showcase's bridges station. Common code never names AE2 or Refined Storage classes, so
- * each mod's compat registers a {@link Builder} here when that mod is loaded; a mod without one gets a sign on the pad
- * that names the dev-run flag instead. Registration at mod construction, building on the server thread. Dev tooling
- * only.
+ * The foreign networks of the showcase's AE2 and Refined Storage bridge stations. Common code never names AE2 or
+ * Refined Storage classes, so each mod's compat registers a {@link Builder} here when that mod is loaded; the station
+ * of a mod that is not loaded is not listed. Registration at mod construction, building on the server thread.
  */
-public final class ShowcaseBridges {
+public final class Bridges {
     private static final Map<Foreign, Builder> BUILDERS = new EnumMap<>(Foreign.class);
 
-    private ShowcaseBridges() {
+    private Bridges() {
     }
 
     /**
-     * The mods a bridge talks to, with the flag that adds each to the dev runs and the item its network is stocked
-     * with.
+     * The mods a bridge talks to, with their ids and the item each network is stocked with.
      */
     public enum Foreign {
-        AE2("AE2", "-PwithAe2=true"), REFINED_STORAGE("Refined Storage", "-PwithRs=true");
+        AE2("AE2", "ae2"), REFINED_STORAGE("Refined Storage", "refinedstorage");
 
         private final String english;
-        private final String flag;
+        private final String mod;
 
-        Foreign(String english, String flag) {
+        Foreign(String english, String mod) {
             this.english = english;
-            this.flag = flag;
+            this.mod = mod;
         }
 
-        /** The mod's name, as signs and the step wall show it. */
+        /** The mod's name, as the checklist shows it. */
         public String english() {
             return english;
         }
 
-        /** The Gradle flag that adds the mod to the dev runs. */
-        public String flag() {
-            return flag;
+        /** The mod's id. */
+        public String mod() {
+            return mod;
         }
 
         /** What the builder stocks the foreign network with, so the Storage terminal shows it came through. */
@@ -60,31 +58,24 @@ public final class ShowcaseBridges {
     public interface Builder {
         /**
          * Places a powered foreign network on {@code site} and returns the work that finishes it: stocking it with
-         * {@link Foreign#marker()} once it is up, then {@link Site#placeBridge()}. The showcase runs the task after
+         * {@link Foreign#marker()} once it is up, then {@link Spot#placeBridge()}. The showcase runs the task after
          * each server tick until it returns true, and gives up after a while.
          */
-        Task build(Site site);
-    }
-
-    /** Work a builder finishes over later ticks. */
-    @FunctionalInterface
-    public interface Task {
-        /** One try; true once done. Server thread, after the server tick. */
-        boolean tick();
+        Later.Task build(Spot site);
     }
 
     /**
      * Where a foreign network goes: in front of the bridge spot, two blocks deep along {@link #facing()} and three wide
      * across it. Positions outside that area may belong to the Storage network.
      */
-    public static final class Site {
+    public static final class Spot {
         private final ServerLevel level;
         private final BlockPos bridge;
         private final Direction facing;
         private final Direction across;
         private final List<String> warnings;
 
-        Site(ServerLevel level, BlockPos bridge, Direction facing, Direction across, List<String> warnings) {
+        Spot(ServerLevel level, BlockPos bridge, Direction facing, Direction across, List<String> warnings) {
             this.level = level;
             this.bridge = bridge.immutable();
             this.facing = facing;
