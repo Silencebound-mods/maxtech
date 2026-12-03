@@ -9,7 +9,7 @@ import dev.latvian.mods.kubejs.script.ScriptManager;
 import dev.latvian.mods.kubejs.script.ScriptType;
 import dev.silencebound.maxtech.lib.neoforge.compat.kubejs.MachineRecipeKeys;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.logic.ScriptNodes;
+import dev.silencebound.maxtech.lib.logic.ScriptNodes;
 import dev.silencebound.maxtech.storage.logic.controller.LogicEvents;
 import java.util.Map;
 import net.minecraft.resources.ResourceLocation;

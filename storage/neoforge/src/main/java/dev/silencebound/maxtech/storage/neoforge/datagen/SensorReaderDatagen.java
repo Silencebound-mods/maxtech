@@ -1,12 +1,12 @@
 package dev.silencebound.maxtech.storage.neoforge.datagen;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.sensor.reader.BlockMatch;
-import dev.silencebound.maxtech.storage.sensor.reader.PackReader;
+import dev.silencebound.maxtech.lib.logic.reader.BlockMatch;
+import dev.silencebound.maxtech.lib.logic.reader.PackReader;
 import dev.silencebound.maxtech.storage.sensor.PackReaderListener;
-import dev.silencebound.maxtech.storage.sensor.reader.ReaderPath;
-import dev.silencebound.maxtech.storage.sensor.reader.ReaderType;
-import dev.silencebound.maxtech.storage.sensor.reader.ReaderValue;
+import dev.silencebound.maxtech.lib.logic.reader.ReaderPath;
+import dev.silencebound.maxtech.lib.logic.reader.ReaderType;
+import dev.silencebound.maxtech.lib.logic.reader.ReaderValue;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;

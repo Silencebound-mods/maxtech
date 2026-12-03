@@ -7,7 +7,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.controller.module.SecuritySettings;
-import dev.silencebound.maxtech.storage.logic.GraphText;
+import dev.silencebound.maxtech.lib.logic.GraphText;
 import dev.silencebound.maxtech.storage.logic.controller.ControllerTexts;
 import dev.silencebound.maxtech.storage.logic.controller.GraphSharing;
 import dev.silencebound.maxtech.storage.logic.controller.LogicCard;

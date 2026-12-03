@@ -7,7 +7,7 @@ import dev.silencebound.maxtech.storage.config.StorageConfigNames;
 import dev.silencebound.maxtech.storage.dev.DevCommands;
 import dev.silencebound.maxtech.storage.neoforge.compat.ae2.Ae2Lang;
 import dev.silencebound.maxtech.storage.logic.template.BuiltInTemplates;
-import dev.silencebound.maxtech.storage.logic.template.LogicTemplate;
+import dev.silencebound.maxtech.lib.logic.template.LogicTemplate;
 import dev.silencebound.maxtech.storage.neoforge.compat.viewer.StorageRecipeViews;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import dev.silencebound.maxtech.storage.showcase.StorageShowcase;

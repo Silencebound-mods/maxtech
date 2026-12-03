@@ -17,7 +17,7 @@ import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.controller.module.ModuleKind;
 import dev.silencebound.maxtech.storage.controller.module.SecuritySettings;
-import dev.silencebound.maxtech.storage.logic.LogicLang;
+import dev.silencebound.maxtech.lib.logic.LogicLang;
 import dev.silencebound.maxtech.storage.logic.controller.HistoryEntry;
 import dev.silencebound.maxtech.storage.logic.controller.LogicContent;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;

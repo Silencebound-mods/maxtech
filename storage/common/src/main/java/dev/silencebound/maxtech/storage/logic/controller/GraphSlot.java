@@ -2,10 +2,10 @@ package dev.silencebound.maxtech.storage.logic.controller;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.silencebound.maxtech.storage.logic.LogicGraph;
-import dev.silencebound.maxtech.storage.logic.LogicMemory;
-import dev.silencebound.maxtech.storage.logic.LogicNode;
-import dev.silencebound.maxtech.storage.logic.editor.LiveLine;
+import dev.silencebound.maxtech.lib.logic.LogicGraph;
+import dev.silencebound.maxtech.lib.logic.LogicMemory;
+import dev.silencebound.maxtech.lib.logic.LogicNode;
+import dev.silencebound.maxtech.lib.logic.editor.LiveLine;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;

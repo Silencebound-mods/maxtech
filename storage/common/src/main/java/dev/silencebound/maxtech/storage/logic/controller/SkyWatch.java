@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.storage.logic.WatchKind;
+import dev.silencebound.maxtech.lib.logic.WatchKind;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.util.Optional;

@@ -10,7 +10,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.crafter.CrafterCards;
 import dev.silencebound.maxtech.storage.crafting.job.CraftLimits;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingMode;
-import dev.silencebound.maxtech.storage.logic.ForEach;
+import dev.silencebound.maxtech.lib.logic.ForEach;
 import dev.silencebound.maxtech.storage.logic.controller.GraphSlot;
 import dev.silencebound.maxtech.storage.logic.controller.HistoryEntry;
 import dev.silencebound.maxtech.storage.logic.controller.SharedVariable;

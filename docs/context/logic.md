@@ -8,13 +8,13 @@ Orientation for the Logic Controller, rules, sensors, the logic remote and the n
 
 | Layer | Types | Role |
 | --- | --- | --- |
-| Pure rule core (`logic/`) | `LogicGraph<K>`, `LogicNode`, `Wire`, `NodeType`, `NodeTypes`, `Op`, `SettingSpec`, `LogicCompiler`, `CompiledGraph`, `LogicEvaluator<K>`, `LogicMemory` | No level access; `K` is `StackKey` in game and `String` in JUnit. Node type and setting ids are saved: never change them. `Parameters`, `RuleCalls`, `Pools`, `Sequences`, `ForEach` are pure helpers. |
+| Pure rule core (Lib: `lib/common/src/main/java/dev/silencebound/maxtech/lib/logic/`, internal) | `LogicGraph<K>`, `LogicNode`, `Wire`, `NodeType`, `NodeTypes`, `Op`, `SettingSpec`, `LogicCompiler`, `CompiledGraph`, `LogicEvaluator<K>`, `LogicMemory` | No level access; `K` is `StackKey` in game and `String` in JUnit. Node type and setting ids are saved: never change them. The Storage-shaped node types, ops and `HostServices` sit here until the logic move's PR D makes them Storage behaviours. `Parameters`, `RuleCalls`, `Pools`, `Sequences`, `ForEach` are pure helpers. |
 | Context | `LogicContext<K>` | What a run reads and how its actions leave; implemented by the controller, faked in tests. |
 | Controller (`logic/controller/`) | `LogicControllerBlock(Entity)`, `LogicWorker`, `GraphSlot`, `RuleInstance`, `TeamBudget`, `SensorSource`, `ControllerLog`, `LogicAction`, `LogicEvents` | The device. `LogicWorker` holds the graphs, compiles them, subscribes to exactly what running graphs watch (`Watch`, `WatchKind`) and runs them as a task on the network scheduler under the team budgets. |
 | Sensors (`sensor/`) | `SensorBlock`, `SensorPart`, `SensorWorker`, `SensorValue`, `SensorRef`, `MachineReader` | Read the block in front and expose named values; `SensorSource` is what the controller reads. Event driven; reads cost checks. |
 | Remote (`logic/remote/`) | `LogicRemoteItem`, `LogicRemoteMenu`, `RemoteNotices` | Bound to a network; shows notices, pauses and resumes rules; pings on new notices, at most once per player per interval. |
 | Log | `network/NetworkNotices` (unsaved, last lines), `ControllerLog` | Notify nodes and failed actions post; notices sent to the `displays` channel feed the logic-notices display source. |
-| Editor and sharing | `logic/editor/`, `logic/template/`, `logic/controller/GraphSharing`, `logic/admin/`, `RuleCards` | Node editor, templates, cards, admin list. |
+| Editor and sharing | Lib's `logic/editor/`, `logic/template/` and `logic/reader/` (pack readers); Storage's `logic/template/BuiltInTemplates`, `logic/controller/GraphSharing`, `LogicDataFolders` (both data folders), `logic/admin/`, `RuleCards` | Node editor, templates, cards, admin list. |
 
 ## Event and threading model
 

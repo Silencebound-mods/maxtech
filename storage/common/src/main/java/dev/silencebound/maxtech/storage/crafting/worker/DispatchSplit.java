@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.worker;
 
-import dev.silencebound.maxtech.storage.logic.ShareSplit;
+import dev.silencebound.maxtech.lib.logic.ShareSplit;
 import org.jspecify.annotations.Nullable;
 
 /**

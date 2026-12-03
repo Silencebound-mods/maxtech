@@ -1,0 +1,6 @@
+{
+  "blocks": ["minecraft:lodestone"],
+  "values": {
+    "lib_marker": "Level"
+  }
+}

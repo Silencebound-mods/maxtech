@@ -2,9 +2,9 @@ package dev.silencebound.maxtech.storage.logic.admin;
 
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.logic.GraphChange;
-import dev.silencebound.maxtech.storage.logic.GraphError;
-import dev.silencebound.maxtech.storage.logic.LogicLang;
+import dev.silencebound.maxtech.lib.logic.GraphChange;
+import dev.silencebound.maxtech.lib.logic.GraphError;
+import dev.silencebound.maxtech.lib.logic.LogicLang;
 import dev.silencebound.maxtech.storage.logic.admin.client.AdminClient;
 import dev.silencebound.maxtech.storage.logic.controller.HistoryEntry;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;

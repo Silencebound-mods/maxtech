@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.controller;
 
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.logic.NetworkRef;
+import dev.silencebound.maxtech.lib.logic.NetworkRef;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.NetworkNames;
 import dev.silencebound.maxtech.storage.registry.ModContent;

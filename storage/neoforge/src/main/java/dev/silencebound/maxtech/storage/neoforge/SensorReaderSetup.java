@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.sensor.PackReaderListener;
-import dev.silencebound.maxtech.storage.sensor.reader.PackReaders;
+import dev.silencebound.maxtech.lib.logic.reader.PackReaders;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;

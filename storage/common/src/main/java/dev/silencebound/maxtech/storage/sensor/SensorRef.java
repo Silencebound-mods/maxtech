@@ -33,8 +33,8 @@ import org.jspecify.annotations.Nullable;
  * <li>{@code fluids.total}, {@code fluids.capacity}: millibuckets in the target's fluid handler, and the room;
  * <li>{@code fluid.<fluid id>}: the millibuckets of one fluid;
  * <li>{@code tank.<n>.amount}, {@code tank.<n>.capacity}: one tank of a fluid handler with several, counted from 1;
- * <li>{@code data.<name>}: a value a pack reader names
- * ({@link dev.silencebound.maxtech.storage.sensor.reader.PackReader}), read from the target's saved data.
+ * <li>{@code data.<name>}: a value a pack reader names ({@link dev.silencebound.maxtech.lib.logic.reader.PackReader}),
+ * read from the target's saved data.
  * </ul>
  *
  * Immutable.

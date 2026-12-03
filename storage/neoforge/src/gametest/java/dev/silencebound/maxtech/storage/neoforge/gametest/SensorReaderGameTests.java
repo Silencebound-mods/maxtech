@@ -8,10 +8,10 @@ import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
-import dev.silencebound.maxtech.storage.logic.LogicEvaluator;
-import dev.silencebound.maxtech.storage.logic.LogicGraph;
-import dev.silencebound.maxtech.storage.logic.NodeTypes;
-import dev.silencebound.maxtech.storage.logic.RunTrace;
+import dev.silencebound.maxtech.lib.logic.LogicEvaluator;
+import dev.silencebound.maxtech.lib.logic.LogicGraph;
+import dev.silencebound.maxtech.lib.logic.NodeTypes;
+import dev.silencebound.maxtech.lib.logic.RunTrace;
 import dev.silencebound.maxtech.storage.logic.controller.LogicContent;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
@@ -27,7 +27,7 @@ import dev.silencebound.maxtech.storage.sensor.SensorTexts;
 import dev.silencebound.maxtech.storage.sensor.SensorUnit;
 import dev.silencebound.maxtech.storage.sensor.SensorValue;
 import dev.silencebound.maxtech.storage.sensor.SensorWorker;
-import dev.silencebound.maxtech.storage.sensor.reader.PackReaders;
+import dev.silencebound.maxtech.lib.logic.reader.PackReaders;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -269,6 +269,8 @@ public final class SensorReaderGameTests {
                 loaded.add(reader.id().toString());
             }
             helper.assertTrue(loaded.contains(TANK_READER), "the test reader loaded: " + loaded);
+            // Lib's folder loads too; its sensor_tank.json loses to Storage's (data.level above reads Storage's path).
+            helper.assertTrue(loaded.contains("maxtech_storage:test/lib_folder"), "Lib's folder loaded: " + loaded);
             helper.assertFalse(loaded.contains("maxtech_storage:test/broken"), "the broken reader loaded");
             helper.assertFalse(loaded.contains("maxtech_storage:test/absent_mod"), "the absent mod's reader loaded");
         }).thenSucceed();

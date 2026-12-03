@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.logic.controller;
 
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.storage.logic.LogicContext;
+import dev.silencebound.maxtech.lib.logic.LogicContext;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import java.util.List;
 import java.util.UUID;

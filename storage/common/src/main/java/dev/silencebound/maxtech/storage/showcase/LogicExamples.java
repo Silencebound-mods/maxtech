@@ -1,12 +1,12 @@
 package dev.silencebound.maxtech.storage.showcase;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.storage.logic.LogicGraph;
-import dev.silencebound.maxtech.storage.logic.LogicNode;
-import dev.silencebound.maxtech.storage.logic.NodeSettings;
-import dev.silencebound.maxtech.storage.logic.NodeType;
-import dev.silencebound.maxtech.storage.logic.NodeTypes;
-import dev.silencebound.maxtech.storage.logic.Wire;
+import dev.silencebound.maxtech.lib.logic.LogicGraph;
+import dev.silencebound.maxtech.lib.logic.LogicNode;
+import dev.silencebound.maxtech.lib.logic.NodeSettings;
+import dev.silencebound.maxtech.lib.logic.NodeType;
+import dev.silencebound.maxtech.lib.logic.NodeTypes;
+import dev.silencebound.maxtech.lib.logic.Wire;
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import java.util.ArrayList;
 import java.util.List;

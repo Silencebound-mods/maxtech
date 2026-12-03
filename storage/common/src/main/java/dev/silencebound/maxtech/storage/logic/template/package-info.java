@@ -1,6 +1,6 @@
 /**
- * Logic rule templates from datapacks (M7L2 sharing): the file format, the reload listener that loads them, and the
- * templates in Storage's jar. The Logic Controller's Templates list adds one switched off.
+ * Storage's built-in rule templates: the logic showcase's examples, written to Storage's data by datagen. The template
+ * format and the loaded set are Lib's ({@code dev.silencebound.maxtech.lib.logic.template}).
  */
 @NullMarked
 package dev.silencebound.maxtech.storage.logic.template;

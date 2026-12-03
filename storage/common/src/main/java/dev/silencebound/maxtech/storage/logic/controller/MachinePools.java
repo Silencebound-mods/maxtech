@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
 import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
-import dev.silencebound.maxtech.storage.logic.Pools;
+import dev.silencebound.maxtech.lib.logic.Pools;
 import dev.silencebound.maxtech.storage.network.LogicMover;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.NetworkState;

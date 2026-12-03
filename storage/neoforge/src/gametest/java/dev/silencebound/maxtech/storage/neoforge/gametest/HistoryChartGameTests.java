@@ -26,7 +26,7 @@ import dev.silencebound.maxtech.storage.display.DisplayTextSave;
 import dev.silencebound.maxtech.storage.display.DisplayUpdate;
 import dev.silencebound.maxtech.storage.display.DisplayViewers;
 import dev.silencebound.maxtech.storage.history.ValueRing;
-import dev.silencebound.maxtech.storage.logic.LogicGraph;
+import dev.silencebound.maxtech.lib.logic.LogicGraph;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerMenu;
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;

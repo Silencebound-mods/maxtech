@@ -29,26 +29,26 @@ import dev.silencebound.maxtech.storage.display.DisplayText;
 import dev.silencebound.maxtech.storage.display.task.TaskBoards;
 import dev.silencebound.maxtech.storage.display.task.TaskNames;
 import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
-import dev.silencebound.maxtech.storage.logic.CompileResult;
-import dev.silencebound.maxtech.storage.logic.CompiledGraph;
-import dev.silencebound.maxtech.storage.logic.GraphChange;
-import dev.silencebound.maxtech.storage.logic.GraphError;
-import dev.silencebound.maxtech.storage.logic.LogicCompiler;
-import dev.silencebound.maxtech.storage.logic.HostServices;
-import dev.silencebound.maxtech.storage.logic.LogicContext;
-import dev.silencebound.maxtech.storage.logic.LogicEvaluator;
-import dev.silencebound.maxtech.storage.logic.LogicGraph;
-import dev.silencebound.maxtech.storage.logic.LogicLang;
-import dev.silencebound.maxtech.storage.logic.LogicMemory;
-import dev.silencebound.maxtech.storage.logic.NetworkRef;
-import dev.silencebound.maxtech.storage.logic.NodeTypes;
-import dev.silencebound.maxtech.storage.logic.Parameters;
-import dev.silencebound.maxtech.storage.logic.Pools;
-import dev.silencebound.maxtech.storage.logic.RuleCalls;
-import dev.silencebound.maxtech.storage.logic.SettingSpec;
-import dev.silencebound.maxtech.storage.logic.SettingValue;
-import dev.silencebound.maxtech.storage.logic.Watch;
-import dev.silencebound.maxtech.storage.logic.WatchKind;
+import dev.silencebound.maxtech.lib.logic.CompileResult;
+import dev.silencebound.maxtech.lib.logic.CompiledGraph;
+import dev.silencebound.maxtech.lib.logic.GraphChange;
+import dev.silencebound.maxtech.lib.logic.GraphError;
+import dev.silencebound.maxtech.lib.logic.LogicCompiler;
+import dev.silencebound.maxtech.lib.logic.HostServices;
+import dev.silencebound.maxtech.lib.logic.LogicContext;
+import dev.silencebound.maxtech.lib.logic.LogicEvaluator;
+import dev.silencebound.maxtech.lib.logic.LogicGraph;
+import dev.silencebound.maxtech.lib.logic.LogicLang;
+import dev.silencebound.maxtech.lib.logic.LogicMemory;
+import dev.silencebound.maxtech.lib.logic.NetworkRef;
+import dev.silencebound.maxtech.lib.logic.NodeTypes;
+import dev.silencebound.maxtech.lib.logic.Parameters;
+import dev.silencebound.maxtech.lib.logic.Pools;
+import dev.silencebound.maxtech.lib.logic.RuleCalls;
+import dev.silencebound.maxtech.lib.logic.SettingSpec;
+import dev.silencebound.maxtech.lib.logic.SettingValue;
+import dev.silencebound.maxtech.lib.logic.Watch;
+import dev.silencebound.maxtech.lib.logic.WatchKind;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.ByteCapacity;
 import dev.silencebound.maxtech.storage.network.ContentsWatcher;
@@ -428,6 +428,9 @@ public final class LogicWorker
             }
         }
     }
+
+    // What service() hands out for every host service: the worker itself, in one Optional.
+    private final Optional<LogicWorker> self = Optional.of(this);
     private final NetworkDevice device;
     private final Host host;
     private final ObjectArrayList<Graph> graphs = new ObjectArrayList<>();
@@ -3425,10 +3428,12 @@ public final class LogicWorker
         };
     }
 
-    /** The worker offers every host service itself. */
+    /** The worker offers every host service itself, through one {@code Optional} made once. */
+    // Unchecked: self holds this worker, and type.isInstance(this) checked it is a T.
+    @SuppressWarnings("unchecked")
     @Override
-    public <T> @Nullable T service(Class<T> type) {
-        return type.isInstance(this) ? type.cast(this) : null;
+    public <T> Optional<T> service(Class<T> type) {
+        return type.isInstance(this) ? (Optional<T>) self : Optional.empty();
     }
 
     @Override
