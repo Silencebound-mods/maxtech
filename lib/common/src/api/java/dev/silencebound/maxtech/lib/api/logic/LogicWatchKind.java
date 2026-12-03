@@ -14,7 +14,11 @@ import org.jetbrains.annotations.ApiStatus;
  */
 @ApiStatus.Experimental
 public interface LogicWatchKind {
-    /** The kind's id, {@code namespace:path}; for logs and checks only, never saved. */
+    /**
+     * The kind's id, {@code namespace:path}. A host may save it in keys of what a rule last read (Storage's controller
+     * does for kinds that are not enum constants, which it keys by the constant's name), so keep a released kind's id
+     * and enum constant name.
+     */
     String id();
 
     /**

@@ -1,7 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
-import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
@@ -25,6 +24,7 @@ import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEnt
 import dev.silencebound.maxtech.storage.logic.controller.LogicEvents;
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.logic.controller.TeamBudget;
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;

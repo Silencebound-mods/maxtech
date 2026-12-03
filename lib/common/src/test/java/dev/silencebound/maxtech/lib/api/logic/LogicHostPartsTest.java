@@ -209,6 +209,24 @@ class LogicHostPartsTest {
         }
 
         @Override
+        public void setNumber(int output, long value) {
+        }
+
+        @Override
+        public void setYes(int output, boolean value) {
+        }
+
+        @Override
+        public void fire(int output) {
+            fire(type.outputs().get(output).name());
+        }
+
+        @Override
+        public boolean isUsed(int output) {
+            return true;
+        }
+
+        @Override
         public long watched(int watch) {
             return 0;
         }

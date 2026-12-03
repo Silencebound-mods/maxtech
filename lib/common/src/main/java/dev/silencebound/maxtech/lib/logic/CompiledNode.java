@@ -154,6 +154,10 @@ final class CompiledNode<K> {
         final String[] outputNames;
         /** Per output, whether a wire leaves it. */
         final boolean[] used;
+        /** {@link #used} of the first 64 outputs as bits, output 0 lowest; later outputs read {@link #used}. */
+        final long usedMask;
+        /** Memory slots the node keeps ({@link LogicNodeType#memory()}). */
+        final int memory;
         /**
          * Per setting (the type's order): its name, number (choice index, 1 or 0 for a flag), text, item and whether
          * set.
@@ -197,6 +201,12 @@ final class CompiledNode<K> {
             this.inputNames = names(inputs);
             this.outputNames = names(outputs);
             this.used = used;
+            long mask = 0;
+            for (int i = 0; i < used.length && i < Long.SIZE; i++) {
+                mask |= used[i] ? 1L << i : 0;
+            }
+            this.usedMask = mask;
+            this.memory = api.memory();
             this.settingNames = settingNames;
             this.settingKinds = settingKinds;
             this.numbers = numbers;

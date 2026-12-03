@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 class NodeTypesTest {
     @Test
     void everyOpHasANodeType() {
+        new TestGraph();
         Set<Op> ops = new HashSet<>();
         for (NodeType type : NodeTypes.all()) {
             ops.add(type.op());
@@ -81,6 +82,10 @@ class NodeTypesTest {
     void everyKeyHasPlainEnglish() {
         Map<String, String> english = LogicLang.english();
         for (NodeType type : NodeTypes.all()) {
+            if (type.id().startsWith("testmod:")) {
+                // A test's stand-in for another mod's node brings no lang.
+                continue;
+            }
             assertNotNull(english.get(type.nameKey()), type.id());
             assertNotNull(english.get(type.category().nameKey()), type.id());
             for (Port port : type.inputs()) {
@@ -107,6 +112,9 @@ class NodeTypesTest {
         Map<String, String> english = LogicLang.english();
         UnaryOperator<String> lang = key -> english.getOrDefault(key, key);
         for (NodeType type : NodeTypes.all()) {
+            if (type.id().startsWith("testmod:")) {
+                continue;
+            }
             assertNotNull(english.get(type.descriptionKey()), type + " has no description");
             String template = english.get(type.sentenceKey());
             assertNotNull(template, type + " has no sentence");
@@ -131,6 +139,7 @@ class NodeTypesTest {
 
     @Test
     void theCommonSetIsSmallAndCoversEveryKindOfWork() {
+        new TestGraph();
         Set<NodeCategory> categories = new HashSet<>();
         int common = 0;
         for (NodeType type : NodeTypes.all()) {

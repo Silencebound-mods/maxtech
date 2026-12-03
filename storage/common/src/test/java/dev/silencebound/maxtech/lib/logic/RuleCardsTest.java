@@ -37,6 +37,10 @@ class RuleCardsTest {
     @Test
     void everyNodeTypeReadsAlone() {
         for (NodeType type : NodeTypes.all()) {
+            if (type.id().startsWith("testmod:")) {
+                // A test's stand-in for another mod's node brings no lang.
+                continue;
+            }
             RuleCard card = card(new TestGraph().node(1, type));
             assertFalse(card.lines().isEmpty(), type.id());
             for (RuleCard.Line line : card.lines()) {

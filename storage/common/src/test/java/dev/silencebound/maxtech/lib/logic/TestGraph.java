@@ -1,11 +1,21 @@
 package dev.silencebound.maxtech.lib.logic;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.UnaryOperator;
 
 /** Builds test graphs with items as plain strings. */
 final class TestGraph {
+    static {
+        // Storage's node types register as their classes load, as during mod construction; tests that list every type
+        // see them whatever ran first.
+        NodeTypes.init();
+        StorageNodes.init();
+        StorageActions.init();
+    }
+
     private final List<LogicNode<String>> nodes = new ArrayList<>();
     private final List<Wire> wires = new ArrayList<>();
 

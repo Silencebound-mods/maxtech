@@ -25,14 +25,14 @@ class BehaviourActionsTest {
         if (context.fired("in")) {
             throw new IllegalStateException("broken");
         }
-    }, 0);
+    }, 0, LogicCategory.CHECK);
 
     /** Another mod's action node: asks for its action when "in" fires; it adds a line to the host's log. */
     private static final NodeType MARKS = register("testmod:marks", context -> {
         if (context.fired("in")) {
             context.act(new Mark("marked"));
         }
-    }, 3);
+    }, 3, LogicCategory.ACT);
 
     /** Another mod's action: one line in the fake's log. */
     private record Mark(String line) implements NodeAction {
@@ -43,12 +43,17 @@ class BehaviourActionsTest {
     }
 
     private static NodeType register(String id, dev.silencebound.maxtech.lib.api.logic.NodeBehaviour behaviour,
-            int points) {
+            int points, LogicCategory category) {
         NodeTypes.init();
         StorageActions.init();
         if (LogicRegistry.node(id).isEmpty()) {
-            LogicRegistry.register(LogicNodeType.builder("testmod", id).category(LogicCategory.ACT).actionPoints(points)
-                    .input("in", LogicPortType.EVENT).behaviour(behaviour).build());
+            LogicNodeType.Builder builder = LogicNodeType.builder("testmod", id).category(category).actionPoints(points)
+                    .input("in", LogicPortType.EVENT).behaviour(behaviour);
+            if (category != LogicCategory.ACT) {
+                // Only actions have no outputs.
+                builder.output("out", LogicPortType.EVENT);
+            }
+            LogicRegistry.register(builder.build());
         }
         return NodeTypes.byId(id).orElseThrow();
     }
