@@ -35,6 +35,17 @@ public final class EditorLang {
     public static final String ZOOM_FIT_LABEL = key("zoom_fit_label", "Fit");
     public static final String ZOOM_FIT = key("zoom_fit", "Fit the whole rule in view");
 
+    public static final String GROUP_DEFAULT = key("group_default", "Group");
+    public static final String GROUP_TIP = key("group_tip",
+            "Drag to move the group. Double-click to rename; the arrow folds it, the square changes its colour. Del removes the frame.");
+    public static final String TOOL_GROUP = key("tool_group", "Group the selected nodes in a titled frame");
+    public static final String TOOL_LEFT = key("tool_left", "Align the selected nodes to the left");
+    public static final String TOOL_TOP = key("tool_top", "Align the selected nodes to the top");
+    public static final String TOOL_SPREAD_H = key("tool_spread_h", "Space the selected nodes evenly across");
+    public static final String TOOL_SPREAD_V = key("tool_spread_v", "Space the selected nodes evenly down");
+    public static final String TOOL_TIDY = key("tool_tidy",
+            "Tidy into columns, left to right (the selection, or the whole rule)");
+
     private EditorLang() {
     }
 

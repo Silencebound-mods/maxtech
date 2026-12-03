@@ -11,10 +11,12 @@ import java.util.List;
  * {@link CompiledGraph} or a list of errors. Immutable.
  *
  * <p>
- * Saved as {@code {"version": 1, "nodes": [...], "wires": [...]}}. A graph saved by a newer format version fails to
- * decode rather than losing what it does not understand; older versions are upgraded here when the format changes. The
- * codec caps list sizes ({@link #HARD_MAX_NODES}, {@link #HARD_MAX_WIRES}) so a bad payload cannot allocate much; the
- * configured size limit is the compiler's.
+ * Saved as {@code {"version": 1, "nodes": [...], "wires": [...]}}, plus {@code "groups": [...]} only when the rule has
+ * groups (frames with titles around nodes, drawn by the editor and ignored by the compiler), so a rule without groups
+ * saves exactly as it did before they existed and older saves load unchanged. A graph saved by a newer format version
+ * fails to decode rather than losing what it does not understand; older versions are upgraded here when the format
+ * changes. The codec caps list sizes ({@link #HARD_MAX_NODES}, {@link #HARD_MAX_WIRES}) so a bad payload cannot
+ * allocate much; the configured size limit is the compiler's.
  *
  * @param <K>
  *            what item settings hold
@@ -22,8 +24,10 @@ import java.util.List;
  *            the nodes
  * @param wires
  *            the wires
+ * @param groups
+ *            the editor's titled frames around nodes; empty for most rules
  */
-public record LogicGraph<K>(List<LogicNode<K>> nodes, List<Wire> wires) {
+public record LogicGraph<K>(List<LogicNode<K>> nodes, List<Wire> wires, List<NodeGroup> groups) {
     /** The format version this code writes. */
     public static final int FORMAT_VERSION = 1;
     /** Most nodes the codec reads, whatever the config allows. */
@@ -34,6 +38,12 @@ public record LogicGraph<K>(List<LogicNode<K>> nodes, List<Wire> wires) {
     public LogicGraph {
         nodes = List.copyOf(nodes);
         wires = List.copyOf(wires);
+        groups = List.copyOf(groups);
+    }
+
+    /** A graph without groups. */
+    public LogicGraph(List<LogicNode<K>> nodes, List<Wire> wires) {
+        this(nodes, wires, List.of());
     }
 
     public static <K> LogicGraph<K> empty() {
@@ -57,8 +67,11 @@ public record LogicGraph<K>(List<LogicNode<K>> nodes, List<Wire> wires) {
                 .group(version.fieldOf("version").forGetter(graph -> FORMAT_VERSION),
                         node.listOf(0, HARD_MAX_NODES).optionalFieldOf("nodes", List.of()).forGetter(LogicGraph::nodes),
                         Wire.CODEC.listOf(0, HARD_MAX_WIRES).optionalFieldOf("wires", List.of())
-                                .forGetter(LogicGraph::wires))
-                .apply(instance, (formatVersion, nodes, wires) -> new LogicGraph<>(nodes, wires)));
+                                .forGetter(LogicGraph::wires),
+                        NodeGroup.CODEC.listOf(0, NodeGroup.HARD_MAX).optionalFieldOf("groups", List.of())
+                                .forGetter(LogicGraph::groups))
+                .apply(instance, (formatVersion, nodes, wires, groups) -> new LogicGraph<>(nodes, wires,
+                        NodeGroup.pruned(groups, nodes))));
     }
 
     /** The node with id {@code id}, or null. */
@@ -76,13 +89,13 @@ public record LogicGraph<K>(List<LogicNode<K>> nodes, List<Wire> wires) {
     public LogicGraph<K> with(LogicNode<K> node) {
         List<LogicNode<K>> copy = new ArrayList<>(nodes);
         copy.add(node);
-        return new LogicGraph<>(copy, wires);
+        return new LogicGraph<>(copy, wires, groups);
     }
 
     /** A copy with {@code wire} added. */
     public LogicGraph<K> with(Wire wire) {
         List<Wire> copy = new ArrayList<>(wires);
         copy.add(wire);
-        return new LogicGraph<>(nodes, copy);
+        return new LogicGraph<>(nodes, copy, groups);
     }
 }
