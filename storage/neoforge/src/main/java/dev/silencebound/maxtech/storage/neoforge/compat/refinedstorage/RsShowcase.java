@@ -7,7 +7,8 @@ import com.refinedmods.refinedstorage.common.api.support.network.InWorldNetworkN
 import com.refinedmods.refinedstorage.common.api.support.network.NetworkNodeContainerProvider;
 import com.refinedmods.refinedstorage.common.storage.AbstractDiskContainerBlockEntity;
 import com.refinedmods.refinedstorage.neoforge.api.RefinedStorageNeoForgeApi;
-import dev.silencebound.maxtech.storage.dev.ShowcaseBridges;
+import dev.silencebound.maxtech.storage.showcase.Bridges;
+import dev.silencebound.maxtech.storage.showcase.Later;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -21,11 +22,11 @@ import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The Refined Storage network of the dev showcase's bridges station: an RS cable touching the bridge, a creative
- * controller behind it, a disk drive on one side of the cable and a grid on the other. Once the network is up the drive
- * gets a 1k disk, then the network is stocked with the station's marker item and the bridge is placed. An RS disk gets
- * its storage only while it ticks in a player's inventory, so the builder ticks it once in a fake player's before
- * putting it in the drive. Dev tooling; registered only with Refined Storage loaded.
+ * The Refined Storage network of the showcase's Refined Storage bridge station: an RS cable touching the bridge, a
+ * creative controller behind it, a disk drive on one side of the cable and a grid on the other. Once the network is up
+ * the drive gets a 1k disk, then the network is stocked with the station's marker item and the bridge is placed. An RS
+ * disk gets its storage only while it ticks in a player's inventory, so the builder ticks it once in a fake player's
+ * before putting it in the drive. Registered only with Refined Storage loaded.
  */
 final class RsShowcase {
     private static final long STOCK = 256;
@@ -34,14 +35,14 @@ final class RsShowcase {
     }
 
     static void register() {
-        ShowcaseBridges.register(ShowcaseBridges.Foreign.REFINED_STORAGE, RsShowcase::build);
+        Bridges.register(Bridges.Foreign.REFINED_STORAGE, RsShowcase::build);
     }
 
     private static Block block(String path) {
         return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath(RefinedStorageCompat.MOD_ID, path));
     }
 
-    private static ShowcaseBridges.Task build(ShowcaseBridges.Site site) {
+    private static Later.Task build(Bridges.Spot site) {
         ServerLevel level = site.level();
         BlockPos cable = site.pos(0, 0);
         BlockPos drivePos = site.pos(1, 0);
@@ -77,8 +78,7 @@ final class RsShowcase {
                 return false;
             }
             if (root.insert(
-                    Objects.requireNonNull(
-                            RsKeys.resource(StorageKeys.of(ShowcaseBridges.Foreign.REFINED_STORAGE.marker()))),
+                    Objects.requireNonNull(RsKeys.resource(StorageKeys.of(Bridges.Foreign.REFINED_STORAGE.marker()))),
                     STOCK, Action.EXECUTE, RsKeys.ACTOR) <= 0) {
                 // The disk is not in the network yet.
                 return false;

@@ -1,4 +1,4 @@
-/** NeoForge glue for the dev showcase command and the dev client's scene-shot command. */
+/** NeoForge glue for the dev-only scene and logic commands. */
 @NullMarked
 package dev.silencebound.maxtech.storage.neoforge.dev;
 

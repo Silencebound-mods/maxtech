@@ -26,9 +26,6 @@ import dev.silencebound.maxtech.storage.neoforge.compat.refinedstorage.RefinedSt
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
-import dev.silencebound.maxtech.storage.dev.Showcase;
-import dev.silencebound.maxtech.storage.dev.ShowcaseBridges;
-import dev.silencebound.maxtech.storage.dev.ShowcaseStation;
 import java.util.Objects;
 import net.minecraft.server.level.ServerLevel;
 import java.util.ArrayList;
@@ -85,7 +82,6 @@ public final class RsGameTests {
             register("rs_two_bridges_once", helper -> WithRs.twoBridges(helper));
             register("rs_unmount_on_break", helper -> WithRs.unmountOnBreak(helper));
             register("rs_merge_split", helper -> WithRs.mergeSplit(helper));
-            register("rs_showcase_bridges", helper -> WithRs.showcase(helper));
             register("rs_components_round_trip", helper -> WithRs.componentsRoundTrip(helper));
             register("rs_components_large", helper -> WithRs.componentsLarge(helper));
         }
@@ -574,42 +570,6 @@ public final class RsGameTests {
                         helper.assertValueEqual(network.contents().amount(DIAMOND), 3L, "diamonds once");
                         helper.assertValueEqual(network.contents().amount(COBBLE), 9L, "cobble once");
                     }).thenSucceed();
-        }
-
-        /**
-         * The showcase's bridges station with Refined Storage: the RS network gets its disk, is stocked and gets its
-         * bridge; the Storage network lists RS's prismarine shards and RS the station's cobblestone.
-         */
-        static void showcase(GameTestHelper helper) {
-            ServerLevel level = helper.getLevel();
-            Showcase.Build build = Showcase.build(level, helper.absolutePos(new BlockPos(1, 1, 1)),
-                    List.of(ShowcaseStation.BRIDGES), null);
-            helper.assertTrue(build.warnings().isEmpty(), "builder warnings: " + build.warnings());
-            BlockPos pad = Objects.requireNonNull(build.pads().get(ShowcaseStation.BRIDGES));
-            BlockPos hub = Objects.requireNonNull(build.hubs().get(ShowcaseStation.BRIDGES));
-            helper.startSequence().thenWaitUntil(() -> {
-                helper.assertFalse(Showcase.stocking(), "the showcase is still stocking");
-                NetworkState network = StorageNetworks.network(level, StorageNetworks.ID, hub);
-                if (network == null) {
-                    throw new GameTestAssertException("no Storage network");
-                }
-                helper.assertTrue(level.getBlockEntity(pad.offset(9, 0, 8)) instanceof BridgeBlockEntity bridge
-                        && bridge.isMounted(), "the RS bridge is not mounted");
-                helper.assertValueEqual(
-                        network.contents().amount(StorageKeys.of(ShowcaseBridges.Foreign.REFINED_STORAGE.marker())),
-                        256L, "RS's shards in the Storage network");
-                NetworkNodeContainerProvider provider = level.getCapability(
-                        RefinedStorageNeoForgeApi.INSTANCE.getNetworkNodeContainerProviderCapability(),
-                        pad.offset(9, 0, 9), Direction.NORTH);
-                Network rs = provider == null
-                        ? null
-                        : provider.getContainers().iterator().next().getNode().getNetwork();
-                if (rs == null) {
-                    throw new GameTestAssertException("no RS network at the cable");
-                }
-                helper.assertTrue(rs.getComponent(StorageNetworkComponent.class).get(rs(COBBLE)) >= 500,
-                        "the station's cobblestone in RS");
-            }).thenExecute(() -> Showcase.clear(level, build.bounds())).thenSucceed();
         }
 
         /**

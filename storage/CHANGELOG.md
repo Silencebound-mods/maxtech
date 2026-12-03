@@ -6,6 +6,9 @@ Api changes are marked **Api**.
 
 ## [Unreleased]
 
+### Changed
+- The showcase moved into Lib's showroom (`/maxtech showcase`, key K): Storage's 44 stations (those for Mekanism and other mods listed only while that mod is loaded), each on the same pad template with a checklist, items to give, two camera spots and a smoke test. The bridges and builders stations split into one per mod, and Ars Nouveau's Source, Thaumaturge's essentia and JEI, REI and EMI got stations. The old `/maxtech_storage showcase <station>` names open the same stations; the step walls and per-device labels are gone.
+
 ### Added
 - Sharing recipes: select boxes on manual and recorded recipes in the Recipe Book tab (plus one that selects every such recipe the search and filter show), and a screen on the Recipe Library core with the book's size, its memory and a Share row. "Copy selected" writes the selected recipes (up to 2,048) for a Recipe Data item, replacing what it held; the recipes stay in the world's save (the item carries only an id and a summary), which keeps the recipes of up to `crafting.recipeLibrary.recipeDataEntries` (64) items and drops the one used longest ago past that; "Import" adds an item's recipes to another library with their switches and priorities, skips those the book holds already, stops at a full book and says how many came in.
 - Record once: Record in an interface's mode tab, or a Recipe Recorder used on the interface, notes the items and fluids that go into and come out of the machine it faces while you craft once by hand. The recording ends once the machine is still with outputs, on Stop, or after `crafting.recordTimeoutSeconds` (300); it opens in a terminal's Recipe Book tab for the interface's group or machine and goes into the book only when you save it, as recorded unless you changed its ingredients or outputs (then as manual). One recording per player; logging out or breaking the interface cancels it.

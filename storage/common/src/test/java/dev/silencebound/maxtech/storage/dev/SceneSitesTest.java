@@ -50,7 +50,7 @@ class SceneSitesTest {
     @Test
     void poseStandsAtTheEyeAndLooksAtTheTarget() {
         for (ShowcaseScene scene : ShowcaseScene.values()) {
-            ShowcaseShots.Pose pose = SceneSites.pose(scene, 1000, 70, -200);
+            SceneSites.Pose pose = SceneSites.pose(scene, 1000, 70, -200);
             assertEquals(1000 + scene.eyeX(), pose.x(), EPSILON);
             assertEquals(70 + scene.eyeY(), pose.y(), EPSILON);
             assertEquals(-200 + scene.eyeZ(), pose.z(), EPSILON);
