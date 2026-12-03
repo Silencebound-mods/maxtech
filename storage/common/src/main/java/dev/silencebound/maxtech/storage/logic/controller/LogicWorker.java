@@ -21,7 +21,6 @@ import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.controller.alarm.Alarm;
 import dev.silencebound.maxtech.storage.controller.alarm.AlarmCenter;
 import dev.silencebound.maxtech.storage.controller.alarm.AlarmKind;
-import dev.silencebound.maxtech.storage.controller.alarm.AlarmCenter;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.JobEvents;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
@@ -1739,10 +1738,23 @@ public final class LogicWorker
             taskServer = level.getServer();
             TaskBoards.listenAll(level.getServer(), taskWatcher);
         }
+        listenAlarms(network);
+    }
+
+    /** Listens to the network's current alarm center (none without a controller) and drops the old one's listener. */
+    @SuppressWarnings("ReferenceEquality") // the center is one object per controller
+    private void listenAlarms(NetworkState network) {
         AlarmCenter alarms = watchesAlarms ? AlarmCenter.of(network) : null;
+        AlarmCenter old = alarmCenter;
+        if (alarms == old) {
+            return;
+        }
+        if (old != null) {
+            old.unlisten(alarmWatcher);
+        }
+        alarmCenter = alarms;
         if (alarms != null) {
             alarms.listen(alarmWatcher);
-            alarmCenter = alarms;
         }
     }
 
@@ -2660,6 +2672,7 @@ public final class LogicWorker
         offerAll(StorageWatch.DEVICE_COUNT, false);
         offerAll(StorageWatch.FULL, false);
         // The network's controller (and so its alarms) may have changed.
+        listenAlarms(network);
         offerAll(StorageWatch.ALARMS, false);
         // CPUs, energy cells and drives join and leave with the devices; a split may take a job's origin away.
         if (watchesCraft) {

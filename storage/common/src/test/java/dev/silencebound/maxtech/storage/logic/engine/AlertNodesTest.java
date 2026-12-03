@@ -107,6 +107,62 @@ class AlertNodesTest {
     }
 
     @Test
+    void theCooldownSurvivesSaveAndLoad() {
+        CompiledGraph<String> graph = alertGraph(30);
+        LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
+        FakeContext context = new FakeContext();
+        evaluator.run(context, 0);
+        context.set(WatchKind.REDSTONE, "", "", "", 1);
+        evaluator.changed(0);
+        evaluator.run(context, 10);
+        assertEquals(1, context.take().size(), "alerted");
+        LogicEvaluator<String> loaded = new LogicEvaluator<>(graph);
+        loaded.load(evaluator.memory());
+        context.set(WatchKind.REDSTONE, "", "", "", 2);
+        loaded.changed(0);
+        loaded.run(context, 100);
+        assertEquals(0, context.take().size(), "still cooling down after the load");
+        context.set(WatchKind.REDSTONE, "", "", "", 3);
+        loaded.changed(0);
+        loaded.run(context, 610);
+        assertEquals(1, context.take().size(), "alerts again after the cooldown");
+    }
+
+    @Test
+    void anEqualAlertDroppedFromTheRunSpendsNoCooldown() {
+        CompiledGraph<String> graph = new TestGraph().node(1, NodeTypes.REDSTONE_CHANGES)
+                .node(2, StorageActions.ALERT, s -> s.withText("text", "Lava low").withNumber("cooldown", 30))
+                .node(3, StorageActions.ALERT, s -> s.withText("text", "Lava low").withNumber("cooldown", 30))
+                .wire(1, "changed", 2, "do").wire(1, "changed", 3, "do").compiled();
+        LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
+        FakeContext context = new FakeContext();
+        evaluator.run(context, 0);
+        context.set(WatchKind.REDSTONE, "", "", "", 1);
+        evaluator.changed(0);
+        evaluator.run(context, 10);
+        assertEquals(1, context.take().size(), "one alert for two equal nodes");
+        long spent = evaluator.memory().nodes().stream()
+                .filter(e -> e.type().equals("alert") && e.values().getFirst() != 0).count();
+        assertEquals(1, spent, "only the node whose alert was performed keeps a cooldown");
+    }
+
+    @Test
+    void aClockSetBackDoesNotBlockTheAlert() {
+        CompiledGraph<String> graph = alertGraph(30);
+        LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
+        FakeContext context = new FakeContext();
+        evaluator.run(context, 0);
+        context.set(WatchKind.REDSTONE, "", "", "", 1);
+        evaluator.changed(0);
+        evaluator.run(context, 100000);
+        assertEquals(1, context.take().size());
+        context.set(WatchKind.REDSTONE, "", "", "", 2);
+        evaluator.changed(0);
+        evaluator.run(context, 50);
+        assertEquals(1, context.take().size(), "game time went back: the last alert is long ago");
+    }
+
+    @Test
     void theServerMinimumOutlastsAShorterCooldown() {
         // The node asks for 1 s; the server's minimum (5 s in both presets) holds.
         CompiledGraph<String> graph = alertGraph(1);

@@ -168,6 +168,8 @@ public final class LogicActionGameTests {
         register("logic_action_alert_team_in_range_once_per_cooldown", LogicActionGameTests::alertTeam);
         register("logic_item_arrives_and_leaves", LogicActionGameTests::itemArrives);
         register("logic_alarm_raised_and_cleared", LogicActionGameTests::alarmChanges);
+        register("logic_alarm_node_hears_a_controller_placed_later", LogicActionGameTests::alarmControllerLater);
+        register("logic_alarm_node_hears_a_replaced_controller", LogicActionGameTests::alarmControllerReplaced);
         register("logic_action_team_source_shares_notices_and_budget", LogicActionGameTests::teamSource);
         register("logic_action_team_source_cached", LogicActionGameTests::teamSourceCached);
         register("logic_script_node_runs_then_pauses", LogicActionGameTests::scriptNode);
@@ -866,6 +868,69 @@ public final class LogicActionGameTests {
                 .thenWaitUntil(() -> helper.assertValueEqual(entity.worker().status(1), LogicWorker.Status.PAUSED,
                         "the failing rule paused"))
                 .thenWaitUntil(() -> helper.assertValueEqual(texts(entity), List.of("raised"), "the alarm node"))
+                .thenSucceed();
+    }
+
+    /** A rule whose alarm node notifies "raised" and "cleared" for the low power alarm. */
+    private static LogicGraph<LogicKey> lowPowerWatcher() {
+        return new LogicControllerGameTests.Graph()
+                .node(1, StorageNodes.ALARM_CHANGES, s -> s.withText("alarm_kind", "low_power"))
+                .node(2, StorageActions.NOTIFY, s -> s.withText("text", "raised").withFlag("toast", false))
+                .node(3, StorageActions.NOTIFY, s -> s.withText("text", "cleared").withFlag("toast", false))
+                .wire(1, "raised", 2, "do").wire(1, "cleared", 3, "do").build();
+    }
+
+    /** Devices at 4 to 6, so this network is the larger one and outlives a controller joining or being swapped. */
+    private static void bulk(GameTestHelper helper) {
+        for (int x = 4; x <= 6; x++) {
+            NetworkGameTests.device(helper, NetworkGameTests.at(x));
+        }
+    }
+
+    private static long raisedNotices(LogicControllerBlockEntity entity) {
+        return texts(entity).stream().filter("raised"::equals).count();
+    }
+
+    private static void drain(GameTestHelper helper) {
+        NetworkGameTests.controllerEntity(helper, NetworkGameTests.at(1)).buffer().load(0);
+    }
+
+    /**
+     * The rule was loaded before the network had a Storage Controller: the controller placed afterwards still tells the
+     * alarm node when its power runs out.
+     */
+    private static void alarmControllerLater(GameTestHelper helper) {
+        NetworkGameTests.device(helper, NetworkGameTests.at(2));
+        bulk(helper);
+        helper.setBlock(NetworkGameTests.at(3), LogicContent.CONTROLLER.get());
+        LogicControllerBlockEntity entity = LogicControllerGameTests.entity(helper, NetworkGameTests.at(3));
+        entity.setOwner(OwnerRecord.of(NetworkGameTests.player(helper.getLevel(), "la_alarm_late")));
+        entity.worker().setGraph(0, "Alarms", lowPowerWatcher());
+        helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenIdle(5).thenExecute(() -> {
+            NetworkGameTests.power(helper, NetworkGameTests.controller(helper, 1), 1_000_000);
+        }).thenWaitUntil(() -> ran(helper, entity)).thenIdle(10).thenExecute(() -> {
+            helper.assertValueEqual(raisedNotices(entity), 0L, "no alarm yet");
+            drain(helper);
+        }).thenWaitUntil(() -> helper.assertValueEqual(raisedNotices(entity), 1L, "the alarm node heard it"))
+                .thenSucceed();
+    }
+
+    /**
+     * The Storage Controller is replaced after the alarm node heard the first one: the new controller's alarms are
+     * heard too.
+     */
+    private static void alarmControllerReplaced(GameTestHelper helper) {
+        LogicControllerBlockEntity entity = setUp(helper, "la_alarm_swap");
+        bulk(helper);
+        entity.worker().setGraph(0, "Alarms", lowPowerWatcher());
+        helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenWaitUntil(() -> ran(helper, entity))
+                .thenIdle(10).thenExecute(() -> drain(helper))
+                .thenWaitUntil(() -> helper.assertValueEqual(raisedNotices(entity), 1L, "heard the first"))
+                .thenExecute(() -> {
+                    helper.setBlock(NetworkGameTests.at(1), Blocks.AIR);
+                    NetworkGameTests.power(helper, NetworkGameTests.controller(helper, 1), 1_000_000);
+                }).thenIdle(20).thenExecute(() -> drain(helper))
+                .thenWaitUntil(() -> helper.assertValueEqual(raisedNotices(entity), 2L, "heard the new controller"))
                 .thenSucceed();
     }
 

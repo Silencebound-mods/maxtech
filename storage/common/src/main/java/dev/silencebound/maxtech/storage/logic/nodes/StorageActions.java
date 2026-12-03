@@ -591,7 +591,8 @@ public final class StorageActions {
 
     /**
      * Asks for {@code alert} unless the node alerted less than its cooldown ago (memory slot 0: the game time it last
-     * alerted plus one, 0 before). The cooldown is the node's, at least the server's minimum.
+     * alerted plus one, 0 before, written when the alert is performed). The cooldown is the node's, at least the
+     * server's minimum. A last alert in the future (the clock was set back) is long enough ago.
      */
     private static void alert(NodeContext context, Alert alert) {
         Optional<AlertLimits> limits = context.service(AlertLimits.class);
@@ -601,15 +602,14 @@ public final class StorageActions {
         long ticks = seconds * NodeTypes.TICKS_PER_SECOND;
         long last = context.memory(0);
         long now = context.gameTime();
-        if (last != 0 && now - (last - 1) < ticks) {
+        if (last != 0 && now >= last - 1 && now - (last - 1) < ticks) {
             long left = (ticks - (now - (last - 1)) + NodeTypes.TICKS_PER_SECOND - 1) / NodeTypes.TICKS_PER_SECOND;
             context.explain(WHY_ALERT_COOLDOWN, left, seconds);
             return;
         }
         Alert asked = context.isWired(TEXT) ? alert.with(context.text(TEXT).strip()) : alert;
-        if (context.act(asked)) {
-            context.setMemory(0, now + 1);
-        }
+        asked.performedAt = now + 1;
+        context.act(asked);
     }
 
     /**
@@ -928,6 +928,8 @@ public final class StorageActions {
         private final int radius;
         /** The node's cooldown in seconds; not part of the action's target. */
         final long cooldown;
+        /** The game time plus one it was asked at: what the cooldown keeps once the host performs it. */
+        long performedAt;
 
         Alert(String text, boolean sound, boolean toast, boolean chat, int radius, long cooldown) {
             super(null);
@@ -949,6 +951,11 @@ public final class StorageActions {
             ActionHost<Object> host = host(services);
             if (host != null) {
                 host.alert(text, sound, toast, chat, radius);
+                // The cooldown starts only now: an equal alert dropped before the run's end never gets here.
+                ActingNode node = services.service(ActingNode.class).orElse(null);
+                if (node != null) {
+                    node.setMemory(0, performedAt);
+                }
             }
         }
 

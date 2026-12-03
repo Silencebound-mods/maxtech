@@ -25,7 +25,11 @@ public record LogicNoticePayload(String text, boolean alert) implements CustomPa
             LogicNoticePayload::alert, LogicNoticePayload::new);
 
     public LogicNoticePayload {
-        text = text.length() > MAX_LENGTH ? text.substring(0, MAX_LENGTH) : text;
+        if (text.length() > MAX_LENGTH) {
+            // Never end in half a surrogate pair.
+            int end = Character.isHighSurrogate(text.charAt(MAX_LENGTH - 1)) ? MAX_LENGTH - 1 : MAX_LENGTH;
+            text = text.substring(0, end);
+        }
     }
 
     /** A notify node's notice. */
