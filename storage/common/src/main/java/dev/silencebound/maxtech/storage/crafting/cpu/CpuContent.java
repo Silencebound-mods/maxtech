@@ -128,6 +128,12 @@ public final class CpuContent {
     public static final String VIEW_LEFT_HINT = VIEW + "left_hint";
     public static final String VIEW_LIST = VIEW + "view_list";
     public static final String VIEW_STALLED = VIEW + "stalled";
+    public static final String VIEW_WAITING_LINE = VIEW + "waiting_line";
+    public static final String VIEW_NOTHING_WAITING = VIEW + "nothing_waiting";
+    public static final String VIEW_USAGE = VIEW + "usage";
+    public static final String VIEW_STARTED_BY = VIEW + "started_by";
+    public static final String VIEW_STARTED_AUTO = VIEW + "started_auto";
+    public static final String VIEW_OVERVIEW = VIEW + "overview";
     public static final String VIEW_COUNT = VIEW + "count";
     public static final String VIEW_IN_FLIGHT = VIEW + "in_flight";
     public static final String VIEW_FROM_STORAGE = VIEW + "from_storage";
@@ -157,6 +163,12 @@ public final class CpuContent {
         ModContent.CONTENT.translation(VIEW_LEFT_HINT, "Approximate: the crafts left at the pace of those done so far");
         ModContent.CONTENT.translation(VIEW_LIST, "List");
         ModContent.CONTENT.translation(VIEW_STALLED, "Waiting for power");
+        ModContent.CONTENT.translation(VIEW_WAITING_LINE, "%s waits: %s");
+        ModContent.CONTENT.translation(VIEW_NOTHING_WAITING, "No step is waiting");
+        ModContent.CONTENT.translation(VIEW_USAGE, "Lanes %s/%s · %s MU/t");
+        ModContent.CONTENT.translation(VIEW_STARTED_BY, "Started by %s, %s");
+        ModContent.CONTENT.translation(VIEW_STARTED_AUTO, "Started by automation, %s");
+        ModContent.CONTENT.translation(VIEW_OVERVIEW, "Overview");
         ModContent.CONTENT.translation(VIEW_COUNT, "%s/%s");
         ModContent.CONTENT.translation(VIEW_IN_FLIGHT, "%s in flight");
         ModContent.CONTENT.translation(VIEW_FROM_STORAGE, "From storage");

@@ -42,6 +42,8 @@ public final class OrderList {
     public static final String CLEAR_KEY = gui("clear");
     public static final String EMPTY_KEY = gui("empty");
     public static final String UNKNOWN_KEY = gui("unknown");
+    public static final String NO_RECIPE_KEY = gui("no_recipe");
+    public static final String NO_RECIPE_COUNT_KEY = gui("no_recipe_count");
     public static final String ORDER_TITLE_KEY = gui("order_title");
     public static final String TOO_MANY_KEY = gui("too_many");
     public static final String SUMMARY_KEY = gui("summary");
@@ -58,6 +60,8 @@ public final class OrderList {
         ModContent.CONTENT.translation(CLEAR_KEY, "Clear");
         ModContent.CONTENT.translation(EMPTY_KEY, "Nothing listed yet");
         ModContent.CONTENT.translation(UNKNOWN_KEY, "Not understood: %s");
+        ModContent.CONTENT.translation(NO_RECIPE_KEY, "No recipe");
+        ModContent.CONTENT.translation(NO_RECIPE_COUNT_KEY, "%s of %s lines have no recipe and will be missing");
         ModContent.CONTENT.translation(ORDER_TITLE_KEY, "Order of %s items");
         ModContent.CONTENT.translation(TOO_MANY_KEY, "Only the first %s entries are kept");
         ModContent.CONTENT.translation(SUMMARY_KEY, "Order: %s items (%s)");

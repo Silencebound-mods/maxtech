@@ -42,7 +42,7 @@ public final class RecordsPanel {
     private static final int BUTTON_HEIGHT = 12;
     private static final int TYPE_WIDTH = 100;
     private static final int STEP_WIDTH = 22;
-    private static final int REMOVE_WIDTH = 14;
+    private static final int REMOVE_WIDTH = 22;
     private static final int ADD_WIDTH = 70;
     private static final int REFRESH_TICKS = 20;
 
@@ -140,12 +140,18 @@ public final class RecordsPanel {
                 Component.translatable(AnalyzerTexts.HISTORY_SPAN, InfoFormat.number(telemetry.operations().size()),
                         InfoFormat.number(telemetry.sampleTicks() / 20)),
                 x, top, width, AccentFrame.label(), mouseX, mouseY);
-        graph(graphics, font, top + 12, AnalyzerTexts.HISTORY_OPERATIONS, telemetry.operations());
-        graph(graphics, font, top + 12 + GRAPH_HEIGHT + 14, AnalyzerTexts.HISTORY_ENERGY, telemetry.energyIn());
+        graph(graphics, font, top + 12, AnalyzerTexts.HISTORY_OPERATIONS, telemetry.operations(),
+                telemetry.sampleTicks(), mouseX, mouseY);
+        graph(graphics, font, top + 12 + GRAPH_HEIGHT + 24, AnalyzerTexts.HISTORY_ENERGY, telemetry.energyIn(),
+                telemetry.sampleTicks(), mouseX, mouseY);
     }
 
-    /** A bar per sample, scaled to the peak; the newest on the right. */
-    private void graph(GuiGraphicsExtractor graphics, Font font, int top, String key, LongList values) {
+    /**
+     * A bar per sample, scaled to the peak; the newest on the right. The span's start and end are named under the box
+     * ("2m ago" to "now"), and a hovered bar shows its value and age.
+     */
+    private void graph(GuiGraphicsExtractor graphics, Font font, int top, String key, LongList values, int sampleTicks,
+            int mouseX, int mouseY) {
         long peak = 1;
         for (int i = 0; i < values.size(); i++) {
             peak = Math.max(peak, values.getLong(i));
@@ -156,6 +162,10 @@ public final class RecordsPanel {
         AccentFrame.box(graphics, x, boxTop, width, GRAPH_HEIGHT);
         int inner = width - 4;
         int count = values.size();
+        int axis = boxTop + GRAPH_HEIGHT + 2;
+        Component end = InfoFormat.age(0);
+        TextScale.text(graphics, font, InfoFormat.age((long) count * sampleTicks), x, axis, AccentFrame.label(), false);
+        TextScale.text(graphics, font, end, x + width - TextScale.width(font, end), axis, AccentFrame.label(), false);
         if (count == 0) {
             return;
         }
@@ -165,6 +175,12 @@ public final class RecordsPanel {
         for (int i = first; i < count; i++) {
             int height = (int) ((GRAPH_HEIGHT - 4) * values.getLong(i) / peak);
             int bx = start + (i - first) * bar;
+            if (mouseX >= bx && mouseX < bx + bar && mouseY >= boxTop && mouseY < boxTop + GRAPH_HEIGHT) {
+                graphics.setComponentTooltipForNextFrame(font,
+                        List.of(Component.literal(InfoFormat.number(values.getLong(i))).append("  ")
+                                .append(InfoFormat.age((long) (count - 1 - i) * sampleTicks))),
+                        mouseX, mouseY);
+            }
             if (height > 0) {
                 graphics.fill(bx, boxTop + GRAPH_HEIGHT - 2 - height, bx + Math.max(1, bar - 1),
                         boxTop + GRAPH_HEIGHT - 2, AccentFrame.barTop());

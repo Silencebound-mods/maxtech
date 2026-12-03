@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentDropdown;
+import dev.silencebound.maxtech.lib.api.client.gui.RowLayout;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
@@ -23,6 +24,7 @@ import dev.silencebound.maxtech.storage.palette.StatusPalette;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalScreen;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalSubScreen;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -32,30 +34,33 @@ import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Requests a craft in two steps, laid out like AE2's: the amount (a number field between rows of +1 to +1000 and -1 to
- * -1000, shift for ten times the step), then the server's plan as a grid of tiles, one per item, with what comes from
- * storage, what is crafted and what is missing. Extended mode adds the tree ({@link PlanTreeWidget}) as a second view,
- * a CPU tier choice and "Start partial" for a plan with missing items; classic mode shows the tiles and starts only a
- * complete plan. A "deliver to" dropdown beside the view switch picks where the finished items go
- * ({@link CraftDestinations}). Start queues the job and switches to the jobs screen. Client only.
+ * Requests a craft on one screen (audit 2026-12-03): the amount (a number field between -100/-10/-1 and +1/+10/+100,
+ * shift for ten times the step) over the server's plan as a grid of tiles, one per item, with what comes from storage,
+ * what is crafted and what is missing (those first). The plan is made again 300 ms after the last change to the amount.
+ * Extended mode adds the tree ({@link PlanTreeWidget}) as a second view, a CPU tier choice and "Start partial" for a
+ * plan with missing items; classic mode shows the tiles and starts only a complete plan. A "deliver to" dropdown beside
+ * the view switch picks where the finished items go ({@link CraftDestinations}). Start queues the job and switches to
+ * the jobs screen. Client only.
  */
 public final class CraftRequestScreen extends TerminalSubScreen {
     public static final int WIDTH = 256;
-    public static final int HEIGHT = 232;
+    public static final int HEIGHT = 282;
     private static final int MARGIN = 8;
-    private static final int GRID_Y = 28;
+    /** Header row at 8, amount row at 28, options row at 48, each 16 high with 4 between. */
+    private static final int AMOUNT_Y = 28;
+    private static final int OPTIONS_Y = 48;
+    private static final int GRID_Y = 68;
+    /** Ticks after the last amount change before the plan is made again (300 ms). */
+    private static final int REPLAN_TICKS = 6;
+    private static final int AMOUNT_STEP_WIDTH = 26;
+    private static final int AMOUNT_BOX_WIDTH = 56;
     private static final int GRID_HEIGHT = GridPanel.MAX_ROWS * TileGridWidget.TILE_HEIGHT + 2;
     /** Everything but the grid: its height stays when a short window takes grid rows away. */
     static final int FIXED_HEIGHT = HEIGHT - GRID_HEIGHT;
-    private static final int STEP_WIDTH = 44;
-    private static final int[] STEPS = {1, 10, 100, 1000};
-    private static final int DELIVER_WIDTH = 64;
+    private static final int[] STEPS = {100, 10, 1};
+    private static final int CPU_WIDTH = 84;
     /** The CPU tiers a request can ask for: 0 is automatic. */
     private static final int CPU_TIERS = 4;
-
-    private enum Step {
-        AMOUNT, PLAN
-    }
 
     private final StoredKey<?> key;
     private final long initialAmount;
@@ -63,7 +68,6 @@ public final class CraftRequestScreen extends TerminalSubScreen {
     private final List<CraftingPlanner.Root> order;
     /** The order list's text, for going back to it. */
     private final String orderText;
-    private Step step;
     private @Nullable EditBox amount;
     private String amountText;
     private @Nullable TileGridWidget tiles;
@@ -75,11 +79,13 @@ public final class CraftRequestScreen extends TerminalSubScreen {
     private int shownVersion = -1;
     private @Nullable UUID jobBefore;
     private boolean started;
+    /** Ticks until the plan is made again for a changed amount, or -1 when none is due. */
+    private int replanIn = -1;
 
     /**
      * @param autoPlan
-     *            plan {@code initialAmount} at once, skipping the amount step (a recipe viewer asked for exactly that
-     *            much)
+     *            plan {@code initialAmount} at once (a recipe viewer asked for exactly that much); otherwise the first
+     *            plan follows 300 ms after opening, like after any change
      */
     public CraftRequestScreen(TerminalMenu menu, @Nullable TerminalScreen parent, Component terminalTitle,
             StoredKey<?> key, long initialAmount, boolean autoPlan) {
@@ -98,9 +104,11 @@ public final class CraftRequestScreen extends TerminalSubScreen {
         this.key = key;
         this.initialAmount = Math.clamp(initialAmount, 1, CraftingSession.MAX_AMOUNT);
         this.amountText = Long.toString(this.initialAmount);
-        this.step = autoPlan ? Step.PLAN : Step.AMOUNT;
         if (autoPlan) {
             plan();
+        } else {
+            // Opened from a terminal click: a moment to type an amount before the first plan.
+            replanIn = REPLAN_TICKS;
         }
     }
 
@@ -125,37 +133,7 @@ public final class CraftRequestScreen extends TerminalSubScreen {
         tiles = null;
         tree = null;
         shownVersion = -1;
-        if (step == Step.AMOUNT) {
-            initAmount();
-        } else {
-            initPlan();
-        }
-    }
-
-    private void initAmount() {
-        int rowWidth = STEPS.length * STEP_WIDTH + (STEPS.length - 1) * 4;
-        int rowX = left + (WIDTH - rowWidth) / 2;
-        for (int i = 0; i < STEPS.length; i++) {
-            int by = STEPS[i];
-            int x = rowX + i * (STEP_WIDTH + 4);
-            addRenderableWidget(AccentButton.dynamic(x, top + 44, STEP_WIDTH, 16, () -> Component.literal("+" + by),
-                    () -> true, input -> add(by, input)));
-            addRenderableWidget(AccentButton.dynamic(x, top + 92, STEP_WIDTH, 16, () -> Component.literal("-" + by),
-                    () -> true, input -> add(-by, input)));
-        }
-        EditBox box = new EditBox(font, left + (WIDTH - 90) / 2, top + 70, 90, 12,
-                Component.translatable(RequestContent.AMOUNT_KEY));
-        box.setMaxLength(10);
-        box.setFilter(text -> text.isEmpty() || text.chars().allMatch(Character::isDigit));
-        box.setValue(amountText);
-        box.setResponder(text -> amountText = text);
-        box.setTextColor(AccentFrame.text());
-        amount = addRenderableWidget(box);
-        setInitialFocus(box);
-        addBackButton(left + MARGIN, top + panelHeight - MARGIN - 16);
-        addRenderableWidget(new AccentButton(left + WIDTH - MARGIN - 60, top + panelHeight - MARGIN - 16, 60, 16,
-                Component.translatable(RequestContent.NEXT_KEY), () -> amountValue() > 0 && !data().planning(),
-                this::next));
+        initPlan();
     }
 
     private void initPlan() {
@@ -167,22 +145,25 @@ public final class CraftRequestScreen extends TerminalSubScreen {
                 gridHeight / PlanTreeWidget.ROW * PlanTreeWidget.ROW);
         tree = addRenderableWidget(widget);
         showView();
+        if (order.isEmpty()) {
+            initAmount();
+        }
         addRenderableWidget(AccentButton.dynamic(left + WIDTH - MARGIN - 40, top + 8, 40, 16,
                 () -> Component.translatable(treeView ? RequestContent.VIEW_TILES_KEY : RequestContent.VIEW_TREE_KEY),
                 this::treeAvailable, input -> {
                     treeView = !treeView;
                     showView();
                 }));
-        AccentDropdown deliver = new AccentDropdown(left + WIDTH - MARGIN - 40 - 4 - DELIVER_WIDTH, top + 8,
-                DELIVER_WIDTH, 16, Component.empty(), () -> CraftDestinations.LABEL + destinations().size(),
-                this::deliverTo, this::deliverLabel, choice -> deliverTo = choice);
+        int deliverWidth = WIDTH - 2 * MARGIN - CPU_WIDTH - 4;
+        AccentDropdown deliver = new AccentDropdown(left + MARGIN + CPU_WIDTH + 4, top + OPTIONS_Y, deliverWidth, 16,
+                Component.empty(), () -> CraftDestinations.LABEL + destinations().size(), this::deliverTo,
+                this::deliverLabel, choice -> deliverTo = choice);
         deliver.setTooltip(Tooltip.create(Component.translatable(CraftDestinations.HINT_KEY)));
         addRenderableWidget(deliver);
         int buttonY = top + panelHeight - MARGIN - 16;
-        addRenderableWidget(new AccentButton(left + MARGIN, buttonY, 50, 16,
-                Component.translatable(RequestContent.BACK_KEY), () -> true, this::toAmount));
-        AccentDropdown cpu = new AccentDropdown(left + MARGIN + 56, buttonY, 84, 16, Component.empty(), () -> CPU_TIERS,
-                () -> extended() ? cpuTier : 0, CraftRequestScreen::cpuLabel, tier -> cpuTier = tier)
+        addBackButton(left + MARGIN, buttonY);
+        AccentDropdown cpu = new AccentDropdown(left + MARGIN, top + OPTIONS_Y, CPU_WIDTH, 16, Component.empty(),
+                () -> CPU_TIERS, () -> extended() ? cpuTier : 0, CraftRequestScreen::cpuLabel, tier -> cpuTier = tier)
                 .enabled(this::extended);
         cpu.setTooltip(Tooltip.create(Component.translatable(RequestContent.CPU_HINT_KEY)));
         addRenderableWidget(cpu);
@@ -207,6 +188,40 @@ public final class CraftRequestScreen extends TerminalSubScreen {
     private boolean treeAvailable() {
         PlanView plan = data().plan();
         return plan != null && plan.extended() && !plan.nodes().isEmpty();
+    }
+
+    /** The amount row: -100, -10, -1, the number field, +1, +10, +100, centred under the header. */
+    private void initAmount() {
+        int width = 2 * STEPS.length * AMOUNT_STEP_WIDTH + AMOUNT_BOX_WIDTH + 2 * STEPS.length * 2;
+        RowLayout row = RowLayout.at(left + (WIDTH - width) / 2);
+        int y = top + AMOUNT_Y;
+        for (int i = 0; i < STEPS.length; i++) {
+            int by = STEPS[i];
+            addRenderableWidget(AccentButton.dynamic(row.next(AMOUNT_STEP_WIDTH), y, AMOUNT_STEP_WIDTH, 16,
+                    () -> Component.literal("-" + by), () -> true, input -> add(-by, input)));
+        }
+        EditBox box = new EditBox(font, row.next(AMOUNT_BOX_WIDTH), y + 2, AMOUNT_BOX_WIDTH, 12,
+                Component.translatable(RequestContent.AMOUNT_KEY));
+        box.setMaxLength(10);
+        box.setFilter(text -> text.isEmpty() || text.chars().allMatch(Character::isDigit));
+        box.setValue(amountText);
+        box.setResponder(this::amountChanged);
+        box.setTextColor(AccentFrame.text());
+        box.setTooltip(Tooltip.create(Component.translatable(RequestContent.AMOUNT_HINT_KEY)));
+        amount = addRenderableWidget(box);
+        setInitialFocus(box);
+        for (int i = STEPS.length - 1; i >= 0; i--) {
+            int by = STEPS[i];
+            addRenderableWidget(AccentButton.dynamic(row.next(AMOUNT_STEP_WIDTH), y, AMOUNT_STEP_WIDTH, 16,
+                    () -> Component.literal("+" + by), () -> true, input -> add(by, input)));
+        }
+    }
+
+    private void amountChanged(String text) {
+        amountText = text;
+        if (amountValue() > 0) {
+            replanIn = REPLAN_TICKS;
+        }
     }
 
     private void showView() {
@@ -279,27 +294,6 @@ public final class CraftRequestScreen extends TerminalSubScreen {
         }
     }
 
-    private void next() {
-        if (amountValue() <= 0) {
-            return;
-        }
-        plan();
-        step = Step.PLAN;
-        rebuildWidgets();
-    }
-
-    private void toAmount() {
-        if (!order.isEmpty()) {
-            if (minecraft != null) {
-                minecraft.setScreen(new OrderScreen(menu, parentTerminal(), terminalTitle(), orderText));
-            }
-            return;
-        }
-        step = Step.AMOUNT;
-        started = false;
-        rebuildWidgets();
-    }
-
     private void plan() {
         long value = amountValue();
         if (value <= 0) {
@@ -314,9 +308,18 @@ public final class CraftRequestScreen extends TerminalSubScreen {
                 request, Optional.of(key), value, Optional.empty()));
     }
 
+    @Override
+    protected void back() {
+        if (!order.isEmpty() && minecraft != null) {
+            minecraft.setScreen(new OrderScreen(menu, parentTerminal(), terminalTitle(), orderText));
+            return;
+        }
+        super.back();
+    }
+
     private boolean canStart() {
         PlanView plan = data().plan();
-        return plan != null && (plan.complete() || partial(plan)) && !data().planning() && !started;
+        return plan != null && (plan.complete() || partial(plan)) && !data().planning() && !started && replanIn < 0;
     }
 
     private void start() {
@@ -340,11 +343,14 @@ public final class CraftRequestScreen extends TerminalSubScreen {
             // The start was refused; the notice says why.
             started = false;
         }
+        if (replanIn >= 0 && --replanIn < 0) {
+            plan();
+        }
         if (shownVersion != data.version()) {
             shownVersion = data.version();
             PlanView plan = data.plan();
             if (tiles != null) {
-                tiles.setTiles(plan == null ? List.of() : plan.tiles(), TileGridWidget.Kind.PLAN);
+                tiles.setTiles(plan == null ? List.of() : missingFirst(plan.tiles()), TileGridWidget.Kind.PLAN);
             }
             if (tree != null) {
                 tree.setView(plan);
@@ -353,10 +359,26 @@ public final class CraftRequestScreen extends TerminalSubScreen {
         }
     }
 
+    /** The tiles with those that lack items first (they are tinted), the rest in the plan's order. */
+    static List<PlanView.Tile> missingFirst(List<PlanView.Tile> tiles) {
+        List<PlanView.Tile> out = new ArrayList<>(tiles.size());
+        for (PlanView.Tile tile : tiles) {
+            if (tile.missing() > 0) {
+                out.add(tile);
+            }
+        }
+        for (PlanView.Tile tile : tiles) {
+            if (tile.missing() <= 0) {
+                out.add(tile);
+            }
+        }
+        return out;
+    }
+
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (step == Step.AMOUNT && event.isConfirmation()) {
-            next();
+        if (event.isConfirmation() && canStart() && amount != null && amount.isFocused()) {
+            start();
             return true;
         }
         return super.keyPressed(event);
@@ -366,30 +388,21 @@ public final class CraftRequestScreen extends TerminalSubScreen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         super.extractRenderState(graphics, mouseX, mouseY, a);
         KeyDisplay.draw(graphics, key, left + MARGIN, top + 8);
-        if (step == Step.AMOUNT) {
-            AccentFrame.text(graphics, font, KeyDisplay.name(key), left + MARGIN + 20, top + 12,
-                    WIDTH - 2 * MARGIN - 20, AccentFrame.text(), mouseX, mouseY);
-            Component hint = Component.translatable(RequestContent.AMOUNT_HINT_KEY);
-            AccentFrame.text(graphics, font, hint, left + Math.max(MARGIN, (WIDTH - font.width(hint)) / 2), top + 118,
-                    WIDTH - 2 * MARGIN, AccentFrame.label(), mouseX, mouseY);
-            extractNotice(graphics, mouseX, mouseY);
-            return;
-        }
-        Component header = order.isEmpty()
-                ? Component.literal(KeyDisplay.amount(key, amountValue()) + " x " + KeyDisplay.name(key).getString())
-                : OrderList.summary(order, order.size());
-        AccentFrame.text(graphics, font, header, left + MARGIN + 20, top + 12, WIDTH - 2 * MARGIN - 70 - DELIVER_WIDTH,
+        Component header = order.isEmpty() ? KeyDisplay.name(key) : OrderList.summary(order, order.size());
+        // The header has the whole row but the Tree/Tiles button.
+        AccentFrame.text(graphics, font, header, left + MARGIN + 20, top + 12, WIDTH - 2 * MARGIN - 20 - 44,
                 AccentFrame.text(), mouseX, mouseY);
         CraftingClientData data = data();
         PlanView plan = data.plan();
         int statusY = top + GRID_Y + gridHeight() + 4;
         int infoY = statusY + 11;
+        int noticeY = infoY + 11;
         if (data.planning()) {
             TextScale.text(graphics, font, Component.translatable(RequestContent.PLANNING_KEY), left + MARGIN, statusY,
                     AccentFrame.label(), false);
         } else if (plan != null) {
             Component status = plan.status() == PlanView.Status.MISSING
-                    ? Component.translatable(RequestContent.MISSING_WARNING_KEY, plan.missing().size())
+                    ? missingLine(plan)
                     : Component.translatable(statusKey(plan.status()));
             int colour = plan.complete() ? StatusPalette.good() : StatusPalette.bad();
             status = Component
@@ -405,7 +418,8 @@ public final class CraftRequestScreen extends TerminalSubScreen {
             AccentFrame.text(graphics, font, status, left + MARGIN, statusY, estimateX - 6 - left - MARGIN, colour,
                     mouseX, mouseY);
         }
-        if (!extractNotice(graphics, mouseX, mouseY) && plan != null) {
+        extractNotice(graphics, noticeY, mouseX, mouseY);
+        if (plan != null) {
             Component info = null;
             if (plan.stale()) {
                 info = Component.translatable(RequestContent.STALE_KEY);
@@ -427,17 +441,26 @@ public final class CraftRequestScreen extends TerminalSubScreen {
         }
     }
 
-    /** Draws the last notice above the buttons; false when there is none. */
-    private boolean extractNotice(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    /** "Some items are missing (3): Iron Ingot x 12": the count and the first missing item. */
+    private static Component missingLine(PlanView plan) {
+        if (plan.missing().isEmpty()) {
+            return Component.translatable(RequestContent.MISSING_WARNING_KEY, 0);
+        }
+        PlanView.Missing first = plan.missing().getFirst();
+        return Component.translatable(RequestContent.MISSING_FIRST_KEY, plan.missing().size(),
+                KeyDisplay.name(first.key()), KeyDisplay.amount(first.key(), first.count()));
+    }
+
+    /** Draws the last notice below the plan's lines, above the buttons. */
+    private void extractNotice(GuiGraphicsExtractor graphics, int y, int mouseX, int mouseY) {
         String notice = data().notice();
         if (notice == null) {
-            return false;
+            return;
         }
         Component text = Component.literal(StatusPalette.mark(StatusPalette.Tone.BAD))
                 .append(Component.translatable(notice));
-        AccentFrame.text(graphics, font, text, left + MARGIN, top + panelHeight - MARGIN - 29, WIDTH - 2 * MARGIN,
-                StatusPalette.bad(), mouseX, mouseY);
-        return true;
+        AccentFrame.text(graphics, font, text, left + MARGIN, y, WIDTH - 2 * MARGIN, StatusPalette.bad(), mouseX,
+                mouseY);
     }
 
     static String statusKey(PlanView.Status status) {

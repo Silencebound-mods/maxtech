@@ -229,6 +229,20 @@ public final class ControllerSecurityGameTests {
                     menu.clickMenuButton(owner, teamRow);
                     menu.clickMenuButton(owner, teamRow);
                     helper.assertTrue(controller.security().teamLevel(teamName) == AccessLevel.VIEW, "team rule");
+                    // The dropdown sets what it picked: any level, no rule only where a row can have none.
+                    int set = SecurityMenu.SET_BUTTON + teamRow * SecurityMenu.SET_OPTIONS;
+                    helper.assertTrue(menu.clickMenuButton(owner, set + 1 + AccessLevel.CRAFT.id()), "set craft");
+                    helper.assertValueEqual(controller.security().teamLevel(teamName), AccessLevel.CRAFT, "set level");
+                    helper.assertTrue(menu.clickMenuButton(owner, set), "set no rule");
+                    helper.assertTrue(controller.security().teamLevel(teamName) == null, "no rule set");
+                    helper.assertTrue(!menu.clickMenuButton(owner, SecurityMenu.SET_BUTTON), "everyone has a level");
+                    helper.assertTrue(!menu.clickMenuButton(stranger, set + 1), "stranger's set");
+                    helper.assertTrue(!menu.clickMenuButton(owner, set + SecurityMenu.SET_OPTIONS - 1),
+                            "no such level");
+                    helper.assertTrue(menu.clickMenuButton(owner, SecurityMenu.SET_BUTTON + 1 + AccessLevel.FULL.id()),
+                            "set everyone");
+                    helper.assertValueEqual(controller.security().everyone(), AccessLevel.FULL, "everyone set");
+                    helper.assertTrue(menu.clickMenuButton(owner, set + 1 + AccessLevel.VIEW.id()), "back to view");
                     owner.setPos(helper.absolutePos(module).getCenter());
                     stranger.setPos(helper.absolutePos(module).getCenter());
                     helper.assertTrue(menu.stillValid(owner), "owner keeps it open in reach");

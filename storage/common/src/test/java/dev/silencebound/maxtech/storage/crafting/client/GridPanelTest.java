@@ -23,7 +23,7 @@ class GridPanelTest {
     @Test
     void aShortWindowTakesRowsAwayButNeverBelowThree() {
         assertEquals(4, GridPanel.rows(240, CraftingJobsScreen.FIXED_HEIGHT));
-        assertEquals(4, GridPanel.rows(240, CraftRequestScreen.FIXED_HEIGHT));
+        assertEquals(3, GridPanel.rows(240, CraftRequestScreen.FIXED_HEIGHT));
         assertEquals(GridPanel.MIN_ROWS, GridPanel.rows(100, CraftingJobsScreen.FIXED_HEIGHT));
     }
 

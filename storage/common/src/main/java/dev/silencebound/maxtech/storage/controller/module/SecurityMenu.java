@@ -40,17 +40,25 @@ import org.jspecify.annotations.Nullable;
  * The security module's screen (PRD 7.2, Controller): one row for everyone else, one for the owner's team, one per
  * player (those with a rule, those the owner trusts and those online) and one per scoreboard team (those with a rule
  * and those that exist). The rows are fixed when the screen opens and travel with its open data; each row's rule and
- * trusted mark travel back as a data slot ({@link SecurityRowValue}). Clicking a row is a vanilla menu button click
- * with the row's index, which cycles its level; {@link #TRUST_BUTTON} plus a player row's index trusts or distrusts
- * that player (the owner and game masters only, since trusted players may change the rules). A typed name arrives as
- * {@link SecurityPayloads.AddPlayer} and adds a rule for a player who is not online, after which the screen reopens
- * with the new row. Only the network's owner, players the owner trusts and game masters can open it.
+ * trusted mark travel back as a data slot ({@link SecurityRowValue}). A menu button click with a row's index cycles its
+ * level and one with {@link #SET_BUTTON} sets the level the screen's dropdown picked; {@link #TRUST_BUTTON} plus a
+ * player row's index trusts or distrusts that player (the owner and game masters only, since trusted players may change
+ * the rules). A typed name arrives as {@link SecurityPayloads.AddPlayer} and adds a rule for a player who is not
+ * online, after which the screen reopens with the new row. Only the network's owner, players the owner trusts and game
+ * masters can open it.
  */
 public final class SecurityMenu extends AbstractContainerMenu implements LabelMenu {
     public static final int WIDTH = 176;
     public static final int HEIGHT = 166;
     /** Button ids from here on trust or distrust the player of row {@code id - TRUST_BUTTON}. */
     public static final int TRUST_BUTTON = 1000;
+    /**
+     * Button ids from here on set a row's level: {@code SET_BUTTON + row * SET_OPTIONS + option}, where option 0 is "no
+     * rule" (players and teams only) and option {@code 1 + level.id()} the level.
+     */
+    public static final int SET_BUTTON = 10_000;
+    /** The options per row in a {@link #SET_BUTTON} id: no rule and the six levels. */
+    public static final int SET_OPTIONS = 8;
     private static final int MAX_NAME = SecuritySettings.MAX_TEAM_NAME;
     private static final double REACH = 8.0;
     /** Players with a name lookup in flight; at most one each. */
@@ -228,6 +236,9 @@ public final class SecurityMenu extends AbstractContainerMenu implements LabelMe
         if (current == null || !SecuritySettings.canEdit(player, current.ownerRecord())) {
             return false;
         }
+        if (id >= SET_BUTTON) {
+            return setLevel(current, (id - SET_BUTTON) / SET_OPTIONS, (id - SET_BUTTON) % SET_OPTIONS);
+        }
         if (id >= TRUST_BUTTON) {
             return toggleTrust(player, current, id - TRUST_BUTTON);
         }
@@ -244,6 +255,33 @@ public final class SecurityMenu extends AbstractContainerMenu implements LabelMe
                 yield target == null ? rules : rules.withPlayer(target, row.name(), cycle(rules.playerLevel(target)));
             }
             case TEAM -> rules.withTeam(row.name(), cycle(rules.teamLevel(row.name())));
+        };
+        current.setSecurity(next);
+        return true;
+    }
+
+    /**
+     * Sets row {@code index} to option {@code option} (see {@link #SET_BUTTON}); false for what the row cannot have.
+     */
+    private boolean setLevel(ControllerBlockEntity current, int index, int option) {
+        if (index < 0 || index >= rows.size() || option > AccessLevel.values().length) {
+            return false;
+        }
+        Row row = rows.get(index);
+        boolean fixed = row.kind() == Kind.EVERYONE || row.kind() == Kind.OWNER_TEAM;
+        if (option == 0 && fixed) {
+            return false;
+        }
+        AccessLevel level = option == 0 ? null : AccessLevel.byId(option - 1);
+        SecuritySettings rules = current.security();
+        SecuritySettings next = switch (row.kind()) {
+            case EVERYONE -> rules.withEveryone(Objects.requireNonNull(level));
+            case OWNER_TEAM -> rules.withOwnerTeam(Objects.requireNonNull(level));
+            case PLAYER -> {
+                UUID target = row.player();
+                yield target == null ? rules : rules.withPlayer(target, row.name(), level);
+            }
+            case TEAM -> rules.withTeam(row.name(), level);
         };
         current.setSecurity(next);
         return true;
