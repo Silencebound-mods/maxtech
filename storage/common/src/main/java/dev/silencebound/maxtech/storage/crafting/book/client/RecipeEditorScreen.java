@@ -251,20 +251,20 @@ public final class RecipeEditorScreen extends TerminalSubScreen {
             }
         }).tooltip(Component.translatable(BookContent.CLEAR).append("\n")
                 .append(Component.translatable(BookContent.CLEAR_HINT).withColor(AccentFrame.label()))));
-        addRenderableWidget(new AccentButton(x + 20, y + 18, 12, 12, Component.literal("S"), this::editable,
+        addRenderableWidget(new AccentButton(x + 22, y + 18, 12, 12, Component.literal("S"), this::editable,
                 () -> toggleSubstitutes(true))
                 .lit(() -> draft != null && draft.substitutes().items())
                 .tooltip(() -> draft != null && draft.substitutes().items() ? 1 : 0, on -> Component
                         .translatable(on == 1 ? BookContent.ITEMS_ON : BookContent.ITEMS_OFF).append("\n")
                         .append(Component.translatable(BookContent.ITEMS_HINT).withColor(AccentFrame.label()))));
-        addRenderableWidget(new AccentButton(x + 32, y + 18, 12, 12, Component.literal("F"), this::editable,
+        addRenderableWidget(new AccentButton(x + 36, y + 18, 12, 12, Component.literal("F"), this::editable,
                 () -> toggleSubstitutes(false))
                 .lit(() -> draft != null && draft.substitutes().fluids())
                 .tooltip(() -> draft != null && draft.substitutes().fluids() ? 1 : 0, on -> Component
                         .translatable(on == 1 ? BookContent.FLUIDS_ON : BookContent.FLUIDS_OFF).append("\n")
                         .append(Component.translatable(BookContent.FLUIDS_HINT).withColor(AccentFrame.label()))));
         Component close = Component.translatable(BookContent.CLOSE);
-        addRenderableWidget(new AccentButton(x + 48, y + 18, AccentButton.width(font, close), 12, close, this::close)
+        addRenderableWidget(new AccentButton(x + 52, y + 18, AccentButton.width(font, close), 12, close, this::close)
                 .tooltip(Component.translatable(BookContent.CLOSE_HINT)));
         for (int i = 0; i < MODES.length; i++) {
             Recipe.Mode mode = MODES[i];
@@ -1326,6 +1326,11 @@ public final class RecipeEditorScreen extends TerminalSubScreen {
         } else if (current != null && noWorker(current)) {
             text = Component.translatable(BookContent.NO_WORKER);
             colour = Accent.palette().amber();
+        } else if (current != null && selected >= 0 && editable()) {
+            // The selected slot waits for an item: say so, so the mode is visible.
+            boolean output = selected >= OUTPUT;
+            text = Component.translatable(BookContent.FILL_HINT, (output ? selected - OUTPUT : selected) + 1);
+            colour = AccentFrame.text();
         } else {
             text = Component.translatable(BookContent.SLOTS_HINT);
             colour = AccentFrame.label();

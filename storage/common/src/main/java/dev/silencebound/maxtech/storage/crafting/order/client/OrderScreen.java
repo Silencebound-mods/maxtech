@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.order.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck;
 import dev.silencebound.maxtech.lib.api.client.gui.ScrollBar;
+import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.storage.palette.StatusPalette;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
@@ -116,6 +117,16 @@ public final class OrderScreen extends TerminalSubScreen {
                 }));
     }
 
+    private int uncraftable() {
+        int count = 0;
+        for (CraftingPlanner.Root root : resolved.roots()) {
+            if (!menu.craftingData().isCraftable(root.key())) {
+                count++;
+            }
+        }
+        return count;
+    }
+
     private void copy() {
         if (minecraft != null) {
             minecraft.keyboardHandler.setClipboard(OrderList.encode(resolved.roots()));
@@ -153,7 +164,15 @@ public final class OrderScreen extends TerminalSubScreen {
             boolean craftable = menu.craftingData().isCraftable(root.key());
             Component line = Component.literal(KeyDisplay.amount(root.key(), root.amount()) + " x ")
                     .append(KeyDisplay.name(root.key()));
-            AccentFrame.text(graphics, font, line, left + MARGIN + 20, y + 4, LIST_TEXT_WIDTH,
+            // A line nothing can craft says so on the right, in amber, instead of only being greyed.
+            int room = LIST_TEXT_WIDTH;
+            if (!craftable) {
+                Component tag = Component.translatable(OrderList.NO_RECIPE_KEY);
+                int tagX = left + MARGIN + 20 + LIST_TEXT_WIDTH - font.width(tag);
+                TextScale.text(graphics, font, tag, tagX, y + 4, StatusPalette.warn(), false);
+                room -= font.width(tag) + 6;
+            }
+            AccentFrame.text(graphics, font, line, left + MARGIN + 20, y + 4, room,
                     craftable ? AccentFrame.text() : AccentFrame.label(), mouseX, mouseY);
         }
         int infoY = top + INFO_Y;
@@ -162,10 +181,15 @@ public final class OrderScreen extends TerminalSubScreen {
             info = Component.translatable(OrderList.UNKNOWN_KEY, String.join(", ", resolved.errors()));
         } else if (copied) {
             info = Component.translatable(OrderList.COPIED_KEY);
+        } else if (uncraftable() > 0) {
+            info = Component.translatable(OrderList.NO_RECIPE_COUNT_KEY, uncraftable(), resolved.roots().size());
         }
         if (info != null) {
             AccentFrame.text(graphics, font, info, left + MARGIN, infoY, WIDTH - 2 * MARGIN,
-                    copied && resolved.errors().isEmpty() ? AccentFrame.label() : StatusPalette.bad(), mouseX, mouseY);
+                    !resolved.errors().isEmpty()
+                            ? StatusPalette.bad()
+                            : copied ? AccentFrame.label() : StatusPalette.warn(),
+                    mouseX, mouseY);
         }
         String notice = menu.craftingData().notice();
         if (notice != null) {

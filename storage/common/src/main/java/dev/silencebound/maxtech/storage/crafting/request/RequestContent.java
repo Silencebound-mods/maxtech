@@ -82,6 +82,7 @@ public final class RequestContent {
     public static final String CPU_TIER_KEY = gui("request.cpu_tier");
     public static final String CPU_HINT_KEY = gui("request.cpu_hint");
     public static final String MISSING_WARNING_KEY = gui("request.missing_warning");
+    public static final String MISSING_FIRST_KEY = gui("request.missing_first");
     public static final String PARTIAL_HINT_KEY = gui("request.partial_hint");
     public static final String VIEW_TILES_KEY = gui("view.tiles");
     public static final String VIEW_TREE_KEY = gui("view.tree");
@@ -97,6 +98,7 @@ public final class RequestContent {
     public static final String JOB_CPU_KEY = gui("jobs.cpu");
     public static final String JOB_CPU_TIER_KEY = gui("jobs.cpu_tier");
     public static final String JOB_NO_CPU_KEY = gui("jobs.no_cpu");
+    public static final String STUCK_DETAIL_KEY = gui("jobs.stuck_detail");
     public static final String JOB_INDEX_KEY = gui("jobs.index");
     public static final String JOB_PROGRESS_KEY = gui("jobs.progress");
     public static final String STUCK_KEY = gui("jobs.stuck");
@@ -160,6 +162,7 @@ public final class RequestContent {
         ModContent.CONTENT.translation(CPU_HINT_KEY,
                 "Which CPU tier may run the job; Auto takes the smallest free CPU");
         ModContent.CONTENT.translation(MISSING_WARNING_KEY, "Some items are missing (%s)");
+        ModContent.CONTENT.translation(MISSING_FIRST_KEY, "Missing (%s): %s x %s");
         ModContent.CONTENT.translation(PARTIAL_HINT_KEY,
                 "Start partial crafts what it can, then waits for the missing items");
         ModContent.CONTENT.translation(VIEW_TILES_KEY, "Tiles");
@@ -175,7 +178,8 @@ public final class RequestContent {
         ModContent.CONTENT.translation(TILES_EMPTY_KEY, "Nothing left to do");
         ModContent.CONTENT.translation(JOB_CPU_KEY, "CPU at %s %s %s");
         ModContent.CONTENT.translation(JOB_CPU_TIER_KEY, "Tier %s CPU at %s %s %s");
-        ModContent.CONTENT.translation(JOB_NO_CPU_KEY, "Not on a CPU");
+        ModContent.CONTENT.translation(JOB_NO_CPU_KEY, "Waiting for a free CPU");
+        ModContent.CONTENT.translation(STUCK_DETAIL_KEY, "at %s %s %s: %s");
         ModContent.CONTENT.translation(JOB_INDEX_KEY, "%s / %s");
         ModContent.CONTENT.translation(JOB_PROGRESS_KEY, "%s%% done");
         ModContent.CONTENT.translation(STUCK_KEY, "Stuck making %s: the worker at %s %s %s says %s");

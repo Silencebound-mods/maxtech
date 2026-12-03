@@ -35,6 +35,9 @@ final class CpuNodes {
     private @Nullable Component[] where = new Component[0];
     /** Per node: the last node of its subtree (pre-order). */
     private int[] ends = new int[0];
+    /** The steps waiting now (their names and reasons), for the status line; see {@link #refreshWaiting}. */
+    private final List<Component> waitNames = new ArrayList<>();
+    private final List<Component> waitReasons = new ArrayList<>();
 
     CpuNodes(CraftingClientData data) {
         this.data = data;
@@ -87,6 +90,35 @@ final class CpuNodes {
                 }
             }
         }
+    }
+
+    /** Works out which steps wait now and why; call after {@link #rebuild} and when progress changes. */
+    void refreshWaiting() {
+        waitNames.clear();
+        waitReasons.clear();
+        PlanView shown = view;
+        if (shown == null) {
+            return;
+        }
+        for (int i = 0; i < ends.length; i++) {
+            if (total(i) > 0 && state(i) == CpuNodeState.WAITING) {
+                Component reason = reason(i);
+                waitNames.add(KeyDisplay.name(shown.nodeKey(i)));
+                waitReasons.add(reason == null ? Component.empty() : reason);
+            }
+        }
+    }
+
+    int waiting() {
+        return waitNames.size();
+    }
+
+    Component waitingName(int index) {
+        return waitNames.get(index);
+    }
+
+    Component waitingReason(int index) {
+        return waitReasons.get(index);
     }
 
     @Nullable

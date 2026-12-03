@@ -15,6 +15,8 @@ public final class ResearchTexts {
     public static final String AVAILABLE = key("available");
     public static final String COMPLETE = key("complete");
     public static final String REQUIRES = key("requires");
+    /** The second line of a locked list row: the first earlier research still open. */
+    public static final String NEEDS = key("needs");
     public static final String UNLOCKS = key("unlocks");
     public static final String ANY_OF = key("any_of");
     public static final String SKIPPED = key("skipped");
@@ -38,6 +40,7 @@ public final class ResearchTexts {
         ModContent.CONTENT.translation(AVAILABLE, "Available");
         ModContent.CONTENT.translation(COMPLETE, "Complete");
         ModContent.CONTENT.translation(REQUIRES, "Requires: %s");
+        ModContent.CONTENT.translation(NEEDS, "Needs %s");
         ModContent.CONTENT.translation(UNLOCKS, "Unlocks: %s");
         ModContent.CONTENT.translation(ANY_OF, "Complete any one:");
         ModContent.CONTENT.translation(SKIPPED, "%s (not in this pack)");

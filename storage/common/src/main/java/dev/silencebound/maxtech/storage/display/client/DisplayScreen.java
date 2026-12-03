@@ -7,16 +7,19 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import java.util.Optional;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentDropdown;
 import dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck.Box;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
 import dev.silencebound.maxtech.storage.controller.alarm.AlarmTexts;
 import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
+import dev.silencebound.maxtech.storage.display.ChartSettings;
 import dev.silencebound.maxtech.storage.display.DisplayChartSave;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
 import dev.silencebound.maxtech.storage.display.DisplayControls;
 import dev.silencebound.maxtech.storage.display.DisplayMenu;
+import dev.silencebound.maxtech.storage.display.DisplayMode;
 import dev.silencebound.maxtech.storage.display.DisplayPreset;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySetupLayout;
@@ -37,7 +40,9 @@ import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.machine.client.MenuClick;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.BooleanSupplier;
+import java.util.function.IntConsumer;
+import java.util.function.IntFunction;
+import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
@@ -52,25 +57,20 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A screen's settings GUI in the Accent Frame style, in three views. A display with default settings opens on the
- * preset grid (one click sets source, style and window). The settings view shows a live preview of the face, painted by
- * {@link ScreenPainter}, and only the controls the source and style use ({@link DisplayControls}); its source button
- * opens the grouped source picker. Everything it changes is a menu button click; the server decides. Client only.
+ * A screen's settings GUI in the Accent Frame style: a live preview of the face, painted by {@link ScreenPainter}, and
+ * only the controls the source and style use ({@link DisplayControls}). Source, presets, style, colour, window and
+ * interval are dropdowns whose picks go to the server as "set" menu buttons (the server decides); the editors for text,
+ * tasks, lists and templates open over the still open menu. Client only.
  */
 public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
-    private enum View {
-        PRESETS, SETTINGS, SOURCES
-    }
-
     /** GUI pixels per block of the preview's face, so a 160 px preview is a two block wide screen. */
     private static final float PREVIEW_SCALE = 80F;
 
-    private View view = View.SETTINGS;
-    private boolean viewChosen;
+    /** Every source in the order of its group, for the source dropdown. */
+    private static final DisplaySourceKind[] SOURCES = sources();
+    /** The accent colours' names, in the order of {@link DisplaySettings#ACCENTS}. */
+    private static final String[] ACCENT_NAMES = {"cyan", "green", "amber", "magenta", "white"};
     private int builtKey = -1;
-    /** The picker's group labels with their y, filled with its buttons. */
-    private final List<Component> pickerLabels = new ArrayList<>();
-    private final List<Integer> pickerLabelY = new ArrayList<>();
     private @Nullable AccentButton nextTag;
     private @Nullable EditBox chartValue;
     /** The chart value last sent or loaded, so closing the screen sends only a change. */
@@ -83,6 +83,14 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
     /** Until when a click on "Back to preset" confirms it (game time). */
     private long confirmUntil = Long.MIN_VALUE;
 
+    private static DisplaySourceKind[] sources() {
+        List<DisplaySourceKind> all = new ArrayList<>();
+        for (DisplayControls.Group group : DisplayControls.Group.values()) {
+            all.addAll(group.sources());
+        }
+        return all.toArray(new DisplaySourceKind[0]);
+    }
+
     public DisplayScreen(DisplayMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, DisplayMenu.WIDTH, DisplayMenu.HEIGHT);
         this.titleLabelY = -100;
@@ -91,32 +99,18 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
     @Override
     protected void init() {
         super.init();
-        if (!viewChosen && minecraft != null && minecraft.level != null) {
-            viewChosen = true;
-            view = menu.clientSettings(minecraft.level).equals(DisplaySettings.DEFAULT) ? View.PRESETS : View.SETTINGS;
-        }
-        pickerLabels.clear();
-        pickerLabelY.clear();
         nextTag = null;
         chartValue = null;
         targetBox = null;
-        // Only the widgets of the current view, and in the settings view only those the source and style use, exist:
-        // controls that share a place are never there together.
-        switch (view) {
-            case SETTINGS -> initSettings();
-            case PRESETS -> initPresets();
-            case SOURCES -> initPicker();
-        }
+        // Only the controls the source and style use exist: controls that share a place are never there together.
+        initSettings();
+        menu.setSlotHidden(custom());
         builtKey = layoutKey();
     }
 
     /** What the widgets were built for; when it changes the screen builds them again. */
     private int layoutKey() {
-        return switch (view) {
-            case PRESETS -> 1;
-            case SOURCES -> 2;
-            case SETTINGS -> (custom() ? 4096 : 3) + menu.source().id() * 32 + menu.mode().id();
-        };
+        return (custom() ? 4096 : 3) + menu.source().id() * 32 + menu.mode().id();
     }
 
     @Override
@@ -138,25 +132,35 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
         DisplaySourceKind source = settings.source();
         boolean chart = DisplayControls.isChart(settings);
         boolean target = DisplayControls.usesTarget(settings);
-        button(DisplaySetupLayout.SOURCE, () -> setView(View.SOURCES), () -> Component
-                .translatable(DisplayContent.SOURCE_KEY, Component.translatable(menu.source().translationKey())));
-        button(DisplaySetupLayout.PRESETS, () -> setView(View.PRESETS),
-                () -> Component.translatable(DisplayContent.PRESETS_KEY));
+        dropdown(DisplaySetupLayout.SOURCE, Component.empty(), SOURCES.length,
+                () -> AccentDropdown.indexOf(SOURCES, menu.source()),
+                i -> Component.translatable(SOURCES[i].translationKey()),
+                i -> MenuClick.send(menu, DisplayMenu.SOURCE_BASE + SOURCES[i].id()));
+        presets();
+        AccentButton asText = button(DisplaySetupLayout.EDIT_AS_TEXT, this::editAsText,
+                () -> Component.translatable(DisplayContent.AS_TEXT_KEY));
+        asText.setTooltip(Tooltip.create(Component.translatable(TemplateTexts.EDIT_AS_TEXT_TIP)));
         if (DisplayControls.hasModes(source)) {
-            add(DisplaySetupLayout.MODE, DisplayMenu.CYCLE_MODE,
-                    () -> Component.translatable(menu.mode().translationKey()));
+            modes(source);
         }
-        add(DisplaySetupLayout.ACCENT, DisplayMenu.CYCLE_ACCENT,
-                () -> Component.translatable(DisplayContent.ACCENT_KEY));
+        accents();
         if (source == DisplaySourceKind.TAG_COUNT) {
             nextTag = add(DisplaySetupLayout.TAG, DisplayMenu.NEXT_TAG, () -> Component.literal(">"));
         }
         if (chart || DisplayControls.usesWindow(settings)) {
             // The time-left face has the target box in the window's place, so its window goes below.
-            add(target ? DisplaySetupLayout.WINDOW_BELOW : DisplaySetupLayout.WINDOW, DisplayMenu.CYCLE_WINDOW,
-                    () -> chart
-                            ? Component.translatable(DisplayContent.CHART_WINDOW_KEY, menu.chartHours())
-                            : Component.translatable(DisplayContent.WINDOW_KEY, menu.windowSeconds()));
+            Box window = target ? DisplaySetupLayout.WINDOW_BELOW : DisplaySetupLayout.WINDOW;
+            if (chart) {
+                dropdown(window, Component.empty(), ChartSettings.WINDOWS.size(),
+                        () -> ChartSettings.WINDOWS.indexOf(menu.chartHours()),
+                        i -> Component.translatable(DisplayContent.CHART_WINDOW_KEY, ChartSettings.WINDOWS.getInt(i)),
+                        i -> MenuClick.send(menu, DisplayMenu.SET_WINDOW_BASE + i));
+            } else {
+                dropdown(window, Component.empty(), DisplaySettings.WINDOWS.size(),
+                        () -> DisplaySettings.WINDOWS.indexOf(menu.windowSeconds()),
+                        i -> Component.translatable(DisplayContent.WINDOW_KEY, DisplaySettings.WINDOWS.getInt(i)),
+                        i -> MenuClick.send(menu, DisplayMenu.SET_WINDOW_BASE + i));
+            }
         }
         switch (DisplayControls.editor(source)) {
             case TEXT ->
@@ -167,8 +171,11 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
             }
         }
         if (chart) {
-            add(DisplaySetupLayout.INTERVAL, DisplayMenu.CYCLE_INTERVAL, () -> Component
-                    .translatable(DisplayContent.CHART_INTERVAL_KEY, intervalText(menu.chartInterval())));
+            dropdown(DisplaySetupLayout.INTERVAL, Component.empty(), ChartSettings.INTERVALS.size(),
+                    () -> ChartSettings.INTERVALS.indexOf(menu.chartInterval()),
+                    i -> Component.translatable(DisplayContent.CHART_INTERVAL_KEY,
+                            intervalText(ChartSettings.INTERVALS.getInt(i))),
+                    i -> MenuClick.send(menu, DisplayMenu.SET_INTERVAL_BASE + i));
             EditBox box = editBox(DisplaySetupLayout.CHART_VALUE);
             box.setMaxLength(ChartValue.MAX_LENGTH);
             box.setHint(Component.translatable(DisplayContent.CHART_VALUE_HINT_KEY));
@@ -221,8 +228,7 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
                         new DisplayTemplateScreen(menu, this, menu.clientSettings(minecraft.level).template()));
             }
         }, () -> Component.translatable(TemplateTexts.EDIT));
-        button(DisplaySetupLayout.PRESETS, () -> setView(View.PRESETS),
-                () -> Component.translatable(DisplayContent.PRESETS_KEY));
+        presets();
         AccentButton back = button(DisplaySetupLayout.BACK_TO_PRESET, () -> {
             long now = minecraft == null || minecraft.level == null ? 0 : minecraft.level.getGameTime();
             if (now < confirmUntil) {
@@ -233,8 +239,43 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
             }
         }, () -> Component.translatable(confirming() ? TemplateTexts.CONFIRM : TemplateTexts.BACK_TO_PRESET));
         back.setTooltip(Tooltip.create(Component.translatable(TemplateTexts.BACK_TIP)));
-        add(DisplaySetupLayout.ACCENT, DisplayMenu.CYCLE_ACCENT,
-                () -> Component.translatable(DisplayContent.ACCENT_KEY));
+        accents();
+    }
+
+    /** The presets dropdown: it has no current option, a pick sets source, style and window together. */
+    private void presets() {
+        DisplayPreset[] presets = DisplayPreset.values();
+        dropdown(DisplaySetupLayout.PRESETS, Component.translatable(DisplayContent.PRESETS_KEY), presets.length,
+                () -> -1, i -> Component.translatable(presets[i].translationKey()),
+                i -> MenuClick.send(menu, DisplayMenu.PRESET_BASE + i));
+    }
+
+    /** The style dropdown; graphs the team has not unlocked are not offered. */
+    private void modes(DisplaySourceKind source) {
+        List<DisplayMode> modes = DisplayControls.modes(source);
+        List<DisplayMode> offered = new ArrayList<>(modes.size());
+        for (DisplayMode mode : modes) {
+            if (!mode.isGraph() || !menu.graphsLocked()) {
+                offered.add(mode);
+            }
+        }
+        dropdown(DisplaySetupLayout.MODE, Component.empty(), offered.size(), () -> offered.indexOf(menu.mode()),
+                i -> Component.translatable(offered.get(i).translationKey()),
+                i -> MenuClick.send(menu, DisplayMenu.SET_MODE_BASE + modes.indexOf(offered.get(i))));
+    }
+
+    /** The colour dropdown, each name in its colour. */
+    private void accents() {
+        dropdown(DisplaySetupLayout.ACCENT, Component.empty(), DisplaySettings.ACCENTS.size(), menu::accent,
+                i -> Component.translatable(DisplayContent.ACCENT_NAMES_KEY + ACCENT_NAMES[i])
+                        .withColor(DisplaySettings.ACCENTS.getInt(i)),
+                i -> MenuClick.send(menu, DisplayMenu.SET_ACCENT_BASE + i));
+    }
+
+    private AccentDropdown dropdown(Box box, Component caption, int count, IntSupplier current,
+            IntFunction<Component> option, IntConsumer pick) {
+        return addRenderableWidget(new AccentDropdown(leftPos + box.x(), topPos + box.y(), box.width(), box.height(),
+                caption, () -> count, current, option, pick));
     }
 
     private boolean confirming() {
@@ -265,61 +306,6 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
                     }
                 });
         minecraft.setScreen(new DisplayTemplateScreen(menu, this, template));
-    }
-
-    /** The ten presets, two columns, and a way past them to the settings or the template editor. */
-    private void initPresets() {
-        DisplayPreset[] presets = DisplayPreset.values();
-        for (int i = 0; i < presets.length; i++) {
-            DisplayPreset preset = presets[i];
-            int id = DisplayMenu.PRESET_BASE + i;
-            Box box = DisplaySetupLayout.preset(i);
-            AccentButton button = new AccentButton(leftPos + box.x(), topPos + box.y(), box.width(), box.height(),
-                    Component.translatable(preset.translationKey()), () -> {
-                        MenuClick.send(menu, id);
-                        setView(View.SETTINGS);
-                    });
-            button.setTooltip(Tooltip.create(Component.translatable(DisplayContent.PRESET_TIP_KEY,
-                    Component.translatable(preset.source().translationKey()),
-                    Component.translatable(preset.mode().translationKey()))));
-            addRenderableWidget(button);
-        }
-        Box other = DisplaySetupLayout.other();
-        addRenderableWidget(new AccentButton(leftPos + other.x(), topPos + other.y(), other.width(), other.height(),
-                Component.translatable(DisplayContent.OTHER_KEY), () -> setView(View.SETTINGS)));
-        Box asText = DisplaySetupLayout.asText();
-        AccentButton text = new AccentButton(leftPos + asText.x(), topPos + asText.y(), asText.width(), asText.height(),
-                Component.translatable(TemplateTexts.TITLE), this::editAsText);
-        text.setTooltip(Tooltip.create(Component.translatable(TemplateTexts.EDIT_AS_TEXT_TIP)));
-        addRenderableWidget(text);
-    }
-
-    /** The grouped source picker: one click picks a source and goes back to the settings. */
-    private void initPicker() {
-        for (DisplaySetupLayout.Label label : DisplaySetupLayout.pickerLabels()) {
-            pickerLabels.add(Component.translatable(label.group().translationKey()));
-            pickerLabelY.add(label.y());
-        }
-        for (DisplaySetupLayout.Cell cell : DisplaySetupLayout.pickerCells()) {
-            DisplaySourceKind source = cell.source();
-            int id = DisplayMenu.SOURCE_BASE + source.id();
-            Box box = cell.box();
-            AccentButton button = new AccentButton(leftPos + box.x(), topPos + box.y(), box.width(), box.height(),
-                    Component.translatable(source.translationKey()), () -> {
-                        MenuClick.send(menu, id);
-                        setView(View.SETTINGS);
-                    });
-            BooleanSupplier current = () -> menu.source() == source;
-            addRenderableWidget(button.lit(current));
-        }
-        Box back = DisplaySetupLayout.back();
-        addRenderableWidget(new AccentButton(leftPos + back.x(), topPos + back.y(), back.width(), back.height(),
-                Component.translatable(DisplayContent.BACK_KEY), () -> setView(View.SETTINGS)));
-    }
-
-    private void setView(View next) {
-        view = next;
-        menu.setSlotHidden(next != View.SETTINGS || custom());
     }
 
     /** The settings as the menu's synced data and the client's copy know them. */
@@ -434,7 +420,7 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
         if (targetEdit != null) {
             targetEdit.setTextColor(targetBad ? Accent.palette().red() : AccentFrame.text());
         }
-        menu.setSlotHidden(view != View.SETTINGS || custom());
+        menu.setSlotHidden(custom());
     }
 
     @Override
@@ -446,18 +432,13 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
                 AccentFrame.slot(graphics, leftPos + slot.x, topPos + slot.y);
             }
         }
-        if (view == View.SETTINGS) {
+        {
             // The ghost slot holds items only: another kind's counted key is drawn over it.
             Optional<StoredKey<?>> counted = current().item();
             if (!custom() && counted.isPresent() && !(counted.get().key() instanceof ItemKey)) {
                 KeyDisplay.draw(graphics, counted.get(), leftPos + DisplayMenu.SLOT_X, topPos + DisplayMenu.SLOT_Y);
             }
             extractPreview(graphics);
-            // The accent swatch inside the colour button.
-            int colour = 0xFF000000
-                    | DisplaySettings.ACCENTS.getInt(Math.clamp(menu.accent(), 0, DisplaySettings.ACCENTS.size() - 1));
-            graphics.fill(leftPos + 158, topPos + DisplaySetupLayout.ROW_MODE + 4, leftPos + 166,
-                    topPos + DisplaySetupLayout.ROW_MODE + 12, colour);
         }
     }
 
@@ -494,18 +475,7 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
 
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
-        switch (view) {
-            case PRESETS -> AccentFrame.text(graphics, font, Component.translatable(DisplayContent.PRESETS_TITLE_KEY),
-                    8, DisplaySetupLayout.PREVIEW_Y + 4, imageWidth - 16, AccentFrame.text(), xm, ym);
-            case SOURCES -> {
-                for (int i = 0; i < pickerLabels.size(); i++) {
-                    AccentFrame.text(graphics, font, pickerLabels.get(i), 8, pickerLabelY.get(i), imageWidth - 16,
-                            AccentFrame.label(), xm, ym);
-                }
-                return;
-            }
-            case SETTINGS -> settingsLabels(graphics, xm, ym);
-        }
+        settingsLabels(graphics, xm, ym);
     }
 
     private void settingsLabels(GuiGraphicsExtractor graphics, int xm, int ym) {

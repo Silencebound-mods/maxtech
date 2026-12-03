@@ -10,20 +10,9 @@ import org.junit.jupiter.api.Test;
 
 /** Lib's layout check over every view of the display settings screen: no widget leaves the panel or overlaps one. */
 class DisplaySetupLayoutTest {
-    /** The grid and the picker hide the inventory, so they may use the whole panel; the settings stop above it. */
+    /** The settings stop above the inventory. */
     private static List<String> check(List<Box> widgets, int height) {
         return LayoutCheck.problems(DisplayMenu.WIDTH, height, List.of(), widgets);
-    }
-
-    @Test
-    void presetGridIsClean() {
-        assertEquals(List.of(), check(DisplaySetupLayout.presets(), DisplayMenu.HEIGHT));
-    }
-
-    @Test
-    void sourcePickerIsClean() {
-        assertEquals(List.of(), check(DisplaySetupLayout.picker(), DisplayMenu.HEIGHT));
-        assertEquals(DisplaySourceKind.values().length, DisplaySetupLayout.pickerCells().size());
     }
 
     @Test

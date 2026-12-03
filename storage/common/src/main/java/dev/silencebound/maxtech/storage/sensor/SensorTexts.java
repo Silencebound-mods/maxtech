@@ -21,6 +21,11 @@ public final class SensorTexts {
     public static final String NOT_LOADED = key("not_loaded");
     public static final String NOTHING = key("nothing");
     public static final String READS = key("reads");
+    /** The screen's line naming the target block and the side it is on: "Reading: Furnace (north)". */
+    public static final String READING = key("reading");
+    /** The screen's line while the target is air or not known on the client. */
+    public static final String READING_NONE = key("reading_none");
+    private static final String SIDE_PREFIX = "gui.maxtech_storage.sensor.side.";
     public static final String VALUES = key("values");
     public static final String STATE = key("value.state");
     public static final String TANK_AMOUNT = key("value.tank_amount");
@@ -105,7 +110,17 @@ public final class SensorTexts {
         ModContent.CONTENT.translation(NOT_LOADED, "Target not loaded");
         ModContent.CONTENT.translation(NOTHING, "Nothing to read");
         ModContent.CONTENT.translation(READS, "Reading: %s");
+        ModContent.CONTENT.translation(READING, "Reading: %s (%s)");
+        ModContent.CONTENT.translation(READING_NONE, "Reading: nothing (%s)");
+        for (String side : new String[]{"down", "up", "north", "south", "west", "east"}) {
+            ModContent.CONTENT.translation(SIDE_PREFIX + side, side);
+        }
         ModContent.CONTENT.translation(VALUES, "Readable values: %s");
+    }
+
+    /** The lang key of a side's name. */
+    public static String sideKey(net.minecraft.core.Direction side) {
+        return SIDE_PREFIX + side.getName();
     }
 
     private SensorTexts() {

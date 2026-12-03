@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.workbench.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentDropdown;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen;
@@ -20,6 +21,7 @@ import dev.silencebound.maxtech.storage.workbench.CellWorkbenchMenu;
 import dev.silencebound.maxtech.storage.workbench.WorkbenchContent;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -43,9 +45,11 @@ public final class CellWorkbenchScreen extends ExtractContainerScreen<CellWorkbe
     private static final int STATS_HEIGHT = 88;
     /** The clear-unknown button's offset below the stats' top, under the notice line. */
     private static final int CLEAR_UNKNOWN_DY = 69;
+    /** The full-width notice line: under the filter buttons, above the inventory label. */
+    private static final int NOTICE_Y = 111;
 
-    private @Nullable AccentButton fuzzy;
-    private @Nullable AccentButton deny;
+    private @Nullable AccentDropdown fuzzy;
+    private @Nullable AccentDropdown deny;
     private @Nullable AccentButton clearUnknown;
 
     public CellWorkbenchScreen(CellWorkbenchMenu menu, Inventory inventory, Component title) {
@@ -58,13 +62,20 @@ public final class CellWorkbenchScreen extends ExtractContainerScreen<CellWorkbe
     @Override
     protected void init() {
         super.init();
-        fuzzy = addRenderableWidget(new AccentButton(leftPos + CellWorkbenchMenu.FILTER_X,
-                topPos + CellWorkbenchMenu.FILTER_Y + 56, 54, AccentButton.COMPACT_HEIGHT, Component.empty(),
-                () -> MenuClick.send(menu, CellWorkbenchMenu.FUZZY)));
-        deny = addRenderableWidget(new AccentButton(leftPos + CellWorkbenchMenu.FILTER_X,
+        // Two-option dropdowns: the menu button toggles, so a pick of the other option sends it once.
+        fuzzy = addRenderableWidget(
+                new AccentDropdown(leftPos + CellWorkbenchMenu.FILTER_X, topPos + CellWorkbenchMenu.FILTER_Y + 56, 54,
+                        AccentButton.COMPACT_HEIGHT, Component.empty(), () -> 2, () -> filter(false),
+                        i -> Component.translatable(i == 0 ? WorkbenchContent.EXACT_KEY : WorkbenchContent.FUZZY_KEY),
+                        i -> pick(i, filter(false), CellWorkbenchMenu.FUZZY)));
+        fuzzy.setTooltip(Tooltip.create(Component.translatable(WorkbenchContent.MATCH_HINT_KEY)));
+        deny = addRenderableWidget(new AccentDropdown(leftPos + CellWorkbenchMenu.FILTER_X,
                 topPos + CellWorkbenchMenu.FILTER_Y + DENY_DY, 54, AccentButton.COMPACT_HEIGHT, Component.empty(),
-                () -> MenuClick.send(menu, CellWorkbenchMenu.DENY))
-                .tooltip(CommonComponents.joinLines(Component.translatable(WorkbenchContent.ALLOW_HINT_KEY),
+                () -> 2, () -> filter(true),
+                i -> Component.translatable(i == 0 ? WorkbenchContent.MODE_ALLOW_KEY : WorkbenchContent.MODE_DENY_KEY),
+                i -> pick(i, filter(true), CellWorkbenchMenu.DENY)));
+        deny.setTooltip(
+                Tooltip.create(CommonComponents.joinLines(Component.translatable(WorkbenchContent.ALLOW_HINT_KEY),
                         Component.translatable(WorkbenchContent.DENY_HINT_KEY))));
         clearUnknown = addRenderableWidget(new AccentButton(leftPos + STATS_X, topPos + STATS_Y + CLEAR_UNKNOWN_DY,
                 STATS_WIDTH, AccentButton.COMPACT_HEIGHT, Component.translatable(WorkbenchContent.CLEAR_UNKNOWN_KEY),
@@ -73,19 +84,26 @@ public final class CellWorkbenchScreen extends ExtractContainerScreen<CellWorkbe
         containerTick();
     }
 
+    /** The filter's current option, 0 or 1: exact or fuzzy, or (for {@code deny}) allow or deny. */
+    private int filter(boolean deny) {
+        CellData data = menu.data();
+        return data != null && (deny ? data.filter().deny() : data.filter().fuzzy()) ? 1 : 0;
+    }
+
+    private void pick(int option, int current, int button) {
+        if (option != current) {
+            MenuClick.send(menu, button);
+        }
+    }
+
     @Override
     protected void containerTick() {
         super.containerTick();
-        CellData data = menu.data();
         if (fuzzy != null) {
             fuzzy.visible = menu.filterShown();
-            fuzzy.setMessage(Component.translatable(
-                    data != null && data.filter().fuzzy() ? WorkbenchContent.FUZZY_KEY : WorkbenchContent.EXACT_KEY));
         }
         if (deny != null) {
             deny.visible = menu.filterShown();
-            deny.setMessage(Component.translatable(
-                    data != null && data.filter().deny() ? WorkbenchContent.DENY_KEY : WorkbenchContent.ALLOW_KEY));
         }
         if (clearUnknown != null) {
             // Only while the filter holds kept entries: they free their slots only when the player asks.
@@ -153,7 +171,7 @@ public final class CellWorkbenchScreen extends ExtractContainerScreen<CellWorkbe
         }
         Component notice = notice();
         if (notice != null) {
-            stat(graphics, notice, 6, Accent.palette().amber(), xm, ym);
+            AccentFrame.text(graphics, font, notice, 8, NOTICE_Y, imageWidth - 16, Accent.palette().amber(), xm, ym);
         }
     }
 

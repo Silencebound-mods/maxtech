@@ -12,6 +12,7 @@ import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
 import dev.silencebound.maxtech.storage.crafting.book.BookContent;
+import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.crafting.book.BookList;
 import dev.silencebound.maxtech.storage.crafting.book.EditorPayloads;
 import dev.silencebound.maxtech.storage.crafting.client.KeyDisplay;
@@ -31,6 +32,7 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.ChatFormatting;
 import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
@@ -66,8 +68,8 @@ public final class RecipeBookScreen extends TerminalSubScreen {
     private static final BookList.Filter[] FILTERS = BookList.Filter.values();
     private static final BookList.Sort[] SORTS = BookList.Sort.values();
     private static final int LIST_WIDTH = 292;
-    private static final int WORKER_X = 136;
-    private static final int PRIO_X = 228;
+    private static final int WORKER_X = 196;
+    private static final int PRIO_X = 240;
     private static final int ON_X = 266;
     private static final int SWITCH_WIDTH = 16;
     /** The select box column, left of the output's icon (batch D). */
@@ -487,7 +489,7 @@ public final class RecipeBookScreen extends TerminalSubScreen {
             graphics.setTooltipForNextFrame(font, Component.translatable(BookContent.WORKER_CLEAR_HINT), mouseX,
                     mouseY);
         }
-        AccentFrame.text(graphics, font, Component.translatable(BookContent.COLUMN_PRIORITY), left + PRIO_X, head, 30,
+        AccentFrame.text(graphics, font, Component.translatable(BookContent.COLUMN_PRIORITY), left + PRIO_X, head, 24,
                 AccentFrame.label(), mouseX, mouseY);
         AccentFrame.text(graphics, font, Component.translatable(BookContent.COLUMN_ON), left + ON_X + 2, head, 24,
                 AccentFrame.label(), mouseX, mouseY);
@@ -520,6 +522,10 @@ public final class RecipeBookScreen extends TerminalSubScreen {
         } else if (within(mouseX, mouseY, x - 2, y - 1, LIST_WIDTH + 2, ROW)) {
             graphics.fill(x - 2, y - 1, x + LIST_WIDTH, y + ROW - 1, Accent.palette().hoverFill());
         }
+        if (entry.reason().isPresent()) {
+            graphics.fill(x - 2, y - 1, x + LIST_WIDTH, y + ROW - 1,
+                    (Accent.palette().amber() & 0xFFFFFF) | 0x28000000);
+        }
         if (canEdit && entry.selectable()) {
             drawCheck(graphics, x, y + (ROW - CHECK) / 2 - 1, entry.selected());
             if (within(mouseX, mouseY, x - 1, y, CHECK + 2, ROW - 2)) {
@@ -534,20 +540,27 @@ public final class RecipeBookScreen extends TerminalSubScreen {
             name = Component.literal(KeyDisplay.amount(entry.mainOutput().key(), entry.mainOutput().amount()) + " ")
                     .append(name);
         }
-        int nameWidth = WORKER_X - MARGIN - 4 - NAME_X - (entry.reason().isPresent() ? 8 : 0);
+        int nameWidth = WORKER_X - MARGIN - 4 - NAME_X;
         AccentFrame.text(graphics, font, name, x + NAME_X, y + 1, nameWidth, main, mouseX, mouseY);
         if (within(mouseX, mouseY, x + CHECK + 2, y, WORKER_X - MARGIN - 6 - CHECK, ROW - 2)) {
-            graphics.setTooltipForNextFrame(font, Component.translatable(BookContent.OPEN_HINT), mouseX, mouseY);
-        }
-        AccentFrame.text(graphics, font, Component.translatable(BookContent.source(entry.source())), x + NAME_X, y + 11,
-                nameWidth, greyed ? Accent.palette().dim() : AccentFrame.label(), mouseX, mouseY);
-        if (entry.reason().isPresent()) {
-            int mark = x + NAME_X + nameWidth + 2;
-            graphics.text(font, "!", mark, y + MID, Accent.palette().amber(), false);
-            if (within(mouseX, mouseY, mark - 2, y, 8, ROW - 2)) {
-                graphics.setTooltipForNextFrame(font, Component.translatable(entry.reason().get().key()), mouseX,
-                        mouseY);
+            // Every output when it makes several, then what a click does.
+            List<Component> tip = new ArrayList<>(entry.outputs().size() + 1);
+            if (entry.outputs().size() > 1) {
+                for (PatternOutput output : entry.outputs()) {
+                    tip.add(Component.literal(KeyDisplay.amount(output.key(), output.amount()) + " x ")
+                            .append(KeyDisplay.name(output.key())));
+                }
             }
+            tip.add(Component.translatable(BookContent.OPEN_HINT).withStyle(ChatFormatting.GRAY));
+            graphics.setComponentTooltipForNextFrame(font, tip, mouseX, mouseY);
+        }
+        // A recipe with a reason (it cannot run) gets an amber tint and the reason in place of its source.
+        if (entry.reason().isPresent()) {
+            AccentFrame.text(graphics, font, Component.translatable(entry.reason().get().key()), x + NAME_X, y + 11,
+                    nameWidth, Accent.palette().amber(), mouseX, mouseY);
+        } else {
+            AccentFrame.text(graphics, font, Component.translatable(BookContent.source(entry.source())), x + NAME_X,
+                    y + 11, nameWidth, greyed ? Accent.palette().dim() : AccentFrame.label(), mouseX, mouseY);
         }
         AccentFrame.text(graphics, font, workerName(entry.worker()), left + WORKER_X, y + MID, PRIO_X - WORKER_X - 10,
                 main, mouseX, mouseY);

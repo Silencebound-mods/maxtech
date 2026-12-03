@@ -120,6 +120,12 @@ public final class DisplayContent {
     public static final String STOPPED_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.stopped";
     /** Settings GUI: the source button, the preset grid and the source picker. */
     public static final String SOURCE_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.setup.source";
+    public static final String AS_TEXT_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.setup.as_text";
+    /** The accent colours' name keys: this plus cyan, green, amber, magenta or white. */
+    public static final String ACCENT_NAMES_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.accent.";
+    public static final String COLOUR_MENU_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.edit.colour";
+    public static final String STYLE_MENU_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.edit.style";
+    public static final String VALUE_MENU_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.edit.value";
     public static final String PRESETS_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.setup.presets";
     public static final String PRESETS_TITLE_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.setup.presets_title";
     public static final String OTHER_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.setup.other";
@@ -370,6 +376,15 @@ public final class DisplayContent {
         }
         ModContent.CONTENT.translation(SOURCE_KEY, "Source: %s");
         ModContent.CONTENT.translation(PRESETS_KEY, "Presets");
+        ModContent.CONTENT.translation(COLOUR_MENU_KEY, "Colour");
+        ModContent.CONTENT.translation(STYLE_MENU_KEY, "Style");
+        ModContent.CONTENT.translation(VALUE_MENU_KEY, "Value");
+        ModContent.CONTENT.translation(AS_TEXT_KEY, "</>");
+        ModContent.CONTENT.translation(ACCENT_NAMES_KEY + "cyan", "Cyan");
+        ModContent.CONTENT.translation(ACCENT_NAMES_KEY + "green", "Green");
+        ModContent.CONTENT.translation(ACCENT_NAMES_KEY + "amber", "Amber");
+        ModContent.CONTENT.translation(ACCENT_NAMES_KEY + "magenta", "Magenta");
+        ModContent.CONTENT.translation(ACCENT_NAMES_KEY + "white", "White");
         ModContent.CONTENT.translation(PRESETS_TITLE_KEY, "What should this display show?");
         ModContent.CONTENT.translation(OTHER_KEY, "Other settings");
         ModContent.CONTENT.translation(BACK_KEY, "Back");

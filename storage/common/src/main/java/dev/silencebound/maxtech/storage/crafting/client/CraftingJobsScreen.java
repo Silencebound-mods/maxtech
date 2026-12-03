@@ -1,12 +1,16 @@
 package dev.silencebound.maxtech.storage.crafting.client;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentStatus;
+import dev.silencebound.maxtech.lib.api.client.gui.StatusLine;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import dev.silencebound.maxtech.lib.sync.ClientSyncedList;
 import dev.silencebound.maxtech.storage.crafting.job.JobState;
 import dev.silencebound.maxtech.storage.crafting.request.CraftingClientData;
@@ -38,21 +42,123 @@ import org.jspecify.annotations.Nullable;
 public final class CraftingJobsScreen extends TerminalSubScreen {
     private static final ResourceLocation TAB = MaxtechStorage.id("crafting_jobs");
     public static final int WIDTH = 256;
-    public static final int HEIGHT = 246;
+    public static final int HEIGHT = 250;
     private static final int MARGIN = 8;
     private static final int GRID_Y = 58;
+    /** The job strip: one chip per job, from the left edge to the Tree/Tiles button. */
+    private static final int CHIP_WIDTH = 30;
+    private static final int CHIP_HEIGHT = 18;
+    private static final int CHIP_STEP = CHIP_WIDTH + 2;
+    private static final int STRIP_WIDTH = WIDTH - 2 * 8 - 40 - 4;
+    private static final int RESUME_WIDTH = 50;
     private static final int GRID_HEIGHT = GridPanel.MAX_ROWS * TileGridWidget.TILE_HEIGHT + 2;
     /** Everything but the grid: its height stays when a short window takes grid rows away. */
     static final int FIXED_HEIGHT = HEIGHT - GRID_HEIGHT;
+    /** Where the stuck line starts above the panel's bottom: it fills the 12 px between the grid and the buttons. */
+    private static final int FIXED_HEIGHT_BELOW_GRID = MARGIN + 16 + 2 + Accent.ROW;
 
+    /** The first chip shown; the strip scrolls when there are more jobs than chips fit. */
+    private int stripFrom;
+    private final StuckModel stuckModel = new StuckModel();
+    private @Nullable StatusLine stuckLine;
     private @Nullable TileGridWidget tiles;
     private @Nullable PlanTreeWidget tree;
     private boolean treeView;
     private int shownVersion = -1;
+    /** The data version the stuck line was built for. */
+    private int lineVersion = -1;
     private List<RequestPayloads.JobSummary> order = List.of();
     private @Nullable List<RequestPayloads.JobSummary> orderFrom;
     /** A view request sent and not answered yet; keeps the screen from asking again every tick. */
     private @Nullable UUID asked;
+
+    /**
+     * The line above the buttons: the last notice, else what holds the job up (workers: the first one and how many,
+     * each in its list), else the items a partial job lacks. Hidden when there is none.
+     */
+    private static final class StuckModel implements StatusLine.Model {
+        private AccentStatus tone = AccentStatus.OFF;
+        private Component text = Component.empty();
+        private final List<Component> names = new ArrayList<>();
+        private final List<Component> details = new ArrayList<>();
+        private @Nullable String shownNotice;
+
+        @Override
+        public AccentStatus tone() {
+            return tone;
+        }
+
+        @Override
+        public int colour() {
+            return tone == AccentStatus.ERROR ? StatusPalette.bad() : StatusPalette.warn();
+        }
+
+        @Override
+        public Component text() {
+            return text;
+        }
+
+        @Override
+        public int count() {
+            return names.size();
+        }
+
+        @Override
+        public int rows() {
+            return names.size();
+        }
+
+        @Override
+        public Component row(int index) {
+            return names.get(index);
+        }
+
+        @Override
+        public Component detail(int index) {
+            return details.get(index);
+        }
+
+        /** Rebuilds the line from the client data; the texts are kept until the next call. */
+        void refresh(CraftingClientData data) {
+            names.clear();
+            details.clear();
+            shownNotice = data.notice();
+            if (shownNotice != null) {
+                tone = AccentStatus.ERROR;
+                text = Component.translatable(shownNotice);
+            } else if (data.jobView() != null && !data.jobStuck().isEmpty()) {
+                tone = AccentStatus.WARN;
+                for (RequestPayloads.Stuck line : data.jobStuck()) {
+                    names.add(KeyDisplay.name(line.key()));
+                    details.add(placed(line));
+                }
+                text = Component.translatable(RequestContent.STUCK_UNPLACED_KEY, names.getFirst(),
+                        stuckReason(data.jobStuck().getFirst()));
+            } else if (data.jobView() != null && !data.jobMissing().isEmpty()) {
+                tone = AccentStatus.WARN;
+                for (PlanView.Missing line : data.jobMissing()) {
+                    names.add(KeyDisplay.name(line.key()));
+                    details.add(Component.literal(KeyDisplay.amount(line.key(), line.count())));
+                }
+                text = Component.translatable(RequestContent.NODE_MISSING_KEY, names.getFirst());
+            } else {
+                tone = AccentStatus.OFF;
+                text = Component.empty();
+            }
+        }
+
+        private static Component stuckReason(RequestPayloads.Stuck line) {
+            return Component.translatable(line.reason().translationKey());
+        }
+
+        /** The reason with the worker's place when it has one. */
+        private static Component placed(RequestPayloads.Stuck line) {
+            return line.reason().placed()
+                    ? Component.translatable(RequestContent.STUCK_DETAIL_KEY, line.pos().getX(), line.pos().getY(),
+                            line.pos().getZ(), stuckReason(line))
+                    : stuckReason(line);
+        }
+    }
 
     /** The job to show first once the job list arrives (B09 item 21d: opened from a toast or a badge). */
     private @Nullable UUID focus;
@@ -119,11 +225,7 @@ public final class CraftingJobsScreen extends TerminalSubScreen {
         widget.setProgress(this::remaining);
         tree = addRenderableWidget(widget);
         shownVersion = -1;
-        addRenderableWidget(new AccentButton(left + MARGIN, top + 8, 16, 16, Component.literal("<"),
-                () -> order.size() > 1 || (current() < 0 && !order.isEmpty()), () -> cycle(-1)));
-        addRenderableWidget(new AccentButton(left + WIDTH - MARGIN - 62, top + 8, 16, 16, Component.literal(">"),
-                () -> order.size() > 1 || (current() < 0 && !order.isEmpty()), () -> cycle(1)));
-        addRenderableWidget(AccentButton.dynamic(left + WIDTH - MARGIN - 40, top + 8, 40, 16,
+        addRenderableWidget(AccentButton.dynamic(left + WIDTH - MARGIN - 40, top + 9, 40, 16,
                 () -> Component.translatable(treeView ? RequestContent.VIEW_TILES_KEY : RequestContent.VIEW_TREE_KEY),
                 this::treeAvailable, input -> {
                     treeView = !treeView;
@@ -134,9 +236,15 @@ public final class CraftingJobsScreen extends TerminalSubScreen {
         addRenderableWidget(new AccentButton(left + WIDTH - MARGIN - 60, buttonY, 60, 16,
                 Component.translatable(RequestContent.CANCEL_KEY), this::cancellable,
                 () -> act(RequestPayloads.Action.CANCEL_JOB)));
-        addRenderableWidget(new AccentButton(left + WIDTH - MARGIN - 124, buttonY, 60, 16,
+        // Resume sits beside the line that says what is missing.
+        int lineY = top + panelHeight - FIXED_HEIGHT_BELOW_GRID;
+        stuckLine = addRenderableWidget(
+                new StatusLine(left + MARGIN, lineY, WIDTH - 2 * MARGIN - RESUME_WIDTH - 2, stuckModel));
+        addRenderableWidget(new AccentButton(left + WIDTH - MARGIN - RESUME_WIDTH, lineY, RESUME_WIDTH, Accent.ROW,
                 Component.translatable(RequestContent.RESUME_KEY), this::resumable,
                 () -> act(RequestPayloads.Action.RESUME_JOB)));
+        stuckModel.refresh(data());
+        stuckLine.visible = stuckModel.tone() != AccentStatus.OFF;
         showView();
         send(RequestPayloads.Request.of(menu.containerId, RequestPayloads.Action.WATCH_JOBS));
     }
@@ -192,16 +300,6 @@ public final class CraftingJobsScreen extends TerminalSubScreen {
         asked = job;
         send(new RequestPayloads.Request(menu.containerId, RequestPayloads.Action.VIEW_JOB, 0, Optional.empty(), 0,
                 Optional.of(job)));
-    }
-
-    /** Shows the next ({@code by} 1) or previous ({@code by} -1) job of the cycle. */
-    private void cycle(int by) {
-        if (order.isEmpty()) {
-            return;
-        }
-        int index = current();
-        int next = index < 0 ? (by > 0 ? 0 : order.size() - 1) : Math.floorMod(index + by, order.size());
-        view(order.get(next).id());
     }
 
     /** The watched job's place in the cycle, -1 when it is not listed (it ended). */
@@ -279,6 +377,13 @@ public final class CraftingJobsScreen extends TerminalSubScreen {
             }
             showView();
         }
+        if (shownVersion != lineVersion || data.notice() != stuckModel.shownNotice) {
+            lineVersion = shownVersion;
+            stuckModel.refresh(data);
+            if (stuckLine != null) {
+                stuckLine.visible = stuckModel.tone() != AccentStatus.OFF;
+            }
+        }
     }
 
     private RequestPayloads.@Nullable JobSummary summary() {
@@ -292,18 +397,14 @@ public final class CraftingJobsScreen extends TerminalSubScreen {
         CraftingClientData data = data();
         PlanView view = data.jobView();
         RequestPayloads.JobSummary summary = summary();
-        int textX = left + MARGIN + 20;
+        strip(graphics, mouseX, mouseY);
+        int textX = left + MARGIN;
         if (view == null) {
             Component empty = Component
                     .translatable(order.isEmpty() ? RequestContent.JOBS_EMPTY_KEY : RequestContent.PLANNING_KEY);
-            AccentFrame.text(graphics, font, empty, textX, top + 12, WIDTH - MARGIN - 62 - 4 - textX + left,
-                    AccentFrame.label(), mouseX, mouseY);
+            AccentFrame.text(graphics, font, empty, textX, top + 31, WIDTH - 2 * MARGIN, AccentFrame.label(), mouseX,
+                    mouseY);
         } else {
-            KeyDisplay.draw(graphics, view.key(), textX, top + 8);
-            String name = KeyDisplay.amount(view.key(), view.amount()) + " x "
-                    + KeyDisplay.name(view.key()).getString();
-            AccentFrame.text(graphics, font, Component.literal(name), textX + 20, top + 12, WIDTH - 2 * MARGIN - 106,
-                    AccentFrame.text(), mouseX, mouseY);
             JobState state = data.jobState();
             int stateColour = state == JobState.PARTIAL
                     ? StatusPalette.warn()
@@ -311,36 +412,24 @@ public final class CraftingJobsScreen extends TerminalSubScreen {
             String stateMark = state == JobState.PARTIAL
                     ? StatusPalette.mark(StatusPalette.Tone.WARN)
                     : state == JobState.DONE ? StatusPalette.mark(StatusPalette.Tone.GOOD) : "";
-            int index = current();
-            int positionX = left + WIDTH - MARGIN;
-            if (index >= 0) {
-                Component position = Component.translatable(RequestContent.JOB_INDEX_KEY, index + 1, order.size());
-                positionX -= font.width(position);
-                TextScale.text(graphics, font, position, positionX, top + 29, AccentFrame.label(), false);
-            }
-            AccentFrame.text(graphics, font,
-                    Component.literal(stateMark).append(Component.translatable(RequestContent.stateKey(state))),
-                    left + MARGIN, top + 29, positionX - 6 - left - MARGIN, stateColour, mouseX, mouseY);
+            Component stateText = Component.literal(stateMark)
+                    .append(Component.translatable(RequestContent.stateKey(state)));
+            int stateX = left + WIDTH - MARGIN - font.width(stateText);
+            TextScale.text(graphics, font, stateText, stateX, top + 31, stateColour, false);
+            String name = KeyDisplay.amount(view.key(), view.amount()) + " x "
+                    + KeyDisplay.name(view.key()).getString();
+            AccentFrame.text(graphics, font, Component.literal(name), textX, top + 31, stateX - 6 - textX,
+                    AccentFrame.text(), mouseX, mouseY);
             long percent = percent(summary, state);
             Component done = Component.translatable(RequestContent.JOB_PROGRESS_KEY, percent);
             int doneX = left + WIDTH - MARGIN - font.width(done);
-            TextScale.text(graphics, font, done, doneX, top + 40, AccentFrame.label(), false);
-            AccentFrame.text(graphics, font, cpuLine(summary), left + MARGIN, top + 40, doneX - 6 - left - MARGIN,
+            TextScale.text(graphics, font, done, doneX, top + 42, AccentFrame.label(), false);
+            AccentFrame.text(graphics, font, cpuLine(summary), left + MARGIN, top + 42, doneX - 6 - left - MARGIN,
                     AccentFrame.label(), mouseX, mouseY);
             int barX = left + MARGIN;
             int barWidth = WIDTH - 2 * MARGIN;
-            graphics.fill(barX, top + 51, barX + barWidth, top + 55, AccentFrame.slotEdge());
-            graphics.fill(barX, top + 51, barX + (int) (barWidth * percent / 100), top + 55, AccentFrame.barTop());
-        }
-        String notice = data.notice();
-        if (notice != null) {
-            AccentFrame.text(graphics, font,
-                    Component.literal(StatusPalette.mark(StatusPalette.Tone.BAD))
-                            .append(Component.translatable(notice)),
-                    left + MARGIN, top + panelHeight - MARGIN - 28, WIDTH - 2 * MARGIN, StatusPalette.bad(), mouseX,
-                    mouseY);
-        } else if (view != null && !data.jobStuck().isEmpty()) {
-            extractStuck(graphics, data.jobStuck(), mouseX, mouseY);
+            graphics.fill(barX, top + 53, barX + barWidth, top + 57, AccentFrame.slotEdge());
+            graphics.fill(barX, top + 53, barX + (int) (barWidth * percent / 100), top + 57, AccentFrame.barTop());
         }
         if (tiles != null && tiles.visible) {
             tiles.extractTooltip(graphics, mouseX, mouseY);
@@ -350,22 +439,75 @@ public final class CraftingJobsScreen extends TerminalSubScreen {
         }
     }
 
-    /** The first worker holding the job up, in amber; hovering lists every one (M7C item 9). */
-    private void extractStuck(GuiGraphicsExtractor graphics, List<RequestPayloads.Stuck> stuck, int mouseX,
-            int mouseY) {
-        int y = top + panelHeight - MARGIN - 28;
-        List<Component> lines = new ArrayList<>(stuck.size());
-        for (RequestPayloads.Stuck line : stuck) {
-            Component reason = Component.translatable(line.reason().translationKey());
-            lines.add(Component.literal(StatusPalette.mark(StatusPalette.Tone.WARN)).append(line.reason().placed()
-                    ? Component.translatable(RequestContent.STUCK_KEY, KeyDisplay.name(line.key()), line.pos().getX(),
-                            line.pos().getY(), line.pos().getZ(), reason)
-                    : Component.translatable(RequestContent.STUCK_UNPLACED_KEY, KeyDisplay.name(line.key()), reason)));
+    /** The job strip: a chip per job (item, state dot), the shown one lit; a hovered chip lists its job. */
+    private void strip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        int fits = (STRIP_WIDTH + 2) / CHIP_STEP;
+        int current = current();
+        if (current >= 0) {
+            stripFrom = Math.clamp(stripFrom, Math.max(0, current - fits + 1), current);
         }
-        TextScale.text(graphics, font, lines.getFirst(), left + MARGIN, y, StatusPalette.warn(), false);
-        if (mouseX >= left + MARGIN && mouseX < left + WIDTH - MARGIN && mouseY >= y && mouseY < y + 9) {
+        stripFrom = Math.clamp(stripFrom, 0, Math.max(0, order.size() - fits));
+        int hovered = chipAt(mouseX, mouseY);
+        for (int i = 0; i < fits && stripFrom + i < order.size(); i++) {
+            RequestPayloads.JobSummary job = order.get(stripFrom + i);
+            int x = left + MARGIN + i * CHIP_STEP;
+            int y = top + 8;
+            boolean shown = stripFrom + i == current;
+            AccentFrame.button(graphics, font, x, y, CHIP_WIDTH, CHIP_HEIGHT, Component.empty(), shown || i == hovered);
+            KeyDisplay.draw(graphics, job.key(), x + 7, y + 1);
+            AccentStatus.dot(graphics, x + CHIP_WIDTH - AccentStatus.SIZE - 2, y + CHIP_HEIGHT - AccentStatus.SIZE - 1,
+                    chipColour(job));
+        }
+        if (hovered >= 0) {
+            RequestPayloads.JobSummary job = order.get(stripFrom + hovered);
+            List<Component> lines = new ArrayList<>(3);
+            lines.add(Component.literal(
+                    KeyDisplay.amount(job.key(), job.amount()) + " x " + KeyDisplay.name(job.key()).getString()));
+            lines.add(Component.translatable(RequestContent.stateKey(job.state())).copy().append("  ")
+                    .append(Component.translatable(RequestContent.JOB_PROGRESS_KEY, percent(job, job.state()))));
+            lines.add(cpuLine(job));
             ScreenComponents.tooltip(graphics, font, lines, mouseX, mouseY);
         }
+    }
+
+    private static int chipColour(RequestPayloads.JobSummary job) {
+        return switch (job.state()) {
+            case PARTIAL -> StatusPalette.warn();
+            case DONE -> StatusPalette.good();
+            case CANCELLED -> StatusPalette.bad();
+            default -> job.onCpu() ? AccentFrame.barTop() : StatusPalette.dim();
+        };
+    }
+
+    /** The chip under the mouse (0 for the first one shown), or -1. */
+    private int chipAt(double mouseX, double mouseY) {
+        double x = mouseX - left - MARGIN;
+        double y = mouseY - top - 8;
+        if (x < 0 || x >= STRIP_WIDTH || y < 0 || y >= CHIP_HEIGHT || x % CHIP_STEP >= CHIP_WIDTH) {
+            return -1;
+        }
+        int index = (int) (x / CHIP_STEP);
+        return stripFrom + index < order.size() ? index : -1;
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        int chip = event.button() == 0 ? chipAt(event.x(), event.y()) : -1;
+        if (chip >= 0) {
+            view(order.get(stripFrom + chip).id());
+            return true;
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (mouseY >= top + 8 && mouseY < top + 8 + CHIP_HEIGHT && mouseX >= left + MARGIN
+                && mouseX < left + MARGIN + STRIP_WIDTH) {
+            stripFrom = Math.max(0, stripFrom - (int) Math.signum(scrollY));
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     private static Component cpuLine(RequestPayloads.@Nullable JobSummary summary) {
