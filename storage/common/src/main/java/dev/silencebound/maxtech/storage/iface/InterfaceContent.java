@@ -77,6 +77,14 @@ public final class InterfaceContent {
                     () -> new BlockEntityType<>(InterfaceBlockEntity::new, Set.of(INTERFACE.get()), null));
 
     public static final String STOCK_KEY = "gui." + MaxtechStorage.MOD_ID + ".interface.stock";
+    public static final String HELD_KEY = "gui." + MaxtechStorage.MOD_ID + ".interface.held";
+    public static final String STATUS_STUCK_KEY = "gui." + MaxtechStorage.MOD_ID + ".interface.status.stuck";
+    public static final String STATUS_WORKING_KEY = "gui." + MaxtechStorage.MOD_ID + ".interface.status.working";
+    public static final String STATUS_IDLE_KEY = "gui." + MaxtechStorage.MOD_ID + ".interface.status.idle";
+    public static final String STATUS_MACHINE_KEY = "gui." + MaxtechStorage.MOD_ID + ".interface.status.machine";
+    public static final String STATUS_MACHINES_KEY = "gui." + MaxtechStorage.MOD_ID + ".interface.status.machines";
+    public static final String BUCKETS_KEY = "gui." + MaxtechStorage.MOD_ID + ".interface.buckets";
+    public static final String MILLIBUCKETS_KEY = "gui." + MaxtechStorage.MOD_ID + ".interface.millibuckets";
     public static final String FLUIDS_KEY = "gui." + MaxtechStorage.MOD_ID + ".interface.fluids";
     public static final String HINT_KEY = "gui." + MaxtechStorage.MOD_ID + ".interface.hint";
     public static final String FLUID_AMOUNT_KEY = "gui." + MaxtechStorage.MOD_ID + ".interface.fluid_amount";
@@ -86,7 +94,15 @@ public final class InterfaceContent {
     public static final String CARD_KEY = "gui." + MaxtechStorage.MOD_ID + ".interface.card";
 
     static {
-        ModContent.CONTENT.translation(STOCK_KEY, "Stock");
+        ModContent.CONTENT.translation(STOCK_KEY, "Wanted");
+        ModContent.CONTENT.translation(HELD_KEY, "Held");
+        ModContent.CONTENT.translation(STATUS_STUCK_KEY, "Stuck: %s");
+        ModContent.CONTENT.translation(STATUS_WORKING_KEY, "Working: %s batches, %s");
+        ModContent.CONTENT.translation(STATUS_IDLE_KEY, "Idle, %s");
+        ModContent.CONTENT.translation(STATUS_MACHINE_KEY, "1 machine");
+        ModContent.CONTENT.translation(STATUS_MACHINES_KEY, "%s machines");
+        ModContent.CONTENT.translation(BUCKETS_KEY, "%s B");
+        ModContent.CONTENT.translation(MILLIBUCKETS_KEY, "%s mB");
         ModContent.CONTENT.translation(FLUIDS_KEY, "Fluid stock");
         ModContent.CONTENT.translation(HINT_KEY,
                 "Click with a stack to keep that many, right-click to add one, click empty-handed to clear");

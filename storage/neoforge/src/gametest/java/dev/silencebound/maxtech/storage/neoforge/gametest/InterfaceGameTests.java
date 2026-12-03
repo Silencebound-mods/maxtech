@@ -96,6 +96,7 @@ public final class InterfaceGameTests {
         register("iface_drop_keeps_settings_and_stock", InterfaceGameTests::dropKeepsSettingsAndStock);
         register("iface_research_gate", InterfaceGameTests::researchGate);
         register("iface_menu_ghost_slots", InterfaceGameTests::menuGhostSlots);
+        register("iface_menu_status", InterfaceGameTests::menuStatus);
         register("iface_off_thread_does_nothing", InterfaceGameTests::offThreadDoesNothing);
     }
 
@@ -432,6 +433,18 @@ public final class InterfaceGameTests {
                     "Interface");
         }).thenWaitUntil(() -> helper.assertValueEqual(iface.worker().itemStock().getAmountAsLong(0), 10L,
                 "stocked after research")).thenSucceed();
+    }
+
+    /** The status data slots of the screen's line: nothing in flight and nothing stuck without a machine. */
+    private static void menuStatus(GameTestHelper helper) {
+        network(helper, POWER);
+        InterfaceBlockEntity iface = interfaceBlock(helper);
+        ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "iface_status");
+        InterfaceMenu menu = InterfaceMenu.forDevice(1, player.getInventory(), iface);
+        helper.assertValueEqual(menu.working(), 0, "batches in flight");
+        helper.assertTrue(menu.stuck() == null, "nothing stuck");
+        helper.assertValueEqual(menu.machines(), iface.craft().activeCount(), "machines");
+        helper.succeed();
     }
 
     /**

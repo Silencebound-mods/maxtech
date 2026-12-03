@@ -53,7 +53,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class CellWorkbenchMenu extends AbstractContainerMenu {
     public static final int WIDTH = 256;
-    public static final int HEIGHT = 196;
+    public static final int HEIGHT = 214;
     public static final int CASING_X = 12;
     public static final int CASING_Y = 26;
     public static final int CHIP_Y = 56;
@@ -63,7 +63,7 @@ public final class CellWorkbenchMenu extends AbstractContainerMenu {
     public static final int FILTER_X = 124;
     public static final int FILTER_Y = 26;
     public static final int INVENTORY_X = 48;
-    public static final int INVENTORY_Y = 114;
+    public static final int INVENTORY_Y = 132;
 
     public static final int CASING_SLOT = 0;
     public static final int CHIP_SLOT = 1;

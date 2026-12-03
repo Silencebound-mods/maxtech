@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.crafting.record.RecipeRecorderItem;
 import dev.silencebound.maxtech.storage.crafting.record.Recordings;
 import dev.silencebound.maxtech.storage.crafting.worker.BlockingMode;
+import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
 import dev.silencebound.maxtech.storage.devicetab.DeviceTabLayout;
 import dev.silencebound.maxtech.storage.devicetab.UpgradeSlot;
 import dev.silencebound.maxtech.storage.label.LabelMenu;
@@ -42,15 +43,17 @@ import org.jspecify.annotations.Nullable;
  */
 public final class InterfaceMenu extends AbstractContainerMenu implements LabelMenu {
     public static final int WIDTH = 176;
-    public static final int HEIGHT = 192;
+    public static final int HEIGHT = 218;
     public static final int STOCK_X = 8;
     public static final int STOCK_Y = 22;
-    public static final int HELD_Y = 44;
+    public static final int HELD_Y = 51;
     public static final int FLUID_X = 8;
-    public static final int FLUID_Y = 72;
+    public static final int FLUID_Y = 86;
     public static final int FLUID_SPACING = 54;
+    /** The machine status line, between the fluid slots and the inventory. */
+    public static final int STATUS_Y = 110;
     public static final int INVENTORY_X = 8;
-    public static final int INVENTORY_Y = 110;
+    public static final int INVENTORY_Y = 136;
     /** Menu slot index of the first held (read-only) slot. */
     public static final int HELD_START = InterfaceWorker.CONFIG_SIZE;
     /** Menu slot index of the card slot. */
@@ -74,6 +77,8 @@ public final class InterfaceMenu extends AbstractContainerMenu implements LabelM
     private final DataSlot blocking;
     private final DataSlot machines;
     private final DataSlot recording;
+    private final DataSlot working;
+    private final DataSlot stuck;
     private final UpgradeSlot.Shown cardShown = new UpgradeSlot.Shown();
 
     private InterfaceMenu(int containerId, Inventory inventory, @Nullable InterfaceDevice device, Container config,
@@ -115,6 +120,8 @@ public final class InterfaceMenu extends AbstractContainerMenu implements LabelM
         machines = addDataSlot(craftSlot(device, InterfaceCraft::activeCount));
         UUID viewer = inventory.player.getUUID();
         recording = addDataSlot(craftSlot(device, craft -> Recordings.recordingOn(viewer, craft) ? 1 : 0));
+        working = addDataSlot(craftSlot(device, InterfaceCraft::inFlight));
+        stuck = addDataSlot(craftSlot(device, InterfaceCraft::stuckCode));
     }
 
     /** The server's menu over {@code device}'s own ghost slots and stock. */
@@ -192,6 +199,16 @@ public final class InterfaceMenu extends AbstractContainerMenu implements LabelM
     /** Whether the player records on this interface now, as synced. */
     public boolean recording() {
         return recording.get() != 0;
+    }
+
+    /** Batches in flight on the machines the interface works, as synced. */
+    public int working() {
+        return working.get();
+    }
+
+    /** The first stuck machine's {@link StuckReason}, as synced; null when none is stuck. */
+    public @Nullable StuckReason stuck() {
+        return InterfaceCraft.stuckByCode(stuck.get());
     }
 
     /** How many machines the interface works, as synced. */

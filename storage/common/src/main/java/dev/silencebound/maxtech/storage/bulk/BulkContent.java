@@ -86,6 +86,8 @@ public final class BulkContent {
         ModContent.CONTENT.translation(BulkTexts.CAPACITY, "Up to %s items of one type");
         ModContent.CONTENT.translation(BulkTexts.NEEDS_RESEARCH, "Your team needs the research %s to place this");
         ModContent.CONTENT.translation(DeviceSettings.storedKey(BulkDriveBlockEntity.SETTINGS_KIND), "Bulk Drive");
+        ModContent.CONTENT.translation(BulkTexts.OF_MAX, "%s of %s items (%s%%)");
+        ModContent.CONTENT.translation(BulkTexts.NO_LIMIT, "%s items, no limit");
         ModContent.CONTENT.translation(BulkTexts.HELP, "Sneak-use with an empty hand to take a stack");
     }
 

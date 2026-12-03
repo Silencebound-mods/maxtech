@@ -16,6 +16,9 @@ public final class ProbeContent {
     public static final String RATE_KEY = "gui.maxtech_storage.probe.rate";
     public static final String PEAK_KEY = "gui.maxtech_storage.probe.peak";
     public static final String NO_SIGNAL_KEY = "gui.maxtech_storage.probe.no_signal";
+    public static final String NOW_KEY = "gui.maxtech_storage.probe.now";
+    public static final String AGO_KEY = "gui.maxtech_storage.probe.ago";
+    public static final String SAMPLE_KEY = "gui.maxtech_storage.probe.sample";
     public static final String SPAN_KEY = "gui.maxtech_storage.probe.span";
     public static final String ENERGY_KEY = "gui.maxtech_storage.probe.energy";
 
@@ -32,6 +35,9 @@ public final class ProbeContent {
             .creativeTab().register();
 
     static {
+        ModContent.CONTENT.translation(NOW_KEY, "now");
+        ModContent.CONTENT.translation(AGO_KEY, "-%s s");
+        ModContent.CONTENT.translation(SAMPLE_KEY, "%s s ago: %s");
         ModContent.CONTENT.translation(SignalProbeItem.DESCRIPTION_KEY,
                 "Use on a storage cable or device to bind it, then use in the air to graph how many of its channels are in use");
         ModContent.CONTENT.translation(SignalProbeItem.BOUND_KEY, "Probing %s %s %s in %s");
