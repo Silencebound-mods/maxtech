@@ -207,6 +207,7 @@
   "logic.maxPins": 4,
   "logic.historyEntries": 20,
   "logic.forEachMaxItems": 64,
+  "logic.listMaxItems": 64,
   "logic.remote.energyCapacity": 50000,
   "logic.remote.maxInput": 1000,
   "logic.remote.energyPerOperation": 100,

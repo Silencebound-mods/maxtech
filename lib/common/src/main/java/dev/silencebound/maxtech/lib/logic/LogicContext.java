@@ -107,6 +107,14 @@ public interface LogicContext<K> extends LogicServices {
     default void labelItems(String label, List<K> out, int max) {
     }
 
+    /**
+     * Most entries a list wire holds ({@code logic.listMaxItems}), 1 to
+     * {@link dev.silencebound.maxtech.lib.api.logic.LogicList#MAX_SIZE}; the engine keeps it within that.
+     */
+    default int maxListItems() {
+        return dev.silencebound.maxtech.lib.api.logic.LogicList.MAX_SIZE;
+    }
+
     /** Most items one run goes through over all its For each nodes ({@code logic.forEachMaxItems}). */
     default int maxEachItems() {
         return 64;

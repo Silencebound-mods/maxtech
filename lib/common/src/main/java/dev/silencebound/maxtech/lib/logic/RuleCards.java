@@ -1309,7 +1309,7 @@ public final class RuleCards {
                     case EVENT -> lang.text(NEVER);
                     case NUMBER -> InfoFormat.number(port.fallback());
                     case YES_NO -> lang.text(port.fallback() != 0 ? LogicLang.WORD_YES : LogicLang.WORD_NO);
-                    case ITEM, LABEL -> portName(port);
+                    case ITEM, LABEL, LIST, TEXT -> portName(port);
                 };
             }
             return name;

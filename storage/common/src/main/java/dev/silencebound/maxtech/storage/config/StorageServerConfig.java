@@ -10,6 +10,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.crafter.CrafterCards;
 import dev.silencebound.maxtech.storage.crafting.job.CraftLimits;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingMode;
+import dev.silencebound.maxtech.lib.api.logic.LogicList;
 import dev.silencebound.maxtech.lib.logic.ForEach;
 import dev.silencebound.maxtech.storage.logic.controller.GraphSlot;
 import dev.silencebound.maxtech.storage.logic.controller.HistoryEntry;
@@ -729,6 +730,8 @@ public final class StorageServerConfig {
     public static final IntSupplier LOGIC_HISTORY_ENTRIES;
     /** Most items one rule run goes through over all its For each nodes ({@code logic.forEachMaxItems}, M7L2). */
     public static final IntSupplier LOGIC_FOR_EACH_MAX_ITEMS;
+    /** Most entries a list wire of a rule holds ({@code logic.listMaxItems}). */
+    public static final IntSupplier LOGIC_LIST_MAX_ITEMS;
     /** FE a logic remote holds ({@code logic.remote.energyCapacity}, M7L2). */
     public static final IntSupplier LOGIC_REMOTE_ENERGY_CAPACITY;
     /** FE per transfer a charger puts into a logic remote ({@code logic.remote.maxInput}, M7L2). */
@@ -805,6 +808,10 @@ public final class StorageServerConfig {
                         "out, and its why line says so.")
                 .defineInRange("forEachMaxItems", CONFIG.intDefault("logic.forEachMaxItems"), 1,
                         ForEach.HARD_MAX_ITEMS);
+        LOGIC_LIST_MAX_ITEMS = builder
+                .comment("Most entries a list in a rule holds (Make a list, Top of a list and the other list nodes);",
+                        "a list stops there. At most " + LogicList.MAX_SIZE + ".")
+                .defineInRange("listMaxItems", CONFIG.intDefault("logic.listMaxItems"), 1, LogicList.MAX_SIZE);
         builder.push("remote");
         LOGIC_REMOTE_ENERGY_CAPACITY = builder
                 .comment("MU a logic remote holds. It charges in any FE charger; one that cannot pay an operation",

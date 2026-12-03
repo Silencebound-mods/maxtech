@@ -56,9 +56,14 @@ class NodeTypesApiTest {
         assertFalse(builtIn == 0);
         List<String> storageIds = NodeTypes.all().stream().filter(type -> !type.scripted() && type.api().isEmpty())
                 .map(NodeType::id).toList();
-        List<String> bareIds = LogicRegistry.nodes().stream().filter(LogicNodeType::bare).map(LogicNodeType::id)
-                .toList();
+        // The core's behaviour types (Band, lists, Text format) have bare ids too, but run through their behaviours.
+        List<String> bareIds = LogicRegistry.nodes().stream().filter(type -> type.bare() && type.behaviour().isEmpty())
+                .map(LogicNodeType::id).toList();
         assertEquals(storageIds, bareIds, "the registry's bare ids are the core's own types, in palette order");
+        for (NodeType type : List.of(CoreNodes.BAND, CoreNodes.TEXT_FORMAT, ListNodes.MAKE_LIST)) {
+            LogicNodeType api = type.api().orElseThrow();
+            assertTrue(api.bare() && api.owner().equals("maxtech_storage"), type.id());
+        }
         assertEquals(builtIn, bareIds.size());
     }
 

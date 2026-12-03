@@ -58,6 +58,8 @@ public final class NodeLook {
             case YES_NO -> LogicPortType.YES_NO;
             case ITEM -> LogicPortType.ITEM;
             case LABEL -> LogicPortType.LABEL;
+            case LIST -> LogicPortType.LIST;
+            case TEXT -> LogicPortType.TEXT;
         };
     }
 
@@ -69,6 +71,8 @@ public final class NodeLook {
             case YES_NO -> PortType.YES_NO;
             case ITEM -> PortType.ITEM;
             case LABEL -> PortType.LABEL;
+            case LIST -> PortType.LIST;
+            case TEXT -> PortType.TEXT;
         };
     }
 

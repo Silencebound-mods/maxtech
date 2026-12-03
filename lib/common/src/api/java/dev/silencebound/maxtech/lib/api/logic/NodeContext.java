@@ -14,6 +14,9 @@ import org.jetbrains.annotations.ApiStatus;
  */
 @ApiStatus.Experimental
 public interface NodeContext extends LogicServices {
+    /** Most characters a text wire carries (Lib 0.46.0); a longer text is cut there. */
+    int MAX_TEXT = 256;
+
     /** The type of the node running now. */
     LogicNodeType type();
 
@@ -38,8 +41,17 @@ public interface NodeContext extends LogicServices {
     /** Whether the event into input {@code name} fired in this run. */
     boolean fired(String name);
 
-    /** Text, label or choice setting {@code name} (a choice by its id); empty when unset. */
+    /**
+     * Text input {@code name} (its wire's text, else its same-named text setting), or text, label or choice setting
+     * {@code name} (a choice by its id); empty when unset. A wired text is made into a {@code String} once per change.
+     */
     String text(String name);
+
+    /**
+     * List input {@code name}: its wire's list, else an empty list (Lib 0.46.0). The view is the engine's own; see
+     * {@link LogicList}.
+     */
+    LogicList list(String name);
 
     /**
      * Item input {@code name} (its wire's key, else its same-named setting) or item, fluid or tag setting {@code name};
@@ -58,6 +70,30 @@ public interface NodeContext extends LogicServices {
 
     /** Fires event output {@code name}: the nodes it feeds run in this run. */
     void fire(String name);
+
+    /**
+     * Sets text output {@code name} to {@code text}, cut at {@link #MAX_TEXT} characters (Lib 0.46.0); the nodes it
+     * feeds run when the text changed. Copies the characters, so a node may reuse one builder.
+     */
+    void setText(String name, CharSequence text);
+
+    /** {@link #setText(String, CharSequence)} by the output's index (see {@link #setNumber(int, long)}). */
+    void setText(int output, CharSequence text);
+
+    /**
+     * Starts list output {@code name} afresh and returns its writer (Lib 0.46.0): the entries added in this run are its
+     * new value. An output not started in a run keeps its list.
+     */
+    LogicList.Writer writeList(String name);
+
+    /** {@link #writeList(String)} by the output's index (see {@link #setNumber(int, long)}). */
+    LogicList.Writer writeList(int output);
+
+    /**
+     * Most entries a list holds in this host, 1 to {@link LogicList#MAX_SIZE} (a server may allow fewer); writers stop
+     * there (Lib 0.46.0).
+     */
+    int listLimit();
 
     /**
      * {@link #setNumber(String, long)} by the output's index among the outputs the node shows (see

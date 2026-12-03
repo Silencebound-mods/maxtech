@@ -162,6 +162,34 @@ class LogicHostPartsTest {
         }
 
         @Override
+        public LogicList list(String name) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void setText(String name, CharSequence text) {
+        }
+
+        @Override
+        public void setText(int output, CharSequence text) {
+        }
+
+        @Override
+        public LogicList.Writer writeList(String name) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public LogicList.Writer writeList(int output) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public int listLimit() {
+            return LogicList.MAX_SIZE;
+        }
+
+        @Override
         public Optional<NodeKey> key(String name) {
             return keys.getOrDefault(name, Optional.empty());
         }

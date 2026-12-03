@@ -2,15 +2,19 @@ package dev.silencebound.maxtech.lib.logic;
 
 /**
  * What a wire carries. A wire joins an output and an input of the same type. Events are one-shot signals ("this just
- * happened"); numbers and yes/no values are levels that hold until they change; items and labels are fixed when the
- * graph is saved and only come from Constant nodes, so the controller knows what to watch without running the graph.
+ * happened"); numbers, yes/no values, lists and texts are levels that hold until they change (a list or text slot holds
+ * a version that changes with its contents, which {@link LogicEvaluator} keeps beside the slots); items and labels are
+ * fixed when the graph is saved and only come from Constant nodes, so the controller knows what to watch without
+ * running the graph.
  */
 public enum PortType {
     EVENT("event", "trigger", "Connect a trigger here", "Only a trigger fits here"), NUMBER("number", "number",
             "Connect a number here", "Only a number fits here"), YES_NO("yes_no", "yes/no", "Connect a yes/no here",
                     "Only a yes/no fits here"), ITEM("item", "item", "Pick an item or connect one here",
                             "Only an item fits here"), LABEL("label", "label", "Pick a label or connect one here",
-                                    "Only a label fits here");
+                                    "Only a label fits here"), LIST("list", "list", "Connect a list here",
+                                            "Only a list fits here"), TEXT("text", "text",
+                                                    "Type a text or connect one here", "Only a text fits here");
 
     private final String id;
     private final String nameKey;

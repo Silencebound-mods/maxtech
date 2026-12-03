@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.lib.logic;
 
 import dev.silencebound.maxtech.lib.api.logic.ActionBatch;
+import dev.silencebound.maxtech.lib.api.logic.LogicList;
 import dev.silencebound.maxtech.lib.api.logic.LogicNodeType;
 import dev.silencebound.maxtech.lib.api.logic.LogicServices;
 import dev.silencebound.maxtech.lib.api.logic.NodeAction;
@@ -63,6 +64,13 @@ public final class LogicEvaluator<K> {
     private final CompiledGraph<K> graph;
     private final CompiledNode<K>[] nodes;
     private final long[] values;
+    /**
+     * Per slot, the list ({@link LiveList}) or text ({@link LiveText}) a list or text slot holds; null for the rest.
+     * Made with the evaluator; a slot's value counts its changes.
+     */
+    private final @Nullable Object[] objects;
+    /** The empty list a list input without a list slot reads. */
+    private static final LiveList NO_LIST = new LiveList();
     private final long[] memory;
     private final boolean[] dirty;
     private final boolean[] nextDirty;
@@ -212,6 +220,15 @@ public final class LogicEvaluator<K> {
         this.nodes = graph.nodes;
         int n = nodes.length;
         values = graph.initialValues.clone();
+        objects = new Object[values.length];
+        for (int slot = 0; slot < values.length; slot++) {
+            Object template = graph.slotTemplates[slot];
+            if (template instanceof CompiledGraph.ListSlot) {
+                objects[slot] = new LiveList();
+            } else if (template instanceof String text) {
+                objects[slot] = new LiveText(text);
+            }
+        }
         memory = new long[graph.memory];
         dirty = new boolean[n];
         nextDirty = new boolean[n];
@@ -1554,7 +1571,9 @@ public final class LogicEvaluator<K> {
         context.time = gameTime;
         try {
             behaving.behaviour.evaluate(context);
+            context.endLists();
         } catch (RuntimeException e) {
+            context.endLists();
             // A failing behaviour (another mod's bug, a wrong port name) pauses this graph, never the server.
             scriptFailedNode = node.id;
             String message = e.getMessage();
@@ -1587,6 +1606,9 @@ public final class LogicEvaluator<K> {
         /** The context of the run in progress (or the last one); its services are the host's. */
         @Nullable
         LogicContext<K> host;
+        /** The list slots the bound node started writing in this call; {@link #endLists} finishes them. */
+        private final int[] writing = new int[LogicNodeType.MAX_BEHAVIOUR_PORTS];
+        private int writingCount;
 
         void bind(CompiledNode<K> bound, int at) {
             if (node != bound) {
@@ -1596,6 +1618,19 @@ public final class LogicEvaluator<K> {
             active = true;
             position = at;
             changed = false;
+            writingCount = 0;
+        }
+
+        /** Finishes the lists the node wrote; a list that came out different counts as a change. */
+        void endLists() {
+            for (int i = 0; i < writingCount; i++) {
+                int slot = writing[i];
+                if (objects[slot] instanceof LiveList list && list.end()) {
+                    values[slot]++;
+                    changed = true;
+                }
+            }
+            writingCount = 0;
         }
 
         void unbind() {
@@ -1769,8 +1804,73 @@ public final class LogicEvaluator<K> {
 
         @Override
         public String text(String name) {
+            CompiledNode.Behaving bound = behaving();
+            int i = CompiledNode.Behaving.find(bound.inputNames, name);
+            if (i >= 0 && bound.inputs[i].type() == PortType.TEXT) {
+                int slot = node().in[i];
+                return slot >= 0 && objects[slot] instanceof LiveText text ? text.string() : "";
+            }
             int s = setting(name);
-            return s < 0 ? "" : behaving().texts[s];
+            return s < 0 ? "" : bound.texts[s];
+        }
+
+        @Override
+        public LogicList list(String name) {
+            int i = input(name, PortType.LIST);
+            if (i < 0) {
+                throw new IllegalArgumentException("This node has no list input called " + name);
+            }
+            int slot = node().in[i];
+            return slot >= 0 && objects[slot] instanceof LiveList list ? list : NO_LIST;
+        }
+
+        @Override
+        public void setText(String name, CharSequence text) {
+            putText(node().out + output(name, PortType.TEXT), text);
+        }
+
+        @Override
+        public void setText(int output, CharSequence text) {
+            putText(node().out + outputAt(output, PortType.TEXT), text);
+        }
+
+        private void putText(int slot, CharSequence text) {
+            if (objects[slot] instanceof LiveText live && live.set(text)) {
+                values[slot]++;
+                changed = true;
+            }
+        }
+
+        @Override
+        public LogicList.Writer writeList(String name) {
+            return startList(node().out + output(name, PortType.LIST));
+        }
+
+        @Override
+        public LogicList.Writer writeList(int output) {
+            return startList(node().out + outputAt(output, PortType.LIST));
+        }
+
+        private LogicList.Writer startList(int slot) {
+            if (!(objects[slot] instanceof LiveList list)) {
+                throw new IllegalStateException("Slot " + slot + " holds no list");
+            }
+            for (int i = 0; i < writingCount; i++) {
+                if (writing[i] == slot) {
+                    // Started again in the same call: afresh, still compared with the list before the call.
+                    list.restart(listLimit());
+                    return list;
+                }
+            }
+            list.begin(listLimit());
+            writing[writingCount++] = slot;
+            return list;
+        }
+
+        @Override
+        public int listLimit() {
+            LogicContext<K> context = host;
+            return context == null ? LogicList.MAX_SIZE : Math.clamp(context.maxListItems(), 1, LogicList.MAX_SIZE);
         }
 
         @Override
@@ -2472,6 +2572,16 @@ public final class LogicEvaluator<K> {
     /** The value in {@code slot} ({@link CompiledGraph#slot}); for events, the id of the run it last fired in. */
     public long value(int slot) {
         return values[slot];
+    }
+
+    /** The list list slot {@code slot} holds (empty for any other slot); valid until the next run. */
+    public LogicList list(int slot) {
+        return objects[slot] instanceof LiveList list ? list : NO_LIST;
+    }
+
+    /** The text text slot {@code slot} holds; empty for any other slot. */
+    public String text(int slot) {
+        return objects[slot] instanceof LiveText text ? text.string() : "";
     }
 
     /**
