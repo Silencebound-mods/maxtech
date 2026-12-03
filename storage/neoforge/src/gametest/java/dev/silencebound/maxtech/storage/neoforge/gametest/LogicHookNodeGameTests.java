@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -191,10 +192,10 @@ public final class LogicHookNodeGameTests {
         TestStorage.TestDevice intake = NetworkGameTests.device(helper, NetworkGameTests.at(4));
         intake.setLabel(DeviceLabel.of("Intake", null));
         LogicGraph<LogicKey> graph = graph()
-                .node(1, NodeTypes.ITEM_MOVES,
+                .node(1, StorageNodes.ITEM_MOVES,
                         s -> s.withItem("item", LogicKey.of(COBBLE)).withText("label", "intake").withText("direction",
                                 "into"))
-                .node(2, NodeTypes.COUNTER, s -> s).node(3, NodeTypes.ITEM_MOVES, s -> s)
+                .node(2, NodeTypes.COUNTER, s -> s).node(3, StorageNodes.ITEM_MOVES, s -> s)
                 .node(4, NodeTypes.COUNTER, s -> s).wire(1, "moved", 2, "up").wire(3, "moved", 4, "up").build();
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity)).thenExecute(() -> {
             helper.assertFalse(LogicControllerGameTests.network(helper, entity).hearsItemMoves(),
@@ -249,11 +250,11 @@ public final class LogicHookNodeGameTests {
         LogicControllerBlockEntity entity = LogicControllerGameTests.entity(helper, NetworkGameTests.at(5));
         entity.setOwner(OwnerRecord.of(NetworkGameTests.player(helper.getLevel(), "lh_failed")));
         LogicGraph<LogicKey> graph = graph()
-                .node(1, NodeTypes.CRAFT_FAILED, s -> s.withItem("item", LogicKey.of(STICK)))
+                .node(1, StorageNodes.CRAFT_FAILED, s -> s.withItem("item", LogicKey.of(STICK)))
                 .node(2, NodeTypes.COUNTER, s -> s)
-                .node(3, NodeTypes.CRAFT_FAILED, s -> s.withItem("item", LogicKey.of(PLANKS)))
+                .node(3, StorageNodes.CRAFT_FAILED, s -> s.withItem("item", LogicKey.of(PLANKS)))
                 .node(4, NodeTypes.COUNTER, s -> s).wire(1, "failed", 2, "up").wire(3, "failed", 4, "up")
-                .node(5, NodeTypes.CRAFT_FAILED, s -> s.withItem("item", LogicKey.tag(Tags.Items.RODS_WOODEN)))
+                .node(5, StorageNodes.CRAFT_FAILED, s -> s.withItem("item", LogicKey.tag(Tags.Items.RODS_WOODEN)))
                 .node(6, NodeTypes.COUNTER, s -> s).wire(5, "failed", 6, "up").build();
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity))
                 .thenExecute(() -> entity.worker().setGraph(0, "Failed", graph))
@@ -294,7 +295,7 @@ public final class LogicHookNodeGameTests {
         LogicControllerBlockEntity entity = LogicControllerGameTests.entity(helper, NetworkGameTests.at(5));
         entity.setOwner(OwnerRecord.of(NetworkGameTests.player(helper.getLevel(), "lh_missing")));
         LogicGraph<LogicKey> graph = graph()
-                .node(1, NodeTypes.CRAFT_FAILED, s -> s.withItem("item", LogicKey.of(torch)))
+                .node(1, StorageNodes.CRAFT_FAILED, s -> s.withItem("item", LogicKey.of(torch)))
                 .node(2, NodeTypes.REQUEST_CRAFT, s -> s.withNumber("amount", 16)).wire(1, "failed", 2, "do")
                 .wire(1, "missing_item", 2, "item").build();
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity))
@@ -381,8 +382,9 @@ public final class LogicHookNodeGameTests {
         TerminalBlockEntity other = GameTestHelpers.getBlockEntity(helper, otherPos, TerminalBlockEntity.class);
         desk.setLabel(DeviceLabel.of("Desk", null));
         ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "lh_terminal_user");
-        LogicGraph<LogicKey> graph = graph().node(1, NodeTypes.PLAYER_USES_TERMINAL, s -> s.withText("label", "desk"))
-                .node(2, NodeTypes.COUNTER, s -> s).node(3, NodeTypes.PLAYER_USES_TERMINAL, s -> s)
+        LogicGraph<LogicKey> graph = graph()
+                .node(1, StorageNodes.PLAYER_USES_TERMINAL, s -> s.withText("label", "desk"))
+                .node(2, NodeTypes.COUNTER, s -> s).node(3, StorageNodes.PLAYER_USES_TERMINAL, s -> s)
                 .node(4, NodeTypes.COUNTER, s -> s).wire(1, "opened", 2, "up").wire(3, "opened", 4, "up").build();
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(
@@ -590,7 +592,7 @@ public final class LogicHookNodeGameTests {
         LogicControllerBlockEntity first = LogicControllerGameTests.setUp(helper, "lh_wait");
         BlockPos pos = NetworkGameTests.at(3);
         LogicGraph<LogicKey> graph = graph().node(1, NodeTypes.REDSTONE_CHANGES, s -> s)
-                .node(2, NodeTypes.ITEM_COUNT, s -> s.withItem("item", LogicKey.of(COBBLE)))
+                .node(2, StorageNodes.ITEM_COUNT, s -> s.withItem("item", LogicKey.of(COBBLE)))
                 .node(4, NodeTypes.COMPARE, s -> s.withNumber("threshold", 0))
                 .node(3, NodeTypes.WAIT_UNTIL, s -> s.withNumber("timeout", 0)).node(5, NodeTypes.COUNTER, s -> s)
                 .wire(1, "changed", 3, "in").wire(2, "count", 4, "value").wire(4, "result", 3, "condition")

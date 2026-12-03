@@ -13,6 +13,12 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
+import dev.silencebound.maxtech.lib.api.logic.LogicNodeType;
+import dev.silencebound.maxtech.lib.api.logic.LogicWatch;
+import dev.silencebound.maxtech.lib.api.logic.LogicWatchKind;
+import dev.silencebound.maxtech.lib.api.logic.NodeBehaviour;
+import dev.silencebound.maxtech.lib.api.logic.NodeKey;
+import dev.silencebound.maxtech.lib.api.logic.NodeSettingsView;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -61,7 +67,7 @@ public final class LogicCompiler {
         TEXT_HOOKS.remove(typeId);
     }
 
-    private record WatchKey<K>(WatchKind kind, Optional<K> item, String label, String name, long number) {
+    private record WatchKey<K>(LogicWatchKind kind, Optional<K> item, String label, String name, long number) {
     }
 
     private record ActionKey<K>(Op op, Optional<K> item, String label, String to, String text, int channels,
@@ -578,8 +584,9 @@ public final class LogicCompiler {
                     Optional<SettingSpec> spec = node.type().setting(port.name());
                     if (spec.isPresent() && spec.get().kind() == SettingKind.NUMBER) {
                         value = number(node.settings(), spec.get());
-                    } else if (spec.isPresent() && spec.get().kind() == SettingKind.FLAG && node.type().scripted()) {
-                        // A script node's yes/no input with a same-named setting reads it while unwired.
+                    } else if (spec.isPresent() && spec.get().kind() == SettingKind.FLAG
+                            && (node.type().scripted() || node.type().op() == Op.BEHAVIOUR)) {
+                        // A script or behaviour node's yes/no input with a same-named setting reads it while unwired.
                         value = node.settings().flag(port.name()).orElse(spec.get().defaultValue() != 0) ? 1 : 0;
                     }
                     in[i][p] = slots + constants.size();
@@ -641,7 +648,7 @@ public final class LogicCompiler {
             K item = runtimeItem ? null : resolveItem(type, nodes, ports, fromNode[i], settings);
             // A network redstone channel (M7L2) replaces the label: the node watches or writes the channel.
             int colour = NodeTypes.channel(type, settings);
-            String label = colour >= 0 ? "" : resolveLabel(nodes, ports, fromNode[i], settings, labelName(op));
+            String label = colour >= 0 ? "" : resolveLabel(nodes, ports, fromNode[i], settings, labelName(type));
             String to = op == Op.MOVE_ITEMS ? resolveLabel(nodes, ports, fromNode[i], settings, NodeTypes.TO) : "";
             if (op == Op.RUN_RULE) {
                 // The parameters of the called rule its item and amount fill (M7L2 row 19), keyed.
@@ -657,13 +664,7 @@ public final class LogicCompiler {
                 case POOL_SEND -> settings.text(NodeTypes.IDLE_VALUE).orElse("").strip();
                 default -> "";
             };
-            String name = switch (op) {
-                case SENSOR_CROSSES, SENSOR_VALUE -> settings.text(NodeTypes.VALUE).orElse("").strip();
-                case VARIABLE -> variableName(settings.text(NodeTypes.NAME).orElse(""));
-                case TASK -> hookText(type, settings);
-                case POOL_STATUS, POOL_IDLE -> settings.text(NodeTypes.IDLE_VALUE).orElse("").strip();
-                default -> "";
-            };
+            String name = op == Op.VARIABLE ? variableName(settings.text(NodeTypes.NAME).orElse("")) : "";
             int channels = op == Op.NOTIFY ? channels(type, settings) : 0;
 
             // The type's choice setting (a mode, a constant's kind, a math operation, a statistics window).
@@ -709,7 +710,7 @@ public final class LogicCompiler {
                 case SEQUENCE -> Sequences.steps(settings);
                 case STEP_IS -> stepIndex(nodes, node, fromNode[i][portIndex(ports, Sequences.STEP)]);
                 // A pool's idle condition and limit, packed.
-                case POOL_SEND, POOL_STATUS, POOL_IDLE -> idleCondition(type, settings);
+                case POOL_SEND -> idleCondition(type, settings);
                 default -> 0;
             };
             long[] table = NO_TABLE;
@@ -732,38 +733,15 @@ public final class LogicCompiler {
                 kind = WatchKind.CHANNEL;
             }
             if (kind != null && !runtimeItem) {
-                // Players nearby watch a radius, item moves a direction, channels their number, stock keepers a
-                // value; a watch differs by them.
-                long watchNumber = switch (op) {
-                    case PLAYERS_NEAR -> number;
-                    case ITEM_MOVES -> mode;
-                    case STOCK_SHORT -> WatchKind.STOCK_FLAGS;
-                    case POOL_STATUS, POOL_IDLE -> number;
-                    default -> kind == WatchKind.CHANNEL ? colour : 0;
-                };
+                // Players nearby watch a radius, channels their number; a watch differs by them.
+                long watchNumber = op == Op.PLAYERS_NEAR ? number : kind == WatchKind.CHANNEL ? colour : 0;
                 watch = watch(watchIndex, watches, watchNodes,
                         new WatchKey<>(kind, Optional.ofNullable(item), label, name, watchNumber), pos);
             }
-            int watch2 = -1;
-            WatchKind second = op.secondWatch();
-            if (second != null) {
-                watch2 = watch(watchIndex, watches, watchNodes, new WatchKey<>(second, Optional.empty(), label, "", 0),
-                        pos);
-            }
-            int[] more = NO_WATCHES;
-            if (op == Op.STOCK_STATUS && !runtimeItem) {
-                // The rule's other values and state from the keepers, and the item's count in the network.
-                Optional<K> key = Optional.ofNullable(item);
-                more = new int[]{
-                        watch(watchIndex, watches, watchNodes,
-                                new WatchKey<>(WatchKind.STOCK, key, label, "", WatchKind.STOCK_RESTART), pos),
-                        watch(watchIndex, watches, watchNodes,
-                                new WatchKey<>(WatchKind.STOCK, key, label, "", WatchKind.STOCK_BATCH), pos),
-                        watch(watchIndex, watches, watchNodes,
-                                new WatchKey<>(WatchKind.STOCK, key, label, "", WatchKind.STOCK_FLAGS), pos),
-                        watch(watchIndex, watches, watchNodes, new WatchKey<>(WatchKind.ITEM_COUNT, key, "", "", 0),
-                                pos)};
-            }
+            CompiledNode.@Nullable Behaving behaving = op == Op.BEHAVIOUR
+                    ? behaving(type, node, nodes, ports, fromNode[i], runtimeItem,
+                            used(nodes, fromNode, fromPort, i, type), watchIndex, watches, watchNodes, pos)
+                    : null;
             int action = -1;
             if (op.acts()) {
                 // A setting replaces per target: a label, a redstone channel, a shared variable's name, or a stock
@@ -818,7 +796,7 @@ public final class LogicCompiler {
                     items = List.copyOf(listItems(settings));
                 }
             }
-            compiled[pos] = new CompiledNode<>(node.id(), type, in[i], late[i], outBase[i], memory, watch, watch2, more,
+            compiled[pos] = new CompiledNode<>(node.id(), type, in[i], late[i], outBase[i], memory, watch, behaving,
                     action, toArray(down.get(i)), toArray(lateDown.get(i)), mode, threshold, switchBack, upper, number,
                     item, label, to, text, channels, flags, colour, table, branch[i] >= 0 ? position[branch[i]] : -1,
                     eachItem, param, missingFrom >= 0 ? position[missingFrom] : -1, body, entry, bodyEvents, items);
@@ -980,8 +958,7 @@ public final class LogicCompiler {
         NodeType type = nodes.get(i).type();
         String itemInput = itemInputName(type);
         for (int p = 0; p < inputs.size(); p++) {
-            if (from[p] >= 0 && nodes.get(from[p]).type().op() == Op.CRAFT_FAILED
-                    && fromPort[p] == NodeTypes.CRAFT_FAILED_OUT_ITEM
+            if (from[p] >= 0 && carriesRunItem(nodes.get(from[p]), fromPort[p])
                     && (!inputs.get(p).name().equals(itemInput) || !NodeTypes.takesMissingItem(type))) {
                 errors.add(GraphError.port(nodes.get(i).id(), inputs.get(p).name(), LogicLang.MISSING_ITEM_NOT_HERE));
             }
@@ -994,8 +971,129 @@ public final class LogicCompiler {
     private static <K> int missingItemSource(NodeType type, List<LogicNode<K>> nodes, List<Port> ports, int[] from,
             int[] fromPort) {
         int port = portIndex(ports, itemInputName(type));
-        return port >= 0 && from[port] >= 0 && nodes.get(from[port]).type().op() == Op.CRAFT_FAILED
-                && fromPort[port] == NodeTypes.CRAFT_FAILED_OUT_ITEM ? from[port] : -1;
+        return port >= 0 && from[port] >= 0 && carriesRunItem(nodes.get(from[port]), fromPort[port]) ? from[port] : -1;
+    }
+
+    /**
+     * Whether output {@code output} of {@code node} carries an item only while the rule runs: an item output of a
+     * behaviour node, which it fills from a signal ({@code NodeContext#passSignalItem}, a failed job's missing item).
+     */
+    static <K> boolean carriesRunItem(LogicNode<K> node, int output) {
+        if (node.type().op() != Op.BEHAVIOUR || output < 0) {
+            return false;
+        }
+        List<Port> outs = node.type().outputs(node.settings());
+        return output < outs.size() && outs.get(output).type() == PortType.ITEM;
+    }
+
+    /** Per output of node {@code i}, whether a wire leaves it. */
+    private static <K> boolean[] used(List<LogicNode<K>> nodes, int[][] fromNode, int[][] fromPort, int i,
+            NodeType type) {
+        boolean[] used = new boolean[type.outputs(nodes.get(i).settings()).size()];
+        for (int j = 0; j < fromNode.length; j++) {
+            for (int p = 0; p < fromNode[j].length; p++) {
+                if (fromNode[j][p] == i && fromPort[j][p] >= 0 && fromPort[j][p] < used.length) {
+                    used[fromPort[j][p]] = true;
+                }
+            }
+        }
+        return used;
+    }
+
+    /**
+     * What behaviour node {@code node} reads, resolved now: its settings and labels, the keys of its item settings, and
+     * its declared watches, each added to the graph's watches unless the node takes its item while the rule runs.
+     */
+    private static <K> CompiledNode.Behaving behaving(NodeType type, LogicNode<K> node, List<LogicNode<K>> nodes,
+            List<Port> ports, int[] from, boolean runtimeItem, boolean[] used, Map<WatchKey<K>, Integer> watchIndex,
+            List<Watch<K>> watches, List<List<Integer>> watchNodes, int pos) {
+        LogicNodeType api = type.api().orElseThrow();
+        NodeBehaviour behaviour = api.behaviour().orElseThrow();
+        NodeSettings<K> settings = node.settings();
+        List<SettingSpec> specs = type.settings();
+        int count = specs.size();
+        String[] names = new String[count];
+        SettingKind[] kinds = new SettingKind[count];
+        long[] numbers = new long[count];
+        String[] texts = new String[count];
+        Object[] keys = new Object[count];
+        boolean[] set = new boolean[count];
+        for (int s = 0; s < count; s++) {
+            SettingSpec spec = specs.get(s);
+            names[s] = spec.name();
+            kinds[s] = spec.kind();
+            set[s] = settings.values().containsKey(spec.name());
+            keys[s] = Optional.empty();
+            texts[s] = "";
+            switch (spec.kind()) {
+                case NUMBER -> numbers[s] = number(settings, spec);
+                case FLAG -> numbers[s] = settings.flag(spec.name()).orElse(spec.defaultValue() != 0) ? 1 : 0;
+                case CHOICE -> {
+                    int index = spec.choiceIndex(settings.text(spec.name()).orElse(""));
+                    numbers[s] = index;
+                    texts[s] = index >= 0 && index < spec.choices().size() ? spec.choices().get(index) : "";
+                }
+                case TEXT -> texts[s] = settings.text(spec.name()).orElse("");
+                case LABEL -> texts[s] = resolveLabel(nodes, ports, from, settings, spec.name());
+                default -> {
+                    @Nullable
+                    K item = itemNamed(spec.name(), nodes, ports, from, settings);
+                    keys[s] = item instanceof NodeKey key ? Optional.of(key) : Optional.empty();
+                }
+            }
+        }
+        String[] inputLabels = new String[ports.size()];
+        for (int p = 0; p < ports.size(); p++) {
+            inputLabels[p] = ports.get(p).type() == PortType.LABEL
+                    ? resolveLabel(nodes, ports, from, settings, ports.get(p).name())
+                    : "";
+        }
+        NodeSettingsView view = NodeTypes.settingsView(type, settings);
+        List<LogicWatch> declared = api.watches();
+        int[] watchAt = new int[declared.size()];
+        LogicWatchKind[] watchKinds = new LogicWatchKind[declared.size()];
+        String[] watchLabels = new String[declared.size()];
+        long[] watchNumbers = new long[declared.size()];
+        for (int w = 0; w < declared.size(); w++) {
+            LogicWatch watch = declared.get(w);
+            String label = watch.label().isEmpty() ? "" : resolveLabel(nodes, ports, from, settings, watch.label());
+            long number = watch.number(view);
+            watchKinds[w] = watch.kind();
+            watchLabels[w] = label;
+            watchNumbers[w] = number;
+            if (runtimeItem && !watch.item().isEmpty()) {
+                // The item comes while the rule runs: read then, no subscription.
+                watchAt[w] = -1;
+                continue;
+            }
+            Optional<K> item = watch.item().isEmpty()
+                    ? Optional.empty()
+                    : Optional.ofNullable(itemNamed(watch.item(), nodes, ports, from, settings));
+            watchAt[w] = watch(watchIndex, watches, watchNodes,
+                    new WatchKey<>(watch.kind(), item, label, watch.name(view), number), pos);
+        }
+        List<Port> outs = type.outputs(settings);
+        Object prepared;
+        try {
+            prepared = behaviour.prepare(view);
+        } catch (RuntimeException e) {
+            // Another mod's bug: the node runs unprepared and its run reports the failure.
+            prepared = NodeBehaviour.NOTHING_PREPARED;
+        }
+        return new CompiledNode.Behaving(api, behaviour, prepared, ports.toArray(new Port[0]),
+                outs.toArray(new Port[0]), used, names, kinds, numbers, texts, keys, set, inputLabels, watchAt,
+                watchKinds, watchLabels, watchNumbers);
+    }
+
+    /** The item of item input or setting {@code name}: the wired constant's item, else the node's own setting. */
+    private static <K> @Nullable K itemNamed(String name, List<LogicNode<K>> nodes, List<Port> ports, int[] from,
+            NodeSettings<K> settings) {
+        int port = portIndex(ports, name);
+        if (port >= 0 && from[port] >= 0) {
+            // A constant's item setting is always "item".
+            return nodes.get(from[port]).settings().item(NodeTypes.ITEM_NAME).orElse(null);
+        }
+        return settings.item(name).orElse(null);
     }
 
     /** The input a node's item, fluid or tag setting is named after; {@link NodeTypes#ITEM_NAME} by default. */
@@ -1019,10 +1117,19 @@ public final class LogicCompiler {
     }
 
     /** The setting (and input) a node of {@code op} takes its label from. */
-    static String labelName(Op op) {
-        return switch (op) {
+    static String labelName(NodeType type) {
+        return switch (type.op()) {
             case MOVE_ITEMS -> NodeTypes.FROM;
             case REQUEST_CRAFT -> NodeTypes.NETWORK;
+            case BEHAVIOUR -> {
+                // The label of the type's first watch that has one.
+                for (LogicWatch watch : type.watches()) {
+                    if (!watch.label().isEmpty()) {
+                        yield watch.label();
+                    }
+                }
+                yield NodeTypes.LABEL_NAME;
+            }
             default -> NodeTypes.LABEL_NAME;
         };
     }
@@ -1042,7 +1149,7 @@ public final class LogicCompiler {
             // A run-rule node's labels name parameters; a redstone channel replaces the label.
             return;
         }
-        String labelName = labelName(op);
+        String labelName = labelName(type);
         if (type.setting(labelName).isEmpty() && portIndex(inputs, labelName) < 0) {
             return;
         }
@@ -1056,7 +1163,7 @@ public final class LogicCompiler {
             }
             return;
         }
-        if (!NetworkRef.supports(op)) {
+        if (!NetworkRef.supports(type)) {
             errors.add(new GraphError(node.id(), network.isEmpty() ? NodeTypes.TO : labelName, LogicLang.NET_NOT_HERE,
                     network.isEmpty() ? toNetwork : network));
         } else if (op == Op.REQUEST_CRAFT && !NetworkRef.device(label).isEmpty()) {

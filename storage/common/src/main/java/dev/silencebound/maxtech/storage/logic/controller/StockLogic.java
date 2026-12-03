@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageWatch;
 import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperWorker;
 import dev.silencebound.maxtech.storage.crafting.stock.StockRule;
@@ -23,7 +24,7 @@ final class StockLogic {
     }
 
     /**
-     * The {@link WatchKind#STOCK} value {@code value} for the keepers labelled {@code labelKey}: the first matching
+     * The {@link StorageWatch#STOCK} value {@code value} for the keepers labelled {@code labelKey}: the first matching
      * rule's amount, or the {@code STOCK_*} bits over every matching rule. 0 when no labelled keeper has a matching
      * rule. O(labelled devices times rules); allocates nothing.
      */
@@ -45,18 +46,18 @@ final class StockLogic {
                 if (!matches(rule, item)) {
                     continue;
                 }
-                if ((flags & WatchKind.STOCK_FOUND) == 0) {
-                    flags |= WatchKind.STOCK_FOUND | (rule.switchedOff() ? 0 : WatchKind.STOCK_ON);
-                    first = value == WatchKind.STOCK_KEEP
+                if ((flags & StorageWatch.STOCK_FOUND) == 0) {
+                    flags |= StorageWatch.STOCK_FOUND | (rule.switchedOff() ? 0 : StorageWatch.STOCK_ON);
+                    first = value == StorageWatch.STOCK_KEEP
                             ? rule.keep()
-                            : value == WatchKind.STOCK_RESTART ? rule.restart() : rule.batch();
+                            : value == StorageWatch.STOCK_RESTART ? rule.restart() : rule.batch();
                 }
-                flags |= (worker.outstanding(i) ? WatchKind.STOCK_RUNNING : 0)
-                        | (worker.filling(i) ? WatchKind.STOCK_FILLING : 0)
-                        | (worker.isShort(i) ? WatchKind.STOCK_SHORT : 0);
+                flags |= (worker.outstanding(i) ? StorageWatch.STOCK_RUNNING : 0)
+                        | (worker.filling(i) ? StorageWatch.STOCK_FILLING : 0)
+                        | (worker.isShort(i) ? StorageWatch.STOCK_SHORT : 0);
             }
         }
-        return value == WatchKind.STOCK_FLAGS ? flags : first;
+        return value == StorageWatch.STOCK_FLAGS ? flags : first;
     }
 
     /** Whether {@code rule} names a key and it is {@code item}, or in it for a tag; any key when null. */

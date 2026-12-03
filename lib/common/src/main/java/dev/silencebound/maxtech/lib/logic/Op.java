@@ -2,55 +2,23 @@ package dev.silencebound.maxtech.lib.logic;
 
 /**
  * What a node does when it runs; {@link LogicEvaluator} switches on it. Every node type has one. A new behaviour adds a
- * constant here and a case in the evaluator; node types that only differ in ports or settings share one. The
- * Storage-shaped constants move out with their node types in the next step of the logic move (PR D).
+ * constant here and a case in the evaluator; node types that only differ in ports or settings share one. Other mods'
+ * node types (Storage's network nodes among them) run through their
+ * {@link dev.silencebound.maxtech.lib.api.logic.NodeBehaviour}: {@link #BEHAVIOUR}.
  */
 enum Op {
-    COUNT_CROSSES, POWER_CHANGES, JOB_FINISHED, REDSTONE_CHANGES, SENSOR_CROSSES, ITEM_COUNT, SENSOR_VALUE, DEVICE_STATE, CONSTANT, COMPARE, AND, OR, NOT, IF, LATCH, COUNTER, HOLD, DEVICE_SWITCH, SET_PRIORITY, REDSTONE_OUT, REQUEST_CRAFT, MOVE_ITEMS, NOTIFY, DELAY, LOAD_CROSSES, DEVICES_CHANGE, CELLS_FULL, TIMER, GRAPH_START, DAYTIME_CHANGES, WEATHER_CHANGES, DAYTIME, WEATHER, MATH, BETWEEN, SELECT, XOR, TOGGLE, EDGE, STATS, CHANGE_RATE, COOLDOWN, ENERGY, FREE_SPACE, CRAFT_STATUS, CANCEL_CRAFT, PULSE_REDSTONE, WRITE_DISPLAY, SET_FILTER, ITEM_MOVES, CRAFT_FAILED, PLAYERS_NEAR, TERMINAL_OPENED, VARIABLE, SET_VARIABLE, RUN_RULE, RULE_CALLED, WAIT_UNTIL, REDSTONE_STRENGTH, SCRIPT, STOCK_STATUS, STOCK_SHORT, STOCK_SWITCH, STOCK_SET, SEQUENCE, STEP_IS, POOL_SEND, POOL_STATUS, POOL_IDLE, SHED_LEVEL, SHEDDING_CHANGES, SET_POWER_PRIORITY, FOR_EACH, PARAMETER, TASK, SET_TASK;
+    REDSTONE_CHANGES, CONSTANT, COMPARE, AND, OR, NOT, IF, LATCH, COUNTER, HOLD, DEVICE_SWITCH, SET_PRIORITY, REDSTONE_OUT, REQUEST_CRAFT, MOVE_ITEMS, NOTIFY, DELAY, TIMER, GRAPH_START, DAYTIME_CHANGES, WEATHER_CHANGES, DAYTIME, WEATHER, MATH, BETWEEN, SELECT, XOR, TOGGLE, EDGE, STATS, CHANGE_RATE, COOLDOWN, CANCEL_CRAFT, PULSE_REDSTONE, WRITE_DISPLAY, SET_FILTER, PLAYERS_NEAR, VARIABLE, SET_VARIABLE, RUN_RULE, RULE_CALLED, WAIT_UNTIL, REDSTONE_STRENGTH, SCRIPT, STOCK_SWITCH, STOCK_SET, SEQUENCE, STEP_IS, POOL_SEND, SET_POWER_PRIORITY, FOR_EACH, PARAMETER, SET_TASK, BEHAVIOUR;
 
     /** The watch kind a source node of this op reads, or null for nodes that read only their wires. */
     @org.jspecify.annotations.Nullable
     WatchKind watch() {
         return switch (this) {
-            case COUNT_CROSSES, ITEM_COUNT -> WatchKind.ITEM_COUNT;
-            case POWER_CHANGES -> WatchKind.POWER;
-            case JOB_FINISHED -> WatchKind.JOB_FINISHED;
             case REDSTONE_CHANGES, REDSTONE_STRENGTH -> WatchKind.REDSTONE;
-            case SENSOR_CROSSES, SENSOR_VALUE -> WatchKind.SENSOR;
-            case DEVICE_STATE -> WatchKind.DEVICE;
-            case LOAD_CROSSES -> WatchKind.LOAD;
-            case DEVICES_CHANGE -> WatchKind.DEVICE_COUNT;
-            case CELLS_FULL -> WatchKind.FULL;
             case DAYTIME_CHANGES, DAYTIME -> WatchKind.DAYTIME;
             case WEATHER_CHANGES, WEATHER -> WatchKind.WEATHER;
-            case ENERGY -> WatchKind.ENERGY;
-            case FREE_SPACE -> WatchKind.BYTES_USED;
-            case CRAFT_STATUS -> WatchKind.CRAFT_JOBS;
-            case ITEM_MOVES -> WatchKind.ITEM_MOVES;
-            case CRAFT_FAILED -> WatchKind.CRAFT_FAILED;
             case PLAYERS_NEAR -> WatchKind.PLAYERS_NEAR;
-            case TERMINAL_OPENED -> WatchKind.TERMINAL_OPENED;
             case VARIABLE -> WatchKind.VARIABLE;
             case RULE_CALLED -> WatchKind.RULE_CALLED;
-            case STOCK_STATUS, STOCK_SHORT -> WatchKind.STOCK;
-            case POOL_STATUS -> WatchKind.POOL;
-            case POOL_IDLE -> WatchKind.POOL_IDLE;
-            case SHED_LEVEL, SHEDDING_CHANGES -> WatchKind.SHED_LEVEL;
-            case TASK -> WatchKind.TASK;
-            default -> null;
-        };
-    }
-
-    /**
-     * A second watch kind the node reads beside {@link #watch()}, with the same label and no item, or null: a capacity
-     * that goes with an amount, or the free crafting CPUs.
-     */
-    @org.jspecify.annotations.Nullable
-    WatchKind secondWatch() {
-        return switch (this) {
-            case ENERGY -> WatchKind.ENERGY_CAPACITY;
-            case FREE_SPACE -> WatchKind.BYTES_TOTAL;
-            case CRAFT_STATUS -> WatchKind.CRAFT_CPUS;
             default -> null;
         };
     }

@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.lib.logic;
 
 import dev.silencebound.maxtech.lib.api.logic.LogicServices;
+import dev.silencebound.maxtech.lib.api.logic.LogicWatchKind;
 import java.util.List;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
@@ -14,8 +15,8 @@ import org.jspecify.annotations.Nullable;
  * run (duplicates are dropped or merged by the evaluator). Actions are requests: moving items still goes through
  * transfer transactions and counts only what moved, and a device that is gone is skipped. Implementations must not run
  * a graph from inside these calls. What only a host mod's features can do (crafting, pools, stock keepers, task boards,
- * displays) goes through its {@link #service services}. The Storage-shaped reads and actions here (devices, priorities,
- * filters, item moves) move to Storage's behaviours in the next step of the logic move (PR D).
+ * displays) goes through its {@link #service services}. The Storage-shaped actions here (devices, priorities, filters,
+ * item moves) move to Storage's behaviours in the actions step of the logic move (PR D2).
  *
  * @param <K>
  *            what items are ({@code LogicKey} in game)
@@ -124,12 +125,12 @@ public interface LogicContext<K> extends LogicServices {
     }
 
     /**
-     * For a For each node's branch (M7L2 row 18): the current value of {@code kind} ({@link WatchKind#ITEM_COUNT} or
-     * {@link WatchKind#STOCK}, with {@code number} as {@link Watch#number()}) for {@code item}, the item of the pass,
-     * in the devices labelled {@code label} (empty: the network). Not a watch: read while the node runs, once per item.
-     * 0 by default. Allocates nothing.
+     * For a node that takes its item while the rule runs (a For each's pass, M7L2 row 18; a call; a failed job's
+     * missing item): the current value of watch kind {@code kind}, with {@code label} and {@code number} as in a
+     * {@link Watch}, for {@code item}. Not a watch: read while the node runs, once per item. 0 by default. Allocates
+     * nothing.
      */
-    default long readEach(WatchKind kind, K item, String label, long number) {
+    default long readEach(LogicWatchKind kind, K item, String label, long number) {
         return 0;
     }
 

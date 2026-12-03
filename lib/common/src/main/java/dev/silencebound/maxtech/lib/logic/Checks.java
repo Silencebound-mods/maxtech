@@ -5,15 +5,15 @@ package dev.silencebound.maxtech.lib.logic;
  * became true stays true until the value passes the switch-back value, so a count swinging around the limit does not
  * flicker. States are 0 (not checked yet), {@link #NO} and {@link #YES}, as kept in node memory.
  */
-final class Checks {
+public final class Checks {
     /** Mode indices, in the order of the mode choices. */
-    static final int ABOVE = 0;
-    static final int BELOW = 1;
-    static final int BETWEEN = 2;
-    static final int EQUAL = 3;
+    public static final int ABOVE = 0;
+    public static final int BELOW = 1;
+    public static final int BETWEEN = 2;
+    public static final int EQUAL = 3;
 
-    static final long NO = 1;
-    static final long YES = 2;
+    public static final long NO = 1;
+    public static final long YES = 2;
 
     private Checks() {
     }
@@ -23,7 +23,7 @@ final class Checks {
      * at or under {@code switchBack} (at most the threshold). Below: turns yes under the threshold and back to no at or
      * over the switch-back value (at least the threshold). Between (inclusive bounds) and equal have no switch-back.
      */
-    static long state(int mode, long value, long threshold, long switchBack, long upper, long previous) {
+    public static long state(int mode, long value, long threshold, long switchBack, long upper, long previous) {
         boolean met = switch (mode) {
             case ABOVE -> previous == YES ? value > switchBack : value > threshold;
             case BELOW -> previous == YES ? value < switchBack : value < threshold;

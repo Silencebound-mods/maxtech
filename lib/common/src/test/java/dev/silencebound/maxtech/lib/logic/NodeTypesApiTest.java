@@ -20,7 +20,8 @@ class NodeTypesApiTest {
         NodeTypes.init();
         int builtIn = 0;
         for (NodeType type : NodeTypes.all()) {
-            if (type.scripted()) {
+            if (type.scripted() || type.api().isPresent()) {
+                // Script and behaviour types are described by their own registrations.
                 continue;
             }
             builtIn++;

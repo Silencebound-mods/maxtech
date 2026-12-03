@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import com.mojang.serialization.JsonOps;
@@ -567,7 +568,7 @@ public final class TaskBoardGameTests {
                 .node(2, NodeTypes.SET_TASK, s -> s.withText("board", "Base goals").withText("task", "furnaces")
                         .withText("board_scope", "network"))
                 .wire(1, "changed", 2, "do").build();
-        LogicGraph<LogicKey> reader = new LogicControllerGameTests.Graph().node(1, NodeTypes.TASK_STATE,
+        LogicGraph<LogicKey> reader = new LogicControllerGameTests.Graph().node(1, StorageNodes.TASK_STATE,
                 s -> s.withText("board", "base goals").withText("task", "Furnaces").withText("board_scope", "network"))
                 .build();
         String[] key = new String[1];

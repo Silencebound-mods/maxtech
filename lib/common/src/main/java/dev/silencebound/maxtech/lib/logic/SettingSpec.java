@@ -36,17 +36,17 @@ public record SettingSpec(String name, SettingKind kind, long min, long max, lon
         choices = List.copyOf(choices);
     }
 
-    static SettingSpec number(String name, long min, long max, long defaultValue, String english) {
+    public static SettingSpec number(String name, long min, long max, long defaultValue, String english) {
         return new SettingSpec(name, SettingKind.NUMBER, min, max, defaultValue, List.of(), false, key(name, english));
     }
 
-    static SettingSpec flag(String name, boolean defaultValue, String english) {
+    public static SettingSpec flag(String name, boolean defaultValue, String english) {
         return new SettingSpec(name, SettingKind.FLAG, 0, 1, defaultValue ? 1 : 0, List.of(), false,
                 key(name, english));
     }
 
     /** A choice; {@code choices} pairs each id with its English text. */
-    static SettingSpec choice(String name, String english, String... choices) {
+    public static SettingSpec choice(String name, String english, String... choices) {
         String[] ids = new String[choices.length / 2];
         for (int i = 0; i < ids.length; i++) {
             ids[i] = choices[2 * i];
@@ -55,25 +55,25 @@ public record SettingSpec(String name, SettingKind kind, long min, long max, lon
         return new SettingSpec(name, SettingKind.CHOICE, 0, ids.length - 1, 0, List.of(ids), false, key(name, english));
     }
 
-    static SettingSpec text(String name, boolean required, String english) {
+    public static SettingSpec text(String name, boolean required, String english) {
         return new SettingSpec(name, SettingKind.TEXT, 0, 0, 0, List.of(), required, key(name, english));
     }
 
-    static SettingSpec label(String name, boolean required, String english) {
+    public static SettingSpec label(String name, boolean required, String english) {
         return new SettingSpec(name, SettingKind.LABEL, 0, 0, 0, List.of(), required, key(name, english));
     }
 
-    static SettingSpec item(String name, boolean required, String english) {
+    public static SettingSpec item(String name, boolean required, String english) {
         return new SettingSpec(name, SettingKind.ITEM, 0, 0, 0, List.of(), required, key(name, english));
     }
 
     /** A fluid or a fluid tag; the editor searches fluids. */
-    static SettingSpec fluid(String name, boolean required, String english) {
+    public static SettingSpec fluid(String name, boolean required, String english) {
         return new SettingSpec(name, SettingKind.FLUID, 0, 0, 0, List.of(), required, key(name, english));
     }
 
     /** An item tag; the editor searches tags. */
-    static SettingSpec tag(String name, boolean required, String english) {
+    public static SettingSpec tag(String name, boolean required, String english) {
         return new SettingSpec(name, SettingKind.TAG, 0, 0, 0, List.of(), required, key(name, english));
     }
 

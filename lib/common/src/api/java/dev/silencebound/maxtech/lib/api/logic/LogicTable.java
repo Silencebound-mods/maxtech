@@ -21,6 +21,7 @@ final class LogicTable {
     // Each entry's Optional is made once, so a hit allocates nothing.
     private final Map<String, Optional<LogicNodeType>> nodes = new ConcurrentHashMap<>();
     private final Map<ResourceLocation, Optional<SensorReading>> readings = new ConcurrentHashMap<>();
+    private final Map<String, Optional<LogicWatchKind>> watchKinds = new ConcurrentHashMap<>();
     private volatile List<LogicNodeType> nodeOrder = List.of();
     private volatile List<SensorReading> readingOrder = List.of();
     private volatile boolean frozen;
@@ -50,6 +51,21 @@ final class LogicTable {
         readings.put(reading.id(), Optional.of(reading));
         readingOrder = append(readingOrder, reading);
         return reading;
+    }
+
+    synchronized void register(LogicWatchKind kind) {
+        checkOpen("watch kind " + kind.id());
+        if (!LogicNodeType.NAMESPACED_ID.matcher(kind.id()).matches()) {
+            throw new IllegalArgumentException("Watch kind " + kind.id() + " needs a namespace (mymod:my_kind)");
+        }
+        if (watchKinds.containsKey(kind.id())) {
+            throw new IllegalArgumentException("Watch kind " + kind.id() + " is registered twice");
+        }
+        watchKinds.put(kind.id(), Optional.of(kind));
+    }
+
+    Optional<LogicWatchKind> watchKind(String id) {
+        return watchKinds.getOrDefault(id, Optional.empty());
     }
 
     Optional<LogicNodeType> node(String id) {

@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -141,9 +142,8 @@ public final class LogicStockGameTests {
     }
 
     private static LogicGraph<LogicKey> status() {
-        return new LogicControllerGameTests.Graph()
-                .node(1, NodeTypes.STOCK_STATUS, s -> s.withItem("item", LogicKey.of(COBBLE)).withText("label", LABEL))
-                .build();
+        return new LogicControllerGameTests.Graph().node(1, StorageNodes.STOCK_STATUS,
+                s -> s.withItem("item", LogicKey.of(COBBLE)).withText("label", LABEL)).build();
     }
 
     /** "Switch the stock rule for cobblestone on while the controller gets redstone". */
@@ -269,7 +269,7 @@ public final class LogicStockGameTests {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "lst_short");
         StockKeeperBlockEntity keeper = keeper(helper);
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
-                .node(1, NodeTypes.STOCK_SHORT, s -> s.withText("label", LABEL))
+                .node(1, StorageNodes.STOCK_SHORT, s -> s.withText("label", LABEL))
                 .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "short")).wire(1, "went_short", 2, "do")
                 .node(3, NodeTypes.NOTIFY, s -> s.withText("text", "back")).wire(1, "recovered", 3, "do").build();
         helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenExecute(() -> {

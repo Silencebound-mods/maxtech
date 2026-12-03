@@ -23,7 +23,7 @@ public final class TaskNames {
      * {@code ModContent#init()} during mod construction.
      */
     public static void registerLogicNodes() {
-        LogicCompiler.registerText(NodeTypes.TASK_STATE.id(), TaskNames::nodeName);
+        LogicCompiler.registerText("task_state", TaskNames::nodeName);
         LogicCompiler.registerText(NodeTypes.SET_TASK.id(), TaskNames::nodeName);
     }
 

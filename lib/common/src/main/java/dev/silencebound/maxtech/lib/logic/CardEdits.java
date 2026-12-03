@@ -58,6 +58,21 @@ public final class CardEdits {
             "removed the %s line on the card");
     public static final String HISTORY_NEW = LogicLang.add("history.card_new", "started the rule as a card");
 
+    /**
+     * The node type and output a new compare's value comes from (the host's item count); none until the host sets one.
+     */
+    private static volatile String compareSourceType = "";
+    private static volatile String compareSourceOutput = "";
+
+    /**
+     * Sets what a compare added to a card reads: a node of type {@code typeId} wired from its output {@code output}.
+     * The host mod calls it once while it starts; without it a compare is added alone.
+     */
+    public static void compareSource(String typeId, String output) {
+        compareSourceType = typeId;
+        compareSourceOutput = output;
+    }
+
     private CardEdits() {
     }
 
@@ -460,11 +475,12 @@ public final class CardEdits {
             return Result.refused(REFUSED_TYPE);
         }
         int check = draft.add(type, x, draft.below(x));
-        if (type == NodeTypes.COMPARE) {
+        Optional<NodeType> valueSource = NodeTypes.byId(compareSourceType);
+        if (type == NodeTypes.COMPARE && valueSource.isPresent()) {
             LogicNode<K> compare = draft.node(check);
             int countX = x - COLUMN;
-            int count = draft.add(NodeTypes.ITEM_COUNT, countX, compare == null ? 0 : compare.y());
-            draft.wire(count, "count", check, NodeTypes.VALUE);
+            int count = draft.add(valueSource.get(), countX, compare == null ? 0 : compare.y());
+            draft.wire(count, compareSourceOutput, check, NodeTypes.VALUE);
         }
         Set<Integer> joinedIfs = new HashSet<>();
         Map<String, Integer> newIfs = new HashMap<>();

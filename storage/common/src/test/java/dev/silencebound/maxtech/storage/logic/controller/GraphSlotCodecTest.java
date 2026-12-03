@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -34,7 +35,8 @@ class GraphSlotCodecTest {
     private static LogicGraph<LogicKey> graph(String tag) {
         LogicKey key = LogicKey.tag(TagKey.create(Registries.ITEM, ResourceLocation.parse(tag)));
         return new LogicGraph<>(List.of(
-                new LogicNode<>(1, NodeTypes.COUNT_BY_TAG, 10, 20, NodeSettings.<LogicKey>empty().withItem("tag", key)),
+                new LogicNode<>(1, StorageNodes.COUNT_BY_TAG, 10, 20,
+                        NodeSettings.<LogicKey>empty().withItem("tag", key)),
                 new LogicNode<>(2, NodeTypes.NOTIFY, 30, 20, NodeSettings.<LogicKey>empty().withText("text", "hi"))),
                 List.of());
     }

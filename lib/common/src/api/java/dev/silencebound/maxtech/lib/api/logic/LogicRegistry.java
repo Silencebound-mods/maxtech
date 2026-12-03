@@ -44,6 +44,20 @@ public final class LogicRegistry {
         return TABLE.register(reading);
     }
 
+    /**
+     * Registers watch kind {@code kind} and returns it. Throws {@link IllegalStateException} after Lib's common setup,
+     * and {@link IllegalArgumentException} for an id already registered or one without a namespace.
+     */
+    public static <W extends LogicWatchKind> W register(W kind) {
+        TABLE.register(kind);
+        return kind;
+    }
+
+    /** The watch kind registered under {@code id}, or empty. */
+    public static Optional<LogicWatchKind> watchKind(String id) {
+        return TABLE.watchKind(id);
+    }
+
     /** The node type registered under {@code id}, or empty. */
     public static Optional<LogicNodeType> node(String id) {
         return TABLE.node(id);

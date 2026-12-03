@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -348,9 +349,9 @@ public final class SensorReaderGameTests {
         LogicControllerBlockEntity entity = LogicControllerGameTests.entity(helper, NetworkGameTests.at(0));
         entity.setOwner(OwnerRecord.of(NetworkGameTests.player(helper.getLevel(), "reader_logic")));
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
-                .node(1, NodeTypes.SENSOR_CROSSES,
+                .node(1, StorageNodes.SENSOR_CROSSES,
                         s -> s.withText("label", "tank").withText("value", "data.missing").withNumber("threshold", 1))
-                .node(2, NodeTypes.SENSOR_CROSSES,
+                .node(2, StorageNodes.SENSOR_CROSSES,
                         s -> s.withText("label", "tank").withText("value", "data.level").withNumber("threshold", 1))
                 .node(3, NodeTypes.NOTIFY, s -> s.withText("text", "missing")).wire(1, "crossed", 3, "do")
                 .node(4, NodeTypes.NOTIFY, s -> s.withText("text", "level")).wire(2, "crossed", 4, "do").build();

@@ -7,6 +7,7 @@ import dev.silencebound.maxtech.lib.api.energy.EnergyNetworks;
 import dev.silencebound.maxtech.lib.api.guide.GuideConfigValues;
 import dev.silencebound.maxtech.lib.api.inventory.InventoryFactory;
 import dev.silencebound.maxtech.lib.api.logic.LogicRegistry;
+import dev.silencebound.maxtech.lib.logic.WatchKind;
 import dev.silencebound.maxtech.lib.api.machine.MachineProcessFactory;
 import dev.silencebound.maxtech.lib.api.multiblock.Multiblocks;
 import dev.silencebound.maxtech.lib.api.net.Payloads;
@@ -110,6 +111,7 @@ public final class MaxtechLib {
         Platform.get().lifecycle().onCommonSetup(MOD_ID, ConduitFaceModes::validateRegistered);
         // Mods register resource types during construction, which is over for every mod by common setup.
         Platform.get().lifecycle().onCommonSetup(MOD_ID, ResourceTypes::freeze);
+        WatchKind.registerAll();
         // Logic node types and sensor readings likewise; saved rules load with worlds, after this.
         Platform.get().lifecycle().onCommonSetup(MOD_ID, LogicRegistry::freeze);
     }

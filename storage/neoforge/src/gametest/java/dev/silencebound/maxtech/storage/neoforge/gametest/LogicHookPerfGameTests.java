@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
@@ -56,7 +57,7 @@ public final class LogicHookPerfGameTests {
 
     private static LogicGraph<LogicKey> listening(StoredKey<?> key) {
         return new LogicControllerGameTests.Graph()
-                .node(1, NodeTypes.ITEM_MOVES, s -> s.withItem("item", LogicKey.of(key)))
+                .node(1, StorageNodes.ITEM_MOVES, s -> s.withItem("item", LogicKey.of(key)))
                 .node(2, NodeTypes.COUNTER, s -> s).wire(1, "moved", 2, "up").build();
     }
 

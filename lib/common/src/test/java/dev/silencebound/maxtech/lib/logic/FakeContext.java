@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.logic;
 
+import dev.silencebound.maxtech.lib.api.logic.LogicWatchKind;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -28,29 +29,18 @@ class FakeContext
     int reads;
 
     /** The key a watch reads under: {@code kind/item/label/name}. */
-    static String key(WatchKind kind, String item, String label, String name) {
+    static String key(LogicWatchKind kind, String item, String label, String name) {
         return kind + "/" + item + "/" + label + "/" + name;
     }
 
     static String key(Watch<String> watch) {
         String key = key(watch.kind(), watch.item().orElse(""), watch.label(), watch.name());
-        // Stock keeper watches differ by which value they read.
-        return watch.kind() == WatchKind.STOCK ? key + "/" + watch.number() : key;
+        return key;
     }
 
-    /** Sets stock keeper value {@code value} ({@code WatchKind.STOCK_*}) for {@code item} in {@code label}. */
-    FakeContext stock(String item, String label, long value, long amount) {
-        values.put(key(WatchKind.STOCK, item, label, "") + "/" + value, amount);
-        return this;
-    }
-
-    FakeContext set(WatchKind kind, String item, String label, String name, long value) {
+    FakeContext set(LogicWatchKind kind, String item, String label, String name, long value) {
         values.put(key(kind, item, label, name), value);
         return this;
-    }
-
-    FakeContext count(String item, long value) {
-        return set(WatchKind.ITEM_COUNT, item, "", "", value);
     }
 
     @Override
@@ -190,10 +180,10 @@ class FakeContext
 
     /** Reads like {@link #read}, under the same keys. */
     @Override
-    public long readEach(WatchKind kind, String item, String label, long number) {
+    public long readEach(LogicWatchKind kind, String item, String label, long number) {
         reads++;
         String key = key(kind, item, label, "");
-        return values.getOrDefault(kind == WatchKind.STOCK ? key + "/" + number : key, 0L);
+        return values.getOrDefault(key, 0L);
     }
 
     @Override

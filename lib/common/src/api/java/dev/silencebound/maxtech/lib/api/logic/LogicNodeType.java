@@ -36,6 +36,8 @@ public final class LogicNodeType {
     public static final int MAX_BEHAVIOUR_COST = 64;
     /** The most action points each action of a node with a behaviour may cost. */
     public static final int MAX_BEHAVIOUR_ACTION_POINTS = 64;
+    /** Most watches one node type declares. */
+    public static final int MAX_WATCHES = 8;
 
     static final Pattern BARE_ID = Pattern.compile("[a-z0-9_]+");
     static final Pattern NAMESPACED_ID = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
@@ -55,6 +57,7 @@ public final class LogicNodeType {
     private final boolean common;
     private final String nameKey;
     private final Optional<NodeBehaviour> behaviour;
+    private final List<LogicWatch> watches;
 
     private LogicNodeType(Builder builder, String nameKey) {
         this.owner = builder.owner;
@@ -71,6 +74,7 @@ public final class LogicNodeType {
         this.common = builder.common;
         this.nameKey = nameKey;
         this.behaviour = Optional.ofNullable(builder.behaviour);
+        this.watches = List.copyOf(builder.watches);
     }
 
     /**
@@ -191,6 +195,14 @@ public final class LogicNodeType {
         return behaviour;
     }
 
+    /**
+     * What a node of this type watches, in the order declared; the node reads each by its index here
+     * ({@link NodeContext#watched}). Empty for a type that reads only its inputs.
+     */
+    public List<LogicWatch> watches() {
+        return watches;
+    }
+
     @Override
     public String toString() {
         return id;
@@ -215,6 +227,7 @@ public final class LogicNodeType {
         private @Nullable String langPrefix;
         private @Nullable String nameKey;
         private @Nullable NodeBehaviour behaviour;
+        private final List<LogicWatch> watches = new ArrayList<>();
 
         private Builder(String owner, String id) {
             if (!MOD_ID.matcher(owner).matches()) {
@@ -344,6 +357,15 @@ public final class LogicNodeType {
         }
 
         /**
+         * Adds a watch (see {@link LogicWatch}): the host wakes the node when its value changes or its event happens.
+         * At most {@link #MAX_WATCHES}; only a node with a behaviour declares them.
+         */
+        public Builder watch(LogicWatch watch) {
+            watches.add(watch);
+            return this;
+        }
+
+        /**
          * What runs the node. Required for every node but those the engine's host runs itself (see
          * {@link LogicRegistry#register(LogicNodeType)}).
          */
@@ -356,8 +378,9 @@ public final class LogicNodeType {
          * The node type. Throws {@link IllegalArgumentException} when two inputs (or two outputs) share a name and
          * type, two settings share a name, the cost, memory or action points are negative, or, for a node with a
          * behaviour: two inputs (or outputs) share a name, or the ports, memory, cost or action points pass the
-         * {@code MAX_BEHAVIOUR_*} limits (cost at least 1). Whether a node may lack a behaviour is the registry's
-         * check.
+         * {@code MAX_BEHAVIOUR_*} limits (cost at least 1); or when it declares watches without a behaviour, more than
+         * {@link #MAX_WATCHES}, or one whose item or label names no input or setting of the type. Whether a node may
+         * lack a behaviour is the registry's check.
          */
         public LogicNodeType build() {
             if (cost < 0 || memory < 0 || actionPoints < 0) {
@@ -365,6 +388,16 @@ public final class LogicNodeType {
             }
             checkPorts(inputs, "inputs");
             checkPorts(outputs, "outputs");
+            if (!watches.isEmpty() && behaviour == null) {
+                throw new IllegalArgumentException("Node " + id + " watches something but has no behaviour");
+            }
+            if (watches.size() > MAX_WATCHES) {
+                throw new IllegalArgumentException("Node " + id + " has more than " + MAX_WATCHES + " watches");
+            }
+            for (LogicWatch watch : watches) {
+                checkWatchSource(watch.item(), "item", watch);
+                checkWatchSource(watch.label(), "label", watch);
+            }
             Set<String> names = new HashSet<>();
             for (LogicSetting setting : settings) {
                 if (!names.add(setting.name())) {
@@ -393,6 +426,25 @@ public final class LogicNodeType {
             if (behaviour != null && ports.size() > MAX_BEHAVIOUR_PORTS) {
                 throw new IllegalArgumentException("Node " + id + " has more than " + MAX_BEHAVIOUR_PORTS + " " + what);
             }
+        }
+
+        /** A watch's item or label names an input or a setting of the type, when it names one. */
+        private void checkWatchSource(String name, String what, LogicWatch watch) {
+            if (name.isEmpty()) {
+                return;
+            }
+            for (LogicPort port : inputs) {
+                if (port.name().equals(name)) {
+                    return;
+                }
+            }
+            for (LogicSetting setting : settings) {
+                if (setting.name().equals(name)) {
+                    return;
+                }
+            }
+            throw new IllegalArgumentException(
+                    "Node " + id + " watches " + watch + " with its " + what + " from " + name + ", which it lacks");
         }
 
         private String prefix() {

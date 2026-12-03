@@ -19,12 +19,11 @@ import org.junit.jupiter.api.Test;
 
 class LogicTemplateTest {
     private static final Codec<LogicTemplate<String>> CODEC = LogicTemplate.codec(LogicGraph.codec(Codec.STRING));
-    private static final String GRAPH = "{\"version\": 1, \"nodes\": [{\"id\": 1, \"type\": \"count_crosses\", "
-            + "\"settings\": {\"item\": {\"kind\": \"item\", \"value\": \"minecraft:cobblestone\"}, "
-            + "\"threshold\": {\"kind\": \"number\", \"value\": 100}}}, "
+    private static final String GRAPH = "{\"version\": 1, \"nodes\": [{\"id\": 1, \"type\": \"compare\", "
+            + "\"settings\": {\"threshold\": {\"kind\": \"number\", \"value\": 100}}}, "
             + "{\"id\": 2, \"type\": \"redstone_out\", \"x\": 96, "
             + "\"settings\": {\"label\": {\"kind\": \"text\", \"value\": \"lamp\"}}}], "
-            + "\"wires\": [{\"from\": 1, \"out\": \"past\", \"to\": 2, \"in\": \"on\"}]}";
+            + "\"wires\": [{\"from\": 1, \"out\": \"result\", \"to\": 2, \"in\": \"on\"}]}";
 
     private static DataResult<LogicTemplate<String>> parse(String json) {
         return CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(json));

@@ -954,7 +954,7 @@ public final class RuleCards {
                         ? lang.format(IS_OFF, ref(id))
                         : lang.format(IS_NO, ref(id));
             }
-            if (type == NodeTypes.DEVICE_STATE) {
+            if ("device_state".equals(type.id())) {
                 reads.add(id);
                 return lang.format(CHECK_DEVICE_OFF, placeholder(node, NodeTypes.LABEL_NAME, reads, 0));
             }
@@ -1217,15 +1217,15 @@ public final class RuleCards {
                             : sentence(node, reads, depth);
                     default -> sentence(node, reads, depth);
                 };
-                if (node.type() == NodeTypes.POOL_STATUS && "any_idle".equals(output)) {
+                if ("pool_status".equals(node.type().id()) && "any_idle".equals(output)) {
                     return text;
                 }
-                if (node.type() == NodeTypes.STOCK_STATUS
+                if ("stock_status".equals(node.type().id())
                         && ("below".equals(output) || "crafting".equals(output) || "on".equals(output))) {
                     return text;
                 }
                 if (node.type() == NodeTypes.DAYTIME || node.type() == NodeTypes.WEATHER
-                        || node.type() == NodeTypes.CRAFT_STATUS) {
+                        || "craft_status".equals(node.type().id())) {
                     // These phrase each output on its own.
                     Port part = output(node, output);
                     return "day".equals(output) || "raining".equals(output) || "running".equals(output) || part == null
@@ -1484,8 +1484,11 @@ public final class RuleCards {
         /** Whether {@code wire} carries a failed crafting job's missing item. */
         private boolean fromMissing(Wire wire) {
             LogicNode<K> source = nodes.get(wire.from());
-            return source != null && source.type() == NodeTypes.CRAFT_FAILED
-                    && NodeTypes.MISSING_ITEM.equals(wire.output());
+            if (source == null || source.type().op() != Op.BEHAVIOUR) {
+                return false;
+            }
+            Port port = output(source, wire.output());
+            return port != null && port.type() == PortType.ITEM;
         }
 
         /** Whether {@code wire} carries a For each's item. */

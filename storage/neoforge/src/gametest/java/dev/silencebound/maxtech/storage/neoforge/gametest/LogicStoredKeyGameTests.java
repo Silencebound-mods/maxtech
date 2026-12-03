@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import com.mojang.serialization.Dynamic;
 import dev.silencebound.maxtech.lib.api.resource.EnergyKey;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
@@ -182,7 +183,7 @@ public final class LogicStoredKeyGameTests {
 
     private static LogicGraph<LogicKey> count(LogicKey key, String label) {
         return new LogicControllerGameTests.Graph()
-                .node(1, NodeTypes.ITEM_COUNT, s -> s.withItem("item", key).withText("label", label)).build();
+                .node(1, StorageNodes.ITEM_COUNT, s -> s.withItem("item", key).withText("label", label)).build();
     }
 
     private static long out(LogicControllerBlockEntity entity, int graph, int node, String output) {
@@ -249,11 +250,12 @@ public final class LogicStoredKeyGameTests {
         box.setLabel(DeviceLabel.of("box", null));
         List<LogicGraph<LogicKey>> graphs = List.of(count(LogicKey.of(COBBLE), ""), count(LogicKey.of(COBBLE), "box"),
                 new LogicControllerGameTests.Graph()
-                        .node(1, NodeTypes.FLUID_AMOUNT, s -> s.withItem("fluid", LogicKey.of(WATER))).build(),
+                        .node(1, StorageNodes.FLUID_AMOUNT, s -> s.withItem("fluid", LogicKey.of(WATER))).build(),
                 new LogicControllerGameTests.Graph()
-                        .node(1, NodeTypes.COUNT_BY_TAG, s -> s.withItem("tag", LogicKey.tag(ItemTags.LOGS))).build(),
+                        .node(1, StorageNodes.COUNT_BY_TAG, s -> s.withItem("tag", LogicKey.tag(ItemTags.LOGS)))
+                        .build(),
                 new LogicControllerGameTests.Graph()
-                        .node(1, NodeTypes.ITEM_MOVES, s -> s.withItem("item", LogicKey.of(WATER)))
+                        .node(1, StorageNodes.ITEM_MOVES, s -> s.withItem("item", LogicKey.of(WATER)))
                         .node(2, NodeTypes.COUNTER, s -> s).wire(1, "moved", 2, "up").build());
         BlockPos pos = NetworkGameTests.at(3);
         LogicControllerBlockEntity[] loaded = new LogicControllerBlockEntity[1];
@@ -289,8 +291,8 @@ public final class LogicStoredKeyGameTests {
     private static void oldSharedLoad(GameTestHelper helper) {
         RegistryOps<Tag> ops = CellGameTests.ops(helper);
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
-                .node(1, NodeTypes.ITEM_COUNT, s -> s.withItem("item", LogicKey.of(COBBLE)))
-                .node(2, NodeTypes.FLUID_AMOUNT, s -> s.withItem("fluid", LogicKey.of(WATER))).build();
+                .node(1, StorageNodes.ITEM_COUNT, s -> s.withItem("item", LogicKey.of(COBBLE)))
+                .node(2, StorageNodes.FLUID_AMOUNT, s -> s.withItem("fluid", LogicKey.of(WATER))).build();
         int[] converted = new int[1];
         CompoundTag old = (CompoundTag) oldFormat(ops, LogicKey.GRAPH_CODEC.encodeStart(ops, graph).getOrThrow(),
                 converted);

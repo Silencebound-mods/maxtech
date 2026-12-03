@@ -16,9 +16,9 @@ import dev.silencebound.maxtech.lib.logic.Wire;
  * only the value of its kind; a compare shows the upper limit only for "between" and the switch-back value only for
  * "above" and "below", where it applies; statistics show the size of the window they use; a port filter node shows its
  * item only while it names a filter slot; a shared variable shows its number value only for the number kind; a pool
- * send or status shows its idle condition only once an idle sensor value is named; a For each shows the tag, the list
- * or the stock keeper's label by its source. An input with a setting of the same name reads the wire while one goes in,
- * so the panel shows that setting as set by the wire. Pure.
+ * send (and, by its host's hints, a behaviour node such as a pool status) shows its idle condition only once an idle
+ * sensor value is named; a For each shows the tag, the list or the stock keeper's label by its source. An input with a
+ * setting of the same name reads the wire while one goes in, so the panel shows that setting as set by the wire. Pure.
  */
 public final class SettingRules {
     private SettingRules() {
@@ -27,6 +27,9 @@ public final class SettingRules {
     /** Whether the panel shows {@code spec} for a node of {@code type} with {@code settings}. */
     public static boolean shows(NodeType type, NodeSettings<?> settings, SettingSpec spec) {
         String name = spec.name();
+        if (!type.hints().settingShown().test(name, settings)) {
+            return false;
+        }
         if (type == NodeTypes.CONSTANT || type == NodeTypes.PARAMETER) {
             String kind = choice(type, settings, "kind");
             return switch (name) {
@@ -45,8 +48,7 @@ public final class SettingRules {
                 default -> true;
             };
         }
-        if ((type == NodeTypes.MOVE_TO_POOL || type == NodeTypes.POOL_STATUS)
-                && (name.equals("idle_when") || name.equals("idle_limit"))) {
+        if (type == NodeTypes.MOVE_TO_POOL && (name.equals("idle_when") || name.equals("idle_limit"))) {
             // The idle condition applies only once a sensor value says what idle is.
             return settings.text("idle_value").filter(text -> !text.isBlank()).isPresent();
         }

@@ -8,8 +8,8 @@ import org.jspecify.annotations.Nullable;
  * the host's own features: crafting, machine pools, stock keepers, task boards and displays. The evaluator asks the
  * context for each once ({@link LogicContext#service}) and keeps the answer while the context stays the same; a context
  * without a service leaves those nodes doing nothing. Called only from {@link LogicEvaluator#run}, on the server
- * thread, under the same rules as {@link LogicContext}'s calls. These Storage-shaped kinds move to Storage in the next
- * step of the logic move (PR D), when its nodes become behaviours.
+ * thread, under the same rules as {@link LogicContext}'s calls. These Storage-shaped kinds move to Storage with its
+ * action nodes in the actions step of the logic move (PR D2).
  */
 public final class HostServices {
     private HostServices() {
