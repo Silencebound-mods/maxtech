@@ -47,7 +47,7 @@ class LogicTableTest {
     void duplicateIdsAreRefused() {
         LogicTable table = new LogicTable();
         table.register(core("maxtech_storage", "and"));
-        assertThrows(IllegalArgumentException.class, () -> table.register(core("maxtech_lib", "and")));
+        assertThrows(IllegalArgumentException.class, () -> table.register(core("maxtech_storage", "and")));
         table.register(addon("mymod:x"));
         assertThrows(IllegalArgumentException.class, () -> table.register(addon("mymod:x")));
         table.register(reading("progress"));
@@ -56,12 +56,14 @@ class LogicTableTest {
     }
 
     @Test
-    void bareIdsAreMaxTechsOnly() {
+    void bareIdsAreStoragesOnly() {
         LogicTable table = new LogicTable();
         LogicNodeType bare = LogicNodeType.builder("mymod", "clamp").behaviour(NOTHING).build();
         IllegalArgumentException refused = assertThrows(IllegalArgumentException.class, () -> table.register(bare));
         assertTrue(String.valueOf(refused.getMessage()).contains("mymod:clamp"), refused.getMessage());
         assertTrue(table.node("clamp").isEmpty());
+        LogicNodeType farmsBare = LogicNodeType.builder("maxtech_farms", "vat_done").behaviour(NOTHING).build();
+        assertThrows(IllegalArgumentException.class, () -> table.register(farmsBare));
         table.register(core("maxtech_storage", "clamp"));
         table.register(LogicNodeType.builder("maxtech_farms", "maxtech_farms:vat_done").behaviour(NOTHING).build());
     }

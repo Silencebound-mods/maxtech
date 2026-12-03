@@ -71,7 +71,7 @@ public final class LogicNodeType {
      * Starts a node type.
      *
      * @param owner
-     *            the mod id of the mod registering it; only MaxTech's mods ({@code maxtech_*}) may register bare ids
+     *            the mod id of the mod registering it; only {@code maxtech_storage} may register bare ids
      * @param id
      *            the saved id: bare for MaxTech's built-in nodes, else {@code namespace:path}
      */

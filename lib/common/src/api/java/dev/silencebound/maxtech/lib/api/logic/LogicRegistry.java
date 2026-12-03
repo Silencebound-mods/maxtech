@@ -20,8 +20,8 @@ public final class LogicRegistry {
 
     /**
      * Registers {@code type} and returns it. Throws {@link IllegalStateException} after Lib's common setup, and
-     * {@link IllegalArgumentException} for an id already registered or a bare id whose owner is not one of MaxTech's
-     * mods (mod ids starting with {@code maxtech_}).
+     * {@link IllegalArgumentException} for an id already registered or a bare id whose owner is not
+     * {@code maxtech_storage} (every other mod, Farms included, uses {@code namespace:path}).
      */
     public static LogicNodeType register(LogicNodeType type) {
         return TABLE.register(type);

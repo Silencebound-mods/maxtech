@@ -12,8 +12,8 @@ import net.minecraft.resources.ResourceLocation;
  * concurrent map or a list copied on each registration (registration happens only while the game starts).
  */
 final class LogicTable {
-    /** Mod ids starting with this are MaxTech's, which alone may register bare node ids. */
-    static final String MAXTECH_PREFIX = "maxtech_";
+    /** The one mod that may register bare node ids: its built-in nodes. Every other mod uses {@code namespace:path}. */
+    static final String BARE_ID_OWNER = "maxtech_storage";
 
     private final Map<String, LogicNodeType> nodes = new ConcurrentHashMap<>();
     private final Map<ResourceLocation, SensorReading> readings = new ConcurrentHashMap<>();
@@ -23,9 +23,9 @@ final class LogicTable {
 
     synchronized LogicNodeType register(LogicNodeType type) {
         checkOpen("node type " + type.id());
-        if (type.bare() && !type.owner().startsWith(MAXTECH_PREFIX)) {
+        if (type.bare() && !type.owner().equals(BARE_ID_OWNER)) {
             throw new IllegalArgumentException("Node id " + type.id() + " of " + type.owner() + " needs a namespace ("
-                    + type.owner() + ":" + type.id() + "); bare ids are MaxTech's");
+                    + type.owner() + ":" + type.id() + "); only " + BARE_ID_OWNER + " may use bare ids");
         }
         if (nodes.containsKey(type.id())) {
             throw new IllegalArgumentException("Node type " + type.id() + " is registered twice");
