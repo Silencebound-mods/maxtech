@@ -6,3 +6,4 @@
 :storage:neoforge dev.silencebound.maxtech.lib.api.network.NetworkGraph#acquireProfiling -- GameTest environment: graph tick timing for the perf_* budgets, test code only
 :storage:neoforge dev.silencebound.maxtech.lib.api.network.NetworkGraph#releaseProfiling -- GameTest environment: ends the timing acquireProfiling started
 :storage:neoforge dev.silencebound.maxtech.lib.api.research.ResearchData#importLegacy -- GameTest: imports the beta research fixture into the running server's data
+:storage:common dev.silencebound.maxtech.lib.api.logic.LogicRegistry#unregisterForTests -- ScriptNodes.clearForTests and NodeIdSpaceTest: unit tests register node ids again; throws once Lib froze the registry, so never in a game

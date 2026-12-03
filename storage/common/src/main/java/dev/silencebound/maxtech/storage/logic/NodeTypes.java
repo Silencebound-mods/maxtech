@@ -8,6 +8,16 @@ import static dev.silencebound.maxtech.storage.logic.PortType.YES_NO;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
+import dev.silencebound.maxtech.lib.api.logic.LogicCategory;
+import dev.silencebound.maxtech.lib.api.logic.LogicNodeType;
+import dev.silencebound.maxtech.lib.api.logic.LogicPort;
+import dev.silencebound.maxtech.lib.api.logic.LogicPortType;
+import dev.silencebound.maxtech.lib.api.logic.LogicRegistry;
+import dev.silencebound.maxtech.lib.api.logic.LogicSetting;
+import dev.silencebound.maxtech.lib.api.logic.LogicSettingKind;
+import dev.silencebound.maxtech.lib.api.logic.NodeSettingsView;
+import dev.silencebound.maxtech.lib.api.logic.PortShape;
+import dev.silencebound.maxtech.storage.MaxtechStorage;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -18,8 +28,9 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * The node type registry: the first node types of the logic prototype (M7L area A). Internal for now; registering from
- * outside Storage comes with an api later. Ids are saved in graphs and must never change.
+ * Storage's built-in node types (M7L area A), registered with Lib's logic api ({@link LogicRegistry}) as they load,
+ * under bare ids reserved for MaxTech. Storage's evaluator runs them by their {@link Op}. Ids are saved in graphs and
+ * must never change.
  */
 public final class NodeTypes {
     private static final Map<String, NodeType> BY_ID = new LinkedHashMap<>();
@@ -933,8 +944,9 @@ public final class NodeTypes {
     }
 
     /**
-     * Saved as the type's id. An unknown id fails to decode, except a script type's id ({@code namespace:path}) that no
-     * script registers now: it decodes to a stand-in ({@link ScriptNodes#missing}), so the graph is kept.
+     * Saved as the type's id, resolved through Lib's {@link LogicRegistry} ({@link #byId}). An unknown bare id fails to
+     * decode. A namespaced id ({@code namespace:path}) Storage cannot run, because no script registers it now or it is
+     * another mod's node, decodes to a stand-in ({@link ScriptNodes#missing}), so the graph is kept.
      */
     public static final Codec<NodeType> CODEC = Codec.STRING
             .comapFlatMap(id -> byId(id).or(() -> ScriptNodes.missing(id)).map(DataResult::success)
@@ -947,10 +959,62 @@ public final class NodeTypes {
             List<Port> outputs, List<SettingSpec> settings, int cost, int memory, boolean breaksLoops) {
         NodeType type = new NodeType(id, english, category, op, inputs, outputs, settings, cost, memory, breaksLoops,
                 COMMON.contains(id));
-        if (BY_ID.putIfAbsent(id, type) != null) {
-            throw new IllegalStateException("Duplicate node type " + id);
-        }
+        // Lib's registry checks the id and refuses a second registration or one after its freeze.
+        LogicRegistry.register(apiType(type));
+        BY_ID.put(id, type);
         return type;
+    }
+
+    /**
+     * {@code type} as Lib's logic api describes it: a type Storage's evaluator runs (a built-in one with a bare id, or
+     * a pack script type), so without a behaviour, owned by Storage.
+     */
+    static LogicNodeType apiType(NodeType type) {
+        LogicNodeType.Builder builder = LogicNodeType.builder(MaxtechStorage.MOD_ID, type.id())
+                .category(LogicCategory.valueOf(type.category().name())).cost(type.cost()).memory(type.memory())
+                .actionPoints(type.actionPoints()).breaksLoops(type.breaksLoops()).common(type.common())
+                .langPrefix(LogicLang.PREFIX).nameKey(type.nameKey()).ports(portShape(type));
+        for (Port port : type.inputs()) {
+            builder.input(apiPort(port));
+        }
+        for (Port port : type.declaredOutputs()) {
+            builder.output(apiPort(port));
+        }
+        for (SettingSpec spec : type.settings()) {
+            builder.setting(new LogicSetting(spec.name(), LogicSettingKind.valueOf(spec.kind().name()), spec.min(),
+                    spec.max(), spec.defaultValue(), spec.choices(), spec.required(), spec.nameKey()));
+        }
+        return builder.build();
+    }
+
+    /** How {@link NodeType#inputs(NodeSettings)} and {@code outputs} pick ports, for the api type. */
+    private static PortShape portShape(NodeType type) {
+        return switch (type.op()) {
+            case SEQUENCE -> PortShape.leading(Sequences.STEPS, Sequences::inputCount, Sequences::outputCount);
+            case CONSTANT, PARAMETER -> PortShape.chosenOutput(KIND);
+            default -> PortShape.ALL;
+        };
+    }
+
+    /** {@code settings} of a node of {@code type} as the api's {@link PortShape}s read them. */
+    static NodeSettingsView settingsView(NodeType type, NodeSettings<?> settings) {
+        return new NodeSettingsView() {
+            @Override
+            public long number(String name) {
+                return type.setting(name).map(spec -> spec.clamp(settings.number(name).orElse(spec.defaultValue())))
+                        .orElse(0L);
+            }
+
+            @Override
+            public String text(String name) {
+                return settings.text(name).orElse("");
+            }
+        };
+    }
+
+    private static LogicPort apiPort(Port port) {
+        return new LogicPort(port.name(), LogicPortType.valueOf(port.type().name()), port.required(), port.fallback(),
+                port.nameKey());
     }
 
     /** A task node's board: the team's (as the screens' default) or the network's. */
@@ -1129,8 +1193,12 @@ public final class NodeTypes {
         return CHANNEL_COLOURS[Math.clamp(channel, 0, CHANNEL_COLOURS.length - 1)];
     }
 
-    /** Loads the registry. */
-    static void init() {
+    /**
+     * Loads the registry, which registers every built-in type with Lib's {@link LogicRegistry}. Storage calls it during
+     * mod construction, before Lib's common setup freezes that registry, before the startup scripts close
+     * {@link ScriptNodes} (whose checks load this class too) and before any world loads a saved graph.
+     */
+    public static void init() {
     }
 
     /** Every node type in registration (palette) order: Storage's, then the pack's script types. */
@@ -1140,8 +1208,15 @@ public final class NodeTypes {
         return Collections.unmodifiableList(all);
     }
 
-    /** The registered type {@code id}: one of Storage's or a script's ({@link ScriptNodes}). */
+    /**
+     * The type {@code id} as Storage runs it: one of Storage's or a script's ({@link ScriptNodes}). Lib's
+     * {@link LogicRegistry} holds every node id; an id it lacks is no type, and one of another mod's nodes is none
+     * Storage runs yet (empty).
+     */
     public static Optional<NodeType> byId(String id) {
+        if (LogicRegistry.node(id).isEmpty()) {
+            return Optional.empty();
+        }
         NodeType type = BY_ID.get(id);
         return type != null ? Optional.of(type) : ScriptNodes.byId(id);
     }
