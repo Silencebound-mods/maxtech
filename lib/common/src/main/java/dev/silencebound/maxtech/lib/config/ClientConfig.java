@@ -24,6 +24,10 @@ public final class ClientConfig {
     private static final Supplier<String> OVERLAY_DETAIL;
     private static final BooleanSupplier OVERLAY_SNEAK_DETAILS;
     private static final BooleanSupplier TOOLTIP_ACCENT_FRAME;
+    private static final String GUI_THEME_PATH = "gui.theme";
+    private static final String GUI_MOTION_PATH = "gui.motion";
+    private static final Supplier<String> GUI_THEME;
+    private static final Supplier<String> GUI_MOTION;
 
     static {
         BUILDER.push("facades");
@@ -62,6 +66,17 @@ public final class ClientConfig {
                 .comment("Show every detail while Jade's \"show details\" key (sneak by default) is held. Only matters",
                         "with the compact detail level.")
                 .define("sneakForDetails", true);
+        BUILDER.pop();
+
+        BUILDER.push("gui");
+        GUI_THEME = BUILDER
+                .comment("The look of MaxTech screens: dark, light (vanilla-like grey) or high_contrast. The settings",
+                        "button in a MaxTech screen's corner changes it too.")
+                .define("theme", "dark", ClientConfig::validGuiTheme);
+        GUI_MOTION = BUILDER
+                .comment("How much MaxTech screens animate: full (hover fades, button presses, tab slides, bars that",
+                        "ease), minimal (hover fades and button presses only) or off.")
+                .define("motion", "full", ClientConfig::validGuiMotion);
         BUILDER.pop();
 
         BUILDER.push("tooltips");
@@ -118,6 +133,44 @@ public final class ClientConfig {
     /** Whether themed MaxTech tooltips draw their accent frame; on by default. Client thread. */
     public static boolean tooltipAccentFrame() {
         return !FILE.isLoaded() || TOOLTIP_ACCENT_FRAME.getAsBoolean();
+    }
+
+    /** The MaxTech screens' theme's config name: dark, light or high_contrast. Client thread. */
+    public static String guiTheme() {
+        return FILE.isLoaded() ? GUI_THEME.get() : "dark";
+    }
+
+    /** How much MaxTech screens animate: full, minimal or off. Client thread. */
+    public static String guiMotion() {
+        return FILE.isLoaded() ? GUI_MOTION.get() : "full";
+    }
+
+    /**
+     * Sets and saves the theme by its config name (the settings popover on MaxTech screens). Client thread; ignored
+     * before loading.
+     */
+    public static void setGuiTheme(String theme) {
+        setAndSave(GUI_THEME_PATH, theme);
+    }
+
+    /** Sets and saves the motion level by its config name (the settings popover on MaxTech screens). Client thread. */
+    public static void setGuiMotion(String motion) {
+        setAndSave(GUI_MOTION_PATH, motion);
+    }
+
+    private static void setAndSave(String path, String value) {
+        if (FILE.isLoaded()) {
+            FILE.set(path, value);
+            FILE.save();
+        }
+    }
+
+    static boolean validGuiTheme(String value) {
+        return "dark".equals(value) || "light".equals(value) || "high_contrast".equals(value);
+    }
+
+    static boolean validGuiMotion(String value) {
+        return "full".equals(value) || "minimal".equals(value) || "off".equals(value);
     }
 
     private static boolean validOverlayDetail(String value) {

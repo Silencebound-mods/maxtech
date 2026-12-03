@@ -149,8 +149,8 @@ final class CpuNodes {
     static int colour(CpuNodeState state) {
         return switch (state) {
             case STORED, DONE -> StatusPalette.good();
-            case RUNNING -> AccentFrame.BAR_TOP;
-            case QUEUED -> AccentFrame.LABEL;
+            case RUNNING -> AccentFrame.barTop();
+            case QUEUED -> AccentFrame.label();
             case WAITING -> StatusPalette.warn();
         };
     }
@@ -202,7 +202,7 @@ final class CpuNodes {
             }
         }
         if (folded) {
-            lines.add(Component.translatable(CpuContent.VIEW_FOLDED).withColor(AccentFrame.LABEL));
+            lines.add(Component.translatable(CpuContent.VIEW_FOLDED).withColor(AccentFrame.label()));
         }
         return lines;
     }

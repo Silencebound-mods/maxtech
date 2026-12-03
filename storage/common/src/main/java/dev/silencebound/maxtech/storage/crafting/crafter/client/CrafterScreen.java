@@ -26,7 +26,7 @@ public final class CrafterScreen extends DeviceScreen<CrafterMenu> {
         this.inventoryLabelY = CrafterMenu.INVENTORY_Y - 11;
         tabs.upgrades(menu.cardSlots(), menu.cardsShown(),
                 () -> Component.translatable(CrafterContent.INFO_AT_ONCE, menu.inFlight(), menu.parallel()),
-                () -> Accent.LABEL);
+                () -> Accent.palette().label());
     }
 
     @Override
@@ -46,13 +46,13 @@ public final class CrafterScreen extends DeviceScreen<CrafterMenu> {
         Component status = stuck != null
                 ? Component.translatable(CrafterContent.INFO_STUCK, Component.translatable(stuck.translationKey()))
                 : Component.translatable(CrafterContent.statusKey(menu.status()));
-        AccentFrame.text(graphics, font, status, 8, 22, width, AccentFrame.TEXT, xm, ym);
+        AccentFrame.text(graphics, font, status, 8, 22, width, AccentFrame.text(), xm, ym);
         AccentFrame.text(graphics, font,
                 Component.translatable(CrafterContent.INFO_AT_ONCE, menu.inFlight(), menu.parallel()), 8, 22 + ROW,
-                width, AccentFrame.LABEL, xm, ym);
+                width, AccentFrame.label(), xm, ym);
         AccentFrame.text(graphics, font, Component.translatable(CrafterContent.GROUP_HINT), 8, 22 + 2 * ROW, width,
-                AccentFrame.LABEL, xm, ym);
-        TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY + 1, AccentFrame.LABEL,
+                AccentFrame.label(), xm, ym);
+        TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY + 1, AccentFrame.label(),
                 false);
     }
 }

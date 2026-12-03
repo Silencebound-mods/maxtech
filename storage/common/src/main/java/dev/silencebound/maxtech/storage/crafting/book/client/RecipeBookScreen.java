@@ -117,7 +117,7 @@ public final class RecipeBookScreen extends TerminalSubScreen {
         box.setHint(Component.translatable(BookContent.SEARCH));
         box.setMaxLength(BookList.MAX_QUERY);
         box.setValue(view.query());
-        box.setTextColor(AccentFrame.TEXT);
+        box.setTextColor(AccentFrame.text());
         box.setResponder(text -> setView(new BookList.View(text, view.filter(), view.sort(), view.worker())));
         addRenderableWidget(box);
         addRenderableWidget(AccentButton
@@ -331,7 +331,7 @@ public final class RecipeBookScreen extends TerminalSubScreen {
         box.setMaxLength(4);
         box.setFilter(text -> text.isEmpty() || text.equals("-") || text.matches("-?\\d{1,3}"));
         box.setValue(Integer.toString(entry.priority()));
-        box.setTextColor(AccentFrame.TEXT);
+        box.setTextColor(AccentFrame.text());
         priorityBox = addRenderableWidget(box);
         priorityRow = entry;
         setFocused(box);
@@ -452,24 +452,24 @@ public final class RecipeBookScreen extends TerminalSubScreen {
             }
         }
         AccentFrame.text(graphics, font, Component.translatable(BookContent.COLUMN_OUTPUT), x + NAME_X, head, 90,
-                AccentFrame.LABEL, mouseX, mouseY);
+                AccentFrame.label(), mouseX, mouseY);
         Optional<WorkerType> only = view.worker();
         Component workerHead = only.isPresent()
                 ? Component.translatable(BookContent.COLUMN_WORKER_ONLY, workerName(only.get()))
                 : Component.translatable(BookContent.COLUMN_WORKER);
         AccentFrame.text(graphics, font, workerHead, left + WORKER_X, head, PRIO_X - WORKER_X - 10,
-                only.isPresent() ? Accent.GOLD : AccentFrame.LABEL, mouseX, mouseY);
+                only.isPresent() ? Accent.palette().gold() : AccentFrame.label(), mouseX, mouseY);
         if (only.isPresent() && within(mouseX, mouseY, left + WORKER_X, head, PRIO_X - WORKER_X - 10, 10)) {
             graphics.setTooltipForNextFrame(font, Component.translatable(BookContent.WORKER_CLEAR_HINT), mouseX,
                     mouseY);
         }
         AccentFrame.text(graphics, font, Component.translatable(BookContent.COLUMN_PRIORITY), left + PRIO_X, head, 30,
-                AccentFrame.LABEL, mouseX, mouseY);
+                AccentFrame.label(), mouseX, mouseY);
         AccentFrame.text(graphics, font, Component.translatable(BookContent.COLUMN_ON), left + ON_X + 2, head, 24,
-                AccentFrame.LABEL, mouseX, mouseY);
+                AccentFrame.label(), mouseX, mouseY);
         if (total == 0) {
             AccentFrame.text(graphics, font, Component.translatable(BookContent.EMPTY), x + NAME_X, top + LIST_TOP + 6,
-                    200, AccentFrame.LABEL, mouseX, mouseY);
+                    200, AccentFrame.label(), mouseX, mouseY);
         }
         for (int i = 0; i < ROWS; i++) {
             int index = scroll + i;
@@ -480,7 +480,7 @@ public final class RecipeBookScreen extends TerminalSubScreen {
             DetectPayloads.Entry entry = total < 0 ? null : entry(index);
             if (entry == null) {
                 AccentFrame.text(graphics, font, Component.translatable(BookContent.LOADING), x + NAME_X, y + 6, 200,
-                        AccentFrame.LABEL, mouseX, mouseY);
+                        AccentFrame.label(), mouseX, mouseY);
                 continue;
             }
             row(graphics, entry, x, y, mouseX, mouseY);
@@ -494,7 +494,7 @@ public final class RecipeBookScreen extends TerminalSubScreen {
         if (greyed) {
             graphics.fill(x - 2, y - 1, x + LIST_WIDTH, y + ROW - 1, 0x40000000);
         } else if (within(mouseX, mouseY, x - 2, y - 1, LIST_WIDTH + 2, ROW)) {
-            graphics.fill(x - 2, y - 1, x + LIST_WIDTH, y + ROW - 1, Accent.HOVER_FILL);
+            graphics.fill(x - 2, y - 1, x + LIST_WIDTH, y + ROW - 1, Accent.palette().hoverFill());
         }
         if (canEdit && entry.selectable()) {
             drawCheck(graphics, x, y + 5, entry.selected());
@@ -504,7 +504,7 @@ public final class RecipeBookScreen extends TerminalSubScreen {
         }
         AccentFrame.slot(graphics, x + ICON_X, y + 1);
         KeyDisplay.draw(graphics, entry.mainOutput().key(), x + ICON_X, y + 1);
-        int main = off ? AccentFrame.LABEL : AccentFrame.TEXT;
+        int main = off ? AccentFrame.label() : AccentFrame.text();
         Component name = KeyDisplay.name(entry.mainOutput().key());
         if (entry.mainOutput().amount() > 1) {
             name = Component.literal(KeyDisplay.amount(entry.mainOutput().key(), entry.mainOutput().amount()) + " ")
@@ -516,10 +516,10 @@ public final class RecipeBookScreen extends TerminalSubScreen {
             graphics.setTooltipForNextFrame(font, Component.translatable(BookContent.OPEN_HINT), mouseX, mouseY);
         }
         AccentFrame.text(graphics, font, Component.translatable(BookContent.source(entry.source())), x + NAME_X, y + 10,
-                nameWidth, greyed ? Accent.DIM : AccentFrame.LABEL, mouseX, mouseY);
+                nameWidth, greyed ? Accent.palette().dim() : AccentFrame.label(), mouseX, mouseY);
         if (entry.reason().isPresent()) {
             int mark = x + NAME_X + nameWidth + 2;
-            graphics.text(font, "!", mark, y + 5, Accent.AMBER, false);
+            graphics.text(font, "!", mark, y + 5, Accent.palette().amber(), false);
             if (within(mouseX, mouseY, mark - 2, y, 8, ROW - 2)) {
                 graphics.setTooltipForNextFrame(font, Component.translatable(entry.reason().get().key()), mouseX,
                         mouseY);
@@ -543,10 +543,10 @@ public final class RecipeBookScreen extends TerminalSubScreen {
 
     /** A select box: an outlined square, filled while {@code on}. */
     private static void drawCheck(GuiGraphicsExtractor graphics, int x, int y, boolean on) {
-        graphics.fill(x, y, x + CHECK, y + CHECK, AccentFrame.OUTLINE);
-        graphics.fill(x + 1, y + 1, x + CHECK - 1, y + CHECK - 1, AccentFrame.SLOT);
+        graphics.fill(x, y, x + CHECK, y + CHECK, AccentFrame.outline());
+        graphics.fill(x + 1, y + 1, x + CHECK - 1, y + CHECK - 1, AccentFrame.slot());
         if (on) {
-            graphics.fill(x + 2, y + 2, x + CHECK - 2, y + CHECK - 2, AccentFrame.BAR_TOP);
+            graphics.fill(x + 2, y + 2, x + CHECK - 2, y + CHECK - 2, AccentFrame.barTop());
         }
     }
 
@@ -554,10 +554,11 @@ public final class RecipeBookScreen extends TerminalSubScreen {
             int mouseY) {
         boolean on = entry.enabled();
         boolean live = switchable(entry);
-        graphics.fill(x, y, x + SWITCH_WIDTH, y + 8, AccentFrame.OUTLINE);
-        graphics.fill(x + 1, y + 1, x + SWITCH_WIDTH - 1, y + 7, on ? AccentFrame.ACCENT_DIM : AccentFrame.SLOT);
+        graphics.fill(x, y, x + SWITCH_WIDTH, y + 8, AccentFrame.outline());
+        graphics.fill(x + 1, y + 1, x + SWITCH_WIDTH - 1, y + 7, on ? AccentFrame.accentDim() : AccentFrame.slot());
         int knob = on ? x + SWITCH_WIDTH - 7 : x + 1;
-        graphics.fill(knob, y + 1, knob + 6, y + 7, live ? (on ? AccentFrame.BAR_TOP : AccentFrame.LABEL) : Accent.DIM);
+        graphics.fill(knob, y + 1, knob + 6, y + 7,
+                live ? (on ? AccentFrame.barTop() : AccentFrame.label()) : Accent.palette().dim());
         if (within(mouseX, mouseY, x - 2, y - 3, SWITCH_WIDTH + 4, 14)) {
             List<Component> lines = new ArrayList<>(2);
             if (on) {
@@ -567,12 +568,12 @@ public final class RecipeBookScreen extends TerminalSubScreen {
             } else {
                 lines.add(Component.translatable(BookContent.TOGGLE_DETECTED));
                 if (live) {
-                    lines.add(Component.translatable(BookContent.TOGGLE_ADD).withColor(AccentFrame.LABEL));
+                    lines.add(Component.translatable(BookContent.TOGGLE_ADD).withColor(AccentFrame.label()));
                 }
             }
             Component blocked = blocked(entry);
             if (blocked != null) {
-                lines.add(blocked.copy().withColor(Accent.AMBER));
+                lines.add(blocked.copy().withColor(Accent.palette().amber()));
             }
             graphics.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
         }
@@ -609,21 +610,21 @@ public final class RecipeBookScreen extends TerminalSubScreen {
         int y = top + HEIGHT - MARGIN - 9;
         Component count = Component.translatable(BookContent.COUNT, library.size(), library.capacity());
         int countWidth = font.width(count);
-        graphics.text(font, count, left + WIDTH - MARGIN - countWidth, y, AccentFrame.LABEL, false);
+        graphics.text(font, count, left + WIDTH - MARGIN - countWidth, y, AccentFrame.label(), false);
         Component banner = total < 0 ? null : banner();
         Component said = message != null && ticks < messageUntil ? message : null;
         int room = WIDTH - 2 * MARGIN - countWidth - 6;
         Component text = said != null ? said : banner;
         if (text != null) {
-            graphics.fill(x - 2, y - 2, x + room, y + 9, 0x40E0A030);
-            AccentFrame.text(graphics, font, text, x, y, room - 2, Accent.AMBER, mouseX, mouseY);
+            graphics.fill(x - 2, y - 2, x + room, y + 9, Accent.withAlpha(Accent.palette().amber(), 0x40));
+            AccentFrame.text(graphics, font, text, x, y, room - 2, Accent.palette().amber(), mouseX, mouseY);
         } else if (canEdit && selected > 0) {
             AccentFrame.text(graphics, font, Component.translatable(BookContent.SELECTED, selected), x, y, room,
-                    AccentFrame.ACCENT, mouseX, mouseY);
+                    AccentFrame.accent(), mouseX, mouseY);
         } else {
             AccentFrame.text(graphics, font,
                     Component.translatable(canEdit || total < 0 ? BookContent.GREYED : BookContent.VIEW_ONLY), x, y,
-                    room, AccentFrame.LABEL, mouseX, mouseY);
+                    room, AccentFrame.label(), mouseX, mouseY);
         }
     }
 

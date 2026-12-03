@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.research.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.research.PointsOption;
 import dev.silencebound.maxtech.lib.api.research.ResearchAction;
@@ -51,7 +52,6 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
     private static final int DETAIL_WIDTH = 137;
     private static final int TIER_Y = 166;
     private static final int BUTTON_HEIGHT = 12;
-    private static final int LOCKED_TEXT = 0xFF5E676C;
 
     private final List<Row> rows = new ArrayList<>();
     private final Map<ResourceLocation, ItemStack> icons = new HashMap<>();
@@ -135,8 +135,8 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
     }
 
     private static void inset(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
-        graphics.fill(x, y, x + width, y + height, AccentFrame.SLOT_EDGE);
-        graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, AccentFrame.SLOT);
+        graphics.fill(x, y, x + width, y + height, AccentFrame.slotEdge());
+        graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, AccentFrame.slot());
     }
 
     @Override
@@ -146,22 +146,22 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
         screenMouseY = ym;
         ResearchView view = menu.view();
         if (view == null) {
-            TextScale.text(graphics, font, Component.translatable(ResearchTexts.WAITING), LIST_X, 12, AccentFrame.LABEL,
-                    false);
+            TextScale.text(graphics, font, Component.translatable(ResearchTexts.WAITING), LIST_X, 12,
+                    AccentFrame.label(), false);
             return;
         }
         if (view.off()) {
-            TextScale.text(graphics, font, Component.translatable(ResearchTexts.OFF), LIST_X, 12, AccentFrame.TEXT,
+            TextScale.text(graphics, font, Component.translatable(ResearchTexts.OFF), LIST_X, 12, AccentFrame.text(),
                     false);
             return;
         }
         TextScale.text(graphics, font, Component.translatable(ResearchTexts.POINTS, view.points()), LIST_X, 12,
-                AccentFrame.TEXT, false);
+                AccentFrame.text(), false);
         TextScale.text(graphics, font, Component.translatable(ResearchTexts.TOKENS, view.tokens()), LIST_X + 90, 12,
-                AccentFrame.TEXT, false);
+                AccentFrame.text(), false);
         TextScale.text(graphics, font,
                 Component.translatable(ResearchTexts.NEXT_TOKEN, view.tokenProgress(), view.pointsPerToken()), LIST_X,
-                22, AccentFrame.LABEL, false);
+                22, AccentFrame.label(), false);
         list(graphics, view, xm - leftPos, ym - topPos);
         // Options and long lists of requirements can be taller than the panel: clip them, and only what shows clicks.
         graphics.enableScissor(DETAIL_X, LIST_Y, DETAIL_X + DETAIL_WIDTH, LIST_Y + ROWS * ROW);
@@ -177,7 +177,7 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
             int y = LIST_Y + i * ROW;
             if (row.entry() < 0) {
                 TextScale.text(graphics, font, Component.translatable(ResearchTexts.branchKey(row.branch())),
-                        LIST_X + 3, y + 5, AccentFrame.LABEL, false);
+                        LIST_X + 3, y + 5, AccentFrame.label(), false);
                 continue;
             }
             ResearchTree.Entry entry = tree.entries().get(row.entry());
@@ -185,12 +185,12 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
             boolean hovered = mouseX >= LIST_X && mouseX < LIST_X + LIST_WIDTH && mouseY >= y && mouseY < y + ROW;
             if (row.entry() == selected || hovered) {
                 graphics.fill(LIST_X, y, LIST_X + LIST_WIDTH, y + ROW,
-                        row.entry() == selected ? AccentFrame.ACCENT_DIM : AccentFrame.BEVEL);
+                        row.entry() == selected ? AccentFrame.accentDim() : AccentFrame.bevel());
             }
             graphics.item(icon(entry), LIST_X + 1, y + 1);
             boolean locked = node == null || node.state() == ResearchView.State.LOCKED;
             fit(graphics, Component.translatable(ResearchTexts.nameKey(entry.id())), LIST_X + 20, y + 2,
-                    LIST_WIDTH - 22, locked ? LOCKED_TEXT : AccentFrame.TEXT);
+                    LIST_WIDTH - 22, locked ? Accent.palette().dim() : AccentFrame.text());
             AccentFrame.horizontalBar(graphics, LIST_X + 20, y + 13, LIST_WIDTH - 24, 2, progress(node));
         }
     }
@@ -204,7 +204,7 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
         int x = DETAIL_X + 3;
         int width = DETAIL_WIDTH - 6;
         int y = LIST_Y + 3;
-        fit(graphics, Component.translatable(ResearchTexts.nameKey(entry.id())), x, y, width, AccentFrame.TEXT);
+        fit(graphics, Component.translatable(ResearchTexts.nameKey(entry.id())), x, y, width, AccentFrame.text());
         y += 10;
         ResearchView.State state = node == null ? ResearchView.State.LOCKED : node.state();
         String stateKey = switch (state) {
@@ -212,16 +212,16 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
             case AVAILABLE -> ResearchTexts.AVAILABLE;
             case COMPLETE -> ResearchTexts.COMPLETE;
         };
-        TextScale.text(graphics, font, Component.translatable(stateKey), x, y, AccentFrame.LABEL, false);
+        TextScale.text(graphics, font, Component.translatable(stateKey), x, y, AccentFrame.label(), false);
         y += 11;
         if (state == ResearchView.State.LOCKED && !entry.entry().requires().isEmpty()) {
             y = wrapped(graphics,
                     Component.translatable(ResearchTexts.REQUIRES, names(entry.entry().requires(), false)), x, y, width,
-                    AccentFrame.LABEL);
+                    AccentFrame.label());
         }
         List<ResearchOption> options = entry.entry().anyOf();
         if (!options.isEmpty() && node != null) {
-            TextScale.text(graphics, font, Component.translatable(ResearchTexts.ANY_OF), x, y, AccentFrame.LABEL,
+            TextScale.text(graphics, font, Component.translatable(ResearchTexts.ANY_OF), x, y, AccentFrame.label(),
                     false);
             y += 10;
             boolean actionable = state == ResearchView.State.AVAILABLE;
@@ -235,7 +235,7 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
         }
         if (!entry.entry().unlocks().isEmpty()) {
             wrapped(graphics, Component.translatable(ResearchTexts.UNLOCKS, names(entry.entry().unlocks(), true)), x,
-                    y + 1, width, AccentFrame.LABEL);
+                    y + 1, width, AccentFrame.label());
         }
     }
 
@@ -247,18 +247,19 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
                 if (!progress.offered()) {
                     line = Component.translatable(ResearchTexts.SKIPPED, line);
                 }
-                fit(graphics, line, x, y, width, progress.offered() ? AccentFrame.TEXT : LOCKED_TEXT);
+                fit(graphics, line, x, y, width, progress.offered() ? AccentFrame.text() : Accent.palette().dim());
                 AccentFrame.horizontalBar(graphics, x, y + 10, width - 40, 3, progress.fraction());
                 String count = compact(Math.min(progress.progress(), progress.target())) + "/"
                         + compact(progress.target());
-                TextScale.text(graphics, font, count, x + width - font.width(count), y + 8, AccentFrame.LABEL, false);
+                TextScale.text(graphics, font, count, x + width - font.width(count), y + 8, AccentFrame.label(), false);
                 yield y + 18;
             }
             case PuzzleOption puzzle -> {
                 Component name = Component
                         .translatable("gui." + MaxtechStorage.MOD_ID + ".puzzle." + puzzle.puzzle().getPath());
                 if (!progress.offered()) {
-                    fit(graphics, Component.translatable(ResearchTexts.PUZZLE_MISSING, name), x, y, width, LOCKED_TEXT);
+                    fit(graphics, Component.translatable(ResearchTexts.PUZZLE_MISSING, name), x, y, width,
+                            Accent.palette().dim());
                     yield y + 11;
                 }
                 Component line = Component.translatable(ResearchTexts.PUZZLE, name, Component.translatable(
@@ -280,7 +281,7 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
     private int actionButton(GuiGraphicsExtractor graphics, Component label, int x, int y, int width, int mouseX,
             int mouseY, boolean enabled, ResearchAction action) {
         if (!enabled) {
-            fit(graphics, label, x, y + 2, width, LOCKED_TEXT);
+            fit(graphics, label, x, y + 2, width, Accent.palette().dim());
             return y + BUTTON_HEIGHT + 2;
         }
         return button(graphics, label, x, y, width, mouseX, mouseY, action);
@@ -314,7 +315,7 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
         int x = LIST_X + 3;
         if (tier < 0) {
             TextScale.text(graphics, font, Component.translatable(ResearchTexts.ALL_DONE), x, TIER_Y + 3,
-                    AccentFrame.TEXT, false);
+                    AccentFrame.text(), false);
             return;
         }
         for (int i = 0; i < entries.size(); i++) {
@@ -332,18 +333,18 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
         int room = imageWidth - 2 * LIST_X - 6;
         fit(graphics,
                 Component.translatable(ResearchTexts.NEXT_TIER, Component.translatable(ResearchTexts.tierKey(tier))), x,
-                TIER_Y + 3, 136, AccentFrame.TEXT);
+                TIER_Y + 3, 136, AccentFrame.text());
         fit(graphics, Component.translatable(ResearchTexts.TIER_PROGRESS, done, total), x + 140, TIER_Y + 3, room - 140,
-                AccentFrame.LABEL);
+                AccentFrame.label());
         fit(graphics,
                 Component.translatable(ResearchTexts.TIER_MATERIAL,
                         Component.translatable(ResearchTexts.tierMaterialKey(tier))),
-                x, TIER_Y + 13, room, AccentFrame.LABEL);
+                x, TIER_Y + 13, room, AccentFrame.label());
         if (next != null) {
             fit(graphics,
                     Component.translatable(ResearchTexts.TIER_NEXT_NODE,
                             Component.translatable(ResearchTexts.nameKey(next.id()))),
-                    x, TIER_Y + 23, room, AccentFrame.TEXT);
+                    x, TIER_Y + 23, room, AccentFrame.text());
         }
     }
 

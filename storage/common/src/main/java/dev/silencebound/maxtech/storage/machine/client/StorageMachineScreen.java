@@ -66,7 +66,7 @@ public final class StorageMachineScreen extends DeviceScreen<StorageMachineMenu>
             int modeWidth = Math.min(font.width(mode), MachineLayout.BUTTON_WIDTH);
             AccentFrame.text(graphics, font, mode,
                     leftPos + layout.buttonX() + (MachineLayout.BUTTON_WIDTH - modeWidth) / 2,
-                    topPos + layout.buttonY() + 2, modeWidth, AccentFrame.LABEL, mouseX, mouseY);
+                    topPos + layout.buttonY() + 2, modeWidth, AccentFrame.label(), mouseX, mouseY);
         }
         float progress = menu.duration() > 0 ? (float) menu.progress() / menu.duration() : 0.0F;
         if (menu.kind() == MachineKind.FUEL_GENERATOR) {
@@ -89,8 +89,8 @@ public final class StorageMachineScreen extends DeviceScreen<StorageMachineMenu>
         int stateLeft = inventoryLabelX + font.width(playerInventoryTitle) + 6;
         int stateWidth = Math.min(font.width(state), imageWidth - 8 - stateLeft);
         AccentFrame.text(graphics, font, state, imageWidth - 8 - stateWidth, inventoryLabelY + 1, stateWidth,
-                AccentFrame.TEXT, xm, ym);
-        TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY + 1, AccentFrame.LABEL,
+                AccentFrame.text(), xm, ym);
+        TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY + 1, AccentFrame.label(),
                 false);
     }
 

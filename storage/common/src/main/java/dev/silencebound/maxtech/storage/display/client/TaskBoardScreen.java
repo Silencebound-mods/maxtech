@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.display.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen;
@@ -112,7 +113,7 @@ public final class TaskBoardScreen extends ExtractScreen {
         EditBox box = new EditBox(font, left + x, top + y + 1, w, 14, Component.translatable(hint));
         box.setMaxLength(length);
         box.setHint(Component.translatable(hint));
-        box.setTextColor(AccentFrame.TEXT);
+        box.setTextColor(AccentFrame.text());
         return addRenderableWidget(box);
     }
 
@@ -289,7 +290,7 @@ public final class TaskBoardScreen extends ExtractScreen {
         super.extractBackground(graphics, mouseX, mouseY, a);
         AccentFrame.panel(graphics, font, left, top, WIDTH, HEIGHT, title, mouseX, mouseY);
         graphics.fill(left + PAD, top + LIST_TOP, left + PAD + LIST_WIDTH, top + LIST_TOP + LIST_ROWS * ROW,
-                AccentFrame.SLOT);
+                AccentFrame.slot());
     }
 
     @Override
@@ -300,25 +301,25 @@ public final class TaskBoardScreen extends ExtractScreen {
             Task task = tasks.get(scroll + row);
             int y = top + LIST_TOP + row * ROW;
             if (task.id() == picked) {
-                graphics.fill(left + PAD, y, left + PAD + LIST_WIDTH, y + ROW, AccentFrame.ACCENT_DIM);
+                graphics.fill(left + PAD, y, left + PAD + LIST_WIDTH, y + ROW, AccentFrame.accentDim());
             }
             Component line = Component.literal((task.done() ? "✓ " : "· ") + task.name());
             AccentFrame.text(graphics, font, line, left + PAD + 2, y + 2, LIST_WIDTH - 4,
-                    task.done() ? AccentFrame.LABEL : AccentFrame.TEXT, mouseX, mouseY);
+                    task.done() ? AccentFrame.label() : AccentFrame.text(), mouseX, mouseY);
         }
         AccentFrame.text(graphics, font, Component.translatable(TaskTexts.NAME), left + RIGHT, top + LIST_TOP,
-                RIGHT_WIDTH, AccentFrame.LABEL, mouseX, mouseY);
+                RIGHT_WIDTH, AccentFrame.label(), mouseX, mouseY);
         AccentFrame.text(graphics, font, Component.translatable(TaskTexts.DONE_WHEN), left + RIGHT, top + LIST_TOP + 27,
-                RIGHT_WIDTH, AccentFrame.LABEL, mouseX, mouseY);
+                RIGHT_WIDTH, AccentFrame.label(), mouseX, mouseY);
         for (Task task : tasks) {
             if (task.id() == picked && task.done() && !task.by().isEmpty()) {
                 AccentFrame.text(graphics, font, Component.translatable(TaskTexts.DONE_BY, task.by()), left + RIGHT,
-                        top + LIST_TOP + 112, RIGHT_WIDTH, AccentFrame.LABEL, mouseX, mouseY);
+                        top + LIST_TOP + 112, RIGHT_WIDTH, AccentFrame.label(), mouseX, mouseY);
             }
         }
-        AccentFrame.text(graphics, font, status, left + PAD, top + STATUS_Y, WIDTH - 2 * PAD, 0xFFE0A040, mouseX,
-                mouseY);
+        AccentFrame.text(graphics, font, status, left + PAD, top + STATUS_Y, WIDTH - 2 * PAD, Accent.palette().amber(),
+                mouseX, mouseY);
         AccentFrame.text(graphics, font, Component.translatable(TaskTexts.HINT), left + PAD, top + STATUS_Y + 11,
-                WIDTH - 2 * PAD, AccentFrame.LABEL, mouseX, mouseY);
+                WIDTH - 2 * PAD, AccentFrame.label(), mouseX, mouseY);
     }
 }

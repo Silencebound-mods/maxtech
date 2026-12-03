@@ -68,22 +68,22 @@ final class LocatePanel {
             int top = y + PAD + line * ROW;
             boolean clickable = line <= rows && !(line == 0 && result.places() == 0);
             if (clickable && line == hovered) {
-                graphics.fill(x + 2, top, x + width - 2, top + ROW, AccentFrame.SLOT);
+                graphics.fill(x + 2, top, x + width - 2, top + ROW, AccentFrame.slot());
             }
             Component text;
-            int colour = AccentFrame.TEXT;
+            int colour = AccentFrame.text();
             if (line == 0) {
                 text = ItemLocator.title(result);
-                colour = AccentFrame.BAR_TOP;
+                colour = AccentFrame.barTop();
             } else if (line <= rows) {
                 text = ItemLocator.line(result.rows().get(line - 1));
-                colour = line == hovered ? AccentFrame.BAR_TOP : AccentFrame.TEXT;
+                colour = line == hovered ? AccentFrame.barTop() : AccentFrame.text();
             } else if (line == lines() - 1) {
                 text = Component.translatable(ItemLocator.HINT_KEY);
-                colour = AccentFrame.LABEL;
+                colour = AccentFrame.label();
             } else {
                 text = Component.translatable(ItemLocator.MORE_KEY, result.places() - rows);
-                colour = AccentFrame.LABEL;
+                colour = AccentFrame.label();
             }
             graphics.text(font, TextFit.fit(text.getString(), width - 2 * PAD - 2, font::width), x + PAD + 1, top + 2,
                     colour, false);

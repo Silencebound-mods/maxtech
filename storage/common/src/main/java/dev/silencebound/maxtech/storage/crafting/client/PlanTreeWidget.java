@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.text.TextFit;
@@ -30,7 +31,6 @@ import org.jspecify.annotations.Nullable;
 public final class PlanTreeWidget extends ExtractWidget {
     public static final int ROW = 18;
     private static final int INDENT = 10;
-    private static final int GUIDE = 0xFF3B4247;
 
     /** A running job's progress per node; -1 for a plan, which has none. */
     @FunctionalInterface
@@ -113,7 +113,7 @@ public final class PlanTreeWidget extends ExtractWidget {
 
     @Override
     protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-        graphics.fill(getX(), getY(), getX() + width, getY() + height, AccentFrame.SLOT);
+        graphics.fill(getX(), getY(), getX() + width, getY() + height, AccentFrame.slot());
         PlanView shown = view;
         PlanLayout current = layout;
         if (shown == null || current == null) {
@@ -132,20 +132,20 @@ public final class PlanTreeWidget extends ExtractWidget {
             for (int k = 1; k < depth; k++) {
                 if (current.guide(row, k)) {
                     int gx = column(k - 1) + 4;
-                    graphics.fill(gx, y, gx + 1, y + ROW, GUIDE);
+                    graphics.fill(gx, y, gx + 1, y + ROW, Accent.palette().slotEdge());
                 }
             }
             if (depth > 0) {
                 int cx = column(depth - 1) + 4;
-                graphics.fill(cx, y, cx + 1, current.isLast(node) ? mid + 1 : y + ROW, GUIDE);
-                graphics.fill(cx, mid, column(depth), mid + 1, GUIDE);
+                graphics.fill(cx, y, cx + 1, current.isLast(node) ? mid + 1 : y + ROW, Accent.palette().slotEdge());
+                graphics.fill(cx, mid, column(depth), mid + 1, Accent.palette().slotEdge());
             }
             int iconX = column(depth);
             StoredKey<?> key = shown.nodeKey(node);
             KeyDisplay.draw(graphics, key, iconX, y + 1);
             if (current.hasChildren(node) && collapsed.contains(node)) {
-                graphics.fill(iconX - 1, y + 12, iconX + 5, y + 13, AccentFrame.BAR_TOP);
-                graphics.fill(iconX + 1, y + 10, iconX + 2, y + 15, AccentFrame.BAR_TOP);
+                graphics.fill(iconX - 1, y + 12, iconX + 5, y + 13, AccentFrame.barTop());
+                graphics.fill(iconX + 1, y + 10, iconX + 2, y + 15, AccentFrame.barTop());
             }
             long left = progress.remaining(node);
             String right;
@@ -159,10 +159,10 @@ public final class PlanTreeWidget extends ExtractWidget {
                 colour = StatusPalette.good();
             } else if (left > 0) {
                 right = left + "x";
-                colour = AccentFrame.TEXT;
+                colour = AccentFrame.text();
             } else {
                 right = KeyDisplay.amount(key, data.stored()) + " | +" + KeyDisplay.amount(key, data.toCraft());
-                colour = AccentFrame.TEXT;
+                colour = AccentFrame.text();
             }
             Status live = status;
             NodeStatus shownStatus = live == null
@@ -177,7 +177,7 @@ public final class PlanTreeWidget extends ExtractWidget {
             int nameRight = rightX;
             if (shownStatus != null) {
                 int barX = rightX - 4 - BAR_WIDTH;
-                graphics.fill(barX, y + 8, barX + BAR_WIDTH, y + 11, AccentFrame.SLOT_EDGE);
+                graphics.fill(barX, y + 8, barX + BAR_WIDTH, y + 11, AccentFrame.slotEdge());
                 int filled = Math.round(BAR_WIDTH * Math.clamp(shownStatus.fraction(), 0f, 1f));
                 if (filled > 0) {
                     graphics.fill(barX, y + 8, barX + filled, y + 11, shownStatus.colour());
@@ -188,14 +188,14 @@ public final class PlanTreeWidget extends ExtractWidget {
             String name = TextFit.fit(KeyDisplay.name(key).getString(), Math.max(0, nameRight - 4 - nameX),
                     font::width);
             TextScale.text(graphics, font, name, nameX, y + 5,
-                    data.missing() > 0 ? StatusPalette.bad() : AccentFrame.TEXT, false);
+                    data.missing() > 0 ? StatusPalette.bad() : AccentFrame.text(), false);
         }
         if (current.rowCount() > visibleRows()) {
             int track = height;
             int thumb = Math.max(8, track * visibleRows() / current.rowCount());
             int thumbY = getY() + (track - thumb) * scroll / Math.max(1, maxScroll(current));
-            graphics.fill(getX() + width - 4, getY(), getX() + width - 1, getY() + height, AccentFrame.SLOT_EDGE);
-            graphics.fill(getX() + width - 4, thumbY, getX() + width - 1, thumbY + thumb, AccentFrame.ACCENT);
+            graphics.fill(getX() + width - 4, getY(), getX() + width - 1, getY() + height, AccentFrame.slotEdge());
+            graphics.fill(getX() + width - 4, thumbY, getX() + width - 1, thumbY + thumb, AccentFrame.accent());
         }
     }
 

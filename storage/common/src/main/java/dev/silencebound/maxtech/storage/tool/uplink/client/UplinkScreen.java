@@ -80,7 +80,7 @@ public final class UplinkScreen extends ExtractContainerScreen<UplinkMenu> {
             int x = leftPos + slotX(i);
             int y = topPos + UplinkMenu.LIST_Y;
             if (i < filter.size()) {
-                graphics.fill(x - 2, y - 2, x + 18, y + 18, AccentFrame.ACCENT);
+                graphics.fill(x - 2, y - 2, x + 18, y + 18, AccentFrame.accent());
             }
             AccentFrame.slot(graphics, x, y);
             if (i < filter.size()) {
@@ -98,9 +98,9 @@ public final class UplinkScreen extends ExtractContainerScreen<UplinkMenu> {
         AccentFrame.text(graphics, font,
                 Component.translatable(
                         settings.deny() ? UplinkContent.GUI_HINT_DENY_KEY : UplinkContent.GUI_HINT_ALLOW_KEY),
-                8, 8, imageWidth - 16, AccentFrame.LABEL, xm, ym);
+                8, 8, imageWidth - 16, AccentFrame.label(), xm, ym);
         AccentFrame.text(graphics, font, Component.translatable(UplinkContent.GUI_HINT_KEY), 8, 63, imageWidth - 16,
-                AccentFrame.LABEL, xm, ym);
+                AccentFrame.label(), xm, ym);
     }
 
     @Override

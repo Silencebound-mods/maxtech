@@ -28,6 +28,8 @@ public final class AccentTabRow {
     public static final int BADGE_PAD = 2;
     /** The largest count a badge shows; more reads "99+". */
     public static final int BADGE_MAX = 99;
+    /** A badge's number: dark on the bright badge colours in every theme. */
+    private static final int BADGE_TEXT = 0xFF0C0E10;
 
     /**
      * One tab.
@@ -42,7 +44,7 @@ public final class AccentTabRow {
     public record Tab(String label, int count, int badge) {
         /** A tab with no badge. */
         public static Tab text(String label) {
-            return new Tab(label, 0, Accent.RED);
+            return new Tab(label, 0, Accent.palette().red());
         }
 
         /** This tab with a red badge showing {@code count}. */
@@ -61,24 +63,44 @@ public final class AccentTabRow {
     private final int[] xs;
     private final int[] widths;
     private final String[] badges;
+    private final Motion.Fade[] fades;
+    private final Motion.Tween slideX = new Motion.Tween();
+    private final Motion.Tween slideWidth = new Motion.Tween();
     private int active;
+    /** Where the lit face is drawn this frame, set by {@link #slide}. */
+    private int litX;
+    private int litWidth;
     private AccentTheme theme = AccentTheme.LIB;
 
     /** Lays out {@code tabs} from ({@code x}, {@code y}) to the right; the first tab is active. */
     public AccentTabRow(Font font, int x, int y, List<Tab> tabs) {
+        this(x, y, tabs, measure(font, tabs));
+    }
+
+    /** Lays out {@code tabs} with the given widths (measured by the font, or given by a test). */
+    AccentTabRow(int x, int y, List<Tab> tabs, int[] widths) {
         this.tabs = List.copyOf(tabs);
         this.y = y;
         int size = this.tabs.size();
         this.xs = new int[size];
-        this.widths = new int[size];
+        this.widths = widths.clone();
         this.badges = new String[size];
+        this.fades = new Motion.Fade[size];
         for (int i = 0; i < size; i++) {
-            Tab tab = this.tabs.get(i);
-            badges[i] = badgeText(tab.count());
-            widths[i] = tabWidth(TextScale.width(font, tab.label()),
-                    badges[i].isEmpty() ? 0 : TextScale.width(font, badges[i]));
+            fades[i] = new Motion.Fade();
+            badges[i] = badgeText(this.tabs.get(i).count());
         }
-        positions(x, widths, xs);
+        positions(x, this.widths, xs);
+    }
+
+    private static int[] measure(Font font, List<Tab> tabs) {
+        int[] out = new int[tabs.size()];
+        for (int i = 0; i < out.length; i++) {
+            Tab tab = tabs.get(i);
+            String badge = badgeText(tab.count());
+            out[i] = tabWidth(TextScale.width(font, tab.label()), badge.isEmpty() ? 0 : TextScale.width(font, badge));
+        }
+        return out;
     }
 
     /** Draws the row in {@code theme}'s colours instead of Lib's cyan. */
@@ -89,7 +111,7 @@ public final class AccentTabRow {
 
     /** The colour of a tab's label: the theme's text when active or hovered, the label grey otherwise. */
     static int labelColour(boolean on, boolean over, AccentTheme theme) {
-        return on || over ? theme.text() : Accent.LABEL;
+        return on || over ? Accent.theme(theme).text() : Accent.palette().label();
     }
 
     /** A tab's width for text {@code textWidth} wide and a badge number {@code badgeWidth} wide (0: none). */
@@ -154,27 +176,43 @@ public final class AccentTabRow {
         return AccentButton.COMPACT_HEIGHT;
     }
 
+    /** Moves the lit face toward the active tab: it slides with full motion, in whole pixels, and jumps without. */
+    void slide(long now, GuiMotion motion) {
+        int duration = motion.transitions() ? Motion.SLIDE_MS : 0;
+        litX = (int) slideX.to(xs[active], now, duration);
+        litWidth = (int) slideWidth.to(widths[active], now, duration);
+    }
+
+    /** The lit face's left edge after the last {@link #slide}. */
+    int litX() {
+        return litX;
+    }
+
     /** Draws the row. */
     public void draw(GuiGraphicsExtractor graphics, Font font, int mouseX, int mouseY) {
         int hovered = tabAt(mouseX, mouseY);
         int height = height();
         int textY = y + (height - Accent.textHeight(font) + 1) / 2;
+        long now = Motion.now();
+        GuiMotion motion = Motion.level();
+        for (int i = 0; i < xs.length; i++) {
+            Accent.face(graphics, xs[i], y, widths[i], height, fades[i].update(i == hovered, now, motion), theme);
+        }
+        if (xs.length > 0) {
+            slide(now, motion);
+            Accent.litFace(graphics, litX, y, litWidth, height, theme);
+        }
         for (int i = 0; i < xs.length; i++) {
             Tab tab = tabs.get(i);
             boolean on = i == active;
             boolean over = i == hovered;
-            if (on) {
-                Accent.litFace(graphics, xs[i], y, widths[i], height, theme);
-            } else {
-                Accent.face(graphics, xs[i], y, widths[i], height, over, theme);
-            }
             int cx = xs[i] + PAD;
             TextScale.text(graphics, font, tab.label(), cx, textY, labelColour(on, over, theme), false);
             if (!badges[i].isEmpty()) {
                 int bx = cx + TextScale.width(font, tab.label()) + BADGE_GAP;
                 int bw = TextScale.width(font, badges[i]) + 2 * BADGE_PAD;
                 graphics.fill(bx, textY - 1, bx + bw, textY + Accent.textHeight(font), tab.badge());
-                TextScale.text(graphics, font, badges[i], bx + BADGE_PAD, textY, Accent.OUTLINE, false);
+                TextScale.text(graphics, font, badges[i], bx + BADGE_PAD, textY, BADGE_TEXT, false);
             }
         }
     }

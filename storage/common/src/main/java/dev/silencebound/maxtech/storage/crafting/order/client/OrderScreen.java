@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.order.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
@@ -70,7 +71,7 @@ public final class OrderScreen extends TerminalSubScreen {
             scroll = 0;
             copied = false;
         });
-        box.setTextColor(AccentFrame.TEXT);
+        box.setTextColor(AccentFrame.text());
         addRenderableWidget(box);
         setInitialFocus(box);
         int buttonY = top + HEIGHT - MARGIN - 16;
@@ -108,10 +109,10 @@ public final class OrderScreen extends TerminalSubScreen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         super.extractRenderState(graphics, mouseX, mouseY, a);
         AccentFrame.text(graphics, font, Component.translatable(OrderList.HINT_KEY), left + MARGIN, top + 20,
-                WIDTH - 2 * MARGIN, AccentFrame.LABEL, mouseX, mouseY);
+                WIDTH - 2 * MARGIN, AccentFrame.label(), mouseX, mouseY);
         if (resolved.roots().isEmpty()) {
             AccentFrame.text(graphics, font, Component.translatable(OrderList.EMPTY_KEY), left + MARGIN, top + LIST_TOP,
-                    WIDTH - 2 * MARGIN, AccentFrame.LABEL, mouseX, mouseY);
+                    WIDTH - 2 * MARGIN, AccentFrame.label(), mouseX, mouseY);
         }
         for (int i = 0; i < ROWS && scroll + i < resolved.roots().size(); i++) {
             CraftingPlanner.Root root = resolved.roots().get(scroll + i);
@@ -121,7 +122,7 @@ public final class OrderScreen extends TerminalSubScreen {
             Component line = Component.literal(KeyDisplay.amount(root.key(), root.amount()) + " x ")
                     .append(KeyDisplay.name(root.key()));
             AccentFrame.text(graphics, font, line, left + MARGIN + 20, y + 4, WIDTH - 2 * MARGIN - 20,
-                    craftable ? AccentFrame.TEXT : AccentFrame.LABEL, mouseX, mouseY);
+                    craftable ? AccentFrame.text() : AccentFrame.label(), mouseX, mouseY);
         }
         int infoY = top + HEIGHT - MARGIN - 30;
         Component info = null;
@@ -132,12 +133,13 @@ public final class OrderScreen extends TerminalSubScreen {
         }
         if (info != null) {
             AccentFrame.text(graphics, font, info, left + MARGIN, infoY, WIDTH - 2 * MARGIN,
-                    copied && resolved.errors().isEmpty() ? AccentFrame.LABEL : 0xFFE05A4C, mouseX, mouseY);
+                    copied && resolved.errors().isEmpty() ? AccentFrame.label() : Accent.palette().red(), mouseX,
+                    mouseY);
         }
         String notice = menu.craftingData().notice();
         if (notice != null) {
             AccentFrame.text(graphics, font, Component.translatable(notice), left + MARGIN, infoY - 11,
-                    WIDTH - 2 * MARGIN, 0xFFE05A4C, mouseX, mouseY);
+                    WIDTH - 2 * MARGIN, Accent.palette().red(), mouseX, mouseY);
         }
     }
 }

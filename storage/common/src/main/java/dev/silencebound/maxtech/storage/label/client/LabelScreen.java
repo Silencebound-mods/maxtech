@@ -76,7 +76,7 @@ public final class LabelScreen extends ExtractScreen {
         box.setValue(text);
         box.setHint(Component.translatable(LabelContent.HINT_KEY));
         box.setResponder(this::typed);
-        box.setTextColor(AccentFrame.TEXT);
+        box.setTextColor(AccentFrame.text());
         addRenderableWidget(box);
         setInitialFocus(box);
         int noneX = left + SWATCH_X + PER_ROW * SWATCH_STEP + 2;
@@ -167,17 +167,17 @@ public final class LabelScreen extends ExtractScreen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         super.extractRenderState(graphics, mouseX, mouseY, a);
         TextScale.text(graphics, font, Component.translatable(LabelContent.COLOUR_KEY), left + 8, top + SWATCH_Y - 11,
-                AccentFrame.LABEL, false);
+                AccentFrame.label(), false);
         for (int i = 0; i < DYES.length; i++) {
             DyeColor dye = DYES[i];
             int x = left + SWATCH_X + (i % PER_ROW) * SWATCH_STEP;
             int y = top + SWATCH_Y + (i / PER_ROW) * SWATCH_STEP;
-            int edge = dye == colour ? AccentFrame.TEXT : AccentFrame.OUTLINE;
+            int edge = dye == colour ? AccentFrame.text() : AccentFrame.outline();
             graphics.fill(x, y, x + SWATCH, y + SWATCH, edge);
             graphics.fill(x + 1, y + 1, x + SWATCH - 1, y + SWATCH - 1, dye.getTextureDiffuseColor());
         }
         ScreenComponents.fittedLines(graphics, font, Component.translatable(LabelContent.HELP_KEY), left + 8,
-                top + HELP_Y, WIDTH - 16, HELP_LINES, 10, AccentFrame.LABEL, mouseX, mouseY);
+                top + HELP_Y, WIDTH - 16, HELP_LINES, 10, AccentFrame.label(), mouseX, mouseY);
 
         DyeColor hovered = swatchAt(mouseX, mouseY);
         if (hovered != null) {

@@ -125,11 +125,11 @@ public final class GadgetPickerScreen extends ExtractScreen {
             AccentFrame.button(graphics, font, left + PAD, y, WIDTH - 2 * PAD, GadgetPick.ROW_HEIGHT - 2,
                     Component.empty(), i == hovered);
             TextScale.text(graphics, font, Component.literal(Integer.toString(i + 1)), left + PAD + 4, y + 5,
-                    AccentFrame.LABEL, false);
+                    AccentFrame.label(), false);
             graphics.item(icon, left + PAD + 14, y + 1);
-            TextScale.text(graphics, font, icon.getHoverName(), left + PAD + 34, y + 5, AccentFrame.TEXT, false);
+            TextScale.text(graphics, font, icon.getHoverName(), left + PAD + 34, y + 5, AccentFrame.text(), false);
         }
         TextScale.text(graphics, font, Component.translatable(CarriedContent.PICKER_HINT), left + PAD,
-                rowsTop() + GadgetPick.height(gadgets.size()) + 2, AccentFrame.LABEL, false);
+                rowsTop() + GadgetPick.height(gadgets.size()) + 2, AccentFrame.label(), false);
     }
 }

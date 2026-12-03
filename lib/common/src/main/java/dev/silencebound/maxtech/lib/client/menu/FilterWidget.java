@@ -87,7 +87,7 @@ final class FilterWidget extends ExtractWidget {
             if (key.isPresent()) {
                 graphics.fakeItem(key.get().toStack(1), ix, iy);
             } else if (filter.isUnknown(s)) {
-                graphics.text(font, "?", ix + 5, iy + 4, theme.text(), true);
+                graphics.text(font, "?", ix + 5, iy + 4, Accent.theme(theme).text(), true);
             }
             if (hit != null && !hit.tag() && hit.index() == s) {
                 graphics.fill(ix, iy, ix + 16, iy + 16, HOVER);
@@ -105,7 +105,8 @@ final class FilterWidget extends ExtractWidget {
                             ix, iy);
                 }
             }
-            graphics.text(font, "#", ix + 1, iy, tag.isPresent() ? theme.heading() : Accent.LABEL, true);
+            graphics.text(font, "#", ix + 1, iy,
+                    tag.isPresent() ? Accent.theme(theme).heading() : Accent.palette().label(), true);
             if (hit != null && hit.tag() && hit.index() == t) {
                 graphics.fill(ix, iy, ix + 16, iy + 16, HOVER);
             }

@@ -47,11 +47,12 @@ public final class AccentReadout {
     public static void draw(GuiGraphicsExtractor graphics, Font font, int x, int y, int width, String label,
             String value, AccentTheme theme) {
         int height = height(font);
-        graphics.fill(x, y, x + width, y + height, Accent.SLOT_EDGE);
-        graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, Accent.SLOT);
+        graphics.fill(x, y, x + width, y + height, Accent.palette().slotEdge());
+        graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, Accent.palette().slot());
         int valueWidth = TextScale.width(font, value);
-        TextScale.text(graphics, font, value, x + width - 1 - PAD - valueWidth, y + 2, theme.heading(), false);
+        TextScale.text(graphics, font, value, x + width - 1 - PAD - valueWidth, y + 2, Accent.theme(theme).heading(),
+                false);
         TextScale.text(graphics, font, TextFit.fit(label, labelRoom(width, valueWidth), font::width), x + 1 + PAD,
-                y + 2, Accent.LABEL, false);
+                y + 2, Accent.palette().label(), false);
     }
 }

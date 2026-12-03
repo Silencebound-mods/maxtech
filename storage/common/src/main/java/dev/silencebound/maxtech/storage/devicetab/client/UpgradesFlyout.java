@@ -91,7 +91,8 @@ public final class UpgradesFlyout implements SideTabs.Flyout {
         int rowsHeight = DeviceTabLayout.rows(slots) * DeviceTabLayout.SLOT;
         if (!placed) {
             ScreenComponents.fittedLines(graphics, font, Component.translatable(DeviceTabTexts.NO_ROOM_KEY),
-                    content.x(), content.y(), content.width(), NOTE_LINES, lineStep(), Accent.AMBER, mouseX, mouseY);
+                    content.x(), content.y(), content.width(), NOTE_LINES, lineStep(), Accent.palette().amber(), mouseX,
+                    mouseY);
             return;
         }
         Supplier<@Nullable Component> line = note;

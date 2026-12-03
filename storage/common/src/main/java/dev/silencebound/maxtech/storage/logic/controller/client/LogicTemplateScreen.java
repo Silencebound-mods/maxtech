@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.logic.controller.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
@@ -52,7 +53,6 @@ public final class LogicTemplateScreen extends ExtractScreen {
     private static final int BUTTON_Y = HEIGHT - 24;
     private static final int BUTTON_WIDTH = 44;
     private static final int BUTTON_HEIGHT = 16;
-    private static final int SELECTED = 0x30FFFFFF;
     private static final int ASK_AGAIN_TICKS = 20;
     /** The parameter form: where its rows start below the list's top, their height and the name column's width. */
     private static final int FORM_Y = 12;
@@ -99,7 +99,7 @@ public final class LogicTemplateScreen extends ExtractScreen {
         EditBox search = new EditBox(font, left + PAD, top + TOP_ROW, SEARCH_WIDTH, BOX_HEIGHT,
                 Component.translatable(ControllerTexts.TEMPLATE_SEARCH));
         search.setHint(Component.translatable(ControllerTexts.TEMPLATE_SEARCH));
-        search.setTextColor(AccentFrame.TEXT);
+        search.setTextColor(AccentFrame.text());
         search.setValue(query);
         search.setResponder(value -> {
             query = value;
@@ -131,7 +131,7 @@ public final class LogicTemplateScreen extends ExtractScreen {
                 EditBox box = new EditBox(font, fieldX, y, fieldWidth, FORM_ROW - 1,
                         Component.literal(form.params().get(i).name()));
                 box.setMaxLength(SettingSpec.MAX_TEXT);
-                box.setTextColor(AccentFrame.TEXT);
+                box.setTextColor(AccentFrame.text());
                 box.setValue(answers.get(i));
                 box.setResponder(value -> answers.set(at, value));
                 addRenderableWidget(box);
@@ -325,7 +325,7 @@ public final class LogicTemplateScreen extends ExtractScreen {
         super.extractBackground(graphics, mouseX, mouseY, a);
         AccentFrame.panel(graphics, font, left, top, WIDTH, HEIGHT, title, mouseX, mouseY);
         graphics.fill(left + PAD - 1, top + LIST_Y - 1, left + WIDTH - PAD + 1, top + LIST_Y + ROWS * ROW + 1,
-                AccentFrame.SLOT);
+                AccentFrame.slot());
     }
 
     @Override
@@ -337,13 +337,13 @@ public final class LogicTemplateScreen extends ExtractScreen {
         if (form != null) {
             // The parameter form in place of the list: a heading, then each parameter's name beside its field.
             AccentFrame.text(graphics, font, Component.translatable(ControllerTexts.TEMPLATE_VALUES, name(form)), x + 2,
-                    top + LIST_Y + 2, listWidth - 4, AccentFrame.LABEL, mouseX, mouseY);
+                    top + LIST_Y + 2, listWidth - 4, AccentFrame.label(), mouseX, mouseY);
             for (int i = 0; i < form.params().size(); i++) {
                 AccentFrame.text(graphics, font, Component.literal(form.params().get(i).name()), x + 2,
-                        top + LIST_Y + FORM_Y + i * FORM_ROW + 2, FORM_LABEL - 6, AccentFrame.TEXT, mouseX, mouseY);
+                        top + LIST_Y + FORM_Y + i * FORM_ROW + 2, FORM_LABEL - 6, AccentFrame.text(), mouseX, mouseY);
             }
             ScreenComponents.fittedLines(graphics, font, Component.translatable(ControllerTexts.TEMPLATE_VALUES_HINT),
-                    x, top + DESCRIPTION_Y + 11, listWidth, DESCRIPTION_LINES, 10, AccentFrame.LABEL, mouseX, mouseY);
+                    x, top + DESCRIPTION_Y + 11, listWidth, DESCRIPTION_LINES, 10, AccentFrame.label(), mouseX, mouseY);
             Component line = status;
             if (line != null) {
                 AccentFrame.text(graphics, font,
@@ -355,31 +355,31 @@ public final class LogicTemplateScreen extends ExtractScreen {
         }
         if (templates == null) {
             TextScale.text(graphics, font, Component.translatable(ControllerTexts.TEMPLATE_LOADING), x + 4,
-                    top + LIST_Y + 5, AccentFrame.LABEL, false);
+                    top + LIST_Y + 5, AccentFrame.label(), false);
         } else if (shown.isEmpty()) {
             TextScale.text(graphics, font, Component.translatable(ControllerTexts.TEMPLATE_NONE), x + 4,
-                    top + LIST_Y + 5, AccentFrame.LABEL, false);
+                    top + LIST_Y + 5, AccentFrame.label(), false);
         }
         for (int row = 0; row < ROWS && scroll + row < shown.size(); row++) {
             SharePayloads.TemplateInfo info = shown.get(scroll + row);
             int y = top + LIST_Y + row * ROW;
             if (info.equals(selected)) {
-                graphics.fill(x, y, x + listWidth, y + ROW, SELECTED);
+                graphics.fill(x, y, x + listWidth, y + ROW, Accent.withAlpha(Accent.theme().accent(), 0x40));
             }
             info.icon().flatMap(BuiltInRegistries.ITEM::getOptional)
                     .ifPresent(item -> graphics.item(new ItemStack(item), x + 1, y + 1));
             String nodes = I18n.get(ControllerTexts.TEMPLATE_NODES, info.nodes());
             int nodesWidth = font.width(nodes);
-            TextScale.text(graphics, font, nodes, x + listWidth - 4 - nodesWidth, y + 5, AccentFrame.LABEL, false);
+            TextScale.text(graphics, font, nodes, x + listWidth - 4 - nodesWidth, y + 5, AccentFrame.label(), false);
             AccentFrame.text(graphics, font, Component.literal(name(info)), x + 20, y + 5, listWidth - 30 - nodesWidth,
-                    AccentFrame.TEXT, mouseX, mouseY);
+                    AccentFrame.text(), mouseX, mouseY);
         }
         SharePayloads.TemplateInfo pick = selected;
         if (pick != null) {
             Component heading = category(pick.category());
-            TextScale.text(graphics, font, heading, x, top + DESCRIPTION_Y, AccentFrame.LABEL, false);
+            TextScale.text(graphics, font, heading, x, top + DESCRIPTION_Y, AccentFrame.label(), false);
             ScreenComponents.fittedLines(graphics, font, Component.literal(description(pick)), x,
-                    top + DESCRIPTION_Y + 11, listWidth, DESCRIPTION_LINES, 10, AccentFrame.TEXT, mouseX, mouseY);
+                    top + DESCRIPTION_Y + 11, listWidth, DESCRIPTION_LINES, 10, AccentFrame.text(), mouseX, mouseY);
         }
         Component line = status;
         if (line != null) {

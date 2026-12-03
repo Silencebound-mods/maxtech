@@ -55,23 +55,25 @@ final class ChecklistPanel {
         Accent.box(graphics, x, top, WIDTH, height);
         Component title = Component.translatable(ShowcaseTexts.CHECKLIST_TITLE, station.title(), station.version(),
                 done, steps.size());
-        Accent.text(graphics, font, title, x + PAD, top + PAD, WIDTH - 2 * PAD, Accent.BRIGHT, mouseX, mouseY);
+        Accent.text(graphics, font, title, x + PAD, top + PAD, WIDTH - 2 * PAD, Accent.palette().bright(), mouseX,
+                mouseY);
         int y = top + PAD + LINE + 4;
         for (int i = 0; i < steps.size(); i++) {
             ChecklistStep step = steps.get(i);
             boolean ticked = i < ShowcasePlayer.MAX_STEPS && (ticks & 1 << i) != 0;
             int boxY = y;
-            graphics.fill(x + PAD, boxY, x + PAD + BOX, boxY + BOX, Accent.SLOT_EDGE);
+            graphics.fill(x + PAD, boxY, x + PAD + BOX, boxY + BOX, Accent.palette().slotEdge());
             graphics.fill(x + PAD + 1, boxY + 1, x + PAD + BOX - 1, boxY + BOX - 1,
-                    ticked ? Accent.ACCENT : Accent.SLOT);
+                    ticked ? Accent.theme().accent() : Accent.palette().slot());
             int textX = x + PAD + BOX + 4;
             int stepTop = y;
             for (FormattedCharSequence line : lines(font, ShowcaseTexts.CHECKLIST_TRY, step.tryText(), textWidth)) {
-                TextScale.text(graphics, font, line, textX, y, ticked ? Accent.LABEL : Accent.TEXT, false);
+                TextScale.text(graphics, font, line, textX, y,
+                        ticked ? Accent.palette().label() : Accent.theme().text(), false);
                 y += LINE;
             }
             for (FormattedCharSequence line : lines(font, ShowcaseTexts.CHECKLIST_EXPECT, step.expect(), textWidth)) {
-                TextScale.text(graphics, font, line, textX, y, Accent.LABEL, false);
+                TextScale.text(graphics, font, line, textX, y, Accent.palette().label(), false);
                 y += LINE;
             }
             y += 3;
@@ -83,11 +85,11 @@ final class ChecklistPanel {
         }
         if (all) {
             TextScale.text(graphics, font, Component.translatable(ShowcaseTexts.CHECKLIST_DONE), x + PAD, y,
-                    Accent.GREEN, false);
+                    Accent.palette().green(), false);
             y += LINE + 2;
         }
         if (hits == null) {
-            TextScale.text(graphics, font, hint, x + PAD, y, Accent.LABEL, false);
+            TextScale.text(graphics, font, hint, x + PAD, y, Accent.palette().label(), false);
             return height;
         }
         int half = (WIDTH - 2 * PAD - 2) / 2;

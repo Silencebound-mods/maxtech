@@ -53,6 +53,9 @@ public class AccentButton extends ExtractButton {
     private int shownKey = Integer.MIN_VALUE;
     /** Whether it has a tooltip of its own, so a cut label does not add its own. */
     private boolean explained;
+    private final Motion.Fade hover = new Motion.Fade();
+    /** When it was last pressed, on {@link Motion#now()}'s clock. */
+    private long pressedAt = Long.MIN_VALUE / 2;
 
     /** A button that runs {@code action} when pressed. */
     public AccentButton(int x, int y, int width, int height, Component label, Runnable action) {
@@ -174,6 +177,7 @@ public class AccentButton extends ExtractButton {
         Runnable backward = back;
         if (event.button() == 1 && backward != null) {
             if (enabled.getAsBoolean()) {
+                pressedAt = Motion.now();
                 backward.run();
             }
             return;
@@ -184,6 +188,7 @@ public class AccentButton extends ExtractButton {
     @Override
     public void onPress(InputWithModifiers input) {
         if (enabled.getAsBoolean()) {
+            pressedAt = Motion.now();
             action.accept(new ButtonPress(input.input(), input.modifiers(), input instanceof MouseButtonEvent));
         }
     }
@@ -206,17 +211,27 @@ public class AccentButton extends ExtractButton {
         }
         active = enabled.getAsBoolean();
         Font font = Minecraft.getInstance().font;
+        long now = Motion.now();
+        GuiMotion motion = Motion.level();
+        float shown = hover.update(active && isHovered(), now, motion);
         if (!active) {
             Accent.disabledButton(graphics, font, getX(), getY(), width, height, getMessage());
-        } else if (lit.getAsBoolean()) {
+            return;
+        }
+        if (lit.getAsBoolean()) {
             Accent.litButton(graphics, font, getX(), getY(), width, height, getMessage(), theme);
-        } else if (explained) {
-            // Its own tooltip explains it; a shortened label must not hide that.
-            Accent.button(graphics, font, getX(), getY(), width, height, getMessage(), isHovered(), theme);
         } else {
-            Accent.button(graphics, font, getX(), getY(), width, height, getMessage(), isHovered(), mouseX, mouseY,
+            Accent.button(graphics, font, getX(), getY(), width, height, getMessage(), shown, pressed(now, motion),
                     theme);
         }
+        if (!explained) {
+            // Without a tooltip of its own, a shortened label shows whole as the tooltip.
+            Accent.cutLabelTooltip(graphics, font, getX(), getY(), width, height, getMessage(), mouseX, mouseY);
+        }
+    }
+
+    private boolean pressed(long now, GuiMotion motion) {
+        return Motion.held(pressedAt, now, motion);
     }
 
     @Override

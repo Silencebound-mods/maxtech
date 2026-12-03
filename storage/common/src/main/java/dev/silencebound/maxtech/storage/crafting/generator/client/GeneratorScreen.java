@@ -82,35 +82,35 @@ public final class GeneratorScreen extends DeviceScreen<GeneratorMenu> {
     protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
         int width = imageWidth - 2 * GeneratorMenu.ITEM_X;
         AccentFrame.text(graphics, font, Component.translatable(GeneratorContent.HINT_KEY), GeneratorMenu.ITEM_X, 12,
-                width, AccentFrame.LABEL, xm, ym);
+                width, AccentFrame.label(), xm, ym);
         TextScale.text(graphics, font, Component.translatable(GeneratorContent.ITEM_KEY), GeneratorMenu.ITEM_X + 20,
-                GeneratorMenu.SLOT_Y + 5, AccentFrame.TEXT, false);
+                GeneratorMenu.SLOT_Y + 5, AccentFrame.text(), false);
         TextScale.text(graphics, font, Component.translatable(GeneratorContent.FLUID_KEY), GeneratorMenu.FLUID_X + 20,
-                GeneratorMenu.SLOT_Y + 5, AccentFrame.TEXT, false);
+                GeneratorMenu.SLOT_Y + 5, AccentFrame.text(), false);
         Component strength = Component.translatable(GeneratorContent.STRENGTH_KEY, menu.strength());
         TextScale.text(graphics, font, strength, minusX() + SMALL + (STRENGTH_WIDTH - font.width(strength)) / 2,
-                GeneratorMenu.BUTTON_Y + 3, AccentFrame.TEXT, false);
+                GeneratorMenu.BUTTON_Y + 3, AccentFrame.text(), false);
         int y = GeneratorMenu.STATE_Y;
         Component state = menu.remaining() > 0
                 ? Component.translatable(GeneratorContent.WORKING_KEY, menu.remaining())
                 : Component.translatable(GeneratorContent.IDLE_KEY);
-        AccentFrame.text(graphics, font, state, GeneratorMenu.ITEM_X, y, width, AccentFrame.TEXT, xm, ym);
+        AccentFrame.text(graphics, font, state, GeneratorMenu.ITEM_X, y, width, AccentFrame.text(), xm, ym);
         Component rate = menu.ratePerMinute() > 0
                 ? Component.translatable(GeneratorContent.RATE_KEY, menu.ratePerMinute())
                 : Component.translatable(GeneratorContent.RATE_UNKNOWN_KEY);
-        AccentFrame.text(graphics, font, rate, GeneratorMenu.ITEM_X, y + 11, width, AccentFrame.LABEL, xm, ym);
+        AccentFrame.text(graphics, font, rate, GeneratorMenu.ITEM_X, y + 11, width, AccentFrame.label(), xm, ym);
         Optional<StuckReason> stuck = menu.stuck();
         if (stuck.isPresent()) {
             AccentFrame.text(graphics, font,
                     Component.translatable(GeneratorContent.STUCK_KEY,
                             Component.translatable(stuck.get().translationKey())),
-                    GeneratorMenu.ITEM_X, y + 22, width, AccentFrame.TEXT, xm, ym);
+                    GeneratorMenu.ITEM_X, y + 22, width, AccentFrame.text(), xm, ym);
         }
         Component bottom = menu.claimBlocked()
                 ? Component.translatable(NetworkInfo.CLAIM_BLOCKED_KEY)
                 : playerInventoryTitle;
         AccentFrame.text(graphics, font, bottom, inventoryLabelX, inventoryLabelY + 1, imageWidth - 2 * inventoryLabelX,
-                AccentFrame.LABEL, xm, ym);
+                AccentFrame.label(), xm, ym);
     }
 
     @Override

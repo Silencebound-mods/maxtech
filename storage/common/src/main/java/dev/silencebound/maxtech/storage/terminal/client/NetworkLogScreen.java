@@ -84,19 +84,19 @@ public final class NetworkLogScreen extends TerminalSubScreen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         super.extractRenderState(graphics, mouseX, mouseY, a);
         AccentFrame.text(graphics, font, Component.translatable(TerminalContent.LOG_HINT_KEY), left + MARGIN, top + 20,
-                WIDTH - 2 * MARGIN, AccentFrame.LABEL, mouseX, mouseY);
+                WIDTH - 2 * MARGIN, AccentFrame.label(), mouseX, mouseY);
         NetworkLogPayloads.Log log = NetworkLogPayloads.received(menu.containerId);
         List<NetworkNotices.Notice> lines = log == null ? List.of() : log.lines();
         if (lines.isEmpty()) {
             TextScale.text(graphics, font, Component.translatable(TerminalContent.LOG_EMPTY_KEY), left + MARGIN,
-                    top + LIST_TOP, AccentFrame.TEXT, false);
+                    top + LIST_TOP, AccentFrame.text(), false);
             return;
         }
         int end = lines.size() - Math.min(scroll, Math.max(0, lines.size() - ROWS));
         int start = Math.max(0, end - ROWS);
         for (int i = start; i < end; i++) {
             AccentFrame.text(graphics, font, lines.get(i).line(), left + MARGIN, top + LIST_TOP + (i - start) * ROW,
-                    WIDTH - 2 * MARGIN, AccentFrame.TEXT, mouseX, mouseY);
+                    WIDTH - 2 * MARGIN, AccentFrame.text(), mouseX, mouseY);
         }
     }
 }

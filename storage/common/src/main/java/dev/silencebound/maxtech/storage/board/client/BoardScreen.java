@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.board.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.client.gui.OverItems;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
@@ -140,9 +141,9 @@ public final class BoardScreen extends DeviceScreen<BoardMenu> {
     protected void extractPanel(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         AccentFrame.panel(graphics, font, leftPos, topPos, imageWidth, imageHeight, title, mouseX, mouseY);
         graphics.fill(leftPos + GRID_X, topPos + ROW_POST - 1, leftPos + GRID_X + SEARCH_WIDTH, topPos + ROW_POST + 13,
-                AccentFrame.SLOT_EDGE);
+                AccentFrame.slotEdge());
         graphics.fill(leftPos + GRID_X + 1, topPos + ROW_POST, leftPos + GRID_X + SEARCH_WIDTH - 1,
-                topPos + ROW_POST + 12, AccentFrame.SLOT);
+                topPos + ROW_POST + 12, AccentFrame.slot());
         for (int row = 0; row < VISIBLE; row++) {
             for (int column = 0; column < GRID_COLUMNS; column++) {
                 AccentFrame.slot(graphics, leftPos + GRID_X + column * CELL + 1, topPos + LIST_Y + row * CELL + 1);
@@ -158,7 +159,7 @@ public final class BoardScreen extends DeviceScreen<BoardMenu> {
             // The held item, dimmed: what the Post buttons ask for with nothing picked.
             graphics.item(minecraft.player.getMainHandItem(), leftPos + slotX(), topPos + slotY());
             graphics.fill(leftPos + slotX(), topPos + slotY(), leftPos + slotX() + 16, topPos + slotY() + 16,
-                    0x90101215);
+                    Accent.withAlpha(Accent.palette().slot(), 0x90));
         }
         List<BoardView.Entry> entries = menu.entries();
         for (int i = 0; i < VISIBLE && scroll + i < entries.size(); i++) {
@@ -194,11 +195,11 @@ public final class BoardScreen extends DeviceScreen<BoardMenu> {
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
         AccentFrame.text(graphics, font, Component.translatable(BoardContent.POST_KEY), slotX() + 20, ROW_POST + 3,
-                POST_X - slotX() - 24, AccentFrame.LABEL, xm, ym);
+                POST_X - slotX() - 24, AccentFrame.label(), xm, ym);
         List<BoardView.Entry> entries = menu.entries();
         if (entries.isEmpty()) {
             TextScale.text(graphics, font, Component.translatable(BoardContent.EMPTY_KEY), LIST_X, LIST_Y + 4,
-                    AccentFrame.LABEL, false);
+                    AccentFrame.label(), false);
         }
         for (int i = 0; i < VISIBLE && scroll + i < entries.size(); i++) {
             BoardView.Entry entry = entries.get(scroll + i);
@@ -211,15 +212,15 @@ public final class BoardScreen extends DeviceScreen<BoardMenu> {
                 graphics.pose().pushMatrix();
                 graphics.pose().translate(LIST_X + 17 - font.width(label) / 2.0F, y + 13);
                 graphics.pose().scale(0.5F, 0.5F);
-                TextScale.text(graphics, font, label, 0, 0, AccentFrame.BAR_TOP, true);
+                TextScale.text(graphics, font, label, 0, 0, AccentFrame.barTop(), true);
                 graphics.pose().popMatrix();
                 OverItems.pop(graphics);
             }
             Component text = Component.translatable(BoardContent.ROW_KEY,
                     Integer.toString(Math.max(0, entry.wanted() - entry.delivered())), entry.item().getHoverName(),
                     entry.poster());
-            AccentFrame.text(graphics, font, text, LIST_X + 20, y + 5, fulfilX() - (LIST_X + 20) - 4, AccentFrame.TEXT,
-                    xm, ym);
+            AccentFrame.text(graphics, font, text, LIST_X + 20, y + 5, fulfilX() - (LIST_X + 20) - 4,
+                    AccentFrame.text(), xm, ym);
         }
     }
 
@@ -324,7 +325,7 @@ public final class BoardScreen extends DeviceScreen<BoardMenu> {
                 Component.translatable(TerminalContent.SEARCH_KEY));
         box.setBordered(false);
         box.setMaxLength(100);
-        box.setTextColor(AccentFrame.TEXT);
+        box.setTextColor(AccentFrame.text());
         box.setHint(Component.translatable(TerminalContent.SEARCH_KEY));
         EditBox previous = search;
         if (previous != null) {
@@ -369,7 +370,7 @@ public final class BoardScreen extends DeviceScreen<BoardMenu> {
         graphics.pose().popMatrix();
         OverItems.pop(graphics);
         if (picked != null && item.equals(picked)) {
-            graphics.fill(x + 1, y + 1, x + 17, y + 17, 0x6046B2BD);
+            graphics.fill(x + 1, y + 1, x + 17, y + 17, Accent.withAlpha(Accent.theme().barTop(), 0x60));
         }
     }
 }

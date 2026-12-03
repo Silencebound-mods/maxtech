@@ -38,7 +38,6 @@ import org.jspecify.annotations.Nullable;
  * a caller that draws smaller pushes a scale on {@code pose()} first. Client only.
  */
 final class NodeArt {
-    static final int NODE_BODY = AccentFrame.GRAPHITE;
     static final int TITLE_TEXT = 0xFFFFFFFF;
     /** A number a live line is sized for; larger values end with an ellipsis and show whole in the tooltip. */
     static final long LIVE_SAMPLE = 99_999;
@@ -59,12 +58,12 @@ final class NodeArt {
      */
     static void body(GuiGraphicsExtractor graphics, Font font, int x, int y, int width, int height,
             NodeCategory category, String title, @Nullable String summary, @Nullable String live, int liveColour) {
-        graphics.fill(x, y, x + width, y + height, AccentFrame.OUTLINE);
-        graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, NODE_BODY);
+        graphics.fill(x, y, x + width, y + height, AccentFrame.outline());
+        graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, AccentFrame.graphite());
         graphics.fill(x + 1, y + 1, x + width - 1, y + NodeLayout.HEADER, categoryColour(category));
         TextScale.text(graphics, font, title, x + 3, y + 2, TITLE_TEXT, false);
         if (summary != null) {
-            TextScale.text(graphics, font, summary, x + 4, y + NodeLayout.SUMMARY_TOP, AccentFrame.LABEL, false);
+            TextScale.text(graphics, font, summary, x + 4, y + NodeLayout.SUMMARY_TOP, AccentFrame.label(), false);
         }
         if (live != null) {
             TextScale.text(graphics, font, live, x + 4, y + NodeLayout.LIVE_TOP, liveColour, false);
@@ -92,7 +91,7 @@ final class NodeArt {
                 graphics.fill(cx - 2, cy, cx + 3, cy + 1, colour);
             }
             case ITEM -> {
-                graphics.fill(cx - 3, cy - 3, cx + 4, cy + 4, AccentFrame.OUTLINE);
+                graphics.fill(cx - 3, cy - 3, cx + 4, cy + 4, AccentFrame.outline());
                 graphics.fill(cx - 2, cy - 2, cx + 3, cy + 3, colour);
             }
             case LABEL -> {
@@ -176,7 +175,7 @@ final class NodeArt {
                 graphics.fill(x + 3, rowY - 1, x + width - 3, rowY + 9, STEP_NOW);
             }
             TextScale.text(graphics, font, NodeLayout.fitLine(stepRow(node.settings(), k), width, font::width), x + 4,
-                    rowY, now ? TITLE_TEXT : AccentFrame.LABEL, false);
+                    rowY, now ? TITLE_TEXT : AccentFrame.label(), false);
         }
     }
 
@@ -272,7 +271,7 @@ final class NodeArt {
      * watched count against its limit, a state, or the time a delay has left.
      */
     static Live live(LogicNode<LogicKey> node, LiveLine.Spec spec, long value, long now) {
-        int colour = AccentFrame.TEXT;
+        int colour = AccentFrame.text();
         boolean countdown = false;
         List<Component> tips = new ArrayList<>(3);
         if (node.type() == NodeTypes.SEQUENCE) {
@@ -290,7 +289,7 @@ final class NodeArt {
                 colour = switch (position) {
                     case PAST -> StatusPalette.good();
                     case BETWEEN -> StatusPalette.warn();
-                    case SHORT -> AccentFrame.LABEL;
+                    case SHORT -> AccentFrame.label();
                 };
                 tips.add(Component.translatable(LogicLang.LIVE_NOW, InfoFormat.number(value),
                         (below ? "<" : ">") + InfoFormat.number(threshold)));

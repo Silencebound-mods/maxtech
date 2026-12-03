@@ -87,17 +87,17 @@ public final class ViewFilterScreen extends ExtractContainerScreen<ViewFilterMen
 
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
-        TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY + 1, AccentFrame.LABEL,
+        TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY + 1, AccentFrame.label(),
                 false);
         TextScale.text(graphics, font, Component.translatable(WorkbenchContent.FILTER_KEY), ViewFilterMenu.ENTRY_X,
-                ViewFilterMenu.ENTRY_Y - 10, AccentFrame.LABEL, false);
+                ViewFilterMenu.ENTRY_Y - 10, AccentFrame.label(), false);
         List<CellFilter.Entry> entries = menu.filter().entries();
         for (int i = 0; i < entries.size(); i++) {
             ResourceIcons.drawGhost(graphics, entries.get(i).key(), ViewFilterMenu.ENTRY_X + (i % 3) * 18,
                     ViewFilterMenu.ENTRY_Y + (i / 3) * 18);
             if (entries.get(i).tag().isPresent()) {
                 TextScale.text(graphics, font, "#", ViewFilterMenu.ENTRY_X + (i % 3) * 18 + 11,
-                        ViewFilterMenu.ENTRY_Y + (i / 3) * 18 - 1, AccentFrame.TEXT, true);
+                        ViewFilterMenu.ENTRY_Y + (i / 3) * 18 - 1, AccentFrame.text(), true);
             }
         }
     }

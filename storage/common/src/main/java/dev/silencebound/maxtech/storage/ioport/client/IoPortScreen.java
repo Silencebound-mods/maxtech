@@ -30,21 +30,22 @@ public final class IoPortScreen extends DeviceScreen<IoPortMenu> {
         this.titleLabelY = -100;
         this.inventoryLabelX = IoPortMenu.INVENTORY_X;
         this.inventoryLabelY = IoPortMenu.INVENTORY_Y - 11;
-        tabs.mode()
-                .setting(Component.translatable(DeviceTabTexts.MODE_CAPTION_KEY),
-                        () -> Component.translatable(menu.mode().translationKey()),
-                        () -> MenuClick.send(menu, IoPortMenu.CYCLE_MODE), null, () -> menu.mode().id(),
-                        id -> CommonComponents.joinLines(Component.translatable(IoPortMode.byId(id).translationKey()),
-                                Component.translatable(IoPortContent.MODE_HINT_KEY).withColor(Accent.LABEL)))
+        tabs.mode().setting(Component.translatable(DeviceTabTexts.MODE_CAPTION_KEY),
+                () -> Component.translatable(menu.mode().translationKey()),
+                () -> MenuClick.send(menu, IoPortMenu.CYCLE_MODE), null, () -> menu.mode().id(),
+                id -> CommonComponents.joinLines(Component.translatable(IoPortMode.byId(id).translationKey()),
+                        Component.translatable(IoPortContent.MODE_HINT_KEY).withColor(Accent.palette().label())))
                 .setting(Component.translatable(IoPortContent.OUTPUT_CAPTION_KEY),
                         () -> Component.translatable(menu.output().translationKey()),
                         () -> MenuClick.send(menu, IoPortMenu.CYCLE_OUTPUT), null, () -> menu.output().id(),
                         id -> CommonComponents.joinLines(Component.translatable(IoPortOutput.byId(id).translationKey()),
-                                Component.translatable(IoPortContent.OUTPUT_HINT_KEY).withColor(Accent.LABEL)));
+                                Component.translatable(IoPortContent.OUTPUT_HINT_KEY)
+                                        .withColor(Accent.palette().label())));
         tabs.modeChanged(() -> menu.mode() != IoPortMode.UNLOAD || menu.output() != IoPortOutput.WORK_DONE);
         tabs.redstone(menu::redstone, IoPortMenu.CYCLE_REDSTONE, IoPortMenu.REDSTONE_BACK);
         tabs.upgrades(menu.cardSlots(), menu.cardsShown(),
-                () -> Component.translatable(IoPortContent.SPEED_KEY, menu.operations()), () -> Accent.LABEL);
+                () -> Component.translatable(IoPortContent.SPEED_KEY, menu.operations()),
+                () -> Accent.palette().label());
     }
 
     @Override
@@ -61,17 +62,17 @@ public final class IoPortScreen extends DeviceScreen<IoPortMenu> {
     protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
         int labelY = IoPortMenu.SLOTS_Y + 3 * 18 + 2;
         TextScale.text(graphics, font, Component.translatable(IoPortContent.INPUT_KEY), IoPortMenu.INPUT_X, labelY,
-                AccentFrame.LABEL, false);
+                AccentFrame.label(), false);
         Component out = Component.translatable(IoPortContent.OUTPUT_KEY);
         TextScale.text(graphics, font, out, IoPortMenu.slotX(IoPortBlockEntity.INPUTS + 1) + 16 - font.width(out),
-                labelY, AccentFrame.LABEL, false);
+                labelY, AccentFrame.label(), false);
         int line = TextScale.lineHeight(font) + 2;
-        centred(graphics, Component.translatable(menu.mode().translationKey()), TEXT_Y, AccentFrame.TEXT, xm, ym);
-        centred(graphics, Component.translatable(menu.output().translationKey()), TEXT_Y + line, AccentFrame.LABEL, xm,
-                ym);
-        centred(graphics, Component.translatable(IoPortContent.SPEED_KEY, menu.operations()), labelY, AccentFrame.TEXT,
+        centred(graphics, Component.translatable(menu.mode().translationKey()), TEXT_Y, AccentFrame.text(), xm, ym);
+        centred(graphics, Component.translatable(menu.output().translationKey()), TEXT_Y + line, AccentFrame.label(),
                 xm, ym);
-        TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY + 1, AccentFrame.LABEL,
+        centred(graphics, Component.translatable(IoPortContent.SPEED_KEY, menu.operations()), labelY,
+                AccentFrame.text(), xm, ym);
+        TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY + 1, AccentFrame.label(),
                 false);
     }
 

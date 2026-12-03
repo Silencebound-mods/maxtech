@@ -99,11 +99,11 @@ public final class PriorityFlyout<M extends AbstractContainerMenu & PriorityMenu
             return;
         }
         int y = content.y() + ROW;
-        TextScale.text(graphics, font, Component.translatable(PriorityControl.INSERT_KEY), content.x(), y, Accent.LABEL,
-                false);
+        TextScale.text(graphics, font, Component.translatable(PriorityControl.INSERT_KEY), content.x(), y,
+                Accent.palette().label(), false);
         y += labelHeight() + BLOCK + ROW - AccentButton.COMPACT_HEIGHT;
         TextScale.text(graphics, font, Component.translatable(PriorityControl.EXTRACT_KEY), content.x(), y,
-                Accent.LABEL, false);
+                Accent.palette().label(), false);
     }
 
     @Override
@@ -195,7 +195,7 @@ public final class PriorityFlyout<M extends AbstractContainerMenu & PriorityMenu
             field.setFilter(PriorityFlyout::allowed);
             field.setValue(Integer.toString(value()));
             field.setResponder(this::typed);
-            field.setTextColor(Accent.TEXT);
+            field.setTextColor(Accent.theme().text());
             box = field;
             add.accept(field);
         }

@@ -47,15 +47,15 @@ final class MaskAlignmentScreen extends PuzzleScreen<MaskAlignment.Puzzle> {
         int gridWidth = N * BIG;
         int targetX = x + boardWidth() / 2 - gridWidth - 12;
         int currentX = x + boardWidth() / 2 + 12;
-        TextScale.text(graphics, font, Component.translatable(PuzzleTexts.MASK_TARGET), targetX, y, AccentFrame.LABEL,
+        TextScale.text(graphics, font, Component.translatable(PuzzleTexts.MASK_TARGET), targetX, y, AccentFrame.label(),
                 false);
-        TextScale.text(graphics, font, Component.translatable(PuzzleTexts.MASK_CURRENT), currentX, y, AccentFrame.LABEL,
-                false);
+        TextScale.text(graphics, font, Component.translatable(PuzzleTexts.MASK_CURRENT), currentX, y,
+                AccentFrame.label(), false);
         for (int bit = 0; bit < N * N; bit++) {
             boolean wanted = (target >>> bit & 1) != 0;
             boolean open = (exposed >>> bit & 1) != 0;
-            cell(graphics, targetX, y + LABEL, bit, BIG, wanted ? AccentFrame.ACCENT : AccentFrame.SLOT);
-            int colour = open && wanted ? LIT : open ? AMBER : wanted ? RED : AccentFrame.SLOT;
+            cell(graphics, targetX, y + LABEL, bit, BIG, wanted ? AccentFrame.accent() : AccentFrame.slot());
+            int colour = open && wanted ? LIT : open ? AMBER : wanted ? RED : AccentFrame.slot();
             cell(graphics, currentX, y + LABEL, bit, BIG, colour);
         }
 
@@ -63,11 +63,11 @@ final class MaskAlignmentScreen extends PuzzleScreen<MaskAlignment.Puzzle> {
         for (int i = 0; i < puzzle.maskCount(); i++) {
             int columnX = maskColumnX(x, i);
             TextScale.text(graphics, font, Component.translatable(PuzzleTexts.MASK_LABEL, i + 1), columnX, maskY,
-                    AccentFrame.LABEL, false);
+                    AccentFrame.label(), false);
             long oriented = MaskAlignment.transform(puzzle.mask(i), config[i]);
             for (int bit = 0; bit < N * N; bit++) {
                 boolean open = (oriented >>> bit & 1) != 0;
-                cell(graphics, columnX, maskY + LABEL, bit, SMALL, open ? AccentFrame.BEVEL : AccentFrame.OUTLINE);
+                cell(graphics, columnX, maskY + LABEL, bit, SMALL, open ? AccentFrame.bevel() : AccentFrame.outline());
             }
             int buttonY = maskY + LABEL + N * SMALL + 4;
             smallButton(graphics, columnX, buttonY, BUTTON_WIDTH, BUTTON_HEIGHT,
@@ -82,7 +82,7 @@ final class MaskAlignmentScreen extends PuzzleScreen<MaskAlignment.Puzzle> {
     private static void cell(GuiGraphicsExtractor graphics, int x, int y, int bit, int size, int colour) {
         int cx = x + bit % N * size;
         int cy = y + bit / N * size;
-        graphics.fill(cx, cy, cx + size, cy + size, AccentFrame.SLOT_EDGE);
+        graphics.fill(cx, cy, cx + size, cy + size, AccentFrame.slotEdge());
         graphics.fill(cx + 1, cy + 1, cx + size - 1, cy + size - 1, colour);
     }
 

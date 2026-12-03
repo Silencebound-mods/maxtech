@@ -169,9 +169,9 @@ public final class AccentTank extends AccentBar {
         int top = y + 1;
         int right = x + width - 1;
         int bottom = y + height - 1;
-        graphics.fill(left, top, right, bottom, Accent.SLOT);
+        graphics.fill(left, top, right, bottom, Accent.palette().slot());
         Optional<StoredKey<?>> key = resource.get();
-        int filled = fill(amount.getAsLong(), capacity.getAsLong(), bottom - top);
+        int filled = eased(fill(amount.getAsLong(), capacity.getAsLong(), bottom - top));
         if (key.isPresent() && filled > 0) {
             drawFill(graphics, key.get(), left, right, bottom, filled);
         }

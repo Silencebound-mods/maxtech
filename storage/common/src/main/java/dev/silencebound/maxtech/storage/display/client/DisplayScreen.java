@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.display.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.crafting.client.KeyDisplay;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
@@ -427,11 +428,11 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
     private void arrange() {
         EditBox box = chartValue;
         if (box != null) {
-            box.setTextColor(chartValueBad ? 0xFFFF6060 : AccentFrame.TEXT);
+            box.setTextColor(chartValueBad ? Accent.palette().red() : AccentFrame.text());
         }
         EditBox targetEdit = targetBox;
         if (targetEdit != null) {
-            targetEdit.setTextColor(targetBad ? 0xFFFF6060 : AccentFrame.TEXT);
+            targetEdit.setTextColor(targetBad ? Accent.palette().red() : AccentFrame.text());
         }
         menu.setSlotHidden(view != View.SETTINGS || custom());
     }
@@ -467,7 +468,7 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
     private void extractPreview(GuiGraphicsExtractor graphics) {
         int x = leftPos + 8;
         int y = topPos + DisplaySetupLayout.PREVIEW_Y;
-        graphics.fill(x, y, x + DisplaySetupLayout.PREVIEW_W, y + DisplaySetupLayout.PREVIEW_H, AccentFrame.SLOT_EDGE);
+        graphics.fill(x, y, x + DisplaySetupLayout.PREVIEW_W, y + DisplaySetupLayout.PREVIEW_H, AccentFrame.slotEdge());
         graphics.fill(x + 1, y + 1, x + DisplaySetupLayout.PREVIEW_W - 1, y + DisplaySetupLayout.PREVIEW_H - 1,
                 0xFF0A1418);
         if (minecraft == null || minecraft.level == null) {
@@ -477,7 +478,7 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
         DisplaySettings settings = current();
         if (shown == null || shown.status() == DisplayUpdate.NO_DATA) {
             AccentFrame.text(graphics, font, Component.translatable(DisplayContent.NO_PREVIEW_KEY), x + 4,
-                    y + DisplaySetupLayout.PREVIEW_H / 2 - 4, DisplaySetupLayout.PREVIEW_W - 8, AccentFrame.LABEL, -1,
+                    y + DisplaySetupLayout.PREVIEW_H / 2 - 4, DisplaySetupLayout.PREVIEW_W - 8, AccentFrame.label(), -1,
                     -1);
             return;
         }
@@ -495,11 +496,11 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
     protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
         switch (view) {
             case PRESETS -> AccentFrame.text(graphics, font, Component.translatable(DisplayContent.PRESETS_TITLE_KEY),
-                    8, DisplaySetupLayout.PREVIEW_Y + 4, imageWidth - 16, AccentFrame.TEXT, xm, ym);
+                    8, DisplaySetupLayout.PREVIEW_Y + 4, imageWidth - 16, AccentFrame.text(), xm, ym);
             case SOURCES -> {
                 for (int i = 0; i < pickerLabels.size(); i++) {
                     AccentFrame.text(graphics, font, pickerLabels.get(i), 8, pickerLabelY.get(i), imageWidth - 16,
-                            AccentFrame.LABEL, xm, ym);
+                            AccentFrame.label(), xm, ym);
                 }
                 return;
             }
@@ -510,7 +511,7 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
     private void settingsLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
         if (custom()) {
             AccentFrame.text(graphics, font, Component.translatable(TemplateTexts.CUSTOM_HINT), 8,
-                    DisplayMenu.SLOT_Y + 4, imageWidth - 16, AccentFrame.LABEL, xm, ym);
+                    DisplayMenu.SLOT_Y + 4, imageWidth - 16, AccentFrame.label(), xm, ym);
             return;
         }
         DisplaySettings settings = current();
@@ -519,19 +520,19 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
             if (chartValueBad && box != null) {
                 AccentFrame.text(graphics, font,
                         Component.translatable(DisplayContent.CHART_BAD_VALUE_KEY, box.getValue()), 8,
-                        DisplaySetupLayout.ROW_WINDOW + 20, imageWidth - 16, 0xFFFF6060, xm, ym);
+                        DisplaySetupLayout.ROW_WINDOW + 20, imageWidth - 16, Accent.palette().red(), xm, ym);
             }
         } else {
             AccentButton button = nextTag;
             int right = button != null && button.visible ? button.getX() - leftPos - 4 : imageWidth - 8;
             int left = DisplayControls.usesItem(settings.source()) ? 30 : 8;
-            AccentFrame.text(graphics, font, subject(), left, DisplayMenu.SLOT_Y + 4, right - left, AccentFrame.LABEL,
+            AccentFrame.text(graphics, font, subject(), left, DisplayMenu.SLOT_Y + 4, right - left, AccentFrame.label(),
                     xm, ym);
         }
         if (!DisplayControls.usesTarget(settings) && !DisplayControls.isChart(settings)
                 && DisplayControls.hasModes(settings.source()) && menu.graphsLocked()) {
             AccentFrame.text(graphics, font, Component.translatable(DisplayContent.GRAPHS_LOCKED_KEY), 8,
-                    DisplaySetupLayout.ROW_EXTRA + 4, imageWidth - 16, AccentFrame.LABEL, xm, ym);
+                    DisplaySetupLayout.ROW_EXTRA + 4, imageWidth - 16, AccentFrame.label(), xm, ym);
         }
     }
 

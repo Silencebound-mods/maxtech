@@ -272,13 +272,13 @@ public final class TemplateLayout {
     /** The RGB of a template colour: Lib's Accent palette. */
     public static int rgb(DisplayTemplate.Colour colour) {
         return 0xFFFFFF & switch (colour) {
-            case CYAN -> Accent.BAR_TOP;
-            case AMBER -> Accent.AMBER;
-            case GREEN -> Accent.GREEN;
-            case RED -> Accent.RED;
-            case GOLD -> Accent.GOLD;
-            case DIM -> Accent.LABEL;
-            case BRIGHT -> Accent.BRIGHT;
+            case CYAN -> Accent.theme().barTop();
+            case AMBER -> Accent.palette().amber();
+            case GREEN -> Accent.palette().green();
+            case RED -> Accent.palette().red();
+            case GOLD -> Accent.palette().gold();
+            case DIM -> Accent.palette().label();
+            case BRIGHT -> Accent.palette().bright();
         };
     }
 

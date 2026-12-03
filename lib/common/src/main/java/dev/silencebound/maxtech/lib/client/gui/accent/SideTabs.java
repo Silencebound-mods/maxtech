@@ -67,7 +67,7 @@ public final class SideTabs {
 
     /** How urgent a badge is. */
     public enum Level {
-        WARN(Accent.AMBER), ERROR(Accent.RED);
+        WARN(Accent.palette().amber()), ERROR(Accent.palette().red());
 
         private final int colour;
 
@@ -366,10 +366,10 @@ public final class SideTabs {
         }
         Tab tab = tabs.get(open);
         Accent.box(graphics, box.x(), box.y(), box.width(), box.height());
-        Accent.text(graphics, font, tab.title, box.x() + PAD, box.y() + PAD, box.width() - 2 * PAD, Accent.TEXT, mouseX,
-                mouseY);
+        Accent.text(graphics, font, tab.title, box.x() + PAD, box.y() + PAD, box.width() - 2 * PAD,
+                Accent.theme().text(), mouseX, mouseY);
         int lineY = box.y() + PAD + TextScale.lineHeight(font) + 1;
-        graphics.fill(box.x() + 3, lineY, box.right() - 3, lineY + 1, Accent.ACCENT);
+        graphics.fill(box.x() + 3, lineY, box.right() - 3, lineY + 1, Accent.theme().accent());
         tab.flyout.extract(graphics, font, content(box), mouseX, mouseY);
     }
 
@@ -476,9 +476,9 @@ public final class SideTabs {
                 Accent.face(graphics, getX(), getY(), width, height, isHovered());
             }
             tab.icon.drawCentred(graphics, getX(), getY(), width, height,
-                    lit || isHovered() ? Accent.BAR_TOP : Accent.TEXT);
+                    lit || isHovered() ? Accent.theme().barTop() : Accent.theme().text());
             if (tab.changed.getAsBoolean()) {
-                Accent.dot(graphics, getX() + 2, getBottom() - 2 - DOT, DOT, Accent.BAR_TOP);
+                Accent.dot(graphics, getX() + 2, getBottom() - 2 - DOT, DOT, Accent.theme().barTop());
             }
             if (badge != null) {
                 Accent.dot(graphics, getRight() - 1 - BADGE, getY() + 1, BADGE, badge.level().colour());

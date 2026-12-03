@@ -11,26 +11,26 @@ import org.jetbrains.annotations.ApiStatus;
 @ApiStatus.Experimental
 public enum AccentStatus {
     /** Running, online, done. */
-    OK(Accent.GREEN),
+    OK,
     /** Paused, waiting, low. */
-    WARN(Accent.AMBER),
+    WARN,
     /** Failed or broken; needs the player. */
-    ERROR(Accent.RED),
+    ERROR,
     /** Switched off or unknown. */
-    OFF(Accent.DIM);
+    OFF;
 
     /** A dot's size, its rim included. */
     public static final int SIZE = 5;
 
-    private final int colour;
-
-    AccentStatus(int colour) {
-        this.colour = colour;
-    }
-
-    /** The state's colour (ARGB). */
+    /** The state's colour (ARGB) in the current GUI theme. */
     public int colour() {
-        return colour;
+        Palette palette = Accent.palette();
+        return switch (this) {
+            case OK -> palette.green();
+            case WARN -> palette.amber();
+            case ERROR -> palette.red();
+            case OFF -> palette.dim();
+        };
     }
 
     /** The dot's top for a line of text {@code textHeight} tall at {@code y}. */

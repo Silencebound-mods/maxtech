@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.display.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.Icon;
 import dev.silencebound.maxtech.lib.api.client.gui.IconButton;
@@ -133,7 +134,7 @@ public final class DisplayTextScreen extends ExtractScreen {
         EditBox searchBox = new EditBox(font, left + PAD + 74, top + ROW_ICON + 1, INNER - 74, 14, Component.empty());
         searchBox.setHint(Component.translatable(DisplayContent.SEARCH_HINT_KEY));
         searchBox.setMaxLength(48);
-        searchBox.setTextColor(AccentFrame.TEXT);
+        searchBox.setTextColor(AccentFrame.text());
         searchBox.setResponder(this::search);
         addRenderableWidget(searchBox);
         for (int i = 0; i < RESULTS; i++) {
@@ -338,7 +339,7 @@ public final class DisplayTextScreen extends ExtractScreen {
         super.extractBackground(graphics, mouseX, mouseY, a);
         AccentFrame.panel(graphics, font, left, top, WIDTH, HEIGHT, title, mouseX, mouseY);
         graphics.fill(left + PAD - 1, top + ROW_RESULTS - 1, left + PAD + RESULTS * 18 - 1, top + ROW_RESULTS + 17,
-                AccentFrame.SLOT);
+                AccentFrame.slot());
         graphics.fill(left + PAD, top + ROW_PREVIEW, left + PAD + INNER, top + ROW_PREVIEW + PREVIEW_HEIGHT,
                 PREVIEW_BACKGROUND);
     }
@@ -350,7 +351,7 @@ public final class DisplayTextScreen extends ExtractScreen {
         Component status = problem
                 .orElseGet(() -> Component.translatable(DisplayContent.LENGTH_KEY, text.length(), RichText.MAX_LENGTH));
         AccentFrame.text(graphics, font, status, left + PAD, top + ROW_STATUS, INNER,
-                problem.isPresent() ? 0xFFE0A040 : AccentFrame.LABEL, mouseX, mouseY);
+                problem.isPresent() ? Accent.palette().amber() : AccentFrame.label(), mouseX, mouseY);
 
     }
 

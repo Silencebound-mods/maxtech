@@ -256,7 +256,7 @@ final class TerminalRail extends ExtractWidget {
         if (expanded) {
             graphics.blitSprite(RenderPipelines.GUI_TEXTURED, COLLAPSE_ICON, cx + 3, cy - 2, ICON, ICON, 0xFFFFFFFF);
             graphics.text(font, Component.translatable(TerminalContent.RAIL_COLLAPSE_KEY), cx + 3 + ICON + 1,
-                    cy + (RailLayout.COLLAPSE_HEIGHT - 8) / 2 + 1, AccentFrame.TEXT, false);
+                    cy + (RailLayout.COLLAPSE_HEIGHT - 8) / 2 + 1, AccentFrame.text(), false);
         } else {
             graphics.blitSprite(RenderPipelines.GUI_TEXTURED, EXPAND_ICON, cx + (cw - ICON) / 2, cy - 2, ICON, ICON,
                     0xFFFFFFFF);
@@ -274,7 +274,7 @@ final class TerminalRail extends ExtractWidget {
     private void heading(GuiGraphicsExtractor graphics, Font font, int y, String key) {
         if (y >= 0) {
             graphics.text(font, Component.translatable(key), getX() + RailLayout.PAD + 3, getY() + y + 1,
-                    AccentFrame.LABEL, false);
+                    AccentFrame.label(), false);
         }
     }
 
@@ -284,7 +284,7 @@ final class TerminalRail extends ExtractWidget {
         for (Row row : rows.rows()) {
             if (previous != null && row.group() != previous) {
                 int y = getY() + row.y() - RailLayout.GROUP_GAP / 2;
-                graphics.fill(getX() + 4, y, getX() + width - 4, y + 1, AccentFrame.SLOT_EDGE);
+                graphics.fill(getX() + 4, y, getX() + width - 4, y + 1, AccentFrame.slotEdge());
             }
             previous = row.group();
         }
@@ -307,10 +307,10 @@ final class TerminalRail extends ExtractWidget {
         }
         if (expanded) {
             if (lit || hovered) {
-                graphics.fill(rx, ry, rx + rw, ry + row.height(), AccentFrame.SLOT);
+                graphics.fill(rx, ry, rx + rw, ry + row.height(), AccentFrame.slot());
             }
             if (lit) {
-                graphics.fill(rx, ry, rx + 2, ry + row.height(), AccentFrame.BAR_TOP);
+                graphics.fill(rx, ry, rx + 2, ry + row.height(), AccentFrame.barTop());
             }
         } else {
             rx = getX() + (width - RailLayout.ICON_ROW) / 2;
@@ -326,7 +326,7 @@ final class TerminalRail extends ExtractWidget {
             int room = rx + rw - labelX - BADGE_ROOM - 2;
             String label = TextFit.fit(label(row).getString(), room, font::width);
             graphics.text(font, label, labelX, ry + (row.height() - 8) / 2,
-                    lit ? AccentFrame.BAR_TOP : enabled ? AccentFrame.TEXT : AccentFrame.LABEL, false);
+                    lit ? AccentFrame.barTop() : enabled ? AccentFrame.text() : AccentFrame.label(), false);
             if (enabled) {
                 marker(graphics, row, rx + rw - BADGE_ROOM, ry + row.height() / 2, badge, lit);
             }
@@ -344,10 +344,10 @@ final class TerminalRail extends ExtractWidget {
         }
         List<String> searches = view.searches();
         if (lit || hovered) {
-            graphics.fill(rx, ry, rx + rw, ry + row.height(), AccentFrame.SLOT);
+            graphics.fill(rx, ry, rx + rw, ry + row.height(), AccentFrame.slot());
         }
         if (lit) {
-            graphics.fill(rx, ry, rx + 2, ry + row.height(), AccentFrame.BAR_TOP);
+            graphics.fill(rx, ry, rx + 2, ry + row.height(), AccentFrame.barTop());
         }
         boolean save = row.index() >= searches.size();
         String text = save ? saveLabel() : searches.get(row.index());
@@ -358,7 +358,7 @@ final class TerminalRail extends ExtractWidget {
             textX = rx + 1 + ICON;
         }
         graphics.text(font, TextFit.fit(text, rx + rw - textX - 2, font::width), textX, ry + (row.height() - 8) / 2,
-                lit ? AccentFrame.BAR_TOP : save ? AccentFrame.LABEL : AccentFrame.TEXT, false);
+                lit ? AccentFrame.barTop() : save ? AccentFrame.label() : AccentFrame.text(), false);
     }
 
     /** The save row's text without its leading "+ ": the row has its own icon. */
@@ -403,7 +403,7 @@ final class TerminalRail extends ExtractWidget {
         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, icon, x, y, ICON, ICON, tint);
         if (row.group() == Group.VIEW && view != null && view.filterActive()) {
             // Something is not at its default: a cyan corner says so.
-            graphics.fill(x + ICON - 4, y + 1, x + ICON - 1, y + 4, AccentFrame.BAR_TOP);
+            graphics.fill(x + ICON - 4, y + 1, x + ICON - 1, y + 4, AccentFrame.barTop());
         }
     }
 
@@ -414,12 +414,12 @@ final class TerminalRail extends ExtractWidget {
             Accent.dot(graphics, x + 1, midY - SideTabs.BADGE / 2, SideTabs.BADGE, badge.level().colour());
         } else if (row.group() != Group.SCREENS) {
             for (int i = 0; i < 3; i++) {
-                graphics.fill(x + i * 2, midY, x + i * 2 + 1, midY + 1, AccentFrame.LABEL);
+                graphics.fill(x + i * 2, midY, x + i * 2 + 1, midY + 1, AccentFrame.label());
             }
         } else if (!lit) {
             for (int i = 0; i < 3; i++) {
-                graphics.fill(x + i, midY - 2 + i, x + i + 1, midY - 1 + i, AccentFrame.LABEL);
-                graphics.fill(x + i, midY + 2 - i, x + i + 1, midY + 3 - i, AccentFrame.LABEL);
+                graphics.fill(x + i, midY - 2 + i, x + i + 1, midY - 1 + i, AccentFrame.label());
+                graphics.fill(x + i, midY + 2 - i, x + i + 1, midY + 3 - i, AccentFrame.label());
             }
         }
     }
@@ -506,7 +506,7 @@ final class TerminalRail extends ExtractWidget {
 
     /** Why a greyed row is greyed: the terminal's status line ("No power" and so on). */
     private Component unavailable() {
-        return Component.translatable(menu.status().translationKey()).withColor(AccentFrame.LABEL);
+        return Component.translatable(menu.status().translationKey()).withColor(AccentFrame.label());
     }
 
     @Override

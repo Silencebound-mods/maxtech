@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.world.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
@@ -31,7 +32,6 @@ public final class WorldScreen extends DeviceScreen<WorldMenu> {
     private static final int BUTTON_X = 8;
     private static final int BUTTON_WIDTH = 48;
     private static final int BUTTON_HEIGHT = 16;
-    private static final int AMBER = 0xFFC48A3A;
 
     public WorldScreen(WorldMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, WorldMenu.WIDTH, WorldMenu.HEIGHT);
@@ -96,32 +96,33 @@ public final class WorldScreen extends DeviceScreen<WorldMenu> {
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
         TextScale.text(graphics, font, Component.translatable(WorldContent.FILTER_LABEL_KEY), WorldMenu.FILTER_X,
-                WorldMenu.FILTER_Y - 11, AccentFrame.LABEL, false);
+                WorldMenu.FILTER_Y - 11, AccentFrame.label(), false);
         if (menu.hasTool()) {
             TextScale.text(graphics, font, Component.translatable(WorldContent.TOOL_LABEL_KEY), WorldMenu.TOOL_X,
-                    WorldMenu.TOOL_Y - 11, AccentFrame.LABEL, false);
+                    WorldMenu.TOOL_Y - 11, AccentFrame.label(), false);
         }
         if (menu.kind().modeCount() > 1) {
             AccentFrame.text(graphics, font, Component.translatable(menu.kind().modeKey(menu.mode())), BUTTON_X,
-                    WorldMenu.FILTER_Y + 4, WorldMenu.FILTER_X - 4 - BUTTON_X, AccentFrame.TEXT, xm, ym);
+                    WorldMenu.FILTER_Y + 4, WorldMenu.FILTER_X - 4 - BUTTON_X, AccentFrame.text(), xm, ym);
         }
         if (menu.kind().actionCount() > 1) {
             AccentFrame.text(graphics, font, Component.translatable(menu.kind().actionKey(menu.action())), BUTTON_X,
-                    WorldMenu.FILTER_Y + 4 + BUTTON_HEIGHT + 4, WorldMenu.FILTER_X - 4 - BUTTON_X, AccentFrame.TEXT, xm,
-                    ym);
+                    WorldMenu.FILTER_Y + 4 + BUTTON_HEIGHT + 4, WorldMenu.FILTER_X - 4 - BUTTON_X, AccentFrame.text(),
+                    xm, ym);
         }
         for (int i = 0; i < WorldFilter.SIZE; i++) {
             if (menu.tagIndex(i) != WorldFilter.EXACT) {
                 Slot slot = menu.slots.get(i);
-                TextScale.text(graphics, font, "#", slot.x + 11, slot.y - 1, AccentFrame.TEXT, true);
+                TextScale.text(graphics, font, "#", slot.x + 11, slot.y - 1, AccentFrame.text(), true);
             }
         }
         if (menu.researched()) {
             TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY + 1,
-                    AccentFrame.LABEL, false);
+                    AccentFrame.label(), false);
         } else {
             AccentFrame.text(graphics, font, Component.translatable(WorldContent.NEEDS_RESEARCH_LABEL_KEY, title),
-                    inventoryLabelX, inventoryLabelY + 1, imageWidth - 2 * inventoryLabelX, AMBER, xm, ym);
+                    inventoryLabelX, inventoryLabelY + 1, imageWidth - 2 * inventoryLabelX, Accent.palette().amber(),
+                    xm, ym);
         }
     }
 

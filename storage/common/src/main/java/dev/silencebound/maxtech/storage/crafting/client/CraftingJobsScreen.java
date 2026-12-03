@@ -297,17 +297,17 @@ public final class CraftingJobsScreen extends TerminalSubScreen {
             Component empty = Component
                     .translatable(order.isEmpty() ? RequestContent.JOBS_EMPTY_KEY : RequestContent.PLANNING_KEY);
             AccentFrame.text(graphics, font, empty, textX, top + 12, WIDTH - MARGIN - 62 - 4 - textX + left,
-                    AccentFrame.LABEL, mouseX, mouseY);
+                    AccentFrame.label(), mouseX, mouseY);
         } else {
             KeyDisplay.draw(graphics, view.key(), textX, top + 8);
             String name = KeyDisplay.amount(view.key(), view.amount()) + " x "
                     + KeyDisplay.name(view.key()).getString();
             AccentFrame.text(graphics, font, Component.literal(name), textX + 20, top + 12, WIDTH - 2 * MARGIN - 106,
-                    AccentFrame.TEXT, mouseX, mouseY);
+                    AccentFrame.text(), mouseX, mouseY);
             JobState state = data.jobState();
             int stateColour = state == JobState.PARTIAL
                     ? StatusPalette.warn()
-                    : state == JobState.DONE ? StatusPalette.good() : AccentFrame.TEXT;
+                    : state == JobState.DONE ? StatusPalette.good() : AccentFrame.text();
             String stateMark = state == JobState.PARTIAL
                     ? StatusPalette.mark(StatusPalette.Tone.WARN)
                     : state == JobState.DONE ? StatusPalette.mark(StatusPalette.Tone.GOOD) : "";
@@ -316,7 +316,7 @@ public final class CraftingJobsScreen extends TerminalSubScreen {
             if (index >= 0) {
                 Component position = Component.translatable(RequestContent.JOB_INDEX_KEY, index + 1, order.size());
                 positionX -= font.width(position);
-                TextScale.text(graphics, font, position, positionX, top + 29, AccentFrame.LABEL, false);
+                TextScale.text(graphics, font, position, positionX, top + 29, AccentFrame.label(), false);
             }
             AccentFrame.text(graphics, font,
                     Component.literal(stateMark).append(Component.translatable(RequestContent.stateKey(state))),
@@ -324,13 +324,13 @@ public final class CraftingJobsScreen extends TerminalSubScreen {
             long percent = percent(summary, state);
             Component done = Component.translatable(RequestContent.JOB_PROGRESS_KEY, percent);
             int doneX = left + WIDTH - MARGIN - font.width(done);
-            TextScale.text(graphics, font, done, doneX, top + 40, AccentFrame.LABEL, false);
+            TextScale.text(graphics, font, done, doneX, top + 40, AccentFrame.label(), false);
             AccentFrame.text(graphics, font, cpuLine(summary), left + MARGIN, top + 40, doneX - 6 - left - MARGIN,
-                    AccentFrame.LABEL, mouseX, mouseY);
+                    AccentFrame.label(), mouseX, mouseY);
             int barX = left + MARGIN;
             int barWidth = WIDTH - 2 * MARGIN;
-            graphics.fill(barX, top + 51, barX + barWidth, top + 55, AccentFrame.SLOT_EDGE);
-            graphics.fill(barX, top + 51, barX + (int) (barWidth * percent / 100), top + 55, AccentFrame.BAR_TOP);
+            graphics.fill(barX, top + 51, barX + barWidth, top + 55, AccentFrame.slotEdge());
+            graphics.fill(barX, top + 51, barX + (int) (barWidth * percent / 100), top + 55, AccentFrame.barTop());
         }
         String notice = data.notice();
         if (notice != null) {

@@ -45,7 +45,6 @@ public final class RecordsPanel {
     private static final int REMOVE_WIDTH = 14;
     private static final int ADD_WIDTH = 70;
     private static final int REFRESH_TICKS = 20;
-    private static final int HEADER_COLOUR = AccentFrame.ACCENT | 0xFF000000;
 
     private final int containerId;
     private int page = RecordsView.TELEMETRY;
@@ -98,12 +97,12 @@ public final class RecordsPanel {
         RecordsView view = view();
         if (view == null) {
             AccentFrame.text(graphics, font, Component.translatable(RecordTexts.WAITING), x, top, width,
-                    AccentFrame.LABEL, mouseX, mouseY);
+                    AccentFrame.label(), mouseX, mouseY);
             return;
         }
         Component blocked = blocked(view);
         if (blocked != null) {
-            AccentFrame.text(graphics, font, blocked, x, top, width, AccentFrame.LABEL, mouseX, mouseY);
+            AccentFrame.text(graphics, font, blocked, x, top, width, AccentFrame.label(), mouseX, mouseY);
             return;
         }
         switch (page) {
@@ -140,7 +139,7 @@ public final class RecordsPanel {
         AccentFrame.text(graphics, font,
                 Component.translatable(AnalyzerTexts.HISTORY_SPAN, InfoFormat.number(telemetry.operations().size()),
                         InfoFormat.number(telemetry.sampleTicks() / 20)),
-                x, top, width, AccentFrame.LABEL, mouseX, mouseY);
+                x, top, width, AccentFrame.label(), mouseX, mouseY);
         graph(graphics, font, top + 12, AnalyzerTexts.HISTORY_OPERATIONS, telemetry.operations());
         graph(graphics, font, top + 12 + GRAPH_HEIGHT + 14, AnalyzerTexts.HISTORY_ENERGY, telemetry.energyIn());
     }
@@ -151,7 +150,7 @@ public final class RecordsPanel {
         for (int i = 0; i < values.size(); i++) {
             peak = Math.max(peak, values.getLong(i));
         }
-        TextScale.text(graphics, font, Component.translatable(key, InfoFormat.number(peak)), x, top, AccentFrame.TEXT,
+        TextScale.text(graphics, font, Component.translatable(key, InfoFormat.number(peak)), x, top, AccentFrame.text(),
                 false);
         int boxTop = top + 10;
         AccentFrame.box(graphics, x, boxTop, width, GRAPH_HEIGHT);
@@ -168,7 +167,7 @@ public final class RecordsPanel {
             int bx = start + (i - first) * bar;
             if (height > 0) {
                 graphics.fill(bx, boxTop + GRAPH_HEIGHT - 2 - height, bx + Math.max(1, bar - 1),
-                        boxTop + GRAPH_HEIGHT - 2, AccentFrame.BAR_TOP);
+                        boxTop + GRAPH_HEIGHT - 2, AccentFrame.barTop());
             }
         }
     }
@@ -187,12 +186,12 @@ public final class RecordsPanel {
         AccentFrame.text(graphics, font,
                 Component.translatable(RecordTexts.LEDGER_HEADER, Integer.toString(ledger.days()),
                         Integer.toString(rows.size())),
-                x, top + PAGE_HEIGHT + 3, width, AccentFrame.LABEL, mouseX, mouseY);
+                x, top + PAGE_HEIGHT + 3, width, AccentFrame.label(), mouseX, mouseY);
         int listTop = top + PAGE_HEIGHT + 15;
         AccentFrame.box(graphics, x - 2, listTop - 2, width + 4, LEDGER_ROWS * LEDGER_ROW + 4);
         if (rows.isEmpty()) {
             TextScale.text(graphics, font, Component.translatable(RecordTexts.LEDGER_EMPTY), x, listTop + 4,
-                    AccentFrame.LABEL, false);
+                    AccentFrame.label(), false);
         }
         ledgerScroll = Math.clamp(ledgerScroll, 0, Math.max(0, rows.size() - LEDGER_ROWS));
         int right = x + width;
@@ -209,14 +208,14 @@ public final class RecordsPanel {
             int outX = right - font.width(out);
             int inX = outX - 6 - font.width(in);
             AccentFrame.text(graphics, font, KeyDisplay.name(row.key()), x + 20, textY, inX - (x + 20) - 4,
-                    AccentFrame.TEXT, mouseX, mouseY);
-            TextScale.text(graphics, font, in, inX, textY, AccentFrame.BAR_TOP, false);
-            TextScale.text(graphics, font, out, outX, textY, AccentFrame.LABEL, false);
+                    AccentFrame.text(), mouseX, mouseY);
+            TextScale.text(graphics, font, in, inX, textY, AccentFrame.barTop(), false);
+            TextScale.text(graphics, font, out, outX, textY, AccentFrame.label(), false);
         }
         if (ledger.unrecorded() > 0) {
             AccentFrame.text(graphics, font,
                     Component.translatable(RecordTexts.LEDGER_UNRECORDED, Long.toString(ledger.unrecorded())), x,
-                    listTop + LEDGER_ROWS * LEDGER_ROW + 4, width, AccentFrame.LABEL, mouseX, mouseY);
+                    listTop + LEDGER_ROWS * LEDGER_ROW + 4, width, AccentFrame.label(), mouseX, mouseY);
         }
     }
 
@@ -238,12 +237,12 @@ public final class RecordsPanel {
         boolean may = view.has(RecordsView.MAY_CONFIGURE);
         List<RecordsView.Rule> rules = alarms.rules();
         AccentFrame.text(graphics, font, Component.translatable(RecordTexts.ALARM_HEADER,
-                InfoFormat.number(rules.size()), InfoFormat.number(alarms.max())), x, top, width, HEADER_COLOUR, mouseX,
-                mouseY);
+                InfoFormat.number(rules.size()), InfoFormat.number(alarms.max())), x, top, width, AccentFrame.accent(),
+                mouseX, mouseY);
         int listTop = top + 12;
         if (rules.isEmpty()) {
             AccentFrame.text(graphics, font, Component.translatable(RecordTexts.ALARM_NONE), x, listTop, width,
-                    AccentFrame.LABEL, mouseX, mouseY);
+                    AccentFrame.label(), mouseX, mouseY);
         }
         ruleScroll = Math.clamp(ruleScroll, 0, Math.max(0, rules.size() - RULE_ROWS));
         for (int i = 0; i < RULE_ROWS && ruleScroll + i < rules.size(); i++) {
@@ -267,7 +266,7 @@ public final class RecordsPanel {
                     .append("  ")
                     .append(Component.translatable(rule.output() ? RecordTexts.ALARM_ON : RecordTexts.ALARM_OFF));
             AccentFrame.text(graphics, font, line, x, rowTop + BUTTON_HEIGHT + 2, width,
-                    rule.output() ? StatusPalette.warn() : AccentFrame.LABEL, mouseX, mouseY);
+                    rule.output() ? StatusPalette.warn() : AccentFrame.label(), mouseX, mouseY);
         }
         int below = listTop + RULE_ROWS * RULE_ROW + 2;
         button(graphics, font, x, below, ADD_WIDTH, Component.translatable(RecordTexts.ALARM_ADD),

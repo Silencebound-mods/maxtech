@@ -37,8 +37,8 @@ public final class BulkDriveScreen extends DeviceScreen<BulkDriveMenu> {
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
         AccentFrame.text(graphics, font, BulkTexts.contents(menu.contents()), 30, ROW_CONTENTS + 4, imageWidth - 38,
-                AccentFrame.TEXT, xm, ym);
+                AccentFrame.text(), xm, ym);
         AccentFrame.text(graphics, font, Component.translatable(BulkTexts.HELP), 8, ROW_HELP, imageWidth - 16,
-                AccentFrame.LABEL, xm, ym);
+                AccentFrame.label(), xm, ym);
     }
 }

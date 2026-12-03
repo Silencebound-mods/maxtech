@@ -102,19 +102,19 @@ public final class ConditionScreen extends ExtractContainerScreen<ConditionMenu>
     protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
         AccentButton button = next;
         int subjectRight = button != null && button.visible ? button.getX() - leftPos - 4 : imageWidth - 8;
-        AccentFrame.text(graphics, font, subject(), 30, ConditionMenu.SLOT_Y + 4, subjectRight - 30, AccentFrame.LABEL,
-                xm, ym);
+        AccentFrame.text(graphics, font, subject(), 30, ConditionMenu.SLOT_Y + 4, subjectRight - 30,
+                AccentFrame.label(), xm, ym);
         if (menu.type() != ConditionType.LOGIC && !menu.type().channel() && !menu.type().crafting()) {
             String threshold = InfoFormat.number(menu.threshold()) + (menu.type().percent() ? "%" : "");
             AccentFrame.text(graphics, font, Component.translatable(ConditionTexts.THRESHOLD, threshold), 58,
-                    ROW_SIDE + 4, imageWidth - 8 - 58, AccentFrame.LABEL, xm, ym);
+                    ROW_SIDE + 4, imageWidth - 8 - 58, AccentFrame.label(), xm, ym);
         }
         // The output sits on the inventory label's line, right-aligned: beside the threshold it had no room.
         Component output = Component.translatable(menu.output() ? ConditionTexts.OUTPUT_ON : ConditionTexts.OUTPUT_OFF);
         int outputX = imageWidth - 8 - font.width(output);
-        TextScale.text(graphics, font, output, outputX, inventoryLabelY + 1, AccentFrame.LABEL, false);
+        TextScale.text(graphics, font, output, outputX, inventoryLabelY + 1, AccentFrame.label(), false);
         AccentFrame.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY + 1,
-                outputX - 6 - inventoryLabelX, AccentFrame.LABEL, xm, ym);
+                outputX - 6 - inventoryLabelX, AccentFrame.label(), xm, ym);
     }
 
     /** What the condition watches, worked out from the synced indices with the same lists the server uses. */

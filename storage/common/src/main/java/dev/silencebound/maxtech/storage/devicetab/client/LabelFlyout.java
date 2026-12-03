@@ -74,7 +74,7 @@ public final class LabelFlyout implements SideTabs.Flyout {
         box.setHint(Component.translatable(LabelContent.HINT_KEY));
         box.setTooltip(Tooltip.create(Component.translatable(LabelContent.HELP_KEY)));
         box.setResponder(this::typed);
-        box.setTextColor(Accent.TEXT);
+        box.setTextColor(Accent.theme().text());
         add.accept(box);
         int swatchY = content.y() + AccentButton.COMPACT_HEIGHT + GAP + captionHeight();
         for (int i = 0; i < DYES.length; i++) {
@@ -102,7 +102,7 @@ public final class LabelFlyout implements SideTabs.Flyout {
     @Override
     public void extract(GuiGraphicsExtractor graphics, Font font, SideTabs.Rect content, int mouseX, int mouseY) {
         TextScale.text(graphics, font, Component.translatable(LabelContent.COLOUR_KEY), content.x(),
-                content.y() + AccentButton.COMPACT_HEIGHT + GAP, Accent.LABEL, false);
+                content.y() + AccentButton.COMPACT_HEIGHT + GAP, Accent.palette().label(), false);
     }
 
     private void typed(String value) {

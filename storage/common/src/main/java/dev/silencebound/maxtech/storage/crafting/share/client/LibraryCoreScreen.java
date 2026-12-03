@@ -67,8 +67,8 @@ public final class LibraryCoreScreen extends ExtractContainerScreen<LibraryCoreM
         Component hint = Component.translatable(ShareContent.IMPORT_HINT_KEY, newRecipes());
         return menu.held() == 0
                 ? hint
-                : CommonComponents.joinLines(hint,
-                        Component.translatable(ShareContent.IMPORT_HELD_KEY, menu.held()).withColor(Accent.LABEL));
+                : CommonComponents.joinLines(hint, Component.translatable(ShareContent.IMPORT_HELD_KEY, menu.held())
+                        .withColor(Accent.palette().label()));
     }
 
     @Override
@@ -97,29 +97,29 @@ public final class LibraryCoreScreen extends ExtractContainerScreen<LibraryCoreM
     protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
         int width = imageWidth - 2 * MARGIN;
         AccentFrame.text(graphics, font, Component.translatable(ShareContent.RECIPES_KEY, menu.size(), menu.capacity()),
-                MARGIN, 20, width - 60, AccentFrame.TEXT, xm, ym);
+                MARGIN, 20, width - 60, AccentFrame.text(), xm, ym);
         Component shelves = Component.translatable(ShareContent.SHELVES_KEY, menu.shelves());
         TextScale.text(graphics, font, shelves, imageWidth - MARGIN - TextScale.width(font, shelves), 20,
-                AccentFrame.LABEL, false);
+                AccentFrame.label(), false);
         AccentFrame.text(graphics, font, Component.translatable(ShareContent.MEMORY_KEY, menu.memories(1),
-                menu.memories(2), menu.memories(3), menu.memories(4)), MARGIN, 42, width, AccentFrame.LABEL, xm, ym);
+                menu.memories(2), menu.memories(3), menu.memories(4)), MARGIN, 42, width, AccentFrame.label(), xm, ym);
         AccentFrame.text(graphics, font, Component.translatable(ShareContent.SHARE_KEY), MARGIN, 58, width,
-                AccentFrame.ACCENT, xm, ym);
+                AccentFrame.accent(), xm, ym);
         Component line = result();
-        int colour = AccentFrame.LABEL;
+        int colour = AccentFrame.label();
         if (line == null) {
             line = status();
-            colour = line == null ? AccentFrame.LABEL : Accent.AMBER;
+            colour = line == null ? AccentFrame.label() : Accent.palette().amber();
         }
         if (line == null && menu.noData()) {
             line = Component.translatable(ShareContent.NO_DATA_KEY);
-            colour = Accent.AMBER;
+            colour = Accent.palette().amber();
         }
         if (line == null) {
             line = Component.translatable(menu.canShare() ? ShareContent.MORE_KEY : ShareContent.VIEW_ONLY_KEY);
         }
         AccentFrame.text(graphics, font, line, MARGIN, 96, width, colour, xm, ym);
-        TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY + 1, AccentFrame.LABEL,
+        TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY + 1, AccentFrame.label(),
                 false);
     }
 

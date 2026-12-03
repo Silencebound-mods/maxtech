@@ -54,15 +54,15 @@ final class WaveformTuningScreen extends PuzzleScreen<WaveformTuning.Puzzle> {
 
     @Override
     protected void extractBoard(GuiGraphicsExtractor graphics, int x, int y, int mouseX, int mouseY) {
-        graphics.fill(x - 1, y - 1, x + PLOT_WIDTH + 1, y + PLOT_HEIGHT + 1, AccentFrame.SLOT_EDGE);
-        graphics.fill(x, y, x + PLOT_WIDTH, y + PLOT_HEIGHT, AccentFrame.SLOT);
+        graphics.fill(x - 1, y - 1, x + PLOT_WIDTH + 1, y + PLOT_HEIGHT + 1, AccentFrame.slotEdge());
+        graphics.fill(x, y, x + PLOT_WIDTH, y + PLOT_HEIGHT, AccentFrame.slot());
         for (int i = 1; i < 8; i++) {
             int gx = x + i * PLOT_WIDTH / 8;
-            graphics.fill(gx, y, gx + 1, y + PLOT_HEIGHT, AccentFrame.BEVEL);
+            graphics.fill(gx, y, gx + 1, y + PLOT_HEIGHT, AccentFrame.bevel());
         }
         for (int i = 1; i < 4; i++) {
             int gy = y + i * PLOT_HEIGHT / 4;
-            graphics.fill(x, gy, x + PLOT_WIDTH, gy + 1, AccentFrame.BEVEL);
+            graphics.fill(x, gy, x + PLOT_WIDTH, gy + 1, AccentFrame.bevel());
         }
         plot(graphics, x, y, target, AMBER, true);
         plot(graphics, x, y, config, LIT, false);
@@ -72,13 +72,13 @@ final class WaveformTuningScreen extends PuzzleScreen<WaveformTuning.Puzzle> {
 
         for (int d = 0; d < dialCount(); d++) {
             int rowY = y + dialsY() + d * DIAL_ROW;
-            TextScale.text(graphics, font, dialLabel(d), x, rowY + 1, d == dial ? AccentFrame.TEXT : AccentFrame.LABEL,
-                    false);
+            TextScale.text(graphics, font, dialLabel(d), x, rowY + 1,
+                    d == dial ? AccentFrame.text() : AccentFrame.label(), false);
             int trackX = x + LABEL_WIDTH;
             int trackWidth = PLOT_WIDTH - LABEL_WIDTH;
             graphics.fill(trackX - 1, rowY - 1, trackX + trackWidth + 1, rowY + TRACK_HEIGHT + 1,
-                    d == dial ? AccentFrame.ACCENT_DIM : AccentFrame.SLOT_EDGE);
-            graphics.fill(trackX, rowY, trackX + trackWidth, rowY + TRACK_HEIGHT, AccentFrame.SLOT);
+                    d == dial ? AccentFrame.accentDim() : AccentFrame.slotEdge());
+            graphics.fill(trackX, rowY, trackX + trackWidth, rowY + TRACK_HEIGHT, AccentFrame.slot());
             int steps = puzzle.steps(d);
             int knob = trackX + (trackWidth - 4) * config[d] / Math.max(1, steps - 1);
             graphics.fill(knob, rowY - 1, knob + 4, rowY + TRACK_HEIGHT + 1, LIT);

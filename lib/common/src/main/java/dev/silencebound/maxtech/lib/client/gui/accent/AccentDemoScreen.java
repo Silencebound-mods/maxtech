@@ -271,8 +271,8 @@ public final class AccentDemoScreen extends ExtractScreen {
             AccentReadout.draw(graphics, font, left + MAIN - 8 - readoutWidth, stripY, readoutWidth, "RULES", "3 / 8");
         }
         int tagY = stripY + AccentButton.COMPACT_HEIGHT + 4;
-        int tagX = left + 8 + AccentTag.draw(graphics, font, left + 8, tagY, "RUNNING", Accent.GREEN) + 4;
-        AccentTag.draw(graphics, font, tagX, tagY, "SIMULATE", Accent.CYAN);
+        int tagX = left + 8 + AccentTag.draw(graphics, font, left + 8, tagY, "RUNNING", Accent.palette().green()) + 4;
+        AccentTag.draw(graphics, font, tagX, tagY, "SIMULATE", Accent.theme().heading());
         tabs.extractFlyout(graphics, font, mouseX, mouseY);
     }
 
@@ -364,11 +364,12 @@ public final class AccentDemoScreen extends ExtractScreen {
 
         @Override
         public void extract(GuiGraphicsExtractor graphics, Font font, SideTabs.Rect content, int mouseX, int mouseY) {
-            TextScale.text(graphics, font, "Flyouts open right of the", content.x(), content.y(), Accent.LABEL, false);
-            TextScale.text(graphics, font, "tabs, or left when there", content.x(), content.y() + 10, Accent.LABEL,
-                    false);
-            TextScale.text(graphics, font, "is no room. Esc closes.", content.x(), content.y() + 20, Accent.LABEL,
-                    false);
+            TextScale.text(graphics, font, "Flyouts open right of the", content.x(), content.y(),
+                    Accent.palette().label(), false);
+            TextScale.text(graphics, font, "tabs, or left when there", content.x(), content.y() + 10,
+                    Accent.palette().label(), false);
+            TextScale.text(graphics, font, "is no room. Esc closes.", content.x(), content.y() + 20,
+                    Accent.palette().label(), false);
         }
     }
 }

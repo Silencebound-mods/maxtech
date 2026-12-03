@@ -382,14 +382,15 @@ public final class ToolkitScreen<H> extends ExtractContainerScreen<DefinedMenu<H
         float wanted = TextScale.factor();
         float shrink = BoxText.factor(font.lineHeight, box.height(), wanted) / wanted;
         if (shrink >= 1.0F) {
-            Accent.text(graphics, font, text, x, y, width, theme.text(), mouseX, mouseY);
+            Accent.text(graphics, font, text, x, y, width, Accent.theme(theme).text(), mouseX, mouseY);
             return;
         }
         // Accent.text draws at the client's size inside this pose and maps the mouse through it for the tooltip.
         graphics.pose().pushMatrix();
         graphics.pose().translate(x, y);
         graphics.pose().scale(shrink, shrink);
-        Accent.text(graphics, font, text, 0, 0, (int) Math.floor(width / shrink), theme.text(), mouseX, mouseY);
+        Accent.text(graphics, font, text, 0, 0, (int) Math.floor(width / shrink), Accent.theme(theme).text(), mouseX,
+                mouseY);
         graphics.pose().popMatrix();
     }
 

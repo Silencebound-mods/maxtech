@@ -89,7 +89,7 @@ final class ScreenshotScreen extends ExtractScreen {
                 .map(s -> Component.translatable(ShowcaseTexts.SHOT_INFO, s.title(), ScreenshotMode.camera() + 1,
                         s.cameras().size()))
                 .orElse(Component.translatable(ShowcaseTexts.SHOT_HINT, ShowcaseOverlay.key()));
-        TextScale.text(graphics, font, info, (width - total) / 2, y + HEIGHT + 3, Accent.LABEL, false);
+        TextScale.text(graphics, font, info, (width - total) / 2, y + HEIGHT + 3, Accent.palette().label(), false);
         super.extractRenderState(graphics, mouseX, mouseY, a);
     }
 

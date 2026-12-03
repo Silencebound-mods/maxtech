@@ -39,21 +39,19 @@ public final class AccentToast {
     /** What the toast reports; sets its colour. */
     public enum Kind {
         /** News: cyan, or the toast's theme's bright gauge colour ({@link AccentToast#theme}). */
-        INFO(Accent.BAR_TOP),
+        INFO,
         /** Something needs a look: amber. */
-        WARN(Accent.AMBER),
+        WARN,
         /** Something failed: red. */
-        ERROR(Accent.RED);
+        ERROR;
 
-        private final int colour;
-
-        Kind(int colour) {
-            this.colour = colour;
-        }
-
-        /** The colour of the strip on the toast's left edge (ARGB) in Lib's theme. */
+        /** The colour of the strip on the toast's left edge (ARGB) in Lib's theme and the current GUI theme. */
         public int colour() {
-            return colour;
+            return switch (this) {
+                case INFO -> Accent.theme().barTop();
+                case WARN -> Accent.palette().amber();
+                case ERROR -> Accent.palette().red();
+            };
         }
     }
 
@@ -137,18 +135,18 @@ public final class AccentToast {
         int height = height(lineHeight, two);
         int x = right - width;
         int y = bottom - height;
-        Accent.box(graphics, x, y, width, height);
+        Accent.box(graphics, x, y, width, height, theme);
         graphics.fill(x + 1, y + 1, x + 1 + STRIP, bottom - 1, stripColour(kind, theme));
         int textY = y + PAD;
-        TextScale.text(graphics, font, title, x + TEXT_X, textY, theme.text(), false);
+        TextScale.text(graphics, font, title, x + TEXT_X, textY, Accent.theme(theme).text(), false);
         if (two) {
-            TextScale.text(graphics, font, detail, x + TEXT_X, textY + lineHeight + 2, Accent.LABEL, false);
+            TextScale.text(graphics, font, detail, x + TEXT_X, textY + lineHeight + 2, Accent.palette().label(), false);
         }
     }
 
     /** The strip colour of {@code kind} in {@code theme}: the theme's bright gauge colour for news. */
     public static int stripColour(Kind kind, AccentTheme theme) {
-        return kind == Kind.INFO ? theme.barTop() : kind.colour();
+        return kind == Kind.INFO ? Accent.theme(theme).barTop() : kind.colour();
     }
 
     /**

@@ -83,10 +83,10 @@ final class EntryMenuPopup {
         for (int i = 0; i < rows.size(); i++) {
             int top = y + PAD + i * ROW;
             if (i == hovered) {
-                graphics.fill(x + 2, top, x + width - 2, top + ROW, AccentFrame.SLOT);
+                graphics.fill(x + 2, top, x + width - 2, top + ROW, AccentFrame.slot());
             }
             graphics.text(font, labels.get(i), x + PAD + 1, top + 2,
-                    i == hovered ? AccentFrame.BAR_TOP : AccentFrame.TEXT, false);
+                    i == hovered ? AccentFrame.barTop() : AccentFrame.text(), false);
         }
     }
 }

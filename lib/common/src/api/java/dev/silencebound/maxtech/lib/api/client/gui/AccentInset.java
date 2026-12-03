@@ -20,8 +20,7 @@ public final class AccentInset {
 
     /** Draws the well covering the rectangle, edge included. */
     public static void draw(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
-        graphics.fill(x, y, x + width, y + height, Accent.SLOT_EDGE);
-        graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, Accent.SLOT);
+        Accent.well(graphics, x, y, width, height);
     }
 
     /** Draws the well and clips drawing to its inside; pair with {@link #end}. */

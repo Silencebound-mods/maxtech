@@ -151,13 +151,14 @@ public final class SettingsFlyout implements SideTabs.Flyout {
             Component caption = row.caption;
             Supplier<@Nullable Component> line = row.line;
             if (caption != null) {
-                Accent.text(graphics, font, caption, content.x(), y, content.width(), Accent.LABEL, mouseX, mouseY);
+                Accent.text(graphics, font, caption, content.x(), y, content.width(), Accent.palette().label(), mouseX,
+                        mouseY);
             } else if (line != null) {
                 Component text = line.get();
                 IntSupplier colour = row.colour;
                 if (text != null) {
                     Accent.text(graphics, font, text, content.x(), y, content.width(),
-                            colour == null ? Accent.TEXT : colour.getAsInt(), mouseX, mouseY);
+                            colour == null ? Accent.theme().text() : colour.getAsInt(), mouseX, mouseY);
                 }
             }
             y += rowHeight(font, row) + GAP;

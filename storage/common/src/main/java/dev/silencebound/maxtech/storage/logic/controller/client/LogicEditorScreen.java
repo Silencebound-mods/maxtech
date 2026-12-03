@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.logic.controller.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.network.ResourcePicks;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -148,10 +149,9 @@ public final class LogicEditorScreen extends ExtractScreen {
     private static final int SELECTED = 0xFFFFFF55;
     private static final int WHY_MARK = 0xFFFF9F40;
     private static final int LIVE_BACK = 0xC0000000;
-    private static final int DIM = 0xFF4A5257;
     private static final int HOVER = 0x30FFFFFF;
-    private static final SidePanel.Style PANEL_STYLE = new SidePanel.Style(AccentFrame.GRAPHITE, AccentFrame.OUTLINE,
-            AccentFrame.TEXT);
+    private static final SidePanel.Style PANEL_STYLE = new SidePanel.Style(AccentFrame.graphite(),
+            AccentFrame.outline(), AccentFrame.text());
 
     private enum Drag {
         NONE, PAN, NODE, WIRE, PALETTE
@@ -382,7 +382,7 @@ public final class LogicEditorScreen extends ExtractScreen {
         box.setValue(name);
         box.moveCursorToStart(false);
         box.setHint(Component.translatable(EditorTexts.NAME_HINT));
-        box.setTextColor(AccentFrame.TEXT);
+        box.setTextColor(AccentFrame.text());
         box.setEditable(!readOnly);
         box.setResponder(this::renamed);
         nameBox = addRenderableWidget(box);
@@ -1108,7 +1108,7 @@ public final class LogicEditorScreen extends ExtractScreen {
         EditBox box = new EditBox(font, 0, 0, panel.bodyWidth(), BUTTON_HEIGHT, Component.empty());
         box.setMaxLength(maxLength);
         box.setValue(value);
-        box.setTextColor(AccentFrame.TEXT);
+        box.setTextColor(AccentFrame.text());
         box.setEditable(!readOnly);
         return addRenderableWidget(box);
     }
@@ -1203,17 +1203,17 @@ public final class LogicEditorScreen extends ExtractScreen {
             shownHistory = history;
             if (history.isEmpty()) {
                 for (FormattedCharSequence line : font.split(Component.translatable(EditorTexts.HISTORY_NONE), width)) {
-                    y = line(y, line, AccentFrame.LABEL);
+                    y = line(y, line, AccentFrame.label());
                 }
             }
             // Newest first.
             for (int i = history.size() - 1; i >= 0; i--) {
                 HistoryEntry entry = history.get(i);
                 for (FormattedCharSequence line : font.split(HistoryText.heading(entry), width)) {
-                    y = line(y, line, AccentFrame.ACCENT);
+                    y = line(y, line, AccentFrame.accent());
                 }
                 for (FormattedCharSequence line : font.split(HistoryText.summary(entry), width)) {
-                    y = line(y, line, AccentFrame.TEXT);
+                    y = line(y, line, AccentFrame.text());
                 }
                 y += 3;
             }
@@ -1222,11 +1222,11 @@ public final class LogicEditorScreen extends ExtractScreen {
         }
         if (node == null) {
             for (FormattedCharSequence line : font.split(Component.translatable(EditorTexts.NO_SELECTION), width)) {
-                y = line(y, line, AccentFrame.LABEL);
+                y = line(y, line, AccentFrame.label());
             }
-            y = line(y, FormattedCharSequence.EMPTY, AccentFrame.LABEL);
+            y = line(y, FormattedCharSequence.EMPTY, AccentFrame.label());
             for (FormattedCharSequence line : font.split(Component.translatable(EditorTexts.HELP), width)) {
-                y = line(y, line, AccentFrame.LABEL);
+                y = line(y, line, AccentFrame.label());
             }
             panel.setContentHeight(y);
             return;
@@ -1242,14 +1242,14 @@ public final class LogicEditorScreen extends ExtractScreen {
             y += 2;
         }
         if (entries.isEmpty()) {
-            y = line(y, Component.translatable(EditorTexts.NO_SETTINGS).getVisualOrderText(), AccentFrame.LABEL);
+            y = line(y, Component.translatable(EditorTexts.NO_SETTINGS).getVisualOrderText(), AccentFrame.label());
         }
         for (Entry entry : entries) {
             SettingSpec spec = entry.spec;
             int titleY = y;
-            y = line(y, Component.translatable(spec.nameKey()).getVisualOrderText(), AccentFrame.LABEL);
+            y = line(y, Component.translatable(spec.nameKey()).getVisualOrderText(), AccentFrame.label());
             if (entry.wired) {
-                y = line(y, Component.translatable(EditorTexts.FROM_WIRE).getVisualOrderText(), AccentFrame.ACCENT);
+                y = line(y, Component.translatable(EditorTexts.FROM_WIRE).getVisualOrderText(), AccentFrame.accent());
                 y += 3;
                 continue;
             }
@@ -1321,7 +1321,7 @@ public final class LogicEditorScreen extends ExtractScreen {
             DyeColor dye = info.label().colour();
             controls.add(control(ControlKind.LABEL, entry.spec.name(), (shown % 2) * (chip + 2), y + (shown / 2) * 11,
                     chip, 10, info.label().text(), null, null,
-                    dye == null ? AccentFrame.ACCENT : dye.getTextureDiffuseColor(), false));
+                    dye == null ? AccentFrame.accent() : dye.getTextureDiffuseColor(), false));
             shown++;
         }
         return y + (shown + 1) / 2 * 11;
@@ -1547,12 +1547,12 @@ public final class LogicEditorScreen extends ExtractScreen {
         scale.push(graphics);
         int w = scale.width();
         int h = scale.height();
-        graphics.fill(0, 0, w, h, AccentFrame.OUTLINE);
-        graphics.fill(1, 1, w - 1, h - 1, AccentFrame.GRAPHITE);
+        graphics.fill(0, 0, w, h, AccentFrame.outline());
+        graphics.fill(1, 1, w - 1, h - 1, AccentFrame.graphite());
         EditorGraph<LogicKey> current = graph;
         if (current == null) {
             TextScale.text(graphics, font, Component.translatable(EditorTexts.LOADING), view.viewX() + 4,
-                    view.viewY() + 4, AccentFrame.LABEL, false);
+                    view.viewY() + 4, AccentFrame.label(), false);
         } else {
             drawStatus(graphics, mx, my);
             drawPalette(graphics, mx, my);
@@ -1567,7 +1567,7 @@ public final class LogicEditorScreen extends ExtractScreen {
         if (moreOpen && layout != null && !menuButtons.isEmpty()) {
             // A frame behind the open menu; the buttons are drawn over it with the other widgets.
             graphics.fill(layout.menuX() - 1, menuRowY(0) - 1, layout.menuX() + layout.menuWidth() + 1,
-                    menuRowY(menuButtons.size()), AccentFrame.OUTLINE);
+                    menuRowY(menuButtons.size()), AccentFrame.outline());
             if (overMenu(mx, my)) {
                 tooltip = null;
             }
@@ -1589,7 +1589,7 @@ public final class LogicEditorScreen extends ExtractScreen {
 
     private void drawStatus(GuiGraphicsExtractor graphics, int mx, int my) {
         Component status;
-        int colour = AccentFrame.LABEL;
+        int colour = AccentFrame.label();
         if (readOnly && lockFree()) {
             status = editor.isEmpty()
                     ? Component.translatable(EditorTexts.EDITOR_LEFT_PLAIN)
@@ -1618,7 +1618,7 @@ public final class LogicEditorScreen extends ExtractScreen {
             colour = StatusPalette.warn();
         } else if (simulating()) {
             status = Component.translatable(EditorTexts.SIMULATING);
-            colour = AccentFrame.ACCENT;
+            colour = AccentFrame.accent();
         } else if (live != null) {
             status = Component.translatable(ControllerTexts.statusKey(LogicWorker.Status.byId(live.status())));
         } else {
@@ -1673,9 +1673,10 @@ public final class LogicEditorScreen extends ExtractScreen {
             if (i == hovered && usable) {
                 graphics.fill(x - 1, y, x + palette.bodyWidth(), y + ROW, HOVER);
             }
-            graphics.fill(x + 1, y + 3, x + 4, y + 6, usable ? NodeArt.categoryColour(type.category()) : DIM);
+            graphics.fill(x + 1, y + 3, x + 4, y + 6,
+                    usable ? NodeArt.categoryColour(type.category()) : Accent.palette().dim());
             TextScale.text(graphics, font, paletteTitles.getOrDefault(type, ""), x + 7, y + 1,
-                    usable ? AccentFrame.TEXT : DIM, false);
+                    usable ? AccentFrame.text() : Accent.palette().dim(), false);
             if (i == hovered && filtering && !accepts[i] && i < reasons.size()) {
                 tooltip = List.of(Component.literal(title(type)), reasons.get(i));
             } else if (i == hovered) {
@@ -1703,7 +1704,7 @@ public final class LogicEditorScreen extends ExtractScreen {
         int top = view.viewY();
         int right = left + view.viewWidth();
         int bottom = top + view.viewHeight();
-        graphics.fill(left - 1, top - 1, right + 1, bottom + 1, AccentFrame.OUTLINE);
+        graphics.fill(left - 1, top - 1, right + 1, bottom + 1, AccentFrame.outline());
         graphics.enableScissor(left, top, right, bottom);
         graphics.fill(left, top, right, bottom, CANVAS);
         int firstX = view.scrollX() - Math.floorMod(view.scrollX(), GRID);
@@ -1978,23 +1979,25 @@ public final class LogicEditorScreen extends ExtractScreen {
         switch (control.kind()) {
             case CHOICE, FLAG, HELD, DELETE, PIN -> {
                 boolean on = control.on();
-                graphics.fill(x, y, x + w, y + h, hovered ? AccentFrame.TEXT : AccentFrame.SLOT_EDGE);
+                graphics.fill(x, y, x + w, y + h, hovered ? AccentFrame.text() : AccentFrame.slotEdge());
                 graphics.fill(x + 1, y + 1, x + w - 1, y + h - 1,
-                        on ? AccentFrame.ACCENT : control.kind() == ControlKind.DELETE ? 0xFF5A2020 : AccentFrame.SLOT);
+                        on
+                                ? AccentFrame.accent()
+                                : control.kind() == ControlKind.DELETE ? 0xFF5A2020 : AccentFrame.slot());
                 TextScale.text(graphics, font, shown, x + (w - font.width(shown)) / 2, y + (h - 8) / 2 + 1,
-                        on ? 0xFFFFFFFF : AccentFrame.TEXT, false);
+                        on ? 0xFFFFFFFF : AccentFrame.text(), false);
             }
             case LABEL -> {
-                graphics.fill(x, y, x + w, y + h, hovered ? AccentFrame.TEXT : AccentFrame.SLOT_EDGE);
-                graphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, AccentFrame.SLOT);
+                graphics.fill(x, y, x + w, y + h, hovered ? AccentFrame.text() : AccentFrame.slotEdge());
+                graphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, AccentFrame.slot());
                 graphics.fill(x + 2, y + 3, x + 6, y + 7, control.colour());
-                TextScale.text(graphics, font, shown, x + 8, y + 1, AccentFrame.TEXT, false);
+                TextScale.text(graphics, font, shown, x + 8, y + 1, AccentFrame.text(), false);
             }
             case ITEM -> {
                 AccentFrame.slot(graphics, x + 1, y + 1);
                 drawKey(graphics, control.key(), control.icon(), x + 1, y + 1);
                 TextScale.text(graphics, font, shown, x + 21, y + 5,
-                        control.key() == null ? AccentFrame.LABEL : AccentFrame.TEXT, false);
+                        control.key() == null ? AccentFrame.label() : AccentFrame.text(), false);
             }
             case RESULT -> {
                 if (hovered) {
@@ -2030,8 +2033,8 @@ public final class LogicEditorScreen extends ExtractScreen {
         int left = view.viewX() - 1;
         int top = view.viewY() + view.viewHeight() + 2;
         int width = view.viewWidth() + 2;
-        graphics.fill(left, top, left + width, top + WHY_HEIGHT, AccentFrame.OUTLINE);
-        graphics.fill(left + 1, top + 1, left + width - 1, top + WHY_HEIGHT - 1, AccentFrame.SLOT);
+        graphics.fill(left, top, left + width, top + WHY_HEIGHT, AccentFrame.outline());
+        graphics.fill(left + 1, top + 1, left + width - 1, top + WHY_HEIGHT - 1, AccentFrame.slot());
         Component text;
         int colour;
         boolean reasons = false;
@@ -2045,7 +2048,7 @@ public final class LogicEditorScreen extends ExtractScreen {
             reasons = !whyLines.isEmpty();
         } else {
             text = Component.translatable(EditorTexts.HELP);
-            colour = AccentFrame.LABEL;
+            colour = AccentFrame.label();
         }
         String full = text.getString();
         TextScale.text(graphics, font, TextFit.fit(full, width - 6, font::width), left + 3, top + 2, colour, false);

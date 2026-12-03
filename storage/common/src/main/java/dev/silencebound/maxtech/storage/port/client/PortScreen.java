@@ -63,8 +63,6 @@ public final class PortScreen extends DeviceScreen<PortMenu> {
     private static final int KEEP_WIDTH = PortMenu.FILTER_X - 6 - MODE_X;
     /** Digits of the largest keep amount. */
     private static final int KEEP_CHARS = 10;
-    /** Greys out a card slot that does nothing (storage mode). */
-    private static final int IDLE_SLOT = 0xA01C2023;
 
     /** The filter slot the keep field edits. */
     private int selected;
@@ -86,14 +84,14 @@ public final class PortScreen extends DeviceScreen<PortMenu> {
                 () -> MenuClick.send(menu, PortMenu.CYCLE_ORDER), () -> MenuClick.send(menu, PortMenu.CYCLE_ORDER),
                 () -> menu.order().id(),
                 id -> CommonComponents.joinLines(Component.translatable(PortOrder.byId(id).translationKey()),
-                        Component.translatable(PortOrder.byId(id).hintKey()).withColor(Accent.LABEL)),
+                        Component.translatable(PortOrder.byId(id).hintKey()).withColor(Accent.palette().label())),
                 () -> true, this::export);
         tabs.modeChanged(() -> menu.mode() != PortMode.IMPORT || menu.order() != PortOrder.FILTER);
         tabs.redstone(menu::redstone, PortMenu.CYCLE_REDSTONE, PortMenu.REDSTONE_BACK);
         tabs.priority(menu, this::storage);
         tabs.upgrades(menu.slots.subList(PortMenu.FIRST_CARD_SLOT, PortMenu.FIRST_CARD_SLOT + menu.cardSlots()),
                 menu.cardsShown(), () -> storage() ? Component.translatable(DeviceTabTexts.CARDS_IDLE_KEY) : null,
-                () -> Accent.AMBER);
+                () -> Accent.palette().amber());
         tabs.access(
                 new SettingsFlyout().setting(Component.translatable(DeviceTabTexts.ACCESS_CAPTION_KEY),
                         () -> Component.translatable(menu.access().translationKey()),
@@ -119,7 +117,7 @@ public final class PortScreen extends DeviceScreen<PortMenu> {
                 Component.translatable(PortContent.KEEP_LABEL_KEY));
         box.setMaxLength(KEEP_CHARS);
         box.setFilter(PortScreen::digits);
-        box.setTextColor(Accent.TEXT);
+        box.setTextColor(Accent.theme().text());
         box.setResponder(this::typed);
         keepBox = box;
         sentKeep = -1;
@@ -293,7 +291,7 @@ public final class PortScreen extends DeviceScreen<PortMenu> {
             Slot slot = menu.slots.get(selected);
             int x = leftPos + slot.x;
             int y = topPos + slot.y;
-            int colour = Accent.ACCENT;
+            int colour = Accent.theme().accent();
             graphics.fill(x - 1, y - 1, x + 17, y, colour);
             graphics.fill(x - 1, y + 16, x + 17, y + 17, colour);
             graphics.fill(x - 1, y, x, y + 16, colour);
@@ -312,7 +310,7 @@ public final class PortScreen extends DeviceScreen<PortMenu> {
             if (slot instanceof UpgradeSlot && slot.isActive()) {
                 int x = leftPos + slot.x;
                 int y = topPos + slot.y;
-                graphics.fill(x, y, x + 16, y + 16, IDLE_SLOT);
+                graphics.fill(x, y, x + 16, y + 16, Accent.withAlpha(Accent.palette().panel(), 0xA0));
             }
         }
     }
@@ -320,17 +318,17 @@ public final class PortScreen extends DeviceScreen<PortMenu> {
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
         TextScale.text(graphics, font, Component.translatable(PortContent.FILTER_KEY), PortMenu.FILTER_X,
-                PortMenu.FILTER_Y - 11, AccentFrame.LABEL, false);
+                PortMenu.FILTER_Y - 11, AccentFrame.label(), false);
         AccentFrame.text(graphics, font, Component.translatable(menu.mode().translationKey()), MODE_X, MODE_Y,
-                PortMenu.FILTER_X - 4 - MODE_X, AccentFrame.TEXT, xm, ym);
+                PortMenu.FILTER_X - 4 - MODE_X, AccentFrame.text(), xm, ym);
         if (storage()) {
             AccentFrame.text(graphics, font, Component.translatable(menu.access().translationKey()), MODE_X,
-                    MODE_Y + 12, PortMenu.FILTER_X - 4 - MODE_X, AccentFrame.LABEL, xm, ym);
+                    MODE_Y + 12, PortMenu.FILTER_X - 4 - MODE_X, AccentFrame.label(), xm, ym);
         }
         EditBox box = keepBox;
         if (box != null && box.visible) {
             TextScale.text(graphics, font, Component.translatable(PortContent.KEEP_LABEL_KEY), MODE_X, KEEP_Y,
-                    AccentFrame.LABEL, false);
+                    AccentFrame.label(), false);
         }
         for (int i = 0; i < PortFilter.SIZE; i++) {
             Slot slot = menu.slots.get(i);
@@ -343,12 +341,12 @@ public final class PortScreen extends DeviceScreen<PortMenu> {
             }
             String mark = mark(menu.match(i));
             if (!mark.isEmpty()) {
-                TextScale.text(graphics, font, mark, slot.x + 11, slot.y - 1, AccentFrame.TEXT, true);
+                TextScale.text(graphics, font, mark, slot.x + 11, slot.y - 1, AccentFrame.text(), true);
             }
             int keep = menu.keep(i);
             if (keep > 0 && export()) {
                 String amount = compact(keep);
-                TextScale.text(graphics, font, amount, slot.x + 17 - font.width(amount), slot.y + 9, AccentFrame.TEXT,
+                TextScale.text(graphics, font, amount, slot.x + 17 - font.width(amount), slot.y + 9, AccentFrame.text(),
                         true);
             }
         }
@@ -359,7 +357,7 @@ public final class PortScreen extends DeviceScreen<PortMenu> {
                     inventoryLabelY + 1, imageWidth - 2 * inventoryLabelX, StatusPalette.warn(), xm, ym);
         } else {
             TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY + 1,
-                    AccentFrame.LABEL, false);
+                    AccentFrame.label(), false);
         }
     }
 
@@ -435,14 +433,14 @@ public final class PortScreen extends DeviceScreen<PortMenu> {
             case MOD -> Component.literal("@" + PortFilter.modOf(stack));
             default -> Component.translatable(mode.translationKey());
         };
-        lines.add(Component.translatable(PortContent.MATCH_LINE_KEY, how).withColor(Accent.TEXT));
+        lines.add(Component.translatable(PortContent.MATCH_LINE_KEY, how).withColor(Accent.theme().text()));
         if (export() && menu.keep(slot) > 0) {
             lines.add(Component.translatable(PortContent.KEEP_LINE_KEY, Integer.toString(menu.keep(slot)))
-                    .withColor(Accent.TEXT));
+                    .withColor(Accent.theme().text()));
         }
-        lines.add(Component.translatable(PortContent.MATCH_HINT_KEY).withColor(Accent.LABEL));
+        lines.add(Component.translatable(PortContent.MATCH_HINT_KEY).withColor(Accent.palette().label()));
         if (export()) {
-            lines.add(Component.translatable(PortContent.KEEP_HINT_KEY).withColor(Accent.LABEL));
+            lines.add(Component.translatable(PortContent.KEEP_HINT_KEY).withColor(Accent.palette().label()));
         }
         return lines;
     }

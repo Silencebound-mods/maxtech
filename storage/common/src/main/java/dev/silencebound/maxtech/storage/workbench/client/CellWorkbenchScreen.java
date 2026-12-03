@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.workbench.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
@@ -36,7 +37,6 @@ public final class CellWorkbenchScreen extends ExtractContainerScreen<CellWorkbe
     private static final int STATS_X = 184;
     private static final int STATS_Y = 22;
     private static final int STATS_WIDTH = 64;
-    private static final int TEXT_WARN = 0xFFD9A05B;
     /** The allow/deny button's offset below the filter's top, under the fuzzy button. */
     private static final int DENY_DY = 70;
     /** The stats panel's height; it ends above the inventory and holds the clear-unknown button under the notice. */
@@ -112,17 +112,17 @@ public final class CellWorkbenchScreen extends ExtractContainerScreen<CellWorkbe
 
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
-        TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY + 1, AccentFrame.LABEL,
+        TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY + 1, AccentFrame.label(),
                 false);
         label(graphics, WorkbenchContent.CASING_KEY, CellWorkbenchMenu.CASING_X - 2, CellWorkbenchMenu.CASING_Y - 10);
         CellCasing casing = CellAssembly.casing(menu.cell());
         CellData data = menu.data();
         if (casing == null) {
-            stat(graphics, Component.translatable(WorkbenchContent.EMPTY_KEY), 0, AccentFrame.LABEL, xm, ym);
+            stat(graphics, Component.translatable(WorkbenchContent.EMPTY_KEY), 0, AccentFrame.label(), xm, ym);
             return;
         }
         if (data == null || menu.cell().getItem() instanceof CellCasingItem) {
-            stat(graphics, Component.translatable(WorkbenchContent.CHIP_FIRST_KEY), 0, AccentFrame.LABEL, xm, ym);
+            stat(graphics, Component.translatable(WorkbenchContent.CHIP_FIRST_KEY), 0, AccentFrame.label(), xm, ym);
             return;
         }
         label(graphics, WorkbenchContent.MEMORY_KEY, CellWorkbenchMenu.MEMORY_X, CellWorkbenchMenu.MEMORY_Y - 10);
@@ -135,23 +135,25 @@ public final class CellWorkbenchScreen extends ExtractContainerScreen<CellWorkbe
                         CellWorkbenchMenu.FILTER_Y + (i / 3) * 18);
                 if (entries.get(i).tag().isPresent()) {
                     TextScale.text(graphics, font, "#", CellWorkbenchMenu.FILTER_X + (i % 3) * 18 + 11,
-                            CellWorkbenchMenu.FILTER_Y + (i / 3) * 18 - 1, AccentFrame.TEXT, true);
+                            CellWorkbenchMenu.FILTER_Y + (i / 3) * 18 - 1, AccentFrame.text(), true);
                 }
             }
         }
-        stat(graphics, Component.translatable(CellTypes.translationKey(data.type())), 0, AccentFrame.TEXT, xm, ym);
+        stat(graphics, Component.translatable(CellTypes.translationKey(data.type())), 0, AccentFrame.text(), xm, ym);
         stat(graphics, Component.translatable(WorkbenchContent.BYTES_KEY, AmountFormat.compact(data.usedBytes()),
-                AmountFormat.compact(data.totalBytes())), 1, AccentFrame.LABEL, xm, ym);
-        stat(graphics, Component.translatable(WorkbenchContent.KINDS_KEY, data.kinds()), 3, AccentFrame.LABEL, xm, ym);
+                AmountFormat.compact(data.totalBytes())), 1, AccentFrame.label(), xm, ym);
+        stat(graphics, Component.translatable(WorkbenchContent.KINDS_KEY, data.kinds()), 3, AccentFrame.label(), xm,
+                ym);
         if (casing.bulk()) {
-            stat(graphics, Component.translatable(WorkbenchContent.BULK_KEY), 4, AccentFrame.LABEL, xm, ym);
+            stat(graphics, Component.translatable(WorkbenchContent.BULK_KEY), 4, AccentFrame.label(), xm, ym);
         }
         if (data.kept() > 0) {
-            stat(graphics, Component.translatable(WorkbenchContent.KEPT_KEY, data.kept()), 5, TEXT_WARN, xm, ym);
+            stat(graphics, Component.translatable(WorkbenchContent.KEPT_KEY, data.kept()), 5, Accent.palette().amber(),
+                    xm, ym);
         }
         Component notice = notice();
         if (notice != null) {
-            stat(graphics, notice, 6, TEXT_WARN, xm, ym);
+            stat(graphics, notice, 6, Accent.palette().amber(), xm, ym);
         }
     }
 
@@ -166,7 +168,7 @@ public final class CellWorkbenchScreen extends ExtractContainerScreen<CellWorkbe
     }
 
     private void label(GuiGraphicsExtractor graphics, String key, int x, int y) {
-        TextScale.text(graphics, font, Component.translatable(key), x, y, AccentFrame.LABEL, false);
+        TextScale.text(graphics, font, Component.translatable(key), x, y, AccentFrame.label(), false);
     }
 
     /** One line of the stats panel; lines are 10 px apart, cut to the panel's width with the whole as a tooltip. */

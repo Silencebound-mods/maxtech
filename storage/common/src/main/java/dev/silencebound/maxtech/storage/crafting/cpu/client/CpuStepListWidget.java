@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.cpu.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuStatus;
 import dev.silencebound.maxtech.storage.palette.StatusPalette;
@@ -28,8 +29,6 @@ import net.minecraft.network.chat.Component;
 final class CpuStepListWidget extends ExtractWidget {
     static final int ROW = 22;
     private static final int CHIP_WIDTH = 78;
-    private static final int WAIT_TINT = 0x22F0AA3C;
-    private static final int CHIP_FILL = 0x10FFFFFF;
 
     private final Font font;
     private final CpuNodes nodes;
@@ -66,7 +65,7 @@ final class CpuStepListWidget extends ExtractWidget {
 
     @Override
     protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-        graphics.fill(getX(), getY(), getX() + width, getY() + height, AccentFrame.SLOT);
+        graphics.fill(getX(), getY(), getX() + width, getY() + height, AccentFrame.slot());
         PlanView view = nodes.view();
         if (view == null) {
             return;
@@ -79,30 +78,30 @@ final class CpuStepListWidget extends ExtractWidget {
             CpuNodeState state = nodes.state(node);
             int colour = CpuNodes.colour(state);
             if (state == CpuNodeState.WAITING) {
-                graphics.fill(getX(), y, getX() + width, y + ROW, WAIT_TINT);
+                graphics.fill(getX(), y, getX() + width, y + ROW, Accent.withAlpha(Accent.palette().amber(), 0x22));
             }
             KeyDisplay.draw(graphics, view.nodeKey(node), getX() + 2, y + 3);
             String count = nodes.count(node);
             int countX = chipX - 6 - font.width(count);
-            TextScale.text(graphics, font, count, countX, y + 7, state == CpuNodeState.DONE ? colour : AccentFrame.TEXT,
-                    false);
+            TextScale.text(graphics, font, count, countX, y + 7,
+                    state == CpuNodeState.DONE ? colour : AccentFrame.text(), false);
             int textX = getX() + 22;
             int room = Math.max(0, countX - 4 - textX);
             TextScale.text(graphics, font,
                     TextFit.fit(KeyDisplay.name(view.nodeKey(node)).getString(), room, font::width), textX, y + 2,
-                    AccentFrame.TEXT, false);
+                    AccentFrame.text(), false);
             int provider = view.nodes().get(node).provider();
             CpuStatus.Workers group = nodes.workers(node);
             if (group != null) {
                 // A Recipe Book step names its worker group's load; the stuck ones are in the tooltip.
                 TextScale.text(graphics, font, TextFit.fit(CpuNodes.workersLine(group).getString(), room, font::width),
-                        textX, y + 12, group.stuck().isEmpty() ? AccentFrame.LABEL : StatusPalette.warn(), false);
+                        textX, y + 12, group.stuck().isEmpty() ? AccentFrame.label() : StatusPalette.warn(), false);
             } else if (provider >= 0 && provider < view.providers().size()) {
                 TextScale.text(graphics, font,
                         TextFit.fit(view.providers().get(provider).getString(), room, font::width), textX, y + 12,
-                        AccentFrame.LABEL, false);
+                        AccentFrame.label(), false);
             }
-            graphics.fill(chipX, y + 5, chipX + CHIP_WIDTH, y + 17, CHIP_FILL);
+            graphics.fill(chipX, y + 5, chipX + CHIP_WIDTH, y + 17, Accent.palette().hoverFill());
             graphics.fill(chipX, y + 5, chipX + 2, y + 17, colour);
             TextScale.text(graphics, font,
                     TextFit.fit(nodes.chip(node, state).getString(), CHIP_WIDTH - 7, font::width), chipX + 5, y + 7,
@@ -111,8 +110,8 @@ final class CpuStepListWidget extends ExtractWidget {
         if (rows.size() > visibleRows()) {
             int thumb = Math.max(8, height * visibleRows() / rows.size());
             int thumbY = getY() + (height - thumb) * scroll / Math.max(1, maxScroll());
-            graphics.fill(getX() + width - 4, getY(), getX() + width - 1, getY() + height, AccentFrame.SLOT_EDGE);
-            graphics.fill(getX() + width - 4, thumbY, getX() + width - 1, thumbY + thumb, AccentFrame.ACCENT);
+            graphics.fill(getX() + width - 4, getY(), getX() + width - 1, getY() + height, AccentFrame.slotEdge());
+            graphics.fill(getX() + width - 4, thumbY, getX() + width - 1, thumbY + thumb, AccentFrame.accent());
         }
     }
 

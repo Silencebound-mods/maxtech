@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.tool.probe.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
@@ -22,7 +23,6 @@ public final class ProbeScreen extends ExtractContainerScreen<ProbeMenu> {
     private static final int GRAPH_X = 8;
     private static final int GRAPH_Y = 40;
     private static final int GRAPH_HEIGHT = 64;
-    private static final int GAP_COLOUR = 0xFF5A3030;
 
     public ProbeScreen(ProbeMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, ProbeMenu.WIDTH, ProbeMenu.HEIGHT);
@@ -40,25 +40,26 @@ public final class ProbeScreen extends ExtractContainerScreen<ProbeMenu> {
                 ? Component.translatable(ProbeContent.NO_SIGNAL_KEY)
                 : Component.translatable(ProbeContent.LOAD_KEY, InfoFormat.number(last));
         int room = imageWidth - 2 * GRAPH_X;
-        AccentFrame.text(graphics, font, load, leftPos + GRAPH_X, topPos + 10, room, AccentFrame.TEXT, mouseX, mouseY);
+        AccentFrame.text(graphics, font, load, leftPos + GRAPH_X, topPos + 10, room, AccentFrame.text(), mouseX,
+                mouseY);
         AccentFrame.text(graphics, font, Component.translatable(ProbeContent.RATE_KEY, InfoFormat.number(menu.rate())),
-                leftPos + GRAPH_X, topPos + 21, room, AccentFrame.LABEL, mouseX, mouseY);
+                leftPos + GRAPH_X, topPos + 21, room, AccentFrame.label(), mouseX, mouseY);
         AccentFrame.text(graphics, font,
                 Component.translatable(ProbeContent.SPAN_KEY,
                         InfoFormat.number((long) series.capacity() * menu.sampleTicks() / 20),
                         InfoFormat.number(Math.max(1, menu.sampleTicks() / 20))),
-                leftPos + GRAPH_X, topPos + 31, room, AccentFrame.LABEL, mouseX, mouseY);
+                leftPos + GRAPH_X, topPos + 31, room, AccentFrame.label(), mouseX, mouseY);
         graph(graphics, series);
         AccentFrame.text(graphics, font,
                 Component.translatable(ProbeContent.PEAK_KEY, InfoFormat.number(series.peak())), leftPos + GRAPH_X,
-                topPos + GRAPH_Y + GRAPH_HEIGHT + 6, room, AccentFrame.LABEL, mouseX, mouseY);
+                topPos + GRAPH_Y + GRAPH_HEIGHT + 6, room, AccentFrame.label(), mouseX, mouseY);
         ProbeSampler.Sample energy = menu.energy();
         if (energy.energy()) {
             AccentFrame.text(graphics, font,
                     Component.translatable(ProbeContent.ENERGY_KEY, InfoFormat.number(energy.received()),
                             InfoFormat.number(energy.demand()), InfoFormat.number(energy.supply())),
                     leftPos + GRAPH_X, topPos + GRAPH_Y + GRAPH_HEIGHT + 18, room,
-                    energy.received() < energy.demand() ? AccentFrame.TEXT : AccentFrame.LABEL, mouseX, mouseY);
+                    energy.received() < energy.demand() ? AccentFrame.text() : AccentFrame.label(), mouseX, mouseY);
         }
     }
 
@@ -71,7 +72,7 @@ public final class ProbeScreen extends ExtractContainerScreen<ProbeMenu> {
         int inner = width - 4;
         int capacity = series.capacity();
         // Midline at 50 %, so a flat high or low load reads at a glance.
-        graphics.fill(x + 2, y + GRAPH_HEIGHT / 2, x + width - 2, y + GRAPH_HEIGHT / 2 + 1, AccentFrame.SLOT_EDGE);
+        graphics.fill(x + 2, y + GRAPH_HEIGHT / 2, x + width - 2, y + GRAPH_HEIGHT / 2 + 1, AccentFrame.slotEdge());
         int missing = capacity - series.size();
         for (int i = 0; i < series.size(); i++) {
             int x0 = x + 2 + (missing + i) * inner / capacity;
@@ -79,12 +80,12 @@ public final class ProbeScreen extends ExtractContainerScreen<ProbeMenu> {
             int value = series.get(i);
             int floor = y + GRAPH_HEIGHT - 2;
             if (value == ProbeSeries.NO_SIGNAL) {
-                graphics.fill(x0, floor - 2, x1, floor, GAP_COLOUR);
+                graphics.fill(x0, floor - 2, x1, floor, Accent.withAlpha(Accent.palette().red(), 0xA0));
                 continue;
             }
             int height = (GRAPH_HEIGHT - 4) * value / 100;
-            graphics.fill(x0, floor - height, x1, floor, AccentFrame.ACCENT_DIM);
-            graphics.fill(x0, floor - height - 1, x1, floor - height + 1, AccentFrame.BAR_TOP);
+            graphics.fill(x0, floor - height, x1, floor, AccentFrame.accentDim());
+            graphics.fill(x0, floor - height - 1, x1, floor - height + 1, AccentFrame.barTop());
         }
     }
 }

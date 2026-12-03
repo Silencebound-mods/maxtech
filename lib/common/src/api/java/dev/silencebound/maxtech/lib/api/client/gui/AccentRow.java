@@ -65,7 +65,7 @@ public final class AccentRow {
         }
         int room = textRoom(width, dot != null);
         TextScale.text(graphics, font, TextFit.fit(text, room, font::width), x + TEXT_X, y + 2,
-                dimmed ? Accent.DIM : theme.text(), false);
+                dimmed ? Accent.palette().dim() : Accent.theme(theme).text(), false);
         if (dot != null) {
             AccentStatus.dot(graphics, x + width - MARGIN - AccentStatus.SIZE, y + (height - AccentStatus.SIZE) / 2,
                     dot.colour());
@@ -83,12 +83,13 @@ public final class AccentRow {
 
     /** {@link #select(GuiGraphicsExtractor, int, int, int, int)} in {@code theme}'s accent colours. */
     public static void select(GuiGraphicsExtractor graphics, int x, int y, int width, int height, AccentTheme theme) {
-        graphics.fill(x, y, x + width, y + height, theme.accentDim());
-        graphics.fill(x, y, x + STRIP, y + height, theme.accent());
+        AccentTheme look = Accent.theme(theme);
+        graphics.fill(x, y, x + width, y + height, look.accentDim());
+        graphics.fill(x, y, x + STRIP, y + height, look.accent());
     }
 
     /** The hovered look over the rectangle: a faint light fill. */
     public static void hover(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
-        graphics.fill(x, y, x + width, y + height, Accent.HOVER_FILL);
+        graphics.fill(x, y, x + width, y + height, Accent.palette().hoverFill());
     }
 }

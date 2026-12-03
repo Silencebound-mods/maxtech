@@ -75,9 +75,9 @@ public final class MailScreen extends DeviceScreen<MailMenu> {
     protected void extractPanel(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         AccentFrame.panel(graphics, font, leftPos, topPos, imageWidth, imageHeight, title, mouseX, mouseY);
         graphics.fill(leftPos + 27, topPos + ROW_NAME, leftPos + 118, topPos + ROW_NAME + BUTTON_HEIGHT,
-                AccentFrame.SLOT_EDGE);
+                AccentFrame.slotEdge());
         graphics.fill(leftPos + 28, topPos + ROW_NAME + 1, leftPos + 117, topPos + ROW_NAME + BUTTON_HEIGHT - 1,
-                AccentFrame.SLOT);
+                AccentFrame.slot());
         for (int i = 0; i < MailMenu.OUTBOX_SLOTS; i++) {
             AccentFrame.slot(graphics, leftPos + 8 + i * 18, topPos + MailMenu.OUTBOX_Y);
         }
@@ -93,14 +93,14 @@ public final class MailScreen extends DeviceScreen<MailMenu> {
 
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
-        TextScale.text(graphics, font, Component.translatable(MailContent.TO_KEY), 8, ROW_NAME + 3, AccentFrame.LABEL,
+        TextScale.text(graphics, font, Component.translatable(MailContent.TO_KEY), 8, ROW_NAME + 3, AccentFrame.label(),
                 false);
         TextScale.text(graphics, font,
                 Component.translatable(MailContent.COST_KEY, Integer.toString(menu.muPerStack())), 8, ROW_NAME + 22,
-                AccentFrame.LABEL, false);
+                AccentFrame.label(), false);
         TextScale.text(graphics, font, Component.translatable(MailContent.INBOX_KEY, Integer.toString(menu.inboxSize()),
-                Integer.toString(menu.inboxCapacity())), 8, ROW_INBOX, AccentFrame.TEXT, false);
-        TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, AccentFrame.LABEL,
+                Integer.toString(menu.inboxCapacity())), 8, ROW_INBOX, AccentFrame.text(), false);
+        TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, AccentFrame.label(),
                 false);
     }
 }
