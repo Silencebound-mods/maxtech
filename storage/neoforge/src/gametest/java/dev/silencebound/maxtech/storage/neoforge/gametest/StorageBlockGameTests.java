@@ -23,6 +23,7 @@ import dev.silencebound.maxtech.storage.storageblock.StorageBlock;
 import dev.silencebound.maxtech.storage.storageblock.StorageBlockContent;
 import dev.silencebound.maxtech.storage.storageblock.StorageBlockData;
 import dev.silencebound.maxtech.storage.storageblock.StorageBlockEntity;
+import dev.silencebound.maxtech.storage.storageblock.StorageBlockMenu;
 import dev.silencebound.maxtech.storage.storageblock.StorageBlockTier;
 import java.util.ArrayList;
 import java.util.List;
@@ -195,6 +196,11 @@ public final class StorageBlockGameTests {
                     state(helper, block).getTicker(helper.getLevel(), StorageBlockContent.BLOCK_ENTITY.get()) == null,
                     "a storage block ticks");
             helper.assertValueEqual(block.scheduledTasks(), 0, "tasks of a storage block");
+            // The screen's contents row: the biggest kinds, biggest first, capped at what it shows.
+            StorageBlockMenu menu = StorageBlockMenu.forBlock(1, block);
+            helper.assertValueEqual(menu.top().top().size(), StorageBlockMenu.SHOWN, "kinds the screen shows");
+            helper.assertValueEqual(menu.top().top().get(0).amount(), 5L * KINDS, "the biggest kind first");
+            helper.assertValueEqual(menu.top().kinds(), KINDS, "kinds counted");
         }).thenSucceed();
     }
 

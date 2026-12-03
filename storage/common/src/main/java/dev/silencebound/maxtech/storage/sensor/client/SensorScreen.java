@@ -18,6 +18,9 @@ import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -29,9 +32,10 @@ import org.jspecify.annotations.Nullable;
  * scrolls. Client only.
  */
 public final class SensorScreen extends DeviceScreen<SensorMenu> {
-    private static final int ROW_POLL = 18;
+    private static final int ROW_READING = 16;
+    private static final int ROW_POLL = 36;
     private static final int LIST_X = 8;
-    private static final int LIST_Y = 40;
+    private static final int LIST_Y = 54;
     private static final int ROW_HEIGHT = 12;
     private static final int VISIBLE = 12;
     private static final int BUTTON_HEIGHT = 14;
@@ -43,6 +47,9 @@ public final class SensorScreen extends DeviceScreen<SensorMenu> {
     private record Row(@Nullable String reader, @Nullable SensorValue value) {
     }
 
+    private @Nullable Block targetBlock;
+    private Component reading = Component.empty();
+    private ItemStack targetIcon = ItemStack.EMPTY;
     private int scroll;
     private List<SensorValue> rowsFor = List.of();
     private List<Row> rows = List.of();
@@ -82,6 +89,25 @@ public final class SensorScreen extends DeviceScreen<SensorMenu> {
                 }));
     }
 
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        Level level = minecraft == null ? null : minecraft.level;
+        if (level == null) {
+            return;
+        }
+        Block block = level.getBlockState(menu.target()).getBlock();
+        if (!block.equals(targetBlock)) {
+            targetBlock = block;
+            Component side = Component.translatable(SensorTexts.sideKey(menu.side()));
+            boolean none = level.getBlockState(menu.target()).isAir();
+            reading = none
+                    ? Component.translatable(SensorTexts.READING_NONE, side)
+                    : Component.translatable(SensorTexts.READING, block.getName(), side);
+            targetIcon = none ? ItemStack.EMPTY : new ItemStack(block);
+        }
+    }
+
     /** The list's right edge for text, clear of the scroll bar. */
     private int listRight() {
         return imageWidth - LIST_X - ScrollBar.WIDTH - LayoutCheck.MIN_GAP;
@@ -118,6 +144,9 @@ public final class SensorScreen extends DeviceScreen<SensorMenu> {
     @Override
     protected void extractPanel(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         AccentFrame.panel(graphics, font, leftPos, topPos, imageWidth, imageHeight, title, mouseX, mouseY);
+        if (!targetIcon.isEmpty()) {
+            graphics.item(targetIcon, leftPos + LIST_X, topPos + ROW_READING);
+        }
         AccentFrame.box(graphics, leftPos + LIST_X - 2, topPos + LIST_Y - 2, imageWidth - 2 * LIST_X + 4,
                 VISIBLE * ROW_HEIGHT + 4);
     }
@@ -129,6 +158,8 @@ public final class SensorScreen extends DeviceScreen<SensorMenu> {
 
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
+        AccentFrame.text(graphics, font, reading, LIST_X + 20, ROW_READING + 4, imageWidth - 2 * LIST_X - 20,
+                AccentFrame.text(), xm, ym);
         if (menu.claimBlocked()) {
             TextScale.text(graphics, font, Component.translatable(NetworkInfo.CLAIM_BLOCKED_KEY), LIST_X, LIST_Y + 2,
                     AccentFrame.label(), false);

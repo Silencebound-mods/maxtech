@@ -14,6 +14,10 @@ public final class StorageBlockTexts {
     public static final String PRIORITY = PREFIX + "priority";
     public static final String HOLDS = PREFIX + "holds";
     public static final String INACTIVE = PREFIX + "inactive";
+    /** The bar's percent, on the screen. */
+    public static final String PERCENT = "gui." + MaxtechStorage.MOD_ID + ".storage_block.percent";
+    /** An icon's tooltip: the kind's name and its exact amount. */
+    public static final String TOP_ENTRY = "gui." + MaxtechStorage.MOD_ID + ".storage_block.top_entry";
 
     private StorageBlockTexts() {
     }

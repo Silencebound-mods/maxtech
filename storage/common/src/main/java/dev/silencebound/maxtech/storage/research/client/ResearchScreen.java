@@ -1,7 +1,9 @@
 package dev.silencebound.maxtech.storage.research.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
+import dev.silencebound.maxtech.lib.api.client.gui.Icon;
 import dev.silencebound.maxtech.lib.api.client.gui.RowLayout;
+import dev.silencebound.maxtech.lib.api.client.gui.ScrollBar;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.research.PointsOption;
 import dev.silencebound.maxtech.lib.api.research.ResearchAction;
@@ -43,27 +45,38 @@ import org.jspecify.annotations.Nullable;
  */
 public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
     public static final int WIDTH = 282;
-    public static final int HEIGHT = 206;
+    public static final int HEIGHT = 210;
     private static final int LIST_X = 7;
     private static final int LIST_Y = 34;
     private static final int LIST_WIDTH = 124;
-    private static final int ROW = 18;
-    private static final int ROWS = 7;
+    private static final int ROW = Accent.ROW_TWO;
+    private static final int ROWS = 6;
     private static final int DETAIL_X = 138;
     private static final int DETAIL_WIDTH = 137;
-    private static final int TIER_Y = 166;
+    private static final int TIER_Y = 170;
     private static final int BUTTON_HEIGHT = 12;
+    /** How far a wheel notch scrolls the detail, in pixels. */
+    private static final int DETAIL_STEP = 9;
+    /** The detail text keeps clear of its scroll bar. */
+    private static final int DETAIL_TEXT = DETAIL_WIDTH - 6 - ScrollBar.WIDTH - 2;
     /** Room between the points and the tokens in the header. */
     private static final int HEADER_GAP = 6;
     /** The points take at least this much, so the tokens keep their place while the points are short. */
     private static final int POINTS_MIN_WIDTH = 90 - HEADER_GAP;
 
+    private static final Icon LOCK = Icon.glyph(" ### ", "#   #", "#   #", "#####", "## ##", "## ##", "#####");
     private final List<Row> rows = new ArrayList<>();
     private final Map<ResourceLocation, ItemStack> icons = new HashMap<>();
     /** Buttons drawn this frame, for clicks: position and the action they send. */
     private final List<Hit> hits = new ArrayList<>();
     private ResearchTree tree = StorageResearch.TREE.index(RegistryAccess.EMPTY);
     private int scroll;
+    /** The detail's scroll in pixels, and how tall its content was when last drawn. */
+    private int detailScroll;
+    private int detailHeight;
+    /** The second lines of locked rows, built again when a new view arrives. */
+    private final Map<Integer, Component> needs = new HashMap<>();
+    private @Nullable ResearchView needsFor;
     private final RowLayout header = RowLayout.at(LIST_X);
     private int selected = -1;
     /** The mouse in screen coordinates while the labels draw, for the tooltips of shortened lines. */
@@ -122,6 +135,33 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
                 }
             }
         }
+        addRenderableWidget(new ScrollBar(leftPos + DETAIL_X + DETAIL_WIDTH - ScrollBar.WIDTH, topPos + LIST_Y,
+                ROWS * ROW, new ScrollBar.Model() {
+                    @Override
+                    public int total() {
+                        return Math.max(detailHeight, ROWS * ROW);
+                    }
+
+                    @Override
+                    public int visible() {
+                        return ROWS * ROW;
+                    }
+
+                    @Override
+                    public int offset() {
+                        return detailScroll;
+                    }
+
+                    @Override
+                    public void scrollTo(int offset) {
+                        detailScroll = Math.clamp(offset, 0, ScrollBar.maxOffset(detailHeight, ROWS * ROW));
+                    }
+
+                    @Override
+                    public int step() {
+                        return DETAIL_STEP;
+                    }
+                }));
         // The server sends nothing until asked, so the first view cannot arrive before this menu exists.
         send(new ResearchAction(ResearchAction.Kind.REFRESH, 0, 0));
     }
@@ -196,12 +236,53 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
                 graphics.fill(LIST_X, y, LIST_X + LIST_WIDTH, y + ROW,
                         row.entry() == selected ? AccentFrame.accentDim() : AccentFrame.bevel());
             }
-            graphics.item(icon(entry), LIST_X + 1, y + 1);
+            graphics.item(icon(entry), LIST_X + 1, y + 3);
             boolean locked = node == null || node.state() == ResearchView.State.LOCKED;
-            fit(graphics, Component.translatable(ResearchTexts.nameKey(entry.id())), LIST_X + 20, y + 2,
-                    LIST_WIDTH - 22, locked ? Accent.palette().dim() : AccentFrame.text());
-            AccentFrame.horizontalBar(graphics, LIST_X + 20, y + 13, LIST_WIDTH - 24, 2, progress(node));
+            fit(graphics, Component.translatable(ResearchTexts.nameKey(entry.id())), LIST_X + 20, y + 3,
+                    LIST_WIDTH - (locked ? 32 : 22), locked ? Accent.palette().dim() : AccentFrame.text());
+            if (locked) {
+                LOCK.draw(graphics, LIST_X + LIST_WIDTH - 9, y + 3, Accent.palette().dim());
+                fit(graphics, needs(view, row.entry(), entry), LIST_X + 20, y + 13, LIST_WIDTH - 24,
+                        Accent.palette().dim());
+            } else {
+                AccentFrame.horizontalBar(graphics, LIST_X + 20, y + 15, LIST_WIDTH - 24, 2, progress(node));
+            }
         }
+    }
+
+    /** "Needs X": the first earlier research of {@code entry} still open; built once per view. */
+    // A new view arrives as a new object; comparing by identity keeps the per-frame check cheap.
+    @SuppressWarnings("ReferenceEquality")
+    private Component needs(ResearchView view, int index, ResearchTree.Entry entry) {
+        if (needsFor != view) {
+            needs.clear();
+            needsFor = view;
+        }
+        Component line = needs.get(index);
+        if (line == null) {
+            line = Component.translatable(ResearchTexts.LOCKED);
+            for (ResourceLocation required : entry.entry().requires()) {
+                if (open(view, required)) {
+                    line = Component.translatable(ResearchTexts.NEEDS,
+                            Component.translatable(ResearchTexts.nameKey(required)));
+                    break;
+                }
+            }
+            needs.put(index, line);
+        }
+        return line;
+    }
+
+    /** Whether the research {@code id} is not complete in {@code view}. */
+    private boolean open(ResearchView view, ResourceLocation id) {
+        List<ResearchTree.Entry> entries = tree.entries();
+        for (int i = 0; i < entries.size(); i++) {
+            if (entries.get(i).id().equals(id)) {
+                ResearchView.Entry node = node(view, i);
+                return node == null || node.state() != ResearchView.State.COMPLETE;
+            }
+        }
+        return false;
     }
 
     private void detail(GuiGraphicsExtractor graphics, ResearchView view, int mouseX, int mouseY) {
@@ -211,8 +292,9 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
         ResearchTree.Entry entry = tree.entries().get(selected);
         ResearchView.Entry node = node(view, selected);
         int x = DETAIL_X + 3;
-        int width = DETAIL_WIDTH - 6;
-        int y = LIST_Y + 3;
+        int width = DETAIL_TEXT;
+        int top = LIST_Y + 3 - detailScroll;
+        int y = top;
         fit(graphics, Component.translatable(ResearchTexts.nameKey(entry.id())), x, y, width, AccentFrame.text());
         y += 10;
         ResearchView.State state = node == null ? ResearchView.State.LOCKED : node.state();
@@ -243,9 +325,11 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
             }
         }
         if (!entry.entry().unlocks().isEmpty()) {
-            wrapped(graphics, Component.translatable(ResearchTexts.UNLOCKS, names(entry.entry().unlocks(), true)), x,
-                    y + 1, width, AccentFrame.label());
+            y = wrapped(graphics, Component.translatable(ResearchTexts.UNLOCKS, names(entry.entry().unlocks(), true)),
+                    x, y + 1, width, AccentFrame.label());
         }
+        detailHeight = y - top + 3;
+        detailScroll = Math.clamp(detailScroll, 0, ScrollBar.maxOffset(detailHeight, ROWS * ROW));
     }
 
     private int option(GuiGraphicsExtractor graphics, ResearchOption option, ResearchView.Option progress, int index,
@@ -299,7 +383,7 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
     private int button(GuiGraphicsExtractor graphics, Component label, int x, int y, int width, int mouseX, int mouseY,
             ResearchAction action) {
         Hit hit = new Hit(x, y, width, BUTTON_HEIGHT, action);
-        if (y + BUTTON_HEIGHT <= LIST_Y + ROWS * ROW) {
+        if (y >= LIST_Y && y + BUTTON_HEIGHT <= LIST_Y + ROWS * ROW) {
             hits.add(hit);
         }
         AccentFrame.button(graphics, font, x, y, width, BUTTON_HEIGHT, label, hit.contains(mouseX, mouseY),
@@ -372,6 +456,7 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
                 int index = scroll + (int) ((y - LIST_Y) / ROW);
                 if (index < rows.size() && rows.get(index).entry() >= 0) {
                     selected = rows.get(index).entry();
+                    detailScroll = 0;
                 }
                 return true;
             }
@@ -381,7 +466,13 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        scroll -= (int) Math.signum(scrollY);
+        double x = mouseX - leftPos;
+        if (x >= DETAIL_X && x < DETAIL_X + DETAIL_WIDTH) {
+            detailScroll = Math.clamp(detailScroll - (int) Math.signum(scrollY) * DETAIL_STEP, 0,
+                    ScrollBar.maxOffset(detailHeight, ROWS * ROW));
+        } else {
+            scroll -= (int) Math.signum(scrollY);
+        }
         return true;
     }
 

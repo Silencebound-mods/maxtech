@@ -185,6 +185,11 @@ public final class SensorWorker implements StorageTask {
         return reading.read;
     }
 
+    /** The side of the sensor the target is on. */
+    public Direction facing() {
+        return host.facing();
+    }
+
     /** The block the sensor reads, as {@link BlockPos#asLong()}. */
     public long targetPos() {
         return BlockPos.offset(host.sensorPos().asLong(), host.facing());

@@ -9,6 +9,7 @@ import dev.silencebound.maxtech.storage.crafting.detect.WorkerRecipeTypes;
 import dev.silencebound.maxtech.storage.crafting.record.Recordings;
 import dev.silencebound.maxtech.storage.crafting.worker.BlockingMode;
 import dev.silencebound.maxtech.storage.crafting.worker.MachineWorker;
+import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
@@ -165,6 +166,35 @@ public final class InterfaceCraft {
             }
         }
         return count;
+    }
+
+    private static final List<StuckReason> STUCK_REASONS = List.of(StuckReason.values());
+
+    /** The reason {@link #stuckCode} stands for; null for 0 or a code out of range. */
+    public static @Nullable StuckReason stuckByCode(int code) {
+        return code <= 0 || code > STUCK_REASONS.size() ? null : STUCK_REASONS.get(code - 1);
+    }
+
+    /** Batches in flight on the machines the sides face now, for the screen's status line. */
+    public int inFlight() {
+        int total = 0;
+        for (MachineWorker side : sides) {
+            if (side.active()) {
+                total += side.inFlight();
+            }
+        }
+        return total;
+    }
+
+    /** The first stuck reason of a machine the sides face now, as its ordinal plus one; 0 when none is stuck. */
+    public int stuckCode() {
+        for (MachineWorker side : sides) {
+            StuckReason reason = side.active() ? side.stuck() : null;
+            if (reason != null) {
+                return STUCK_REASONS.indexOf(reason) + 1;
+            }
+        }
+        return 0;
     }
 
     /** Every side's worker, active or not; tests read them. */

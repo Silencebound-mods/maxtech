@@ -39,18 +39,20 @@ import org.jspecify.annotations.Nullable;
  */
 public final class DriveMenu extends AbstractContainerMenu implements PriorityMenu, LabelMenu {
     public static final int WIDTH = 176;
-    public static final int HEIGHT = 172;
+    public static final int HEIGHT = 184;
     public static final int COLUMNS = 4;
     /** Left edge of the first cell slot; a column is a slot, its fill gauge and its two transfer buttons. */
-    public static final int CELLS_X = 16;
+    public static final int CELLS_X = 8;
     public static final int CELLS_Y = 20;
-    public static final int COLUMN_WIDTH = 36;
+    public static final int COLUMN_WIDTH = 40;
     /** The transfer buttons' offset from their slot's left edge, and their size; "empty" on top, "fill" below. */
     public static final int TRANSFER_X = 25;
-    public static final int TRANSFER_SIZE = 8;
-    public static final int ROW_HEIGHT = 22;
+    public static final int TRANSFER_SIZE = 12;
+    /** Between the two transfer buttons of a slot. */
+    public static final int TRANSFER_GAP = 2;
+    public static final int ROW_HEIGHT = 28;
     public static final int INVENTORY_X = 8;
-    public static final int INVENTORY_Y = 90;
+    public static final int INVENTORY_Y = 102;
     private static final double REACH = 8.0;
     private static final String PREFIX = "gui.maxtech_storage.storage_drive.";
     /** The transfer buttons' names and tooltip lines (M7C item 12). */
@@ -64,8 +66,12 @@ public final class DriveMenu extends AbstractContainerMenu implements PriorityMe
     public static final String EMPTY_UNMOVABLE_KEY = PREFIX + "empty_unmovable";
     public static final String FILL_DONE_KEY = PREFIX + "fill_done";
     public static final String FILL_BLOCKED_KEY = PREFIX + "fill_blocked";
-    /** The line under the cells on how to take one out by hand. */
+    /** The title tab's tooltip on how to take one out by hand. */
     public static final String HELP_KEY = "gui.maxtech_storage.storage_drive.help";
+    /** The totals line under the cells: types, percent full and bytes of every cell. */
+    public static final String TOTALS_KEY = PREFIX + "totals";
+    /** A cell's gauge tooltip: percent full, bytes used of the capacity and the types held. */
+    public static final String GAUGE_KEY = PREFIX + "gauge";
 
     private final @Nullable DriveBlockEntity drive;
     private final PriorityControl.Sync priority;

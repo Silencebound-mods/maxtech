@@ -13,6 +13,10 @@ public final class BulkTexts {
     public static final String PRIORITY = PREFIX + "priority";
     public static final String CAPACITY = PREFIX + "capacity";
     public static final String HELP = PREFIX + "help";
+    /** The screen's count line when a limit applies: "1,024 of 4,096". */
+    public static final String OF_MAX = "gui." + MaxtechStorage.MOD_ID + ".bulk_drive.of_max";
+    /** The screen's count line without a limit. */
+    public static final String NO_LIMIT = "gui." + MaxtechStorage.MOD_ID + ".bulk_drive.no_limit";
     public static final String NEEDS_RESEARCH = "message." + MaxtechStorage.MOD_ID + ".bulk_drive.needs_research";
 
     private BulkTexts() {
