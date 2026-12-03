@@ -79,6 +79,13 @@ class BehaviourNodesTest {
     }
 
     @Test
+    void anotherModsNodeIsListedAndResolvedLikeTheCoresOwn() {
+        assertTrue(NodeTypes.all().contains(TANK), "the palette lists it");
+        assertEquals(TANK, NodeTypes.byId("testmod:tank_level").orElseThrow(), "saved rules and the editor find it");
+        assertEquals(3, TANK.outputs(NodeSettings.empty()).size(), "its outputs can be wired");
+    }
+
+    @Test
     void theNodeWatchesWhatItsTypeDeclares() {
         CompiledGraph<String> graph = new TestGraph()
                 .node(1, TANK, s -> s.withText("label", "tank").withNumber("radius", 9)).compiled();

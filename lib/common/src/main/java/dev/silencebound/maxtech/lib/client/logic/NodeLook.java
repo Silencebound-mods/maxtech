@@ -118,6 +118,11 @@ public final class NodeLook {
             public String text(String name) {
                 return settings.text(name).orElse("");
             }
+
+            @Override
+            public boolean isSet(String name) {
+                return settings.values().containsKey(name);
+            }
         };
     }
 

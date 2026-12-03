@@ -40,7 +40,7 @@ class FakeContext
         return watch.kind() == StorageWatch.STOCK ? key + "/" + watch.number() : key;
     }
 
-    /** Sets stock keeper value {@code value} ({@code WatchKind.STOCK_*}) for {@code item} in {@code label}. */
+    /** Sets stock keeper value {@code value} ({@code StorageWatch.STOCK_*}) for {@code item} in {@code label}. */
     FakeContext stock(String item, String label, long value, long amount) {
         values.put(key(StorageWatch.STOCK, item, label, "") + "/" + value, amount);
         return this;

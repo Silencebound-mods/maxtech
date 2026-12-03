@@ -54,10 +54,11 @@ class NodeTypesApiTest {
             }
         }
         assertFalse(builtIn == 0);
-        List<String> storageIds = NodeTypes.all().stream().filter(type -> !type.scripted()).map(NodeType::id).toList();
+        List<String> storageIds = NodeTypes.all().stream().filter(type -> !type.scripted() && type.api().isEmpty())
+                .map(NodeType::id).toList();
         List<String> bareIds = LogicRegistry.nodes().stream().filter(LogicNodeType::bare).map(LogicNodeType::id)
                 .toList();
-        assertEquals(storageIds, bareIds, "the registry's bare ids are Storage's built-in types, in palette order");
+        assertEquals(storageIds, bareIds, "the registry's bare ids are the core's own types, in palette order");
         assertEquals(builtIn, bareIds.size());
     }
 
