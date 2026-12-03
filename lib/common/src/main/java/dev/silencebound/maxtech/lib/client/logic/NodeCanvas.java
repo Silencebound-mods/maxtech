@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.lib.client.logic;
 
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
+import dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck;
 import dev.silencebound.maxtech.lib.api.client.gui.StatusPalette;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
@@ -97,7 +98,7 @@ public final class NodeCanvas<K> {
     }
 
     private enum Drag {
-        NONE, PAN, NODE, WIRE, PALETTE
+        NONE, PAN, NODE, WIRE, PALETTE, MAP
     }
 
     /** The palette row's text starts this far into the body (after the category mark). */
@@ -139,6 +140,12 @@ public final class NodeCanvas<K> {
     private final boolean[] accepts = new boolean[Palette.rows(true).size()];
     private final List<Component> reasons = new ArrayList<>(accepts.length);
     private boolean centred;
+    private final QuickAddMenu quick = new QuickAddMenu();
+    /** The bounds of the nodes in canvas units, as last refreshed (empty graph: the view's). */
+    private int boundsMinX;
+    private int boundsMinY;
+    private int boundsMaxX;
+    private int boundsMaxY;
 
     private @Nullable EditorGraph<K> graph;
 
@@ -201,6 +208,7 @@ public final class NodeCanvas<K> {
     private int paletteTypeHeight;
     private double pressX;
     private double pressY;
+    private double zoomRest;
 
     private @Nullable Component flash;
     private int flashColour = StatusPalette.bad();
@@ -414,44 +422,34 @@ public final class NodeCanvas<K> {
 
     private void updateBounds() {
         EditorGraph<K> current = graph;
-        int minX = 0;
-        int minY = 0;
-        int maxX = view.viewWidth();
-        int maxY = view.viewHeight();
+        boundsMinX = 0;
+        boundsMinY = 0;
+        boundsMaxX = view.visibleWidth();
+        boundsMaxY = view.visibleHeight();
         if (current != null && current.size() > 0) {
-            minX = Integer.MAX_VALUE;
-            minY = Integer.MAX_VALUE;
-            maxX = Integer.MIN_VALUE;
-            maxY = Integer.MIN_VALUE;
+            boundsMinX = Integer.MAX_VALUE;
+            boundsMinY = Integer.MAX_VALUE;
+            boundsMaxX = Integer.MIN_VALUE;
+            boundsMaxY = Integer.MIN_VALUE;
             for (LogicNode<K> node : current.nodes()) {
-                minX = Math.min(minX, node.x());
-                minY = Math.min(minY, node.y());
-                maxX = Math.max(maxX, node.x() + width(node));
-                maxY = Math.max(maxY, node.y() + height(node));
+                boundsMinX = Math.min(boundsMinX, node.x());
+                boundsMinY = Math.min(boundsMinY, node.y());
+                boundsMaxX = Math.max(boundsMaxX, node.x() + width(node));
+                boundsMaxY = Math.max(boundsMaxY, node.y() + height(node));
             }
         }
-        int padX = view.viewWidth() / 2;
-        int padY = view.viewHeight() / 2;
-        view.setContent(minX - padX, minY - padY, maxX + padX, maxY + padY, 24);
+        int padX = view.visibleWidth() / 2;
+        int padY = view.visibleHeight() / 2;
+        view.setContent(boundsMinX - padX, boundsMinY - padY, boundsMaxX + padX, boundsMaxY + padY, 24);
     }
 
     private void centreView() {
         EditorGraph<K> current = graph;
         if (current == null || current.size() == 0) {
-            view.centreOn(view.viewWidth() / 2, view.viewHeight() / 2);
+            view.centreOn(view.visibleWidth() / 2, view.visibleHeight() / 2);
             return;
         }
-        int minX = Integer.MAX_VALUE;
-        int minY = Integer.MAX_VALUE;
-        int maxX = Integer.MIN_VALUE;
-        int maxY = Integer.MIN_VALUE;
-        for (LogicNode<K> node : current.nodes()) {
-            minX = Math.min(minX, node.x());
-            minY = Math.min(minY, node.y());
-            maxX = Math.max(maxX, node.x() + width(node));
-            maxY = Math.max(maxY, node.y() + height(node));
-        }
-        view.centreOn((minX + maxX) / 2, (minY + maxY) / 2);
+        view.centreOn((boundsMinX + boundsMaxX) / 2, (boundsMinY + boundsMaxY) / 2);
     }
 
     private int height(LogicNode<K> node) {
@@ -679,33 +677,40 @@ public final class NodeCanvas<K> {
         graphics.fill(left - 1, top - 1, right + 1, bottom + 1, AccentFrame.outline());
         graphics.enableScissor(left, top, right, bottom);
         graphics.fill(left, top, right, bottom, CANVAS);
-        int firstX = view.scrollX() - Math.floorMod(view.scrollX(), GRID);
-        for (int x = view.screenX(firstX); x < right; x += GRID) {
-            graphics.fill(x, top, x + 1, bottom, GRID_COLOUR);
-        }
-        int firstY = view.scrollY() - Math.floorMod(view.scrollY(), GRID);
-        for (int y = view.screenY(firstY); y < bottom; y += GRID) {
-            graphics.fill(left, y, right, y + 1, GRID_COLOUR);
-        }
         double cx = view.canvasX(ux);
         double cy = view.canvasY(uy);
-        boolean overCanvas = view.contains(ux, uy) && drag != Drag.PALETTE;
+        boolean overCanvas = view.contains(ux, uy) && drag != Drag.PALETTE && !overControls(ux, uy);
+        // Everything on the canvas draws in canvas units under one pose: scroll and zoom are the pose, not per-call
+        // maths.
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(left, top);
+        graphics.pose().scale((float) view.zoom());
+        graphics.pose().translate(-view.scrollX(), -view.scrollY());
+        int viewRight = view.scrollX() + view.visibleWidth();
+        int viewBottom = view.scrollY() + view.visibleHeight();
+        int firstX = view.scrollX() - Math.floorMod(view.scrollX(), GRID);
+        for (int x = firstX; x < viewRight; x += GRID) {
+            graphics.fill(x, view.scrollY(), x + 1, viewBottom, GRID_COLOUR);
+        }
+        int firstY = view.scrollY() - Math.floorMod(view.scrollY(), GRID);
+        for (int y = firstY; y < viewBottom; y += GRID) {
+            graphics.fill(view.scrollX(), y, viewRight, y + 1, GRID_COLOUR);
+        }
         for (int i = 0; i < wires.length; i++) {
             drawWire(graphics, i);
         }
-        int hoverNode = overCanvas && drag == Drag.NONE ? nodeAt(cx, cy) : -1;
+        int hoverNode = overCanvas && drag == Drag.NONE && !quick.isOpen() ? nodeAt(cx, cy) : -1;
         for (LogicNode<K> node : current.nodes()) {
-            drawNode(graphics, node, node.id() == hoverNode, cx, cy, overCanvas);
+            drawNode(graphics, node, node.id() == hoverNode, cx, cy, overCanvas && !quick.contains(ux, uy));
         }
-        CanvasFade.draw(graphics, left, top, right, bottom, CANVAS);
         if (drag == Drag.WIRE || pending) {
             LogicNode<K> from = byId.get(wireNode);
             if (from != null) {
                 int port = NodeLook.index(ports(from, wireFromOutput), wirePort);
-                int px = view.screenX(from.x()) + NodeLayout.portX(wireFromOutput, width(from));
-                int py = view.screenY(from.y()) + NodeLayout.portY(Math.max(0, port));
-                int ex = view.screenX((int) Math.round(wireX));
-                int ey = view.screenY((int) Math.round(wireY));
+                int px = from.x() + NodeLayout.portX(wireFromOutput, width(from));
+                int py = from.y() + NodeLayout.portY(Math.max(0, port));
+                int ex = (int) Math.round(wireX);
+                int ey = (int) Math.round(wireY);
                 int count = wireFromOutput
                         ? RightAngleWire.route(px, py, ex, ey, STUB, route)
                         : RightAngleWire.route(ex, ey, px, py, STUB, route);
@@ -714,11 +719,15 @@ public final class NodeCanvas<K> {
         }
         NodeType dragged = paletteType;
         if (drag == Drag.PALETTE && dragged != null && view.contains(ux, uy)) {
-            int x = (int) Math.floor(ux) - width(dragged) / 2;
-            int y = (int) Math.floor(uy) - NodeLayout.HEADER / 2;
+            int x = (int) Math.floor(cx) - width(dragged) / 2;
+            int y = (int) Math.floor(cy) - NodeLayout.HEADER / 2;
             graphics.outline(x, y, width(dragged), paletteTypeHeight,
                     NodeArt.categoryColour(NodeLook.category(dragged)));
         }
+        graphics.pose().popMatrix();
+        CanvasFade.draw(graphics, left, top, right, bottom, CANVAS);
+        drawControls(graphics, (int) Math.floor(ux), (int) Math.floor(uy));
+        quick.draw(graphics, font, (int) Math.floor(ux), (int) Math.floor(uy));
         graphics.disableScissor();
     }
 
@@ -754,19 +763,18 @@ public final class NodeCanvas<K> {
 
     /** Routes the wire from {@code from}'s output {@code out} to {@code to}'s input {@code in} into {@link #route}. */
     private int route(LogicNode<K> from, int out, LogicNode<K> to, int in) {
-        return RightAngleWire.route(view.screenX(from.x()) + width(from) + 3,
-                view.screenY(from.y()) + NodeLayout.portY(out), view.screenX(to.x()) - 3,
-                view.screenY(to.y()) + NodeLayout.portY(in), STUB, route);
+        return RightAngleWire.route(from.x() + width(from) + 3, from.y() + NodeLayout.portY(out), to.x() - 3,
+                to.y() + NodeLayout.portY(in), STUB, route);
     }
 
     private void drawNode(GuiGraphicsExtractor graphics, LogicNode<K> node, boolean hovered, double cx, double cy,
             boolean overCanvas) {
-        int x = view.screenX(node.x());
-        int y = view.screenY(node.y());
+        int x = node.x();
+        int y = node.y();
         int height = height(node);
         int width = width(node);
-        if (x > view.viewX() + view.viewWidth() + 8 || y > view.viewY() + view.viewHeight() + 8
-                || x + width < view.viewX() - 8 || y + height < view.viewY() - 8) {
+        if (x > view.scrollX() + view.visibleWidth() + 8 || y > view.scrollY() + view.visibleHeight() + 8
+                || x + width < view.scrollX() - 8 || y + height < view.scrollY() - 8) {
             return;
         }
         List<EditorNote> nodeNotes = notesByNode.get(node.id());
@@ -989,8 +997,8 @@ public final class NodeCanvas<K> {
         return -1;
     }
 
-    /** The wire near screen point ({@code ux}, {@code uy}), or null. */
-    private @Nullable Wire wireAt(double ux, double uy) {
+    /** The wire near canvas point ({@code cx}, {@code cy}), or null. */
+    private @Nullable Wire wireAt(double cx, double cy) {
         for (int i = wires.length - 1; i >= 0; i--) {
             LogicNode<K> from = byId.get(wires[i].from());
             LogicNode<K> to = byId.get(wires[i].to());
@@ -998,7 +1006,7 @@ public final class NodeCanvas<K> {
                 continue;
             }
             int count = route(from, wireOut[i], to, wireIn[i]);
-            if (RightAngleWire.near(route, count, ux, uy, 2)) {
+            if (RightAngleWire.near(route, count, cx, cy, 2 / view.zoom())) {
                 return wires[i];
             }
         }
@@ -1045,9 +1053,26 @@ public final class NodeCanvas<K> {
      * neither. The host handles its own widgets and panel first.
      */
     public boolean mouseClicked(int button, double ux, double uy) {
+        return mouseClicked(button, ux, uy, false);
+    }
+
+    /**
+     * {@link #mouseClicked(int, double, double)} that also knows of a double click: on empty canvas it opens the
+     * quick-add search with every node.
+     */
+    public boolean mouseClicked(int button, double ux, double uy, boolean doubleClick) {
         EditorGraph<K> current = graph;
         if (current == null) {
             return false;
+        }
+        if (quick.isOpen()) {
+            NodeType picked = button == 0 ? quick.click(ux, uy) : null;
+            if (picked != null) {
+                placeQuick(picked);
+            } else if (!quick.isOpen()) {
+                pending = false;
+            }
+            return true;
         }
         pressX = ux;
         pressY = uy;
@@ -1085,6 +1110,9 @@ public final class NodeCanvas<K> {
             drag = Drag.PAN;
             return true;
         }
+        if (clickControls(ux, uy)) {
+            return true;
+        }
         pending = false;
         List<LogicNode<K>> nodes = current.nodes();
         for (int i = nodes.size() - 1; i >= 0; i--) {
@@ -1113,7 +1141,7 @@ public final class NodeCanvas<K> {
             }
             return true;
         }
-        Wire wire = wireAt(ux, uy);
+        Wire wire = wireAt(cx, cy);
         if (wire != null) {
             select(-1);
             selectedWire = wire;
@@ -1121,8 +1149,199 @@ public final class NodeCanvas<K> {
         }
         select(-1);
         selectedWire = null;
+        if (doubleClick && host.editable()) {
+            openQuick(Palette.allTypes(), false, 0, cx, cy, ux, uy);
+            return true;
+        }
         drag = Drag.PAN;
         return true;
+    }
+
+    // ---- quick-add
+
+    private void openQuick(List<NodeType> types, boolean wire, int mark, double dropX, double dropY, double ux,
+            double uy) {
+        quick.open(types, wire, mark, dropX, dropY, (int) ux + 4, (int) uy + 4, view.viewX(), view.viewY(),
+                view.viewWidth(), view.viewHeight(), this::title);
+    }
+
+    /** Whether the quick-add search is open; the host then sends it keys and characters first. */
+    public boolean quickOpen() {
+        return quick.isOpen();
+    }
+
+    /** A typed character for the quick-add search; whether it took it. */
+    public boolean charTyped(int codepoint) {
+        return quick.charTyped(codepoint);
+    }
+
+    /** A key for the quick-add search (it takes every key while open); whether it took it. */
+    public boolean keyPressed(int key) {
+        if (!quick.isOpen()) {
+            return false;
+        }
+        NodeType picked = quick.key(key);
+        if (picked != null) {
+            placeQuick(picked);
+        } else if (!quick.isOpen()) {
+            pending = false;
+        }
+        return true;
+    }
+
+    /** Places the picked node at the drop point and, from a wire, joins it. */
+    private void placeQuick(NodeType type) {
+        EditorGraph<K> current = graph;
+        if (current == null) {
+            pending = false;
+            return;
+        }
+        int x;
+        int y;
+        if (quick.fromWire()) {
+            x = (int) Math.round(quick.dropX()) - (wireFromOutput ? 0 : width(type));
+            y = (int) Math.round(quick.dropY()) - NodeLayout.PORT_TOP;
+        } else {
+            pending = false;
+            x = (int) Math.round(quick.dropX()) - width(type) / 2;
+            y = (int) Math.round(quick.dropY()) - NodeLayout.HEADER / 2;
+        }
+        addNode(current, type, NodeLayout.snap(x), NodeLayout.snap(y));
+    }
+
+    // ---- zoom bar and minimap
+
+    private LayoutCheck.Box bar(int part) {
+        return CanvasOverlay.bar(view.viewX(), view.viewY(), view.viewWidth(), part);
+    }
+
+    private LayoutCheck.Box mapBox() {
+        return CanvasOverlay.map(view.viewX(), view.viewY(), view.viewWidth(), view.viewHeight());
+    }
+
+    /** Whether the minimap shows: the rule is larger than what the view shows, and the view has room for it. */
+    public boolean mapShown() {
+        return graph != null && graph.size() > 0 && CanvasOverlay.roomForMap(view.viewWidth(), view.viewHeight())
+                && (boundsMaxX - boundsMinX > view.visibleWidth() || boundsMaxY - boundsMinY > view.visibleHeight());
+    }
+
+    private CanvasOverlay.Map mapping(LayoutCheck.Box box) {
+        return CanvasOverlay.Map.of(box.width() - 2, box.height() - 2, Math.min(boundsMinX, view.scrollX()),
+                Math.min(boundsMinY, view.scrollY()), Math.max(boundsMaxX, view.scrollX() + view.visibleWidth()),
+                Math.max(boundsMaxY, view.scrollY() + view.visibleHeight()));
+    }
+
+    private boolean overControls(double ux, double uy) {
+        LayoutCheck.Box first = bar(CanvasOverlay.MINUS);
+        LayoutCheck.Box last = bar(CanvasOverlay.FIT);
+        if (uy >= first.y() && uy < first.y() + CanvasOverlay.BUTTON && ux >= first.x()
+                && ux < last.x() + last.width()) {
+            return true;
+        }
+        return mapShown() && inBox(mapBox(), ux, uy);
+    }
+
+    private static boolean inBox(LayoutCheck.Box box, double x, double y) {
+        return x >= box.x() && y >= box.y() && x < box.x() + box.width() && y < box.y() + box.height();
+    }
+
+    /** Zooms by {@code steps} levels around screen point ({@code ux}, {@code uy}). */
+    private void zoomBy(int steps, double ux, double uy) {
+        double level = PanView.stepped(view.zoom(), steps);
+        view.zoomAt(level, ux, uy);
+        updateBounds();
+    }
+
+    private void zoomTo(double level) {
+        view.setZoom(level);
+        updateBounds();
+    }
+
+    /** Zooms out as far as needed for the whole rule and centres it. */
+    public void fitAll() {
+        view.setZoom(PanView.fitting(boundsMaxX - boundsMinX + 24, boundsMaxY - boundsMinY + 24, view.viewWidth(),
+                view.viewHeight()));
+        updateBounds();
+        centreView();
+    }
+
+    private boolean clickControls(double ux, double uy) {
+        double centreX = view.viewX() + view.viewWidth() / 2.0;
+        double centreY = view.viewY() + view.viewHeight() / 2.0;
+        for (int part = CanvasOverlay.MINUS; part <= CanvasOverlay.FIT; part++) {
+            if (inBox(bar(part), ux, uy)) {
+                switch (part) {
+                    case CanvasOverlay.MINUS -> zoomBy(-1, centreX, centreY);
+                    case CanvasOverlay.PLUS -> zoomBy(1, centreX, centreY);
+                    case CanvasOverlay.READ -> zoomTo(1.0);
+                    default -> fitAll();
+                }
+                return true;
+            }
+        }
+        if (mapShown() && inBox(mapBox(), ux, uy)) {
+            drag = Drag.MAP;
+            moveToMap(ux, uy);
+            return true;
+        }
+        return false;
+    }
+
+    /** Centres the view on the canvas point under minimap point ({@code ux}, {@code uy}). */
+    private void moveToMap(double ux, double uy) {
+        LayoutCheck.Box box = mapBox();
+        CanvasOverlay.Map map = mapping(box);
+        view.centreOn((int) Math.round(map.toCanvasX(ux - box.x() - 1)),
+                (int) Math.round(map.toCanvasY(uy - box.y() - 1)));
+    }
+
+    private void drawControls(GuiGraphicsExtractor graphics, int mx, int my) {
+        Component[] labels = {Component.literal("-"), Component.literal(Math.round(view.zoom() * 100) + "%"),
+                Component.literal("+"), Component.translatable(EditorLang.ZOOM_FIT_LABEL)};
+        String[] tips = {EditorLang.ZOOM_OUT, EditorLang.ZOOM_RESET, EditorLang.ZOOM_IN, EditorLang.ZOOM_FIT};
+        for (int part = 0; part < labels.length; part++) {
+            LayoutCheck.Box box = bar(part);
+            boolean hovered = inBox(box, mx, my) && !quick.contains(mx, my);
+            boolean atLimit = (part == CanvasOverlay.MINUS && view.zoom() <= PanView.MIN_ZOOM)
+                    || (part == CanvasOverlay.PLUS && view.zoom() >= PanView.MAX_ZOOM);
+            Accent.button(graphics, font, box.x(), box.y(), box.width(), box.height(), labels[part],
+                    hovered && !atLimit);
+            if (hovered) {
+                tooltip = List.of(Component.translatable(tips[part]));
+            }
+        }
+        if (mapShown()) {
+            drawMap(graphics);
+        }
+    }
+
+    private void drawMap(GuiGraphicsExtractor graphics) {
+        EditorGraph<K> current = graph;
+        if (current == null) {
+            return;
+        }
+        LayoutCheck.Box box = mapBox();
+        graphics.fill(box.x() - 1, box.y() - 1, box.x() + box.width() + 1, box.y() + box.height() + 1,
+                AccentFrame.outline());
+        graphics.fill(box.x(), box.y(), box.x() + box.width(), box.y() + box.height(), AccentFrame.slot());
+        CanvasOverlay.Map map = mapping(box);
+        int left = box.x() + 1;
+        int top = box.y() + 1;
+        graphics.enableScissor(left, top, box.x() + box.width() - 1, box.y() + box.height() - 1);
+        for (LogicNode<K> node : current.nodes()) {
+            int x0 = left + (int) Math.floor(map.toMapX(node.x()));
+            int y0 = top + (int) Math.floor(map.toMapY(node.y()));
+            int x1 = left + (int) Math.ceil(map.toMapX(node.x() + width(node)));
+            int y1 = top + (int) Math.ceil(map.toMapY(node.y() + height(node)));
+            graphics.fill(x0, y0, Math.max(x1, x0 + 2), Math.max(y1, y0 + 2),
+                    NodeArt.categoryColour(NodeLook.category(node.type())));
+        }
+        int vx = left + (int) Math.round(map.toMapX(view.scrollX()));
+        int vy = top + (int) Math.round(map.toMapY(view.scrollY()));
+        int vw = Math.max(3, (int) Math.round(view.visibleWidth() * map.scale()));
+        int vh = Math.max(3, (int) Math.round(view.visibleHeight() * map.scale()));
+        graphics.outline(vx, vy, vw, vh, AccentFrame.accent());
+        graphics.disableScissor();
     }
 
     private void startWire(EditorGraph<K> current, LogicNode<K> node, int hit, List<LogicPort> inputs,
@@ -1158,6 +1377,7 @@ public final class NodeCanvas<K> {
         switch (drag) {
             case PAN -> view.drag(dx, dy);
             case NODE -> moveDragged(ux, uy);
+            case MAP -> moveToMap(ux, uy);
             case WIRE -> {
                 wireX = view.canvasX(ux);
                 wireY = view.canvasY(uy);
@@ -1239,10 +1459,14 @@ public final class NodeCanvas<K> {
         int target = nodeAt(cx, cy);
         LogicNode<K> onto = target < 0 ? null : byId.get(target);
         if (onto == null) {
-            // Dropped on empty space: the palette offers the nodes that take the wire, to place here.
+            // Dropped on empty space: the quick-add search offers the nodes that take the wire, to place here.
             pending = true;
             wireX = cx;
             wireY = cy;
+            if (host.editable()) {
+                openQuick(Palette.compatible(NodeLook.portType(wireType), wireFromOutput), true,
+                        NodeArt.portColour(wireType), cx, cy, ux, uy);
+            }
             return;
         }
         // Dropped on a node's body: join its first port that takes the wire.
@@ -1297,8 +1521,8 @@ public final class NodeCanvas<K> {
             x = (int) Math.round(wireX) - (wireFromOutput ? 0 : width(type));
             y = (int) Math.round(wireY) - NodeLayout.PORT_TOP;
         } else if (click) {
-            x = view.scrollX() + view.viewWidth() / 2 - width(type) / 2;
-            y = view.scrollY() + view.viewHeight() / 3;
+            x = view.scrollX() + view.visibleWidth() / 2 - width(type) / 2;
+            y = view.scrollY() + view.visibleHeight() / 3;
         } else {
             return;
         }
@@ -1340,10 +1564,25 @@ public final class NodeCanvas<K> {
         return palette.mouseScrolled(ux, uy, scrollY, ROW * 2);
     }
 
-    /** Pans the canvas when the mouse is over it. */
+    /**
+     * Over the canvas the wheel zooms around the pointer (one level per notch; a smooth wheel adds up) and a sideways
+     * wheel pans; over the quick-add list it scrolls the list.
+     */
     public boolean scrollView(double ux, double uy, double scrollX, double scrollY) {
+        if (quick.contains(ux, uy)) {
+            quick.scrolled(scrollY);
+            return true;
+        }
         if (view.contains(ux, uy)) {
-            view.drag(scrollX * GRID, scrollY * GRID);
+            if (scrollX != 0) {
+                view.drag(scrollX * GRID, 0);
+            }
+            zoomRest += scrollY;
+            int steps = (int) zoomRest;
+            if (steps != 0) {
+                zoomRest -= steps;
+                zoomBy(steps, ux, uy);
+            }
             return true;
         }
         return false;
@@ -1351,6 +1590,7 @@ public final class NodeCanvas<K> {
 
     /** Drops a wire that waits for a palette pick; false when none waited. */
     public boolean cancelPending() {
+        quick.close();
         if (pending) {
             pending = false;
             return true;

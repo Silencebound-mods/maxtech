@@ -37,6 +37,7 @@ import dev.silencebound.maxtech.lib.logic.editor.SettingRules;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.CharacterEvent;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import dev.silencebound.maxtech.storage.logic.controller.ControllerTexts;
@@ -1449,6 +1450,11 @@ public final class LogicEditorScreen extends ExtractScreen {
     @Override
     public boolean mouseClicked(MouseButtonEvent raw, boolean doubleClick) {
         MouseButtonEvent event = units(raw);
+        if (canvas.quickOpen()) {
+            // The quick-add search is modal: any click goes to it (a pick, or closing it).
+            canvas.mouseClicked(event.button(), event.x(), event.y(), false);
+            return true;
+        }
         if (super.mouseClicked(event, doubleClick)) {
             return true;
         }
@@ -1482,7 +1488,7 @@ public final class LogicEditorScreen extends ExtractScreen {
             }
             return true;
         }
-        return canvas.mouseClicked(event.button(), ux, uy);
+        return canvas.mouseClicked(event.button(), ux, uy, doubleClick);
     }
 
     @Override
@@ -1514,7 +1520,15 @@ public final class LogicEditorScreen extends ExtractScreen {
     }
 
     @Override
+    public boolean charTyped(CharacterEvent event) {
+        return canvas.charTyped(event.codepoint()) || super.charTyped(event);
+    }
+
+    @Override
     public boolean keyPressed(KeyEvent event) {
+        if (canvas.keyPressed(event.key())) {
+            return true;
+        }
         if (event.isEscape()) {
             if (moreOpen) {
                 moreOpen = false;

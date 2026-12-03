@@ -27,6 +27,14 @@ public final class EditorLang {
             "Drag from a port to wire; drop on empty space to pick a node. Del deletes, Ctrl+Z undoes.");
     public static final String PINNED_MARK = key("pinned_mark", "Pinned to the controller screen");
 
+    public static final String QUICK_SEARCH = key("quick_search", "Search nodes");
+    public static final String QUICK_NONE = key("quick_none", "No node matches");
+    public static final String ZOOM_IN = key("zoom_in", "Zoom in");
+    public static final String ZOOM_OUT = key("zoom_out", "Zoom out");
+    public static final String ZOOM_RESET = key("zoom_reset", "Click to reset the zoom");
+    public static final String ZOOM_FIT_LABEL = key("zoom_fit_label", "Fit");
+    public static final String ZOOM_FIT = key("zoom_fit", "Fit the whole rule in view");
+
     private EditorLang() {
     }
 
