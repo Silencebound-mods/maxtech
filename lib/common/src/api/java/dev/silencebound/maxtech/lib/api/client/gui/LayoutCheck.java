@@ -200,6 +200,21 @@ public final class LayoutCheck {
         return recorded != null;
     }
 
+    /**
+     * Records a run of {@code text} covering the box, in screen coordinates, while recording; only the part inside the
+     * clip rectangle ({@code clipLeft} to {@code clipBottom}, exclusive) counts, as the rest is not drawn.
+     */
+    static void text(String text, int x, int y, int width, int height, int clipLeft, int clipTop, int clipRight,
+            int clipBottom) {
+        int left = Math.max(x, clipLeft);
+        int top = Math.max(y, clipTop);
+        int right = Math.min(x + width, clipRight);
+        int bottom = Math.min(y + height, clipBottom);
+        if (right > left && bottom > top) {
+            text(text, left, top, right - left, bottom - top);
+        }
+    }
+
     /** Records a run of {@code text} covering the box, in screen coordinates, while recording. */
     static void text(String text, int x, int y, int width, int height) {
         List<Box> out = recorded;

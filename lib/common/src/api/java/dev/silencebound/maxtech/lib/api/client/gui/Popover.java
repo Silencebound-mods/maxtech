@@ -116,7 +116,10 @@ public interface Popover {
             return true;
         }
 
-        /** Gives the wheel to the popover open on {@code screen}; returns whether the screen must not see it. */
+        /**
+         * Gives the wheel to the popover open on {@code screen}; returns whether the screen must not see it (always,
+         * while one is open: outside it the wheel only closes it).
+         */
         public static boolean scroll(Screen screen, double x, double y, double scrollY) {
             Popover popover = on(screen);
             if (popover == null) {
@@ -126,8 +129,9 @@ public interface Popover {
                 popover.scroll(x, y, scrollY);
                 return true;
             }
+            // Closes and swallows: a wheel meant to dismiss the list must not also step the widget under it.
             close();
-            return false;
+            return true;
         }
 
         /** Escape closes the popover open on {@code screen}; returns whether it did. */
