@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.storage.network.StorageKeys;
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.api.conduit.ConduitType;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -79,7 +80,7 @@ public final class CraftingCpuGameTests {
             "cpu_partial_and_resume", "cpu_unpowered_stalls", "cpu_queue_order_and_fit", "cpu_subnet_shares",
             "cpu_background_job", "cpu_cancel_while_unloaded", "cpu_outputs_reserved",
             "cpu_job_through_controller_join", "cpu_cluster_changes_keep_job", "cpu_reload_keeps_job",
-            "cpu_split_origin_to_controller", "cpu_split_origin_pauses"};
+            "cpu_split_origin_to_controller", "cpu_split_origin_pauses", "cpu_split_counts_left_outputs"};
     /** One run of a CPU working a job, mean. */
     private static final long RUN_BUDGET_NANOS = 200_000;
     private static final StoredKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
@@ -109,6 +110,7 @@ public final class CraftingCpuGameTests {
         register(NAMES[12], CraftingCpuGameTests::reloadKeepsJob);
         register(NAMES[13], CraftingCpuGameTests::splitToController);
         register(NAMES[14], CraftingCpuGameTests::splitPauses);
+        register(NAMES[15], CraftingCpuGameTests::splitCountsLeftOutputs);
         register(CLASSIC, CraftingCpuGameTests::classicRefuses);
         register(FURNACE, CraftingCpuGameTests::furnaceEndToEnd);
         register(PERF, CraftingCpuGameTests::perf);
@@ -750,6 +752,53 @@ public final class CraftingCpuGameTests {
                         () -> helper.assertTrue(NetworkGameTests.state(helper, controller).isPowered(), "powered"))
                 .thenExecute(() -> offer(NetworkGameTests.state(helper, controller), STICK, 4, true))
                 .thenWaitUntil(() -> helper.assertTrue(job(helper, id[0]) == null, "the job finished"))
+                .thenExecute(() -> {
+                    NetworkState parent = NetworkGameTests.state(helper, controller);
+                    helper.assertValueEqual(parent.contents().amount(STICK), 4L, "the sticks, once");
+                    helper.assertValueEqual(parent.contents().amount(PLANKS), 0L, "the planks went to the host");
+                }).thenSucceed();
+    }
+
+    /**
+     * The CPU on the job's network, past a cable from the controller and the host: breaking the cable leaves the CPU in
+     * a piece of its own, and the job follows it (owner 2026-12-03). The host's batch comes back on the piece the
+     * origin left; it still counts for the job, once, and after the cable is back the job finishes with the sticks.
+     */
+    private static void splitCountsLeftOutputs(GameTestHelper helper) {
+        BlockPos controller = NetworkGameTests.controller(helper, 1);
+        BlockPos hostPos = NetworkGameTests.at(2);
+        helper.setBlock(hostPos, CraftingTestContent.HOST.get());
+        CraftingTestContent.Host host = GameTestHelpers.getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
+        host.setPatterns(List.of(STICKS));
+        NetworkGameTests.device(helper, NetworkGameTests.at(2).south());
+        BlockPos cable = NetworkGameTests.at(3);
+        ConduitType type = CableContent.STORAGE_CABLE_TIER_1.type().get();
+        ConduitBlock.placeConduit(helper.getLevel(), helper.absolutePos(cable), type, null);
+        BlockPos cpu = NetworkGameTests.at(4);
+        helper.setBlock(cpu, CpuContent.CORE_1.get());
+        UUID[] id = new UUID[1];
+        helper.startSequence().thenWaitUntil(() -> {
+            NetworkState parent = NetworkGameTests.state(helper, controller);
+            helper.assertTrue(NetworkGameTests.state(helper, cpu) == parent, "the CPU in the network");
+        }).thenExecute(() -> {
+            NetworkGameTests.power(helper, controller, 1_000_000);
+            NetworkState parent = NetworkGameTests.state(helper, controller);
+            NetworkGameTests.insert(parent, PLANKS, 2);
+            CraftingPlanner.Result plan = CraftingPlanner.planNow(parent, STICK, 4);
+            JobQueue.Submission submission = JobQueue.submit(parent, helper.absolutePos(hostPos).asLong(), plan,
+                    JobQueue.Request.player(UUID.randomUUID()));
+            id[0] = submission.job().orElseThrow(() -> new GameTestAssertException("refused")).id();
+        }).thenWaitUntil(() -> helper.assertValueEqual(host.pushed, 1, "sent to the host"))
+                .thenExecute(() -> helper.destroyBlock(cable))
+                .thenWaitUntil(() -> helper.assertValueEqual(run(helper, id[0]).origin(),
+                        helper.absolutePos(cpu).asLong(), "the origin followed the CPU"))
+                .thenExecute(() -> {
+                    JobRun run = run(helper, id[0]);
+                    long before = run.received(0);
+                    offer(NetworkGameTests.state(helper, controller), STICK, 4, true);
+                    helper.assertValueEqual(run.received(0) - before, 4L, "the sticks counted on the piece left");
+                    ConduitBlock.placeConduit(helper.getLevel(), helper.absolutePos(cable), type, null);
+                }).thenWaitUntil(() -> helper.assertTrue(job(helper, id[0]) == null, "the job finished"))
                 .thenExecute(() -> {
                     NetworkState parent = NetworkGameTests.state(helper, controller);
                     helper.assertValueEqual(parent.contents().amount(STICK), 4L, "the sticks, once");

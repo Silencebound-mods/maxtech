@@ -82,7 +82,8 @@ public final class JobDriver {
      * The job's network for this run, after moving {@code run.origin} when a split or a break left it apart from the
      * job (owner 2026-12-03): to the piece with the job's CPU when the CPU was on the job's own network, else to the
      * piece with the job's controller. A piece with neither keeps the origin, and the job pauses unpowered until the
-     * network is joined again. The new origin is saved with the run. A few lookups and no allocation while nothing
+     * network is joined again. The new origin is saved with the run; while batches are out, the piece it left stays
+     * claimed ({@link #claimLeft}), so their outputs still count there. A few lookups and no allocation while nothing
      * changed; null when the origin is in no network and nothing took its place (the caller falls back to the CPU's).
      */
     static @Nullable NetworkState anchor(ServerLevel level, JobRun run, @Nullable NetworkState cpuNetwork) {
@@ -96,27 +97,49 @@ public final class JobDriver {
             run.cpuLocal = false;
         } else if (cpuNetwork != null && run.cpuLocal) {
             // The CPU ran on the job's network, so its piece is one of the job's: the job follows the CPU.
-            return reanchor(run, cpuNetwork);
+            return reanchor(run, cpuNetwork, origin);
         }
         if (origin != null && origin.controllerDevice() != null) {
             return remember(run, origin);
         }
-        NetworkState controlled = run.controllerAt == Long.MIN_VALUE ? null : network(level, run.controllerAt);
+        NetworkState controlled = run.controllerAt == JobRun.NO_NODE ? null : network(level, run.controllerAt);
         if (controlled != null && controlled != origin && controlled.controllerDevice() != null) {
-            return reanchor(run, controlled);
+            return reanchor(run, controlled, origin);
         }
         return origin;
     }
 
+    /**
+     * Keeps the piece the origin left in a split ({@code run.leftAt}) among the networks whose outputs the job counts
+     * while its batches are out, so a worker there that finishes one still counts it once; the finished outputs stay in
+     * that piece's storage, and the job takes what it still needs once the pieces join. Forgets the piece once nothing
+     * is out, it joined {@code network} again or it is gone.
+     */
+    static void claimLeft(ServerLevel level, JobRun run, NetworkState network) {
+        if (run.leftAt == JobRun.NO_NODE) {
+            return;
+        }
+        NetworkState left = network(level, run.leftAt);
+        if (left == null || left == network || activeLanes(run) == 0) {
+            run.leftAt = JobRun.NO_NODE;
+        } else if (!run.claimNetworks.contains(left)) {
+            run.claimNetworks.add(left);
+        }
+    }
+
     private static NetworkState remember(JobRun run, NetworkState network) {
         NetworkDevice controller = network.controllerDevice();
-        run.controllerAt = controller == null ? Long.MIN_VALUE : controller.nodePos();
+        run.controllerAt = controller == null ? JobRun.NO_NODE : controller.nodePos();
         return network;
     }
 
-    private static NetworkState reanchor(JobRun run, NetworkState network) {
+    private static NetworkState reanchor(JobRun run, NetworkState network, @Nullable NetworkState left) {
         long node = QueueBackgroundCrafting.origin(network);
         if (node != Long.MIN_VALUE && node != run.origin) {
+            if (left != null && activeLanes(run) > 0) {
+                // The old origin is a node of the piece left behind, where workers may still return batches.
+                run.leftAt = run.origin;
+            }
             run.origin = node;
             run.changed();
         }
@@ -148,6 +171,7 @@ public final class JobDriver {
                 run.claimNetworks.add(linked.get(i));
             }
         }
+        claimLeft(level, run, network);
         if (run.version() != seenVersion) {
             seenVersion = run.version();
             run.lastProgress = gameTime;

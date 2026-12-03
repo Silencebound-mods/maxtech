@@ -35,6 +35,8 @@ public final class JobRun {
     public static final long NO_CPU = Long.MIN_VALUE;
     /** {@link #startedAt()} of a job no CPU took yet, or of one saved before start times were kept. */
     public static final long NO_TIME = Long.MIN_VALUE;
+    /** No node: for the network hints {@link JobDriver#anchor} keeps. */
+    static final long NO_NODE = Long.MIN_VALUE;
 
     private record Amount(StoredKey<?> key, long amount) {
         static final Codec<Amount> CODEC = RecordCodecBuilder
@@ -66,19 +68,24 @@ public final class JobRun {
     }
 
     /**
-     * The fields the 16 of {@link Saved} have no room for: the hand-over count and the start time; a run saved without
-     * the start time loads with {@link #NO_TIME}.
+     * The fields the 16 of {@link Saved} have no room for: the hand-over count, the start time and what the job knew of
+     * its network at its last run ({@link JobDriver#anchor}); a run saved without the start time loads with
+     * {@link #NO_TIME}, one saved without the network hints as if it never ran.
      */
-    private record More(long handed, long startedAt) {
-        static final MapCodec<More> CODEC = RecordCodecBuilder.mapCodec(i -> i
-                .group(Codec.LONG.optionalFieldOf("handed", 0L).forGetter(More::handed),
-                        Codec.LONG.optionalFieldOf("started_at", NO_TIME).forGetter(More::startedAt))
-                .apply(i, More::new));
+    private record More(long handed, long startedAt, boolean cpuLocal, long controllerAt, long leftAt) {
+        static final MapCodec<More> CODEC = RecordCodecBuilder
+                .mapCodec(i -> i
+                        .group(Codec.LONG.optionalFieldOf("handed", 0L).forGetter(More::handed),
+                                Codec.LONG.optionalFieldOf("started_at", NO_TIME).forGetter(More::startedAt),
+                                Codec.BOOL.optionalFieldOf("cpu_local", false).forGetter(More::cpuLocal),
+                                Codec.LONG.optionalFieldOf("controller_at", NO_NODE).forGetter(More::controllerAt),
+                                Codec.LONG.optionalFieldOf("left_at", NO_NODE).forGetter(More::leftAt))
+                        .apply(i, More::new));
     }
 
-    public static final Codec<JobRun> CODEC = Codec.mapPair(Saved.CODEC, More.CODEC).codec().xmap(
-            saved -> new JobRun(saved.getFirst(), saved.getSecond()),
-            run -> Pair.of(run.save(), new More(run.handed, run.startedAt)));
+    public static final Codec<JobRun> CODEC = Codec.mapPair(Saved.CODEC, More.CODEC).codec()
+            .xmap(saved -> new JobRun(saved.getFirst(), saved.getSecond()), run -> Pair.of(run.save(),
+                    new More(run.handed, run.startedAt, run.cpuLocal, run.controllerAt, run.leftAt)));
 
     private final UUID job;
     /** A node of the job's network; moved to another node of it when a split or a break leaves it elsewhere. */
@@ -139,11 +146,16 @@ public final class JobRun {
     long lastProgress;
     /**
      * Whether the CPU was on the job's own network at its last run, so a later split that parts them leaves the CPU on
-     * a piece of that network rather than on a linked one. Not saved: unknown until the first run after a load.
+     * a piece of that network rather than on a linked one.
      */
     boolean cpuLocal;
-    /** The node of the controller in charge of the job's network at its last run, or {@code Long.MIN_VALUE}. */
-    long controllerAt = Long.MIN_VALUE;
+    /** The node of the controller in charge of the job's network at its last run, or {@link #NO_NODE}. */
+    long controllerAt = NO_NODE;
+    /**
+     * A node of the piece the job's origin left in a split while batches were out, or {@link #NO_NODE}: outputs that
+     * arrive there still count for the job until the batches are back or the pieces join again.
+     */
+    long leftAt = NO_NODE;
     /** Networks whose outputs this job counts: its own, the CPU's and the linked ones; refreshed by each CPU run. */
     final ObjectArrayList<NetworkState> claimNetworks = new ObjectArrayList<>(2);
     /** Who hears when the job ends; not saved, so a restart drops it (documented for background requesters). */
@@ -180,6 +192,9 @@ public final class JobRun {
         delivered = saved.delivered();
         handed = more.handed();
         startedAt = more.startedAt();
+        cpuLocal = more.cpuLocal();
+        controllerAt = more.controllerAt();
+        leftAt = more.leftAt();
     }
 
     private static void load(Object2LongMap<StoredKey<?>> map, List<Amount> amounts) {
