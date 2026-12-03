@@ -117,6 +117,13 @@ public final class LogicEvaluator<K> {
     private boolean starting = true;
     /** What script nodes see; one per evaluator, bound to the node running. */
     private final Script scriptContext = new Script();
+    /** The context whose host services the fields below hold; looked up again only when another context runs this. */
+    private @Nullable LogicContext<K> servicesOf;
+    private HostServices.@Nullable Crafting<K> crafting;
+    private HostServices.@Nullable PoolSends<K> poolSends;
+    private HostServices.@Nullable Stock<K> stock;
+    private HostServices.@Nullable Tasks tasks;
+    private HostServices.@Nullable Displays displays;
     /** The id of the script node that failed in the last run, or -1. */
     private int scriptFailedNode = -1;
     /** The failed script's message; empty when none failed. */
@@ -313,6 +320,7 @@ public final class LogicEvaluator<K> {
 
     /** Runs the graph at {@code gameTime}, reading from and acting through {@code context}. */
     public void run(LogicContext<K> context, long gameTime) {
+        bindServices(context);
         run++;
         cost = 0;
         points = 0;
@@ -388,6 +396,22 @@ public final class LogicEvaluator<K> {
         nextWake = earliestDue();
         // A watch the actions changed (a device turned off) asks for the next run.
         wanted = rerun || anyWatchMarked();
+    }
+
+    /** Looks up {@code context}'s host services, unless they are those of the context of the last run. */
+    // Unchecked: the service kinds are generic and a context offers them over its own K, the evaluator's.
+    // ReferenceEquality: the same context object, not an equal one.
+    @SuppressWarnings({"unchecked", "ReferenceEquality"})
+    private void bindServices(LogicContext<K> context) {
+        if (context == servicesOf) {
+            return;
+        }
+        servicesOf = context;
+        crafting = context.service(HostServices.Crafting.class);
+        poolSends = context.service(HostServices.PoolSends.class);
+        stock = context.service(HostServices.Stock.class);
+        tasks = context.service(HostServices.Tasks.class);
+        displays = context.service(HostServices.Displays.class);
     }
 
     private boolean anyWatchMarked() {
@@ -688,7 +712,8 @@ public final class LogicEvaluator<K> {
                 K item = itemOf(node);
                 if (fired(node, 0) && item != null) {
                     cost += READ_COST;
-                    if (context.craftRunning(item, node.label)) {
+                    HostServices.Crafting<K> jobs = crafting;
+                    if (jobs != null && jobs.craftRunning(item, node.label)) {
                         trace.add(node.id, LogicLang.WHY_CRAFT_RUNNING, 0, 0);
                     } else {
                         emit(node, Math.clamp(values[node.in[2]], 1, SettingSpec.MAX_NUMBER));
@@ -1467,7 +1492,10 @@ public final class LogicEvaluator<K> {
             default -> {
                 cost += READ_COST;
                 eachScratch.clear();
-                context.stockItems(node.label, eachScratch, most);
+                HostServices.Stock<K> keepers = stock;
+                if (keepers != null) {
+                    keepers.stockItems(node.label, eachScratch, most);
+                }
                 keepNew(most);
             }
         }
@@ -1900,8 +1928,9 @@ public final class LogicEvaluator<K> {
                 }
             }
             case REQUEST_CRAFT -> {
-                if (item != null) {
-                    context.requestCraft(item, value, node.label);
+                HostServices.Crafting<K> jobs = crafting;
+                if (item != null && jobs != null) {
+                    jobs.requestCraft(item, value, node.label);
                 }
             }
             case MOVE_ITEMS -> {
@@ -1924,25 +1953,43 @@ public final class LogicEvaluator<K> {
                 }
             }
             case CANCEL_CRAFT -> {
-                if (item != null) {
-                    context.cancelCraft(item, node.mode == 1);
+                HostServices.Crafting<K> jobs = crafting;
+                if (item != null && jobs != null) {
+                    jobs.cancelCraft(item, node.mode == 1);
                 }
             }
-            case WRITE_DISPLAY -> context.writeDisplay(node.label, node.text, values[node.in[1]], values[node.in[2]]);
+            case WRITE_DISPLAY -> {
+                HostServices.Displays screens = displays;
+                if (screens != null) {
+                    screens.writeDisplay(node.label, node.text, values[node.in[1]], values[node.in[2]]);
+                }
+            }
             case SET_FILTER -> context.setFilter(node.label, item, (int) node.number, node.mode);
             case SET_VARIABLE -> context.setVariable(node.text, value, node.mode == 1);
-            case SET_TASK -> context.setTask(node.text, value != 0);
+            case SET_TASK -> {
+                HostServices.Tasks boards = tasks;
+                if (boards != null) {
+                    boards.setTask(node.text, value != 0);
+                }
+            }
             case RUN_RULE -> context.runRule(node.text, item, node.label, value, node.to);
-            case STOCK_SWITCH -> context.switchStockRule(node.label, item, value != 0);
+            case STOCK_SWITCH -> {
+                HostServices.Stock<K> keepers = stock;
+                if (keepers != null) {
+                    keepers.switchStockRule(node.label, item, value != 0);
+                }
+            }
             case STOCK_SET -> {
-                if (item != null) {
-                    context.setStockAmount(node.label, item, node.mode, value);
+                HostServices.Stock<K> keepers = stock;
+                if (item != null && keepers != null) {
+                    keepers.setStockAmount(node.label, item, node.mode, value);
                 }
             }
             case POOL_SEND -> {
                 // The memory is where round robin and spread evenly start next; the context says where to go on.
-                if (item != null) {
-                    memory[node.mem] = context.sendToPool(item, node.label, value, node.mode, node.text, node.number,
+                HostServices.PoolSends<K> pools = poolSends;
+                if (item != null && pools != null) {
+                    memory[node.mem] = pools.sendToPool(item, node.label, value, node.mode, node.text, node.number,
                             memory[node.mem]);
                 }
             }

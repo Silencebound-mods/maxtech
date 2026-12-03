@@ -9,7 +9,7 @@ import dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
 import dev.silencebound.maxtech.storage.terminal.client.ResourceIcons;
-import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 import dev.silencebound.maxtech.storage.machine.client.MenuClick;
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterContent;
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterMenu;

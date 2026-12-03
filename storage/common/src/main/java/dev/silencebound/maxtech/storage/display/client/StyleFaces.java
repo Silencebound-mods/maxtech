@@ -10,7 +10,7 @@ import dev.silencebound.maxtech.storage.display.DisplayView;
 import dev.silencebound.maxtech.storage.display.ScreenRows;
 import dev.silencebound.maxtech.storage.display.StyleSettings;
 import dev.silencebound.maxtech.storage.display.StyleTexts;
-import dev.silencebound.maxtech.storage.palette.StatusPalette;
+import dev.silencebound.maxtech.lib.api.client.gui.StatusPalette;
 import dev.silencebound.maxtech.storage.shim.render.SubmitNodeCollector;
 import dev.silencebound.maxtech.storage.terminal.AmountFormat;
 import net.minecraft.client.gui.Font;

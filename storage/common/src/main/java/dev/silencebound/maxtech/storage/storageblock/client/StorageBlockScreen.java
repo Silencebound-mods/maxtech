@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.cell.CellContents;
 import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
-import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 import dev.silencebound.maxtech.storage.storageblock.StorageBlockMenu;
 import dev.silencebound.maxtech.storage.storageblock.StorageBlockTexts;
 import dev.silencebound.maxtech.storage.terminal.AmountFormat;

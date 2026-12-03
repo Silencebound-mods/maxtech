@@ -5,7 +5,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.logic.template.BuiltInTemplates;
 import dev.silencebound.maxtech.storage.logic.template.LogicTemplate;
-import dev.silencebound.maxtech.storage.logic.template.LogicTemplateListener;
+import dev.silencebound.maxtech.storage.logic.controller.LogicTemplateListener;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;

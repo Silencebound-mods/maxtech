@@ -15,7 +15,7 @@ import dev.silencebound.maxtech.storage.controller.module.SecurityMenu;
 import dev.silencebound.maxtech.storage.controller.module.SecurityPayloads;
 import dev.silencebound.maxtech.storage.controller.module.SecurityTexts;
 import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
-import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import java.util.List;
 import net.minecraft.ChatFormatting;

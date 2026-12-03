@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.UnaryOperator;
 import net.minecraft.nbt.NbtOps;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -58,6 +59,22 @@ class ActionNodesTest {
         assertEquals(List.of("cancel stick own"), context.take());
         own.run(context, 2);
         assertEquals(List.of(), context.take(), "only when it fires");
+    }
+
+    @Test
+    void hostActionsDoNothingWithoutTheirService() {
+        // A context that offers no host services: the craft is not cancelled (with them it is, as above).
+        FakeContext context = new FakeContext() {
+            @Override
+            public <T> @Nullable T service(Class<T> type) {
+                return null;
+            }
+        };
+        LogicEvaluator<String> cancel = started(onRedstone(NodeTypes.CANCEL_CRAFT, s -> s.withItem("item", "stick")),
+                context, 0);
+        flip(cancel, context);
+        cancel.run(context, 1);
+        assertEquals(List.of(), context.take());
     }
 
     @Test
@@ -173,9 +190,9 @@ class ActionNodesTest {
     @Test
     void writeDisplayFillsInItsInputs() {
         assertEquals("Cobble: 12 of 64 {count:stone}",
-                LogicContext.fillValues("Cobble: {a} of {b} {count:stone}", 12, 64));
-        assertEquals("no braces", LogicContext.fillValues("no braces", 1, 2));
-        assertEquals("{c} -5", LogicContext.fillValues("{c} {a}", -5, 0));
+                HostServices.Displays.fillValues("Cobble: {a} of {b} {count:stone}", 12, 64));
+        assertEquals("no braces", HostServices.Displays.fillValues("no braces", 1, 2));
+        assertEquals("{c} -5", HostServices.Displays.fillValues("{c} {a}", -5, 0));
     }
 
     @Test

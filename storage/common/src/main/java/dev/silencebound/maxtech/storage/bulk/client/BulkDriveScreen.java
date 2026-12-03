@@ -7,7 +7,7 @@ import dev.silencebound.maxtech.storage.bulk.BulkContents;
 import dev.silencebound.maxtech.storage.bulk.BulkDriveMenu;
 import dev.silencebound.maxtech.storage.bulk.BulkTexts;
 import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
-import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;

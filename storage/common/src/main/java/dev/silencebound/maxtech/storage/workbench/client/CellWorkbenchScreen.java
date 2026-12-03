@@ -14,7 +14,7 @@ import dev.silencebound.maxtech.storage.cell.CellData;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
 import dev.silencebound.maxtech.storage.terminal.client.ResourceIcons;
 import dev.silencebound.maxtech.storage.cell.CellTypes;
-import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 import dev.silencebound.maxtech.storage.machine.client.MenuClick;
 import dev.silencebound.maxtech.storage.terminal.AmountFormat;
 import dev.silencebound.maxtech.storage.workbench.CellWorkbenchMenu;

@@ -12,7 +12,7 @@ import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.controller.alarm.AlarmTexts;
 import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
-import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 import dev.silencebound.maxtech.storage.network.NetworkNotices;
 import dev.silencebound.maxtech.storage.terminal.NetworkLogPayloads;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;

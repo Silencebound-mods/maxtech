@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.logic.controller;
 import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperWorker;
 import dev.silencebound.maxtech.storage.crafting.stock.StockRule;
-import dev.silencebound.maxtech.storage.logic.LogicContext;
+import dev.silencebound.maxtech.storage.logic.HostServices;
 import dev.silencebound.maxtech.storage.logic.WatchKind;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -85,8 +85,8 @@ final class StockLogic {
      */
     static StockRule withAmount(StockRule rule, int field, long amount) {
         return switch (field) {
-            case LogicContext.STOCK_RESTART -> rule.withRestart(amount);
-            case LogicContext.STOCK_BATCH -> rule.withBatch(amount);
+            case HostServices.Stock.STOCK_RESTART -> rule.withRestart(amount);
+            case HostServices.Stock.STOCK_BATCH -> rule.withBatch(amount);
             default -> rule.withKeep(amount);
         };
     }
@@ -94,8 +94,8 @@ final class StockLogic {
     /** The word an action line and its log use for {@code field}. */
     static String fieldName(int field) {
         return switch (field) {
-            case LogicContext.STOCK_RESTART -> "restart";
-            case LogicContext.STOCK_BATCH -> "batch";
+            case HostServices.Stock.STOCK_RESTART -> "restart";
+            case HostServices.Stock.STOCK_BATCH -> "batch";
             default -> "keep";
         };
     }

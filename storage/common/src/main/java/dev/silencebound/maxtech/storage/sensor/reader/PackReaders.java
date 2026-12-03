@@ -10,9 +10,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * The pack readers the server loaded ({@link PackReaderListener}), ordered by file id. Sensors ask which readers apply
- * to their target only when the target's block or {@link #generation()} changes, so a reload or a tag change reaches
- * every sensor on its next read. Server thread only.
+ * The pack readers the server loaded (Storage's {@code PackReaderListener}), ordered by file id. Sensors ask which
+ * readers apply to their target only when the target's block or {@link #generation()} changes, so a reload or a tag
+ * change reaches every sensor on its next read. Server thread only.
  */
 public final class PackReaders {
     /** One loaded reader file. */

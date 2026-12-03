@@ -3,11 +3,19 @@ package dev.silencebound.maxtech.storage.logic;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.silencebound.maxtech.storage.display.task.TaskNames;
 import java.util.List;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /** The task board nodes (M7C item 15): what a "task" node watches and reads, and what "set task" sends. */
 class TaskNodesTest {
+    @BeforeAll
+    static void registerTaskNames() {
+        // Storage registers how task nodes name their task during mod construction.
+        TaskNames.registerLogicNodes();
+    }
+
     @Test
     void aTaskNodeWatchesItsBoardAndTaskAndSplitsDoneFromProgress() {
         CompiledGraph<String> graph = new TestGraph().node(1, NodeTypes.TASK_STATE,

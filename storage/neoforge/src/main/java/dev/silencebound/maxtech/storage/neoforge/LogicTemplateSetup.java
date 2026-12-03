@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.logic.controller.EachItems;
-import dev.silencebound.maxtech.storage.logic.template.LogicTemplateListener;
+import dev.silencebound.maxtech.storage.logic.controller.LogicTemplateListener;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;

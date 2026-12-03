@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.machine.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
