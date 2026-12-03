@@ -26,6 +26,7 @@ final class ShowcaseLang {
         lang.accept(ShowcaseTexts.LIST, "Showcase stations (click to go there):");
         lang.accept(ShowcaseTexts.LIST_LINE, "%s %s v%s");
         lang.accept(ShowcaseTexts.TEST_BUSY, "A smoke test is running already");
+        lang.accept(ShowcaseTexts.BUILD_BUSY, "A smoke test is running; build and reset wait until it ends");
         lang.accept(ShowcaseTexts.TEST_STARTED, "Smoke test started: %s stations");
         lang.accept(ShowcaseTexts.TEST_DONE, "Smoke test done in %s s: %s pass, %s fail, %s not run");
         lang.accept(ShowcaseTexts.GIVEN, "Gave the items of %s");

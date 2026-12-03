@@ -38,6 +38,8 @@ public final class Showroom {
     public static final ResourceKey<Level> KEY = ResourceKey.create(Registries.DIMENSION, MaxtechLib.id("showroom"));
     /** The height of the hall's floor top. */
     public static final int FLOOR_Y = 64;
+    /** The hall's origin in the showroom: the hub's centre on top of the floor. */
+    private static final BlockPos ORIGIN = new BlockPos(0, FLOOR_Y, 0);
     private static final BlockState WALKWAY = Blocks.STONE_BRICKS.defaultBlockState();
     private static final BlockState HUB_FLOOR = Blocks.POLISHED_ANDESITE.defaultBlockState();
     private static final BlockState HUB_EDGE = Blocks.CHISELED_STONE_BRICKS.defaultBlockState();
@@ -72,6 +74,16 @@ public final class Showroom {
             return Optional.empty();
         }
 
+        /** Whether {@code pos} holds a row's header sign, which stands on the walkway. */
+        boolean isHeader(BlockPos pos) {
+            for (HallData.Row row : data().rows()) {
+                if (origin.offset(HallLayout.header(row.side(), row.index())).equals(pos)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         boolean contains(ServerPlayer player) {
             return player.level().dimension().equals(level.dimension());
         }
@@ -84,7 +96,7 @@ public final class Showroom {
     public static Optional<Hall> hall(MinecraftServer server) {
         ServerLevel showroom = server.getLevel(KEY);
         if (showroom != null) {
-            return Optional.of(new Hall(showroom, new BlockPos(0, FLOOR_Y, 0)));
+            return Optional.of(new Hall(showroom, ORIGIN));
         }
         ShowcaseEnvironment.StandIn standIn = ShowcaseEnvironment.standIn();
         if (standIn != null) {
@@ -165,7 +177,7 @@ public final class Showroom {
             BlockPos pad = hall.pad(slot);
             FloorColor color = area.map(ShowcaseArea::color).orElse(FloorColor.GREY);
             Optional<ShowcaseStation> station = Showcases.station(entry.getKey());
-            Pads.clear(level, pad);
+            Pads.clear(level, pad, hall::isHeader);
             Pads.floor(level, pad, color);
             if (station.isPresent() && Showcases.available(station.get())) {
                 Pads.dress(level, pad, station.get(), List.of());
@@ -191,7 +203,7 @@ public final class Showroom {
         HallData data = hall.data();
         BlockPos origin = hall.pad(station.id()).orElseThrow();
         ServerLevel level = hall.level();
-        Pads.clear(level, origin);
+        Pads.clear(level, origin, hall::isHeader);
         Pads.floor(level, origin, Showcases.area(station.area()).map(ShowcaseArea::color).orElse(FloorColor.GREY));
         Pads.Pad pad = new Pads.Pad(level, origin, station, player);
         Pads.dress(level, origin, station, List.of());
@@ -203,7 +215,6 @@ public final class Showroom {
             pad.warn(String.valueOf(e.getMessage()));
         }
         data.built(station.id(), station.version(), pad.markers);
-        data.hidden(station.id(), false);
         return new Built(pad, error);
     }
 
@@ -218,26 +229,11 @@ public final class Showroom {
     /** Clears a station's pad back to an empty, dressed pad and forgets that it was built. */
     static void clearStation(Hall hall, ShowcaseStation station) {
         BlockPos origin = hall.pad(station.id()).orElseThrow();
-        Pads.clear(hall.level(), origin);
+        Pads.clear(hall.level(), origin, hall::isHeader);
         Pads.floor(hall.level(), origin,
                 Showcases.area(station.area()).map(ShowcaseArea::color).orElse(FloorColor.GREY));
         Pads.dress(hall.level(), origin, station, List.of());
         hall.data().cleared(station.id());
-    }
-
-    /** Hides or puts back the station's sign, post and markers. */
-    static void hideSigns(Hall hall, ShowcaseStation station, boolean hide) {
-        HallData data = hall.data();
-        if (data.hidden(station.id()) == hide || data.builtVersion(station.id()) == 0) {
-            return;
-        }
-        BlockPos origin = hall.pad(station.id()).orElseThrow();
-        if (hide) {
-            Pads.undress(hall.level(), origin);
-        } else {
-            Pads.dress(hall.level(), origin, station, data.markers(station.id()));
-        }
-        data.hidden(station.id(), hide);
     }
 
     /**
@@ -304,26 +300,40 @@ public final class Showroom {
         return true;
     }
 
-    /** Sends players standing on the hub's teleport-back pad back to the world; the level tick calls it. */
+    /**
+     * Sends players standing on the hub's teleport-back pad back to the world; every level's tick calls it, so it
+     * returns at once outside the hall's dimension and allocates nothing until someone stands on the pad.
+     */
     public static void checkBackPad(ServerLevel level) {
-        if (level.getGameTime() % 10 != 0) {
+        if (level.getGameTime() % 10 != 0 || level.players().isEmpty()) {
             return;
         }
-        Optional<Hall> hall = hall(level.getServer());
-        if (hall.isEmpty() || !hall.get().level().dimension().equals(level.dimension()) || level.players().isEmpty()) {
-            return;
+        BlockPos o;
+        if (level.dimension().equals(KEY)) {
+            o = ORIGIN;
+        } else {
+            ShowcaseEnvironment.StandIn standIn = ShowcaseEnvironment.standIn();
+            if (standIn == null || !level.dimension().equals(standIn.dimension())
+                    || level.getServer().getLevel(KEY) != null) {
+                return;
+            }
+            o = standIn.origin();
         }
-        BlockPos o = hall.get().origin();
-        List<ServerPlayer> leaving = new ArrayList<>();
+        List<ServerPlayer> leaving = null;
         for (ServerPlayer player : level.players()) {
             BlockPos feet = player.blockPosition();
             if (feet.getY() == o.getY() && player.onGround()
                     && HallLayout.onBackPad(feet.getX() - o.getX(), feet.getZ() - o.getZ())) {
+                if (leaving == null) {
+                    leaving = new ArrayList<>();
+                }
                 leaving.add(player);
             }
         }
-        for (ServerPlayer player : leaving) {
-            leave(player);
+        if (leaving != null) {
+            for (ServerPlayer player : leaving) {
+                leave(player);
+            }
         }
     }
 

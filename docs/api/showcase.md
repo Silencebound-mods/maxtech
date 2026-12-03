@@ -30,7 +30,8 @@ Every station uses the same pad (`PadTemplate`, 15 by 15, height 8), so stations
 - Mark what each checklist step is about with `StationPad.marker(step, zone, dx, dz)`: a numbered marker on the floor
   next to it.
 - Show inputs in item frames (`StationPad.itemFrame`) instead of loose chests.
-- Nothing leaves the pad: the walkway around it and the space above its height stay empty.
+- Nothing leaves the pad: the walkway around it, the space above its height and everything below its floor stay
+  empty. Reset and Build clear the pad and its walkway at every height, so a spill does not outlive a rebuild.
 
 Add a GameTest per station that asserts `Showcases.checkLayout(server, id)` is empty: it builds the station and checks
 the pad, the walkway, the sign, the post and the markers.

@@ -9,15 +9,16 @@ import dev.silencebound.maxtech.lib.api.showcase.StationPad;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
-import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.decoration.ItemFrame;
@@ -31,6 +32,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.AABB;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -60,28 +62,79 @@ public final class Pads {
                 origin.getY() + PadTemplate.HEIGHT, origin.getZ() + PadTemplate.SIZE);
     }
 
+    /** The block space a pad's clearing and layout check cover: the pad and its walkway, at every height. */
+    static AABB volume(ServerLevel level, BlockPos origin) {
+        return new AABB(origin.getX() - PadTemplate.WALKWAY, level.getMinBuildHeight(),
+                origin.getZ() - PadTemplate.WALKWAY, origin.getX() + PadTemplate.SIZE + PadTemplate.WALKWAY,
+                level.getMaxBuildHeight(), origin.getZ() + PadTemplate.SIZE + PadTemplate.WALKWAY);
+    }
+
+    /** Sees one block that is not air in a pad's {@link #volume}. */
+    @FunctionalInterface
+    interface BlockVisitor {
+        /**
+         * Sees one block.
+         *
+         * @param pos
+         *            the block's level position; reused between calls
+         * @param local
+         *            whether it lies on the pad (true) or on the walkway around it
+         * @param y
+         *            its pad-local height: the floor is -1
+         */
+        void visit(BlockPos.MutableBlockPos pos, boolean local, int y, BlockState state);
+    }
+
     /**
-     * Empties the pad without drops: containers first, then every block above the floor and in it (twice, so blocks
-     * that react to their neighbours leaving go too), then the entities on it other than players.
+     * Visits every block that is not air on the pad and the walkway around it, from the bottom of the level to its top,
+     * skipping chunk sections that hold only air.
      */
-    static void clear(ServerLevel level, BlockPos origin) {
+    static void forEachBlock(ServerLevel level, BlockPos origin, BlockVisitor visitor) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (int pass = 0; pass < 2; pass++) {
-            for (int x = 0; x < PadTemplate.SIZE; x++) {
-                for (int z = 0; z < PadTemplate.SIZE; z++) {
-                    for (int y = -1; y < PadTemplate.HEIGHT; y++) {
-                        pos.set(origin.getX() + x, origin.getY() + y, origin.getZ() + z);
-                        if (level.getBlockEntity(pos) instanceof Container container) {
-                            container.clearContent();
-                        }
-                        if (!level.getBlockState(pos).isAir()) {
-                            level.setBlock(pos, Blocks.AIR.defaultBlockState(), UPDATE);
+        int walkway = PadTemplate.WALKWAY;
+        for (int x = -walkway; x < PadTemplate.SIZE + walkway; x++) {
+            for (int z = -walkway; z < PadTemplate.SIZE + walkway; z++) {
+                boolean onPad = x >= 0 && x < PadTemplate.SIZE && z >= 0 && z < PadTemplate.SIZE;
+                int wx = origin.getX() + x;
+                int wz = origin.getZ() + z;
+                LevelChunkSection[] sections = level
+                        .getChunk(SectionPos.blockToSectionCoord(wx), SectionPos.blockToSectionCoord(wz)).getSections();
+                for (int i = 0; i < sections.length; i++) {
+                    if (sections[i].hasOnlyAir()) {
+                        continue;
+                    }
+                    int bottom = SectionPos.sectionToBlockCoord(level.getSectionYFromSectionIndex(i));
+                    for (int y = bottom; y < bottom + SectionPos.SECTION_SIZE; y++) {
+                        pos.set(wx, y, wz);
+                        BlockState state = level.getBlockState(pos);
+                        if (!state.isAir()) {
+                            visitor.visit(pos, onPad, y - origin.getY(), state);
                         }
                     }
                 }
             }
         }
-        for (Entity entity : level.getEntities((Entity) null, bounds(origin).inflate(0.5),
+    }
+
+    /**
+     * Empties the pad and the walkway around it without drops, at every height, so nothing a build spilled survives:
+     * containers first, then every block on the pad (its floor too) and every block on the walkway apart from its floor
+     * and what {@code keep} names (twice, so blocks that react to their neighbours leaving go too), then the entities
+     * there other than players.
+     */
+    static void clear(ServerLevel level, BlockPos origin, Predicate<BlockPos> keep) {
+        for (int pass = 0; pass < 2; pass++) {
+            forEachBlock(level, origin, (pos, onPad, y, state) -> {
+                if (!onPad && (y == -1 || keep.test(pos))) {
+                    return;
+                }
+                if (level.getBlockEntity(pos) instanceof Container container) {
+                    container.clearContent();
+                }
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), UPDATE);
+            });
+        }
+        for (Entity entity : level.getEntities((Entity) null, volume(level, origin),
                 entity -> !(entity instanceof Player))) {
             entity.discard();
         }
@@ -113,16 +166,6 @@ public final class Pads {
         post(level, origin.offset(PadTemplate.POST_X, 0, 0));
         for (HallData.Marker marker : markers) {
             spawnMarker(level, origin.offset(marker.pos()), marker.step());
-        }
-    }
-
-    /** Takes the sign, the post and the markers away, for screenshots. */
-    static void undress(ServerLevel level, BlockPos origin) {
-        level.setBlock(origin.offset(PadTemplate.SIGN_X, 0, 0), Blocks.AIR.defaultBlockState(), UPDATE);
-        level.setBlock(origin.offset(PadTemplate.POST_X, 0, 0), Blocks.AIR.defaultBlockState(), UPDATE);
-        for (Entity entity : level.getEntities((Entity) null, bounds(origin),
-                entity -> entity.getTags().contains(TAG) && entity instanceof Display.TextDisplay)) {
-            entity.discard();
         }
     }
 

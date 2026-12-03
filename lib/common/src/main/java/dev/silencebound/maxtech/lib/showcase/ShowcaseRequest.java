@@ -19,7 +19,7 @@ import net.minecraft.resources.ResourceLocation;
  *            the station the action is about, if any
  * @param arg
  *            the action's number: a step for {@link #TICK} (negative unticks), a camera spot for {@link #CAMERA}, flags
- *            for {@link #TEST}, 1 or 0 for {@link #SCREENSHOT}
+ *            for {@link #TEST}
  */
 public record ShowcaseRequest(int action, Optional<ResourceLocation> station, int arg) implements CustomPacketPayload {
     public static final int OPEN = 0;
@@ -33,7 +33,6 @@ public record ShowcaseRequest(int action, Optional<ResourceLocation> station, in
     public static final int LEAVE = 8;
     public static final int NEXT = 9;
     public static final int CAMERA = 10;
-    public static final int SCREENSHOT = 11;
     public static final int RESET_STEPS = 12;
     public static final int CHECKLIST = 13;
     /** {@link #TEST} flag: the player confirmed running with others in the hall. */

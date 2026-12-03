@@ -32,7 +32,7 @@ import org.jspecify.annotations.Nullable;
  * The showcase menu of mockups (a) and (e). The list page groups the available stations by mod and area (groups
  * collapse), with search, mod filter chips, a "NEW" tag per station until the player visits its version, the last smoke
  * test's dot, and Build or Go to; below it Run smoke test, the screenshot-mode toggle and the results page, plus the
- * dev-only "Reset all steps", greyed outside dev builds. The results page lists every station's last result, opening
+ * dev-only "Reset all steps", shown only in dev builds. The results page lists every station's last result, opening
  * failures with their step and reason and Report a problem, Rerun and Show me. Running a smoke test with others in the
  * hall asks first. Client only.
  */
@@ -248,7 +248,8 @@ final class ShowcaseMenuScreen extends ExtractScreen {
                 }
             }
         }
-        if (needle.isEmpty() && modFilter == null) {
+        boolean dev = ShowcaseClient.state().map(ShowcaseState::dev).orElse(false);
+        if (dev && needle.isEmpty() && modFilter == null) {
             lines.add(new Line(null, null, ROW + 2));
         }
         return lines;
@@ -282,7 +283,6 @@ final class ShowcaseMenuScreen extends ExtractScreen {
         }
         graphics.enableScissor(left + 3, listTop, left + WIDTH - 3, listBottom);
         int y = listTop - scroll;
-        boolean dev = ShowcaseClient.state().map(ShowcaseState::dev).orElse(false);
         for (Line line : lines) {
             if (y + line.height() > listTop && y < listBottom) {
                 ShowcaseArea area = line.area();
@@ -292,7 +292,7 @@ final class ShowcaseMenuScreen extends ExtractScreen {
                 } else if (station != null) {
                     drawStation(graphics, station, y, listTop, listBottom, mouseX, mouseY);
                 } else {
-                    drawDevRow(graphics, y, dev, listTop, listBottom, mouseX, mouseY);
+                    drawDevRow(graphics, y, listTop, listBottom, mouseX, mouseY);
                 }
             }
             y += line.height();
@@ -336,16 +336,15 @@ final class ShowcaseMenuScreen extends ExtractScreen {
         });
     }
 
-    private void drawDevRow(GuiGraphicsExtractor graphics, int y, boolean dev, int listTop, int listBottom, int mouseX,
-            int mouseY) {
+    private void drawDevRow(GuiGraphicsExtractor graphics, int y, int listTop, int listBottom, int mouseX, int mouseY) {
         int row = y + 2;
         Component label = Component.translatable(ShowcaseTexts.MENU_RESET_STEPS);
-        TextScale.text(graphics, font, label, left + 22, row + 2, dev ? Accent.TEXT : Accent.DIM, false);
+        TextScale.text(graphics, font, label, left + 22, row + 2, Accent.TEXT, false);
         AccentTag.draw(graphics, font, left + 26 + font.width(label), row + 1,
                 Component.translatable(ShowcaseTexts.MENU_DEV).getString(), Accent.AMBER);
         boolean visible = row >= listTop && row + ROW - 1 <= listBottom;
         hits.button(graphics, font, left + WIDTH - 8 - ACTION, row, ACTION, ROW - 1,
-                Component.translatable(ShowcaseTexts.MENU_RUN), dev && visible, mouseX, mouseY,
+                Component.translatable(ShowcaseTexts.MENU_RUN), visible, mouseX, mouseY,
                 () -> ShowcaseClient.send(ShowcaseRequest.of(ShowcaseRequest.RESET_STEPS)));
     }
 

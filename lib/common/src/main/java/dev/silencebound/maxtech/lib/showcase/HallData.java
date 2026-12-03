@@ -24,7 +24,7 @@ import net.minecraft.resources.ResourceLocation;
 /**
  * The hall's state, saved in the showroom's own data folder, so deleting the dimension resets it: which pad each
  * station has (assigned once, so pads never move), which rows are laid, which station versions are built with their
- * floor markers, the last smoke test's results and which stations' signs screenshot mode has hidden. Server thread.
+ * floor markers, and the last smoke test's results. Server thread.
  */
 public final class HallData extends CodecSavedData {
     private static final ResourceLocation ID = MaxtechLib.id("showroom");
@@ -86,8 +86,7 @@ public final class HallData extends CodecSavedData {
                             .forGetter(data -> data.built),
                     Codec.unboundedMap(ResourceLocation.CODEC, Result.CODEC).optionalFieldOf("results", Map.of())
                             .forGetter(data -> data.results),
-                    Codec.LONG.optionalFieldOf("last_run", -1L).forGetter(data -> data.lastRun), ResourceLocation.CODEC
-                            .listOf().optionalFieldOf("hidden", List.of()).forGetter(data -> List.copyOf(data.hidden)))
+                    Codec.LONG.optionalFieldOf("last_run", -1L).forGetter(data -> data.lastRun))
             .apply(i, HallData::new));
 
     static final SavedDataType<HallData> TYPE = new SavedDataType<>(ID, HallData::new, FORMAT.codec(ID, CODEC));
@@ -98,21 +97,19 @@ public final class HallData extends CodecSavedData {
     private final Map<ResourceLocation, Built> built;
     private final Map<ResourceLocation, Result> results;
     private long lastRun;
-    private final Set<ResourceLocation> hidden;
 
     HallData() {
-        this(false, List.of(), Map.of(), Map.of(), Map.of(), -1L, List.of());
+        this(false, List.of(), Map.of(), Map.of(), Map.of(), -1L);
     }
 
     private HallData(boolean hub, List<Row> rows, Map<ResourceLocation, Slot> slots, Map<ResourceLocation, Built> built,
-            Map<ResourceLocation, Result> results, long lastRun, List<ResourceLocation> hidden) {
+            Map<ResourceLocation, Result> results, long lastRun) {
         this.hub = hub;
         this.rows = new ArrayList<>(rows);
         this.slots = new LinkedHashMap<>(slots);
         this.built = new LinkedHashMap<>(built);
         this.results = new LinkedHashMap<>(results);
         this.lastRun = lastRun;
-        this.hidden = new HashSet<>(hidden);
     }
 
     boolean hub() {
@@ -244,16 +241,6 @@ public final class HallData extends CodecSavedData {
     void lastRun(long time) {
         lastRun = time;
         setDirty();
-    }
-
-    boolean hidden(ResourceLocation station) {
-        return hidden.contains(station);
-    }
-
-    void hidden(ResourceLocation station, boolean hide) {
-        if (hide ? hidden.add(station) : hidden.remove(station)) {
-            setDirty();
-        }
     }
 
     /** The area of a row, if it is still registered. */

@@ -37,6 +37,11 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
@@ -58,10 +63,12 @@ public final class ShowcaseGameTests {
             .registrar(MaxtechLib.MOD_ID, GameTestRegistries.TEST_FUNCTION);
     private static final String[] NAMES = {"showcase_registry", "showcase_build_reset", "showcase_layout",
             "showcase_version_rebuild", "showcase_player_marks", "showcase_permission_refused", "showcase_smoke_pass",
-            "showcase_smoke_fail", "showcase_teleport_in_out"};
+            "showcase_smoke_fail", "showcase_teleport_in_out", "showcase_layout_spill", "showcase_layout_walkway",
+            "showcase_give", "showcase_smoke_blocks_build"};
 
     static {
         ShowcaseExample.touch();
+        ShowcaseOffPad.touch();
         ShowcaseEnvironment.useStandIn(Level.END, new BlockPos(600, 64, 600));
         FUNCTIONS.register(NAMES[0], () -> ShowcaseGameTests::registry);
         FUNCTIONS.register(NAMES[1], () -> ShowcaseGameTests::buildReset);
@@ -72,6 +79,10 @@ public final class ShowcaseGameTests {
         FUNCTIONS.register(NAMES[6], () -> ShowcaseGameTests::smokePass);
         FUNCTIONS.register(NAMES[7], () -> ShowcaseGameTests::smokeFail);
         FUNCTIONS.register(NAMES[8], () -> ShowcaseGameTests::teleportInOut);
+        FUNCTIONS.register(NAMES[9], () -> ShowcaseGameTests::layoutSpill);
+        FUNCTIONS.register(NAMES[10], () -> ShowcaseGameTests::layoutWalkway);
+        FUNCTIONS.register(NAMES[11], () -> ShowcaseGameTests::give);
+        FUNCTIONS.register(NAMES[12], () -> ShowcaseGameTests::smokeBlocksBuild);
     }
 
     private ShowcaseGameTests() {
@@ -162,6 +173,106 @@ public final class ShowcaseGameTests {
         helper.succeed();
     }
 
+    /**
+     * A station that spills above the pad's height and below its floor is reported at both spots, and rebuilding it
+     * clean clears both, so a spill does not outlive a reset.
+     */
+    private static void layoutSpill(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        try {
+            ShowcaseOffPad.messy = true;
+            List<String> problems = Showcases.checkLayout(server, ShowcaseOffPad.SPILL);
+            helper.assertTrue(problems.contains("a block above the pad's height at pad (7, 13, 7)"),
+                    "the block above the pad was not reported: " + problems);
+            helper.assertTrue(problems.contains("a block below the pad's floor at pad (7, -4, 7)"),
+                    "the block below the floor was not reported: " + problems);
+            ShowcaseOffPad.messy = false;
+            helper.assertValueEqual(Showcases.checkLayout(server, ShowcaseOffPad.SPILL), List.of(),
+                    "problems after a clean rebuild");
+            helper.succeed();
+        } finally {
+            ShowcaseOffPad.messy = false;
+        }
+    }
+
+    /** A station that puts a block on the walkway is reported, and rebuilding it clean clears the walkway. */
+    private static void layoutWalkway(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        try {
+            ShowcaseOffPad.messy = true;
+            List<String> problems = Showcases.checkLayout(server, ShowcaseOffPad.BLOCKER);
+            helper.assertValueEqual(problems, List.of("a block on the walkway at pad (-1, 0, 3)"), "layout problems");
+            ShowcaseOffPad.messy = false;
+            helper.assertValueEqual(Showcases.checkLayout(server, ShowcaseOffPad.BLOCKER), List.of(),
+                    "problems after a clean rebuild");
+            helper.succeed();
+        } finally {
+            ShowcaseOffPad.messy = false;
+        }
+    }
+
+    /**
+     * Give hands a creative player the station's items; an op in survival with a full inventory gets them dropped at
+     * their feet (creative inventories swallow what does not fit); a survival player who is not an op gets nothing.
+     */
+    private static void give(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        ServerPlayer creative = GameTestHelpers.makeMockServerPlayerInLevel(helper, "showcase_receiver");
+        ServerPlayer op = survivalPlayer(helper, "showcase_op", true);
+        ServerPlayer survivor = survivalPlayer(helper, "showcase_beggar");
+        try {
+            helper.assertTrue(send(creative, ShowcaseRequest.GIVE, 0), "Give was refused");
+            helper.assertValueEqual(creative.getInventory().countItem(Items.COBBLESTONE), 16, "cobblestone given");
+            Inventory inventory = op.getInventory();
+            for (int i = 0; i < inventory.items.size(); i++) {
+                inventory.items.set(i, new ItemStack(Items.DIRT, 64));
+            }
+            // Drop where the test's chunks are loaded; mock players join at the world spawn.
+            Vec3 here = Vec3.atBottomCenterOf(helper.absolutePos(BlockPos.ZERO));
+            op.teleportTo(helper.getLevel(), here.x, here.y, here.z, 0, 0);
+            AABB around = op.getBoundingBox().inflate(4);
+            helper.assertTrue(send(op, ShowcaseRequest.GIVE, 0), "Give with a full inventory was refused");
+            List<ItemEntity> dropped = helper.getLevel().getEntitiesOfClass(ItemEntity.class, around,
+                    item -> item.getItem().is(Items.COBBLESTONE));
+            helper.assertValueEqual(dropped.size(), 1, "dropped stacks");
+            helper.assertValueEqual(dropped.get(0).getItem().getCount(), 16, "dropped cobblestone");
+            dropped.get(0).discard();
+            survivor.teleportTo(helper.getLevel(), here.x, here.y, here.z, 0, 0);
+            helper.assertFalse(send(survivor, ShowcaseRequest.GIVE, 0), "Give was carried out for a survivor");
+            helper.assertTrue(survivor.getInventory().isEmpty(), "the survivor got items");
+            helper.assertTrue(helper.getLevel().getEntitiesOfClass(ItemEntity.class, around).isEmpty(),
+                    "items were dropped for the survivor");
+            helper.succeed();
+        } finally {
+            server.getPlayerList().remove(creative);
+            server.getPlayerList().remove(op);
+            server.getPlayerList().remove(survivor);
+        }
+    }
+
+    /** While a smoke test runs, Build and Reset are refused and leave the pad it is checking alone. */
+    private static void smokeBlocksBuild(GameTestHelper helper) {
+        ShowcaseExample.broken = false;
+        ServerPlayer player = GameTestHelpers.makeMockServerPlayerInLevel(helper, "showcase_impatient");
+        MinecraftServer server = helper.getLevel().getServer();
+        Showroom.Hall hall = hall(helper);
+        helper.assertTrue(SmokeTests.start(hall, List.of(example()), null), "the smoke test did not start");
+        try {
+            helper.assertFalse(send(player, ShowcaseRequest.BUILD, 0), "Build ran during a smoke test");
+            helper.assertFalse(send(player, ShowcaseRequest.RESET, 0), "Reset ran during a smoke test");
+            helper.assertFalse(Showcases.reset(server, ShowcaseExample.ID), "the api reset during a smoke test");
+            helper.assertTrue(player.level().dimension().equals(helper.getLevel().dimension()),
+                    "Build moved the player");
+        } finally {
+            server.getPlayerList().remove(player);
+        }
+        helper.succeedWhen(() -> {
+            helper.assertFalse(SmokeTests.running(), "still running");
+            HallData.Result result = hall.data().result(ShowcaseExample.ID).orElseThrow();
+            helper.assertValueEqual(result.status(), HallData.Result.PASS, "result " + result.message().getString());
+        });
+    }
+
     /** Go to leaves a current build alone and rebuilds one of another version. */
     private static void versionRebuild(GameTestHelper helper) {
         ServerPlayer player = GameTestHelpers.makeMockServerPlayerInLevel(helper, "showcase_visitor");
@@ -213,26 +324,46 @@ public final class ShowcaseGameTests {
         }
     }
 
-    /** A player who is neither op nor in creative gets nothing, from requests, the command or the lecterns. */
+    /**
+     * A player who is neither op nor in creative gets nothing, from any request, the command or the lecterns: no items,
+     * no move in or out of the hall, no build, reset, tick or smoke test.
+     */
     private static void permissionRefused(GameTestHelper helper) {
         ServerPlayer player = survivalPlayer(helper, "showcase_survivor");
+        Showroom.Hall hall = hall(helper);
         try {
+            Showroom.ensure(hall);
+            Showroom.build(hall, example(), null);
+            BlockPos chest = ShowcaseExample.chest(hall.pad(ShowcaseExample.ID).orElseThrow());
+            hall.level().setBlockAndUpdate(chest, Blocks.AIR.defaultBlockState());
+            int version = example().version();
+            ShowcasePlayer.save(player, ShowcasePlayer.of(player).withTick(ShowcaseExample.ID, version, 0, true));
             ResourceKey<Level> before = player.level().dimension();
-            helper.assertFalse(send(player, ShowcaseRequest.BUILD, 0), "Build was carried out");
-            helper.assertFalse(send(player, ShowcaseRequest.GOTO, 0), "Go to was carried out");
-            helper.assertFalse(send(player, ShowcaseRequest.TICK, 1), "a tick was saved");
-            helper.assertFalse(send(player, ShowcaseRequest.TEST, 0), "a smoke test started");
+            int[][] requests = {{ShowcaseRequest.OPEN, 0}, {ShowcaseRequest.REFRESH, 0}, {ShowcaseRequest.CHECKLIST, 0},
+                    {ShowcaseRequest.BUILD, 0}, {ShowcaseRequest.GOTO, 0}, {ShowcaseRequest.NEXT, 0},
+                    {ShowcaseRequest.RESET, 0}, {ShowcaseRequest.GIVE, 0}, {ShowcaseRequest.TICK, 2},
+                    {ShowcaseRequest.TEST, 0}, {ShowcaseRequest.CAMERA, 0}, {ShowcaseRequest.RESET_STEPS, 0},
+                    {ShowcaseRequest.LEAVE, 0}};
+            for (int[] request : requests) {
+                helper.assertFalse(send(player, request[0], request[1]), "request " + request[0] + " was carried out");
+            }
             helper.assertFalse(SmokeTests.running(), "a smoke test is running");
             helper.assertTrue(player.level().dimension().equals(before), "the player was moved");
-            helper.assertTrue(ShowcasePlayer.of(player).isNew(ShowcaseExample.ID, example().version()),
+            helper.assertTrue(player.getInventory().isEmpty(), "the player got items");
+            helper.assertTrue(hall.level().getBlockState(chest).isAir(), "the pad was rebuilt");
+            helper.assertTrue(ShowcasePlayer.of(player).isNew(ShowcaseExample.ID, version),
                     "the refused visit was marked");
-            helper.assertValueEqual(ShowcasePlayer.of(player).ticks(ShowcaseExample.ID, example().version()), 0,
-                    "refused tick");
+            helper.assertValueEqual(ShowcasePlayer.of(player).ticks(ShowcaseExample.ID, version), 0b1,
+                    "ticks after refused requests");
+            Showroom.teleport(hall, player, Vec3.atBottomCenterOf(hall.origin()), 0, 0);
+            helper.assertFalse(send(player, ShowcaseRequest.LEAVE, 0), "Leave was carried out");
+            helper.assertTrue(player.level().dimension().equals(hall.level().dimension()), "Leave moved the player");
             helper.assertFalse(ShowcaseCommand.allowed(player.createCommandSourceStack()),
                     "the command is open to the player");
             helper.assertFalse(Showcases.allowed(player), "the api allows the player");
             helper.succeed();
         } finally {
+            Showroom.leave(player);
             helper.getLevel().getServer().getPlayerList().remove(player);
         }
     }
@@ -268,8 +399,9 @@ public final class ShowcaseGameTests {
     private static void teleportInOut(GameTestHelper helper) {
         ServerPlayer player = GameTestHelpers.makeMockServerPlayerInLevel(helper, "showcase_traveller");
         try {
-            Vec3 start = Vec3.atBottomCenterOf(helper.absolutePos(BlockPos.ZERO));
-            player.teleportTo(helper.getLevel(), start.x, start.y, start.z, 0, 0);
+            BlockPos startBlock = helper.absolutePos(BlockPos.ZERO);
+            Vec3 start = Vec3.atBottomCenterOf(startBlock);
+            player.teleportTo(helper.getLevel(), start.x, start.y, start.z, 37.0F, 12.0F);
             ResourceKey<Level> home = player.level().dimension();
             helper.assertTrue(send(player, ShowcaseRequest.GOTO, 0), "Go to was refused");
             Showroom.Hall hall = hall(helper);
@@ -286,7 +418,10 @@ public final class ShowcaseGameTests {
             helper.assertTrue(ShowcaseServer.receive(ShowcaseRequest.of(ShowcaseRequest.LEAVE), player),
                     "Leave was refused");
             helper.assertTrue(player.level().dimension().equals(home), "Leave did not go home");
-            helper.assertTrue(player.position().distanceTo(start) < 1.0, "Leave went elsewhere: " + player.position());
+            helper.assertValueEqual(player.blockPosition(), startBlock, "block after leaving");
+            helper.assertValueEqual(player.position(), start, "position after leaving");
+            helper.assertValueEqual(player.getYRot(), 37.0F, "yaw after leaving");
+            helper.assertValueEqual(player.getXRot(), 12.0F, "pitch after leaving");
             helper.assertTrue(ShowcasePlayer.of(player).back().isEmpty(), "the way back was kept");
             helper.assertFalse(Showroom.leave(player), "left a hall the player is not in");
             helper.succeed();
@@ -297,6 +432,11 @@ public final class ShowcaseGameTests {
 
     /** A mock player in survival who is not an op. */
     private static ServerPlayer survivalPlayer(GameTestHelper helper, String name) {
+        return survivalPlayer(helper, name, false);
+    }
+
+    /** A mock player in survival, an op (permission level 4) if {@code op}. */
+    private static ServerPlayer survivalPlayer(GameTestHelper helper, String name, boolean op) {
         MinecraftServer server = helper.getLevel().getServer();
         CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), name),
                 false);
@@ -311,11 +451,18 @@ public final class ShowcaseGameTests {
             public boolean isCreative() {
                 return false;
             }
+
+            @Override
+            public boolean hasPermissions(int level) {
+                return op || super.hasPermissions(level);
+            }
         };
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
         new EmbeddedChannel(connection);
         GameTestHelpers.allowModPayloads(connection);
         server.getPlayerList().placeNewPlayer(connection, player, cookie);
+        // The GameTest server's default mode is creative, whose inventory never overflows.
+        player.setGameMode(GameType.SURVIVAL);
         return player;
     }
 }

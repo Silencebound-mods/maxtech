@@ -33,9 +33,11 @@ public final class ShowcaseServer implements Showcases.Service {
     /** Requests a player may send per {@link #WINDOW} ticks; more are dropped. */
     static final int RATE = 20;
     private static final int WINDOW = 20;
+    /** Ticks between two refusal messages to one player. */
+    static final int REFUSAL_GAP = 60;
     private static final Map<UUID, long[]> RECENT = new HashMap<>();
-    /** The station each player in screenshot mode has hidden the signs of. */
-    private static final Map<UUID, ResourceLocation> SCREENSHOTS = new HashMap<>();
+    /** The tick each refused player was last told so. */
+    private static final Map<UUID, Long> REFUSED = new HashMap<>();
     private static volatile Consumer<ShowcaseState> client = state -> {
     };
     private static volatile BiConsumer<ServerPlayer, ShowcaseState> sender = Payloads::sendToPlayer;
@@ -56,7 +58,7 @@ public final class ShowcaseServer implements Showcases.Service {
         Platform.get().lifecycle().onServerStopped(server -> {
             SmokeTests.stop();
             RECENT.clear();
-            SCREENSHOTS.clear();
+            REFUSED.clear();
         });
     }
 
@@ -81,7 +83,7 @@ public final class ShowcaseServer implements Showcases.Service {
      */
     public static boolean receive(ShowcaseRequest request, ServerPlayer player) {
         if (!permitted(player)) {
-            player.sendSystemMessage(Component.translatable(ShowcaseTexts.REFUSED));
+            refuse(player);
             return false;
         }
         if (!withinRate(player)) {
@@ -116,7 +118,6 @@ public final class ShowcaseServer implements Showcases.Service {
             case ShowcaseRequest.TICK -> station.isPresent() && tick(player, station.get(), arg);
             case ShowcaseRequest.TEST -> test(player, station, arg);
             case ShowcaseRequest.LEAVE -> {
-                screenshot(player, Optional.empty(), false);
                 boolean left = Showroom.leave(player);
                 if (!left) {
                     player.sendSystemMessage(Component.translatable(ShowcaseTexts.NOT_IN_HALL));
@@ -124,10 +125,19 @@ public final class ShowcaseServer implements Showcases.Service {
                 yield left;
             }
             case ShowcaseRequest.CAMERA -> station.isPresent() && camera(player, station.get(), arg);
-            case ShowcaseRequest.SCREENSHOT -> arg >= 0 && arg <= 1 && screenshot(player, station, arg == 1);
             case ShowcaseRequest.RESET_STEPS -> resetSteps(player);
             default -> false;
         };
+    }
+
+    /** Tells {@code player} they may not use the showcase, at most once every {@link #REFUSAL_GAP} ticks. */
+    private static void refuse(ServerPlayer player) {
+        long now = player.server.getTickCount();
+        Long last = REFUSED.get(player.getUUID());
+        if (last == null || now - last >= REFUSAL_GAP) {
+            REFUSED.put(player.getUUID(), now);
+            player.sendSystemMessage(Component.translatable(ShowcaseTexts.REFUSED));
+        }
     }
 
     private static boolean withinRate(ServerPlayer player) {
@@ -140,11 +150,18 @@ public final class ShowcaseServer implements Showcases.Service {
         return ++window[1] <= RATE;
     }
 
-    /** Takes the player to the station, building it when {@code rebuild} or when it is stale; marks it seen. */
+    /**
+     * Takes the player to the station, building it when {@code rebuild} or when it is stale; marks it seen. Refused
+     * while a smoke test runs if it would build: the run's checks read the pads it built.
+     */
     static boolean visit(ServerPlayer player, ShowcaseStation station, boolean rebuild) {
         Optional<Showroom.Hall> hall = Showroom.hall(player.server);
         if (hall.isEmpty()) {
             player.sendSystemMessage(Component.translatable(ShowcaseTexts.NO_HALL));
+            return false;
+        }
+        if (SmokeTests.running() && (rebuild || stale(hall.get(), station))) {
+            player.sendSystemMessage(Component.translatable(ShowcaseTexts.BUILD_BUSY));
             return false;
         }
         Showroom.ensure(hall.get());
@@ -158,11 +175,16 @@ public final class ShowcaseServer implements Showcases.Service {
         return true;
     }
 
+    private static boolean stale(Showroom.Hall hall, ShowcaseStation station) {
+        return hall.data().builtVersion(station.id()) != station.version();
+    }
+
     private static boolean reset(MinecraftServer server, ShowcaseStation station, @Nullable ServerPlayer player) {
         Optional<Showroom.Hall> hall = Showroom.hall(server);
-        if (hall.isEmpty()) {
+        if (hall.isEmpty() || SmokeTests.running()) {
             if (player != null) {
-                player.sendSystemMessage(Component.translatable(ShowcaseTexts.NO_HALL));
+                player.sendSystemMessage(
+                        Component.translatable(hall.isEmpty() ? ShowcaseTexts.NO_HALL : ShowcaseTexts.BUILD_BUSY));
             }
             return false;
         }
@@ -242,34 +264,14 @@ public final class ShowcaseServer implements Showcases.Service {
         if (hall.isEmpty()) {
             return false;
         }
-        Showroom.ensure(hall.get());
-        Showroom.buildIfStale(hall.get(), station, player);
-        if (SCREENSHOTS.containsKey(player.getUUID())) {
-            screenshot(player, Optional.of(station), true);
-        }
-        Showroom.toCamera(hall.get(), player, station, index);
-        sendState(player, ShowcaseState.NONE, Optional.of(station.id()));
-        return true;
-    }
-
-    /**
-     * Turns the player's screenshot mode on (hiding the sign, post and markers of {@code station}, if given) or off
-     * (putting back what they hid).
-     */
-    static boolean screenshot(ServerPlayer player, Optional<ShowcaseStation> station, boolean on) {
-        Optional<Showroom.Hall> hall = Showroom.hall(player.server);
-        ResourceLocation previous = SCREENSHOTS.remove(player.getUUID());
-        if (hall.isEmpty()) {
+        if (SmokeTests.running() && stale(hall.get(), station)) {
+            player.sendSystemMessage(Component.translatable(ShowcaseTexts.BUILD_BUSY));
             return false;
         }
-        if (previous != null && (!on || station.isEmpty() || !station.get().id().equals(previous))) {
-            Showcases.station(previous).ifPresent(old -> Showroom.hideSigns(hall.get(), old, false));
-        }
-        if (on) {
-            SCREENSHOTS.put(player.getUUID(), station.map(ShowcaseStation::id).orElse(MaxtechLib.id("none")));
-            station.ifPresent(target -> Showroom.hideSigns(hall.get(), target, true));
-        }
-        sendState(player, ShowcaseState.NONE, station.map(ShowcaseStation::id));
+        Showroom.ensure(hall.get());
+        Showroom.buildIfStale(hall.get(), station, player);
+        Showroom.toCamera(hall.get(), player, station, index);
+        sendState(player, ShowcaseState.NONE, Optional.of(station.id()));
         return true;
     }
 
@@ -317,17 +319,15 @@ public final class ShowcaseServer implements Showcases.Service {
         if (permitted(player)) {
             sendState(player, station.isPresent() ? ShowcaseState.CHECKLIST : ShowcaseState.MENU, station);
         } else {
-            player.sendSystemMessage(Component.translatable(ShowcaseTexts.REFUSED));
+            refuse(player);
         }
         return true;
     }
 
-    /** Puts back the signs a leaving player hid and forgets their rate window. */
+    /** Forgets a leaving player's rate window and refusal time. */
     public static void forget(ServerPlayer player) {
-        if (SCREENSHOTS.containsKey(player.getUUID())) {
-            screenshot(player, Optional.empty(), false);
-        }
         RECENT.remove(player.getUUID());
+        REFUSED.remove(player.getUUID());
     }
 
     /** Sends {@code player} their view of the showcase, asking the client to open {@code open}. */
@@ -351,7 +351,6 @@ public final class ShowcaseServer implements Showcases.Service {
             int failStep = 0;
             Component message = Component.empty();
             BlockPos pad = BlockPos.ZERO;
-            boolean hidden = false;
             if (data != null) {
                 built = data.builtVersion(station.id());
                 Optional<HallData.Result> result = data.result(station.id());
@@ -361,10 +360,9 @@ public final class ShowcaseServer implements Showcases.Service {
                     message = result.get().message();
                 }
                 pad = hall.get().pad(station.id()).orElse(BlockPos.ZERO);
-                hidden = data.hidden(station.id());
             }
             entries.add(new ShowcaseState.Entry(station.id(), built, marks.isNew(station.id(), station.version()),
-                    marks.ticks(station.id(), station.version()), status, failStep, message, pad, hidden));
+                    marks.ticks(station.id(), station.version()), status, failStep, message, pad));
         }
         int[] progress = SmokeTests.progress().orElse(new int[]{-1, 0});
         long lastRun = data == null || data.lastRun() < 0 ? -1 : hall.get().level().getGameTime() - data.lastRun();
@@ -403,7 +401,6 @@ public final class ShowcaseServer implements Showcases.Service {
 
     @Override
     public boolean leave(ServerPlayer player) {
-        screenshot(player, Optional.empty(), false);
         return Showroom.leave(player);
     }
 

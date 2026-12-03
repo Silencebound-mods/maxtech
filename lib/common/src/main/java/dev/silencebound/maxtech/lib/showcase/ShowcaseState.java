@@ -73,11 +73,9 @@ public record ShowcaseState(int open, Optional<ResourceLocation> focus, boolean 
      *            why it failed, or which mods were missing
      * @param pad
      *            the pad's north-west corner on top of the floor
-     * @param hidden
-     *            whether its sign and markers are hidden for screenshots
      */
     public record Entry(ResourceLocation id, int built, boolean isNew, int ticks, int status, int failStep,
-            Component message, BlockPos pad, boolean hidden) {
+            Component message, BlockPos pad) {
     }
 
     @Override
@@ -114,7 +112,6 @@ public record ShowcaseState(int open, Optional<ResourceLocation> focus, boolean 
             buf.writeVarInt(entry.failStep());
             ComponentSerialization.STREAM_CODEC.encode(buf, entry.message());
             buf.writeBlockPos(entry.pad());
-            buf.writeBoolean(entry.hidden());
         }
     }
 
@@ -136,7 +133,7 @@ public record ShowcaseState(int open, Optional<ResourceLocation> focus, boolean 
         for (int i = 0; i < size; i++) {
             entries.add(new Entry(buf.readResourceLocation(), buf.readVarInt(), buf.readBoolean(), buf.readVarInt(),
                     buf.readVarInt(), buf.readVarInt(), ComponentSerialization.STREAM_CODEC.decode(buf),
-                    buf.readBlockPos(), buf.readBoolean()));
+                    buf.readBlockPos()));
         }
         return new ShowcaseState(open, focus, dev, hall, others, testDone, testTotal, lastRunAgo, entries);
     }

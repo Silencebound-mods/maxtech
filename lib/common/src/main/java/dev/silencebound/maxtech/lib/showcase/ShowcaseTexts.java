@@ -21,6 +21,7 @@ public final class ShowcaseTexts {
     public static final String LIST = key("msg.list");
     public static final String LIST_LINE = key("msg.list_line");
     public static final String TEST_BUSY = key("msg.test_busy");
+    public static final String BUILD_BUSY = key("msg.build_busy");
     public static final String TEST_STARTED = key("msg.test_started");
     public static final String TEST_DONE = key("msg.test_done");
     public static final String GIVEN = key("msg.given");

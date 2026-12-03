@@ -334,6 +334,7 @@
   "showcase.maxtech_lib.menu.test": "Run smoke test",
   "showcase.maxtech_lib.menu.title": "Showcase",
   "showcase.maxtech_lib.msg.batch_done": "Batch capture done: %s shots",
+  "showcase.maxtech_lib.msg.build_busy": "A smoke test is running; build and reset wait until it ends",
   "showcase.maxtech_lib.msg.copied": "Copied the report line",
   "showcase.maxtech_lib.msg.dev_only": "Only in dev builds",
   "showcase.maxtech_lib.msg.given": "Gave the items of %s",

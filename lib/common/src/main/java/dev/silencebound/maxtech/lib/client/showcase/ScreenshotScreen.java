@@ -14,7 +14,8 @@ import net.minecraft.network.chat.Component;
 
 /**
  * Screenshot mode's toolbar (mockup d) across the top of the world view: the station's camera spots, hide HUD, the
- * hall's fixed noon and clear weather, capture, batch capture (dev builds only) and leaving the mode. Client only.
+ * hall's fixed noon and clear weather, capture, batch capture (shown only in dev builds) and leaving the mode. Client
+ * only.
  */
 final class ScreenshotScreen extends ExtractScreen {
     private static final int HEIGHT = 14;
@@ -44,7 +45,7 @@ final class ScreenshotScreen extends ExtractScreen {
         int total = -GAP;
         int[] widths = new int[labels.length];
         for (int i = 0; i < labels.length; i++) {
-            widths[i] = font.width(labels[i]) + 10;
+            widths[i] = i == 5 && !dev ? -GAP : font.width(labels[i]) + 10;
             total += widths[i] + GAP;
         }
         int x = (width - total) / 2;
@@ -75,10 +76,9 @@ final class ScreenshotScreen extends ExtractScreen {
         hits.button(graphics, font, x, y, widths[4], HEIGHT, labels[4], station.isPresent(), mouseX, mouseY,
                 ScreenshotMode::capture);
         x += widths[4] + GAP;
-        hits.button(graphics, font, x, y, widths[5], HEIGHT, labels[5], dev, mouseX, mouseY, ScreenshotMode::batch);
-        if (!dev) {
-            TextScale.text(graphics, font, Component.translatable(ShowcaseTexts.MENU_DEV), x + widths[5] - 14, y - 3,
-                    Accent.AMBER, false);
+        if (dev) {
+            hits.button(graphics, font, x, y, widths[5], HEIGHT, labels[5], true, mouseX, mouseY,
+                    ScreenshotMode::batch);
         }
         x += widths[5] + GAP;
         hits.button(graphics, font, x, y, widths[6], HEIGHT, labels[6], true, mouseX, mouseY, () -> {

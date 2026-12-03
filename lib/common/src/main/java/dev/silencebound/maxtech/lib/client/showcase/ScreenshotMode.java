@@ -16,11 +16,12 @@ import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Screenshot mode of mockup (d): the server hides the station's sign, post and markers, the checklist panel goes away,
- * and a toolbar ({@link ScreenshotScreen}) moves the player to the station's camera spots, hides the HUD and captures
- * to {@code screenshots/showcase/<mod>/<station>-<spot>.png}. The hall is always at noon with clear skies (its
- * dimension has a fixed time and a biome without rain). Batch capture (dev builds) walks every available station and
- * spot. Client thread.
+ * Screenshot mode of mockup (d): the station's sign, post and markers are hidden for this player only
+ * ({@link HiddenSigns}), the checklist panel goes away, and a toolbar ({@link ScreenshotScreen}) moves the player to
+ * the station's camera spots, hides the HUD and captures to {@code screenshots/showcase/<mod>/<station>-<spot>.png}.
+ * The hall is always at noon with clear skies (its dimension has a fixed time and a biome without rain). Batch capture
+ * (dev builds) walks every available station and spot. Leaving the hall in any way (the back pad, Leave, death, a
+ * teleport) or the world ends the mode and puts everything back. Client thread.
  */
 public final class ScreenshotMode {
     /** Ticks a capture waits after hiding the HUD, so the saved frame is drawn without it. */
@@ -70,15 +71,17 @@ public final class ScreenshotMode {
         return camera;
     }
 
-    /** Turns the mode on or off; the server hides or puts back the station's signs. */
+    /** Turns the mode on (hiding the station's signs here) or off (putting them back). */
     static void set(boolean enable) {
         on = enable;
         Optional<ShowcaseStation> target = station();
         station = target.map(ShowcaseStation::id).orElse(null);
-        ShowcaseClient
-                .send(new ShowcaseRequest(ShowcaseRequest.SCREENSHOT, Optional.ofNullable(station), enable ? 1 : 0));
-        if (!enable) {
+        if (enable) {
+            target.ifPresent(HiddenSigns::hide);
+        } else {
             batch = null;
+            captureIn = -1;
+            HiddenSigns.restore();
             Minecraft.getInstance().options.hideGui = false;
         }
     }
@@ -122,9 +125,19 @@ public final class ScreenshotMode {
         Minecraft.getInstance().setScreen(null);
     }
 
-    /** Client tick: takes pending captures and walks a batch. */
+    /** Client tick: ends the mode outside the hall, keeps the station's signs hidden, takes captures, walks a batch. */
     public static void tick() {
         Minecraft minecraft = Minecraft.getInstance();
+        if (on && !ShowcaseClient.inHall()) {
+            set(false);
+            return;
+        }
+        if (on) {
+            ResourceLocation target = station;
+            if (target != null && !HiddenSigns.station().map(target::equals).orElse(false)) {
+                Showcases.station(target).ifPresent(HiddenSigns::hide);
+            }
+        }
         if (captureIn > 0) {
             captureIn--;
             if (captureIn == 0) {
@@ -184,8 +197,9 @@ public final class ScreenshotMode {
         });
     }
 
-    /** Leaves the mode without telling the server; on leaving a world. */
+    /** Leaves the mode; on leaving a world, whose blocks need no putting back. */
     static void reset() {
+        HiddenSigns.forget();
         on = false;
         batch = null;
         captureIn = -1;
