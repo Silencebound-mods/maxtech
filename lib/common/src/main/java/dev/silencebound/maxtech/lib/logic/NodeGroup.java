@@ -60,7 +60,8 @@ public record NodeGroup(int id, String title, int colour, boolean collapsed, Lis
 
     /**
      * {@code groups} without members that are not among {@code nodes} and without groups left empty; a node named by
-     * two groups stays in the first. The same list when nothing needs to change.
+     * two groups stays in the first, and a group whose id an earlier group has is dropped. The same list when nothing
+     * needs to change.
      */
     public static <K> List<NodeGroup> pruned(List<NodeGroup> groups, List<LogicNode<K>> nodes) {
         if (groups.isEmpty()) {
@@ -71,8 +72,12 @@ public record NodeGroup(int id, String title, int colour, boolean collapsed, Lis
             ids.add(node.id());
         }
         Set<Integer> taken = new HashSet<>();
+        Set<Integer> seenIds = new HashSet<>();
         List<NodeGroup> result = new ArrayList<>(groups.size());
         for (NodeGroup group : groups) {
+            if (!seenIds.add(group.id())) {
+                continue;
+            }
             List<Integer> kept = new ArrayList<>(group.members().size());
             for (int member : group.members()) {
                 if (ids.contains(member) && taken.add(member)) {

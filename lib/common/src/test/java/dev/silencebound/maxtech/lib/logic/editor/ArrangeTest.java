@@ -2,8 +2,11 @@ package dev.silencebound.maxtech.lib.logic.editor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.silencebound.maxtech.lib.client.gui.UndoStack;
 import dev.silencebound.maxtech.lib.logic.LogicGraph;
 import dev.silencebound.maxtech.lib.logic.LogicNode;
 import dev.silencebound.maxtech.lib.logic.NodeGroup;
@@ -18,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
+import java.util.function.Predicate;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -117,41 +121,66 @@ class ArrangeTest {
         assertFalse(p(map, 1)[0] == p(map, 2)[0] && p(map, 2)[0] == p(map, 3)[0], "the cycle was cut somewhere");
     }
 
+    /** Does what Storage's editor screen does with the canvas's changes: one undo step per change. */
+    private static final class UndoHost {
+        final EditorGraph<String> graph = new EditorGraph<>(LogicGraph.empty());
+        final UndoStack<LogicGraph<String>> undo = new UndoStack<>(50);
+
+        boolean change(Predicate<EditorGraph<String>> action) {
+            LogicGraph<String> before = graph.snapshot();
+            if (!action.test(graph)) {
+                return false;
+            }
+            undo.record(before);
+            return true;
+        }
+
+        void undo() {
+            undo.undo(graph.snapshot()).ifPresent(graph::load);
+        }
+    }
+
     @Test
     void arrangingIsOneUndoableStep() {
-        EditorGraph<String> graph = new EditorGraph<>(LogicGraph.empty());
-        int a = graph.add(NodeTypes.NOT, 200, 100, NodeSettings.empty());
-        int b = graph.add(NodeTypes.NOT, 20, 60, NodeSettings.empty());
-        graph.connect(b, "result", a, "value");
-        LogicGraph<String> before = graph.snapshot();
-        assertTrue(graph.moveAll(new int[]{a, b}, new int[]{20, 20}, new int[]{60, 60}));
-        assertFalse(before.equals(graph.snapshot()));
-        graph.load(before);
-        assertEquals(before, graph.snapshot());
-        assertEquals(200, node(graph, a).x());
+        UndoHost host = new UndoHost();
+        int a = host.graph.add(NodeTypes.NOT, 200, 100, NodeSettings.empty());
+        int b = host.graph.add(NodeTypes.NOT, 20, 60, NodeSettings.empty());
+        host.graph.connect(b, "result", a, "value");
+        LogicGraph<String> before = host.graph.snapshot();
+        List<Box> boxes = List.of(new Box(a, 200, 100, 70, 30), new Box(b, 20, 60, 70, 30));
+        assertFalse(host.undo.canUndo());
+        assertFalse(CanvasEdits.<String>place(host::change, boxes), "nothing moves, no step");
+        assertFalse(host.undo.canUndo());
+        assertTrue(CanvasEdits.<String>place(host::change, NodeArrange.tidy(boxes, host.graph.wires())));
+        assertNotEquals(before, host.graph.snapshot());
+        host.undo();
+        assertEquals(before, host.graph.snapshot(), "one undo brings every node back");
+        assertFalse(host.undo.canUndo(), "the arrange was a single step");
     }
 
     @Test
     void groupsMoveTheirMembersAndComeBackOnUndo() {
-        EditorGraph<String> graph = new EditorGraph<>(LogicGraph.empty());
+        UndoHost host = new UndoHost();
+        EditorGraph<String> graph = host.graph;
         int a = graph.add(NodeTypes.NOT, 0, 0, NodeSettings.empty());
         int b = graph.add(NodeTypes.NOT, 100, 0, NodeSettings.empty());
         int c = graph.add(NodeTypes.NOT, 200, 0, NodeSettings.empty());
-        LogicGraph<String> before = graph.snapshot();
-        int group = graph.addGroup(List.of(a, b), "Pair", 1);
-        assertTrue(group > 0);
-        assertEquals(group, graph.groupOf(a));
+        assertTrue(host.change(g -> g.addGroup(List.of(a, b), "Pair", 1) > 0));
+        int group = graph.groupOf(a);
         assertEquals(-1, graph.groupOf(c));
         LogicGraph<String> grouped = graph.snapshot();
-        assertTrue(graph.translate(group(graph, group).members(), 16, 8));
-        assertEquals(16, node(graph, a).x());
-        assertEquals(116, node(graph, b).x());
+        List<Integer> members = group(graph, group).members();
+        // a drag of the group's bar: the first move passes the state before it, later moves add no step
+        assertTrue(CanvasEdits.drag(graph, members, 16, 8, graph.snapshot(), host.undo::record));
+        assertTrue(CanvasEdits.drag(graph, members, 16, 8, null, host.undo::record));
+        assertEquals(32, node(graph, a).x());
+        assertEquals(132, node(graph, b).x());
         assertEquals(200, node(graph, c).x(), "a node outside the group stays");
-        graph.load(grouped);
-        assertEquals(0, node(graph, a).x());
-        assertEquals(List.of(new NodeGroup(group, "Pair", 1, false, List.of(a, b))), graph.groups());
-        graph.load(before);
-        assertEquals(List.of(), graph.groups(), "undoing the group removes it");
+        host.undo();
+        assertEquals(grouped, graph.snapshot(), "the whole drag is one undo step");
+        host.undo();
+        assertEquals(List.of(), graph.groups(), "the next undo removes the group");
+        assertFalse(host.undo.canUndo());
     }
 
     @Test
@@ -163,13 +192,17 @@ class ArrangeTest {
         int second = graph.addGroup(List.of(b), "Two", 0);
         assertEquals(second, graph.groupOf(b), "b moved to the new group");
         assertEquals(first, graph.groupOf(a));
+        assertEquals(List.of(a), group(graph, first).members(), "b left the first group");
         graph.remove(b);
-        assertEquals(1, graph.groups().size(), "the group left empty is gone");
+        assertNull(graph.group(second), "the group left empty is gone");
+        assertEquals(List.of(first), graph.groups().stream().map(NodeGroup::id).toList());
         assertTrue(graph.renameGroup(first, "Renamed"));
         assertFalse(graph.renameGroup(first, "Renamed"), "no change, no undo step");
         assertTrue(graph.collapseGroup(first, true));
         assertTrue(graph.recolourGroup(first, 3));
         assertTrue(graph.removeGroup(first));
-        assertEquals(1, graph.size(), "ungrouping keeps the node");
+        assertEquals(List.of(), graph.groups());
+        assertEquals(-1, graph.groupOf(a));
+        assertEquals(0, node(graph, a).x(), "ungrouping keeps the node");
     }
 }

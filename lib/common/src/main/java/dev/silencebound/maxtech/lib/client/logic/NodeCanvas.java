@@ -25,6 +25,7 @@ import dev.silencebound.maxtech.lib.logic.Port;
 import dev.silencebound.maxtech.lib.logic.PortType;
 import dev.silencebound.maxtech.lib.logic.Sequences;
 import dev.silencebound.maxtech.lib.logic.Wire;
+import dev.silencebound.maxtech.lib.logic.editor.CanvasEdits;
 import dev.silencebound.maxtech.lib.logic.editor.EditorGraph;
 import dev.silencebound.maxtech.lib.logic.editor.EditorLang;
 import dev.silencebound.maxtech.lib.logic.editor.EditorNote;
@@ -126,7 +127,7 @@ public final class NodeCanvas<K> {
     /** The room a group's frame leaves around its nodes, and the height of its title bar. */
     private static final int GROUP_PAD = 6;
     private static final int GROUP_BAR = Accent.ROW;
-    private static final long GLIDE_MILLIS = Motion.SLIDE_MS;
+    private static final int GLIDE_MILLIS = Motion.SLIDE_MS;
 
     // Colours: Accent Frame for the frame, the concept page's port colours for wires and ports.
     /** The canvas's background. */
@@ -219,8 +220,9 @@ public final class NodeCanvas<K> {
     /** Node ids hidden inside a collapsed group, with the group's id. */
     private final Int2IntOpenHashMap collapsedOf = new Int2IntOpenHashMap();
     /** Where nodes were before the last arrange, as offsets that shrink to zero while they glide. */
-    private final Int2ObjectOpenHashMap<int[]> glide = new Int2ObjectOpenHashMap<>();
-    private long glideStart;
+    private final Glide glide = new Glide(GLIDE_MILLIS);
+    /** The untitled-group name, read once (the language does not change while a canvas is open). */
+    private @Nullable String defaultGroupTitle;
     private final int[] rect = new int[4];
     private @Nullable Wire selectedWire;
     private Drag drag = Drag.NONE;
@@ -537,37 +539,28 @@ public final class NodeCanvas<K> {
     // ---- groups and glide
 
     private int gx(LogicNode<K> node) {
-        int[] offset = glide.isEmpty() ? null : glide.get(node.id());
-        return offset == null ? node.x() : node.x() + glideOffset(offset[0]);
+        return glide.x(node, Motion.now());
     }
 
     private int gy(LogicNode<K> node) {
-        int[] offset = glide.isEmpty() ? null : glide.get(node.id());
-        return offset == null ? node.y() : node.y() + glideOffset(offset[1]);
-    }
-
-    private int glideOffset(int start) {
-        float t = Motion.progress(Motion.now() - glideStart, (int) GLIDE_MILLIS);
-        return Math.round(start * (1.0F - Motion.easeOut(t)));
+        return glide.y(node, Motion.now());
     }
 
     /** Starts the glide of the nodes {@code before} (ids to old x, y) to where they are now. */
     private void startGlide(Int2ObjectOpenHashMap<int[]> before) {
-        glide.clear();
-        if (!Motion.level().transitions()) {
-            return;
-        }
-        for (Int2ObjectMap.Entry<int[]> entry : before.int2ObjectEntrySet()) {
-            LogicNode<K> node = byId.get(entry.getIntKey());
-            if (node != null && (node.x() != entry.getValue()[0] || node.y() != entry.getValue()[1])) {
-                glide.put(node.id(), new int[]{entry.getValue()[0] - node.x(), entry.getValue()[1] - node.y()});
-            }
-        }
-        glideStart = Motion.now();
+        glide.start(before, byId, Motion.now(), Motion.level().transitions());
     }
 
     private String groupTitle(NodeGroup group) {
-        return group.title().isEmpty() ? I18n.get(EditorLang.GROUP_DEFAULT) : group.title();
+        if (!group.title().isEmpty()) {
+            return group.title();
+        }
+        String fallback = defaultGroupTitle;
+        if (fallback == null) {
+            fallback = I18n.get(EditorLang.GROUP_DEFAULT);
+            defaultGroupTitle = fallback;
+        }
+        return fallback;
     }
 
     /** The colour of palette slot {@code index} (wraps). */
@@ -708,9 +701,7 @@ public final class NodeCanvas<K> {
 
     /** Remakes the live lines while a delay counts down; call each tick. */
     public void tick() {
-        if (!glide.isEmpty() && Motion.now() - glideStart > GLIDE_MILLIS) {
-            glide.clear();
-        }
+        glide.finish(Motion.now());
         if (liveCountdown) {
             refreshLiveLines();
         }
@@ -1713,15 +1704,7 @@ public final class NodeCanvas<K> {
             case CanvasOverlay.TOOL_SPREAD_V -> NodeArrange.distributeVertically(boxes);
             default -> NodeArrange.tidy(boxes, current.wires());
         };
-        int[] ids = new int[moved.size()];
-        int[] xs = new int[ids.length];
-        int[] ys = new int[ids.length];
-        for (int i = 0; i < ids.length; i++) {
-            ids[i] = moved.get(i).id();
-            xs[i] = moved.get(i).x();
-            ys[i] = moved.get(i).y();
-        }
-        if (host.change(g -> g.moveAll(ids, xs, ys))) {
+        if (CanvasEdits.place(host::change, moved)) {
             startGlide(before);
         }
     }
@@ -1894,14 +1877,10 @@ public final class NodeCanvas<K> {
         if (reference == null) {
             return;
         }
-        LogicGraph<K> before = dragBefore;
-        if (!current.translate(dragIds, x - reference.x(), y - reference.y())) {
+        if (!CanvasEdits.drag(current, dragIds, x - reference.x(), y - reference.y(), dragBefore, host::moved)) {
             return;
         }
-        if (before != null) {
-            dragBefore = null;
-            host.moved(before);
-        }
+        dragBefore = null;
         for (int id : dragIds) {
             LogicNode<K> moved = current.node(id);
             if (moved != null) {

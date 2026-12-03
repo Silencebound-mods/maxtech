@@ -68,6 +68,56 @@ class NodeGroupTest {
                 loaded.groups(), "99 is no node, group 2 is empty, node 1 stays in the first group");
     }
 
+    private static JsonElement withGroups(String groups) {
+        return JsonParser.parseString("{\"version\":1,\"nodes\":[],\"wires\":[],\"groups\":" + groups + "}");
+    }
+
+    @Test
+    void moreGroupsThanTheCapAreRefused() {
+        for (int count : new int[]{NodeGroup.HARD_MAX, NodeGroup.HARD_MAX + 1}) {
+            StringBuilder text = new StringBuilder("[");
+            for (int i = 0; i < count; i++) {
+                text.append(i == 0 ? "" : ",").append("{\"id\":" + i + ",\"nodes\":[]}");
+            }
+            boolean refused = CODEC.parse(JsonOps.INSTANCE, withGroups(text.append(']').toString())).isError();
+            assertEquals(count > NodeGroup.HARD_MAX, refused, count + " groups");
+        }
+    }
+
+    @Test
+    void aColourOutsideTheSlotsIsRefused() {
+        assertTrue(CODEC.parse(JsonOps.INSTANCE, withGroups("[{\"id\":1,\"colour\":256,\"nodes\":[]}]")).isError());
+        assertTrue(CODEC.parse(JsonOps.INSTANCE, withGroups("[{\"id\":1,\"colour\":-1,\"nodes\":[]}]")).isError());
+        assertTrue(CODEC.parse(JsonOps.INSTANCE, withGroups("[{\"id\":1,\"colour\":255,\"nodes\":[]}]")).isSuccess());
+    }
+
+    @Test
+    void moreMembersThanNodesAreRefused() {
+        for (int count : new int[]{LogicGraph.HARD_MAX_NODES, LogicGraph.HARD_MAX_NODES + 1}) {
+            StringBuilder text = new StringBuilder("[{\"id\":1,\"nodes\":[");
+            for (int i = 0; i < count; i++) {
+                text.append(i == 0 ? "" : ",").append(i);
+            }
+            boolean refused = CODEC.parse(JsonOps.INSTANCE, withGroups(text.append("]}]").toString())).isError();
+            assertEquals(count > LogicGraph.HARD_MAX_NODES, refused, count + " members");
+        }
+    }
+
+    @Test
+    void aRepeatedGroupIdKeepsTheFirstAndDropsTheLater() {
+        LogicGraph<String> base = base();
+        LogicGraph<String> grouped = new LogicGraph<>(base.nodes(), base.wires(),
+                List.of(new NodeGroup(5, "First", 1, false, List.of(1)),
+                        new NodeGroup(5, "Second", 2, true, List.of(2, 3)),
+                        new NodeGroup(6, "Other", 0, false, List.of(3))));
+        LogicGraph<String> loaded = CODEC
+                .parse(JsonOps.INSTANCE, CODEC.encodeStart(JsonOps.INSTANCE, grouped).getOrThrow()).getOrThrow();
+        assertEquals(
+                List.of(new NodeGroup(5, "First", 1, false, List.of(1)),
+                        new NodeGroup(6, "Other", 0, false, List.of(3))),
+                loaded.groups(), "the later group 5 goes with its members; node 3 is free for group 6");
+    }
+
     @Test
     void aLongTitleIsRefusedByTheCodecAndCutByTheRecord() {
         JsonElement json = JsonParser.parseString("{\"version\":1,\"nodes\":[],\"wires\":[],\"groups\":[{\"id\":1,"
