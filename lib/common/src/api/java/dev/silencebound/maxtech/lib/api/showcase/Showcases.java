@@ -161,9 +161,9 @@ public final class Showcases {
 
     /**
      * Builds the station {@code id} anew and checks it against the pad template: everything stays inside the pad and
-     * below {@link PadTemplate#HEIGHT}, the walkway around it stays free, the sign and checklist post stand in place,
-     * and every floor marker is on the pad with a step number the checklist has. Returns the problems found, empty for
-     * none; for GameTests.
+     * below {@link PadTemplate#HEIGHT}, the walkway around it stays free, the machinery platform has no hole, the sign
+     * and checklist post stand in place, and every floor marker is on the pad with a step number the checklist has.
+     * Returns the problems found, empty for none; for GameTests.
      */
     public static List<String> checkLayout(MinecraftServer server, ResourceLocation id) {
         return service.checkLayout(server, id);

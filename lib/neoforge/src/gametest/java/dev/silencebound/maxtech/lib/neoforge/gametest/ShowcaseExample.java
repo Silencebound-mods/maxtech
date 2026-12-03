@@ -22,8 +22,9 @@ import net.minecraft.world.level.block.Blocks;
 /**
  * A tiny showcase station for the GameTests ({@link ShowcaseGameTests}) and dev runs: a chest of inputs with an item
  * frame on the left, a furnace on the machinery platform, a chest for outputs on the right, a target block as the
- * controls and a strip of blackstone "cable" in the floor, with two numbered floor markers. Its texts are test data,
- * not player-facing, so they are literals. Registered during Lib's construction, when the GameTest source set loads.
+ * controls and a strip of blackstone "cable" in the floor and up through the platform under the furnace, with two
+ * numbered floor markers. Its texts are test data, not player-facing, so they are literals. Registered during Lib's
+ * construction, when the GameTest source set loads.
  */
 final class ShowcaseExample {
     static final ResourceLocation AREA = MaxtechLib.id("examples");
@@ -68,9 +69,11 @@ final class ShowcaseExample {
                 Blocks.FURNACE.defaultBlockState());
         pad.place(PadZone.OUTPUTS, 1, 0, 1, Blocks.CHEST.defaultBlockState());
         pad.place(PadZone.CONTROLS, 2, 0, 1, Blocks.TARGET.defaultBlockState());
-        for (int z = 1; z < 9; z++) {
+        for (int z = 1; z < 11; z++) {
             pad.place(PadZone.FLOOR, 6, 0, z, Blocks.POLISHED_BLACKSTONE.defaultBlockState());
         }
+        // Up through the platform to the furnace, as a station's cable would.
+        pad.place(PadZone.PLATFORM, FURNACE.getX(), 0, FURNACE.getZ(), Blocks.POLISHED_BLACKSTONE.defaultBlockState());
         pad.marker(1, PadZone.INPUTS, CHEST.getX(), 0);
         pad.marker(2, PadZone.MACHINERY, FURNACE.getX(), 1);
     }

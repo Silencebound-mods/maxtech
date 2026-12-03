@@ -25,7 +25,8 @@ Every station uses the same pad (`PadTemplate`, 15 by 15, height 8), so stations
   lectern) there; the player arrives at the front centre, between them, looking in.
 - Controls (terminals, screens, levers) go front centre (`PadZone.CONTROLS`), inputs on the player's left
   (`INPUTS`, east), outputs on the right (`OUTPUTS`, west), machinery on the raised platform at the back (`MACHINERY`)
-  and cables in the floor (`FLOOR`).
+  and cables in the floor (`FLOOR`). Under the machinery, cables run in the platform itself (`PLATFORM`, since Lib
+  0.38.0): swap platform blocks for cables so the machinery joins the floor's cables below. Leave no hole in it.
 - Place blocks with `StationPad.place(zone, dx, dy, dz, state)`; it refuses positions outside the zone.
 - Mark what each checklist step is about with `StationPad.marker(step, zone, dx, dz)`: a numbered marker on the floor
   next to it.
@@ -34,7 +35,7 @@ Every station uses the same pad (`PadTemplate`, 15 by 15, height 8), so stations
   empty. Reset and Build clear the pad and its walkway at every height, so a spill does not outlive a rebuild.
 
 Add a GameTest per station that asserts `Showcases.checkLayout(server, id)` is empty: it builds the station and checks
-the pad, the walkway, the sign, the post and the markers.
+the pad, the walkway, the platform (no holes), the sign, the post and the markers.
 
 ## Smoke test
 

@@ -16,9 +16,9 @@ import net.minecraft.world.phys.AABB;
 
 /**
  * Checks a freshly built station against the pad template ({@link PadTemplate}): nothing below the pad's floor or above
- * {@link PadTemplate#HEIGHT}, the walkway around it free at every height, a floor under the whole pad, the sign with
- * the station's title and the checklist post in place, and every floor marker on the pad, on its zone's floor, with a
- * step the checklist has and its text display there. Server thread.
+ * {@link PadTemplate#HEIGHT}, the walkway around it free at every height, a floor under the whole pad and no hole in
+ * the machinery platform, the sign with the station's title and the checklist post in place, and every floor marker on
+ * the pad, on its zone's floor, with a step the checklist has and its text display there. Server thread.
  */
 final class LayoutCheck {
     private LayoutCheck() {
@@ -39,6 +39,16 @@ final class LayoutCheck {
                 pos.set(origin.getX() + x, origin.getY() - 1, origin.getZ() + z);
                 if (level.getBlockState(pos).isAir()) {
                     problems.add("no floor at pad (" + x + ", -1, " + z + ")");
+                }
+            }
+        }
+        PadZone platform = PadZone.PLATFORM;
+        for (int x = platform.x(); x < platform.x() + platform.width(); x++) {
+            for (int z = platform.z(); z < platform.z() + platform.depth(); z++) {
+                pos.set(origin.getX() + x, origin.getY() + platform.y(), origin.getZ() + z);
+                if (level.getBlockState(pos).isAir()) {
+                    problems.add(
+                            "a hole in the machinery platform at pad (" + x + ", " + platform.y() + ", " + z + ")");
                 }
             }
         }
