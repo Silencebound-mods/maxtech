@@ -13,7 +13,7 @@ import net.minecraft.resources.ResourceLocation;
  * A storage block's status at a glance, the first entry of its overlay info (owner feedback 2026-10-17: compact and
  * scannable). The colours follow the front line ({@link LinkLook}): online cyan, no channel red, offline grey, plus
  * amber for states that wait (paused, standby). The overlay draws the tone's sprite ({@code info/status_<tone>}, drawn
- * by {@code mtx_info.py}) and shows the word only with the details. Worked out from cached network state, O(1).
+ * by {@code mtx_gui_icons.py}) and shows the word only with the details. Worked out from cached network state, O(1).
  */
 public enum Glance {
     ONLINE(Tone.GOOD, "Online"), NO_CHANNEL(Tone.BAD, "No channel"), OFFLINE(Tone.DIM, "Offline"), NO_CONTROLLER(

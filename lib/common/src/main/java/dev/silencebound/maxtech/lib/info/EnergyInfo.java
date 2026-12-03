@@ -51,7 +51,7 @@ public final class EnergyInfo {
 
     /** A stored-energy bar's label: "83%". */
     public static final String BAR_KEY = "info.maxtech.energy.bar";
-    /** The bolt drawn before a stored-energy bar (8 x 8, drawn by Storage's {@code mtx_info.py}). */
+    /** The bolt drawn before a stored-energy bar (8 x 8, drawn by Storage's {@code mtx_gui_icons.py}). */
     public static final ResourceLocation SPRITE = MaxtechLib.id("info/energy");
 
     private static final long TICKS_PER_SECOND = 20;

@@ -66,12 +66,12 @@ public final class ToolkitScreen<H> extends ExtractContainerScreen<DefinedMenu<H
     /** Room between a status dot and its text. */
     private static final int DOT_GAP = 3;
     /** The side config tab's icon: a block net. */
-    private static final Icon SIDE_CONFIG_ICON = Icon.glyph("..##....", "..##....", "########", "########", "..##....",
-            "..##....");
+    private static final Icon SIDE_CONFIG_ICON = Icon.glyph("..###..", "..#.#..", "###.###", "#.....#", "###.###",
+            "..#.#..", "..###..");
     /** The filter's allow and deny states: a tick and a cross. */
     private static final List<Icon> MODE_ICONS = List.of(
-            Icon.glyph(".......#", "......##", "#....##.", "##..##..", ".####...", "..##...."),
-            Icon.glyph("##....##", ".##..##.", "..####..", "..####..", ".##..##.", "##....##"));
+            Icon.glyph(".......#", "......#.", ".....#..", "#...#...", ".#.#....", "..#....."),
+            Icon.glyph("#.....#", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#...#.", "#.....#"));
     /** The components toggle: a stack with a tag on its corner. */
     private static final Icon COMPONENTS_ICON = Icon.glyph("####....", "#..#....", "#..#.###", "####.#.#", ".....###",
             "........");

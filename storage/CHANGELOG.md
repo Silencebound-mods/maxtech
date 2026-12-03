@@ -127,6 +127,7 @@ Api changes are marked **Api**.
 
 ### Changed
 - Storage screens take Lib's new flat look and follow its GUI theme (dark, light, high contrast) and motion setting, warnings and status colours included.
+- Every Storage GUI icon (the terminal rail, tabs and view buttons, the Jade overlay icons) is redrawn in the minimal line style: 1 px strokes in one colour, tinted with the GUI theme.
 - Machine export adds the machine's detected recipe to the Recipe Book of the networks it touches, instead of writing a pattern.
 - The crafting card is made from a basic memory processor instead of a blank pattern.
 - A job whose workers are all busy waits for one.
