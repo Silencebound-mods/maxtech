@@ -162,6 +162,13 @@ public final class Accent {
     public static final int HOVER_FILL = 0x14FFFFFF;
     /** How far a panel's title tab sticks out above the panel. */
     public static final int TAB_HEIGHT = 12;
+    /**
+     * The height of a list row with one line of text: 8 px of text, 2 px above and 2 px below, so rows of 9 px text
+     * never touch (audit X5, 2026-12-03). Lists use it instead of their own 10 or 11 px.
+     */
+    public static final int ROW = 12;
+    /** The height of a list row with two lines of text (a name and a source, say): two lines 10 px apart and 2 px. */
+    public static final int ROW_TWO = 22;
     /** The smallest a button label is drawn to fit before it is cut instead. */
     private static final float MIN_LABEL_SCALE = 0.6F;
 

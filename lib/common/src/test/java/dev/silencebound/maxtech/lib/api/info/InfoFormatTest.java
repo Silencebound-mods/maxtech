@@ -3,9 +3,37 @@ package dev.silencebound.maxtech.lib.api.info;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import net.minecraft.network.chat.contents.TranslatableContents;
 import org.junit.jupiter.api.Test;
 
 class InfoFormatTest {
+    @Test
+    void agesAreNowThenWholeMinutesHoursAndDays() {
+        assertEquals(InfoFormat.AGE_NOW_KEY, InfoFormat.ageKey(0));
+        assertEquals(InfoFormat.AGE_NOW_KEY, InfoFormat.ageKey(1199), "under a minute");
+        assertEquals(InfoFormat.AGE_NOW_KEY, InfoFormat.ageKey(-40), "a clock that went back");
+        assertEquals(InfoFormat.AGE_MINUTES_KEY, InfoFormat.ageKey(1200));
+        assertEquals(1, InfoFormat.ageAmount(1200));
+        assertEquals(2, InfoFormat.ageAmount(2 * 1200 + 1199), "rounded down");
+        assertEquals(59, InfoFormat.ageAmount(72_000 - 1));
+        assertEquals(InfoFormat.AGE_HOURS_KEY, InfoFormat.ageKey(72_000));
+        assertEquals(1, InfoFormat.ageAmount(72_000));
+        assertEquals(23, InfoFormat.ageAmount(24 * 72_000 - 1));
+        assertEquals(InfoFormat.AGE_DAYS_KEY, InfoFormat.ageKey(24 * 72_000));
+        assertEquals(3, InfoFormat.ageAmount(3 * 24 * 72_000 + 5));
+        assertEquals(0, InfoFormat.ageAmount(600));
+    }
+
+    @Test
+    void anAgeIsATranslatableLine() {
+        TranslatableContents now = (TranslatableContents) InfoFormat.age(20).getContents();
+        assertEquals(InfoFormat.AGE_NOW_KEY, now.getKey());
+        assertEquals(0, now.getArgs().length);
+        TranslatableContents ago = (TranslatableContents) InfoFormat.age(2 * 1200).getContents();
+        assertEquals(InfoFormat.AGE_MINUTES_KEY, ago.getKey());
+        assertEquals("2", ago.getArgs()[0]);
+    }
+
     @Test
     void groupsThousands() {
         assertEquals("0", InfoFormat.number(0));

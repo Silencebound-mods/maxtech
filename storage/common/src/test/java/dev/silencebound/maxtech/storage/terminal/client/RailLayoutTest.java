@@ -38,10 +38,15 @@ class RailLayoutTest {
                 int searchHeight = 14 + SEARCH_LINES * 12 + 4;
                 List<Box> boxes = new ArrayList<>();
                 boxes.add(new Box("Rail", placed.railX(), 0, placed.railWidth(), rows.height()));
-                boxes.add(new Box("Panel", placed.contentLeft(), 0, TerminalScreen.WIDTH, 240));
-                boxes.add(new Box("Label tab", placed.contentLeft() + TerminalScreen.WIDTH, 200, RIGHT_EXTRA, 20));
+                Box panelBox = new Box("Panel", placed.contentLeft(), 0, TerminalScreen.WIDTH, 240);
+                boxes.add(panelBox);
                 assertEquals(List.of(), LayoutCheck.problems(screenWidth, 240, List.of(), boxes),
                         "expanded " + placed.expanded() + " on a window " + screenWidth + " wide");
+                // The label tab hangs off the panel's right edge by design, so it only must not overlap it.
+                Box tab = new Box("Label tab", placed.contentLeft() + TerminalScreen.WIDTH, 200, RIGHT_EXTRA, 20);
+                assertFalse(tab.overlaps(panelBox));
+                assertEquals(List.of(), LayoutCheck.problems(screenWidth, 240, List.of(), List.of(boxes.get(0), tab)),
+                        "rail and label tab on a window " + screenWidth + " wide");
                 // The popups lie over the panel, so they are checked on their own.
                 List<Box> popups = List.of(new Box("Kinds", popupX, 24, TerminalScreen.KINDS_WIDTH, 106),
                         new Box("Searches", popupX, 24, TerminalScreen.KINDS_WIDTH, searchHeight),

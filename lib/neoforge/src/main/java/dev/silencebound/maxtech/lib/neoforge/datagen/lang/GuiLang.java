@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.lib.api.client.gui.AccentProgress;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentTank;
 import dev.silencebound.maxtech.lib.api.client.gui.GuiMotion;
 import dev.silencebound.maxtech.lib.api.client.gui.GuiTheme;
+import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.client.gui.accent.GuiSettings;
 import java.util.function.BiConsumer;
@@ -25,6 +26,10 @@ final class GuiLang {
         lang.accept(AccentEnergyBar.FE_KEY, "%s / %s FE");
         lang.accept(AccentProgress.PERCENT_KEY, "%s%%");
         lang.accept(AccentProgress.LEFT_KEY, "%s s left");
+        lang.accept(InfoFormat.AGE_NOW_KEY, "now");
+        lang.accept(InfoFormat.AGE_MINUTES_KEY, "%sm ago");
+        lang.accept(InfoFormat.AGE_HOURS_KEY, "%sh ago");
+        lang.accept(InfoFormat.AGE_DAYS_KEY, "%sd ago");
         lang.accept(GuiSettings.TITLE_KEY, "Screen settings");
         lang.accept(GuiSettings.THEME_KEY, "Theme");
         lang.accept(GuiSettings.MOTION_KEY, "Motion");

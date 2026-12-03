@@ -1,14 +1,29 @@
 package dev.silencebound.maxtech.lib.api.info;
 
+import net.minecraft.network.chat.Component;
+
 /**
  * Number formatting for info lines, tooltips and screens. Lines are built on the server and sent as translatable
  * components, so numbers go in as plain strings grouped by thousands with a comma, whatever the client's language.
  *
  * <p>
  * Pure functions without state: safe from any thread. Every method returns a non-empty string and takes no references,
- * so there is nothing to be null. Api since Lib 0.24.0 (was {@code lib.info.InfoFormat}).
+ * so there is nothing to be null. Api since Lib 0.24.0 (was {@code lib.info.InfoFormat}); {@link #age} since Lib
+ * 0.40.0.
  */
 public final class InfoFormat {
+    /** Lang key of an age under a minute: "now". */
+    public static final String AGE_NOW_KEY = "maxtech_lib.age.now";
+    /** Lang key of an age in whole minutes, one argument: "%sm ago". */
+    public static final String AGE_MINUTES_KEY = "maxtech_lib.age.minutes";
+    /** Lang key of an age in whole hours, one argument: "%sh ago". */
+    public static final String AGE_HOURS_KEY = "maxtech_lib.age.hours";
+    /** Lang key of an age in whole days, one argument: "%sd ago". */
+    public static final String AGE_DAYS_KEY = "maxtech_lib.age.days";
+
+    private static final long MINUTE = 20 * 60;
+    private static final long HOUR = 60 * MINUTE;
+    private static final long DAY = 24 * HOUR;
     private static final String[] UNITS = {"k", "M", "G", "T", "P", "E"};
 
     private InfoFormat() {
@@ -117,5 +132,39 @@ public final class InfoFormat {
             return whole + "." + fraction / 10;
         }
         return whole + (fraction < 10 ? ".0" : ".") + fraction;
+    }
+
+    /**
+     * How long ago something happened {@code ticks} game ticks ago, at 20 ticks per second, as a short prefix for log
+     * and alarm rows: "now" under a minute, then whole minutes, hours and days, rounded down ("2m ago", "1h ago", "3d
+     * ago"). A negative age (a clock that went back) is "now".
+     */
+    public static Component age(long ticks) {
+        String key = ageKey(ticks);
+        return key.equals(AGE_NOW_KEY)
+                ? Component.translatable(key)
+                : Component.translatable(key, Long.toString(ageAmount(ticks)));
+    }
+
+    /** The lang key {@link #age} uses for {@code ticks}. */
+    public static String ageKey(long ticks) {
+        if (ticks < MINUTE) {
+            return AGE_NOW_KEY;
+        }
+        if (ticks < HOUR) {
+            return AGE_MINUTES_KEY;
+        }
+        return ticks < DAY ? AGE_HOURS_KEY : AGE_DAYS_KEY;
+    }
+
+    /** The whole number of {@link #ageKey}'s unit in {@code ticks}; 0 under a minute. */
+    public static long ageAmount(long ticks) {
+        if (ticks < MINUTE) {
+            return 0;
+        }
+        if (ticks < HOUR) {
+            return ticks / MINUTE;
+        }
+        return ticks < DAY ? ticks / HOUR : ticks / DAY;
     }
 }

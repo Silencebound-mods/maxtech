@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.logic.controller.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.RowLayout;
 import dev.silencebound.maxtech.lib.client.gui.accent.SideTabs;
 
 /**
@@ -31,11 +32,7 @@ public final class ControllerLayout {
      * screen was made with).
      */
     public static int fit(int window, int preferred, int min, int cap) {
-        int size = Math.min(preferred, window - 2 * MARGIN);
-        if (size < min) {
-            size = Math.min(min, window);
-        }
-        return Math.max(0, Math.min(size, cap));
+        return RowLayout.frame(window, preferred, min, cap, MARGIN);
     }
 
     /**

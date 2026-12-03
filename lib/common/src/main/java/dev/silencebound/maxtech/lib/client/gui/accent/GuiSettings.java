@@ -108,6 +108,17 @@ public final class GuiSettings {
         open = false;
     }
 
+    /**
+     * Whether the button, where it is now, shares a pixel with the rectangle: a widget the screen added or moved after
+     * it laid itself out, so the button must be placed again. False without a button. Allocates nothing; checked every
+     * frame.
+     */
+    public static boolean covers(int x, int y, int width, int height) {
+        LayoutCheck.Box at = button;
+        return at != null && width > 0 && height > 0 && x < at.right() && at.x() < x + width && y < at.bottom()
+                && at.y() < y + height;
+    }
+
     /** Where the button is now, or null. */
     public static LayoutCheck.@Nullable Box button() {
         return button;
