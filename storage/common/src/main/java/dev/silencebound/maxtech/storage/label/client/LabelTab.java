@@ -8,7 +8,7 @@ import dev.silencebound.maxtech.lib.shim.client.gui.input.InputWithModifiers;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import dev.silencebound.maxtech.storage.label.LabelContent;
 import dev.silencebound.maxtech.storage.label.LabelPayloads;
-import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 import dev.silencebound.maxtech.storage.network.ChannelShortage;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkInfo;

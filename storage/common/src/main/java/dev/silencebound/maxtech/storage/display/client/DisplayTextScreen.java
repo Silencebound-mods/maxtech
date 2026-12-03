@@ -18,7 +18,7 @@ import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplayText;
 import dev.silencebound.maxtech.storage.display.DisplayTextSave;
 import dev.silencebound.maxtech.storage.display.DisplayView;
-import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 import dev.silencebound.maxtech.storage.terminal.AmountFormat;
 import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.longs.LongLists;

@@ -15,7 +15,7 @@ import dev.silencebound.maxtech.storage.logic.controller.LogicWorker;
 import dev.silencebound.maxtech.storage.logic.controller.SharePayloads;
 import dev.silencebound.maxtech.storage.logic.template.BuiltInTemplates;
 import dev.silencebound.maxtech.storage.logic.template.LogicTemplate;
-import dev.silencebound.maxtech.storage.logic.template.LogicTemplates;
+import dev.silencebound.maxtech.storage.logic.controller.LogicTemplateListener;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -76,7 +76,7 @@ public final class LogicTemplateGameTests {
     }
 
     private static LogicTemplate<LogicKey> loaded(ResourceLocation id) {
-        return LogicTemplates.get(id)
+        return LogicTemplateListener.TEMPLATES.get(id)
                 .orElseThrow(() -> new GameTestAssertException(("template " + id + " not loaded")));
     }
 
@@ -96,12 +96,14 @@ public final class LogicTemplateGameTests {
                 helper.assertTrue(result.errors().isEmpty(), path + " compiles: " + result.errors());
             }
             helper.assertValueEqual(loaded(TEST).name(), "Test lamp", "the test template");
-            helper.assertTrue(LogicTemplates.get(MaxtechStorage.id("test/broken")).isEmpty(), "broken file left out");
+            helper.assertTrue(LogicTemplateListener.TEMPLATES.get(MaxtechStorage.id("test/broken")).isEmpty(),
+                    "broken file left out");
 
             LogicShareGameTests.menu(owner, 3, entity);
             SharePayloads.TemplateListed listed = LogicShareGameTests.present(helper, GraphSharing.templates(owner, 3),
                     "a list");
-            helper.assertValueEqual(listed.templates().size(), LogicTemplates.all().size(), "every template");
+            helper.assertValueEqual(listed.templates().size(), LogicTemplateListener.TEMPLATES.all().size(),
+                    "every template");
             SharePayloads.TemplateInfo info = listed.templates().stream().filter(t -> t.id().equals(TEST)).findFirst()
                     .orElseThrow(() -> new GameTestAssertException("test template listed"));
             helper.assertValueEqual(info.category(), "testing", "category");
@@ -170,7 +172,8 @@ public final class LogicTemplateGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(reloads.size() > 2 && reloads.get(2).isDone(), "reload running"))
                 .thenExecute(() -> {
                     helper.assertValueEqual(loaded(TEST).name(), "Test lamp", "back to the jar's");
-                    helper.assertTrue(LogicTemplates.get(EXTRA).isEmpty(), "the pack's extra template is gone");
+                    helper.assertTrue(LogicTemplateListener.TEMPLATES.get(EXTRA).isEmpty(),
+                            "the pack's extra template is gone");
                 }).thenSucceed();
     }
 

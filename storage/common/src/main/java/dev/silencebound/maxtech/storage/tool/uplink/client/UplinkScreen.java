@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.tool.uplink.client;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
-import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 import dev.silencebound.maxtech.storage.tool.universal.UniversalMode;
 import dev.silencebound.maxtech.storage.tool.universal.client.UniversalScreens;
 import dev.silencebound.maxtech.storage.tool.uplink.UplinkContent;

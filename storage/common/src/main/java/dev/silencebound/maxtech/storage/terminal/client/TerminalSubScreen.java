@@ -15,7 +15,7 @@ import dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
-import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;

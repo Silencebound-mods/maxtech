@@ -10,7 +10,7 @@ import dev.silencebound.maxtech.storage.crafting.stock.StockTexts;
 import dev.silencebound.maxtech.storage.devicetab.DeviceTab;
 import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
 import dev.silencebound.maxtech.storage.devicetab.client.SettingsFlyout;
-import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 import dev.silencebound.maxtech.storage.machine.client.MenuClick;
 import dev.silencebound.maxtech.storage.redstone.RedstoneTexts;
 import java.util.List;

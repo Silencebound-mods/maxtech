@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.cluster;
 
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuPart;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuStats;
-import dev.silencebound.maxtech.storage.palette.StatusPalette;
+import dev.silencebound.maxtech.lib.api.client.gui.StatusPalette;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.network.FriendlyByteBuf;

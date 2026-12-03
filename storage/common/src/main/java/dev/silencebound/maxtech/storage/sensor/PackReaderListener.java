@@ -1,7 +1,9 @@
-package dev.silencebound.maxtech.storage.sensor.reader;
+package dev.silencebound.maxtech.storage.sensor;
 
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.sensor.reader.PackReader;
+import dev.silencebound.maxtech.storage.sensor.reader.PackReaders;
 import dev.silencebound.maxtech.storage.shim.CodecJsonReloadListener;
 import java.util.Map;
 import net.minecraft.resources.FileToIdConverter;

@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.terminal.client;
 
 import dev.silencebound.maxtech.lib.api.text.TextFit;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
-import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 import dev.silencebound.maxtech.storage.terminal.ItemLocator;
 import dev.silencebound.maxtech.storage.terminal.LocatePayloads;
 import java.util.List;

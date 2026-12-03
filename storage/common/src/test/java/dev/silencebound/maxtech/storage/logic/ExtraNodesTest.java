@@ -498,7 +498,18 @@ class ExtraNodesTest {
     }
 
     /** A context that only counts, so the allocation test measures the evaluator alone. */
-    private static final class CountingContext implements LogicContext<String> {
+    private static final class CountingContext
+            implements
+                LogicContext<String>,
+                HostServices.Crafting<String>,
+                HostServices.PoolSends<String>,
+                HostServices.Stock<String>,
+                HostServices.Displays {
+        @Override
+        public <T> @org.jspecify.annotations.Nullable T service(Class<T> type) {
+            return type.isInstance(this) ? type.cast(this) : null;
+        }
+
         long value;
         int actions;
 

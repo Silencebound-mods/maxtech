@@ -1,18 +1,25 @@
 package dev.silencebound.maxtech.storage.logic;
 
-import dev.silencebound.maxtech.storage.MaxtechStorage;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
  * The logic module's lang keys and their English text, kept beside the code that uses them so the rule core stays free
- * of registry classes; {@link LogicTexts} hands them to datagen. Keys are {@code gui.maxtech_storage.logic.*}.
+ * of registry classes; the mod that hosts the logic blocks hands them to datagen ({@link #english()}). Keys are
+ * {@link #prefix(String)} of their namespace; the core's and script nodes' keys are in {@link #CORE_NAMESPACE}, so
+ * {@code gui.maxtech_storage.logic.*}.
  */
 public final class LogicLang {
     private static final Map<String, String> ENGLISH = new LinkedHashMap<>();
 
-    public static final String PREFIX = "gui." + MaxtechStorage.MOD_ID + ".logic.";
+    /**
+     * The namespace of the core's lang keys: Storage's, where the logic module started, so translations and resource
+     * packs keep working wherever the core lives.
+     */
+    public static final String CORE_NAMESPACE = "maxtech_storage";
+    /** The prefix of the core's keys, {@code gui.maxtech_storage.logic.}. */
+    public static final String PREFIX = prefix(CORE_NAMESPACE);
 
     // Compiler problems (GraphError keys). Plain words: the player sees them on the node.
     public static final String TOO_MANY_NODES = add("error.too_many_nodes", "A graph holds at most %s nodes");
@@ -278,6 +285,11 @@ public final class LogicLang {
             "The script of this node failed; nothing this run asked for was done");
 
     private LogicLang() {
+    }
+
+    /** The prefix of the logic lang keys in {@code namespace}: {@code gui.<namespace>.logic.}. */
+    public static String prefix(String namespace) {
+        return "gui." + namespace + ".logic.";
     }
 
     /** Declares {@code PREFIX + path} with its English text and returns the full key. */

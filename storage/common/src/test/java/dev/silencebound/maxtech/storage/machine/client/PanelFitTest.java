@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.machine.client;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 import dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck;
 import dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck.Box;
 import dev.silencebound.maxtech.storage.board.BoardMenu;

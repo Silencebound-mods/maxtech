@@ -3,7 +3,11 @@ package dev.silencebound.maxtech.storage.neoforge.client;
 import dev.silencebound.maxtech.lib.neoforge.api.guide.Guides;
 import dev.silencebound.maxtech.lib.neoforge.client.ConfigScreens;
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.lib.api.client.gui.StatusPalette;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.config.StorageClientConfig;
+import dev.silencebound.maxtech.storage.logic.controller.client.EditorHost;
+import dev.silencebound.maxtech.storage.logic.controller.client.StorageEditorHost;
 import dev.silencebound.maxtech.storage.board.client.BoardScreen;
 import dev.silencebound.maxtech.storage.bulk.BulkContent;
 import dev.silencebound.maxtech.storage.bulk.client.BulkDriveScreen;
@@ -77,6 +81,8 @@ public final class MaxtechStorageClient {
 
     public MaxtechStorageClient(ModContainer container) {
         ConfigScreens.register(container, CONFIG_ORDER);
+        StatusPalette.usePalette(StorageClientConfig::palette);
+        EditorHost.install(new StorageEditorHost());
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ModMenus.MACHINE, StorageMachineScreen::new);
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ModMenus.TERMINAL, TerminalScreen::new);
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, CraftingTerminalContent.MENU, TerminalScreen::new);

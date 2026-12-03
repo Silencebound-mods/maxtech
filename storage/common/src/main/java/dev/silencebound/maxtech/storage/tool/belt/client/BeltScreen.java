@@ -5,7 +5,7 @@ import dev.silencebound.maxtech.lib.client.gui.OverItems;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
-import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 import dev.silencebound.maxtech.storage.tool.belt.BeltContent;
 import dev.silencebound.maxtech.storage.tool.belt.BeltMarks;
 import dev.silencebound.maxtech.storage.tool.belt.BeltMenu;

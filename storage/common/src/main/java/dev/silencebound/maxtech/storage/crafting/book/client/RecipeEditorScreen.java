@@ -24,7 +24,7 @@ import dev.silencebound.maxtech.storage.crafting.book.EditorPayloads;
 import dev.silencebound.maxtech.storage.crafting.book.RecipeDraft;
 import dev.silencebound.maxtech.storage.crafting.client.KeyDisplay;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternCodecs;
-import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 import dev.silencebound.maxtech.storage.network.ResourcePicks;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;

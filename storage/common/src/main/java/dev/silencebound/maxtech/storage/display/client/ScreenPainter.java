@@ -22,7 +22,7 @@ import dev.silencebound.maxtech.storage.display.template.LayoutScript;
 import dev.silencebound.maxtech.storage.display.template.Templates;
 import dev.silencebound.maxtech.storage.history.ValueRing;
 import dev.silencebound.maxtech.storage.network.NetworkNotices;
-import dev.silencebound.maxtech.storage.palette.StatusPalette;
+import dev.silencebound.maxtech.lib.api.client.gui.StatusPalette;
 import dev.silencebound.maxtech.storage.shim.render.ItemStackRenderState;
 import dev.silencebound.maxtech.storage.shim.render.SubmitNodeCollector;
 import dev.silencebound.maxtech.storage.terminal.AmountFormat;

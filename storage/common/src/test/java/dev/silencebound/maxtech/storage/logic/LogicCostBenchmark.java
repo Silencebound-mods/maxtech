@@ -39,7 +39,18 @@ class LogicCostBenchmark {
     private static long sink;
 
     /** Reads cost nothing beyond an array index; actions only count. Values flip with the phase. */
-    private static final class BenchContext implements LogicContext<String> {
+    private static final class BenchContext
+            implements
+                LogicContext<String>,
+                HostServices.Crafting<String>,
+                HostServices.PoolSends<String>,
+                HostServices.Stock<String>,
+                HostServices.Displays {
+        @Override
+        public <T> @Nullable T service(Class<T> type) {
+            return type.isInstance(this) ? type.cast(this) : null;
+        }
+
         long phase;
         long actions;
 

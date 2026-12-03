@@ -11,7 +11,8 @@ import org.jspecify.annotations.Nullable;
  * Reads come first, while nodes run; actions come last, in one batch after every node has run, each at most once per
  * run (duplicates are dropped or merged by the evaluator). Actions are requests: moving items still goes through
  * transfer transactions and counts only what moved, and a device that is gone is skipped. Implementations must not run
- * a graph from inside these calls.
+ * a graph from inside these calls. What only a host mod's features can do (crafting, pools, stock keepers, task boards,
+ * displays) goes through its {@link #service services}.
  *
  * @param <K>
  *            what items are ({@code LogicKey} in game)
@@ -31,9 +32,6 @@ public interface LogicContext<K> {
      * carries reads 0. Never called for signal watches ({@link WatchKind#signal()}).
      */
     long read(Watch<K> watch);
-
-    /** Whether a crafting job for {@code item} is running or waiting, so a request now would be a second one. */
-    boolean craftRunning(K item);
 
     /** Switch the devices labelled {@code label} on or off. */
     void switchDevice(String label, boolean on);
@@ -68,25 +66,6 @@ public interface LogicContext<K> {
     default void pulseChannel(int channel, int strength, boolean on) {
     }
 
-    /** Request a crafting job for {@code amount} of {@code item}. */
-    void requestCraft(K item, long amount);
-
-    /**
-     * {@link #craftRunning(Object)} on the network {@code label} names ({@link NetworkRef}: {@code @name} is another
-     * network, empty the controller's own). By default the own network.
-     */
-    default boolean craftRunning(K item, String label) {
-        return craftRunning(item);
-    }
-
-    /**
-     * {@link #requestCraft(Object, long)} on the network {@code label} names ({@link NetworkRef}; empty: the
-     * controller's own). By default the own network.
-     */
-    default void requestCraft(K item, long amount, String label) {
-        requestCraft(item, amount);
-    }
-
     /**
      * Move up to {@code amount} of {@code item} from the devices labelled {@code from} to those labelled {@code to}; an
      * empty label is the network's storage. The controller caps the amount per run.
@@ -111,20 +90,6 @@ public interface LogicContext<K> {
     void pulse(String label, int strength, boolean on);
 
     /**
-     * Cancel the waiting and running crafting jobs for {@code item} on the network, or only those the running graph
-     * requested when {@code ownOnly}. Cancelling goes through the job queue's own cancel, which gives back what the
-     * jobs hold; jobs the controller's owner may not cancel are left alone.
-     */
-    void cancelCraft(K item, boolean ownOnly);
-
-    /**
-     * Show {@code text} (display markup, the player's own words) on the displays labelled {@code label}, with
-     * {@code {a}} and {@code {b}} replaced by {@code a} and {@code b} ({@link #fillValues}). The controller limits how
-     * often one display is written.
-     */
-    void writeDisplay(String label, String text, long a, long b);
-
-    /**
      * Change the ports labelled {@code label}: when {@code slot} is 1 to 9, filter slot {@code slot} names {@code item}
      * (null clears it); when {@code portMode} is {@link #PORT_IMPORT} or {@link #PORT_EXPORT}, the port switches to
      * that mode. As a player's edit, and only for an owner allowed to change the port.
@@ -137,13 +102,6 @@ public interface LogicContext<K> {
      * controller holds a bounded number of variables and refuses a new one past it.
      */
     void setVariable(String name, long value, boolean yesNo);
-
-    /**
-     * Tick the task {@code name} names (scope, board and task, {@code TaskNames}) on a task board, or open it again
-     * with {@code done} false, as a player's right-click would (M7C item 15). A task that does not exist is left alone.
-     */
-    default void setTask(String name, boolean done) {
-    }
 
     /**
      * Run the controller's graph that {@code rule} names (a row number, or a name): its "Run by another rule" nodes
@@ -163,30 +121,6 @@ public interface LogicContext<K> {
     }
 
     /**
-     * Switch the rules for {@code item} (every rule when null; a tag matches each item in it) of the stock keepers
-     * labelled {@code label} on or off. A switched-off rule requests no more crafts; a job it has out keeps running. As
-     * a player's edit at the keeper's screen, and only for an owner allowed to change the keeper.
-     */
-    void switchStockRule(String label, @Nullable K item, boolean on);
-
-    /**
-     * Set one amount of the rules for {@code item} of the stock keepers labelled {@code label}: {@code field}
-     * {@link #STOCK_KEEP}, {@link #STOCK_RESTART} or {@link #STOCK_BATCH}, clamped as the keeper clamps it (a restart
-     * threshold at most keep). Only rules that exist change; logic never adds a rule. As {@link #switchStockRule}.
-     */
-    void setStockAmount(String label, K item, int field, long amount);
-
-    /**
-     * Send up to {@code amount} of {@code item} from the network's storage to the machine pool labelled {@code label}
-     * (its ports and interfaces) by {@code strategy} ({@code Pools.FIRST_IDLE}, {@code ROUND_ROBIN}, {@code LEAST_FULL}
-     * or {@code SPREAD_EVENLY}). Only idle members take part: those whose machine's sensor value {@code idleValue}
-     * meets {@code idle} ({@link Pools#packIdle}), every member when {@code idleValue} is empty. Members the owner may
-     * not change are skipped; each move runs through the member itself, so only what moved counts. {@code cursor} is
-     * where round robin and spread evenly start (saved in the node); returns where the next send starts.
-     */
-    long sendToPool(K item, String label, long amount, int strategy, String idleValue, long idle, long cursor);
-
-    /**
      * For a For each node's branch (M7L2 row 18): the current value of {@code kind} ({@link WatchKind#ITEM_COUNT} or
      * {@link WatchKind#STOCK}, with {@code number} as {@link Watch#number()}) for {@code item}, the item of the pass,
      * in the devices labelled {@code label} (empty: the network). Not a watch: read while the node runs, once per item.
@@ -204,14 +138,6 @@ public interface LogicContext<K> {
         if (out.size() < max) {
             out.add(key);
         }
-    }
-
-    /**
-     * Adds the items of the rules of the stock keepers labelled {@code label} (keepers in label order, rules in slot
-     * order, only those the keeper runs: within {@code crafting.stockKeeperRules} and not switched off) to {@code out},
-     * while it holds fewer than {@code max}. None by default.
-     */
-    default void stockItems(String label, List<K> out, int max) {
     }
 
     /** Most items one run goes through over all its For each nodes ({@code logic.forEachMaxItems}). */
@@ -235,13 +161,6 @@ public interface LogicContext<K> {
         return Long.MAX_VALUE;
     }
 
-    /** {@link #setStockAmount} field: the keep amount. */
-    int STOCK_KEEP = 0;
-    /** {@link #setStockAmount} field: the restart threshold. */
-    int STOCK_RESTART = 1;
-    /** {@link #setStockAmount} field: the batch size (0 for no limit). */
-    int STOCK_BATCH = 2;
-
     /** {@link #setFilter} port mode: leave the mode as it is. */
     int PORT_KEEP = 0;
     /** {@link #setFilter} port mode: import. */
@@ -249,11 +168,12 @@ public interface LogicContext<K> {
     /** {@link #setFilter} port mode: export. */
     int PORT_EXPORT = 2;
 
-    /** {@code text} with every {@code {a}} and {@code {b}} replaced by the numbers; other braces stay as they are. */
-    static String fillValues(String text, long a, long b) {
-        if (text.indexOf('{') < 0) {
-            return text;
-        }
-        return text.replace("{a}", Long.toString(a)).replace("{b}", Long.toString(b));
+    /**
+     * The host service of kind {@code type} ({@link HostServices}) this context offers; null when it offers none of
+     * that kind, and the nodes that need it do nothing. The evaluator asks once per kind and keeps the answer while the
+     * context stays the same, so the answer must not change. None by default.
+     */
+    default <T> @Nullable T service(Class<T> type) {
+        return null;
     }
 }

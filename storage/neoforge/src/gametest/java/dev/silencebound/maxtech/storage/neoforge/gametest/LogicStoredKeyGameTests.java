@@ -21,7 +21,7 @@ import dev.silencebound.maxtech.storage.logic.controller.LogicContent;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.logic.template.LogicTemplate;
-import dev.silencebound.maxtech.storage.logic.template.LogicTemplateListener;
+import dev.silencebound.maxtech.storage.logic.controller.LogicTemplateListener;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;

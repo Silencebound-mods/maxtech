@@ -1,6 +1,5 @@
 package dev.silencebound.maxtech.storage.logic;
 
-import dev.silencebound.maxtech.storage.display.task.TaskNames;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -13,6 +12,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -31,8 +31,29 @@ public final class LogicCompiler {
     private static final int REJECTED = -2;
     private static final int[] NO_WATCHES = new int[0];
     private static final long[] NO_TABLE = new long[0];
+    /** The text hooks by node type id ({@link #registerText}). */
+    private static final Map<String, TextHook> TEXT_HOOKS = new ConcurrentHashMap<>();
 
     private LogicCompiler() {
+    }
+
+    /**
+     * Turns a node's settings into the one text its compiled node carries, for node types whose text the mod that owns
+     * the feature defines (a task node's scope, board and task as the task boards name them). Called while compiling;
+     * must be pure and safe on any thread.
+     */
+    @FunctionalInterface
+    public interface TextHook {
+        /** The compiled text of a node of {@code type} with {@code settings}; empty for none. */
+        String text(NodeType type, NodeSettings<?> settings);
+    }
+
+    /**
+     * Sets the text hook of the node type {@code typeId}, replacing an earlier one. Called during mod construction,
+     * before any graph compiles; a type without a hook compiles to an empty text.
+     */
+    public static void registerText(String typeId, TextHook hook) {
+        TEXT_HOOKS.put(typeId, hook);
     }
 
     private record WatchKey<K>(WatchKind kind, Optional<K> item, String label, String name, long number) {
@@ -625,7 +646,7 @@ public final class LogicCompiler {
             String text = switch (op) {
                 case NOTIFY, WRITE_DISPLAY -> settings.text(NodeTypes.TEXT).orElse("").strip();
                 case SET_VARIABLE -> variableName(settings.text(NodeTypes.NAME).orElse(""));
-                case SET_TASK -> taskName(type, settings);
+                case SET_TASK -> hookText(type, settings);
                 case RUN_RULE -> settings.text(NodeTypes.RULE).orElse("").strip();
                 // The sensor value that says a pool member is idle (M7L2); empty: every member is.
                 case POOL_SEND -> settings.text(NodeTypes.IDLE_VALUE).orElse("").strip();
@@ -634,7 +655,7 @@ public final class LogicCompiler {
             String name = switch (op) {
                 case SENSOR_CROSSES, SENSOR_VALUE -> settings.text(NodeTypes.VALUE).orElse("").strip();
                 case VARIABLE -> variableName(settings.text(NodeTypes.NAME).orElse(""));
-                case TASK -> taskName(type, settings);
+                case TASK -> hookText(type, settings);
                 case POOL_STATUS, POOL_IDLE -> settings.text(NodeTypes.IDLE_VALUE).orElse("").strip();
                 default -> "";
             };
@@ -1051,12 +1072,10 @@ public final class LogicCompiler {
         return name.length() > SettingSpec.MAX_LABEL ? name.substring(0, SettingSpec.MAX_LABEL) : name;
     }
 
-    /** A task node's task as one text: its scope, board and task ({@link TaskNames}). */
-    private static String taskName(NodeType type, NodeSettings<?> settings) {
-        int scope = type.setting(NodeTypes.BOARD_SCOPE)
-                .map(spec -> spec.choiceIndex(settings.text(NodeTypes.BOARD_SCOPE).orElse(""))).orElse(0);
-        return TaskNames.logicName(scope == 1, settings.text(NodeTypes.BOARD).orElse(""),
-                settings.text(NodeTypes.TASK).orElse(""));
+    /** The text {@code type}'s registered hook makes of {@code settings} ({@link #registerText}); empty without one. */
+    private static String hookText(NodeType type, NodeSettings<?> settings) {
+        TextHook hook = TEXT_HOOKS.get(type.id());
+        return hook == null ? "" : hook.text(type, settings);
     }
 
     /** The type's first choice setting besides the redstone channel; types have at most one. */

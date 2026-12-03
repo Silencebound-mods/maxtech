@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge.client;
 import dev.silencebound.maxtech.lib.client.ghost.GhostBlocks;
 import dev.silencebound.maxtech.lib.client.ghost.GhostSet;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.palette.StatusPalette;
+import dev.silencebound.maxtech.lib.api.client.gui.StatusPalette;
 import dev.silencebound.maxtech.storage.tool.setup.SetupGhosts;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;

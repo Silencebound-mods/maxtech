@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge.datagen;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.sensor.reader.BlockMatch;
 import dev.silencebound.maxtech.storage.sensor.reader.PackReader;
-import dev.silencebound.maxtech.storage.sensor.reader.PackReaderListener;
+import dev.silencebound.maxtech.storage.sensor.PackReaderListener;
 import dev.silencebound.maxtech.storage.sensor.reader.ReaderPath;
 import dev.silencebound.maxtech.storage.sensor.reader.ReaderType;
 import dev.silencebound.maxtech.storage.sensor.reader.ReaderValue;

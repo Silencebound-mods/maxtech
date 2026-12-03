@@ -1,11 +1,11 @@
-package dev.silencebound.maxtech.storage.palette;
+package dev.silencebound.maxtech.lib.api.client.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.silencebound.maxtech.storage.palette.StatusPalette.Palette;
-import dev.silencebound.maxtech.storage.palette.StatusPalette.Tone;
+import dev.silencebound.maxtech.lib.api.client.gui.StatusPalette.Palette;
+import dev.silencebound.maxtech.lib.api.client.gui.StatusPalette.Tone;
 import java.util.HashSet;
 import java.util.Set;
 import org.junit.jupiter.api.Test;

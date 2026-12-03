@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.silencebound.maxtech.storage.MaxtechStorage;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
@@ -23,6 +24,13 @@ class NodeTypesTest {
         Set<Op> expected = new HashSet<>(Set.of(Op.values()));
         expected.remove(Op.SCRIPT);
         assertEquals(expected, ops);
+    }
+
+    @Test
+    void coreKeysKeepStoragesNamespace() {
+        // Translations and resource packs name these keys; they stay Storage's wherever the core lives.
+        assertEquals(MaxtechStorage.MOD_ID, LogicLang.CORE_NAMESPACE);
+        assertEquals("gui.maxtech_storage.logic.node.and", NodeTypes.AND.nameKey());
     }
 
     @Test
