@@ -52,5 +52,6 @@ public final class MaxtechLibClient {
         LibGuides.install();
         // Before any item tooltip is built.
         Tooltips.bindClient(RichTooltips::offer);
+        ShowcaseClientSetup.init();
     }
 }

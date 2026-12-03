@@ -42,6 +42,7 @@ import dev.silencebound.maxtech.lib.resource.LibResourceTags;
 import dev.silencebound.maxtech.lib.save.LegacySavedData;
 import dev.silencebound.maxtech.lib.save.SavedDataFiles;
 import dev.silencebound.maxtech.lib.schedule.LevelTasks;
+import dev.silencebound.maxtech.lib.showcase.ShowcaseServer;
 import dev.silencebound.maxtech.lib.transfer.LibTransferPorts;
 import dev.silencebound.maxtech.lib.transfer.PortRegistry;
 import net.minecraft.core.Registry;
@@ -76,6 +77,7 @@ public final class MaxtechLib {
         });
         Payloads.setBackend(new PlatformPayloads(Platform.get().network()));
         ResearchPayloads.register();
+        ShowcaseServer.register();
         Conduits.setFactory(new LibConduits());
         ConduitParts.setFactory(new LibConduitParts());
         InventoryFactory.install(new LibInventoryFactory());
