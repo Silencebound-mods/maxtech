@@ -130,7 +130,7 @@ public record CpuStatus(int containerId, int tier, CpuStats stats, boolean confl
         workers = List.copyOf(workers);
     }
 
-    /** Lanes with crafts in flight now: each one is a step in machines, so a lane in use. */
+    /** Lanes in use now; a lane is a step waiting on machines ({@link CpuStats#lanes}), so one per step in flight. */
     public int lanesInUse() {
         return inFlight.size();
     }

@@ -79,8 +79,8 @@ public final class CraftRequestScreen extends TerminalSubScreen {
     private int shownVersion = -1;
     private @Nullable UUID jobBefore;
     private boolean started;
-    /** Ticks until the plan is made again for a changed amount, or -1 when none is due. */
-    private int replanIn = -1;
+    /** The debounce of a changed amount; one plan in flight, the latest amount sent once its answer is in. */
+    private final ReplanTimer replan = new ReplanTimer(REPLAN_TICKS);
 
     /**
      * @param autoPlan
@@ -108,7 +108,7 @@ public final class CraftRequestScreen extends TerminalSubScreen {
             plan();
         } else {
             // Opened from a terminal click: a moment to type an amount before the first plan.
-            replanIn = REPLAN_TICKS;
+            replan.arm();
         }
     }
 
@@ -220,7 +220,11 @@ public final class CraftRequestScreen extends TerminalSubScreen {
     private void amountChanged(String text) {
         amountText = text;
         if (amountValue() > 0) {
-            replanIn = REPLAN_TICKS;
+            replan.arm();
+        } else {
+            // Nothing to craft: no plan, and Start stays off.
+            replan.cancel();
+            data().clearPlan();
         }
     }
 
@@ -319,7 +323,8 @@ public final class CraftRequestScreen extends TerminalSubScreen {
 
     private boolean canStart() {
         PlanView plan = data().plan();
-        return plan != null && (plan.complete() || partial(plan)) && !data().planning() && !started && replanIn < 0;
+        return plan != null && (plan.complete() || partial(plan)) && !data().planning() && !started && !replan.armed()
+                && amountValue() > 0;
     }
 
     private void start() {
@@ -343,7 +348,7 @@ public final class CraftRequestScreen extends TerminalSubScreen {
             // The start was refused; the notice says why.
             started = false;
         }
-        if (replanIn >= 0 && --replanIn < 0) {
+        if (replan.tick(data.planning())) {
             plan();
         }
         if (shownVersion != data.version()) {

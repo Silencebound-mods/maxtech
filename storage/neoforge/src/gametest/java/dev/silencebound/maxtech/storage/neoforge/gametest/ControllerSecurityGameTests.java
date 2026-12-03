@@ -34,6 +34,7 @@ import dev.silencebound.maxtech.storage.world.WorldDeviceBlock;
 import dev.silencebound.maxtech.storage.world.WorldDeviceBlockEntity;
 import dev.silencebound.maxtech.storage.world.WorldMenu;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -237,12 +238,38 @@ public final class ControllerSecurityGameTests {
                     helper.assertTrue(controller.security().teamLevel(teamName) == null, "no rule set");
                     helper.assertTrue(!menu.clickMenuButton(owner, SecurityMenu.SET_BUTTON), "everyone has a level");
                     helper.assertTrue(!menu.clickMenuButton(stranger, set + 1), "stranger's set");
+                    helper.assertTrue(controller.security().teamLevel(teamName) == null, "stranger's set changed it");
                     helper.assertTrue(!menu.clickMenuButton(owner, set + SecurityMenu.SET_OPTIONS - 1),
                             "no such level");
                     helper.assertTrue(menu.clickMenuButton(owner, SecurityMenu.SET_BUTTON + 1 + AccessLevel.FULL.id()),
                             "set everyone");
                     helper.assertValueEqual(controller.security().everyone(), AccessLevel.FULL, "everyone set");
                     helper.assertTrue(menu.clickMenuButton(owner, set + 1 + AccessLevel.VIEW.id()), "back to view");
+                    // A player row sets and clears that player's rule; a stranger changes nothing.
+                    UUID target = stranger.getUUID();
+                    controller.setSecurity(controller.security().withPlayer(target, "sec_stranger", AccessLevel.VIEW));
+                    List<SecurityMenu.Row> withPlayers = SecurityMenu.rows(controller, owner);
+                    SecurityMenu playerMenu = SecurityMenu.forCore(1, controller, withPlayers,
+                            helper.absolutePos(module), Component.empty());
+                    int playerRow = -1;
+                    for (int i = 0; i < withPlayers.size(); i++) {
+                        if (withPlayers.get(i).kind() == SecurityMenu.Kind.PLAYER
+                                && target.equals(withPlayers.get(i).player())) {
+                            playerRow = i;
+                        }
+                    }
+                    helper.assertTrue(playerRow >= 0, "a row for the player");
+                    int playerSet = SecurityMenu.SET_BUTTON + playerRow * SecurityMenu.SET_OPTIONS;
+                    helper.assertTrue(!playerMenu.clickMenuButton(stranger, playerSet + 1 + AccessLevel.FULL.id()),
+                            "stranger's player set");
+                    helper.assertValueEqual(controller.security().playerLevel(target), AccessLevel.VIEW,
+                            "stranger left the player rule");
+                    helper.assertTrue(playerMenu.clickMenuButton(owner, playerSet + 1 + AccessLevel.CRAFT.id()),
+                            "set player craft");
+                    helper.assertValueEqual(controller.security().playerLevel(target), AccessLevel.CRAFT,
+                            "player level set");
+                    helper.assertTrue(playerMenu.clickMenuButton(owner, playerSet), "clear player rule");
+                    helper.assertTrue(controller.security().playerLevel(target) == null, "player rule cleared");
                     owner.setPos(helper.absolutePos(module).getCenter());
                     stranger.setPos(helper.absolutePos(module).getCenter());
                     helper.assertTrue(menu.stillValid(owner), "owner keeps it open in reach");
