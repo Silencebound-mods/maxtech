@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.InputWithModifiers;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonInfo;
+import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
@@ -22,10 +23,10 @@ import org.jspecify.annotations.Nullable;
  * the list marks the current option with a tick and one more click picks. It replaces buttons that cycle on each click.
  * The wheel over the closed face still steps through the options, wrapping like vanilla's cycle buttons, and a right
  * click steps back. Options are indices {@code 0} to {@code count - 1}; the current one and the count are read every
- * frame; the face's text is rebuilt only when the current option changes and the list's texts are built when it opens,
- * so drawing allocates nothing. The list opens as a {@link Popover} under the face (over it near the bottom of the
- * screen), at least as wide as the face, and shows at most eight rows ({@value #LIST_MAX_HEIGHT} px), scrolling the
- * rest. Client thread only.
+ * frame; the face's text is rebuilt when the current option or its text changes (the text is looked at a few times a
+ * second) and the list's texts are built when it opens, so drawing allocates nothing. The list opens as a
+ * {@link Popover} under the face (over it near the bottom of the screen), at least as wide as the face, and shows at
+ * most eight rows ({@value #LIST_MAX_HEIGHT} px), scrolling the rest. Client thread only.
  */
 @ApiStatus.Experimental
 public class AccentDropdown extends ExtractButton {
@@ -37,6 +38,8 @@ public class AccentDropdown extends ExtractButton {
     public static final int LIST_TEXT_X = 12;
     /** The open list's largest height: eight 12 px rows and the 1 px edges. */
     public static final int LIST_MAX_HEIGHT = 8 * Accent.ROW + 2;
+
+    private static final long TEXT_RECHECK_MS = 250;
 
     private static final Icon CHEVRON_ICON = Icon.glyph("#...#", ".#.#.", "..#..");
     private static final Icon TICK = Icon.glyph("....#", "...#.", "#.#..", ".#...");
@@ -50,6 +53,9 @@ public class AccentDropdown extends ExtractButton {
     private AccentTheme theme = AccentTheme.LIB;
     /** The option the face text was built for. */
     private int shown = Integer.MIN_VALUE;
+    /** When the face text was last compared with the option's current text. */
+    private long checkedAt;
+    private @Nullable Component shownText;
     private Component face = Component.empty();
     private final Motion.Fade hover = new Motion.Fade();
     private @Nullable PopoverList list;
@@ -57,6 +63,14 @@ public class AccentDropdown extends ExtractButton {
     /**
      * A dropdown at ({@code x}, {@code y}).
      *
+     * @param x
+     *            the left edge, in screen coordinates
+     * @param y
+     *            the top edge, in screen coordinates
+     * @param width
+     *            the face's width; see {@link #width}
+     * @param height
+     *            the face's height
      * @param caption
      *            put before the current option on the face ("Deliver: "); empty for none
      * @param count
@@ -249,10 +263,19 @@ public class AccentDropdown extends ExtractButton {
     protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         active = enabled.getAsBoolean();
         int now = current.getAsInt();
-        if (now != shown) {
-            shown = now;
-            face = now >= 0 && now < count.getAsInt() ? caption.copy().append(option.apply(now)) : caption;
-            setMessage(face);
+        long clock = Motion.now();
+        // The option's text can change under the same index (language, a renamed entry); looking is cheap but builds
+        // a component, so only a few times a second.
+        boolean recheck = clock - checkedAt >= TEXT_RECHECK_MS;
+        if (now != shown || recheck) {
+            checkedAt = clock;
+            Component text = now >= 0 && now < count.getAsInt() ? option.apply(now) : null;
+            if (now != shown || !Objects.equals(text, shownText)) {
+                shown = now;
+                shownText = text;
+                face = text != null ? caption.copy().append(text) : caption;
+                setMessage(face);
+            }
         }
         Font font = Minecraft.getInstance().font;
         Palette palette = Accent.palette();

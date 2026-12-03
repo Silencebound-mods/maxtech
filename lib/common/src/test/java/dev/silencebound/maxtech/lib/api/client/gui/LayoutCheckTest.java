@@ -121,4 +121,21 @@ class LayoutCheckTest {
         assertFalse(LayoutCheck.recording());
         assertEquals(List.of(), LayoutCheck.stopTexts());
     }
+
+    @Test
+    void textOutsideTheScissorIsNotRecordedAndTheVisiblePartIs() {
+        LayoutCheck.recordTexts();
+        // A scroll list clips to y 20..60: a run above it is hidden, one on its edge is cut, one inside is whole.
+        LayoutCheck.text("hidden", 10, 4, 30, 8, 0, 20, 100, 60);
+        LayoutCheck.text("edge", 10, 16, 30, 8, 0, 20, 100, 60);
+        LayoutCheck.text("whole", 10, 30, 30, 8, 0, 20, 100, 60);
+        List<Box> texts = LayoutCheck.stopTexts();
+        assertEquals(List.of(new Box("text \"edge\"", 10, 20, 30, 4), new Box("text \"whole\"", 10, 30, 30, 8)), texts);
+        // Hidden text under a visible run is no overlap; visible overlapping runs still are.
+        assertEquals(0, LayoutCheck.problems(320, 240, List.of(), List.of(), List.of(texts.get(1))).size());
+        LayoutCheck.recordTexts();
+        LayoutCheck.text("a", 10, 30, 30, 8, 0, 20, 100, 60);
+        LayoutCheck.text("b", 20, 32, 30, 8, 0, 20, 100, 60);
+        assertEquals(1, LayoutCheck.problems(320, 240, List.of(), List.of(), LayoutCheck.stopTexts()).size());
+    }
 }

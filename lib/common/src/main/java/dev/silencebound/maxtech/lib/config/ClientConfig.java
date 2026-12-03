@@ -168,11 +168,11 @@ public final class ClientConfig {
     }
 
     // Read from the enums, so a theme or motion level added there is valid in the file too.
-    private static boolean validGuiTheme(String value) {
+    static boolean validGuiTheme(String value) {
         return GuiTheme.fromConfig(value).configName().equals(value);
     }
 
-    private static boolean validGuiMotion(String value) {
+    static boolean validGuiMotion(String value) {
         return GuiMotion.fromConfig(value).configName().equals(value);
     }
 

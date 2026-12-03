@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.lib.api.client.gui;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import org.jetbrains.annotations.ApiStatus;
@@ -136,7 +137,9 @@ public final class TextScale {
         graphics.pose().popMatrix();
     }
 
-    /** Records the run for {@link LayoutCheck}, in screen coordinates through the current pose. */
+    /**
+     * Records the run for {@link LayoutCheck}, in screen coordinates through the current pose and inside the scissor.
+     */
     private static void record(GuiGraphicsExtractor graphics, Font font, Object text, int x, int y, float factor) {
         String plain;
         int width;
@@ -159,8 +162,14 @@ public final class TextScale {
         Matrix3x2f pose = graphics.pose();
         int left = Math.round(pose.m00() * x + pose.m20());
         int top = Math.round(pose.m11() * y + pose.m21());
-        LayoutCheck.text(plain, left, top, Math.round(pose.m00() * width * factor),
-                Math.round(pose.m11() * (font.lineHeight - 1) * factor));
+        int w = Math.round(pose.m00() * width * factor);
+        int h = Math.round(pose.m11() * (font.lineHeight - 1) * factor);
+        ScreenRectangle clip = graphics.peekScissorStack();
+        if (clip == null) {
+            LayoutCheck.text(plain, left, top, w, h);
+        } else {
+            LayoutCheck.text(plain, left, top, w, h, clip.left(), clip.top(), clip.right(), clip.bottom());
+        }
     }
 
     private static void begin(GuiGraphicsExtractor graphics, int x, int y, float factor) {
