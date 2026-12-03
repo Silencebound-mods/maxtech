@@ -8,10 +8,21 @@ package dev.silencebound.maxtech.lib.client.gui;
  * stay visible.
  *
  * <p>
+ * The view can zoom ({@link #setZoom}, {@link #zoomAt}): {@link #zoom()} screen units per canvas unit, kept within
+ * {@link #MIN_ZOOM} and {@link #MAX_ZOOM} and stepped along the zoom levels so lines stay on whole pixels. Scroll
+ * positions stay in canvas units; {@link #visibleWidth()} is how much canvas the viewport shows. Hosts that draw under
+ * a pose scale draw in canvas coordinates; {@link #screenX} stays for the unzoomed case.
+ *
+ * <p>
  * Mutable, one per screen; not thread-safe (client thread). Pure arithmetic, no drawing: the screen scissors the
  * viewport and draws content at {@link #screenX}/{@link #screenY}.
  */
 public final class PanView {
+    /** The zoom levels the wheel and buttons step through; text stays readable from the lowest up. */
+    private static final double[] STEPS = {0.7, 0.85, 1.0, 1.25, 1.5, 2.0};
+    public static final double MIN_ZOOM = STEPS[0];
+    public static final double MAX_ZOOM = STEPS[STEPS.length - 1];
+    private double zoom = 1.0;
     private int viewX;
     private int viewY;
     private int viewWidth;
@@ -49,10 +60,85 @@ public final class PanView {
         clamp();
     }
 
+    /** The nearest zoom level to {@code zoom}, within the limits. */
+    public static double clampZoom(double zoom) {
+        double best = STEPS[0];
+        for (double step : STEPS) {
+            if (Math.abs(step - zoom) < Math.abs(best - zoom)) {
+                best = step;
+            }
+        }
+        return best;
+    }
+
+    /** The level {@code steps} above {@code zoom} (negative: below), stopping at the limits. */
+    public static double stepped(double zoom, int steps) {
+        int index = 0;
+        for (int i = 0; i < STEPS.length; i++) {
+            if (Math.abs(STEPS[i] - zoom) < Math.abs(STEPS[index] - zoom)) {
+                index = i;
+            }
+        }
+        return STEPS[Math.clamp(index + steps, 0, STEPS.length - 1)];
+    }
+
+    /**
+     * The highest level at which {@code contentWidth} by {@code contentHeight} units fit a viewport, else the lowest.
+     */
+    public static double fitting(int contentWidth, int contentHeight, int viewWidth, int viewHeight) {
+        double best = MIN_ZOOM;
+        for (double step : STEPS) {
+            if (contentWidth * step <= viewWidth && contentHeight * step <= viewHeight) {
+                best = step;
+            }
+        }
+        return best;
+    }
+
+    public double zoom() {
+        return zoom;
+    }
+
+    /** Sets the zoom (snapped to a level) keeping the canvas point at the viewport's centre. */
+    public void setZoom(double level) {
+        zoomAt(level, viewX + viewWidth / 2.0, viewY + viewHeight / 2.0);
+    }
+
+    /** Sets the zoom (snapped to a level) keeping the canvas point under screen point ({@code x}, {@code y}). */
+    public void zoomAt(double level, double x, double y) {
+        double cx = canvasX(x);
+        double cy = canvasY(y);
+        zoom = clampZoom(level);
+        scrollX = (int) Math.round(cx - (x - viewX) / zoom);
+        scrollY = (int) Math.round(cy - (y - viewY) / zoom);
+        restX = 0;
+        restY = 0;
+        clamp();
+    }
+
+    /** The canvas width the viewport shows. */
+    public int visibleWidth() {
+        return (int) Math.ceil(viewWidth / zoom);
+    }
+
+    /** The canvas height the viewport shows. */
+    public int visibleHeight() {
+        return (int) Math.ceil(viewHeight / zoom);
+    }
+
+    /** Sets the scroll position directly (canvas units), clamped. */
+    public void scrollTo(int x, int y) {
+        scrollX = x;
+        scrollY = y;
+        restX = 0;
+        restY = 0;
+        clamp();
+    }
+
     /** Moves the view so canvas point ({@code x}, {@code y}) is at the viewport's centre. */
     public void centreOn(int x, int y) {
-        scrollX = x - viewWidth / 2;
-        scrollY = y - viewHeight / 2;
+        scrollX = x - visibleWidth() / 2;
+        scrollY = y - visibleHeight() / 2;
         restX = 0;
         restY = 0;
         clamp();
@@ -60,8 +146,8 @@ public final class PanView {
 
     /** Drags the canvas by ({@code dx}, {@code dy}) screen units: content follows the mouse. */
     public void drag(double dx, double dy) {
-        restX -= dx;
-        restY -= dy;
+        restX -= dx / zoom;
+        restY -= dy / zoom;
         int wholeX = (int) restX;
         int wholeY = (int) restY;
         restX -= wholeX;
@@ -75,9 +161,9 @@ public final class PanView {
         int keepX = Math.min(margin, contentMaxX - contentMinX);
         int keepY = Math.min(margin, contentMaxY - contentMinY);
         // Content's right edge at least keepX into the view, its left edge at most keepX before the view's right.
-        int lowX = contentMinX + keepX - viewWidth;
+        int lowX = contentMinX + keepX - visibleWidth();
         int highX = contentMaxX - keepX;
-        int lowY = contentMinY + keepY - viewHeight;
+        int lowY = contentMinY + keepY - visibleHeight();
         int highY = contentMaxY - keepY;
         scrollX = Math.clamp(scrollX, Math.min(lowX, highX), Math.max(lowX, highX));
         scrollY = Math.clamp(scrollY, Math.min(lowY, highY), Math.max(lowY, highY));
@@ -95,22 +181,22 @@ public final class PanView {
 
     /** Where canvas x {@code x} is on screen. */
     public int screenX(int x) {
-        return viewX + x - scrollX;
+        return viewX + (int) Math.round((x - scrollX) * zoom);
     }
 
     /** Where canvas y {@code y} is on screen. */
     public int screenY(int y) {
-        return viewY + y - scrollY;
+        return viewY + (int) Math.round((y - scrollY) * zoom);
     }
 
     /** The canvas x under screen x {@code x}. */
     public double canvasX(double x) {
-        return x - viewX + scrollX;
+        return (x - viewX) / zoom + scrollX;
     }
 
     /** The canvas y under screen y {@code y}. */
     public double canvasY(double y) {
-        return y - viewY + scrollY;
+        return (y - viewY) / zoom + scrollY;
     }
 
     /** Whether screen point ({@code x}, {@code y}) is inside the viewport. */

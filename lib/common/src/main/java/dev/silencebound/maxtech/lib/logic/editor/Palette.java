@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.logic.editor;
 
+import com.google.common.base.Splitter;
 import dev.silencebound.maxtech.lib.logic.NodeCategory;
 import dev.silencebound.maxtech.lib.logic.NodeSettings;
 import dev.silencebound.maxtech.lib.logic.NodeType;
@@ -8,7 +9,9 @@ import dev.silencebound.maxtech.lib.logic.Port;
 import dev.silencebound.maxtech.lib.logic.PortType;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.function.Function;
 
 /**
  * The editor's node palette (M7L area F): node types grouped by category, and, while a wire is dragged from a port,
@@ -50,6 +53,52 @@ public final class Palette {
             }
         }
         return rows;
+    }
+
+    /** Every node type in the palette's order, for a search with no wire. */
+    public static List<NodeType> allTypes() {
+        List<NodeType> types = new ArrayList<>();
+        for (Row row : rows(true)) {
+            row.type().ifPresent(types::add);
+        }
+        return types;
+    }
+
+    /**
+     * The node types that could take the end of a wire dragged from a port of {@code type}: those with a port to join
+     * ({@link #joinPort}), in the palette's order. Quick-add lists these and no others.
+     */
+    public static List<NodeType> compatible(PortType type, boolean fromOutput) {
+        List<NodeType> types = new ArrayList<>();
+        for (NodeType candidate : allTypes()) {
+            if (joinPort(candidate, type, fromOutput).isPresent()) {
+                types.add(candidate);
+            }
+        }
+        return types;
+    }
+
+    /**
+     * The {@code types} whose title ({@code title}) contains every word of {@code query}, case-insensitively; titles
+     * that start with the first word come first, otherwise the order is kept. An empty query keeps everything.
+     */
+    public static List<NodeType> search(List<NodeType> types, String query, Function<NodeType, String> title) {
+        List<String> words = Splitter.on(' ').omitEmptyStrings().trimResults()
+                .splitToList(query.toLowerCase(Locale.ROOT));
+        List<NodeType> first = new ArrayList<>();
+        List<NodeType> rest = new ArrayList<>();
+        for (NodeType type : types) {
+            String name = title.apply(type).toLowerCase(Locale.ROOT);
+            boolean all = true;
+            for (String word : words) {
+                all &= name.contains(word);
+            }
+            if (all) {
+                (words.isEmpty() || name.startsWith(words.get(0)) ? first : rest).add(type);
+            }
+        }
+        first.addAll(rest);
+        return first;
     }
 
     /**
