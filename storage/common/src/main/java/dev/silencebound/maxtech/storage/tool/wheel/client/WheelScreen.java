@@ -210,8 +210,9 @@ public final class WheelScreen extends ExtractScreen {
             ItemKey key = pins[slot];
             if (key != null) {
                 graphics.item(key.toStack(1), area.getX() + (BOX - 16) / 2, area.getY() + (BOX - 16) / 2);
-            } else if (editing) {
-                graphics.text(font, "+", area.getX() + BOX / 2 - 2, area.getY() + BOX / 2 - 4, AccentFrame.label());
+            } else {
+                graphics.text(font, "+", area.getX() + BOX / 2 - 2, area.getY() + BOX / 2 - 4,
+                        editing ? AccentFrame.label() : AccentFrame.slotEdge());
             }
         }
         AccentFrame.button(graphics, font, centerX - BUTTON_W / 2, centerY - BUTTON_H / 2, BUTTON_W, BUTTON_H,
@@ -225,6 +226,10 @@ public final class WheelScreen extends ExtractScreen {
         }
         if (hovered >= 0 && pins[hovered] != null && !overButton(mouseX, mouseY)) {
             graphics.setTooltipForNextFrame(font, pins[hovered].toStack(1), mouseX, mouseY);
+        }
+        if (hovered >= 0 && pins[hovered] == null && !editing && !overButton(mouseX, mouseY)) {
+            graphics.setComponentTooltipForNextFrame(font, List.of(Component.translatable(WheelContent.EMPTY_TIP_KEY)),
+                    mouseX, mouseY);
         }
         ItemKey carried = held;
         if (carried != null) {

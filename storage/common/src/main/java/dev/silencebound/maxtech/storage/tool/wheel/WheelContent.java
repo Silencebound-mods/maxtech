@@ -17,6 +17,7 @@ public final class WheelContent {
     public static final String EDIT_KEY = "gui." + PREFIX + "wheel.edit";
     public static final String DONE_KEY = "gui." + PREFIX + "wheel.done";
     public static final String HINT_KEY = "gui." + PREFIX + "wheel.hint";
+    public static final String EMPTY_TIP_KEY = "gui." + PREFIX + "wheel.empty_tip";
     public static final String HINT_EDIT_KEY = "gui." + PREFIX + "wheel.hint_edit";
     /** The terminal entry menu's row. */
     public static final String ADD_ENTRY_KEY = "gui." + PREFIX + "wheel.add_entry";
@@ -34,6 +35,7 @@ public final class WheelContent {
         ModContent.CONTENT.translation(TITLE_KEY, "Request wheel");
         ModContent.CONTENT.translation(EDIT_KEY, "Edit");
         ModContent.CONTENT.translation(DONE_KEY, "Done");
+        ModContent.CONTENT.translation(EMPTY_TIP_KEY, "Empty: press Edit to pin an item here");
         ModContent.CONTENT.translation(HINT_KEY, "Click: a stack. Shift: one. Ctrl: fill the inventory");
         ModContent.CONTENT.translation(HINT_EDIT_KEY, "Drop an item on a slot to pin it; right-click clears");
         ModContent.CONTENT.translation(ADD_ENTRY_KEY, "Add to request wheel");

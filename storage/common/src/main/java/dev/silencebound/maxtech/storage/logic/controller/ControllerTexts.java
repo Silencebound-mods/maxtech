@@ -39,6 +39,9 @@ public final class ControllerTexts {
     public static final String SHARE_CHECKING = key("share.checking");
     /** Copy and paste, logic cards and templates (M7L2): the buttons, their tips and the lines under the list. */
     public static final String COPY = key("share.copy");
+    /** The captions of the "Add" and "Share" menus that replace the rule buttons. */
+    public static final String ADD_MENU = key("share.add_menu");
+    public static final String SHARE_MENU = key("share.share_menu");
     public static final String COPY_TIP = key("share.copy_tip");
     public static final String PASTE = key("share.paste");
     public static final String PASTE_TIP = key("share.paste_tip");
@@ -74,6 +77,8 @@ public final class ControllerTexts {
 
     static {
         ModContent.CONTENT.translation(COPY, "Copy");
+        ModContent.CONTENT.translation(ADD_MENU, "Add");
+        ModContent.CONTENT.translation(SHARE_MENU, "Share");
         ModContent.CONTENT.translation(COPY_TIP,
                 "Copy the selected graph inside the game, to paste it on another controller");
         ModContent.CONTENT.translation(PASTE, "Paste");

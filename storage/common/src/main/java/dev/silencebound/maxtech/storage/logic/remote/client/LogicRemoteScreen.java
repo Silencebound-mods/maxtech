@@ -158,9 +158,17 @@ public final class LogicRemoteScreen extends ExtractContainerScreen<LogicRemoteM
     private String subtitle() {
         RemotePayloads.View view = menu.view();
         Reach reach = reach(view);
-        return reach == Reach.OK
-                ? I18n.get(RemoteContent.SUBTITLE_ONLINE, InfoFormat.number(view.energy()))
-                : I18n.get(RemoteContent.subtitleKey(reach));
+        if (reach == Reach.OK) {
+            return I18n.get(RemoteContent.SUBTITLE_ONLINE, InfoFormat.number(view.energy()));
+        }
+        String why = I18n.get(RemoteContent.subtitleKey(reach));
+        List<NetworkNotices.Notice> notices = view.notices();
+        if (notices.isEmpty() || Minecraft.getInstance().level == null) {
+            return why;
+        }
+        // The notices shown out of range are the last the remote saw: say how old the newest is.
+        long ticks = Math.max(0, Minecraft.getInstance().level.getGameTime() - notices.getLast().gameTime());
+        return why + I18n.get(RemoteContent.AS_OF, InfoFormat.age(ticks).getString());
     }
 
     private static Reach reach(RemotePayloads.View view) {

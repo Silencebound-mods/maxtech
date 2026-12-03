@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.logic.controller.client;
 import com.mojang.blaze3d.platform.Window;
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentDropdown;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentInset;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentPanel;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentReadout;
@@ -202,7 +203,6 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
     private int viewTop;
     private int keywordColumn;
     private @Nullable EditBox searchBox;
-    private final List<AccentButton> addButtons = new ArrayList<>();
     private @Nullable AccentButton edit;
     private @Nullable AccentButton toggle;
     private @Nullable AccentButton simulate;
@@ -212,7 +212,8 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
     /** Revert was clicked once for this rule; a second click before {@link #revertUntil} confirms it. */
     private int revertRow = -1;
     private long revertUntil;
-    private final List<AccentButton> shareButtons = new ArrayList<>();
+    /** The "Share" menu: copy, export and to card; shown while a rule is selected. */
+    private @Nullable AccentDropdown shareMenu;
     // LOG
     private int logTop;
     private int logListWidth;
@@ -253,8 +254,7 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
         frame = f;
         layoutHeader(f);
         bodyBottom = f.contentBottom();
-        addButtons.clear();
-        shareButtons.clear();
+        shareMenu = null;
         searchBox = null;
         edit = null;
         toggle = null;
@@ -392,25 +392,15 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
 
         String[] addKeys = {ControllerTexts.PASTE, ControllerTexts.IMPORT, ControllerTexts.FROM_CARD,
                 ControllerTexts.TEMPLATES};
-        String[] addTips = {ControllerTexts.PASTE_TIP, ControllerTexts.IMPORT_TIP, ControllerTexts.FROM_CARD_TIP,
-                ControllerTexts.TEMPLATES_TIP};
         Runnable[] addActions = {this::paste, this::importGraph, this::loadCard,
                 () -> Minecraft.getInstance().setScreen(new LogicTemplateScreen(this))};
         int room = glassWidth - 2 * PAD;
-        int[] widths = new int[addKeys.length];
-        for (int i = 0; i < addKeys.length; i++) {
-            widths[i] = AccentButton.width(font, Component.translatable(addKeys[i]));
-        }
-        int[] xs = new int[addKeys.length];
-        int[] rows = new int[addKeys.length];
-        int addRows = ControllerLayout.flow(widths, room, 2, xs, rows);
         int newRuleY = bodyBottom - AccentInset.BORDER - PAD - AccentButton.HEIGHT;
-        int addTop = newRuleY - 2 - addRows * (buttonHeight + 2);
-        for (int i = 0; i < addKeys.length; i++) {
-            addButtons
-                    .add(button(glassX + PAD + xs[i], addTop + rows[i] * (buttonHeight + 2), Math.min(widths[i], room),
-                            buttonHeight, addKeys[i], addTips[i], addActions[i]).enabled(this::hasRoom));
-        }
+        int addTop = newRuleY - 2 - buttonHeight;
+        // One "Add" menu in place of four buttons: the pick runs the action; it has no current option.
+        addRenderableWidget(new AccentDropdown(glassX + PAD, addTop, room, buttonHeight,
+                Component.translatable(ControllerTexts.ADD_MENU), () -> addKeys.length, () -> -1,
+                i -> Component.translatable(addKeys[i]), i -> addActions[i].run()).enabled(this::hasRoom));
         button(glassX + PAD, newRuleY, room, AccentButton.HEIGHT, ControllerTexts.NEW_RULE,
                 ControllerTexts.NEW_RULE_TIP, this::newRule).enabled(this::hasRoom);
         rowsBottom = addTop - PAD;
@@ -419,12 +409,15 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
         int innerX = detailX + AccentInset.BORDER + PAD;
         int innerWidth = AccentInset.innerWidth(detailWidth) - 2 * PAD;
         String[] keys = {EditorTexts.EDIT, ControllerTexts.ON, ControllerTexts.SIMULATE, ControllerTexts.REVERT,
-                ControllerTexts.COPY_WITH_VALUES, ControllerTexts.COPY, ControllerTexts.EXPORT,
-                ControllerTexts.TO_CARD};
-        int[] detailWidths = new int[keys.length];
+                ControllerTexts.COPY_WITH_VALUES};
+        String[] shareKeys = {ControllerTexts.COPY, ControllerTexts.EXPORT, ControllerTexts.TO_CARD};
+        Component shareCaption = Component.translatable(ControllerTexts.SHARE_MENU);
+        // The last piece is the Share menu.
+        int[] detailWidths = new int[keys.length + 1];
         for (int i = 0; i < keys.length; i++) {
             detailWidths[i] = AccentButton.width(font, Component.translatable(keys[i]));
         }
+        detailWidths[keys.length] = AccentDropdown.faceWidth(font.width(shareCaption));
         // The buttons whose label changes keep one width for all of their labels.
         Component on = Component.translatable(ControllerTexts.ON);
         Component off = Component.translatable(ControllerTexts.OFF);
@@ -438,16 +431,16 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
         detailWidths[2] = AccentButton.width(font, simulateLabel, simulateStop);
         detailWidths[3] = AccentButton.width(font, revertLabel, revertConfirm);
         detailWidths[4] = AccentButton.width(font, copyLabel, detach);
-        int[] dxs = new int[keys.length];
-        int[] drows = new int[keys.length];
+        int[] dxs = new int[detailWidths.length];
+        int[] drows = new int[detailWidths.length];
         int detailRows = ControllerLayout.flow(detailWidths, innerWidth, 2, dxs, drows);
         detailButtonsTop = bodyBottom - AccentInset.BORDER - PAD - detailRows * (buttonHeight + 2) + 2;
         Runnable[] detailActions = {() -> edit(selected), this::toggleSelected, this::simulateSelected,
-                this::revertSelected, this::copySelected, () -> export(SharePayloads.TO_GAME),
-                () -> export(SharePayloads.TO_CLIPBOARD), () -> export(SharePayloads.TO_CARD)};
+                this::revertSelected, this::copySelected};
+        Runnable[] shareActions = {() -> export(SharePayloads.TO_GAME), () -> export(SharePayloads.TO_CLIPBOARD),
+                () -> export(SharePayloads.TO_CARD)};
         String[] detailTips = {ControllerTexts.EDIT_TIP, ControllerTexts.TOGGLE_TIP, ControllerTexts.SIMULATE_TIP,
-                ControllerTexts.REVERT_TIP, ControllerTexts.COPY_WITH_VALUES_TIP, ControllerTexts.COPY_TIP,
-                ControllerTexts.EXPORT_TIP, ControllerTexts.TO_CARD_TIP};
+                ControllerTexts.REVERT_TIP, ControllerTexts.COPY_WITH_VALUES_TIP};
         List<AccentButton> made = new ArrayList<>();
         for (int i = 0; i < keys.length; i++) {
             made.add(button(innerX + dxs[i], detailButtonsTop + drows[i] * (buttonHeight + 2),
@@ -470,7 +463,10 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
                                 : key == 1
                                         ? ControllerTexts.COPY_WITH_VALUES_TIP
                                         : ControllerTexts.COPY_NO_PARAMS_TIP));
-        shareButtons.addAll(made.subList(5, made.size()));
+        shareMenu = addRenderableWidget(new AccentDropdown(innerX + dxs[keys.length],
+                detailButtonsTop + drows[keys.length] * (buttonHeight + 2),
+                Math.min(detailWidths[keys.length], innerWidth), buttonHeight, shareCaption, () -> shareKeys.length,
+                () -> -1, i -> Component.translatable(shareKeys[i]), i -> shareActions[i].run()));
 
         // The CARD / NODES switch under the rule's name.
         viewTop = bodyTop + AccentInset.BORDER + PAD + AccentTag.height(font) + GAP;
@@ -932,8 +928,9 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
         }
         boolean hasRule = selected < count;
         // Labels, tooltips and whether they can act follow the selection inside the buttons; only showing is here.
-        for (AccentButton button : shareButtons) {
-            button.visible = hasRule;
+        AccentDropdown share = shareMenu;
+        if (share != null) {
+            share.visible = hasRule;
         }
         showIf(edit, hasRule);
         showIf(toggle, hasRule);
