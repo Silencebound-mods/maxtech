@@ -524,6 +524,31 @@ public final class NodeTypes {
         LogicLang.add("node.run_rule.each_sentence", "run rule {rule} for it");
     }
 
+    // Sub-rules (canvas batch 2). The ids are saved like the ones above; see SubRules.
+
+    /**
+     * Runs a sub-rule of the rule ({@link SubRule}): its ports are the sub-rule's inputs and outputs, written into its
+     * settings ({@link SubRules#callSettings}). The compiler replaces it with the sub-rule's nodes; it never runs
+     * itself.
+     */
+    public static final NodeType SUBRULE = register(SubRules.CALL_TYPE, "Sub-rule", NodeCategory.CHECK, Op.SUBRULE,
+            List.of(), List.of(), List.of(), 1, 0, false);
+    /** Inside a sub-rule: a value the sub-rule node's input of this name brings in. */
+    public static final NodeType SUBRULE_INPUT = register("subrule_input", "Sub-rule input", NodeCategory.READ,
+            Op.SUBRULE_INPUT, List.of(), SubRules.kindPorts(true), SubRules.boundarySettings(), 1, 0, false);
+    /** Inside a sub-rule: a value the sub-rule node's output of this name gives out. */
+    public static final NodeType SUBRULE_OUTPUT = register("subrule_output", "Sub-rule output", NodeCategory.ACT,
+            Op.SUBRULE_OUTPUT, SubRules.kindPorts(false), List.of(), SubRules.boundarySettings(), 1, 0, false);
+
+    static {
+        describe(SUBRULE, "Runs a sub-rule: part of a rule made into one node. Double-click it to see inside.",
+                "run a sub-rule");
+        describe(SUBRULE_INPUT, "Inside a sub-rule: brings in the value wired into the sub-rule node's input.",
+                "the sub-rule's input {name}");
+        describe(SUBRULE_OUTPUT, "Inside a sub-rule: gives the value wired here to the sub-rule node's output.",
+                "give it out as {name}");
+    }
+
     /**
      * Saved as the type's id, resolved through Lib's {@link LogicRegistry} ({@link #byId}). An unknown bare id fails to
      * decode. A namespaced id ({@code namespace:path}) Storage cannot run, because no script registers it now or it is
@@ -572,11 +597,29 @@ public final class NodeTypes {
                 spec.defaultValue(), spec.choices(), spec.required(), spec.nameKey());
     }
 
+    /** Every output, and the one input at the index of the kind setting's choice (a sub-rule output). */
+    private static PortShape chosenInput() {
+        return new PortShape() {
+            @Override
+            public List<LogicPort> inputs(LogicNodeType type, NodeSettingsView settings) {
+                int index = type.setting(KIND).map(spec -> {
+                    int at = spec.choices().indexOf(settings.text(KIND));
+                    return at < 0 ? (int) spec.defaultValue() : at;
+                }).orElse(0);
+                return type.inputs().subList(Math.clamp(index, 0, type.inputs().size() - 1),
+                        Math.clamp(index + 1, 1, type.inputs().size()));
+            }
+        };
+    }
+
     /** How {@link NodeType#inputs(NodeSettings)} and {@code outputs} pick ports, for the api type. */
     private static PortShape portShape(NodeType type) {
         return switch (type.op()) {
             case SEQUENCE -> PortShape.leading(Sequences.STEPS, Sequences::inputCount, Sequences::outputCount);
-            case CONSTANT, PARAMETER -> PortShape.chosenOutput(KIND);
+            case CONSTANT, PARAMETER, SUBRULE_INPUT -> PortShape.chosenOutput(KIND);
+            case SUBRULE_OUTPUT -> chosenInput();
+            // A sub-rule node declares no ports: its own come from its settings (SubRules#callSettings), which the
+            // api's settings view cannot list.
             default -> PortShape.ALL;
         };
     }

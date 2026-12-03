@@ -106,6 +106,9 @@ public final class EditorTexts {
     public static final String REFUSED_TOO_FAST = key("refused.too_fast", "Saved a moment ago; try again");
     public static final String REFUSED_UNREADABLE = key("refused.unreadable",
             "The graph could not be read; nothing was saved");
+    /** The rule's sub-rules are over a limit or name each other wrongly ({@code SubRules#check}). */
+    public static final String REFUSED_SUBRULES = key("refused.subrules",
+            "The rule's sub-rules are too large or damaged; nothing was saved");
     public static final String REFUSED_NO_SLOT = key("refused.no_slot", "This graph slot no longer exists");
     /** A card edit while another player has the rule open in the editor; the argument is their name. */
     public static final String REFUSED_LOCKED = key("refused.locked", "%s is editing this rule; try again later");

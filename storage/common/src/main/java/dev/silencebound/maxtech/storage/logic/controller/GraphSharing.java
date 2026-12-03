@@ -16,6 +16,7 @@ import dev.silencebound.maxtech.lib.logic.NetworkRef;
 import dev.silencebound.maxtech.lib.logic.Parameters;
 import dev.silencebound.maxtech.lib.logic.SettingSpec;
 import dev.silencebound.maxtech.lib.logic.SettingValue;
+import dev.silencebound.maxtech.lib.logic.SubRules;
 import dev.silencebound.maxtech.lib.logic.template.LogicTemplate;
 import dev.silencebound.maxtech.lib.logic.template.LogicTemplates;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
@@ -398,10 +399,18 @@ public final class GraphSharing {
         if (graph.isEmpty()) {
             return importRefused(containerId, read.error(), read.args());
         }
+        Optional<List<String>> badSubRules = SubRules.check(graph.get(),
+                StorageServerConfig.LOGIC_MAX_NODES.getAsInt());
+        if (badSubRules.isPresent()) {
+            List<String> problem = badSubRules.get();
+            return importRefused(containerId, problem.get(0), problem.subList(1, problem.size()));
+        }
+        // A rule from outside never changes a sub-rule the network's rules use: clashing ones get fresh ids.
+        LogicGraph<LogicKey> adopted = SubRuleLibrary.adopt(controller, graph.get());
         LogicWorker worker = controller.worker();
         int index = worker.size();
         String name = DeviceLabel.clean(read.name());
-        if (index >= LogicControllerMenu.ROWS || worker.setGraph(index, name, graph.get()).isEmpty()) {
+        if (index >= LogicControllerMenu.ROWS || worker.setGraph(index, name, adopted).isEmpty()) {
             return importRefused(containerId, ControllerTexts.SHARE_NO_ROW,
                     List.of(String.valueOf(LogicControllerMenu.ROWS)));
         }

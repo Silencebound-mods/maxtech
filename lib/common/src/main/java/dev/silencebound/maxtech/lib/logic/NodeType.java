@@ -147,6 +147,12 @@ public final class NodeType {
         if (described != null) {
             return shown(inputs, described.inputs(NodeTypes.settingsView(this, settings)));
         }
+        if (op == Op.SUBRULE) {
+            return SubRules.callPorts(settings, true);
+        }
+        if (op == Op.SUBRULE_OUTPUT) {
+            return List.of(inputs.get(SubRules.kindIndex(settings)));
+        }
         if (op != Op.SEQUENCE) {
             return inputs;
         }
@@ -165,6 +171,12 @@ public final class NodeType {
         }
         if (op == Op.SEQUENCE) {
             return outputs.subList(0, Sequences.outputCount(Sequences.steps(settings)));
+        }
+        if (op == Op.SUBRULE) {
+            return SubRules.callPorts(settings, false);
+        }
+        if (op == Op.SUBRULE_INPUT) {
+            return List.of(outputs.get(SubRules.kindIndex(settings)));
         }
         if (op != Op.CONSTANT && op != Op.PARAMETER) {
             return outputs;

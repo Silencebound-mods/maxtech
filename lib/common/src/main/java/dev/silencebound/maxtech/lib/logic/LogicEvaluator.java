@@ -609,6 +609,8 @@ public final class LogicEvaluator<K> {
             case CONSTANT, PARAMETER -> {
                 yield set(out, node.number);
             }
+            // The compiler inlines sub-rules: these never reach a compiled graph.
+            case SUBRULE, SUBRULE_INPUT, SUBRULE_OUTPUT -> throw new IllegalStateException("Sub-rule node not inlined");
             case COMPARE -> {
                 long value = values[node.in[0]];
                 // A wired limit (M7L2 row 19) has no switch-back; a between check takes its bounds in either order.

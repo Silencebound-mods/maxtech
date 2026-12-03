@@ -46,8 +46,24 @@ public final class LogicCompiler {
             long number, int mode) {
     }
 
-    /** Compiles {@code graph}, which may hold at most {@code maxNodes} nodes. */
+    /**
+     * Compiles {@code graph}, which may hold at most {@code maxNodes} nodes once its sub-rules are inlined
+     * ({@link SubRules#expand}). The result's source is {@code graph}; errors on nodes inside a sub-rule show on the
+     * sub-rule node.
+     */
     public static <K> CompileResult<K> compile(LogicGraph<K> graph, int maxNodes) {
+        if (!SubRules.uses(graph)) {
+            return compileFlat(graph, maxNodes);
+        }
+        SubRules.Expanded<K> expanded = SubRules.expand(graph, maxNodes);
+        if (!expanded.errors().isEmpty()) {
+            return new CompileResult<>(graph, Optional.empty(), expanded.errors());
+        }
+        CompileResult<K> flat = compileFlat(expanded.graph(), maxNodes);
+        return new CompileResult<>(graph, flat.graph(), SubRules.outside(flat.errors(), expanded.origin()));
+    }
+
+    private static <K> CompileResult<K> compileFlat(LogicGraph<K> graph, int maxNodes) {
         List<GraphError> errors = new ArrayList<>();
         List<LogicNode<K>> nodes = graph.nodes();
         int n = nodes.size();
