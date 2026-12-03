@@ -24,6 +24,11 @@ public final class TemplateTexts {
     public static final String CANCEL = KEY + "cancel";
     public static final String PREVIEW = KEY + "preview";
     public static final String HELP = KEY + "help";
+    /** The "?" button's tooltip, and the help panel's heading above the placeholder names. */
+    public static final String HELP_BUTTON = KEY + "help_button";
+    public static final String HELP_NAMES = KEY + "help_names";
+    /** The first problem and how many more there are. */
+    public static final String MORE_PROBLEMS = KEY + "more_problems";
     public static final String OK = KEY + "ok";
     /** A problem with its place: line, column, the problem. */
     public static final String AT = KEY + "at";
@@ -71,6 +76,9 @@ public final class TemplateTexts {
     public static void init() {
         add(TITLE, "Edit as text");
         add(EDIT_AS_TEXT, "As text");
+        add(HELP_BUTTON, "Show the placeholders and the syntax");
+        add(HELP_NAMES, "Placeholder names: %s");
+        add(MORE_PROBLEMS, "%s (+%s more)");
         add(EDIT_AS_TEXT_TIP, "Edit this display as text with placeholders; saving makes it a custom display.");
         add(EDIT, "Edit text");
         add(CUSTOM, "Custom display");

@@ -55,9 +55,10 @@ public final class DisplayTemplateScreen extends ExtractScreen {
     private static final int BOX_Y = 18;
     private static final int BOX_W = 184;
     private static final int BOX_H = 136;
-    private static final int PREVIEW_X = PAD + BOX_W + 8;
-    private static final int PREVIEW_W = WIDTH - PREVIEW_X - PAD;
-    private static final int PREVIEW_H = BOX_H - 12;
+    /** A wide display (this many times wider than tall) gets the preview under a shorter editor, full width. */
+    private static final float WIDE = 2.0F;
+    private static final int WIDE_BOX_H = 64;
+    private static final int HELP_BUTTON_W = 14;
     /** Under the box's own character count. */
     private static final int STATUS_Y = BOX_Y + BOX_H + 14;
     private static final int BUTTONS_Y = HEIGHT - 22;
@@ -72,6 +73,18 @@ public final class DisplayTemplateScreen extends ExtractScreen {
     private String text;
     private int left;
     private int top;
+    /**
+     * The editor's and the preview's places, in panel coordinates; the wide layout moves the preview under the editor.
+     */
+    private int boxW = BOX_W;
+    private int boxH = BOX_H;
+    private int previewX = PAD + BOX_W + 8;
+    private int previewY = BOX_Y;
+    private int previewW = WIDTH - previewX - PAD;
+    private int previewH = BOX_H - 12;
+    private boolean showHelp;
+    private int helpScroll;
+    private List<FormattedCharSequence> helpLines = List.of();
     private @Nullable TemplateEditBox box;
     private DisplayTemplate parsed = DisplayTemplate.parse("", 1, 0, id -> false);
     /** The text as a layout script while it starts with {@link LayoutScript#MARKER}, else null. */
@@ -131,7 +144,14 @@ public final class DisplayTemplateScreen extends ExtractScreen {
             savedSlots = settings.custom() ? Templates.slots(settings.template()) : List.of();
             size = menu.clientSize(minecraft.level);
         }
-        TemplateEditBox editor = new TemplateEditBox(font, left + PAD, top + BOX_Y, BOX_W, BOX_H,
+        boolean wide = size.x >= WIDE * size.y;
+        boxW = wide ? WIDTH - 2 * PAD : BOX_W;
+        boxH = wide ? WIDE_BOX_H : BOX_H;
+        previewX = wide ? PAD : PAD + BOX_W + 8;
+        previewY = wide ? BOX_Y + WIDE_BOX_H + 4 : BOX_Y;
+        previewW = WIDTH - previewX - PAD;
+        previewH = (wide ? STATUS_Y - 2 : BOX_Y + BOX_H) - previewY - 12;
+        TemplateEditBox editor = new TemplateEditBox(font, left + PAD, top + BOX_Y, boxW, boxH,
                 Component.translatable(TemplateTexts.TITLE), AccentFrame.text(), AccentFrame.text());
         editor.setCharacterLimit(DisplayTemplate.MAX_LENGTH);
         editor.setValue(box == null ? initial : text);
@@ -139,6 +159,13 @@ public final class DisplayTemplateScreen extends ExtractScreen {
         editor.setTooltip(Tooltip.create(Component.translatable(TemplateTexts.HELP)));
         box = addRenderableWidget(editor);
         setInitialFocus(editor);
+        AccentButton help = addRenderableWidget(new AccentButton(left + previewX + previewW - HELP_BUTTON_W,
+                top + previewY - 2, HELP_BUTTON_W, 12, Component.literal("?"), this::toggleHelp));
+        help.setTooltip(Tooltip.create(Component.translatable(TemplateTexts.HELP_BUTTON)));
+        helpLines = font.split(
+                Component.translatable(TemplateTexts.HELP).append(" ").append(
+                        Component.translatable(TemplateTexts.HELP_NAMES, String.join(", ", DisplayTemplate.NAMES))),
+                previewW - 6);
         addRenderableWidget(new AccentButton(left + WIDTH - PAD - 124, top + BUTTONS_Y, 60, 14,
                 Component.translatable(TemplateTexts.SAVE), this::save)).enabled(() -> ok() && !saving);
         AccentButton toScript = addRenderableWidget(new AccentButton(left + PAD, top + BUTTONS_Y, 90, 14,
@@ -150,6 +177,16 @@ public final class DisplayTemplateScreen extends ExtractScreen {
         changed(editor.getValue());
         seenValue = null;
         closeSuggestions();
+    }
+
+    private void toggleHelp() {
+        showHelp = !showHelp;
+        helpScroll = 0;
+    }
+
+    /** The help lines that fit the preview's box. */
+    private int helpRows() {
+        return Math.max(1, previewH / 9);
     }
 
     /** The text changed: parse it as the server will, and make the preview's values for its placeholders. */
@@ -195,8 +232,11 @@ public final class DisplayTemplateScreen extends ExtractScreen {
         } else if (reason != null) {
             status = reason;
         } else if (!ok()) {
-            status = TemplateTexts
-                    .problem(current == null ? parsed.problems().getFirst() : current.problems().getFirst());
+            List<DisplayTemplate.Problem> problems = current == null ? parsed.problems() : current.problems();
+            Component first = TemplateTexts.problem(problems.getFirst());
+            status = problems.size() > 1
+                    ? Component.translatable(TemplateTexts.MORE_PROBLEMS, first, problems.size() - 1)
+                    : first;
         } else if (current != null) {
             status = Component.translatable(TemplateTexts.OK, current.lines(),
                     StorageServerConfig.DISPLAY_TEMPLATE_LINES.getAsInt(), current.used(),
@@ -442,12 +482,39 @@ public final class DisplayTemplateScreen extends ExtractScreen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         super.extractRenderState(graphics, mouseX, mouseY, a);
-        AccentFrame.text(graphics, font, previewLabel, left + PREVIEW_X, top + BOX_Y, PREVIEW_W, AccentFrame.label(),
-                mouseX, mouseY);
-        extractPreview(graphics);
+        AccentFrame.text(graphics, font, previewLabel, left + previewX, top + previewY, previewW - HELP_BUTTON_W - 4,
+                AccentFrame.label(), mouseX, mouseY);
+        if (showHelp) {
+            extractHelp(graphics);
+        } else {
+            extractPreview(graphics);
+        }
         AccentFrame.text(graphics, font, status, left + PAD, top + STATUS_Y, WIDTH - 2 * PAD, statusColour, mouseX,
                 mouseY);
         extractSuggestions(graphics);
+    }
+
+    /** The syntax help in the preview's place: the placeholders and the names, scrolled with the wheel. */
+    private void extractHelp(GuiGraphicsExtractor graphics) {
+        int x = left + previewX;
+        int y = top + previewY + 12;
+        graphics.fill(x, y, x + previewW, y + previewH, AccentFrame.slotEdge());
+        graphics.fill(x + 1, y + 1, x + previewW - 1, y + previewH - 1, AccentFrame.slot());
+        int rows = helpRows();
+        helpScroll = Math.clamp(helpScroll, 0, Math.max(0, helpLines.size() - rows));
+        for (int i = 0; i < rows && helpScroll + i < helpLines.size(); i++) {
+            graphics.text(font, helpLines.get(helpScroll + i), x + 3, y + 3 + i * 9, AccentFrame.text(), false);
+        }
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (showHelp) {
+            helpScroll = Math.clamp(helpScroll - (int) Math.signum(scrollY), 0,
+                    Math.max(0, helpLines.size() - helpRows()));
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     /** The suggestion list under the cursor, over everything else. */
@@ -475,12 +542,12 @@ public final class DisplayTemplateScreen extends ExtractScreen {
         if (minecraft == null || minecraft.level == null) {
             return;
         }
-        int areaY = top + BOX_Y + 12;
-        float scale = Math.min(PREVIEW_W / Math.max(0.1F, size.x), PREVIEW_H / Math.max(0.1F, size.y));
+        int areaY = top + previewY + 12;
+        float scale = Math.min(previewW / Math.max(0.1F, size.x), previewH / Math.max(0.1F, size.y));
         int w = Math.max(8, (int) (size.x * scale));
         int h = Math.max(8, (int) (size.y * scale));
-        int x0 = left + PREVIEW_X + (PREVIEW_W - w) / 2;
-        int y0 = areaY + (PREVIEW_H - h) / 2;
+        int x0 = left + previewX + (previewW - w) / 2;
+        int y0 = areaY + (previewH - h) / 2;
         graphics.fill(x0 - 1, y0 - 1, x0 + w + 1, y0 + h + 1, AccentFrame.slotEdge());
         graphics.fill(x0, y0, x0 + w, y0 + h, 0xFF0A1418);
         LayoutScript current = script;
