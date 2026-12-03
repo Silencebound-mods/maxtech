@@ -58,6 +58,7 @@ public final class LogicEvaluator<K> {
     private static final int RATE_VALUE = 2;
     /** Statistics and rates work within this, so sums of a ring and differences times 20 never overflow. */
     private static final long SAFE = SettingSpec.MAX_NUMBER / 2;
+    private static final long[] NO_LIMITS = new long[0];
 
     private final CompiledGraph<K> graph;
     private final CompiledNode<K>[] nodes;
@@ -90,6 +91,12 @@ public final class LogicEvaluator<K> {
     private final long[] watchValue;
     /** Per watch, whether only behaviour nodes read it; see {@link #matters}. */
     private final boolean[] behavioursOnly;
+    /**
+     * Per watch read only by crossings the evaluator checks itself ({@link CompiledNode.Behaving#crossing}) whose value
+     * output nothing reads: per crossing its memory slot, mode, limit and switch-back value, so {@link #matters} reads
+     * one array; empty for other watches (a watch has at least one reader).
+     */
+    private final long[][] crossingLimits;
     /** Per watch, per node reading it ({@link CompiledGraph#watchNodes}), the node's own index of the watch. */
     private final int[][] watchLocal;
     private final long[] actionRun;
@@ -223,10 +230,12 @@ public final class LogicEvaluator<K> {
         hostKept = new Object[n];
         watchValue = new long[watches];
         behavioursOnly = new boolean[watches];
+        crossingLimits = new long[watches][];
         watchLocal = new int[watches][];
         volatileWatch = new boolean[watches];
         for (int w = 0; w < watches; w++) {
             behavioursOnly[w] = behavioursOnly(graph, w);
+            crossingLimits[w] = behavioursOnly[w] ? crossingLimits(graph, w) : NO_LIMITS;
             int[] readers = graph.watchNodes[w];
             watchLocal[w] = new int[readers.length];
             for (int r = 0; r < readers.length; r++) {
@@ -266,6 +275,27 @@ public final class LogicEvaluator<K> {
     }
 
     /**
+     * The limits of the crossings reading watch {@code watch} ({@link #crossingLimits}), or none when some reader is no
+     * such crossing or its value output is read.
+     */
+    private static <K> long[] crossingLimits(CompiledGraph<K> graph, int watch) {
+        int[] readers = graph.watchNodes[watch];
+        long[] limits = new long[readers.length * 4];
+        for (int r = 0; r < readers.length; r++) {
+            CompiledNode<K> node = graph.nodes[readers[r]];
+            CompiledNode.Behaving behaving = node.behaving;
+            if (behaving == null || !behaving.crossing || behaving.crossValueUsed) {
+                return NO_LIMITS;
+            }
+            limits[r * 4] = node.mem;
+            limits[r * 4 + 1] = behaving.crossMode;
+            limits[r * 4 + 2] = behaving.crossThreshold;
+            limits[r * 4 + 3] = behaving.crossSwitchBack;
+        }
+        return limits;
+    }
+
+    /**
      * Whether {@code value} as the new value of watch {@code watch} can change anything in the next run: false only
      * when every node reading the watch is a behaviour node whose {@link NodeBehaviour#matters} says no (a crossing
      * whose remembered state the value keeps, and nothing reads its value). The host asks before {@link #changed}, so a
@@ -276,6 +306,10 @@ public final class LogicEvaluator<K> {
         if (!behavioursOnly[watch]) {
             return true;
         }
+        long[] limits = crossingLimits[watch];
+        if (limits.length > 0) {
+            return crossingMatters(limits, value);
+        }
         NodeRun context = nodeRun;
         int[] readers = graph.watchNodes[watch];
         int[] locals = watchLocal[watch];
@@ -285,6 +319,13 @@ public final class LogicEvaluator<K> {
             CompiledNode.Behaving behaving = node.behaving;
             if (behaving == null) {
                 return true;
+            }
+            if (behaving.crossing) {
+                if (crosses(node, behaving, value)) {
+                    context.unbind();
+                    return true;
+                }
+                continue;
             }
             context.bind(node, pos);
             try {
@@ -300,6 +341,27 @@ public final class LogicEvaluator<K> {
         }
         context.unbind();
         return false;
+    }
+
+    /** {@link #matters} for a watch only crossings read: the busiest check there is (an item count). */
+    private boolean crossingMatters(long[] limits, long value) {
+        for (int i = 0; i < limits.length; i += 4) {
+            long was = memory[(int) limits[i]];
+            if (Checks.state((int) limits[i + 1], value, limits[i + 2], limits[i + 3], 0, was) != was) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** {@link CrossingBehaviour#matters} without the calls through the node's context. */
+    private boolean crosses(CompiledNode<K> node, CompiledNode.Behaving behaving, long value) {
+        if (behaving.crossValueUsed) {
+            return true;
+        }
+        long was = memory[node.mem];
+        return Checks.state(behaving.crossMode, value, behaving.crossThreshold, behaving.crossSwitchBack, 0,
+                was) != was;
     }
 
     /** Watch {@code watch}'s value changed; the next run reads it again and runs the nodes it feeds. */
@@ -1436,6 +1498,34 @@ public final class LogicEvaluator<K> {
         return context.changed;
     }
 
+    /**
+     * {@link CrossingBehaviour#evaluate} without the calls through the node's context, for a crossing on a graph watch
+     * ({@link CompiledNode.Behaving#crossing}): the same outputs, memory, event and why line.
+     */
+    private boolean cross(CompiledNode<K> node, CompiledNode.Behaving behaving) {
+        int out = node.out;
+        long current = watchValue[behaving.watches[0]];
+        boolean changed = set(out + CrossingBehaviour.VALUE_OUT,
+                Math.clamp(current, -SettingSpec.MAX_NUMBER, SettingSpec.MAX_NUMBER));
+        int m = node.mem;
+        long was = memory[m];
+        long state = Checks.state(behaving.crossMode, current, behaving.crossThreshold, behaving.crossSwitchBack, 0,
+                was);
+        // The yes/no follows the state on every run, so after a load it shows the remembered state.
+        changed |= set(out + CrossingBehaviour.PAST, state == Checks.YES ? 1 : 0);
+        if (state == was) {
+            trace.add(node.id, LogicLang.WHY_STILL, current,
+                    state == Checks.YES ? behaving.crossSwitchBack : behaving.crossThreshold);
+            return changed;
+        }
+        memory[m] = state;
+        if (state == Checks.YES) {
+            fire(out + CrossingBehaviour.CROSSED);
+            changed = true;
+        }
+        return changed;
+    }
+
     /** The id of the script node that failed in the last run, or -1 when none did. */
     public int scriptFailedNode() {
         return scriptFailedNode;
@@ -1455,6 +1545,9 @@ public final class LogicEvaluator<K> {
         CompiledNode.Behaving behaving = node.behaving;
         if (behaving == null) {
             return false;
+        }
+        if (behaving.crossing) {
+            return cross(node, behaving);
         }
         NodeRun context = nodeRun;
         context.bind(node, current);

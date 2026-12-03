@@ -284,6 +284,39 @@ class LogicEvaluatorTest {
         assertTrue(values.matters(watch(reading, StorageWatch.ITEM_COUNT, "a"), 102), "the count output is read");
     }
 
+    /** A crossing's outputs and why lines are the behaviour's, however the evaluator runs it (Lib's fast path test). */
+    @Test
+    void aCrossingShowsItsStateCountAndWhy() {
+        CompiledGraph<String> graph = new TestGraph()
+                .node(1, StorageNodes.COUNT_CROSSES,
+                        s -> s.withItem("item", "a").withNumber("threshold", 100).withNumber("switch_back", 80))
+                .node(2, NodeTypes.COUNTER).wire(1, "crossed", 2, "up").compiled();
+        LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
+        FakeContext context = new FakeContext();
+        long[] counts = {50, 60, 120, 90, 70};
+        long[] past = {0, 0, 1, 1, 0};
+        long[] fired = {0, 0, 1, 1, 1};
+        long[] stillLimit = {-1, 100, -1, 80, -1};
+        for (int i = 0; i < counts.length; i++) {
+            context.count("a", counts[i]);
+            evaluator.changed(0);
+            evaluator.run(context, i);
+            String at = "at count " + counts[i];
+            assertEquals(counts[i], evaluator.value(graph.slot(1, "count")), at);
+            assertEquals(past[i], evaluator.value(graph.slot(1, "past")), at);
+            assertEquals(fired[i], evaluator.value(graph.slot(2, "count")), at);
+            RunTrace trace = evaluator.trace();
+            if (stillLimit[i] < 0) {
+                assertEquals(-1, trace.find(1), at);
+            } else {
+                int line = trace.find(1);
+                assertEquals(LogicLang.WHY_STILL, trace.reason(line), at);
+                assertEquals(counts[i], trace.first(line), at);
+                assertEquals(stillLimit[i], trace.second(line), at);
+            }
+        }
+    }
+
     @Test
     void memorySurvivesSaveAndLoadWithoutFiringAgain() {
         CompiledGraph<String> graph = new TestGraph()
