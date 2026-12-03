@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.logic.controller.client;
 
+import dev.silencebound.maxtech.lib.client.logic.LogicEditorPrefs;
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;

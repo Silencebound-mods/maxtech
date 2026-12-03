@@ -1,40 +1,43 @@
 package dev.silencebound.maxtech.storage.logic.controller.client;
 
-import dev.silencebound.maxtech.lib.api.client.gui.Accent;
-import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
+import dev.silencebound.maxtech.lib.api.client.gui.StatusPalette;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.text.TextFit;
-import dev.silencebound.maxtech.lib.client.gui.PanView;
 import dev.silencebound.maxtech.lib.client.gui.PixelScale;
-import dev.silencebound.maxtech.lib.client.gui.RightAngleWire;
 import dev.silencebound.maxtech.lib.client.gui.SidePanel;
 import dev.silencebound.maxtech.lib.client.gui.UndoStack;
+import dev.silencebound.maxtech.lib.client.logic.EditorHost;
+import dev.silencebound.maxtech.lib.client.logic.EditorLayout;
+import dev.silencebound.maxtech.lib.client.logic.EditorTopBar;
+import dev.silencebound.maxtech.lib.client.logic.LiveReader;
+import dev.silencebound.maxtech.lib.client.logic.NodeCanvas;
+import dev.silencebound.maxtech.lib.logic.GraphError;
+import dev.silencebound.maxtech.lib.logic.LogicGraph;
+import dev.silencebound.maxtech.lib.logic.LogicNode;
+import dev.silencebound.maxtech.lib.logic.NetworkRef;
+import dev.silencebound.maxtech.lib.logic.NodeSettings;
+import dev.silencebound.maxtech.lib.logic.NodeTypes;
+import dev.silencebound.maxtech.lib.logic.SettingKind;
+import dev.silencebound.maxtech.lib.logic.SettingSpec;
+import dev.silencebound.maxtech.lib.logic.SettingValue;
+import dev.silencebound.maxtech.lib.logic.editor.EditorGraph;
+import dev.silencebound.maxtech.lib.logic.editor.EditorNote;
+import dev.silencebound.maxtech.lib.logic.editor.LiveLine;
+import dev.silencebound.maxtech.lib.logic.editor.SettingRules;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
-import dev.silencebound.maxtech.lib.logic.GraphError;
-import dev.silencebound.maxtech.lib.logic.LogicCompiler;
-import dev.silencebound.maxtech.lib.logic.LogicGraph;
-import dev.silencebound.maxtech.lib.logic.LogicNode;
-import dev.silencebound.maxtech.lib.logic.NetworkRef;
-import dev.silencebound.maxtech.lib.logic.NodeSettings;
-import dev.silencebound.maxtech.lib.logic.NodeType;
-import dev.silencebound.maxtech.lib.logic.NodeTypes;
-import dev.silencebound.maxtech.lib.logic.Port;
-import dev.silencebound.maxtech.lib.logic.PortType;
-import dev.silencebound.maxtech.lib.logic.Sequences;
-import dev.silencebound.maxtech.lib.logic.SettingKind;
-import dev.silencebound.maxtech.lib.logic.SettingSpec;
-import dev.silencebound.maxtech.lib.logic.SettingValue;
-import dev.silencebound.maxtech.lib.logic.Wire;
 import dev.silencebound.maxtech.storage.logic.controller.ControllerTexts;
 import dev.silencebound.maxtech.storage.logic.controller.EditorPayloads;
 import dev.silencebound.maxtech.storage.logic.controller.EditorTexts;
@@ -44,29 +47,13 @@ import dev.silencebound.maxtech.storage.logic.controller.LogicControllerMenu;
 import dev.silencebound.maxtech.storage.logic.controller.LogicEditing;
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.logic.controller.LogicWorker;
-import dev.silencebound.maxtech.lib.logic.editor.EditorGraph;
-import dev.silencebound.maxtech.lib.logic.editor.EditorNote;
-import dev.silencebound.maxtech.lib.logic.editor.LiveLine;
-import dev.silencebound.maxtech.lib.logic.editor.NodeLayout;
-import dev.silencebound.maxtech.lib.logic.editor.Palette;
-import dev.silencebound.maxtech.lib.logic.editor.SettingRules;
-import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
-import dev.silencebound.maxtech.lib.api.client.gui.StatusPalette;
-import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
-import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
-import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
@@ -93,13 +80,10 @@ import org.jspecify.annotations.Nullable;
  * <p>
  * It draws at its own scale ({@link PixelScale}): one unit is a whole number of window pixels, fitted to the window and
  * never smaller than two pixels, whatever the player's GUI scale, so the canvas uses the window and text stays crisp.
- * Left: the palette by category; centre: a pannable canvas ({@link PanView}) with compact nodes, typed ports and
- * right-angled wires ({@link RightAngleWire}); right: the selected node's settings ({@link SidePanel}); bottom: the
- * "why" line. Dragging from a port draws a wire that joins only a port of the same type; dropped on empty space, it
- * leaves the palette showing only the nodes that take it. Delete removes the selection, Ctrl+Z undoes
- * ({@link UndoStack} of graph snapshots), Ctrl+S saves. Errors and warnings show on their nodes while editing (the
- * compiler runs on the client too); live values on wires and the why line come from the server while the editor is
- * open.
+ * Left and centre: Lib's node canvas with its palette and why line ({@link NodeCanvas}); right: the selected node's
+ * settings ({@link SidePanel}); top: the name, status and buttons ({@link EditorTopBar}). Delete removes the selection,
+ * Ctrl+Z undoes ({@link UndoStack} of graph snapshots), Ctrl+S saves. Live values on wires and the why line come from
+ * the server while the editor is open.
  *
  * <p>
  * One player edits a graph at a time: others see it read-only with the editor's name. Save sends the whole graph; the
@@ -107,58 +91,39 @@ import org.jspecify.annotations.Nullable;
  */
 public final class LogicEditorScreen extends ExtractScreen {
     // Layout in units.
-    /** The narrowest layout; a wide palette widens it, so text is never cut to fit a fixed size. */
-    private static final int DESIGN_WIDTH = 400;
-    private static final int DESIGN_HEIGHT = 240;
     private static final int MIN_PIXELS = 2;
-    private static final int BAR = 16;
-    private static final int GAP = 2;
-    private static final int PALETTE_MIN = 90;
-    private static final int PALETTE_MAX = 150;
-    /** The palette row's text starts this far into the body (after the category mark). */
-    private static final int PALETTE_TEXT = 7;
-    private static final int MIN_CANVAS = 180;
-    private static final int PANEL_WIDTH = 116;
-    /** The settings panel's width when the window has room: item search, chips and value pickers need it. */
-    private static final int PANEL_WIDE = 150;
-    /** How many steps the why panel shows before it scrolls by clipping. */
-    private static final int WHY_ROWS = 8;
-    private static final int WHY_HEIGHT = 12;
-    /** A palette row: one line of text, 2 px clear above and below. */
-    private static final int ROW = Accent.ROW;
-    /** Where a palette row's text sits in it. */
-    private static final int ROW_TEXT = (ROW - 8) / 2;
-    private static final int GRID = 16;
+    private static final int GAP = EditorLayout.GAP;
     private static final int BUTTON_WIDTH = 30;
     private static final int BUTTON_HEIGHT = 12;
     private static final int NAME_MIN = 100;
     private static final int NAME_MAX = 170;
     private static final int STATUS_MIN = 90;
     private static final int UNDO_DEPTH = 100;
-    private static final long FLASH_MILLIS = 3500;
     private static final int ITEM_RESULTS = 12;
     private static final int LABEL_CHIPS = 6;
-    private static final int STUB = 6;
     private static final int ASK_AGAIN_TICKS = 20;
     /** How long Revert waits for the second click that confirms it. */
     private static final long REVERT_MILLIS = 4000;
-    private static final int PIN_MARK = 0xFF40C8E0;
     /** Tooltip lines wrap at half the window's GUI width, but never narrower than this. */
     private static final int TOOLTIP_MIN_WRAP = 160;
-
-    // Colours: Accent Frame for the frame, the concept page's port colours for wires and ports.
-    private static final int CANVAS = 0xFF101316;
-    private static final int GRID_COLOUR = 0xFF191D21;
-    private static final int SELECTED = 0xFFFFFF55;
-    private static final int WHY_MARK = 0xFFFF9F40;
-    private static final int LIVE_BACK = 0xC0000000;
     private static final int HOVER = 0x30FFFFFF;
-    private static final SidePanel.Style PANEL_STYLE = new SidePanel.Style(AccentFrame.graphite(),
-            AccentFrame.outline(), AccentFrame.text());
+    /** Reads the live values of Storage's editor packets for the canvas. */
+    static final LiveReader<EditorPayloads.LiveValue> LIVE = new LiveReader<>() {
+        @Override
+        public int node(EditorPayloads.LiveValue value) {
+            return value.node();
+        }
 
-    private enum Drag {
-        NONE, PAN, NODE, WIRE, PALETTE
-    }
+        @Override
+        public String output(EditorPayloads.LiveValue value) {
+            return value.output();
+        }
+
+        @Override
+        public long value(EditorPayloads.LiveValue value) {
+            return value.value();
+        }
+    };
 
     private enum ControlKind {
         LINE, CHOICE, FLAG, LABEL, HELD, RESULT, ITEM, DELETE, PIN
@@ -197,19 +162,12 @@ public final class LogicEditorScreen extends ExtractScreen {
     private boolean asked;
     private int waited;
     private boolean closed;
-    private PixelScale scale = PixelScale.of(DESIGN_WIDTH, DESIGN_HEIGHT, 1, DESIGN_WIDTH, DESIGN_HEIGHT, MIN_PIXELS);
-    private final PanView view = new PanView();
-    private final SidePanel palette = new SidePanel();
+    private PixelScale scale = PixelScale.of(EditorLayout.DESIGN_WIDTH, EditorLayout.DESIGN_HEIGHT, 1,
+            EditorLayout.DESIGN_WIDTH, EditorLayout.DESIGN_HEIGHT, MIN_PIXELS);
+    private final NodeCanvas<LogicKey> canvas = new NodeCanvas<>(new CanvasHost());
     private final SidePanel panel = new SidePanel();
-    /** Whether the palette lists every node type or only the common ones; remembered for the player. */
-    private boolean paletteAll = LogicEditorPrefs.paletteAll();
-    private List<Palette.Row> rows = Palette.rows(paletteAll);
-    private final boolean[] accepts = new boolean[Palette.rows(true).size()];
-    private final List<Component> reasons = new ArrayList<>(accepts.length);
-    private boolean centred;
 
-    // The graph and what was received with it.
-    private @Nullable EditorGraph<LogicKey> graph;
+    // What was received with the graph.
     private String name;
     private boolean readOnly;
     private String editor = "";
@@ -232,66 +190,14 @@ public final class LogicEditorScreen extends ExtractScreen {
     private @Nullable Boolean savedPaused;
     private final UndoStack<LogicGraph<LogicKey>> undo = new UndoStack<>(UNDO_DEPTH);
     private String lastTyped = "";
-
-    // Caches rebuilt when the graph changes, so drawing a frame looks nothing up by name.
-    private final Int2ObjectOpenHashMap<LogicNode<LogicKey>> byId = new Int2ObjectOpenHashMap<>();
-    private final Int2ObjectOpenHashMap<List<EditorNote>> notesByNode = new Int2ObjectOpenHashMap<>();
-    private final Int2ObjectOpenHashMap<String> summaries = new Int2ObjectOpenHashMap<>();
-    private final Map<NodeType, String> titles = new HashMap<>();
-    /** Full summaries, for the tooltip when the shown one is shortened. */
-    private final Int2ObjectOpenHashMap<String> fullSummaries = new Int2ObjectOpenHashMap<>();
-    /** Per node: its width ({@link NodeLayout#width}) and its title fitted to it. */
-    private final Int2IntOpenHashMap widths = new Int2IntOpenHashMap();
-    private final Int2ObjectOpenHashMap<String> nodeTitles = new Int2ObjectOpenHashMap<>();
-    /** Per node with a live line: the line fitted to the node, its colour and its tooltip. */
-    private final Int2ObjectOpenHashMap<String> liveLines = new Int2ObjectOpenHashMap<>();
-    private final Int2IntOpenHashMap liveColours = new Int2IntOpenHashMap();
-    private final Int2ObjectOpenHashMap<List<Component>> liveTips = new Int2ObjectOpenHashMap<>();
-    private boolean liveCountdown;
-    /** Palette titles fitted to the palette's width, made once per layout. */
-    private final Map<NodeType, String> paletteTitles = new HashMap<>();
-    private int paletteWidth = PALETTE_MIN;
     /** Where the top bar's parts are, from the last layout. */
     private EditorTopBar.@Nullable Layout bar;
     /** The More menu with the secondary top-bar buttons is open (only when they did not fit on the bar). */
     private boolean moreOpen;
     private final List<AccentButton> menuButtons = new ArrayList<>(3);
-    private List<EditorNote> notes = List.of();
-    private int errors;
-    private Wire[] wires = new Wire[0];
-    private int[] wireOut = new int[0];
-    private int[] wireIn = new int[0];
-    private PortType[] wireTypes = new PortType[0];
-    private @Nullable String[] wireLabels = new String[0];
-    private boolean[] wireLit = new boolean[0];
 
     // Live values from the server.
     private EditorPayloads.@Nullable Live live;
-    private final Int2ObjectOpenHashMap<Object2LongOpenHashMap<String>> liveValues = new Int2ObjectOpenHashMap<>();
-    private @Nullable Component whyLine;
-    /** Whether the why panel over the canvas's bottom lists every step; a row selects its node. */
-    private boolean whyOpen;
-    private int panelWidth = PANEL_WIDTH;
-    private List<Component> whyLines = List.of();
-
-    // Selection and dragging.
-    private int selected = -1;
-    private @Nullable Wire selectedWire;
-    private Drag drag = Drag.NONE;
-    private int dragNode = -1;
-    private double grabX;
-    private double grabY;
-    private @Nullable LogicGraph<LogicKey> dragBefore;
-    private int wireNode = -1;
-    private String wirePort = "";
-    private PortType wireType = PortType.EVENT;
-    private boolean wireFromOutput;
-    private double wireX;
-    private double wireY;
-    private boolean pending;
-    private @Nullable NodeType paletteType;
-    private double pressX;
-    private double pressY;
 
     // The settings panel.
     private final List<Entry> entries = new ArrayList<>();
@@ -300,12 +206,6 @@ public final class LogicEditorScreen extends ExtractScreen {
     private List<LogicKey> results = List.of();
 
     private @Nullable EditBox nameBox;
-    private @Nullable Component flash;
-    private int flashColour = StatusPalette.bad();
-    private long flashUntil;
-    private final int[] route = new int[RightAngleWire.MAX_POINTS * 2];
-    private final int[] labelAt = new int[2];
-    private @Nullable List<Component> tooltip;
 
     public LogicEditorScreen(Screen parent, LogicControllerMenu menu, int index) {
         this(parent, menu, index, -1);
@@ -325,6 +225,64 @@ public final class LogicEditorScreen extends ExtractScreen {
         this.focus = focus;
     }
 
+    /** Storage's side of the canvas: undo, the settings panel, labels and pins. */
+    private final class CanvasHost implements NodeCanvas.Host<LogicKey> {
+        @Override
+        public boolean editable() {
+            return LogicEditorScreen.this.editable();
+        }
+
+        @Override
+        public boolean change(Predicate<EditorGraph<LogicKey>> action) {
+            return LogicEditorScreen.this.change(action);
+        }
+
+        @Override
+        public void moved(LogicGraph<LogicKey> before) {
+            undo.record(before);
+            dirty = true;
+            leaveArmed = false;
+            savedPaused = null;
+        }
+
+        @Override
+        public void selected(int id) {
+            search = "";
+            results = List.of();
+            rebuildPanel();
+        }
+
+        @Override
+        public void refreshed() {
+            if (panelMatches()) {
+                // Same boxes; the notes and buttons above and between them may have changed.
+                layoutPanel();
+            } else {
+                rebuildPanel();
+            }
+        }
+
+        @Override
+        public int maxNodes() {
+            return maxNodes;
+        }
+
+        @Override
+        public String keyName(LogicKey key) {
+            return LogicEditorScreen.keyName(key);
+        }
+
+        @Override
+        public boolean pinned(int id) {
+            return pins.contains(id);
+        }
+
+        @Override
+        public EditorNote.Labels labels() {
+            return clientLabels();
+        }
+    }
+
     @Override
     public boolean isPauseScreen() {
         return false;
@@ -336,22 +294,12 @@ public final class LogicEditorScreen extends ExtractScreen {
     protected void init() {
         Window window = Minecraft.getInstance().getWindow();
         // Widths from the measured text first, then the largest scale at which that layout fits the window.
-        // Sized for every node type, so switching between Common and All keeps the layout.
-        List<String> paletteTexts = new ArrayList<>();
-        paletteTexts.add(I18n.get(EditorTexts.PALETTE_COMMON));
-        paletteTexts.add(I18n.get(EditorTexts.PALETTE_ALL));
-        for (Palette.Row row : Palette.rows(true)) {
-            paletteTexts.add(row.type().map(type -> I18n.get(type.nameKey()))
-                    .orElseGet(() -> I18n.get(row.category().nameKey())));
-        }
-        paletteWidth = TextFit.grow(
-                TextFit.widest(paletteTexts, font::width) + PALETTE_TEXT + 6 + SidePanel.SCROLLBAR_WIDTH, PALETTE_MIN,
-                PALETTE_MAX);
-        int designWidth = Math.max(DESIGN_WIDTH, paletteWidth + PANEL_WIDTH + MIN_CANVAS + GAP * 4);
-        scale = PixelScale.of(window.getWidth(), window.getHeight(), (int) window.getGuiScale(), designWidth,
-                DESIGN_HEIGHT, MIN_PIXELS);
+        int paletteWidth = NodeCanvas.paletteWidth(font);
+        scale = PixelScale.of(window.getWidth(), window.getHeight(), (int) window.getGuiScale(),
+                EditorLayout.designWidth(paletteWidth), EditorLayout.DESIGN_HEIGHT, MIN_PIXELS);
         int w = scale.width();
         int h = scale.height();
+        EditorLayout parts = EditorLayout.of(w, h, paletteWidth);
         // Each button is as wide as its own longest label; the secondary ones go into the More menu when the bar is
         // too narrow for all of them.
         int[] primary = {buttonWidth(EditorTexts.UNDO), buttonWidth(EditorTexts.REDO), buttonWidth(EditorTexts.SAVE),
@@ -366,14 +314,8 @@ public final class LogicEditorScreen extends ExtractScreen {
         if (!layout.menu()) {
             moreOpen = false;
         }
-        palette.setBounds(GAP, BAR, paletteWidth, h - BAR - GAP);
-        palette.setContentHeight(rows.size() * ROW);
-        // The panel grows where the canvas keeps its room anyway (it pans).
-        panelWidth = w - paletteWidth - PANEL_WIDE - GAP * 4 >= MIN_CANVAS + 40 ? PANEL_WIDE : PANEL_WIDTH;
-        panel.setBounds(w - panelWidth - GAP, BAR, panelWidth, h - BAR - GAP);
-        int canvasLeft = GAP * 2 + paletteWidth;
-        int canvasWidth = w - canvasLeft - panelWidth - GAP * 2;
-        view.setViewport(canvasLeft + 1, BAR + 1, canvasWidth - 2, h - BAR - GAP - WHY_HEIGHT - 3);
+        var panelBox = parts.panel();
+        panel.setBounds(panelBox.x(), panelBox.y(), panelBox.width(), panelBox.height());
 
         EditBox box = new EditBox(font, layout.nameX(), 2, layout.nameWidth(), BUTTON_HEIGHT,
                 Component.translatable(EditorTexts.NAME_HINT)) {
@@ -399,8 +341,9 @@ public final class LogicEditorScreen extends ExtractScreen {
                 Component.translatable(EditorTexts.UNDO), () -> !readOnly && undo.canUndo(), this::undo));
         addRenderableWidget(new AccentButton(at.get(1), 2, primary[1], BUTTON_HEIGHT,
                 Component.translatable(EditorTexts.REDO), () -> !readOnly && undo.canRedo(), this::redo));
-        addRenderableWidget(new AccentButton(at.get(2), 2, primary[2], BUTTON_HEIGHT,
-                Component.translatable(EditorTexts.SAVE), () -> graph != null && !readOnly && dirty, this::save));
+        addRenderableWidget(
+                new AccentButton(at.get(2), 2, primary[2], BUTTON_HEIGHT, Component.translatable(EditorTexts.SAVE),
+                        () -> canvas.graph() != null && !readOnly && dirty, this::save));
         addRenderableWidget(new AccentButton(at.get(3), 2, primary[3], BUTTON_HEIGHT,
                 Component.translatable(EditorTexts.BACK), () -> true, this::onClose));
         if (layout.menu()) {
@@ -412,7 +355,7 @@ public final class LogicEditorScreen extends ExtractScreen {
         menuButtons.clear();
         AccentButton history = secondary(layout, secondary, 0,
                 () -> Component.translatable(showHistory ? EditorTexts.HISTORY_CLOSE : EditorTexts.HISTORY),
-                () -> graph != null && index < menu.count(), () -> {
+                () -> canvas.graph() != null && index < menu.count(), () -> {
                     toggleHistory();
                     moreOpen = false;
                 });
@@ -445,12 +388,7 @@ public final class LogicEditorScreen extends ExtractScreen {
             asked = true;
             Platform.get().network().sendToServer(new EditorPayloads.Open(menu.containerId, index));
         }
-        for (NodeType type : NodeTypes.all()) {
-            String title = I18n.get(type.nameKey());
-            titles.put(type, title);
-            paletteTitles.put(type, TextFit.fit(title, palette.bodyWidth() - PALETTE_TEXT - 1, font::width));
-        }
-        refresh();
+        canvas.layout(font, parts);
     }
 
     /** A top-bar button's width: its longest label (a button can switch between labels) plus padding. */
@@ -493,18 +431,8 @@ public final class LogicEditorScreen extends ExtractScreen {
                 && x < layout.menuX() + layout.menuWidth() && y >= menuRowY(0) && y < menuRowY(menuButtons.size());
     }
 
-    /** Whether ({@code x}, {@code y}) is on the palette's heading, which switches Common and All. */
-    private boolean paletteHeading(double x, double y) {
-        return palette.contains(x, y) && y < palette.bodyTop();
-    }
-
-    private String title(NodeType type) {
-        String title = titles.get(type);
-        return title == null ? type.id() : title;
-    }
-
     private boolean editable() {
-        return graph != null && !readOnly;
+        return canvas.graph() != null && !readOnly;
     }
 
     /** Whether this view is read-only and the server said nobody edits the graph any more. */
@@ -517,6 +445,7 @@ public final class LogicEditorScreen extends ExtractScreen {
     private void editNow() {
         if (lockFree()) {
             live = null;
+            canvas.clearLive();
             Platform.get().network().sendToServer(new EditorPayloads.Open(menu.containerId, index));
         }
     }
@@ -536,12 +465,7 @@ public final class LogicEditorScreen extends ExtractScreen {
         }
         LogicGraph<LogicKey> loaded = LogicEditing
                 .decode(Minecraft.getInstance().level.registryAccess(), payload.graph()).orElse(LogicGraph.empty());
-        EditorGraph<LogicKey> current = graph;
-        if (current == null) {
-            graph = new EditorGraph<>(loaded);
-        } else {
-            current.load(loaded);
-        }
+        canvas.load(loaded);
         undo.clear();
         name = payload.name();
         readOnly = payload.readOnly();
@@ -563,19 +487,10 @@ public final class LogicEditorScreen extends ExtractScreen {
             box.setEditable(!readOnly);
         }
         dirty = false;
-        refresh();
+        canvas.refresh();
         // The setting boxes follow read-only (a viewer who took over with Edit now can type in them).
         rebuildPanel();
-        if (!centred) {
-            centred = true;
-            LogicNode<LogicKey> focused = focus >= 0 ? byId.get(focus) : null;
-            if (focused == null) {
-                centreView();
-            } else {
-                view.centreOn(focused.x() + width(focused) / 2, focused.y() + height(focused) / 2);
-                select(focus);
-            }
-        }
+        canvas.centreOnce(focus);
     }
 
     void receive(EditorPayloads.Saved payload) {
@@ -583,7 +498,7 @@ public final class LogicEditorScreen extends ExtractScreen {
             return;
         }
         if (!payload.saved()) {
-            flash(Component.translatable(payload.refusal()), StatusPalette.bad());
+            canvas.flash(Component.translatable(payload.refusal()), StatusPalette.bad());
             return;
         }
         boolean paused = false;
@@ -593,7 +508,7 @@ public final class LogicEditorScreen extends ExtractScreen {
         dirty = false;
         savedPaused = paused;
         menu.setName(index, EditorHost.get().cleanLabel(name));
-        flash(Component.translatable(paused ? EditorTexts.SAVED_PAUSED : EditorTexts.SAVED),
+        canvas.flash(Component.translatable(paused ? EditorTexts.SAVED_PAUSED : EditorTexts.SAVED),
                 paused ? StatusPalette.warn() : StatusPalette.good());
     }
 
@@ -602,21 +517,14 @@ public final class LogicEditorScreen extends ExtractScreen {
             return;
         }
         live = payload;
-        liveValues.clear();
-        for (EditorPayloads.LiveValue value : payload.values()) {
-            Object2LongOpenHashMap<String> outputs = liveValues.get(value.node());
-            if (outputs == null) {
-                outputs = new Object2LongOpenHashMap<>(4);
-                liveValues.put(value.node(), outputs);
-            }
-            outputs.put(value.output(), value.value());
-        }
-        refreshLiveLines();
         List<Component> lines = new ArrayList<>();
-        for (EditorPayloads.Why why : payload.why()) {
+        int[] nodes = new int[payload.why().size()];
+        for (int i = 0; i < nodes.length; i++) {
+            EditorPayloads.Why why = payload.why().get(i);
             lines.add(whyText(why));
+            nodes[i] = why.node();
         }
-        whyLines = lines;
+        Component whyLine;
         if (lines.isEmpty()) {
             whyLine = payload.runs() == 0
                     ? Component.translatable(EditorTexts.WHY_NONE)
@@ -629,25 +537,25 @@ public final class LogicEditorScreen extends ExtractScreen {
             }
             whyLine = line;
         }
-        refreshWireLabels();
+        canvas.live(payload.runs(), payload.values(), LIVE, whyLine, lines, nodes);
     }
 
     private Component whyText(EditorPayloads.Why why) {
-        LogicNode<LogicKey> node = byId.get(why.node());
+        LogicNode<LogicKey> node = canvas.node(why.node());
         Component reason = Component.translatable(why.key(),
                 why.text().isEmpty() ? InfoFormat.number(why.first()) : why.text(), InfoFormat.number(why.second()));
-        return node == null ? reason : Component.literal(title(node.type()) + ": ").append(reason);
+        return node == null ? reason : Component.literal(canvas.title(node.type()) + ": ").append(reason);
     }
 
     private void save() {
-        EditorGraph<LogicKey> current = graph;
+        EditorGraph<LogicKey> current = canvas.graph();
         if (current == null || readOnly || Minecraft.getInstance().level == null) {
             return;
         }
         // Pins of nodes deleted since are dropped; the server checks again.
         List<Integer> kept = new ArrayList<>(pins.size());
         for (int i = 0; i < pins.size(); i++) {
-            if (byId.containsKey(pins.getInt(i))) {
+            if (canvas.node(pins.getInt(i)) != null) {
                 kept.add(pins.getInt(i));
             }
         }
@@ -690,7 +598,7 @@ public final class LogicEditorScreen extends ExtractScreen {
                     LogicControllerMenu.BUTTON_REVERT + index);
         } else {
             revertUntil = Util.getMillis() + REVERT_MILLIS;
-            flash(Component.translatable(EditorTexts.REVERT_ASK), StatusPalette.warn());
+            canvas.flash(Component.translatable(EditorTexts.REVERT_ASK), StatusPalette.warn());
         }
     }
 
@@ -700,11 +608,11 @@ public final class LogicEditorScreen extends ExtractScreen {
         if (at >= 0) {
             pins.removeInt(at);
         } else if (pins.size() >= maxPins) {
-            flash(Component.translatable(EditorTexts.PINS_FULL, maxPins), StatusPalette.warn());
+            canvas.flash(Component.translatable(EditorTexts.PINS_FULL, maxPins), StatusPalette.warn());
             return;
         } else {
             pins.add(id);
-            flash(Component.translatable(EditorTexts.PIN_TIP), StatusPalette.good());
+            canvas.flash(Component.translatable(EditorTexts.PIN_TIP), StatusPalette.good());
         }
         dirty = true;
         leaveArmed = false;
@@ -719,26 +627,11 @@ public final class LogicEditorScreen extends ExtractScreen {
         }
     }
 
-    private static String noteMark(EditorNote note) {
-        return StatusPalette.mark(note.error() ? StatusPalette.Tone.BAD : StatusPalette.Tone.WARN);
-    }
-
-    private void flash(Component message, int colour) {
-        String mark = colour == StatusPalette.bad()
-                ? StatusPalette.mark(StatusPalette.Tone.BAD)
-                : colour == StatusPalette.warn()
-                        ? StatusPalette.mark(StatusPalette.Tone.WARN)
-                        : colour == StatusPalette.good() ? StatusPalette.mark(StatusPalette.Tone.GOOD) : "";
-        flash = mark.isEmpty() ? message : Component.literal(mark).append(message);
-        flashColour = colour;
-        flashUntil = Util.getMillis() + FLASH_MILLIS;
-    }
-
     // ---- changes
 
     /** Runs {@code action} on the graph as one undoable step; false when it changed nothing or editing is off. */
     private boolean change(Predicate<EditorGraph<LogicKey>> action) {
-        EditorGraph<LogicKey> current = graph;
+        EditorGraph<LogicKey> current = canvas.graph();
         if (current == null || readOnly) {
             return false;
         }
@@ -756,11 +649,11 @@ public final class LogicEditorScreen extends ExtractScreen {
         dirty = true;
         leaveArmed = false;
         savedPaused = null;
-        refresh();
+        canvas.refresh();
     }
 
     private void undo() {
-        EditorGraph<LogicKey> current = graph;
+        EditorGraph<LogicKey> current = canvas.graph();
         if (current != null && !readOnly) {
             undo.undo(current.snapshot()).ifPresent(previous -> {
                 current.load(previous);
@@ -772,7 +665,7 @@ public final class LogicEditorScreen extends ExtractScreen {
     }
 
     private void redo() {
-        EditorGraph<LogicKey> current = graph;
+        EditorGraph<LogicKey> current = canvas.graph();
         if (current != null && !readOnly) {
             undo.redo(current.snapshot()).ifPresent(next -> {
                 current.load(next);
@@ -781,100 +674,6 @@ public final class LogicEditorScreen extends ExtractScreen {
                 rebuildPanel();
             });
         }
-    }
-
-    private void deleteSelection() {
-        Wire wire = selectedWire;
-        if (wire != null) {
-            change(g -> g.remove(wire));
-            selectedWire = null;
-        } else if (selected >= 0) {
-            int id = selected;
-            if (change(g -> g.remove(id))) {
-                selected = -1;
-                rebuildPanel();
-            }
-        }
-    }
-
-    /** Rebuilds every cache from the graph: nodes by id, notes, summaries, wires and the canvas bounds. */
-    private void refresh() {
-        EditorGraph<LogicKey> current = graph;
-        byId.clear();
-        notesByNode.clear();
-        summaries.clear();
-        fullSummaries.clear();
-        widths.clear();
-        nodeTitles.clear();
-        if (current == null) {
-            return;
-        }
-        for (LogicNode<LogicKey> node : current.nodes()) {
-            byId.put(node.id(), node);
-            String summary = NodeArt.summary(node);
-            String title = title(node.type());
-            int width = NodeLayout.width(font.width(title),
-                    Math.max(font.width(summary), NodeArt.liveSampleWidth(font, node)));
-            widths.put(node.id(), width);
-            nodeTitles.put(node.id(), NodeLayout.fitTitle(title, width, font::width));
-            summaries.put(node.id(), NodeLayout.fitLine(summary, width, font::width));
-            fullSummaries.put(node.id(), summary);
-        }
-        if (selected >= 0 && !byId.containsKey(selected)) {
-            selected = -1;
-        }
-        LogicGraph<LogicKey> snapshot = current.snapshot();
-        notes = EditorNote.of(LogicCompiler.compile(snapshot, maxNodes), clientLabels());
-        errors = 0;
-        for (EditorNote note : notes) {
-            errors += note.error() ? 1 : 0;
-            List<EditorNote> list = notesByNode.get(note.node());
-            if (list == null) {
-                list = new ArrayList<>(2);
-                notesByNode.put(note.node(), list);
-            }
-            list.add(note);
-        }
-        List<Wire> list = current.wires();
-        int n = list.size();
-        wires = list.toArray(new Wire[0]);
-        wireOut = new int[n];
-        wireIn = new int[n];
-        wireTypes = new PortType[n];
-        wireLabels = new String[n];
-        wireLit = new boolean[n];
-        for (int i = 0; i < n; i++) {
-            Wire wire = wires[i];
-            LogicNode<LogicKey> from = byId.get(wire.from());
-            LogicNode<LogicKey> to = byId.get(wire.to());
-            wireOut[i] = from == null ? -1 : portIndex(from.type().outputs(from.settings()), wire.output());
-            wireIn[i] = to == null ? -1 : portIndex(to.type().inputs(to.settings()), wire.input());
-            wireTypes[i] = from == null || wireOut[i] < 0
-                    ? PortType.EVENT
-                    : from.type().outputs(from.settings()).get(wireOut[i]).type();
-        }
-        Wire chosen = selectedWire;
-        if (chosen != null && !list.contains(chosen)) {
-            selectedWire = null;
-        }
-        updateBounds();
-        refreshWireLabels();
-        refreshLiveLines();
-        if (panelMatches()) {
-            // Same boxes; the notes and buttons above and between them may have changed.
-            layoutPanel();
-        } else {
-            rebuildPanel();
-        }
-    }
-
-    private static int portIndex(List<Port> ports, String name) {
-        for (int i = 0; i < ports.size(); i++) {
-            if (ports.get(i).name().equals(name)) {
-                return i;
-            }
-        }
-        return -1;
     }
 
     private EditorNote.Labels clientLabels() {
@@ -903,68 +702,6 @@ public final class LogicEditorScreen extends ExtractScreen {
             }
         }
         return null;
-    }
-
-    private void updateBounds() {
-        EditorGraph<LogicKey> current = graph;
-        int minX = 0;
-        int minY = 0;
-        int maxX = view.viewWidth();
-        int maxY = view.viewHeight();
-        if (current != null && current.size() > 0) {
-            minX = Integer.MAX_VALUE;
-            minY = Integer.MAX_VALUE;
-            maxX = Integer.MIN_VALUE;
-            maxY = Integer.MIN_VALUE;
-            for (LogicNode<LogicKey> node : current.nodes()) {
-                minX = Math.min(minX, node.x());
-                minY = Math.min(minY, node.y());
-                maxX = Math.max(maxX, node.x() + width(node));
-                maxY = Math.max(maxY, node.y() + height(node));
-            }
-        }
-        int padX = view.viewWidth() / 2;
-        int padY = view.viewHeight() / 2;
-        view.setContent(minX - padX, minY - padY, maxX + padX, maxY + padY, 24);
-    }
-
-    private void centreView() {
-        EditorGraph<LogicKey> current = graph;
-        if (current == null || current.size() == 0) {
-            view.centreOn(view.viewWidth() / 2, view.viewHeight() / 2);
-            return;
-        }
-        int minX = Integer.MAX_VALUE;
-        int minY = Integer.MAX_VALUE;
-        int maxX = Integer.MIN_VALUE;
-        int maxY = Integer.MIN_VALUE;
-        for (LogicNode<LogicKey> node : current.nodes()) {
-            minX = Math.min(minX, node.x());
-            minY = Math.min(minY, node.y());
-            maxX = Math.max(maxX, node.x() + width(node));
-            maxY = Math.max(maxY, node.y() + height(node));
-        }
-        view.centreOn((minX + maxX) / 2, (minY + maxY) / 2);
-    }
-
-    private void refreshWireLabels() {
-        EditorPayloads.Live current = live;
-        for (int i = 0; i < wires.length; i++) {
-            wireLabels[i] = null;
-            wireLit[i] = false;
-            Object2LongOpenHashMap<String> outputs = liveValues.get(wires[i].from());
-            if (current == null || outputs == null || !outputs.containsKey(wires[i].output())) {
-                continue;
-            }
-            long value = outputs.getLong(wires[i].output());
-            switch (wireTypes[i]) {
-                case NUMBER -> wireLabels[i] = InfoFormat.number(value);
-                case YES_NO -> wireLabels[i] = I18n.get(value != 0 ? EditorTexts.VALUE_YES : EditorTexts.VALUE_NO);
-                case EVENT -> wireLit[i] = current.runs() > 0 && value == current.runs();
-                default -> {
-                }
-            }
-        }
     }
 
     /** Draws {@code key}'s icon: {@code icon} (from {@link #icon}), or the sprite of a key of another stored kind. */
@@ -999,63 +736,12 @@ public final class LogicEditorScreen extends ExtractScreen {
         };
     }
 
-    private int height(LogicNode<?> node) {
-        return NodeArt.height(node);
-    }
-
-    private int width(LogicNode<?> node) {
-        return widths.getOrDefault(node.id(), NodeLayout.WIDTH);
-    }
-
-    /** A new node's width before it has settings: its title's. */
-    private int width(NodeType type) {
-        return NodeLayout.width(font.width(title(type)), 0);
-    }
-
-    /**
-     * Rebuilds the live lines inside nodes from the last live values: the watched count or value, a state, the time a
-     * delay has left. Called when values arrive, when the graph changes and every tick while a delay counts down.
-     */
-    private void refreshLiveLines() {
-        liveLines.clear();
-        liveColours.clear();
-        liveTips.clear();
-        liveCountdown = false;
-        EditorGraph<LogicKey> current = graph;
-        if (current == null || live == null || minecraft == null || Minecraft.getInstance().level == null) {
-            return;
-        }
-        long now = Minecraft.getInstance().level.getGameTime();
-        for (LogicNode<LogicKey> node : current.nodes()) {
-            Optional<LiveLine.Spec> found = LiveLine.of(node.type());
-            Object2LongOpenHashMap<String> values = liveValues.get(node.id());
-            if (found.isEmpty() || values == null || !values.containsKey(found.get().entry())) {
-                continue;
-            }
-            LiveLine.Spec spec = found.get();
-            NodeArt.Live line = NodeArt.live(node, spec, values.getLong(spec.entry()), now);
-            liveCountdown |= line.countdown();
-            String text = line.text();
-            int colour = line.colour();
-            List<Component> tips = new ArrayList<>(line.tips());
-            int room = NodeLayout.lineRoom(width(node));
-            if (TextFit.cut(text, room, font::width) && spec.format() != LiveLine.Format.CROSSING) {
-                tips.add(Component.literal(text));
-            }
-            liveLines.put(node.id(), TextFit.fit(text, room, font::width));
-            liveColours.put(node.id(), colour);
-            if (!tips.isEmpty()) {
-                liveTips.put(node.id(), tips);
-            }
-        }
-    }
-
     // ---- settings panel
 
     /** Whether the panel shows the selected node's current settings (same node, same visible and wired settings). */
     private boolean panelMatches() {
-        LogicNode<LogicKey> node = selected >= 0 ? byId.get(selected) : null;
-        EditorGraph<LogicKey> current = graph;
+        LogicNode<LogicKey> node = selectedNode();
+        EditorGraph<LogicKey> current = canvas.graph();
         if (node == null || current == null) {
             return panelNode == -1;
         }
@@ -1076,6 +762,11 @@ public final class LogicEditorScreen extends ExtractScreen {
 
     private int panelNode = -1;
 
+    private @Nullable LogicNode<LogicKey> selectedNode() {
+        int selected = canvas.selected();
+        return selected >= 0 ? canvas.node(selected) : null;
+    }
+
     /** Makes the panel's text boxes for the selected node anew and lays the panel out. */
     private void rebuildPanel() {
         for (Entry entry : entries) {
@@ -1087,8 +778,8 @@ public final class LogicEditorScreen extends ExtractScreen {
             }
         }
         entries.clear();
-        LogicNode<LogicKey> node = selected >= 0 && !showHistory ? byId.get(selected) : null;
-        EditorGraph<LogicKey> current = graph;
+        LogicNode<LogicKey> node = showHistory ? null : selectedNode();
+        EditorGraph<LogicKey> current = canvas.graph();
         panelNode = node == null ? -1 : node.id();
         if (node != null && current != null) {
             LogicGraph<LogicKey> snapshot = current.snapshot();
@@ -1182,7 +873,7 @@ public final class LogicEditorScreen extends ExtractScreen {
 
     /** Changes one setting of node {@code id}; typing into one box is one undo step. */
     private void setSetting(int id, String setting, SettingValue<LogicKey> value, boolean typed) {
-        EditorGraph<LogicKey> current = graph;
+        EditorGraph<LogicKey> current = canvas.graph();
         LogicNode<LogicKey> node = current == null ? null : current.node(id);
         if (current == null || node == null || readOnly) {
             return;
@@ -1204,7 +895,7 @@ public final class LogicEditorScreen extends ExtractScreen {
     private void layoutPanel() {
         controls.clear();
         panelLines.clear();
-        LogicNode<LogicKey> node = selected >= 0 ? byId.get(selected) : null;
+        LogicNode<LogicKey> node = selectedNode();
         int width = panel.bodyWidth();
         int y = 2;
         if (showHistory) {
@@ -1240,11 +931,11 @@ public final class LogicEditorScreen extends ExtractScreen {
             panel.setContentHeight(y);
             return;
         }
-        List<EditorNote> nodeNotes = notesByNode.get(node.id());
+        List<EditorNote> nodeNotes = canvas.notes(node.id());
         if (nodeNotes != null) {
             for (EditorNote note : nodeNotes) {
-                for (FormattedCharSequence line : font.split(Component.literal(noteMark(note)).append(noteText(note)),
-                        width)) {
+                for (FormattedCharSequence line : font
+                        .split(Component.literal(NodeCanvas.noteMark(note)).append(NodeCanvas.noteText(note)), width)) {
                     y = line(y, line, note.error() ? StatusPalette.bad() : StatusPalette.warn());
                 }
             }
@@ -1466,12 +1157,6 @@ public final class LogicEditorScreen extends ExtractScreen {
         return found;
     }
 
-    private Component noteText(EditorNote note) {
-        return note.arg().isEmpty()
-                ? Component.translatable(note.key())
-                : Component.translatable(note.key(), note.arg());
-    }
-
     /** Puts the panel's text boxes where the scroll has them; hides those not wholly in the body. */
     private void placeBoxes() {
         for (Entry entry : entries) {
@@ -1487,8 +1172,8 @@ public final class LogicEditorScreen extends ExtractScreen {
         int y = panel.screenY(contentY);
         box.setX(panel.bodyLeft());
         box.setY(y);
-        box.visible = graph != null && y >= panel.bodyTop() && y + BUTTON_HEIGHT <= panel.bodyTop() + panel.bodyHeight()
-                && !underMenu(box);
+        box.visible = canvas.graph() != null && y >= panel.bodyTop()
+                && y + BUTTON_HEIGHT <= panel.bodyTop() + panel.bodyHeight() && !underMenu(box);
     }
 
     /** Whether {@code box} is under the open More menu, which is drawn first and would be covered by it. */
@@ -1502,7 +1187,7 @@ public final class LogicEditorScreen extends ExtractScreen {
         if (readOnly) {
             return;
         }
-        int id = selected;
+        int id = canvas.selected();
         switch (control.kind()) {
             case CHOICE -> {
                 setSetting(id, control.setting(), new SettingValue.Text<>(control.value()), false);
@@ -1538,7 +1223,7 @@ public final class LogicEditorScreen extends ExtractScreen {
                     layoutPanel();
                 }
             }
-            case DELETE -> deleteSelection();
+            case DELETE -> canvas.deleteSelection();
             case PIN -> togglePin(id);
             default -> {
             }
@@ -1549,7 +1234,7 @@ public final class LogicEditorScreen extends ExtractScreen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-        tooltip = null;
+        canvas.beginFrame();
         double ux = scale.toUnits(mouseX);
         double uy = scale.toUnits(mouseY);
         int mx = (int) Math.floor(ux);
@@ -1559,16 +1244,15 @@ public final class LogicEditorScreen extends ExtractScreen {
         int h = scale.height();
         graphics.fill(0, 0, w, h, AccentFrame.outline());
         graphics.fill(1, 1, w - 1, h - 1, AccentFrame.graphite());
-        EditorGraph<LogicKey> current = graph;
-        if (current == null) {
-            TextScale.text(graphics, font, Component.translatable(EditorTexts.LOADING), view.viewX() + 4,
-                    view.viewY() + 4, AccentFrame.label(), false);
+        if (canvas.graph() == null) {
+            TextScale.text(graphics, font, Component.translatable(EditorTexts.LOADING), canvas.view().viewX() + 4,
+                    canvas.view().viewY() + 4, AccentFrame.label(), false);
         } else {
             drawStatus(graphics, mx, my);
-            drawPalette(graphics, mx, my);
-            drawCanvas(graphics, current, ux, uy);
+            canvas.drawPalette(graphics, mx, my);
+            canvas.drawCanvas(graphics, ux, uy);
             drawPanel(graphics, mx, my);
-            drawWhy(graphics, mx, my);
+            canvas.drawWhy(graphics, mx, my);
         }
         for (AccentButton button : menuButtons) {
             button.visible = moreOpen;
@@ -1579,13 +1263,13 @@ public final class LogicEditorScreen extends ExtractScreen {
             graphics.fill(layout.menuX() - 1, menuRowY(0) - 1, layout.menuX() + layout.menuWidth() + 1,
                     menuRowY(menuButtons.size()), AccentFrame.outline());
             if (overMenu(mx, my)) {
-                tooltip = null;
+                canvas.setTooltip(null);
             }
         }
         placeBoxes();
         super.extractRenderState(graphics, mx, my, a);
         scale.pop(graphics);
-        List<Component> lines = tooltip;
+        List<Component> lines = canvas.tooltip();
         if (lines != null) {
             // Long lines (a why reason, a whole status) wrap instead of running off the window.
             List<FormattedCharSequence> wrapped = new ArrayList<>(lines.size());
@@ -1610,15 +1294,17 @@ public final class LogicEditorScreen extends ExtractScreen {
                     ? Component.translatable(EditorTexts.READ_ONLY_PLAIN)
                     : Component.translatable(EditorTexts.READ_ONLY, editor);
             colour = StatusPalette.warn();
-        } else if (errors > 0) {
+        } else if (canvas.errors() > 0) {
             // A problem with the whole graph (too many nodes) has no node to sit on: it goes here.
             EditorNote wide = null;
-            for (EditorNote note : notes) {
+            for (EditorNote note : canvas.notes()) {
                 if (note.node() == GraphError.GRAPH) {
                     wide = note;
                 }
             }
-            status = wide == null ? Component.translatable(EditorTexts.PROBLEMS, errors) : noteText(wide);
+            status = wide == null
+                    ? Component.translatable(EditorTexts.PROBLEMS, canvas.errors())
+                    : NodeCanvas.noteText(wide);
             colour = StatusPalette.bad();
         } else if (dirty) {
             status = Component.translatable(EditorTexts.UNSAVED);
@@ -1645,316 +1331,25 @@ public final class LogicEditorScreen extends ExtractScreen {
         TextScale.text(graphics, font, TextFit.fit(full, room, font::width), x, 4, colour, false);
         if (my >= 2 && my < 2 + BUTTON_HEIGHT) {
             if (mx >= x && mx < x + room && TextFit.cut(full, room, font::width)) {
-                tooltip = List.of(status);
+                canvas.setTooltip(List.of(status));
             }
             EditBox box = nameBox;
             // The name box shows the start of a long name; its whole text is the tooltip while it is not edited.
             if (box != null && !box.isFocused() && mx >= layout.nameX() && mx < layout.nameX() + layout.nameWidth()
                     && TextFit.cut(box.getValue(), box.getInnerWidth(), font::width)) {
-                tooltip = List.of(Component.literal(box.getValue()));
+                canvas.setTooltip(List.of(Component.literal(box.getValue())));
             }
         }
-    }
-
-    private void drawPalette(GuiGraphicsExtractor graphics, int mx, int my) {
-        boolean filtering = drag == Drag.WIRE || pending;
-        String heading = filtering
-                ? EditorTexts.PALETTE_PICK
-                : paletteAll ? EditorTexts.PALETTE_ALL : EditorTexts.PALETTE_COMMON;
-        palette.begin(graphics, font, Component.translatable(heading), PANEL_STYLE);
-        if (paletteHeading(mx, my)) {
-            tooltip = List.of(Component.translatable(paletteAll ? EditorTexts.SHOW_COMMON : EditorTexts.SHOW_ALL));
-        }
-        int hovered = palette.bodyContains(mx, my) ? (int) Math.floor(palette.contentY(my) / ROW) : -1;
-        for (int i = 0; i < rows.size(); i++) {
-            if (!palette.shows(i * ROW, ROW)) {
-                continue;
-            }
-            Palette.Row row = rows.get(i);
-            int y = palette.screenY(i * ROW);
-            int x = palette.bodyLeft();
-            if (row.type().isEmpty()) {
-                TextScale.text(graphics, font, I18n.get(row.category().nameKey()), x, y + ROW_TEXT,
-                        NodeArt.categoryColour(row.category()), false);
-                continue;
-            }
-            NodeType type = row.type().get();
-            boolean usable = editable() && (!filtering || accepts[i]);
-            if (i == hovered && usable) {
-                graphics.fill(x - 1, y, x + palette.bodyWidth(), y + ROW, HOVER);
-            }
-            graphics.fill(x + 1, y + ROW_TEXT + 2, x + 4, y + ROW_TEXT + 5,
-                    usable ? NodeArt.categoryColour(type.category()) : Accent.palette().dim());
-            TextScale.text(graphics, font, paletteTitles.getOrDefault(type, ""), x + 7, y + ROW_TEXT,
-                    usable ? AccentFrame.text() : Accent.palette().dim(), false);
-            if (i == hovered && filtering && !accepts[i] && i < reasons.size()) {
-                tooltip = List.of(Component.literal(title(type)), reasons.get(i));
-            } else if (i == hovered) {
-                // The whole name and what the node does.
-                tooltip = List.of(Component.literal(title(type)),
-                        Component.translatable(type.descriptionKey()).withStyle(ChatFormatting.GRAY));
-            }
-        }
-        palette.end(graphics);
-    }
-
-    /** Works out which palette rows take the wire being dragged (or waiting), with the reason for the rest. */
-    private void filterPalette() {
-        reasons.clear();
-        Component typeName = Component.translatable(wireType.nameKey());
-        for (int i = 0; i < rows.size(); i++) {
-            Optional<NodeType> type = rows.get(i).type();
-            accepts[i] = type.isPresent() && Palette.joinPort(type.get(), wireType, wireFromOutput).isPresent();
-            reasons.add(Component.translatable(wireFromOutput ? EditorTexts.TAKES_NO : EditorTexts.GIVES_NO, typeName));
-        }
-    }
-
-    private void drawCanvas(GuiGraphicsExtractor graphics, EditorGraph<LogicKey> current, double ux, double uy) {
-        int left = view.viewX();
-        int top = view.viewY();
-        int right = left + view.viewWidth();
-        int bottom = top + view.viewHeight();
-        graphics.fill(left - 1, top - 1, right + 1, bottom + 1, AccentFrame.outline());
-        graphics.enableScissor(left, top, right, bottom);
-        graphics.fill(left, top, right, bottom, CANVAS);
-        int firstX = view.scrollX() - Math.floorMod(view.scrollX(), GRID);
-        for (int x = view.screenX(firstX); x < right; x += GRID) {
-            graphics.fill(x, top, x + 1, bottom, GRID_COLOUR);
-        }
-        int firstY = view.scrollY() - Math.floorMod(view.scrollY(), GRID);
-        for (int y = view.screenY(firstY); y < bottom; y += GRID) {
-            graphics.fill(left, y, right, y + 1, GRID_COLOUR);
-        }
-        double cx = view.canvasX(ux);
-        double cy = view.canvasY(uy);
-        boolean overCanvas = view.contains(ux, uy) && drag != Drag.PALETTE;
-        for (int i = 0; i < wires.length; i++) {
-            drawWire(graphics, i);
-        }
-        int hoverNode = overCanvas && drag == Drag.NONE ? nodeAt(cx, cy) : -1;
-        for (LogicNode<LogicKey> node : current.nodes()) {
-            drawNode(graphics, node, node.id() == hoverNode, cx, cy, overCanvas);
-        }
-        CanvasFade.draw(graphics, left, top, right, bottom, CANVAS);
-        if (drag == Drag.WIRE || pending) {
-            LogicNode<LogicKey> from = byId.get(wireNode);
-            if (from != null) {
-                int port = wireFromOutput
-                        ? portIndex(from.type().outputs(from.settings()), wirePort)
-                        : portIndex(from.type().inputs(from.settings()), wirePort);
-                int px = view.screenX(from.x()) + NodeLayout.portX(wireFromOutput, width(from));
-                int py = view.screenY(from.y()) + NodeLayout.portY(Math.max(0, port));
-                int ex = view.screenX((int) Math.round(wireX));
-                int ey = view.screenY((int) Math.round(wireY));
-                int count = wireFromOutput
-                        ? RightAngleWire.route(px, py, ex, ey, STUB, route)
-                        : RightAngleWire.route(ex, ey, px, py, STUB, route);
-                RightAngleWire.draw(graphics, route, count, NodeArt.thickness(wireType), NodeArt.portColour(wireType));
-            }
-        }
-        NodeType dragged = paletteType;
-        if (drag == Drag.PALETTE && dragged != null && view.contains(ux, uy)) {
-            int x = (int) Math.floor(ux) - width(dragged) / 2;
-            int y = (int) Math.floor(uy) - NodeLayout.HEADER / 2;
-            graphics.outline(x, y, width(dragged),
-                    NodeLayout.height(dragged.inputs(NodeSettings.empty()).size(),
-                            dragged.outputs(NodeSettings.empty()).size(), LiveLine.has(dragged)),
-                    NodeArt.categoryColour(dragged.category()));
-        }
-        graphics.disableScissor();
-    }
-
-    private void drawWire(GuiGraphicsExtractor graphics, int i) {
-        Wire wire = wires[i];
-        LogicNode<LogicKey> from = byId.get(wire.from());
-        LogicNode<LogicKey> to = byId.get(wire.to());
-        if (from == null || to == null || wireOut[i] < 0 || wireIn[i] < 0) {
-            return;
-        }
-        int count = route(from, wireOut[i], to, wireIn[i]);
-        PortType type = wireTypes[i];
-        int colour = wireLit[i] ? 0xFFFFC070 : NodeArt.portColour(type);
-        if (wire.equals(selectedWire)) {
-            RightAngleWire.draw(graphics, route, count, NodeArt.thickness(type) + 2, SELECTED);
-        }
-        RightAngleWire.draw(graphics, route, count, NodeArt.thickness(type), colour);
-        String label = wireLabels[i];
-        if (label != null) {
-            RightAngleWire.labelPoint(route, count, labelAt);
-            int width = font.width(label);
-            int x = labelAt[0] - width / 2;
-            int y = labelAt[1] - 4;
-            graphics.fill(x - 1, y - 1, x + width + 1, y + 8, LIVE_BACK);
-            TextScale.text(graphics, font, label, x, y, 0xFFFFFFFF, false);
-        }
-    }
-
-    /** Routes the wire from {@code from}'s output {@code out} to {@code to}'s input {@code in} into {@link #route}. */
-    private int route(LogicNode<LogicKey> from, int out, LogicNode<LogicKey> to, int in) {
-        return RightAngleWire.route(view.screenX(from.x()) + width(from) + 3,
-                view.screenY(from.y()) + NodeLayout.portY(out), view.screenX(to.x()) - 3,
-                view.screenY(to.y()) + NodeLayout.portY(in), STUB, route);
-    }
-
-    private void drawNode(GuiGraphicsExtractor graphics, LogicNode<LogicKey> node, boolean hovered, double cx,
-            double cy, boolean overCanvas) {
-        int x = view.screenX(node.x());
-        int y = view.screenY(node.y());
-        int height = height(node);
-        int width = width(node);
-        if (x > view.viewX() + view.viewWidth() + 8 || y > view.viewY() + view.viewHeight() + 8
-                || x + width < view.viewX() - 8 || y + height < view.viewY() - 8) {
-            return;
-        }
-        List<EditorNote> nodeNotes = notesByNode.get(node.id());
-        boolean error = false;
-        boolean warning = false;
-        if (nodeNotes != null) {
-            for (EditorNote note : nodeNotes) {
-                error |= note.error();
-                warning |= !note.error();
-            }
-        }
-        boolean why = inWhy(node.id());
-        int edge = node.id() == selected
-                ? SELECTED
-                : error ? StatusPalette.bad() : why ? WHY_MARK : warning ? StatusPalette.warn() : 0;
-        if (edge != 0) {
-            graphics.fill(x - 2, y - 2, x + width + 2, y + height + 2, edge);
-        }
-        String shownTitle = nodeTitles.getOrDefault(node.id(), "");
-        String summary = summaries.get(node.id());
-        NodeArt.body(graphics, font, x, y, width, height, node.type().category(), shownTitle, summary,
-                liveLines.get(node.id()), liveColours.get(node.id()));
-        Object2LongOpenHashMap<String> nodeValues = live == null ? null : liveValues.get(node.id());
-        NodeArt.stepRows(graphics, font, x, y, width, node,
-                nodeValues == null ? 0 : nodeValues.getOrDefault(Sequences.STEP, 0L));
-        double ry = cy - node.y();
-        boolean overBody = hovered && cx - node.x() >= 3 && cx - node.x() < width - 3;
-        String fullSummary = fullSummaries.get(node.id());
-        if (overBody && ry >= NodeLayout.SUMMARY_TOP - 1 && ry < NodeLayout.SUMMARY_TOP + 9 && fullSummary != null
-                && !fullSummary.equals(summary)) {
-            tooltip = List.of(Component.literal(fullSummary));
-        }
-        List<Component> liveTip = liveTips.get(node.id());
-        if (overBody && liveTip != null && ry >= NodeLayout.LIVE_TOP - 1 && ry < NodeLayout.LIVE_TOP + 9) {
-            tooltip = liveTip;
-        }
-        String fullTitle = title(node.type());
-        if (hovered && !fullTitle.equals(shownTitle) && NodeLayout.onHeader(width, cx - node.x(), ry)) {
-            tooltip = List.of(Component.literal(fullTitle));
-        }
-        if (pins.contains(node.id())) {
-            // Pinned to the controller screen: a small mark at the title's right end, left of a note badge.
-            int px = x + width - (error || warning ? 15 : 8);
-            graphics.fill(px + 1, y + 3, px + 5, y + 7, PIN_MARK);
-            graphics.fill(px + 2, y + 7, px + 4, y + NodeLayout.HEADER - 1, PIN_MARK);
-            if (hovered && cx - node.x() >= px - x && cx - node.x() < px - x + 6 && cy - node.y() < NodeLayout.HEADER) {
-                tooltip = List.of(Component.translatable(EditorTexts.PINNED_MARK));
-            }
-        }
-        if (error || warning) {
-            int bx = x + width - 8;
-            graphics.fill(bx, y + 2, bx + 6, y + NodeLayout.HEADER - 1,
-                    error ? StatusPalette.bad() : StatusPalette.warn());
-            if (error) {
-                // A cross for an error, an exclamation mark for a warning, so the badge reads without colour.
-                graphics.fill(bx + 1, y + 3, bx + 2, y + 4, 0xFF000000);
-                graphics.fill(bx + 4, y + 3, bx + 5, y + 4, 0xFF000000);
-                graphics.fill(bx + 2, y + 4, bx + 4, y + 6, 0xFF000000);
-                graphics.fill(bx + 1, y + 6, bx + 2, y + 7, 0xFF000000);
-                graphics.fill(bx + 4, y + 6, bx + 5, y + 7, 0xFF000000);
-            } else {
-                graphics.fill(bx + 2, y + 3, bx + 4, y + 6, 0xFF000000);
-                graphics.fill(bx + 2, y + 7, bx + 4, y + 8, 0xFF000000);
-            }
-        }
-        if (hovered && nodeNotes != null && NodeLayout.onHeader(width, cx - node.x(), cy - node.y())) {
-            List<Component> lines = new ArrayList<>();
-            if (!fullTitle.equals(shownTitle)) {
-                lines.add(Component.literal(fullTitle));
-            }
-            for (EditorNote note : nodeNotes) {
-                lines.add(Component.literal(noteMark(note)).append(noteText(note))
-                        .withColor(note.error() ? StatusPalette.bad() : StatusPalette.warn()));
-            }
-            tooltip = lines;
-        }
-        List<Port> inputs = node.type().inputs(node.settings());
-        List<Port> outputs = node.type().outputs(node.settings());
-        int hit = overCanvas
-                ? NodeLayout.portAt(inputs.size(), outputs.size(), width, cx - node.x(), cy - node.y())
-                : NodeLayout.MISS;
-        for (int i = 0; i < inputs.size(); i++) {
-            Port port = inputs.get(i);
-            boolean bad = portError(nodeNotes, port.name());
-            NodeArt.port(graphics, port.type(), x, y + NodeLayout.portY(i), bad);
-            if (hit != NodeLayout.MISS && !NodeLayout.hitOutput(hit) && NodeLayout.hitIndex(hit) == i) {
-                tooltip = portTooltip(node, port, false);
-            }
-        }
-        for (int i = 0; i < outputs.size(); i++) {
-            Port port = outputs.get(i);
-            NodeArt.port(graphics, port.type(), x + width, y + NodeLayout.portY(i), false);
-            if (hit != NodeLayout.MISS && NodeLayout.hitOutput(hit) && NodeLayout.hitIndex(hit) == i) {
-                tooltip = portTooltip(node, port, true);
-            }
-        }
-    }
-
-    private static boolean portError(@Nullable List<EditorNote> notes, String port) {
-        if (notes == null) {
-            return false;
-        }
-        for (EditorNote note : notes) {
-            if (note.error() && note.port().equals(port)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private boolean inWhy(int id) {
-        EditorPayloads.Live current = live;
-        if (current == null) {
-            return false;
-        }
-        for (EditorPayloads.Why why : current.why()) {
-            if (why.node() == id) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private List<Component> portTooltip(LogicNode<LogicKey> node, Port port, boolean output) {
-        List<Component> lines = new ArrayList<>(2);
-        lines.add(
-                Component
-                        .translatable(EditorTexts.PORT, Component.translatable(port.nameKey()),
-                                Component.translatable(port.type().nameKey()))
-                        .withColor(NodeArt.portColour(port.type())));
-        Object2LongOpenHashMap<String> values = liveValues.get(node.id());
-        EditorPayloads.Live current = live;
-        if (output && values != null && current != null && values.containsKey(port.name())) {
-            long value = values.getLong(port.name());
-            lines.add(switch (port.type()) {
-                case NUMBER -> Component.literal(InfoFormat.number(value));
-                case YES_NO -> Component.translatable(value != 0 ? EditorTexts.VALUE_YES : EditorTexts.VALUE_NO);
-                case EVENT -> Component.translatable(
-                        current.runs() > 0 && value == current.runs() ? EditorTexts.FIRED : EditorTexts.NOT_FIRED);
-                default -> Component.empty();
-            });
-        }
-        return lines;
     }
 
     private void drawPanel(GuiGraphicsExtractor graphics, int mx, int my) {
-        LogicNode<LogicKey> node = selected >= 0 ? byId.get(selected) : null;
+        LogicNode<LogicKey> node = selectedNode();
         Component heading = showHistory
                 ? Component.translatable(EditorTexts.HISTORY)
-                : node == null ? Component.translatable(EditorTexts.SETTINGS) : Component.literal(title(node.type()));
-        panel.begin(graphics, font, heading, PANEL_STYLE);
+                : node == null
+                        ? Component.translatable(EditorTexts.SETTINGS)
+                        : Component.literal(canvas.title(node.type()));
+        panel.begin(graphics, font, heading, NodeCanvas.PANEL_STYLE);
         int lineIndex = 0;
         int left = panel.bodyLeft();
         for (Control control : controls) {
@@ -1976,7 +1371,7 @@ public final class LogicEditorScreen extends ExtractScreen {
             drawControl(graphics, control, x, y, hovered);
             if (control.kind() != ControlKind.RESULT && !control.shown().equals(control.full()) && mx >= x && my >= y
                     && mx < x + control.width() && my < y + control.height() && panel.bodyContains(mx, my)) {
-                tooltip = List.of(Component.literal(control.full()));
+                canvas.setTooltip(List.of(Component.literal(control.full())));
             }
         }
         panel.end(graphics);
@@ -2012,7 +1407,7 @@ public final class LogicEditorScreen extends ExtractScreen {
             case RESULT -> {
                 if (hovered) {
                     graphics.fill(x, y, x + w, y + h, HOVER);
-                    tooltip = List.of(Component.literal(shown));
+                    canvas.setTooltip(List.of(Component.literal(shown)));
                 }
                 drawKey(graphics, control.key(), control.icon(), x + 1, y + 1);
             }
@@ -2039,136 +1434,6 @@ public final class LogicEditorScreen extends ExtractScreen {
                 key == null ? ItemStack.EMPTY : icon(key), colour, on);
     }
 
-    private void drawWhy(GuiGraphicsExtractor graphics, int mx, int my) {
-        int left = view.viewX() - 1;
-        int top = view.viewY() + view.viewHeight() + 2;
-        int width = view.viewWidth() + 2;
-        graphics.fill(left, top, left + width, top + WHY_HEIGHT, AccentFrame.outline());
-        graphics.fill(left + 1, top + 1, left + width - 1, top + WHY_HEIGHT - 1, AccentFrame.slot());
-        Component text;
-        int colour;
-        boolean reasons = false;
-        Component shown = flash;
-        if (shown != null && Util.getMillis() < flashUntil) {
-            text = shown;
-            colour = flashColour;
-        } else if (whyLine != null) {
-            text = whyLine;
-            colour = whyLines.isEmpty() ? StatusPalette.good() : WHY_MARK;
-            reasons = !whyLines.isEmpty();
-        } else {
-            text = Component.translatable(EditorTexts.HELP);
-            colour = AccentFrame.label();
-        }
-        String full = text.getString();
-        TextScale.text(graphics, font, TextFit.fit(full, width - 6, font::width), left + 3, top + 2, colour, false);
-        if (whyOpen && !whyLines.isEmpty()) {
-            drawWhyPanel(graphics, left, top, width, mx, my);
-        }
-        if (mx >= left && my >= top && mx < left + width && my < top + WHY_HEIGHT) {
-            // The why line's tooltip lists every reason in full; any other line shortened here shows whole.
-            if (reasons) {
-                tooltip = whyLines;
-            } else if (TextFit.cut(full, width - 6, font::width)) {
-                tooltip = List.of(text);
-            }
-        }
-    }
-
-    /** The why panel's rows, newest step first as the server sent them, over the canvas bottom. */
-    private void drawWhyPanel(GuiGraphicsExtractor graphics, int left, int whyTop, int width, int mx, int my) {
-        int rows = Math.min(whyLines.size(), WHY_ROWS);
-        int height = rows * ROW + 2;
-        int top = whyTop - height - 2;
-        graphics.fill(left, top, left + width, top + height, AccentFrame.outline());
-        graphics.fill(left + 1, top + 1, left + width - 1, top + height - 1, AccentFrame.slot());
-        for (int i = 0; i < rows; i++) {
-            int y = top + 1 + i * ROW;
-            boolean hovered = mx >= left && mx < left + width && my >= y && my < y + ROW;
-            if (hovered) {
-                graphics.fill(left + 1, y, left + width - 1, y + ROW, AccentFrame.accentDim());
-            }
-            String text = whyLines.get(i).getString();
-            TextScale.text(graphics, font, TextFit.fit(text, width - 8, font::width), left + 4, y + (ROW - 8) / 2 + 1,
-                    hovered ? AccentFrame.text() : WHY_MARK, false);
-        }
-    }
-
-    /** A click while the why line or panel is there: toggles the panel, or selects the node of the row clicked. */
-    private boolean clickWhy(double x, double y) {
-        int left = view.viewX() - 1;
-        int whyTop = view.viewY() + view.viewHeight() + 2;
-        int width = view.viewWidth() + 2;
-        if (whyLines.isEmpty()) {
-            whyOpen = false;
-            return false;
-        }
-        if (x >= left && x < left + width && y >= whyTop && y < whyTop + WHY_HEIGHT) {
-            whyOpen = !whyOpen;
-            return true;
-        }
-        if (!whyOpen) {
-            return false;
-        }
-        whyOpen = false;
-        int rows = Math.min(whyLines.size(), WHY_ROWS);
-        int top = whyTop - (rows * ROW + 2) - 2;
-        if (x >= left && x < left + width && y >= top && y < whyTop) {
-            int row = Math.clamp((int) (y - top - 1) / ROW, 0, rows - 1);
-            EditorGraph<LogicKey> current = graph;
-            List<EditorPayloads.Why> steps = live == null ? List.of() : live.why();
-            if (current != null && row < steps.size()) {
-                LogicNode<LogicKey> node = byId.get(steps.get(row).node());
-                if (node != null) {
-                    select(node.id());
-                    view.centreOn(node.x() + width(node) / 2, node.y() + height(node) / 2);
-                }
-            }
-        }
-        return true;
-    }
-
-    // ---- hit tests
-
-    /** The topmost node at canvas point ({@code cx}, {@code cy}), or -1. */
-    private int nodeAt(double cx, double cy) {
-        EditorGraph<LogicKey> current = graph;
-        if (current == null) {
-            return -1;
-        }
-        List<LogicNode<LogicKey>> nodes = current.nodes();
-        for (int i = nodes.size() - 1; i >= 0; i--) {
-            LogicNode<LogicKey> node = nodes.get(i);
-            List<Port> outputs = node.type().outputs(node.settings());
-            double x = cx - node.x();
-            double y = cy - node.y();
-            int width = width(node);
-            if (NodeLayout.portAt(node.type().inputs(node.settings()).size(), outputs.size(), width, x,
-                    y) != NodeLayout.MISS
-                    || NodeLayout.inside(node.type().inputs(node.settings()).size(), outputs.size(),
-                            LiveLine.has(node.type()), width, x, y)) {
-                return node.id();
-            }
-        }
-        return -1;
-    }
-
-    /** The wire near screen point ({@code ux}, {@code uy}), or null. */
-    private @Nullable Wire wireAt(double ux, double uy) {
-        for (int i = wires.length - 1; i >= 0; i--) {
-            LogicNode<LogicKey> from = byId.get(wires[i].from());
-            LogicNode<LogicKey> to = byId.get(wires[i].to());
-            if (from == null || to == null || wireOut[i] < 0 || wireIn[i] < 0) {
-                continue;
-            }
-            int count = route(from, wireOut[i], to, wireIn[i]);
-            if (RightAngleWire.near(route, count, ux, uy, 2)) {
-                return wires[i];
-            }
-        }
-        return null;
-    }
-
     // ---- input
 
     private MouseButtonEvent units(MouseButtonEvent event) {
@@ -2186,7 +1451,7 @@ public final class LogicEditorScreen extends ExtractScreen {
         if (super.mouseClicked(event, doubleClick)) {
             return true;
         }
-        if (!moreOpen && event.button() == 0 && clickWhy(event.x(), event.y())) {
+        if (!moreOpen && event.button() == 0 && canvas.clickWhy(event.x(), event.y())) {
             return true;
         }
         if (moreOpen) {
@@ -2197,14 +1462,11 @@ public final class LogicEditorScreen extends ExtractScreen {
             return true;
         }
         setFocused(null);
-        EditorGraph<LogicKey> current = graph;
-        if (current == null) {
+        if (canvas.graph() == null) {
             return false;
         }
         double ux = event.x();
         double uy = event.y();
-        pressX = ux;
-        pressY = uy;
         if (panel.bodyContains(ux, uy)) {
             if (event.button() == 0) {
                 for (Control control : controls) {
@@ -2219,311 +1481,32 @@ public final class LogicEditorScreen extends ExtractScreen {
             }
             return true;
         }
-        if (event.button() == 0 && paletteHeading(ux, uy)) {
-            // The heading switches between the common node types and all of them.
-            paletteAll = !paletteAll;
-            LogicEditorPrefs.setPaletteAll(paletteAll);
-            rows = Palette.rows(paletteAll);
-            palette.setContentHeight(rows.size() * ROW);
-            if (drag == Drag.WIRE || pending) {
-                filterPalette();
-            }
-            return true;
-        }
-        if (palette.bodyContains(ux, uy)) {
-            int row = (int) Math.floor(palette.contentY(uy) / ROW);
-            if (event.button() == 0 && editable() && row >= 0 && row < rows.size()) {
-                Optional<NodeType> type = rows.get(row).type();
-                boolean filtering = pending;
-                if (type.isPresent() && (!filtering || accepts[row])) {
-                    paletteType = type.get();
-                    drag = Drag.PALETTE;
-                }
-            }
-            return true;
-        }
-        if (!view.contains(ux, uy)) {
-            return false;
-        }
-        double cx = view.canvasX(ux);
-        double cy = view.canvasY(uy);
-        if (event.button() != 0) {
-            drag = Drag.PAN;
-            return true;
-        }
-        pending = false;
-        List<LogicNode<LogicKey>> nodes = current.nodes();
-        for (int i = nodes.size() - 1; i >= 0; i--) {
-            LogicNode<LogicKey> node = nodes.get(i);
-            List<Port> inputs = node.type().inputs(node.settings());
-            List<Port> outputs = node.type().outputs(node.settings());
-            int hit = NodeLayout.portAt(inputs.size(), outputs.size(), width(node), cx - node.x(), cy - node.y());
-            if (hit != NodeLayout.MISS) {
-                if (editable()) {
-                    startWire(current, node, hit, inputs, outputs, cx, cy);
-                }
-                return true;
-            }
-        }
-        int id = nodeAt(cx, cy);
-        if (id >= 0) {
-            LogicNode<LogicKey> node = byId.get(id);
-            select(id);
-            current.raise(id);
-            if (node != null && editable()) {
-                drag = Drag.NODE;
-                dragNode = id;
-                grabX = cx - node.x();
-                grabY = cy - node.y();
-                dragBefore = current.snapshot();
-            }
-            return true;
-        }
-        Wire wire = wireAt(ux, uy);
-        if (wire != null) {
-            select(-1);
-            selectedWire = wire;
-            return true;
-        }
-        select(-1);
-        selectedWire = null;
-        drag = Drag.PAN;
-        return true;
-    }
-
-    private void startWire(EditorGraph<LogicKey> current, LogicNode<LogicKey> node, int hit, List<Port> inputs,
-            List<Port> outputs, double cx, double cy) {
-        boolean output = NodeLayout.hitOutput(hit);
-        Port port = output ? outputs.get(NodeLayout.hitIndex(hit)) : inputs.get(NodeLayout.hitIndex(hit));
-        Wire existing = output ? null : current.wireInto(node.id(), port.name());
-        if (existing != null) {
-            // Picking up a wire by its end: it comes off the input and follows the mouse from its source.
-            change(g -> g.remove(existing));
-            wireNode = existing.from();
-            wirePort = existing.output();
-            wireFromOutput = true;
-        } else {
-            wireNode = node.id();
-            wirePort = port.name();
-            wireFromOutput = output;
-        }
-        wireType = port.type();
-        wireX = cx;
-        wireY = cy;
-        drag = Drag.WIRE;
-        filterPalette();
-    }
-
-    private void select(int id) {
-        if (selected != id) {
-            selected = id;
-            selectedWire = null;
-            search = "";
-            results = List.of();
-            rebuildPanel();
-        }
+        return canvas.mouseClicked(event.button(), ux, uy);
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent raw, double dx, double dy) {
         MouseButtonEvent event = units(raw);
-        double ux = event.x();
-        double uy = event.y();
-        if (drag == Drag.NONE) {
+        if (!canvas.dragging()) {
             return super.mouseDragged(event, scale.toUnits(dx), scale.toUnits(dy));
         }
-        switch (drag) {
-            case PAN -> view.drag(scale.toUnits(dx), scale.toUnits(dy));
-            case NODE -> moveDragged(ux, uy);
-            case WIRE -> {
-                wireX = view.canvasX(ux);
-                wireY = view.canvasY(uy);
-            }
-            default -> {
-            }
-        }
+        canvas.mouseDragged(event.x(), event.y(), scale.toUnits(dx), scale.toUnits(dy));
         return true;
-    }
-
-    /** Moves the dragged node under the mouse, snapped; the first move of a drag is one undo step. */
-    private void moveDragged(double ux, double uy) {
-        EditorGraph<LogicKey> current = graph;
-        if (current == null) {
-            return;
-        }
-        int x = NodeLayout.snap((int) Math.round(view.canvasX(ux) - grabX));
-        int y = NodeLayout.snap((int) Math.round(view.canvasY(uy) - grabY));
-        LogicGraph<LogicKey> before = dragBefore;
-        if (!current.move(dragNode, x, y)) {
-            return;
-        }
-        if (before != null) {
-            undo.record(before);
-            dragBefore = null;
-            dirty = true;
-            leaveArmed = false;
-            savedPaused = null;
-        }
-        LogicNode<LogicKey> moved = current.node(dragNode);
-        if (moved != null) {
-            byId.put(dragNode, moved);
-        }
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent raw) {
         MouseButtonEvent event = units(raw);
-        Drag ended = drag;
-        drag = Drag.NONE;
-        double ux = event.x();
-        double uy = event.y();
-        switch (ended) {
-            case NODE -> {
-                dragBefore = null;
-                updateBounds();
-            }
-            case WIRE -> dropWire(ux, uy);
-            case PALETTE -> dropPalette(ux, uy);
-            default -> {
-            }
-        }
-        return super.mouseReleased(event) || ended != Drag.NONE;
-    }
-
-    private void dropWire(double ux, double uy) {
-        EditorGraph<LogicKey> current = graph;
-        if (current == null) {
-            return;
-        }
-        if (!view.contains(ux, uy)) {
-            if (palette.contains(ux, uy)) {
-                pending = true;
-            }
-            return;
-        }
-        double cx = view.canvasX(ux);
-        double cy = view.canvasY(uy);
-        List<LogicNode<LogicKey>> nodes = current.nodes();
-        for (int i = nodes.size() - 1; i >= 0; i--) {
-            LogicNode<LogicKey> node = nodes.get(i);
-            List<Port> inputs = node.type().inputs(node.settings());
-            List<Port> outputs = node.type().outputs(node.settings());
-            int hit = NodeLayout.portAt(inputs.size(), outputs.size(), width(node), cx - node.x(), cy - node.y());
-            if (hit == NodeLayout.MISS) {
-                continue;
-            }
-            boolean output = NodeLayout.hitOutput(hit);
-            Port port = output ? outputs.get(NodeLayout.hitIndex(hit)) : inputs.get(NodeLayout.hitIndex(hit));
-            if (output != wireFromOutput) {
-                connect(current, node.id(), port);
-            }
-            // An output onto an output (or a click on a port without a drag) makes nothing.
-            return;
-        }
-        int target = nodeAt(cx, cy);
-        LogicNode<LogicKey> onto = target < 0 ? null : byId.get(target);
-        if (onto == null) {
-            // Dropped on empty space: the palette offers the nodes that take the wire, to place here.
-            pending = true;
-            wireX = cx;
-            wireY = cy;
-            return;
-        }
-        // Dropped on a node's body: join its first port that takes the wire.
-        List<Port> ports = wireFromOutput ? onto.type().inputs(onto.settings()) : onto.type().outputs(onto.settings());
-        for (Port port : ports) {
-            if (port.type() == wireType) {
-                connect(current, onto.id(), port);
-                return;
-            }
-        }
-        flash(Component.literal(title(onto.type()) + " ")
-                .append(Component.translatable(wireFromOutput ? EditorTexts.TAKES_NO : EditorTexts.GIVES_NO,
-                        Component.translatable(wireType.nameKey()))),
-                StatusPalette.bad());
-    }
-
-    private void connect(EditorGraph<LogicKey> current, int node, Port port) {
-        int from = wireFromOutput ? wireNode : node;
-        String output = wireFromOutput ? wirePort : port.name();
-        int to = wireFromOutput ? node : wireNode;
-        String input = wireFromOutput ? port.name() : wirePort;
-        EditorGraph.Connect[] result = {EditorGraph.Connect.MISSING};
-        change(g -> {
-            result[0] = g.connect(from, output, to, input);
-            return result[0].made();
-        });
-        if (result[0] == EditorGraph.Connect.WRONG_TYPE) {
-            LogicNode<LogicKey> target = current.node(to);
-            PortType type = target == null ? port.type() : EditorGraph.input(target, input).orElse(port).type();
-            flash(Component.translatable(type.wrongTypeKey()), StatusPalette.bad());
-        } else if (result[0] == EditorGraph.Connect.SAME_NODE) {
-            flash(Component.translatable(EditorTexts.SAME_NODE), StatusPalette.bad());
-        }
-    }
-
-    private void dropPalette(double ux, double uy) {
-        NodeType type = paletteType;
-        paletteType = null;
-        EditorGraph<LogicKey> current = graph;
-        if (type == null || current == null) {
-            return;
-        }
-        boolean click = Math.abs(ux - pressX) < 3 && Math.abs(uy - pressY) < 3;
-        int x;
-        int y;
-        if (view.contains(ux, uy) && !click) {
-            x = (int) Math.round(view.canvasX(ux)) - width(type) / 2;
-            y = (int) Math.round(view.canvasY(uy)) - NodeLayout.HEADER / 2;
-        } else if (click && pending) {
-            x = (int) Math.round(wireX) - (wireFromOutput ? 0 : width(type));
-            y = (int) Math.round(wireY) - NodeLayout.PORT_TOP;
-        } else if (click) {
-            x = view.scrollX() + view.viewWidth() / 2 - width(type) / 2;
-            y = view.scrollY() + view.viewHeight() / 3;
-        } else {
-            return;
-        }
-        addNode(current, type, NodeLayout.snap(x), NodeLayout.snap(y));
-    }
-
-    private void addNode(EditorGraph<LogicKey> current, NodeType type, int x, int y) {
-        if (current.size() >= maxNodes) {
-            flash(Component.translatable(EditorTexts.FULL, maxNodes), StatusPalette.bad());
-            return;
-        }
-        boolean joining = pending;
-        pending = false;
-        Optional<String> port = joining ? Palette.joinPort(type, wireType, wireFromOutput) : Optional.empty();
-        NodeSettings<LogicKey> settings = port.isPresent() && !wireFromOutput
-                ? Palette.settingsFor(type, wireType, NodeSettings.empty())
-                : NodeSettings.empty();
-        int[] added = {-1};
-        change(g -> {
-            added[0] = g.add(type, x, y, settings);
-            if (port.isPresent()) {
-                if (wireFromOutput) {
-                    g.connect(wireNode, wirePort, added[0], port.get());
-                } else {
-                    g.connect(added[0], port.get(), wireNode, wirePort);
-                }
-            }
-            return true;
-        });
-        if (added[0] >= 0) {
-            select(added[0]);
-        }
+        boolean ended = canvas.mouseReleased(event.x(), event.y());
+        return super.mouseReleased(event) || ended;
     }
 
     @Override
     public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
         double ux = scale.toUnits(x);
         double uy = scale.toUnits(y);
-        if (palette.mouseScrolled(ux, uy, scrollY, ROW * 2) || panel.mouseScrolled(ux, uy, scrollY, ROW * 2)) {
-            return true;
-        }
-        if (view.contains(ux, uy)) {
-            view.drag(scrollX * GRID, scrollY * GRID);
+        if (canvas.scrollPalette(ux, uy, scrollY) || panel.mouseScrolled(ux, uy, scrollY, Accent.ROW * 2)
+                || canvas.scrollView(ux, uy, scrollX, scrollY)) {
             return true;
         }
         return super.mouseScrolled(ux, uy, scrollX, scrollY);
@@ -2536,8 +1519,7 @@ public final class LogicEditorScreen extends ExtractScreen {
                 moreOpen = false;
                 return true;
             }
-            if (pending) {
-                pending = false;
+            if (canvas.cancelPending()) {
                 return true;
             }
             onClose();
@@ -2568,7 +1550,7 @@ public final class LogicEditorScreen extends ExtractScreen {
             }
         }
         if (key == InputConstants.KEY_DELETE || key == InputConstants.KEY_BACKSPACE) {
-            deleteSelection();
+            canvas.deleteSelection();
             return true;
         }
         return super.keyPressed(event);
@@ -2583,9 +1565,7 @@ public final class LogicEditorScreen extends ExtractScreen {
             Minecraft.getInstance().setScreen(null);
             return;
         }
-        if (liveCountdown) {
-            refreshLiveLines();
-        }
+        canvas.tick();
         AccentButton now = editNow;
         if (now != null) {
             now.visible = lockFree();
@@ -2594,7 +1574,7 @@ public final class LogicEditorScreen extends ExtractScreen {
             layoutPanel();
         }
         // The server leaves an open asked too soon after another unanswered (its rate limit): ask again.
-        if (graph == null && ++waited % ASK_AGAIN_TICKS == 0) {
+        if (canvas.graph() == null && ++waited % ASK_AGAIN_TICKS == 0) {
             Platform.get().network().sendToServer(new EditorPayloads.Open(menu.containerId, index));
         }
     }
@@ -2604,7 +1584,7 @@ public final class LogicEditorScreen extends ExtractScreen {
     public void onClose() {
         if (dirty && !readOnly && !leaveArmed) {
             leaveArmed = true;
-            flash(Component.translatable(EditorTexts.LEAVE_UNSAVED), StatusPalette.warn());
+            canvas.flash(Component.translatable(EditorTexts.LEAVE_UNSAVED), StatusPalette.warn());
             return;
         }
         Minecraft.getInstance().setScreen(parent);
