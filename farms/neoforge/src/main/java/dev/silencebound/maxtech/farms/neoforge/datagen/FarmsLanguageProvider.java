@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.farms.neoforge.datagen;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.dev.Showcase;
+import dev.silencebound.maxtech.farms.vat.VatReadings;
 import net.minecraft.data.PackOutput;
 import net.neoforged.neoforge.common.data.LanguageProvider;
 
@@ -27,6 +28,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("fluid_type.maxtech_farms.basic_medium", "Basic Medium");
         add("fluid_type.maxtech_farms.enriched_medium", "Enriched Medium");
         add("fluid_type.maxtech_farms.advanced_medium", "Advanced Medium");
+        add(VatReadings.PROGRESS_KEY, "Gel vat cycle progress (%)");
         add("gui.maxtech_farms.mixer.inventory", "Inventory");
         add("gui.maxtech_farms.sampler_screen.analysing", "analysing...");
         add("gui.maxtech_farms.sampler_screen.class_warning", "Above every medium");

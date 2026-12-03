@@ -4,14 +4,15 @@ package dev.silencebound.maxtech.lib.logic;
  * What a node does when it runs; {@link LogicEvaluator} switches on it. Every node type has one. A new behaviour adds a
  * constant here and a case in the evaluator; node types that only differ in ports or settings share one. Other mods'
  * node types (Storage's network nodes and actions among them) run through their
- * {@link dev.silencebound.maxtech.lib.api.logic.NodeBehaviour}: {@link #BEHAVIOUR}.
+ * {@link dev.silencebound.maxtech.lib.api.logic.NodeBehaviour}: {@link #BEHAVIOUR}. Public for Storage's engine tests
+ * only.
  */
-enum Op {
+public enum Op {
     REDSTONE_CHANGES, CONSTANT, COMPARE, AND, OR, NOT, IF, LATCH, COUNTER, HOLD, REDSTONE_OUT, DELAY, TIMER, GRAPH_START, DAYTIME_CHANGES, WEATHER_CHANGES, DAYTIME, WEATHER, MATH, BETWEEN, SELECT, XOR, TOGGLE, EDGE, STATS, CHANGE_RATE, COOLDOWN, PULSE_REDSTONE, PLAYERS_NEAR, VARIABLE, SET_VARIABLE, RUN_RULE, RULE_CALLED, WAIT_UNTIL, REDSTONE_STRENGTH, SCRIPT, SEQUENCE, STEP_IS, FOR_EACH, PARAMETER, BEHAVIOUR;
 
     /** The watch kind a source node of this op reads, or null for nodes that read only their wires. */
     @org.jspecify.annotations.Nullable
-    WatchKind watch() {
+    public WatchKind watch() {
         return switch (this) {
             case REDSTONE_CHANGES, REDSTONE_STRENGTH -> WatchKind.REDSTONE;
             case DAYTIME_CHANGES, DAYTIME -> WatchKind.DAYTIME;
@@ -24,7 +25,7 @@ enum Op {
     }
 
     /** Whether the op emits an action. */
-    boolean acts() {
+    public boolean acts() {
         return switch (this) {
             case REDSTONE_OUT, PULSE_REDSTONE, SET_VARIABLE, RUN_RULE -> true;
             default -> false;

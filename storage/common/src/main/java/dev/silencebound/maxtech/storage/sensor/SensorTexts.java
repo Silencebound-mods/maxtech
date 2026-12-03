@@ -76,7 +76,7 @@ public final class SensorTexts {
                     case ITEMS_SLOTS_FREE -> "Slots free";
                     case FLUIDS_TOTAL -> "Fluid stored";
                     case FLUIDS_CAPACITY -> "Fluid capacity";
-                    case STATE, ITEM, FLUID, TANK, DATA -> "";
+                    case STATE, ITEM, FLUID, TANK, DATA, READING -> "";
                 });
             }
         }

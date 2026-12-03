@@ -126,7 +126,7 @@ public final class NodeType {
         return category;
     }
 
-    Op op() {
+    public Op op() {
         return op;
     }
 

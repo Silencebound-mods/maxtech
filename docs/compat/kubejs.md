@@ -29,7 +29,9 @@ shapeless recipe that copies data from an input to its output; it needs no schem
 
 ## Logic events
 
-The plugin also registers the `MaxtechLogicEvents` group for script node types; see the guide's logic pages.
+`MaxtechLogicEvents` belongs to Lib's KubeJS plugin, since the logic engine is Lib's: its `registerNodeTypes` adds
+script node types that every logic host runs, whichever mod it comes from. Storage adds `notice` and `ruleRan` to the
+same group, so scripts use one group name. See the guide's logic pages.
 
 ## Trying it in the dev client
 
