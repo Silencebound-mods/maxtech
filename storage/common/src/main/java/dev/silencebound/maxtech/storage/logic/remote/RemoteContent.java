@@ -33,6 +33,8 @@ public final class RemoteContent {
     public static final String KIND_WARNINGS = gui("kind.warnings");
     public static final String SUBTITLE_ONLINE = gui("subtitle.online");
     public static final String NO_NOTICES = gui("no_notices");
+    /** The title tab's tail out of range: how long ago the newest notice shown was seen. */
+    public static final String AS_OF = gui("subtitle.as_of");
     public static final String NO_RULES = gui("no_rules");
     public static final String NEEDS_LOGIC = gui("needs_logic");
     public static final String READ_ONLY = gui("read_only");
@@ -73,6 +75,7 @@ public final class RemoteContent {
         ModContent.CONTENT.translation(KIND_WARNINGS, "Warnings");
         ModContent.CONTENT.translation(SUBTITLE_ONLINE, "IN RANGE · %s MU");
         ModContent.CONTENT.translation(NO_NOTICES, "No notices yet");
+        ModContent.CONTENT.translation(AS_OF, " · AS OF %s");
         ModContent.CONTENT.translation(NO_RULES, "No logic controller on this network has rules");
         ModContent.CONTENT.translation(NEEDS_LOGIC, "You need logic access to see and change the rules");
         ModContent.CONTENT.translation(READ_ONLY, "Last known notices, read only");

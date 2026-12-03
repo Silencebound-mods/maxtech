@@ -123,6 +123,10 @@ public final class LogicEditorScreen extends ExtractScreen {
     private static final int PALETTE_TEXT = 7;
     private static final int MIN_CANVAS = 180;
     private static final int PANEL_WIDTH = 116;
+    /** The settings panel's width when the window has room: item search, chips and value pickers need it. */
+    private static final int PANEL_WIDE = 150;
+    /** How many steps the why panel shows before it scrolls by clipping. */
+    private static final int WHY_ROWS = 8;
     private static final int WHY_HEIGHT = 12;
     /** A palette row: one line of text, 2 px clear above and below. */
     private static final int ROW = Accent.ROW;
@@ -269,6 +273,9 @@ public final class LogicEditorScreen extends ExtractScreen {
     private EditorPayloads.@Nullable Live live;
     private final Int2ObjectOpenHashMap<Object2LongOpenHashMap<String>> liveValues = new Int2ObjectOpenHashMap<>();
     private @Nullable Component whyLine;
+    /** Whether the why panel over the canvas's bottom lists every step; a row selects its node. */
+    private boolean whyOpen;
+    private int panelWidth = PANEL_WIDTH;
     private List<Component> whyLines = List.of();
 
     // Selection and dragging.
@@ -365,9 +372,11 @@ public final class LogicEditorScreen extends ExtractScreen {
         }
         palette.setBounds(GAP, BAR, paletteWidth, h - BAR - GAP);
         palette.setContentHeight(rows.size() * ROW);
-        panel.setBounds(w - PANEL_WIDTH - GAP, BAR, PANEL_WIDTH, h - BAR - GAP);
+        // The panel grows where the canvas keeps its room anyway (it pans).
+        panelWidth = w - paletteWidth - PANEL_WIDE - GAP * 4 >= MIN_CANVAS + 40 ? PANEL_WIDE : PANEL_WIDTH;
+        panel.setBounds(w - panelWidth - GAP, BAR, panelWidth, h - BAR - GAP);
         int canvasLeft = GAP * 2 + paletteWidth;
-        int canvasWidth = w - canvasLeft - PANEL_WIDTH - GAP * 2;
+        int canvasWidth = w - canvasLeft - panelWidth - GAP * 2;
         view.setViewport(canvasLeft + 1, BAR + 1, canvasWidth - 2, h - BAR - GAP - WHY_HEIGHT - 3);
 
         EditBox box = new EditBox(font, layout.nameX(), 2, layout.nameWidth(), BUTTON_HEIGHT,
@@ -2055,6 +2064,9 @@ public final class LogicEditorScreen extends ExtractScreen {
         }
         String full = text.getString();
         TextScale.text(graphics, font, TextFit.fit(full, width - 6, font::width), left + 3, top + 2, colour, false);
+        if (whyOpen && !whyLines.isEmpty()) {
+            drawWhyPanel(graphics, left, top, width, mx, my);
+        }
         if (mx >= left && my >= top && mx < left + width && my < top + WHY_HEIGHT) {
             // The why line's tooltip lists every reason in full; any other line shortened here shows whole.
             if (reasons) {
@@ -2063,6 +2075,59 @@ public final class LogicEditorScreen extends ExtractScreen {
                 tooltip = List.of(text);
             }
         }
+    }
+
+    /** The why panel's rows, newest step first as the server sent them, over the canvas bottom. */
+    private void drawWhyPanel(GuiGraphicsExtractor graphics, int left, int whyTop, int width, int mx, int my) {
+        int rows = Math.min(whyLines.size(), WHY_ROWS);
+        int height = rows * ROW + 2;
+        int top = whyTop - height - 2;
+        graphics.fill(left, top, left + width, top + height, AccentFrame.outline());
+        graphics.fill(left + 1, top + 1, left + width - 1, top + height - 1, AccentFrame.slot());
+        for (int i = 0; i < rows; i++) {
+            int y = top + 1 + i * ROW;
+            boolean hovered = mx >= left && mx < left + width && my >= y && my < y + ROW;
+            if (hovered) {
+                graphics.fill(left + 1, y, left + width - 1, y + ROW, AccentFrame.accentDim());
+            }
+            String text = whyLines.get(i).getString();
+            TextScale.text(graphics, font, TextFit.fit(text, width - 8, font::width), left + 4, y + (ROW - 8) / 2 + 1,
+                    hovered ? AccentFrame.text() : WHY_MARK, false);
+        }
+    }
+
+    /** A click while the why line or panel is there: toggles the panel, or selects the node of the row clicked. */
+    private boolean clickWhy(double x, double y) {
+        int left = view.viewX() - 1;
+        int whyTop = view.viewY() + view.viewHeight() + 2;
+        int width = view.viewWidth() + 2;
+        if (whyLines.isEmpty()) {
+            whyOpen = false;
+            return false;
+        }
+        if (x >= left && x < left + width && y >= whyTop && y < whyTop + WHY_HEIGHT) {
+            whyOpen = !whyOpen;
+            return true;
+        }
+        if (!whyOpen) {
+            return false;
+        }
+        whyOpen = false;
+        int rows = Math.min(whyLines.size(), WHY_ROWS);
+        int top = whyTop - (rows * ROW + 2) - 2;
+        if (x >= left && x < left + width && y >= top && y < whyTop) {
+            int row = Math.clamp((int) (y - top - 1) / ROW, 0, rows - 1);
+            EditorGraph<LogicKey> current = graph;
+            List<EditorPayloads.Why> steps = live == null ? List.of() : live.why();
+            if (current != null && row < steps.size()) {
+                LogicNode<LogicKey> node = byId.get(steps.get(row).node());
+                if (node != null) {
+                    select(node.id());
+                    view.centreOn(node.x() + width(node) / 2, node.y() + height(node) / 2);
+                }
+            }
+        }
+        return true;
     }
 
     // ---- hit tests
@@ -2121,6 +2186,9 @@ public final class LogicEditorScreen extends ExtractScreen {
     public boolean mouseClicked(MouseButtonEvent raw, boolean doubleClick) {
         MouseButtonEvent event = units(raw);
         if (super.mouseClicked(event, doubleClick)) {
+            return true;
+        }
+        if (!moreOpen && event.button() == 0 && clickWhy(event.x(), event.y())) {
             return true;
         }
         if (moreOpen) {
