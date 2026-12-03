@@ -14,6 +14,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.condition.ConditionMenu;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
 import dev.silencebound.maxtech.storage.display.DisplayControls;
+import dev.silencebound.maxtech.storage.display.ChartSettings;
 import dev.silencebound.maxtech.storage.display.DisplayMenu;
 import dev.silencebound.maxtech.storage.display.DisplayMode;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
@@ -24,6 +25,7 @@ import dev.silencebound.maxtech.storage.display.DisplayTargetSave;
 import dev.silencebound.maxtech.storage.display.DisplayTextSave;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
@@ -54,6 +56,7 @@ public final class DisplayMenuGameTests {
     private static final String STYLES = "display_menu_styles";
     private static final String PRESETS = "display_menu_presets";
     private static final String PICKER = "display_menu_source_picker";
+    private static final String SET = "display_menu_set_values";
 
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
             GameTestRegistries.TEST_FUNCTION);
@@ -64,6 +67,7 @@ public final class DisplayMenuGameTests {
         FUNCTIONS.register(SETTINGS, () -> StorageTestEnvironment.clearing(DisplayMenuGameTests::settings));
         FUNCTIONS.register(STYLES, () -> StorageTestEnvironment.clearing(DisplayMenuGameTests::styles));
         FUNCTIONS.register(PRESETS, () -> StorageTestEnvironment.clearing(DisplayMenuGameTests::presets));
+        FUNCTIONS.register(SET, () -> StorageTestEnvironment.clearing(DisplayMenuGameTests::setValues));
         FUNCTIONS.register(PICKER, () -> StorageTestEnvironment.clearing(DisplayMenuGameTests::picker));
         FUNCTIONS.register(GRAPHS, () -> StorageTestEnvironment.clearing(DisplayMenuGameTests::graphs));
     }
@@ -76,6 +80,7 @@ public final class DisplayMenuGameTests {
         test(event, SETTINGS, event.registerEnvironment(MaxtechStorage.id(SETTINGS), StorageTestEnvironment.plain()));
         test(event, STYLES, event.registerEnvironment(MaxtechStorage.id(STYLES), StorageTestEnvironment.plain()));
         test(event, PRESETS, event.registerEnvironment(MaxtechStorage.id(PRESETS), StorageTestEnvironment.plain()));
+        test(event, SET, event.registerEnvironment(MaxtechStorage.id(SET), StorageTestEnvironment.plain()));
         test(event, PICKER, event.registerEnvironment(MaxtechStorage.id(PICKER), StorageTestEnvironment.plain()));
         test(event, GRAPHS, event.registerEnvironment(MaxtechStorage.id(GRAPHS),
                 new StorageTestEnvironment("research.preset", "off", false)));
@@ -180,6 +185,51 @@ public final class DisplayMenuGameTests {
                     "bad text");
             helper.assertValueEqual(panel.settings().style().target(), 2000L, "target after a refused save");
         }).thenSucceed();
+    }
+
+    /**
+     * The settings dropdowns send the picked index, not "next": each "set" button puts exactly that mode, window,
+     * colour or interval on the whole wall; an index out of range and a stranger change nothing.
+     */
+    private static void setValues(GameTestHelper helper) {
+        ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "display_owner");
+        DisplayPanelBlockEntity panel = wall(helper, owner);
+        DisplayMenu menu = DisplayMenu.forDevice(1, owner.getInventory(), panel);
+        helper.startSequence().thenWaitUntil(
+                () -> helper.assertValueEqual(panel.anchor(), second(helper).getBlockPos(), "the wall's anchor"))
+                .thenExecute(() -> {
+                    panel.applySettings(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.POWER_STORED));
+                    List<DisplayMode> modes = DisplayControls.modes(DisplaySourceKind.POWER_STORED);
+                    int last = modes.size() - 1;
+                    helper.assertTrue(last > 0, "a source with styles");
+                    // Picking the last style, then the first, lands on exactly those, not on the next one.
+                    helper.assertTrue(menu.clickMenuButton(owner, DisplayMenu.SET_MODE_BASE + last), "last style");
+                    helper.assertValueEqual(panel.settings().mode(), modes.get(last), "picked style");
+                    helper.assertTrue(menu.clickMenuButton(owner, DisplayMenu.SET_MODE_BASE), "first style");
+                    helper.assertValueEqual(panel.settings().mode(), modes.get(0), "first style set");
+                    helper.assertTrue(menu.clickMenuButton(owner, DisplayMenu.SET_WINDOW_BASE + 2), "window");
+                    helper.assertValueEqual(panel.settings().windowSeconds(), DisplaySettings.WINDOWS.getInt(2),
+                            "picked window");
+                    helper.assertTrue(menu.clickMenuButton(owner, DisplayMenu.SET_ACCENT_BASE + 3), "colour");
+                    helper.assertValueEqual(panel.settings().accent(), 3, "picked colour");
+                    helper.assertValueEqual(second(helper).settings(), panel.settings(), "the wall follows");
+                    panel.applySettings(panel.settings().withSource(DisplaySourceKind.HISTORY));
+                    helper.assertTrue(menu.clickMenuButton(owner, DisplayMenu.SET_INTERVAL_BASE), "interval");
+                    helper.assertValueEqual(panel.settings().chart().intervalTicks(), ChartSettings.INTERVALS.getInt(0),
+                            "picked interval");
+                    helper.assertTrue(menu.clickMenuButton(owner, DisplayMenu.SET_WINDOW_BASE + 2), "chart window");
+                    helper.assertValueEqual(panel.settings().chart().windowHours(), ChartSettings.WINDOWS.getInt(2),
+                            "picked chart window");
+                    DisplaySettings before = panel.settings();
+                    helper.assertFalse(
+                            menu.clickMenuButton(owner, DisplayMenu.SET_ACCENT_BASE + DisplaySettings.ACCENTS.size()),
+                            "colour past the last");
+                    helper.assertFalse(menu.clickMenuButton(owner, DisplayMenu.SET_MODE_BASE + 31), "style past range");
+                    ServerPlayer stranger = NetworkGameTests.player(helper.getLevel(), "display_stranger");
+                    helper.assertFalse(DisplayMenu.forDevice(2, stranger.getInventory(), panel)
+                            .clickMenuButton(stranger, DisplayMenu.SET_ACCENT_BASE), "a stranger's colour");
+                    helper.assertValueEqual(panel.settings(), before, "settings after the refused clicks");
+                }).thenSucceed();
     }
 
     /**

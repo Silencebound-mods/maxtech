@@ -15,6 +15,8 @@ public final class MaterialTexts {
     public static final String HAVE_NEED = KEY + "have_need";
     public static final String EDIT = KEY + "edit";
     public static final String UNDERSTOOD = KEY + "understood";
+    /** What the editor understood and what it did not: the counts, then the unknown names. */
+    public static final String UNDERSTOOD_UNKNOWN = KEY + "understood_unknown";
     public static final String PASTE = KEY + "paste";
     public static final String EDITOR_HINT = KEY + "editor_hint";
     public static final String CRAFT_MISSING = KEY + "craft_missing";
@@ -47,6 +49,7 @@ public final class MaterialTexts {
         add(HAVE_NEED, "%s / %s");
         add(EDIT, "Edit list");
         add(UNDERSTOOD, "%s entries understood");
+        add(UNDERSTOOD_UNKNOWN, "%s entries understood, %s unknown: %s");
         add(PASTE, "Paste");
         add(EDITOR_HINT, "Paste a mtlist1: code or type: stick*64, torch*16");
         add(CRAFT_MISSING, "Craft missing");

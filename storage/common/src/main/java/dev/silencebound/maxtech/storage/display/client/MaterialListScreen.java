@@ -1,6 +1,5 @@
 package dev.silencebound.maxtech.storage.display.client;
 
-import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen;
@@ -13,6 +12,7 @@ import dev.silencebound.maxtech.storage.display.DisplayMenu;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.material.MaterialTexts;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.storage.palette.StatusPalette;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.components.MultiLineEditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -41,6 +41,9 @@ public final class MaterialListScreen extends ExtractScreen {
     private int left;
     private int top;
     private @Nullable MultiLineEditBox box;
+    /** What the status line says about the text, made when the text changes, not every frame. */
+    private Component status = Component.empty();
+    private boolean statusBad;
 
     public MaterialListScreen(DisplayMenu menu, Screen parent) {
         super(Component.translatable(MaterialTexts.EDIT));
@@ -65,9 +68,13 @@ public final class MaterialListScreen extends ExtractScreen {
                 Component.translatable(MaterialTexts.EDITOR_HINT), Component.translatable(MaterialTexts.EDITOR_HINT));
         editor.setCharacterLimit(ListCode.MAX_LENGTH);
         editor.setValue(text);
-        editor.setValueListener(value -> text = value);
+        editor.setValueListener(value -> {
+            text = value;
+            updateStatus();
+        });
         box = addRenderableWidget(editor);
         setInitialFocus(editor);
+        updateStatus();
         add(PAD, () -> Component.translatable(MaterialTexts.PASTE), this::paste);
         add(WIDTH - PAD - 124, () -> Component.translatable(DisplayContent.SAVE_KEY), this::save);
         add(WIDTH - PAD - 60, () -> Component.translatable(DisplayContent.CANCEL_KEY), this::back);
@@ -75,6 +82,16 @@ public final class MaterialListScreen extends ExtractScreen {
 
     private void add(int x, Supplier<Component> label, Runnable action) {
         addRenderableWidget(new AccentButton(left + x, top + ROW_BUTTONS, 60, 14, label.get(), action).label(label));
+    }
+
+    /** Reads the text as the server will: how many items it understood and which names it did not. */
+    private void updateStatus() {
+        OrderList.Resolved resolved = OrderList.resolve(text);
+        statusBad = !resolved.errors().isEmpty();
+        status = statusBad
+                ? Component.translatable(MaterialTexts.UNDERSTOOD_UNKNOWN, resolved.roots().size(),
+                        resolved.errors().size(), String.join(", ", resolved.errors()))
+                : Component.translatable(MaterialTexts.UNDERSTOOD, resolved.roots().size());
     }
 
     private void paste() {
@@ -118,12 +135,7 @@ public final class MaterialListScreen extends ExtractScreen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         super.extractRenderState(graphics, mouseX, mouseY, a);
-        OrderList.Resolved resolved = OrderList.resolve(text);
-        boolean bad = !resolved.errors().isEmpty();
-        Component status = bad
-                ? Component.translatable(OrderList.UNKNOWN_KEY, String.join(", ", resolved.errors()))
-                : Component.translatable(MaterialTexts.UNDERSTOOD, resolved.roots().size());
         AccentFrame.text(graphics, font, status, left + PAD, top + ROW_STATUS, INNER,
-                bad ? Accent.palette().amber() : AccentFrame.label(), mouseX, mouseY);
+                statusBad ? StatusPalette.warn() : AccentFrame.label(), mouseX, mouseY);
     }
 }

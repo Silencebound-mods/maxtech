@@ -67,8 +67,18 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
     public static final int BACK_TO_PRESET = 8;
     /** Button ids from here to {@link #SOURCE_BASE} + 31 pick the source with that network id (the source picker). */
     public static final int SOURCE_BASE = 32;
-    /** Button ids from here on apply the {@link DisplayPreset} at that index. */
+    /** Button ids from here to {@link #SET_MODE_BASE} - 1 apply the {@link DisplayPreset} at that index. */
     public static final int PRESET_BASE = 64;
+    /** How many ids each "set" range holds. */
+    public static final int RANGE = 32;
+    /** Button ids from here set the mode at that index of {@link DisplayControls#modes} for the source (dropdowns). */
+    public static final int SET_MODE_BASE = 96;
+    /** Button ids from here set the window at that index of {@link DisplaySettings#WINDOWS}, or a chart's hours. */
+    public static final int SET_WINDOW_BASE = SET_MODE_BASE + RANGE;
+    /** Button ids from here set the accent at that index of {@link DisplaySettings#ACCENTS}. */
+    public static final int SET_ACCENT_BASE = SET_WINDOW_BASE + RANGE;
+    /** Button ids from here set a chart's interval at that index of {@link ChartSettings#INTERVALS}. */
+    public static final int SET_INTERVAL_BASE = SET_ACCENT_BASE + RANGE;
 
     private static final int MODE = 0;
     private static final int SOURCE = 1;
@@ -321,7 +331,10 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
 
     /** The settings after the source picker's or a preset's button {@code id}, or null for an id that is neither. */
     private static @Nullable DisplaySettings pick(DisplaySettings settings, int id, Player player) {
-        if (id >= PRESET_BASE) {
+        if (id >= SET_MODE_BASE && id < SET_INTERVAL_BASE + RANGE) {
+            return set(settings, id, player);
+        }
+        if (id >= PRESET_BASE && id < SET_MODE_BASE) {
             DisplayPreset preset = DisplayPreset.byIndex(id - PRESET_BASE);
             return preset == null ? null : preset.apply(settings).withTemplate("");
         }
@@ -335,6 +348,44 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
                     .withTemplate("");
         }
         return null;
+    }
+
+    /**
+     * The settings after a dropdown's "set" button {@code id}: the picked mode, window, accent or interval, or null for
+     * an index out of range or a graph the player's team has not unlocked.
+     */
+    private static @Nullable DisplaySettings set(DisplaySettings settings, int id, Player player) {
+        int range = (id - SET_MODE_BASE) / RANGE;
+        int index = (id - SET_MODE_BASE) % RANGE;
+        return switch (range) {
+            case 0 -> setMode(settings, index, player);
+            case 1 -> setWindow(settings, index);
+            case 2 -> index < DisplaySettings.ACCENTS.size() ? settings.withAccent(index) : null;
+            default -> index < ChartSettings.INTERVALS.size()
+                    ? settings.withChart(new ChartSettings(settings.chart().value(),
+                            ChartSettings.INTERVALS.getInt(index), settings.chart().windowHours()))
+                    : null;
+        };
+    }
+
+    private static @Nullable DisplaySettings setMode(DisplaySettings settings, int index, Player player) {
+        List<DisplayMode> modes = DisplayControls.modes(settings.source());
+        if (index >= modes.size() || (modes.get(index).isGraph() && !graphsUnlocked(player))) {
+            return null;
+        }
+        return settings.withMode(modes.get(index));
+    }
+
+    private static @Nullable DisplaySettings setWindow(DisplaySettings settings, int index) {
+        if (settings.source() == DisplaySourceKind.HISTORY) {
+            return index < ChartSettings.WINDOWS.size()
+                    ? settings.withChart(new ChartSettings(settings.chart().value(), settings.chart().intervalTicks(),
+                            ChartSettings.WINDOWS.getInt(index)))
+                    : null;
+        }
+        return index < DisplaySettings.WINDOWS.size()
+                ? settings.withWindow(DisplaySettings.WINDOWS.getInt(index))
+                : null;
     }
 
     private static boolean graphsUnlocked(Player player) {

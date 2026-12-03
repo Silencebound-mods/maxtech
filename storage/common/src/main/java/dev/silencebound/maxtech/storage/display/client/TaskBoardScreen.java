@@ -18,6 +18,7 @@ import dev.silencebound.maxtech.storage.display.task.TaskEdit;
 import dev.silencebound.maxtech.storage.display.task.TaskGoal;
 import dev.silencebound.maxtech.storage.display.task.TaskTexts;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.storage.palette.StatusPalette;
 import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.components.EditBox;
@@ -59,6 +60,8 @@ public final class TaskBoardScreen extends ExtractScreen {
     private TaskGoal.Kind kind = TaskGoal.Kind.HAND;
     private boolean network;
     private Component status = Component.empty();
+    /** Whether the last answer said the task was saved; a refusal shows as a warning. */
+    private boolean statusGood;
     private @Nullable EditBox board;
     private @Nullable EditBox name;
     private @Nullable EditBox target;
@@ -261,6 +264,7 @@ public final class TaskBoardScreen extends ExtractScreen {
                 status = sync.message().isEmpty()
                         ? Component.empty()
                         : Component.translatable(sync.message(), TaskBoardData.MAX_TASKS);
+                statusGood = TaskTexts.SAVED.equals(sync.message());
                 network = sync.board().network();
                 // A new task was added: pick the newest, so it can be edited at once.
                 if (picked == NEW && TaskTexts.SAVED.equals(sync.message()) && !sync.tasks().isEmpty()) {
@@ -346,8 +350,8 @@ public final class TaskBoardScreen extends ExtractScreen {
                         top + LIST_TOP + 112, RIGHT_WIDTH, AccentFrame.label(), mouseX, mouseY);
             }
         }
-        AccentFrame.text(graphics, font, status, left + PAD, top + STATUS_Y, WIDTH - 2 * PAD, Accent.palette().amber(),
-                mouseX, mouseY);
+        AccentFrame.text(graphics, font, status, left + PAD, top + STATUS_Y, WIDTH - 2 * PAD,
+                statusGood ? StatusPalette.good() : StatusPalette.warn(), mouseX, mouseY);
         AccentFrame.text(graphics, font, Component.translatable(TaskTexts.HINT), left + PAD, top + STATUS_Y + 11,
                 WIDTH - 2 * PAD, AccentFrame.label(), mouseX, mouseY);
     }

@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.display.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentDropdown;
 import dev.silencebound.maxtech.lib.api.client.gui.Icon;
 import dev.silencebound.maxtech.lib.api.client.gui.IconButton;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
@@ -53,21 +54,22 @@ public final class DisplayTextScreen extends ExtractScreen {
     public static final int HEIGHT = 228;
     private static final int PAD = 8;
     private static final int INNER = WIDTH - 2 * PAD;
-    private static final int ROW_COLOURS = 8;
-    private static final int ROW_STYLE = 22;
-    private static final int ROW_ICON = 38;
-    private static final int ROW_RESULTS = 54;
-    private static final int ROW_VALUES = 74;
-    private static final int ROW_BOX = 92;
-    private static final int BOX_HEIGHT = 62;
-    private static final int ROW_PREVIEW = 160;
+    /** The one toolbar row: the colour, style and value dropdowns. */
+    private static final int ROW_TOOLBAR = 8;
+    /** The icon row: the held item, the search and the results (the recent icons while nothing is searched). */
+    private static final int ROW_ICON = 25;
+    private static final int ROW_BOX = 45;
+    private static final int BOX_HEIGHT = 110;
+    private static final int ROW_PREVIEW = 159;
     private static final int PREVIEW_HEIGHT = 36;
-    private static final int ROW_STATUS = 200;
+    private static final int ROW_STATUS = 198;
     private static final int ROW_BUTTONS = 210;
-    private static final int RESULTS = 13;
+    private static final int RESULTS = 5;
+    private static final int HELD_WIDTH = 44;
+    private static final int SEARCH_WIDTH = 80;
+    /** The icons used last, newest first, kept while the game runs. */
+    private static final List<Item> RECENT = new ArrayList<>();
     private static final int PREVIEW_BACKGROUND = 0xFF0A1418;
-    /** A colour swatch's edge, and the height of the labelled buttons: a line high. */
-    private static final int SWATCH = 11;
     private static final int BUTTON_HEIGHT = 14;
 
     private final DisplayMenu menu;
@@ -106,32 +108,33 @@ public final class DisplayTextScreen extends ExtractScreen {
             text = settings.text();
             savedValues = DisplayText.parse(text).values();
         }
-        // Colour swatches and the closing tag.
-        for (int i = 0; i < RichText.COLOUR_NAMES.size(); i++) {
-            String name = RichText.COLOUR_NAMES.get(i);
-            addRenderableWidget(IconButton
-                    .of(left + PAD + i * 12, top + ROW_COLOURS,
-                            Icon.swatch(0xFF000000 | RichText.colour(name), SWATCH - 2, SWATCH - 2),
-                            Component.translatable(DisplayContent.colourKey(name)), () -> insert("<" + name + ">"))
-                    .size(SWATCH));
-        }
-        add(PAD + 16 * 12 + 2, ROW_COLOURS, INNER - 16 * 12 - 2, () -> Component.literal("</>"), () -> insert("</>"),
-                DisplayContent.CLOSE_TAG_KEY);
-        // Style, size and alignment.
-        String[] tags = {"<b>", "<i>", "<small>", "<normal>", "<big>", "<left>", "<center>", "<right>"};
+        // One toolbar row: dropdowns with no current option, whose pick types its markup at the cursor.
+        int third = (INNER - 2 * 2) / 3;
+        List<String> colours = RichText.COLOUR_NAMES;
+        addRenderableWidget(new AccentDropdown(left + PAD, top + ROW_TOOLBAR, third, BUTTON_HEIGHT,
+                Component.translatable(DisplayContent.COLOUR_MENU_KEY), colours::size, () -> -1,
+                i -> Component.translatable(DisplayContent.colourKey(colours.get(i)))
+                        .withColor(RichText.colour(colours.get(i))),
+                i -> insert("<" + colours.get(i) + ">")));
+        String[] tags = {"<b>", "<i>", "<small>", "<normal>", "<big>", "<left>", "<center>", "<right>", "</>"};
         String[] keys = {DisplayContent.BOLD_KEY, DisplayContent.ITALIC_KEY, DisplayContent.SMALL_KEY,
                 DisplayContent.NORMAL_KEY, DisplayContent.BIG_KEY, DisplayContent.LEFT_KEY, DisplayContent.CENTRE_KEY,
-                DisplayContent.RIGHT_KEY};
-        int styleWidth = (INNER - (tags.length - 1) * 2) / tags.length;
-        for (int i = 0; i < tags.length; i++) {
-            String tag = tags[i];
-            String key = keys[i];
-            add(PAD + i * (styleWidth + 2), ROW_STYLE, styleWidth, () -> label(key, tag), () -> insert(tag), key);
-        }
+                DisplayContent.RIGHT_KEY, DisplayContent.CLOSE_TAG_KEY};
+        addRenderableWidget(new AccentDropdown(left + PAD + third + 2, top + ROW_TOOLBAR, third, BUTTON_HEIGHT,
+                Component.translatable(DisplayContent.STYLE_MENU_KEY), () -> tags.length, () -> -1,
+                i -> Component.translatable(keys[i]), i -> insert(tags[i])));
+        String[] values = {DisplayContent.ITEM_COUNT_KEY, DisplayContent.TAG_COUNT_KEY, DisplayContent.SENSOR_KEY};
+        addRenderableWidget(new AccentDropdown(left + PAD + 2 * (third + 2), top + ROW_TOOLBAR, third, BUTTON_HEIGHT,
+                Component.translatable(DisplayContent.VALUE_MENU_KEY), () -> values.length, () -> -1,
+                i -> Component.translatable(values[i]),
+                i -> insert(i == 0
+                        ? "{count:" + countedItem() + "}"
+                        : i == 1 ? "{count:#" + countedTag() + "}" : "{sensor:label:redstone}")));
         // Icons: the held item, or one from the search.
-        add(PAD, ROW_ICON, 70, () -> Component.translatable(DisplayContent.HELD_ICON_KEY), this::insertHeld,
+        add(PAD, ROW_ICON, HELD_WIDTH, () -> Component.translatable(DisplayContent.HELD_ICON_KEY), this::insertHeld,
                 DisplayContent.HELD_ICON_TIP_KEY);
-        EditBox searchBox = new EditBox(font, left + PAD + 74, top + ROW_ICON + 1, INNER - 74, 14, Component.empty());
+        EditBox searchBox = new EditBox(font, left + PAD + HELD_WIDTH + 2, top + ROW_ICON + 1, SEARCH_WIDTH, 14,
+                Component.empty());
         searchBox.setHint(Component.translatable(DisplayContent.SEARCH_HINT_KEY));
         searchBox.setMaxLength(48);
         searchBox.setTextColor(AccentFrame.text());
@@ -156,19 +159,11 @@ public final class DisplayTextScreen extends ExtractScreen {
                     graphics.item(shown[index], x, y);
                 }
             };
-            IconButton result = IconButton.of(left + PAD + i * 18, top + ROW_RESULTS, icon,
+            IconButton result = IconButton.of(resultsX() + i * 18, top + ROW_ICON, icon,
                     () -> shown[index].getHoverName(), () -> insertResult(index));
             result.visible = false;
             results.add(addRenderableWidget(result));
         }
-        // Live values.
-        int valueWidth = (INNER - 4) / 3;
-        add(PAD, ROW_VALUES, valueWidth, () -> Component.translatable(DisplayContent.ITEM_COUNT_KEY),
-                () -> insert("{count:" + countedItem() + "}"), DisplayContent.ITEM_COUNT_TIP_KEY);
-        add(PAD + valueWidth + 2, ROW_VALUES, valueWidth, () -> Component.translatable(DisplayContent.TAG_COUNT_KEY),
-                () -> insert("{count:#" + countedTag() + "}"), DisplayContent.TAG_COUNT_TIP_KEY);
-        add(PAD + 2 * (valueWidth + 2), ROW_VALUES, valueWidth, () -> Component.translatable(DisplayContent.SENSOR_KEY),
-                () -> insert("{sensor:label:redstone}"), DisplayContent.SENSOR_TIP_KEY);
         // The text itself.
         MultiLineEditBox editor = new MultiLineEditBox(font, left + PAD, top + ROW_BOX, INNER, BOX_HEIGHT,
                 Component.translatable(DisplayContent.EDITOR_TITLE_KEY),
@@ -188,13 +183,18 @@ public final class DisplayTextScreen extends ExtractScreen {
         search(searchBox.getValue());
     }
 
-    private static Component label(String key, String tag) {
-        // Bold and italic show as letters in their style; the rest by name.
-        return switch (tag) {
-            case "<b>" -> Component.literal("B").withStyle(style -> style.withBold(true));
-            case "<i>" -> Component.literal("I").withStyle(style -> style.withItalic(true));
-            default -> Component.translatable(key);
-        };
+    /** The result buttons' left edge: right of the search box. */
+    private int resultsX() {
+        return left + PAD + HELD_WIDTH + 2 + SEARCH_WIDTH + 4;
+    }
+
+    /** Remembers {@code item} as the newest recent icon. */
+    private static void remember(Item item) {
+        RECENT.remove(item);
+        RECENT.addFirst(item);
+        while (RECENT.size() > RESULTS) {
+            RECENT.removeLast();
+        }
     }
 
     private AccentButton add(int x, int y, int w, Supplier<Component> label, Runnable action,
@@ -220,6 +220,7 @@ public final class DisplayTextScreen extends ExtractScreen {
     private void insertResult(int index) {
         ItemStack stack = shown[index];
         if (!stack.isEmpty()) {
+            remember(stack.getItem());
             insert("[item:" + BuiltInRegistries.ITEM.getKey(stack.getItem()) + "]");
         }
     }
@@ -236,6 +237,7 @@ public final class DisplayTextScreen extends ExtractScreen {
         if (minecraft != null && minecraft.player != null) {
             ItemStack held = minecraft.player.getMainHandItem();
             if (!held.isEmpty()) {
+                remember(held.getItem());
                 insert("[item:" + BuiltInRegistries.ITEM.getKey(held.getItem()) + "]");
             }
         }
@@ -259,7 +261,11 @@ public final class DisplayTextScreen extends ExtractScreen {
     private void search(String query) {
         String needle = query.trim().toLowerCase(Locale.ROOT);
         int found = 0;
-        if (!needle.isEmpty()) {
+        if (needle.isEmpty()) {
+            for (Item recent : RECENT) {
+                show(found++, new ItemStack(recent));
+            }
+        } else {
             for (Item item : BuiltInRegistries.ITEM) {
                 if (found == RESULTS) {
                     break;
@@ -338,8 +344,6 @@ public final class DisplayTextScreen extends ExtractScreen {
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         super.extractBackground(graphics, mouseX, mouseY, a);
         AccentFrame.panel(graphics, font, left, top, WIDTH, HEIGHT, title, mouseX, mouseY);
-        graphics.fill(left + PAD - 1, top + ROW_RESULTS - 1, left + PAD + RESULTS * 18 - 1, top + ROW_RESULTS + 17,
-                AccentFrame.slot());
         graphics.fill(left + PAD, top + ROW_PREVIEW, left + PAD + INNER, top + ROW_PREVIEW + PREVIEW_HEIGHT,
                 PREVIEW_BACKGROUND);
     }
