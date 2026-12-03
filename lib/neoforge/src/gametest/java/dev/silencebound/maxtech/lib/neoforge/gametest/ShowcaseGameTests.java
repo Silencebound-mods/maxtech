@@ -174,8 +174,8 @@ public final class ShowcaseGameTests {
     }
 
     /**
-     * A station that spills above the pad's height and below its floor is reported at both spots, and rebuilding it
-     * clean clears both, so a spill does not outlive a reset.
+     * A station that spills above the pad's height and below its floor and digs a hole in the machinery platform is
+     * reported at each spot, and rebuilding it clean clears the spills and fills the hole, so none outlives a reset.
      */
     private static void layoutSpill(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
@@ -186,6 +186,8 @@ public final class ShowcaseGameTests {
                     "the block above the pad was not reported: " + problems);
             helper.assertTrue(problems.contains("a block below the pad's floor at pad (7, -4, 7)"),
                     "the block below the floor was not reported: " + problems);
+            helper.assertTrue(problems.contains("a hole in the machinery platform at pad (7, 0, 11)"),
+                    "the hole in the platform was not reported: " + problems);
             ShowcaseOffPad.messy = false;
             helper.assertValueEqual(Showcases.checkLayout(server, ShowcaseOffPad.SPILL), List.of(),
                     "problems after a clean rebuild");

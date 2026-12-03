@@ -299,8 +299,7 @@ public final class DisplayGameTests {
             }
         }).thenExecute(() -> {
             for (int row = 0; row < rows.length; row++) {
-                helper.assertValueEqual(
-                        ShowcaseGameTests.shown(helper, helper.absolutePos(new BlockPos(2, 1, 1 + 2 * row))), rows[row],
+                helper.assertValueEqual(shown(helper, helper.absolutePos(new BlockPos(2, 1, 1 + 2 * row))), rows[row],
                         "the grown wall's settings, row " + row);
                 helper.destroyBlock(new BlockPos(3, 1, 1 + 2 * row));
             }
@@ -312,8 +311,7 @@ public final class DisplayGameTests {
         }).thenExecute(() -> {
             for (int row = 0; row < rows.length; row++) {
                 for (int x : new int[]{2, 4}) {
-                    helper.assertValueEqual(
-                            ShowcaseGameTests.shown(helper, helper.absolutePos(new BlockPos(x, 1, 1 + 2 * row))),
+                    helper.assertValueEqual(shown(helper, helper.absolutePos(new BlockPos(x, 1, 1 + 2 * row))),
                             rows[row], "the split wall's settings at x " + x + ", row " + row);
                 }
                 DisplayPanelBlockEntity anchor = at(helper, new BlockPos(4, 1, 1 + 2 * row));
@@ -1041,5 +1039,18 @@ public final class DisplayGameTests {
             helper.assertValueEqual(update.side(), Direction.NORTH.get3DDataValue(), "the update's face");
             helper.assertValueEqual(update.value(), 9L, "the part's value");
         }).thenSucceed();
+    }
+
+    /** The settings a client sees of the wall whose panel is at {@code pos}, after they went over the wire. */
+    static DisplaySettings shown(GameTestHelper helper, BlockPos pos) {
+        if (!(helper.getLevel().getBlockEntity(pos) instanceof DisplayPanelBlockEntity panel)
+                || !(helper.getLevel().getBlockEntity(panel.anchor()) instanceof DisplayPanelBlockEntity anchor)) {
+            throw new GameTestAssertException("no display wall at " + pos.toShortString());
+        }
+        DisplayPanelBlockEntity client = new DisplayPanelBlockEntity(anchor.getBlockPos(), anchor.getBlockState());
+        client.loadWithComponents(anchor.getUpdateTag(helper.getLevel().registryAccess()),
+                helper.getLevel().registryAccess());
+        helper.assertValueEqual(client.settings(), anchor.settings(), "the synced settings of the wall at " + pos);
+        return client.settings();
     }
 }

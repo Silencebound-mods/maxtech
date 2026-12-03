@@ -10,15 +10,16 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.phys.AABB;
 
 /**
  * Checks a freshly built station against the pad template ({@link PadTemplate}): nothing below the pad's floor or above
- * {@link PadTemplate#HEIGHT}, the walkway around it free at every height, a floor under the whole pad, the sign with
- * the station's title and the checklist post in place, and every floor marker on the pad, on its zone's floor, with a
- * step the checklist has and its text display there. Server thread.
+ * {@link PadTemplate#HEIGHT}, the walkway around it free at every height, a floor under the whole pad and no hole in
+ * the machinery platform, the sign with the station's title and the checklist post in place, and every floor marker on
+ * the pad, on its zone's floor, with a step the checklist has and its text display there. Server thread.
  */
 final class LayoutCheck {
     private LayoutCheck() {
@@ -39,6 +40,16 @@ final class LayoutCheck {
                 pos.set(origin.getX() + x, origin.getY() - 1, origin.getZ() + z);
                 if (level.getBlockState(pos).isAir()) {
                     problems.add("no floor at pad (" + x + ", -1, " + z + ")");
+                }
+            }
+        }
+        PadZone platform = PadZone.PLATFORM;
+        for (int x = platform.x(); x < platform.x() + platform.width(); x++) {
+            for (int z = platform.z(); z < platform.z() + platform.depth(); z++) {
+                pos.set(origin.getX() + x, origin.getY() + platform.y(), origin.getZ() + z);
+                if (level.getBlockState(pos).isAir()) {
+                    problems.add(
+                            "a hole in the machinery platform at pad (" + x + ", " + platform.y() + ", " + z + ")");
                 }
             }
         }
@@ -78,8 +89,10 @@ final class LayoutCheck {
                 problems.add("marker " + marker.step() + " names no checklist step");
             }
             BlockPos world = origin.offset(at);
-            if (level.getEntities(EntityType.TEXT_DISPLAY, new AABB(world),
-                    entity -> entity.getTags().contains(Pads.TAG)).isEmpty()) {
+            // A chunk whose entities are not loaded yet (a far pad nobody stands at) shows none; its marker is not
+            // checked there.
+            if (level.areEntitiesLoaded(ChunkPos.asLong(world)) && level.getEntities(EntityType.TEXT_DISPLAY,
+                    new AABB(world), entity -> entity.getTags().contains(Pads.TAG)).isEmpty()) {
                 problems.add("marker " + marker.step() + " has no text display at pad " + at.toShortString());
             }
         }

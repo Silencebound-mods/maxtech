@@ -123,7 +123,7 @@ class RuleCardsTest {
         }
     }
 
-    /** The eight graphs of the showcase's logic station ({@code dev.LogicExamples}), items as plain names. */
+    /** The eight graphs of the showcase's logic station ({@code showcase.LogicExamples}), items as plain names. */
     static List<TestGraph> showcase() {
         List<TestGraph> graphs = new ArrayList<>();
         graphs.add(new TestGraph().node(1, NodeTypes.REDSTONE_CHANGES).node(2, NodeTypes.COMPARE)

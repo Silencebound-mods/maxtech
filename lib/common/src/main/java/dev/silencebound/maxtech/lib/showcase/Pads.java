@@ -150,10 +150,10 @@ public final class Pads {
                 level.setBlock(origin.offset(x, -1, z), edge ? border : inside, Block.UPDATE_CLIENTS);
             }
         }
-        PadZone machinery = PadZone.MACHINERY;
-        for (int x = 0; x < machinery.width(); x++) {
-            for (int z = 0; z < machinery.depth(); z++) {
-                level.setBlock(origin.offset(machinery.x() + x, machinery.y() - 1, machinery.z() + z), border,
+        PadZone platform = PadZone.PLATFORM;
+        for (int x = 0; x < platform.width(); x++) {
+            for (int z = 0; z < platform.depth(); z++) {
+                level.setBlock(origin.offset(platform.x() + x, platform.y(), platform.z() + z), border,
                         Block.UPDATE_CLIENTS);
             }
         }

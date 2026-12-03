@@ -58,10 +58,11 @@ public interface StationPad {
     /**
      * Puts the numbered floor marker of checklist step {@code step} (from 1) on top of zone-relative ({@code dx},
      * {@code dz}) in {@code zone}, at the zone's bottom layer, next to the blocks the step is about. Not for
-     * {@link PadZone#FLOOR}.
+     * {@link PadZone#FLOOR} or {@link PadZone#PLATFORM}.
      *
      * @throws IllegalArgumentException
      *             if the step is not one of the station's, the position lies outside the zone or the zone is the floor
+     *             or the platform
      */
     void marker(int step, PadZone zone, int dx, int dz);
 
