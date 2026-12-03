@@ -170,6 +170,8 @@ public final class LogicActionGameTests {
         register("logic_alarm_raised_and_cleared", LogicActionGameTests::alarmChanges);
         register("logic_alarm_node_hears_a_controller_placed_later", LogicActionGameTests::alarmControllerLater);
         register("logic_alarm_node_hears_a_replaced_controller", LogicActionGameTests::alarmControllerReplaced);
+        register("logic_alarm_node_hears_a_controller_replaced_offline",
+                LogicActionGameTests::alarmControllerReplacedOffline);
         register("logic_action_team_source_shares_notices_and_budget", LogicActionGameTests::teamSource);
         register("logic_action_team_source_cached", LogicActionGameTests::teamSourceCached);
         register("logic_script_node_runs_then_pauses", LogicActionGameTests::scriptNode);
@@ -930,6 +932,26 @@ public final class LogicActionGameTests {
                     helper.setBlock(NetworkGameTests.at(1), Blocks.AIR);
                     NetworkGameTests.power(helper, NetworkGameTests.controller(helper, 1), 1_000_000);
                 }).thenIdle(20).thenExecute(() -> drain(helper))
+                .thenWaitUntil(() -> helper.assertValueEqual(raisedNotices(entity), 2L, "heard the new controller"))
+                .thenSucceed();
+    }
+
+    /**
+     * The Storage Controller is replaced while the network is quarantined (so the rule's worker is offline): once the
+     * quarantine is lifted, the new controller's alarms still reach the alarm node.
+     */
+    private static void alarmControllerReplacedOffline(GameTestHelper helper) {
+        LogicControllerBlockEntity entity = setUp(helper, "la_alarm_offline");
+        bulk(helper);
+        entity.worker().setGraph(0, "Alarms", lowPowerWatcher());
+        helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenWaitUntil(() -> ran(helper, entity))
+                .thenIdle(10).thenExecute(() -> drain(helper))
+                .thenWaitUntil(() -> helper.assertValueEqual(raisedNotices(entity), 1L, "heard the first"))
+                .thenExecute(() -> network(helper, entity).setQuarantined(true)).thenIdle(5).thenExecute(() -> {
+                    helper.setBlock(NetworkGameTests.at(1), Blocks.AIR);
+                    NetworkGameTests.power(helper, NetworkGameTests.controller(helper, 1), 1_000_000);
+                }).thenIdle(10).thenExecute(() -> network(helper, entity).setQuarantined(false)).thenIdle(20)
+                .thenExecute(() -> drain(helper))
                 .thenWaitUntil(() -> helper.assertValueEqual(raisedNotices(entity), 2L, "heard the new controller"))
                 .thenSucceed();
     }

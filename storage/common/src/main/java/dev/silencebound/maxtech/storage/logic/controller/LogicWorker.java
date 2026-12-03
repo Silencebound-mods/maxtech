@@ -2652,6 +2652,8 @@ public final class LogicWorker
         if (network == null) {
             return;
         }
+        // The network's controller (and so its alarms) may have changed, also while offline: nothing re-listens later.
+        listenAlarms(network);
         if (network.status() != StorageNetwork.Status.ONLINE) {
             offline = true;
             return;
@@ -2671,8 +2673,6 @@ public final class LogicWorker
         offerAll(StorageWatch.SENSOR, false);
         offerAll(StorageWatch.DEVICE_COUNT, false);
         offerAll(StorageWatch.FULL, false);
-        // The network's controller (and so its alarms) may have changed.
-        listenAlarms(network);
         offerAll(StorageWatch.ALARMS, false);
         // CPUs, energy cells and drives join and leave with the devices; a split may take a job's origin away.
         if (watchesCraft) {
