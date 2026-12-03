@@ -165,6 +165,9 @@ public final class LogicActionGameTests {
         register("logic_action_notify_log", LogicActionGameTests::notifyLog);
         register("logic_action_notify_team_toast", helper -> notifyTeam(helper, "toast"));
         register("logic_action_notify_team_chat", helper -> notifyTeam(helper, "chat"));
+        register("logic_action_alert_team_in_range_once_per_cooldown", LogicActionGameTests::alertTeam);
+        register("logic_item_arrives_and_leaves", LogicActionGameTests::itemArrives);
+        register("logic_alarm_raised_and_cleared", LogicActionGameTests::alarmChanges);
         register("logic_action_team_source_shares_notices_and_budget", LogicActionGameTests::teamSource);
         register("logic_action_team_source_cached", LogicActionGameTests::teamSourceCached);
         register("logic_script_node_runs_then_pauses", LogicActionGameTests::scriptNode);
@@ -716,7 +719,12 @@ public final class LogicActionGameTests {
     private static final NoticeDelivery.Sender RECORDER = new NoticeDelivery.Sender() {
         @Override
         public void toast(ServerPlayer player, LogicNoticePayload payload) {
-            received(player).add("toast:" + payload.text());
+            received(player).add((payload.alert() ? "alert toast:" : "toast:") + payload.text());
+        }
+
+        @Override
+        public void sound(ServerPlayer player) {
+            received(player).add("sound");
         }
 
         @Override
@@ -761,6 +769,104 @@ public final class LogicActionGameTests {
                     helper.getLevel().getServer().getPlayerList().remove(member);
                     helper.getLevel().getServer().getPlayerList().remove(outsider);
                 }).thenSucceed();
+    }
+
+    /**
+     * An alert reaches its owner's team: a teammate near the controller hears it, gets its toast and its chat line; a
+     * teammate far away gets the chat line only; a player outside the team near the controller gets nothing. A second
+     * pulse within the cooldown alerts no one.
+     */
+    @SuppressWarnings("removal") // makeMockServerPlayerInLevel is the way to put a player on the player list
+    private static void alertTeam(GameTestHelper helper) {
+        NoticeDelivery.setSender(RECORDER);
+        ServerPlayer owner = GameTestHelpers.makeMockServerPlayerInLevel(helper);
+        ServerPlayer far = GameTestHelpers.makeMockServerPlayerInLevel(helper);
+        ServerPlayer outsider = GameTestHelpers.makeMockServerPlayerInLevel(helper);
+        UUID team = UUID.randomUUID();
+        FakeTeams.join(owner.getUUID(), team);
+        FakeTeams.join(far.getUUID(), team);
+        LogicControllerBlockEntity entity = setUp(helper, "la_alert");
+        entity.setOwner(OwnerRecord.of(owner));
+        BlockPos at = entity.getBlockPos();
+        owner.setPos(at.getX() + 2, at.getY(), at.getZ());
+        outsider.setPos(at.getX() - 2, at.getY(), at.getZ());
+        far.setPos(at.getX() + 200, at.getY(), at.getZ());
+        String text = "lava low";
+        String chat = "chat:" + ControllerTexts.ALERT_CHAT + ":" + text;
+        LogicGraph<LogicKey> graph = onPulse(StorageActions.ALERT,
+                s -> s.withText("text", text).withNumber("radius", 16));
+        helper.startSequence().thenWaitUntil(() -> network(helper, entity))
+                .thenExecute(() -> entity.worker().setGraph(0, "Alert", graph)).thenWaitUntil(() -> ran(helper, entity))
+                .thenExecute(() -> pulse(helper))
+                .thenWaitUntil(() -> helper.assertValueEqual(received(far), List.of(chat), "the far teammate got"))
+                .thenExecute(() -> pulse(helper)).thenIdle(10).thenExecute(() -> {
+                    helper.assertValueEqual(received(owner), List.of("sound", "alert toast:" + text, chat),
+                            "the near teammate got, once");
+                    helper.assertValueEqual(received(far), List.of(chat), "the far teammate got, once");
+                    helper.assertValueEqual(received(outsider), List.of(), "the outsider got");
+                    FakeTeams.leave(owner.getUUID());
+                    FakeTeams.leave(far.getUUID());
+                    helper.getLevel().getServer().getPlayerList().remove(owner);
+                    helper.getLevel().getServer().getPlayerList().remove(far);
+                    helper.getLevel().getServer().getPlayerList().remove(outsider);
+                }).thenSucceed();
+    }
+
+    /**
+     * Item arrives or leaves on a real network: the first cobblestone in notifies "came", more of it nothing, taking
+     * the last out notifies "went". The watch is the item count's; nothing polls.
+     */
+    private static void itemArrives(GameTestHelper helper) {
+        LogicControllerBlockEntity entity = setUp(helper, "la_arrives");
+        LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
+                .node(1, StorageNodes.ITEM_ARRIVES, s -> s.withItem("item", LogicKey.of(COBBLE)))
+                .node(2, StorageActions.NOTIFY, s -> s.withText("text", "came").withFlag("toast", false))
+                .node(3, StorageActions.NOTIFY, s -> s.withText("text", "went").withFlag("toast", false))
+                .wire(1, "arrived", 2, "do").wire(1, "gone", 3, "do").build();
+        helper.startSequence().thenWaitUntil(() -> network(helper, entity))
+                .thenExecute(() -> entity.worker().setGraph(0, "Arrives", graph))
+                .thenWaitUntil(() -> ran(helper, entity))
+                .thenExecute(() -> NetworkGameTests.insert(network(helper, entity), COBBLE, 3))
+                .thenWaitUntil(() -> helper.assertValueEqual(texts(entity), List.of("came"), "after the first"))
+                .thenExecute(() -> NetworkGameTests.insert(network(helper, entity), COBBLE, 5)).thenIdle(5)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(texts(entity), List.of("came"), "more of it");
+                    try (Transaction transaction = Transaction.openRoot()) {
+                        network(helper, entity).extract(COBBLE, 8, transaction);
+                        transaction.commit();
+                    }
+                }).thenWaitUntil(() -> helper.assertValueEqual(texts(entity), List.of("came", "went"), "the last went"))
+                .thenSucceed();
+    }
+
+    /** The texts of the controller's notices so far. */
+    private static List<String> texts(LogicControllerBlockEntity entity) {
+        return entity.worker().actions().stream().map(LogicAction::text).toList();
+    }
+
+    /**
+     * Alarm raised or cleared, on the network controller's rule-paused alarm: a rule whose script node fails pauses and
+     * raises it, and the alarm node of another rule notifies "raised".
+     */
+    private static void alarmChanges(GameTestHelper helper) {
+        LogicControllerBlockEntity entity = setUp(helper, "la_alarm");
+        LogicGraph<LogicKey> watcher = new LogicControllerGameTests.Graph()
+                .node(1, StorageNodes.ALARM_CHANGES, s -> s.withText("alarm_kind", "rule_error"))
+                .node(2, StorageActions.NOTIFY, s -> s.withText("text", "raised").withFlag("toast", false))
+                .wire(1, "raised", 2, "do").build();
+        LogicGraph<LogicKey> failing = new LogicControllerGameTests.Graph().node(1, NodeTypes.REDSTONE_CHANGES, s -> s)
+                .node(2, Relay.TYPE, s -> s).wire(1, "changed", 2, "in").build();
+        helper.startSequence().thenWaitUntil(() -> network(helper, entity))
+                .thenExecute(() -> entity.worker().setGraph(0, "Alarms", watcher))
+                .thenExecute(() -> entity.worker().setGraph(1, "Fails", failing))
+                .thenWaitUntil(() -> ran(helper, entity)).thenIdle(5).thenExecute(() -> {
+                    helper.assertValueEqual(texts(entity), List.of(), "no alarm yet");
+                    pulse(helper);
+                }).thenIdle(5).thenExecute(() -> pulse(helper))
+                .thenWaitUntil(() -> helper.assertValueEqual(entity.worker().status(1), LogicWorker.Status.PAUSED,
+                        "the failing rule paused"))
+                .thenWaitUntil(() -> helper.assertValueEqual(texts(entity), List.of("raised"), "the alarm node"))
+                .thenSucceed();
     }
 
     /** A script node type as KubeJS would register it: passes a trigger on, and fails on its second one. */

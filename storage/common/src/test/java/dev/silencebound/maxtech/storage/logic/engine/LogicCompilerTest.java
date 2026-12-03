@@ -77,7 +77,8 @@ class LogicCompilerTest {
         GraphError error = only(new TestGraph().node(1, StorageActions.NOTIFY, s -> s.withText("text", "  "))
                 .node(2, StorageNodes.POWER_CHANGES).wire(2, "changed", 1, "do").compile());
         assertEquals("text", error.port());
-        assertEquals(LogicLang.FILL_IN, error.key());
+        // The message is also a text input now: fill it in or connect a text.
+        assertEquals(PortType.TEXT.connectKey(), error.key());
     }
 
     @Test

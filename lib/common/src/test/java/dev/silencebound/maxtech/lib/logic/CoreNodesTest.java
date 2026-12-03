@@ -72,8 +72,12 @@ class CoreNodesTest {
             return this;
         }
 
+        CompileResult<Key> compile() {
+            return LogicCompiler.compile(new LogicGraph<>(nodes, wires), 64);
+        }
+
         CompiledGraph<Key> compiled() {
-            CompileResult<Key> result = LogicCompiler.compile(new LogicGraph<>(nodes, wires), 64);
+            CompileResult<Key> result = compile();
             if (result.paused()) {
                 throw new AssertionError("Graph has errors: " + result.errors());
             }
@@ -268,20 +272,139 @@ class CoreNodesTest {
 
     @Test
     void anUnchangedListOrTextFeedsNothing() {
+        // A shared variable feeds a node whose output does not change with it; the node after that must not run.
         Key[] items = {IRON};
         long[] amounts = {5};
-        CompiledGraph<Key> graph = made(new Graph(), items, amounts).node(2, ListNodes.LIST_STATS, s -> s)
-                .node(3, CoreNodes.TEXT_FORMAT, s -> s.withText(CoreNodes.TEMPLATE, "same")).wire(1, "list", 2, "list")
-                .compiled();
+        CompiledGraph<Key> graph = made(new Graph(), items, amounts)
+                .node(2, NodeTypes.SHARED_VARIABLE, s -> s.withText(NodeTypes.NAME, "n"))
+                .node(3, ListNodes.LIST_TOP, s -> s).node(4, ListNodes.LIST_STATS, s -> s)
+                .node(5, CoreNodes.TEXT_FORMAT, s -> s.withText(CoreNodes.TEMPLATE, "same"))
+                .node(6, CoreNodes.TEXT_FORMAT, s -> s.withText(CoreNodes.TEMPLATE, "[{text}]"))
+                .wire(1, "list", 3, "list").wire(2, "value", 3, ListNodes.HOW_MANY).wire(3, "list", 4, "list")
+                .wire(2, "value", 5, "a").wire(5, "text", 6, "text").compiled();
         LogicEvaluator<Key> evaluator = new LogicEvaluator<>(graph);
         Host host = new Host();
+        host.value = 3;
         evaluator.run(host, 0);
-        long list = evaluator.value(graph.slot(1, "list"));
-        long text = evaluator.value(graph.slot(3, "text"));
-        evaluator.everythingChanged();
+        long list = evaluator.value(graph.slot(3, "list"));
+        long text = evaluator.value(graph.slot(5, "text"));
+        host.value = 4;
+        evaluator.changed(0);
         evaluator.run(host, 1);
-        assertEquals(list, evaluator.value(graph.slot(1, "list")), "the same list is no change");
-        assertEquals(text, evaluator.value(graph.slot(3, "text")), "the same text is no change");
-        assertTrue(evaluator.lastCost() > 0);
+        assertEquals(list, evaluator.value(graph.slot(3, "list")), "the same list is no change");
+        assertEquals(text, evaluator.value(graph.slot(5, "text")), "the same text is no change");
+        // The read, the variable, Top of a list and the first Text format ran; List statistics and the second did not.
+        int ran = LogicEvaluator.READ_COST + NodeTypes.SHARED_VARIABLE.cost() + ListNodes.LIST_TOP.cost()
+                + CoreNodes.TEXT_FORMAT.cost();
+        assertEquals(ran, evaluator.lastCost(), "nothing after an unchanged list or text ran");
+    }
+
+    @Test
+    void listsAndTextsFitOnlyTheirOwnInputs() {
+        Key[] items = {IRON};
+        long[] amounts = {5};
+        CompileResult<Key> list = made(new Graph(), items, amounts).node(2, CoreNodes.BAND, s -> s)
+                .wire(1, "list", 2, NodeTypes.VALUE).compile();
+        assertTrue(list.paused(), "a list into a number");
+        assertTrue(list.errors().stream().anyMatch(e -> e.key().equals(PortType.NUMBER.wrongTypeKey())),
+                list.errors().toString());
+        CompileResult<Key> text = new Graph().node(1, CoreNodes.TEXT_FORMAT, s -> s.withText(CoreNodes.TEMPLATE, "5"))
+                .node(2, CoreNodes.BAND, s -> s).wire(1, "text", 2, NodeTypes.VALUE).compile();
+        assertTrue(text.paused(), "a text into a number");
+        assertTrue(text.errors().stream().anyMatch(e -> e.key().equals(PortType.NUMBER.wrongTypeKey())),
+                text.errors().toString());
+    }
+
+    @Test
+    void aLowerLimitTrimsAHeldListWhenItIsRead() {
+        Key[] items = {IRON, GOLD, COAL, STONE};
+        long[] amounts = {1, 2, 3, 4};
+        CompiledGraph<Key> graph = made(new Graph(), items, amounts)
+                .node(2, NodeTypes.SHARED_VARIABLE, s -> s.withText(NodeTypes.NAME, "n"))
+                .node(3, ListNodes.LIST_CHECK, s -> s.withText(NodeTypes.MODE, "any_above")).wire(1, "list", 3, "list")
+                .wire(2, "value", 3, ListNodes.LIMIT).compiled();
+        Host host = new Host();
+        host.value = 3;
+        LogicEvaluator<Key> evaluator = new LogicEvaluator<>(graph);
+        evaluator.run(host, 0);
+        assertEquals(1, evaluator.value(graph.slot(3, "result")), "4 is above 3");
+        host.listLimit = 2;
+        host.value = 2;
+        evaluator.changed(0);
+        evaluator.run(host, 1);
+        assertEquals(0, evaluator.value(graph.slot(3, "result")),
+                "Make a list did not run again, yet its list reads as its first two (1 and 2), none above 2");
+    }
+
+    @Test
+    void textsAreCutAt256WithoutSplittingAPair() {
+        String pair = "\uD83D\uDE00";
+        String template = "x".repeat(255) + pair + "tail";
+        CompiledGraph<Key> graph = new Graph()
+                .node(1, CoreNodes.TEXT_FORMAT, s -> s.withText(CoreNodes.TEMPLATE, template)).compiled();
+        LogicEvaluator<Key> evaluator = new LogicEvaluator<>(graph);
+        evaluator.run(new Host(), 0);
+        assertEquals("x".repeat(255), evaluator.text(graph.slot(1, "text")), "the pair would cross 256, so it goes");
+        assertEquals(256, LiveText.cut("y".repeat(300)));
+    }
+
+    /** Writes its list output twice in one run, the second time with one entry less. */
+    private static final NodeType DOUBLE_WRITER = NodeTypes.registerHosted(
+            dev.silencebound.maxtech.lib.api.logic.LogicNodeType.builder("testmod", "testmod:double_writer")
+                    .output("list", dev.silencebound.maxtech.lib.api.logic.LogicPortType.LIST)
+                    .requiredInput("list", dev.silencebound.maxtech.lib.api.logic.LogicPortType.LIST)
+                    .behaviour(context -> {
+                        LogicList in = context.list("list");
+                        LogicList.Writer first = context.writeList("list");
+                        for (int i = 0; i < in.size(); i++) {
+                            first.add(in.key(i), in.amount(i));
+                        }
+                        LogicList.Writer again = context.writeList(0);
+                        for (int i = 1; i < in.size(); i++) {
+                            again.add(in.key(i), in.amount(i));
+                        }
+                    }).build(),
+            NodeHints.NONE);
+
+    @Test
+    void aListWrittenAgainInOneRunKeepsTheLastWriting() {
+        Key[] items = {IRON, GOLD, COAL};
+        long[] amounts = {1, 2, 3};
+        CompiledGraph<Key> graph = made(new Graph(), items, amounts).node(2, DOUBLE_WRITER, s -> s)
+                .node(3, ListNodes.LIST_STATS, s -> s).wire(1, "list", 2, "list").wire(2, "list", 3, "list").compiled();
+        LogicEvaluator<Key> evaluator = new LogicEvaluator<>(graph);
+        evaluator.run(new Host(), 0);
+        assertEquals("gold_ingot=2, coal=3", describe(evaluator.list(graph.slot(2, "list"))));
+        assertEquals(2, evaluator.value(graph.slot(3, "entries")), "the stale third entry is gone");
+    }
+
+    /** Gives the length of its item's id path: a number from the item of a For each pass. */
+    private static final NodeType ITEM_LENGTH = NodeTypes.registerHosted(
+            dev.silencebound.maxtech.lib.api.logic.LogicNodeType.builder("testmod", "testmod:item_length")
+                    .input("item", dev.silencebound.maxtech.lib.api.logic.LogicPortType.ITEM)
+                    .setting(new dev.silencebound.maxtech.lib.api.logic.LogicSetting("item",
+                            dev.silencebound.maxtech.lib.api.logic.LogicSettingKind.ITEM, 0, 0, 0, List.of(), false,
+                            "gui.testmod.logic.setting.item"))
+                    .output("length", dev.silencebound.maxtech.lib.api.logic.LogicPortType.NUMBER)
+                    .behaviour(context -> context.setNumber("length",
+                            context.key("item").map(key -> (long) key.id().getPath().length()).orElse(0L)))
+                    .build(),
+            NodeHints.NONE.takingRuntimeItem().fittingBranches());
+
+    @Test
+    void aForEachBodyWritesListsPerItem() {
+        CompiledGraph<Key> graph = new Graph().node(1, NodeTypes.GRAPH_START, s -> s)
+                .node(2, NodeTypes.FOR_EACH,
+                        s -> s.withText("source", "list").withNumber("items", 2).withItem("item_1", GOLD)
+                                .withItem("item_2", COAL))
+                .node(3, ITEM_LENGTH, s -> s)
+                .node(4, ListNodes.MAKE_LIST, s -> s.withNumber(ListNodes.ENTRIES, 1).withItem("item_1", STONE))
+                .node(5, ListNodes.LIST_STATS, s -> s).wire(1, "started", 2, "do").wire(2, "item", 3, "item")
+                .wire(3, "length", 4, "amount_1").wire(4, "list", 5, "list").compiled();
+        LogicEvaluator<Key> evaluator = new LogicEvaluator<>(graph);
+        evaluator.run(new Host(), 0);
+        assertEquals(2, evaluator.value(graph.slot(2, "checked")), "two passes");
+        assertEquals("stone=4", describe(evaluator.list(graph.slot(4, "list"))), "the last pass's list: coal");
+        assertEquals(4, evaluator.value(graph.slot(5, "total")));
     }
 }

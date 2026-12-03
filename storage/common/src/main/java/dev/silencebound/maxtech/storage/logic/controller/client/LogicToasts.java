@@ -18,7 +18,8 @@ public final class LogicToasts {
         if (!StorageClientConfig.logicToasts()) {
             return;
         }
-        SystemToast.add(Minecraft.getInstance().getToasts(), ID, Component.translatable(ControllerTexts.TOAST),
+        SystemToast.add(Minecraft.getInstance().getToasts(), ID,
+                Component.translatable(payload.alert() ? ControllerTexts.ALERT_TOAST : ControllerTexts.TOAST),
                 Component.literal(payload.text()));
     }
 }

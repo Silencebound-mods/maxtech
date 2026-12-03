@@ -46,7 +46,8 @@ public final class MyNodes {
 
 Lang keys default to `gui.<namespace>.logic.node.<path>` for the name, `.desc`, `.sentence`, and `.port.<name>` and
 `.setting.<name>` for ports and settings; `langPrefix` or `nameKey` override them. A node type with a behaviour has
-number, yes/no, event, item, label, list and text ports, at most 16 a side, a cost of 1 to 64 checks and up to 64 memory slots.
+number, yes/no, event, item, label, list and text ports, at most 16 a side, a cost of 1 to 64 checks and up to 64
+memory slots.
 
 The behaviour runs on the server thread, while a rule runs, at most once per node per run and only when an input or a
 watch changed. It reads inputs, settings, memory and watches through the `NodeContext`, sets outputs and memory, and

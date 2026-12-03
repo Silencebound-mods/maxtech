@@ -228,6 +228,7 @@ public final class StorageConfigNames {
         names.put("logic.historyEntries", "History per rule");
         names.put("logic.forEachMaxItems", "For each: most items");
         names.put("logic.listMaxItems", "Lists: most entries");
+        names.put("logic.alertMinCooldownSeconds", "Alerts: shortest cooldown (s)");
         names.put("logic.remote", "Logic remote");
         names.put("logic.remote.energyCapacity", "Battery (MU)");
         names.put("logic.remote.maxInput", "Charge per transfer (MU)");

@@ -13,16 +13,24 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  *
  * @param text
  *            the notify node's text, the player's own words, at most {@link #MAX_LENGTH} characters
+ * @param alert
+ *            whether it is an alert node's, which the toast's title says
  */
-public record LogicNoticePayload(String text) implements CustomPacketPayload {
+public record LogicNoticePayload(String text, boolean alert) implements CustomPacketPayload {
     /** Longest text sent; notify texts are node settings and shorter. */
     public static final int MAX_LENGTH = 256;
     public static final Type<LogicNoticePayload> TYPE = new Type<>(MaxtechStorage.id("logic_notice"));
-    public static final StreamCodec<ByteBuf, LogicNoticePayload> STREAM_CODEC = StreamCodec
-            .composite(ByteBufCodecs.stringUtf8(MAX_LENGTH), LogicNoticePayload::text, LogicNoticePayload::new);
+    public static final StreamCodec<ByteBuf, LogicNoticePayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.stringUtf8(MAX_LENGTH), LogicNoticePayload::text, ByteBufCodecs.BOOL,
+            LogicNoticePayload::alert, LogicNoticePayload::new);
 
     public LogicNoticePayload {
         text = text.length() > MAX_LENGTH ? text.substring(0, MAX_LENGTH) : text;
+    }
+
+    /** A notify node's notice. */
+    public LogicNoticePayload(String text) {
+        this(text, false);
     }
 
     @Override

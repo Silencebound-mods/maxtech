@@ -286,6 +286,7 @@ public final class ControllerLog {
             case POWER_PRIORITY -> ControllerTexts.ACTION_POWER_PRIORITY;
             case SET_TASK -> action.value() != 0 ? ControllerTexts.ACTION_TASK_DONE : ControllerTexts.ACTION_TASK_OPEN;
             case ADDON -> ControllerTexts.ACTION_ADDON;
+            case ALERT -> ControllerTexts.ACTION_ALERT;
         };
         if (action.simulated()) {
             key = ControllerTexts.would(key);

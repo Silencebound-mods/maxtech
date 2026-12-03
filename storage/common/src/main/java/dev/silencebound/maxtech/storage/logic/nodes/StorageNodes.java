@@ -82,6 +82,9 @@ public final class StorageNodes {
         StorageWatch.registerAll();
     }
 
+    /** The alarm node's kind setting. */
+    static final String ALARM_KIND = "alarm_kind";
+
     // Events
     public static final NodeType COUNT_CROSSES = register("count_crosses", "Item count crosses", NodeCategory.EVENTS,
             List.of(IN_ITEM, IN_LABEL),
@@ -132,6 +135,32 @@ public final class StorageNodes {
                     Port.output("full_cells", NUMBER, "Full cells")),
             List.of(NETWORK_LABEL), 1, false, List.of(LogicWatch.of(StorageWatch.FULL).label(LABEL_NAME)),
             StorageNodes::cellsFull, NodeHints.NONE.reachingNetworks());
+
+    /**
+     * Fires when the first of an item (or of a tag's items) comes into the network or the labelled storage (its count
+     * leaves 0) and when the last one goes (its count reaches 0). The first look fires nothing; memory keeps a loaded
+     * graph from firing for what was already there.
+     */
+    public static final NodeType ITEM_ARRIVES = register("item_arrives", "Item arrives or leaves", NodeCategory.EVENTS,
+            List.of(IN_ITEM, IN_LABEL),
+            List.of(Port.output("arrived", EVENT, "Arrived"), Port.output("gone", EVENT, "Left"),
+                    Port.output("present", YES_NO, "Present"), Port.output("count", NUMBER, "Count")),
+            List.of(ITEM_SETTING, NETWORK_LABEL), 1, false,
+            List.of(LogicWatch.of(StorageWatch.ITEM_COUNT).item(ITEM_NAME).label(LABEL_NAME)), new Presence(),
+            NodeHints.NONE.reachingNetworks());
+    /**
+     * Fires when an alarm of the network's controller (of one kind, or any) is raised and when one clears. The first
+     * look fires nothing.
+     */
+    public static final NodeType ALARM_CHANGES = register("alarm_changes", "Alarm raised or cleared",
+            NodeCategory.EVENTS, List.of(),
+            List.of(Port.output("raised", EVENT, "Raised"), Port.output("cleared", EVENT, "Cleared"),
+                    Port.output("active", YES_NO, "Any active"), Port.output("alarms", NUMBER, "Active alarms")),
+            List.of(SettingSpec.choice(ALARM_KIND, "Alarm", "any_alarm", "Any alarm", "low_power", "Low power",
+                    "storage_full", "Storage full", "craft_stuck", "Crafting stuck", "rule_error", "Rule paused",
+                    "offline", "Drives offline")),
+            1, false, List.of(LogicWatch.of(StorageWatch.ALARMS).number(StorageNodes::alarmKind)),
+            StorageNodes::alarmChanges, NodeHints.NONE);
 
     // Read
     public static final NodeType ITEM_COUNT = register("item_count", "Item count", NodeCategory.READ,
@@ -333,6 +362,11 @@ public final class StorageNodes {
                 "when a device labelled {label} is added or removed");
         describe(STORAGE_FULL, "Fires when a drive cell, bulk drive or storage chest fills up.",
                 "when storage in {label} fills up");
+        describe(ITEM_ARRIVES,
+                "Fires when the first of an item comes into the network (or labelled storage), and when the last one goes.",
+                "when {item} arrives in or leaves {label}");
+        describe(ALARM_CHANGES, "Fires when an alarm of the network's controller is raised, and when one clears.",
+                "when a {alarm_kind} alarm is raised or cleared");
         describe(ITEM_COUNT, "How many of an item the network (or labelled devices) holds.",
                 "the count of {item} in {label}");
         describe(SENSOR_VALUE, "A value a labelled sensor reads.", "{value} of sensor {label}");
@@ -465,6 +499,39 @@ public final class StorageNodes {
     // Behaviours. They run on the server thread during a rule's run and allocate nothing. They set outputs by index,
     // the output's place in its type's list above, which skips the name lookup on every run.
 
+    /**
+     * Item arrives or leaves: memory is 0 before the first look, then 1 while none is there and 2 while some is. A
+     * count that keeps the item there (or away) changes nothing unless the count output is read, so the host skips that
+     * run.
+     */
+    private static final class Presence implements NodeBehaviour {
+        private static final int ARRIVED = 0;
+        private static final int LEFT = 1;
+        private static final int PRESENT = 2;
+        private static final int COUNT = 3;
+
+        @Override
+        public void evaluate(NodeContext context) {
+            long count = Math.max(0, context.watched(0));
+            boolean present = count > 0;
+            context.setYes(PRESENT, present);
+            context.setNumber(COUNT, count);
+            long was = context.memory(0);
+            context.setMemory(0, present ? 2 : 1);
+            if (was == 1 && present) {
+                context.fire(ARRIVED);
+            } else if (was == 2 && !present) {
+                context.fire(LEFT);
+            }
+        }
+
+        @Override
+        public boolean matters(NodeContext context, int watch, long value) {
+            long was = context.memory(0);
+            return was == 0 || (value > 0) != (was == 2) || context.isUsed(COUNT);
+        }
+    }
+
     /** A state change event: fires when {@code state} differs from the remembered one, not on the first look. */
     private static void changeEvent(NodeContext context, long state, int event) {
         long was = context.memory(0);
@@ -525,6 +592,26 @@ public final class StorageNodes {
     private static void devicesChange(NodeContext context) {
         long count = Math.max(0, context.watched(0));
         context.setNumber(2, count);
+        long was = context.memory(0);
+        context.setMemory(0, count + 1);
+        // 0 is "not looked yet": the first look fires nothing, as for change events.
+        if (was != 0 && count + 1 > was) {
+            context.fire(0);
+        } else if (was != 0 && count + 1 < was) {
+            context.fire(1);
+        }
+    }
+
+    /** The alarm kind setting as the watch's number: the kind's id + 1, 0 for any. */
+    private static long alarmKind(NodeSettingsView settings) {
+        return choice(settings.text(ALARM_KIND), "any_alarm", "low_power", "storage_full", "craft_stuck", "rule_error",
+                "offline");
+    }
+
+    private static void alarmChanges(NodeContext context) {
+        long count = Math.max(0, context.watched(0));
+        context.setYes(2, count > 0);
+        context.setNumber(3, count);
         long was = context.memory(0);
         context.setMemory(0, count + 1);
         // 0 is "not looked yet": the first look fires nothing, as for change events.

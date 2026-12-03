@@ -31,6 +31,7 @@ import dev.silencebound.maxtech.lib.logic.NodeSettings;
 import dev.silencebound.maxtech.lib.logic.NodeType;
 import dev.silencebound.maxtech.lib.logic.NodeTypes;
 import dev.silencebound.maxtech.lib.logic.Port;
+import dev.silencebound.maxtech.lib.logic.PortType;
 import dev.silencebound.maxtech.lib.logic.SettingSpec;
 import dev.silencebound.maxtech.storage.display.task.TaskNames;
 import java.util.HashMap;
@@ -75,6 +76,16 @@ public final class StorageActions {
     private static final long MAX = SettingSpec.MAX_NUMBER;
     private static final String ON = "on";
     private static final String DO = "do";
+    private static final String SOUND = "sound";
+    private static final String RADIUS = "radius";
+    private static final String COOLDOWN = "cooldown";
+    /** Most blocks an alert's sound and toast reach. */
+    public static final long MAX_ALERT_RADIUS = 128;
+    /** An alert waiting out its cooldown: the seconds left and the cooldown. */
+    public static final String WHY_ALERT_COOLDOWN = LogicLang.add("why.alert_cooldown",
+            "Not alerted: %s seconds of its %s second cooldown are left");
+    /** A text input that replaces a message setting while wired (Lib 0.46 text wires). */
+    private static final Port IN_TEXT = Port.optional(TEXT, PortType.TEXT, "Text");
     private static final SettingSpec SLOT_SPEC = SettingSpec.number(SLOT, 0, 9, 1, "Filter slot (0: none)");
     private static final SettingSpec PORT_MODE_SPEC = SettingSpec.choice(PORT_MODE, "Port mode", "keep", "Keep it",
             "import", "Import", "export", "Export");
@@ -142,8 +153,11 @@ public final class StorageActions {
                     .withInputCheck(StorageActions::moveSides).withNetworkCheck(StorageActions::moveNetworks)
                     .withEachSentence(settings -> Optional.of(key("node.move_items.each_sentence")))
                     .withMissingSentence(settings -> Optional.of(key("node.move_items.missing_sentence"))));
-    /** A notice's text and channels are its settings alone, so its one action is made when the rule compiles. */
-    public static final NodeType NOTIFY = register("notify", "Notify", 2, 1, 0, true, List.of(IN_DO),
+    /**
+     * A notice's text and channels are its settings, so its action is made when the rule compiles; a text wired into
+     * "text" replaces the message when it fires.
+     */
+    public static final NodeType NOTIFY = register("notify", "Notify", 2, 1, 0, true, List.of(IN_DO, IN_TEXT),
             List.of(SettingSpec.text(TEXT, true, "Message"), SettingSpec.flag(LOG, true, "Network log"),
                     SettingSpec.flag(TOAST, true, "Team toast"), SettingSpec.flag(CHAT, false, "Team chat"),
                     SettingSpec.flag(DISPLAYS, false, "Bound displays")),
@@ -159,11 +173,39 @@ public final class StorageActions {
 
                 @Override
                 public void evaluate(NodeContext context) {
-                    if (context.fired(DO) && context.prepared() instanceof Notify notice) {
-                        context.act(notice);
+                    if (!context.fired(DO) || !(context.prepared() instanceof Notify notice)) {
+                        return;
                     }
+                    // A wired text replaces the message; the notice is made when it fires, not per run.
+                    context.act(context.isWired(TEXT) ? notice.with(context.text(TEXT).strip()) : notice);
                 }
             }, NodeHints.NONE.fittingBranches());
+    /**
+     * Raises an alert when "when" fires: a sound and a toast for the network owner's team within a range of the
+     * controller, and a team chat line. At most once per its cooldown, never shorter than
+     * {@code logic.alertMinCooldownSeconds}; when it last alerted is kept with the rule. A text wired into "text"
+     * replaces the message.
+     */
+    public static final NodeType ALERT = register("alert", "Alert", 2, 2, 1, false, List.of(IN_DO, IN_TEXT),
+            List.of(SettingSpec.text(TEXT, true, "Message"), SettingSpec.flag(SOUND, true, "Sound"),
+                    SettingSpec.flag(TOAST, true, "Team toast"), SettingSpec.flag(CHAT, true, "Team chat"),
+                    SettingSpec.number(RADIUS, 1, MAX_ALERT_RADIUS, 32, "Radius (blocks)"),
+                    SettingSpec.number(COOLDOWN, 1, NodeTypes.MAX_SECONDS, 30, "Cooldown (seconds)")),
+            new NodeBehaviour() {
+                @Override
+                public Object prepare(NodeSettingsView settings) {
+                    return new Alert(settings.text(TEXT).strip(), settings.number(SOUND) != 0,
+                            settings.number(TOAST) != 0, settings.number(CHAT) != 0, (int) settings.number(RADIUS),
+                            settings.number(COOLDOWN));
+                }
+
+                @Override
+                public void evaluate(NodeContext context) {
+                    if (context.fired(DO) && context.prepared() instanceof Alert alert) {
+                        alert(context, alert);
+                    }
+                }
+            }, NodeHints.NONE);
     /**
      * Cancels the waiting and running crafting jobs for an item on the network, or only those this graph requested
      * (tracked while the controller is loaded). Through the job queue's cancel, which gives back what a job holds; jobs
@@ -192,12 +234,13 @@ public final class StorageActions {
                     .withMissingSentence(settings -> Optional.of(key("node.cancel_craft.missing_sentence"))));
     /**
      * Shows a text on the labelled display panels and display parts, as their text source; {@code {a}} and {@code {b}}
-     * in it show the inputs. Writes when "when" fires, or, unwired, whenever a or b changes. The controller writes one
-     * display at most once per {@code logic.displayWriteTicks}; a later text waits for that and is then shown.
+     * in it show the inputs, and a text wired into "text" replaces the message. Writes when "when" fires, or, unwired,
+     * whenever a or b changes. The controller writes one display at most once per {@code logic.displayWriteTicks}; a
+     * later text waits for that and is then shown.
      */
     public static final NodeType WRITE_DISPLAY = register("write_display", "Write to display", 2, 2, 0, false,
             List.of(Port.optional(DO, EVENT, "When"), Port.optional("a", NUMBER, "A"), Port.optional("b", NUMBER, "B"),
-                    IN_LABEL),
+                    IN_LABEL, IN_TEXT),
             List.of(DEVICE_LABEL, SettingSpec.text(TEXT, true, "Message"), SettingSpec.number("a", -MAX, MAX, 0, "A"),
                     SettingSpec.number("b", -MAX, MAX, 0, "B")),
             new NodeBehaviour() {
@@ -210,8 +253,12 @@ public final class StorageActions {
                 public void evaluate(NodeContext context) {
                     // Unwired "when": the node runs when a or b changed (or on a recheck), so it writes then.
                     if (!context.isWired(DO) || context.fired(DO)) {
-                        ask(context, null, context.number("a"), context.number("b"),
+                        StorageAction action = ask(context, null, context.number("a"), context.number("b"),
                                 (c, item) -> new WriteDisplay(c.label(LABEL_NAME), (String) c.prepared()));
+                        if (action instanceof WriteDisplay display) {
+                            // A wired text replaces the message; the last one asked in a run is shown.
+                            display.shown = context.isWired(TEXT) ? context.text(TEXT).strip() : null;
+                        }
                     }
                 }
             }, NodeHints.NONE.reachingNetworks());
@@ -374,6 +421,9 @@ public final class StorageActions {
         describe(MOVE_ITEMS, "Moves items between the network's storage and labelled ports or interfaces.",
                 "move {amount} {item} from {from} to {to}");
         describe(NOTIFY, "Posts a message to the network's log, the team or displays.", "notify \"{text}\"");
+        describe(ALERT,
+                "Plays a sound and shows a toast to the team near the controller, and posts to team chat; at most once per cooldown.",
+                "alert \"{text}\"");
         describe(CANCEL_CRAFT, "Cancels crafting jobs for an item; what they hold goes back to storage.",
                 "cancel the crafts of {item} ({scope})");
         describe(WRITE_DISPLAY, "Shows a text on labelled display panels; {a} and {b} in it show the inputs.",
@@ -540,10 +590,33 @@ public final class StorageActions {
     }
 
     /**
+     * Asks for {@code alert} unless the node alerted less than its cooldown ago (memory slot 0: the game time it last
+     * alerted plus one, 0 before). The cooldown is the node's, at least the server's minimum.
+     */
+    private static void alert(NodeContext context, Alert alert) {
+        Optional<AlertLimits> limits = context.service(AlertLimits.class);
+        long seconds = limits.isPresent()
+                ? Math.max(alert.cooldown, limits.get().minCooldownSeconds())
+                : alert.cooldown;
+        long ticks = seconds * NodeTypes.TICKS_PER_SECOND;
+        long last = context.memory(0);
+        long now = context.gameTime();
+        if (last != 0 && now - (last - 1) < ticks) {
+            long left = (ticks - (now - (last - 1)) + NodeTypes.TICKS_PER_SECOND - 1) / NodeTypes.TICKS_PER_SECOND;
+            context.explain(WHY_ALERT_COOLDOWN, left, seconds);
+            return;
+        }
+        Alert asked = context.isWired(TEXT) ? alert.with(context.text(TEXT).strip()) : alert;
+        if (context.act(asked)) {
+            context.setMemory(0, now + 1);
+        }
+    }
+
+    /**
      * Asks for the node's action on {@code item} with {@code value} (and {@code second}): its reused action object,
      * made the first time. A setting asked again in the same run takes the later value; one-shot work keeps the first.
      */
-    private static void ask(NodeContext context, @Nullable Object item, long value, long second, Maker maker) {
+    private static StorageAction ask(NodeContext context, @Nullable Object item, long value, long second, Maker maker) {
         HostedNode hosted = (HostedNode) context;
         Reused reused;
         if (hosted.kept() instanceof Reused kept) {
@@ -564,6 +637,7 @@ public final class StorageActions {
         }
         action.run = run;
         context.act(action);
+        return action;
     }
 
     /** A node's reused actions by item: the last one at hand, the rest in a map that never outgrows {@link #MOST}. */
@@ -605,7 +679,7 @@ public final class StorageActions {
      * a setting asked again.
      */
     public abstract static sealed class StorageAction implements NodeAction
-            permits SwitchDevice, SetPriority, SetPowerPriority, RequestCraft, MoveItems, Notify, CancelCraft,
+            permits SwitchDevice, SetPriority, SetPowerPriority, RequestCraft, MoveItems, Notify, Alert, CancelCraft,
             WriteDisplay, SetFilter, SetTask, StockSwitch, StockSet, PoolSend {
         /** The item it is about; null for none. */
         final @Nullable Object item;
@@ -812,6 +886,11 @@ public final class StorageActions {
             this.channels = channels;
         }
 
+        /** This notice with {@code shown} for its text: itself when the text is the same. */
+        Notify with(String shown) {
+            return shown.equals(text) ? this : new Notify(shown, channels);
+        }
+
         @Override
         public void perform(LogicServices services) {
             ActionHost<Object> host = host(services);
@@ -837,6 +916,51 @@ public final class StorageActions {
         @Override
         public int hashCode() {
             return text.hashCode() * 31 + channels;
+        }
+    }
+
+    /** An alert, made when the rule compiles; a wired text makes one with that text when it fires. */
+    static final class Alert extends StorageAction {
+        private final String text;
+        private final boolean sound;
+        private final boolean toast;
+        private final boolean chat;
+        private final int radius;
+        /** The node's cooldown in seconds; not part of the action's target. */
+        final long cooldown;
+
+        Alert(String text, boolean sound, boolean toast, boolean chat, int radius, long cooldown) {
+            super(null);
+            this.text = text;
+            this.sound = sound;
+            this.toast = toast;
+            this.chat = chat;
+            this.radius = radius;
+            this.cooldown = cooldown;
+        }
+
+        /** This alert with {@code shown} for its text: itself when the text is the same. */
+        Alert with(String shown) {
+            return shown.equals(text) ? this : new Alert(shown, sound, toast, chat, radius, cooldown);
+        }
+
+        @Override
+        public void perform(LogicServices services) {
+            ActionHost<Object> host = host(services);
+            if (host != null) {
+                host.alert(text, sound, toast, chat, radius);
+            }
+        }
+
+        @Override
+        public boolean equals(@Nullable Object other) {
+            return other instanceof Alert that && text.equals(that.text) && sound == that.sound && toast == that.toast
+                    && chat == that.chat && radius == that.radius;
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(text, sound, toast, chat, radius);
         }
     }
 
@@ -872,6 +996,9 @@ public final class StorageActions {
     static final class WriteDisplay extends StorageAction {
         private final String label;
         private final String text;
+        /** A wired text shown in place of {@link #text}; null for the setting's. */
+        @Nullable
+        String shown;
 
         WriteDisplay(String label, String text) {
             super(null);
@@ -883,7 +1010,8 @@ public final class StorageActions {
         public void perform(LogicServices services) {
             ActionHost<Object> host = host(services);
             if (host != null) {
-                host.writeDisplay(label, text, value, second);
+                String message = shown;
+                host.writeDisplay(label, message != null ? message : text, value, second);
             }
         }
 

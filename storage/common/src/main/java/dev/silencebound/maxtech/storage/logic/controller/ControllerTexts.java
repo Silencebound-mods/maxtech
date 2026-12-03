@@ -24,6 +24,10 @@ public final class ControllerTexts {
     public static final String TOAST = key("toast");
     /** A logic notice in team chat: "[Logic] %s" (area E). */
     public static final String CHAT = key("chat");
+    /** A logic alert in team chat: "[Alert] %s". */
+    public static final String ALERT_CHAT = key("alert_chat");
+    /** The title of a logic alert's toast. */
+    public static final String ALERT_TOAST = key("alert_toast");
     /** Sharing graphs as text (M7L2): the buttons, their tips and the line under the list. */
     public static final String EXPORT = key("share.export");
     public static final String EXPORT_TIP = key("share.export_tip");
@@ -224,6 +228,7 @@ public final class ControllerTexts {
     public static final String ACTION_MOVE_IN = key("action.move_in");
     public static final String ACTION_MOVE_OUT = key("action.move_out");
     public static final String ACTION_NOTIFY = key("action.notify");
+    public static final String ACTION_ALERT = key("action.alert");
     public static final String ACTION_CANCEL = key("action.cancel");
     public static final String ACTION_CANCEL_OWN = key("action.cancel_own");
     public static final String ACTION_DISPLAY = key("action.display");
@@ -379,6 +384,7 @@ public final class ControllerTexts {
         ModContent.CONTENT.translation(ACTION_MOVE_IN, "Move up to %2$s %4$s from %1$s into storage");
         ModContent.CONTENT.translation(ACTION_MOVE_OUT, "Move up to %2$s %4$s from storage to %3$s");
         ModContent.CONTENT.translation(ACTION_NOTIFY, "Notify: %1$s");
+        ModContent.CONTENT.translation(ACTION_ALERT, "Alert: %1$s");
         ModContent.CONTENT.translation(ACTION_CANCEL, "Cancel the crafts of %4$s");
         ModContent.CONTENT.translation(ACTION_CANCEL_OWN, "Cancel this rule's crafts of %4$s");
         ModContent.CONTENT.translation(ACTION_DISPLAY, "Write to %1$s: %3$s");
@@ -433,6 +439,7 @@ public final class ControllerTexts {
         would(ACTION_MOVE_IN, "Would move up to %2$s %4$s from %1$s into storage");
         would(ACTION_MOVE_OUT, "Would move up to %2$s %4$s from storage to %3$s");
         would(ACTION_NOTIFY, "Would notify: %1$s");
+        would(ACTION_ALERT, "Would alert: %1$s");
         would(ACTION_CANCEL, "Would cancel the crafts of %4$s");
         would(ACTION_CANCEL_OWN, "Would cancel this rule's crafts of %4$s");
         would(ACTION_DISPLAY, "Would write to %1$s: %3$s");
@@ -475,6 +482,8 @@ public final class ControllerTexts {
         ModContent.CONTENT.translation(OFF, "Off");
         ModContent.CONTENT.translation(TOAST, "Logic notice");
         ModContent.CONTENT.translation(CHAT, "[Logic] %s");
+        ModContent.CONTENT.translation(ALERT_CHAT, "[Alert] %s");
+        ModContent.CONTENT.translation(ALERT_TOAST, "Logic alert");
         ModContent.CONTENT.translation(EXPORT, "Export");
         ModContent.CONTENT.translation(EXPORT_TIP, "Copy the selected graph to the clipboard as text to share it");
         ModContent.CONTENT.translation(IMPORT, "Import");

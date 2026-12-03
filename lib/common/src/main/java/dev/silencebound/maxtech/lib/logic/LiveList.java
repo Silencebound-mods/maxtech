@@ -38,6 +38,21 @@ public final class LiveList implements LogicList, LogicList.Writer {
         this.limit = Math.clamp(limit, 0, MAX_SIZE);
     }
 
+    /**
+     * Drops the entries past {@code limit}: a list written before the server lowered its limit is read as the limit
+     * allows, without waiting for its node to run again. Not a change of the list (its readers are running).
+     */
+    void trim(int limit) {
+        int most = Math.clamp(limit, 0, MAX_SIZE);
+        for (int i = most; i < size; i++) {
+            keys[i] = null;
+        }
+        if (size > most) {
+            size = most;
+            before = most;
+        }
+    }
+
     /** Ends writing; whether the list differs from the one before {@link #begin}. */
     boolean end() {
         boolean changed = differs || size != before;

@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
 import dev.silencebound.maxtech.storage.logic.nodes.ActionHost;
+import dev.silencebound.maxtech.storage.logic.nodes.AlertLimits;
 import dev.silencebound.maxtech.storage.logic.nodes.CraftLookup;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
@@ -17,6 +18,9 @@ import dev.silencebound.maxtech.storage.bulk.BulkDriveBlockEntity;
 import dev.silencebound.maxtech.storage.condition.ConditionDevice;
 import dev.silencebound.maxtech.storage.condition.ConditionType;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
+import dev.silencebound.maxtech.storage.controller.alarm.Alarm;
+import dev.silencebound.maxtech.storage.controller.alarm.AlarmCenter;
+import dev.silencebound.maxtech.storage.controller.alarm.AlarmKind;
 import dev.silencebound.maxtech.storage.controller.alarm.AlarmCenter;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.JobEvents;
@@ -494,6 +498,10 @@ public final class LogicWorker
     private boolean watchesTasks;
     private @Nullable MinecraftServer taskServer;
     private final Runnable taskWatcher = this::tasksChanged;
+    /** Whether a running graph reads the network's alarms; the network's alarm center then tells this controller. */
+    private boolean watchesAlarms;
+    private @Nullable AlarmCenter alarmCenter;
+    private final Runnable alarmWatcher = this::alarmsChanged;
     /** The game time of the next look for players nearby. */
     private long nextPlayerLook;
     /** Watches of item moves, as {@link #ref}s, so a move walks only them. */
@@ -1615,6 +1623,7 @@ public final class LogicWorker
         watchesTerminals = false;
         watchesFails = false;
         watchesTasks = false;
+        watchesAlarms = false;
         moveRefs.clear();
         for (int g = 0; g < graphs.size(); g++) {
             if (!runnable(g)) {
@@ -1635,6 +1644,7 @@ public final class LogicWorker
                 watchesTerminals |= watch.kind() == StorageWatch.TERMINAL_OPENED;
                 watchesFails |= watch.kind() == StorageWatch.CRAFT_FAILED;
                 watchesTasks |= watch.kind() == StorageWatch.TASK;
+                watchesAlarms |= watch.kind() == StorageWatch.ALARMS;
                 watchesLoad |= watch.kind() == StorageWatch.LOAD;
                 watchesSky |= watch.kind() == WatchKind.DAYTIME || watch.kind() == WatchKind.WEATHER;
                 watchesEnergy |= watch.kind() == StorageWatch.ENERGY || watch.kind() == StorageWatch.ENERGY_CAPACITY;
@@ -1729,6 +1739,11 @@ public final class LogicWorker
             taskServer = level.getServer();
             TaskBoards.listenAll(level.getServer(), taskWatcher);
         }
+        AlarmCenter alarms = watchesAlarms ? AlarmCenter.of(network) : null;
+        if (alarms != null) {
+            alarms.listen(alarmWatcher);
+            alarmCenter = alarms;
+        }
     }
 
     private void unbindNetwork() {
@@ -1752,6 +1767,11 @@ public final class LogicWorker
         if (level != null) {
             SkyWatch.unlisten(level, skyWatcher);
             skyLevel = null;
+        }
+        AlarmCenter alarms = alarmCenter;
+        if (alarms != null) {
+            alarms.unlisten(alarmWatcher);
+            alarmCenter = null;
         }
         MinecraftServer boards = taskServer;
         if (boards != null) {
@@ -2639,6 +2659,8 @@ public final class LogicWorker
         offerAll(StorageWatch.SENSOR, false);
         offerAll(StorageWatch.DEVICE_COUNT, false);
         offerAll(StorageWatch.FULL, false);
+        // The network's controller (and so its alarms) may have changed.
+        offerAll(StorageWatch.ALARMS, false);
         // CPUs, energy cells and drives join and leave with the devices; a split may take a job's origin away.
         if (watchesCraft) {
             craftTally.reset(network);
@@ -2665,6 +2687,31 @@ public final class LogicWorker
      */
     private void tasksChanged() {
         offerAll(StorageWatch.TASK, false);
+    }
+
+    /** The network controller's alarms changed: graphs reading them are offered their counts. */
+    private void alarmsChanged() {
+        offerAll(StorageWatch.ALARMS, false);
+    }
+
+    /**
+     * How many of {@code network}'s controller alarms are active, of kind {@code kind - 1} ({@link AlarmKind#id()}), or
+     * of any kind for 0; 0 without a controller.
+     */
+    private static long activeAlarms(NetworkState network, long kind) {
+        AlarmCenter center = AlarmCenter.of(network);
+        if (center == null) {
+            return 0;
+        }
+        List<Alarm> alarms = center.alarms();
+        long count = 0;
+        for (int i = 0; i < alarms.size(); i++) {
+            Alarm alarm = alarms.get(i);
+            if (alarm.active() && (kind == 0 || alarm.kind() == kind - 1)) {
+                count++;
+            }
+        }
+        return count;
     }
 
     /** The network's load shedding level changed (M7L2), from its tick: graphs reading it are offered the new level. */
@@ -3161,6 +3208,7 @@ public final class LogicWorker
             case STOCK -> StockLogic.read(network, labelKey, watch.item().orElse(null), watch.number());
             case SHED_LEVEL -> network.shedding().level();
             case TASK -> TaskBoards.logicValue(network, watch.name());
+            case ALARMS -> activeAlarms(network, watch.number());
             case POOL -> pools.status(network, labelKey, watch.name(), watch.number(), network.level().getGameTime());
             // Signals: never read.
             case JOB_FINISHED, ITEM_MOVES, CRAFT_FAILED, TERMINAL_OPENED, POOL_IDLE -> 0;
@@ -3490,8 +3538,15 @@ public final class LogicWorker
     @SuppressWarnings("unchecked")
     @Override
     public <T> Optional<T> readService(Class<T> type) {
+        if (type == AlertLimits.class) {
+            return (Optional<T>) ALERT_LIMITS;
+        }
         return type == CraftLookup.class ? (Optional<T>) crafts : Optional.empty();
     }
+
+    /** The server's limits for Alert nodes, read from the config when a node alerts. */
+    private static final Optional<AlertLimits> ALERT_LIMITS = Optional
+            .of(() -> StorageServerConfig.LOGIC_ALERT_MIN_COOLDOWN.getAsInt());
 
     /** The craft lookup nodes get: forwards to the worker without being it. */
     private static final class Crafts implements CraftLookup<LogicKey> {
@@ -3538,6 +3593,11 @@ public final class LogicWorker
         @Override
         public void notify(String text, int channels) {
             worker.notify(text, channels);
+        }
+
+        @Override
+        public void alert(String text, boolean sound, boolean toast, boolean chat, int radius) {
+            worker.alert(text, sound, toast, chat, radius);
         }
 
         @Override
@@ -4656,6 +4716,23 @@ public final class LogicWorker
                 String rule = running >= 0 && running < graphs.size() ? graphs.get(running).slot.name() : "";
                 events.notice(level, position(), rule, text, channels, TeamBudget.team(level, device));
             }
+        }
+    }
+
+    /**
+     * An alert node's action: recorded like a notice (its channels as {@link ActionHost} bits), then sound and toast
+     * for the owner's team near the controller and a team chat line ({@link NoticeDelivery#alert}).
+     */
+    @Override
+    public void alert(String text, boolean sound, boolean toast, boolean chat, int radius) {
+        int channels = (toast ? ActionHost.CHANNEL_TOAST : 0) | (chat ? ActionHost.CHANNEL_CHAT : 0);
+        if (!collect(
+                new LogicAction(running, LogicAction.Kind.ALERT, "", Optional.empty(), "", radius, text, channels))) {
+            return;
+        }
+        ServerLevel level = host.serverLevel();
+        if (level != null) {
+            NoticeDelivery.alert(level, device, position(), text, sound, toast, chat, radius);
         }
     }
 

@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.lib.logic.Watch;
 
 import dev.silencebound.maxtech.storage.logic.nodes.Pools;
 import dev.silencebound.maxtech.storage.logic.nodes.ActionHost;
+import dev.silencebound.maxtech.storage.logic.nodes.AlertLimits;
 import dev.silencebound.maxtech.storage.logic.nodes.CraftLookup;
 import dev.silencebound.maxtech.lib.api.logic.LogicWatchKind;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageWatch;
@@ -17,7 +18,15 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /** A logic context over maps: values by watch, running crafts, and every action as a line of text. */
-class FakeContext implements LogicContext<String>, ActionHost<String>, CraftLookup<String> {
+class FakeContext implements LogicContext<String>, ActionHost<String>, CraftLookup<String>, AlertLimits {
+    /** The server's shortest alert cooldown in seconds, 5 as in both presets. */
+    long alertMinimum = 5;
+
+    @Override
+    public long minCooldownSeconds() {
+        return alertMinimum;
+    }
+
     /** Lookups hand out one Optional, as Lib's services contract says. */
     private final java.util.Optional<Object> self = java.util.Optional.of(this);
 
@@ -30,7 +39,9 @@ class FakeContext implements LogicContext<String>, ActionHost<String>, CraftLook
     @Override
     @SuppressWarnings("unchecked") // self holds this, the CraftLookup asked for
     public <T> java.util.Optional<T> readService(Class<T> type) {
-        return type == CraftLookup.class ? (java.util.Optional<T>) self : java.util.Optional.empty();
+        return type == CraftLookup.class || type == AlertLimits.class
+                ? (java.util.Optional<T>) self
+                : java.util.Optional.empty();
     }
 
     final Map<String, Long> values = new HashMap<>();
@@ -121,6 +132,12 @@ class FakeContext implements LogicContext<String>, ActionHost<String>, CraftLook
     @Override
     public void moveItems(String item, String from, String to, long amount) {
         actions.add("move " + item + " " + from + ">" + to + " " + amount);
+    }
+
+    @Override
+    public void alert(String text, boolean sound, boolean toast, boolean chat, int radius) {
+        actions.add("alert " + text + (sound ? " sound" : "") + (toast ? " toast" : "") + (chat ? " chat" : "") + " "
+                + radius);
     }
 
     @Override
