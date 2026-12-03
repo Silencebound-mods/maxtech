@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.logic;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -140,7 +141,7 @@ class NodeTypesTest {
         }
         assertTrue(common >= 12 && common <= 18, "about 15 common types, not " + common);
         assertEquals(Set.of(NodeCategory.values()), categories, "every palette group has a common type");
-        assertTrue(NodeTypes.TIMER.common() && StorageNodes.COUNT_CROSSES.common() && NodeTypes.NOTIFY.common());
+        assertTrue(NodeTypes.TIMER.common() && StorageNodes.COUNT_CROSSES.common() && StorageActions.NOTIFY.common());
         assertFalse(NodeTypes.STATS.common());
     }
 

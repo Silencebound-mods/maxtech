@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
@@ -267,7 +268,7 @@ public final class LogicActionGameTests {
         // On while there is no redstone: compare above 0, not, switch; device_state mirrors it in node 5.
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph().node(1, NodeTypes.REDSTONE_CHANGES, s -> s)
                 .node(2, NodeTypes.COMPARE, s -> s).node(3, NodeTypes.NOT, s -> s)
-                .node(4, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "intake"))
+                .node(4, StorageActions.DEVICE_SWITCH, s -> s.withText("label", "intake"))
                 .node(5, StorageNodes.DEVICE_STATE, s -> s.withText("label", "intake")).wire(1, "strength", 2, "value")
                 .wire(2, "result", 3, "value").wire(3, "result", 4, "on").build();
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))
@@ -331,7 +332,8 @@ public final class LogicActionGameTests {
         drive.setLabel(DeviceLabel.of("bank", null));
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
                 .node(1, NodeTypes.CONSTANT, s -> s.withText("kind", "yes_no").withFlag("yes", false))
-                .node(2, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "bank")).wire(1, "value", 2, "on").build();
+                .node(2, StorageActions.DEVICE_SWITCH, s -> s.withText("label", "bank")).wire(1, "value", 2, "on")
+                .build();
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))
                 .thenExecute(() -> entity.worker().setGraph(0, "Bank", graph)).thenWaitUntil(() -> ran(helper, entity))
                 .thenExecute(() -> {
@@ -347,13 +349,15 @@ public final class LogicActionGameTests {
         drive.setLabel(DeviceLabel.of("bank", null));
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))
                 .thenExecute(() -> entity.worker().setGraph(0, "Priority",
-                        onPulse(NodeTypes.SET_PRIORITY, s -> s.withText("label", "bank").withNumber("priority", 42))))
+                        onPulse(StorageActions.SET_PRIORITY,
+                                s -> s.withText("label", "bank").withNumber("priority", 42))))
                 .thenWaitUntil(() -> ran(helper, entity)).thenExecute(() -> {
                     helper.assertValueEqual(drive.priority(), 0, "priority before the pulse");
                     pulse(helper);
                 }).thenWaitUntil(() -> helper.assertValueEqual(drive.priority(), 42, "priority"))
                 .thenExecute(() -> entity.worker().setGraph(0, "Priority",
-                        onPulse(NodeTypes.SET_PRIORITY, s -> s.withText("label", "bank").withNumber("priority", 5000))))
+                        onPulse(StorageActions.SET_PRIORITY,
+                                s -> s.withText("label", "bank").withNumber("priority", 5000))))
                 .thenWaitUntil(() -> ran(helper, entity)).thenExecute(() -> pulse(helper))
                 .thenWaitUntil(() -> helper.assertValueEqual(drive.priority(), 5000, "priority beyond the old range"))
                 .thenSucceed();
@@ -412,7 +416,7 @@ public final class LogicActionGameTests {
         StockKeepingGameTests.FakeQueue queue = StockKeepingGameTests.QUEUE;
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))
                 .thenExecute(() -> entity.worker().setGraph(0, "Craft",
-                        onPulse(NodeTypes.REQUEST_CRAFT,
+                        onPulse(StorageActions.REQUEST_CRAFT,
                                 s -> s.withItem("item", LogicKey.of(COBBLE)).withNumber("amount", 5))))
                 .thenWaitUntil(() -> ran(helper, entity)).thenExecute(() -> pulse(helper))
                 .thenWaitUntil(() -> helper.assertValueEqual(queue.calls(network(helper, entity)).size(), 1, "calls"))
@@ -455,7 +459,7 @@ public final class LogicActionGameTests {
         StoredKey<Integer> key = new StoredKey<>(ResourceTestContent.SIMULATING, 7);
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))
                 .thenExecute(() -> entity.worker().setGraph(0, "Craft",
-                        onPulse(NodeTypes.REQUEST_CRAFT,
+                        onPulse(StorageActions.REQUEST_CRAFT,
                                 s -> s.withItem("item", LogicKey.of(key)).withNumber("amount", 500))))
                 .thenWaitUntil(() -> ran(helper, entity)).thenExecute(() -> pulse(helper))
                 .thenWaitUntil(() -> helper.assertValueEqual(queue.calls(network(helper, entity)).size(), 1, "calls"))
@@ -486,14 +490,14 @@ public final class LogicActionGameTests {
         long[] before = new long[1];
         helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenExecute(() -> {
             NetworkGameTests.insert(network(helper, entity), COBBLE, 100);
-            entity.worker().setGraph(0, "Move", onPulse(NodeTypes.MOVE_ITEMS,
+            entity.worker().setGraph(0, "Move", onPulse(StorageActions.MOVE_ITEMS,
                     s -> s.withItem("item", LogicKey.of(COBBLE)).withText("to", "box").withNumber("amount", 10)));
         }).thenWaitUntil(() -> ran(helper, entity)).thenIdle(20).thenExecute(() -> pulse(helper))
                 .thenWaitUntil(() -> helper.assertValueEqual(count(chest, Items.COBBLESTONE), 10, "in the chest"))
                 .thenIdle(5).thenExecute(() -> {
                     helper.assertValueEqual(stored(helper, entity), 90L, "stored");
                     helper.assertValueEqual(entity.worker().lastMoved(), 10L, "moved");
-                    entity.worker().setGraph(0, "Move", onPulse(NodeTypes.MOVE_ITEMS, s -> s
+                    entity.worker().setGraph(0, "Move", onPulse(StorageActions.MOVE_ITEMS, s -> s
                             .withItem("item", LogicKey.of(COBBLE)).withText("to", "box").withNumber("amount", 64)));
                 }).thenIdle(25).thenExecute(() -> pulse(helper)).thenIdle(5).thenExecute(() -> {
                     long moved = entity.worker().lastMoved();
@@ -501,7 +505,7 @@ public final class LogicActionGameTests {
                     helper.assertValueEqual(count(chest, Items.COBBLESTONE) + stored(helper, entity), 100L, "total");
                     helper.assertValueEqual(why(entity, 2), LogicLang.WHY_MOVED, "why for a short move");
                     before[0] = count(chest, Items.COBBLESTONE);
-                    entity.worker().setGraph(0, "Back", onPulse(NodeTypes.MOVE_ITEMS, s -> s
+                    entity.worker().setGraph(0, "Back", onPulse(StorageActions.MOVE_ITEMS, s -> s
                             .withItem("item", LogicKey.of(COBBLE)).withText("from", "box").withNumber("amount", 5)));
                 }).thenIdle(25).thenExecute(() -> pulse(helper)).thenIdle(5).thenExecute(() -> {
                     helper.assertValueEqual((long) count(chest, Items.COBBLESTONE), before[0] - 5, "taken back");
@@ -522,7 +526,7 @@ public final class LogicActionGameTests {
         StoredKey<Integer> key = new StoredKey<>(ResourceTestContent.SIMULATING, 7);
         helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenExecute(() -> {
             NetworkGameTests.insert(network(helper, entity), key, 100);
-            entity.worker().setGraph(0, "Move", onPulse(NodeTypes.MOVE_ITEMS,
+            entity.worker().setGraph(0, "Move", onPulse(StorageActions.MOVE_ITEMS,
                     s -> s.withItem("item", LogicKey.of(key)).withText("to", "box").withNumber("amount", 10)));
         }).thenWaitUntil(() -> ran(helper, entity)).thenIdle(20).thenExecute(() -> pulse(helper))
                 .thenWaitUntil(() -> helper.assertValueEqual(store.amount, 10, "in the store")).thenIdle(5)
@@ -546,7 +550,7 @@ public final class LogicActionGameTests {
         chest.setItem(0, new ItemStack(Items.COBBLESTONE, 60));
         helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenExecute(() -> {
             NetworkGameTests.insert(network(helper, entity), COBBLE, 100);
-            entity.worker().setGraph(0, "Move", onPulse(NodeTypes.MOVE_ITEMS,
+            entity.worker().setGraph(0, "Move", onPulse(StorageActions.MOVE_ITEMS,
                     s -> s.withItem("item", LogicKey.of(COBBLE)).withText("to", "box").withNumber("amount", 10)));
         }).thenWaitUntil(() -> ran(helper, entity)).thenIdle(20).thenExecute(() -> pulse(helper))
                 .thenWaitUntil(() -> helper.assertValueEqual(count(chest, Items.COBBLESTONE), 64, "filled up"))
@@ -591,7 +595,7 @@ public final class LogicActionGameTests {
                     helper.assertValueEqual(worker.itemStock().getAmountAsLong(0), 11L, "stock after moving out");
                     helper.assertValueEqual(stored(helper, entity), 89L, "stored after moving out");
                     helper.assertValueEqual(iface.logicMove(dirt, 5, false, time), 0L, "moved dirt out");
-                    entity.worker().setGraph(0, "Out", onPulse(NodeTypes.MOVE_ITEMS, s -> s
+                    entity.worker().setGraph(0, "Out", onPulse(StorageActions.MOVE_ITEMS, s -> s
                             .withItem("item", LogicKey.of(COBBLE)).withText("from", "stock").withNumber("amount", 3)));
                 }).thenWaitUntil(() -> ran(helper, entity)).thenIdle(5).thenExecute(() -> pulse(helper))
                 .thenWaitUntil(() -> helper.assertValueEqual(entity.worker().lastMoved(), 3L, "the graph's move"))
@@ -676,8 +680,8 @@ public final class LogicActionGameTests {
     private static void notifyLog(GameTestHelper helper) {
         LogicControllerBlockEntity entity = setUp(helper, "la_notify");
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph().node(1, NodeTypes.REDSTONE_CHANGES, s -> s)
-                .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "logged").withFlag("chat", true))
-                .node(3, NodeTypes.NOTIFY, s -> s.withText("text", "toast only").withFlag("log", false))
+                .node(2, StorageActions.NOTIFY, s -> s.withText("text", "logged").withFlag("chat", true))
+                .node(3, StorageActions.NOTIFY, s -> s.withText("text", "toast only").withFlag("log", false))
                 .wire(1, "changed", 2, "do").wire(1, "changed", 3, "do").build();
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))
                 .thenExecute(() -> entity.worker().setGraph(0, "Notify", graph))
@@ -728,7 +732,7 @@ public final class LogicActionGameTests {
         boolean toast = channel.equals("toast");
         String text = "door open";
         String expected = toast ? "toast:" + text : "chat:" + ControllerTexts.CHAT + ":" + text;
-        LogicGraph<LogicKey> graph = onPulse(NodeTypes.NOTIFY,
+        LogicGraph<LogicKey> graph = onPulse(StorageActions.NOTIFY,
                 s -> s.withText("text", text).withFlag("log", false).withFlag("toast", toast).withFlag("chat", !toast));
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))
                 .thenExecute(() -> entity.worker().setGraph(0, "Team", graph)).thenWaitUntil(() -> ran(helper, entity))
@@ -788,7 +792,7 @@ public final class LogicActionGameTests {
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
                 .node(1, StorageNodes.ITEM_COUNT, s -> s.withItem("item", LogicKey.of(COBBLE))).node(2, doubler, s -> s)
                 .node(3, NodeTypes.COMPARE, s -> s.withText("mode", "above").withNumber("threshold", 9))
-                .node(4, NodeTypes.NOTIFY, s -> s.withText("text", "doubled").withFlag("toast", false))
+                .node(4, StorageActions.NOTIFY, s -> s.withText("text", "doubled").withFlag("toast", false))
                 .wire(1, "count", 2, "value").wire(2, "twice", 3, "value").wire(3, "turned_yes", 4, "do").build();
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))
                 .thenExecute(() -> entity.worker().setGraph(0, "Addon rule", graph))
@@ -838,7 +842,7 @@ public final class LogicActionGameTests {
         HEARD.remove(pos);
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph().node(1, NodeTypes.REDSTONE_CHANGES, s -> s)
                 .node(2, relay, s -> s)
-                .node(3, NodeTypes.NOTIFY, s -> s.withText("text", "relayed").withFlag("toast", false))
+                .node(3, StorageActions.NOTIFY, s -> s.withText("text", "relayed").withFlag("toast", false))
                 .wire(1, "changed", 2, "in").wire(2, "out", 3, "do").build();
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))
                 .thenExecute(() -> entity.worker().setGraph(0, "Relay rule", graph))
@@ -913,7 +917,7 @@ public final class LogicActionGameTests {
                 Teams.soloTeam(outsider.getUUID()), "the outsider's team");
         String text = "pump on";
         String expected = "toast:" + text;
-        LogicGraph<LogicKey> graph = onPulse(NodeTypes.NOTIFY,
+        LogicGraph<LogicKey> graph = onPulse(StorageActions.NOTIFY,
                 s -> s.withText("text", text).withFlag("log", false).withFlag("toast", true).withFlag("chat", false));
         long[] before = new long[1];
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))

@@ -49,16 +49,13 @@ public final class NetworkRef {
 
     /**
      * Whether nodes of {@code type} may name another network: behaviour types whose host says so
-     * ({@link NodeHints#reachesNetworks}), and the actions switch, priority, power priority, redstone out, request
-     * craft, move items, write display and set filter. Other nodes stay on their own network (signals and
-     * per-controller state such as pulses, pools and stock keepers).
+     * ({@link NodeHints#reachesNetworks}), redstone out, and constants and parameters that hold a label. Other nodes
+     * stay on their own network (signals and per-controller state such as pulses).
      */
     static boolean supports(NodeType type) {
         return switch (type.op()) {
             case BEHAVIOUR -> type.hints().reachesNetworks();
-            case DEVICE_SWITCH, SET_PRIORITY, SET_POWER_PRIORITY, REDSTONE_OUT, REQUEST_CRAFT, MOVE_ITEMS,
-                    WRITE_DISPLAY, SET_FILTER, CONSTANT, PARAMETER ->
-                true;
+            case REDSTONE_OUT, CONSTANT, PARAMETER -> true;
             default -> false;
         };
     }

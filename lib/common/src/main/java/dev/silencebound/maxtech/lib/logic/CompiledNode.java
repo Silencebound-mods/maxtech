@@ -167,6 +167,8 @@ final class CompiledNode<K> {
          * hands out.
          */
         final Object[] keys;
+        /** Per setting holding a key, the item the graph names (its {@code K}); null for none and other settings. */
+        final @Nullable Object[] items;
         final boolean[] set;
         /** Per setting, whether an input has its name, so the input is read in its place. */
         final boolean[] shadowed;
@@ -182,8 +184,8 @@ final class CompiledNode<K> {
 
         Behaving(LogicNodeType api, NodeBehaviour behaviour, Object prepared, Port[] inputs, Port[] outputs,
                 boolean[] used, String[] settingNames, SettingKind[] settingKinds, long[] numbers, String[] texts,
-                Object[] keys, boolean[] set, String[] inputLabels, int[] watches, LogicWatchKind[] kinds,
-                String[] watchLabels, long[] watchNumbers) {
+                Object[] keys, @Nullable Object[] items, boolean[] set, String[] inputLabels, int[] watches,
+                LogicWatchKind[] kinds, String[] watchLabels, long[] watchNumbers) {
             this.api = api;
             this.behaviour = behaviour;
             this.prepared = prepared;
@@ -197,6 +199,7 @@ final class CompiledNode<K> {
             this.numbers = numbers;
             this.texts = texts;
             this.keys = keys;
+            this.items = items;
             this.set = set;
             this.shadowed = new boolean[settingNames.length];
             for (int s = 0; s < settingNames.length; s++) {

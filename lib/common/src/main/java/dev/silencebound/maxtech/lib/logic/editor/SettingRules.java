@@ -48,10 +48,6 @@ public final class SettingRules {
                 default -> true;
             };
         }
-        if (type == NodeTypes.MOVE_TO_POOL && (name.equals("idle_when") || name.equals("idle_limit"))) {
-            // The idle condition applies only once a sensor value says what idle is.
-            return settings.text("idle_value").filter(text -> !text.isBlank()).isPresent();
-        }
         if (type == NodeTypes.STATS) {
             String window = choice(type, settings, "window");
             return switch (name) {
@@ -97,11 +93,6 @@ public final class SettingRules {
         if (name.equals("label") && NodeTypes.channel(type, settings) >= 0) {
             // A network redstone channel (M7L2) replaces the label.
             return false;
-        }
-        if (type == NodeTypes.SET_FILTER && name.equals("item")) {
-            // The item goes into the filter slot; with no slot picked there is nowhere for it.
-            return type.setting("slot").map(slot -> slot.clamp(settings.number("slot").orElse(slot.defaultValue())))
-                    .orElse(0L) != 0;
         }
         return true;
     }

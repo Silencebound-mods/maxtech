@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
+import dev.silencebound.maxtech.storage.logic.nodes.ActionHost;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -27,7 +28,7 @@ import java.util.Optional;
  *            a notice's text or a display's text with the values filled in, a shared variable's name, the rule a graph
  *            runs, or which stock amount is set ({@code keep}, {@code restart}, {@code batch}); empty for other kinds
  * @param channels
- *            a notice's channel bits ({@code LogicContext.CHANNEL_*}); 0 for other kinds
+ *            a notice's channel bits ({@code ActionHost.CHANNEL_*}); 0 for other kinds
  * @param simulated
  *            the graph was in simulate mode: the action was only recorded, nothing in the world changed
  */

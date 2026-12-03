@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -262,7 +263,7 @@ public final class AlarmPanelGameTests {
         LogicControllerBlockEntity logic = LogicControllerGameTests.entity(helper, NetworkGameTests.at(3));
         logic.setOwner(OwnerRecord.of(owner));
         LogicGraph<LogicKey> broken = new LogicControllerGameTests.Graph().node(4, NodeTypes.COMPARE, s -> s)
-                .node(5, NodeTypes.NOTIFY, s -> s.withText("text", "broken")).build();
+                .node(5, StorageActions.NOTIFY, s -> s.withText("text", "broken")).build();
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, logic)).thenExecute(() -> {
             helper.assertTrue(logic.worker().setGraph(0, "Broken", broken).orElseThrow().paused(), "paused");
             helper.assertValueEqual(logic.worker().pausedRules(), 1, "one paused rule");

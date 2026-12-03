@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.logic.controller;
 
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.logic.LogicContext;
+import dev.silencebound.maxtech.storage.logic.nodes.ActionHost;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import java.util.List;
 import java.util.UUID;
@@ -55,8 +55,8 @@ public final class NoticeDelivery {
      * {@code device}'s owner. Returns the players reached.
      */
     static int deliver(ServerLevel level, NetworkDevice device, String text, int channels) {
-        boolean toast = (channels & LogicContext.CHANNEL_TOAST) != 0;
-        boolean chat = (channels & LogicContext.CHANNEL_CHAT) != 0;
+        boolean toast = (channels & ActionHost.CHANNEL_TOAST) != 0;
+        boolean chat = (channels & ActionHost.CHANNEL_CHAT) != 0;
         if (!toast && !chat) {
             return 0;
         }

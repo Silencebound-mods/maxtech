@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.ActionHost;
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
@@ -30,10 +31,9 @@ import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperContent;
 import dev.silencebound.maxtech.storage.crafting.stock.StockRule;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
 import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
-import dev.silencebound.maxtech.lib.logic.HostServices;
 import dev.silencebound.maxtech.lib.logic.LogicContext;
 import dev.silencebound.maxtech.lib.logic.NodeTypes;
-import dev.silencebound.maxtech.lib.logic.Pools;
+import dev.silencebound.maxtech.storage.logic.nodes.Pools;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.logic.controller.LogicWorker;
@@ -350,13 +350,13 @@ public final class LogicCostBenchGameTests {
         stats.add(time("write_display: the display's own write (showText)", WARM, ITERS,
                 i -> panel.showText("Count " + i)));
         stats.add(time("set_filter (port, slot 1)", WARM, ITERS,
-                i -> worker.setFilter("box", i % 2 == 0 ? cobble : iron, 1, LogicContext.PORT_KEEP)));
-        worker.setFilter("box", null, 1, LogicContext.PORT_KEEP);
+                i -> worker.setFilter("box", i % 2 == 0 ? cobble : iron, 1, ActionHost.PORT_KEEP)));
+        worker.setFilter("box", null, 1, ActionHost.PORT_KEEP);
         stats.add(time("stock_rule_switch (keeper)", WARM, ITERS,
                 i -> worker.switchStockRule("keeper", cobble, i % 2 == 0)));
         worker.switchStockRule("keeper", cobble, false);
         stats.add(time("stock_rule_set (keeper, restart amount)", WARM, ITERS,
-                i -> worker.setStockAmount("keeper", cobble, HostServices.Stock.STOCK_RESTART, i % 10)));
+                i -> worker.setStockAmount("keeper", cobble, ActionHost.STOCK_RESTART, i % 10)));
         // The worker's clock moves only inside a run, so after the first send the port's rate refuses: this times the
         // pool's lookup, idle check and plan plus a refused move; a real send adds one move per member that takes.
         stats.add(time("move_to_pool: plan and a refused move (one port)", WARM, ITERS,
@@ -389,7 +389,7 @@ public final class LogicCostBenchGameTests {
 
         stats.add(time("set_priority (drive)", WARM, ITERS, i -> worker.setPriority("bank", i % 10)));
         stats.add(time("redstone_out (condition switch)", WARM, ITERS, i -> worker.redstone("lamp", i % 16)));
-        stats.add(time("notify (log)", WARM, ITERS, i -> worker.notify("bench", LogicContext.CHANNEL_LOG)));
+        stats.add(time("notify (log)", WARM, ITERS, i -> worker.notify("bench", ActionHost.CHANNEL_LOG)));
         // Ends on: a switched-off port moves nothing, and the moves come after.
         stats.add(time("device_switch (port)", WARM, ITERS, i -> worker.switchDevice("box", i % 2 == 1)));
         stats.add(time("sensor read plain (chest)", WARM, ITERS, i -> chestSensor.run(transfer, now + 20L * (i + 1))));

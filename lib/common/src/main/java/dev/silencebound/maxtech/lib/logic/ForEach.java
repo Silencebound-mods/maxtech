@@ -76,10 +76,11 @@ public final class ForEach {
      * act on a change (switch, redstone) may not.
      */
     public static boolean allowedInBranch(NodeType type) {
+        if (type.op() == Op.BEHAVIOUR) {
+            return type.hints().fitsBranch();
+        }
         return switch (type.id()) {
-            case "and", "or", "not", "xor", "if", "compare", "between", "select", "math", "item_count", "stock_status",
-                    "request_craft", "move_items", "move_to_pool", "cancel_craft", "notify", "run_rule" ->
-                true;
+            case "and", "or", "not", "xor", "if", "compare", "between", "select", "math", "run_rule" -> true;
             default -> false;
         };
     }

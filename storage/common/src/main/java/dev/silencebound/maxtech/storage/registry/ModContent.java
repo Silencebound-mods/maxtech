@@ -22,7 +22,6 @@ import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperContent;
 import dev.silencebound.maxtech.storage.creative.CreativeEnergyContent;
 import dev.silencebound.maxtech.storage.devicetab.DeviceTabTexts;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
-import dev.silencebound.maxtech.storage.display.task.TaskNames;
 import dev.silencebound.maxtech.storage.drive.DriveContent;
 import dev.silencebound.maxtech.storage.energy.EnergyContent;
 import dev.silencebound.maxtech.storage.guide.GuideContent;
@@ -175,7 +174,6 @@ public final class ModContent {
         RecordContent.init();
         ShareContent.init();
         LogicTexts.init();
-        TaskNames.registerLogicNodes();
         LogicContent.init();
         RemoteContent.init();
         LogicAdmin.init();

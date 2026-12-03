@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.lib.logic;
 
 import dev.silencebound.maxtech.lib.api.logic.LogicServices;
 import dev.silencebound.maxtech.lib.api.logic.LogicWatchKind;
+import dev.silencebound.maxtech.lib.api.logic.NodeAction;
 import java.util.List;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
@@ -14,41 +15,19 @@ import org.jspecify.annotations.Nullable;
  * Reads come first, while nodes run; actions come last, in one batch after every node has run, each at most once per
  * run (duplicates are dropped or merged by the evaluator). Actions are requests: moving items still goes through
  * transfer transactions and counts only what moved, and a device that is gone is skipped. Implementations must not run
- * a graph from inside these calls. What only a host mod's features can do (crafting, pools, stock keepers, task boards,
- * displays) goes through its {@link #service services}. The Storage-shaped actions here (devices, priorities, filters,
- * item moves) move to Storage's behaviours in the actions step of the logic move (PR D2).
+ * a graph from inside these calls. The core's own actions (redstone, channels, shared variables, rule calls) are
+ * methods here; behaviour nodes ask for theirs as {@link NodeAction}s, which the evaluator hands to {@link #perform} in
+ * the run's order, after a run without error, with the host's {@link #service services}.
  *
  * @param <K>
  *            what items are ({@code LogicKey} in game)
  */
 public interface LogicContext<K> extends LogicServices {
-    /** {@link #notify} channel: the network's log. */
-    int CHANNEL_LOG = 1;
-    /** {@link #notify} channel: a toast for the network team's players. */
-    int CHANNEL_TOAST = 2;
-    /** {@link #notify} channel: a chat line for the network team's players. */
-    int CHANNEL_CHAT = 4;
-    /** {@link #notify} channel: the displays bound to the controller. */
-    int CHANNEL_DISPLAYS = 8;
-
     /**
      * The current value of {@code watch}: a count, 1 or 0 for yes/no kinds, 0 to 15 for redstone. A label no device
      * carries reads 0. Never called for signal watches ({@link WatchKind#signal()}).
      */
     long read(Watch<K> watch);
-
-    /** Switch the devices labelled {@code label} on or off. */
-    void switchDevice(String label, boolean on);
-
-    /** Set the priority of the devices labelled {@code label}. */
-    void setPriority(String label, long priority);
-
-    /**
-     * Set the power priority (1 essential to 5 optional, M7L2 load shedding) of the devices labelled {@code label} that
-     * load shedding can pause. Does nothing by default.
-     */
-    default void setPowerPriority(String label, long priority) {
-    }
 
     /**
      * Emit redstone {@code strength} (0 to 15) from the devices labelled {@code label}, or the controller when empty.
@@ -71,34 +50,10 @@ public interface LogicContext<K> extends LogicServices {
     }
 
     /**
-     * Move up to {@code amount} of {@code item} from the devices labelled {@code from} to those labelled {@code to}; an
-     * empty label is the network's storage. The controller caps the amount per run.
-     */
-    void moveItems(K item, String from, String to, long amount);
-
-    /** Post {@code text} (the player's own words) to the channels set in {@code channels} (the CHANNEL bits). */
-    void notify(String text, int channels);
-
-    /**
-     * The name a notice shows for {@code item} in place of {@code {item}} (a failed job's missing item, M7L2); by
-     * default the key's text.
-     */
-    default String itemName(K item) {
-        return item.toString();
-    }
-
-    /**
      * A pulse from the devices labelled {@code label}: on at {@code strength}, or its end ({@code on} false, with the
      * strength the pulse set), which turns off only what this pulse turned on and so needs no fresh access.
      */
     void pulse(String label, int strength, boolean on);
-
-    /**
-     * Change the ports labelled {@code label}: when {@code slot} is 1 to 9, filter slot {@code slot} names {@code item}
-     * (null clears it); when {@code portMode} is {@link #PORT_IMPORT} or {@link #PORT_EXPORT}, the port switches to
-     * that mode. As a player's edit, and only for an owner allowed to change the port.
-     */
-    void setFilter(String label, @Nullable K item, int slot, int portMode);
 
     /**
      * Set the controller's shared variable {@code name} (as {@link LogicCompiler#variableName} keys it) to
@@ -144,6 +99,14 @@ public interface LogicContext<K> extends LogicServices {
         }
     }
 
+    /**
+     * Adds the items the host lists for the devices labelled {@code label} (Storage: the rules its stock keepers run)
+     * to {@code out}, while it holds fewer than {@code max}, for a For each over them. Allocates nothing. None by
+     * default.
+     */
+    default void labelItems(String label, List<K> out, int max) {
+    }
+
     /** Most items one run goes through over all its For each nodes ({@code logic.forEachMaxItems}). */
     default int maxEachItems() {
         return 64;
@@ -165,21 +128,23 @@ public interface LogicContext<K> extends LogicServices {
         return Long.MAX_VALUE;
     }
 
-    /** {@link #setFilter} port mode: leave the mode as it is. */
-    int PORT_KEEP = 0;
-    /** {@link #setFilter} port mode: import. */
-    int PORT_IMPORT = 1;
-    /** {@link #setFilter} port mode: export. */
-    int PORT_EXPORT = 2;
-
     /**
-     * The host service of kind {@code type} ({@link HostServices}) this context offers, as Lib's {@link LogicServices}
-     * contract says: empty when it offers none of that kind, and the nodes that need it do nothing; a hit returns the
-     * same {@code Optional} each time. The evaluator asks once per kind and keeps the answer while the context stays
-     * the same, so the answer must not change. None by default.
+     * The host service of kind {@code type} this context offers, as Lib's {@link LogicServices} contract says: empty
+     * when it offers none of that kind, and the nodes that need it do nothing; a hit returns the same {@code Optional}
+     * each time. None by default.
      */
     @Override
     default <T> Optional<T> service(Class<T> type) {
         return Optional.empty();
+    }
+
+    /**
+     * Carries out {@code action}, which a behaviour node asked for in the run that just ended without error, with
+     * {@code services} (this context's services and the {@link ActingNode}). The host decides whether: a simulating
+     * rule records rather than acts, and the host checks access. Called in the order the run asked, each equal action
+     * once; throwing is reported on the node and stops only this action. By default performs it.
+     */
+    default void perform(NodeAction action, LogicServices services) {
+        action.perform(services);
     }
 }

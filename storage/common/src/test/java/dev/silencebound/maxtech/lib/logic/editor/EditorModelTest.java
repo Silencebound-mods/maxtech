@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.logic.editor;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -35,7 +36,7 @@ class EditorModelTest {
         EditorGraph<String> graph = empty();
         int count = graph.add(StorageNodes.ITEM_COUNT, 0, 0, NodeSettings.<String>empty().withItem("item", "iron"));
         int compare = graph.add(NodeTypes.COMPARE, 100, 0, NodeSettings.empty());
-        int notify = graph.add(NodeTypes.NOTIFY, 200, 0, NodeSettings.empty());
+        int notify = graph.add(StorageActions.NOTIFY, 200, 0, NodeSettings.empty());
         assertEquals(EditorGraph.Connect.WRONG_TYPE, graph.connect(count, "count", notify, "do"), "number into event");
         assertEquals(EditorGraph.Connect.SAME_NODE, graph.connect(compare, "turned_yes", compare, "value"));
         assertEquals(EditorGraph.Connect.MISSING, graph.connect(count, "nope", compare, "value"));
@@ -54,7 +55,7 @@ class EditorModelTest {
     void deletingANodeDeletesItsWiresAndIdsAreNotReused() {
         EditorGraph<String> graph = empty();
         int a = graph.add(StorageNodes.COUNT_CROSSES, 0, 0, NodeSettings.empty());
-        int b = graph.add(NodeTypes.NOTIFY, 100, 0, NodeSettings.empty());
+        int b = graph.add(StorageActions.NOTIFY, 100, 0, NodeSettings.empty());
         graph.connect(a, "crossed", b, "do");
         assertTrue(graph.remove(a));
         assertTrue(graph.wires().isEmpty());
@@ -81,12 +82,12 @@ class EditorModelTest {
         int a = graph.add(NodeTypes.DELAY, 0, 0, NodeSettings.empty());
         LogicGraph<String> before = graph.snapshot();
         graph.move(a, 40, 40);
-        graph.add(NodeTypes.NOTIFY, 0, 0, NodeSettings.empty());
+        graph.add(StorageActions.NOTIFY, 0, 0, NodeSettings.empty());
         assertEquals(1, before.nodes().size());
         assertEquals(0, node(before, a).x());
         graph.load(before);
         assertEquals(1, graph.size());
-        assertTrue(graph.add(NodeTypes.NOTIFY, 0, 0, NodeSettings.empty()) > a + 1,
+        assertTrue(graph.add(StorageActions.NOTIFY, 0, 0, NodeSettings.empty()) > a + 1,
                 "ids after an undo still skip the undone node");
     }
 
@@ -116,7 +117,7 @@ class EditorModelTest {
     void paletteOffersOnlyNodesThatTakeTheWire() {
         assertEquals(Optional.of("value"), Palette.joinPort(NodeTypes.COMPARE, PortType.NUMBER, true));
         assertEquals(Optional.empty(), Palette.joinPort(NodeTypes.IF, PortType.NUMBER, true), "if takes no number");
-        assertEquals(Optional.of("do"), Palette.joinPort(NodeTypes.MOVE_ITEMS, PortType.EVENT, true));
+        assertEquals(Optional.of("do"), Palette.joinPort(StorageActions.MOVE_ITEMS, PortType.EVENT, true));
         assertEquals(Optional.of("on"), Palette.joinPort(NodeTypes.REDSTONE_OUT, PortType.YES_NO, true));
         assertEquals(Optional.of("value"), Palette.joinPort(NodeTypes.CONSTANT, PortType.LABEL, false),
                 "a constant feeds a label by its kind");
@@ -182,7 +183,8 @@ class EditorModelTest {
     @Test
     void notesHaveErrorsAndLabelWarnings() {
         EditorGraph<String> graph = empty();
-        int sw = graph.add(NodeTypes.DEVICE_SWITCH, 0, 0, NodeSettings.<String>empty().withText("label", "Drives"));
+        int sw = graph.add(StorageActions.DEVICE_SWITCH, 0, 0,
+                NodeSettings.<String>empty().withText("label", "Drives"));
         int count = graph.add(StorageNodes.ITEM_COUNT, 0, 0,
                 NodeSettings.<String>empty().withItem("item", "iron").withText("label", "nowhere"));
         EditorNote.Labels labels = new EditorNote.Labels() {

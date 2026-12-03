@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.lib.logic;
 
+import dev.silencebound.maxtech.storage.logic.nodes.ActionHost;
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
@@ -40,13 +42,11 @@ class LogicCostBenchmark {
     private static long sink;
 
     /** Reads cost nothing beyond an array index; actions only count. Values flip with the phase. */
-    private static final class BenchContext
-            implements
-                LogicContext<String>,
-                HostServices.Crafting<String>,
-                HostServices.PoolSends<String>,
-                HostServices.Stock<String>,
-                HostServices.Displays {
+    private static final class BenchContext implements LogicContext<String>, ActionHost<String> {
+        @Override
+        public void setTask(String name, boolean done) {
+        }
+
         @Override
         public <T> java.util.Optional<T> service(Class<T> type) {
             return type.isInstance(this) ? java.util.Optional.of(type.cast(this)) : java.util.Optional.empty();
@@ -61,7 +61,7 @@ class LogicCostBenchmark {
         }
 
         @Override
-        public boolean craftRunning(String item) {
+        public boolean craftRunning(String item, String label) {
             return false;
         }
 
@@ -81,7 +81,7 @@ class LogicCostBenchmark {
         }
 
         @Override
-        public void requestCraft(String item, long amount) {
+        public void requestCraft(String item, long amount, String label) {
             actions++;
         }
 
@@ -266,7 +266,7 @@ class LogicCostBenchmark {
         double alloc = a0 < 0 ? Double.NaN : (double) ((a2 - a1) - (a1 - a0)) / RUNS_PER_SAMPLE / COPIES;
         int reads = (test.watches().size() - base.watches().size()) / COPIES;
         int checks = type.cost() + reads * LogicEvaluator.READ_COST
-                + (type == NodeTypes.REQUEST_CRAFT ? LogicEvaluator.READ_COST : 0);
+                + (type == StorageActions.REQUEST_CRAFT ? LogicEvaluator.READ_COST : 0);
         return new Result(type, reads, checks, perNode[SAMPLES / 2], perNode[SAMPLES * 95 / 100], alloc);
     }
 

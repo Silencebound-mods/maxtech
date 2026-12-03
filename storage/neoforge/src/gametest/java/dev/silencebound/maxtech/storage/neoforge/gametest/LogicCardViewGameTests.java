@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -291,7 +292,7 @@ public final class LogicCardViewGameTests {
         // Rule 0: the redstone sets a priority, through a wire.
         LogicGraph<LogicKey> wired = new LogicGraph<>(
                 List.of(new LogicNode<>(1, NodeTypes.REDSTONE_CHANGES, 0, 0, NodeSettings.empty()),
-                        new LogicNode<>(2, NodeTypes.SET_PRIORITY, 180, 0,
+                        new LogicNode<>(2, StorageActions.SET_PRIORITY, 180, 0,
                                 NodeSettings.<LogicKey>empty().withText("label", "bank"))),
                 List.of(new Wire(1, "changed", 2, "do"), new Wire(1, "strength", 2, "priority")));
         CompoundTag garbage = new CompoundTag();
@@ -301,7 +302,7 @@ public final class LogicCardViewGameTests {
                 set(helper, 90, 0, 1, "label", new SettingValue.Num<>(5)),
                 set(helper, 90, 1, 1, "mode", new SettingValue.Text<>("sideways")),
                 new CardPayloads.Edit(90, 0, CardPayloads.OP_SET, 2, "", "label", garbage, ""),
-                add(90, 0, CardEdits.Add.TRIGGER, NodeTypes.NOTIFY),
+                add(90, 0, CardEdits.Add.TRIGGER, StorageActions.NOTIFY),
                 new CardPayloads.Edit(90, 0, CardPayloads.OP_ADD, 0, "TRIGGER", "", new CompoundTag(), "nonsense"),
                 new CardPayloads.Edit(90, 0, CardPayloads.OP_ADD, 0, "SIDEWAYS", "", new CompoundTag(), "timer"),
                 remove(90, 0, RuleCard.Section.REMEMBER, 1),

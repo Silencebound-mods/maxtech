@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
@@ -131,7 +132,7 @@ public final class LogicSequenceGameTests {
                 .node(4, NodeTypes.COMPARE, s -> s.withText("mode", "below").withNumber("threshold", 1))
                 .wire(2, "count", 3, "value").wire(2, "count", 4, "value").wire(3, "result", SEQ, Sequences.next(1))
                 .wire(4, "result", SEQ, Sequences.next(3))
-                .node(5, NodeTypes.NOTIFY, s -> s.withText("text", "waiting").withFlag("toast", false))
+                .node(5, StorageActions.NOTIFY, s -> s.withText("text", "waiting").withFlag("toast", false))
                 .wire(SEQ, Sequences.entered(2), 5, "do");
         String[] steps = {"fill", "wait", "empty"};
         for (int i = 0; i < steps.length; i++) {
@@ -254,7 +255,7 @@ public final class LogicSequenceGameTests {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "ls_time");
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
                 .node(SEQ, NodeTypes.SEQUENCE, s -> s.withNumber("steps", 2).withNumber("timeout_1", 1))
-                .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "late").withFlag("toast", false))
+                .node(2, StorageActions.NOTIFY, s -> s.withText("text", "late").withFlag("toast", false))
                 .wire(SEQ, Sequences.TIME_UP, 2, "do").build();
         long[] due = new long[1];
         long[] taskRuns = new long[1];
@@ -301,9 +302,9 @@ public final class LogicSequenceGameTests {
                         .node(2, StorageNodes.ITEM_COUNT, s -> s.withItem("item", LogicKey.of(COBBLE)))
                         .node(3, NodeTypes.COMPARE, s -> s.withNumber("threshold", 999))
                         .node(4, NodeTypes.STEP_IS, s -> s.withText("which", "2"))
-                        .node(5, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "pump")).wire(2, "count", 3, "value")
-                        .wire(3, "result", SEQ, Sequences.next(1)).wire(SEQ, "step", 4, "step")
-                        .wire(4, "result", 5, "on").build();
+                        .node(5, StorageActions.DEVICE_SWITCH, s -> s.withText("label", "pump"))
+                        .wire(2, "count", 3, "value").wire(3, "result", SEQ, Sequences.next(1))
+                        .wire(SEQ, "step", 4, "step").wire(4, "result", 5, "on").build();
                 entity.worker().setGraph(i, "Sequence " + i, graph);
             }
         }).thenWaitUntil(() -> {

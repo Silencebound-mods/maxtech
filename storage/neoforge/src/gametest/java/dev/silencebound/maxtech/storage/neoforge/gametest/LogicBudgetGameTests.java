@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
@@ -77,7 +78,7 @@ public final class LogicBudgetGameTests {
         return new LogicControllerGameTests.Graph()
                 .node(1, StorageNodes.COUNT_CROSSES,
                         s -> s.withItem("item", LogicKey.of(COBBLE)).withNumber("threshold", 10))
-                .node(2, NodeTypes.MOVE_ITEMS,
+                .node(2, StorageActions.MOVE_ITEMS,
                         s -> s.withItem("item", LogicKey.of(COBBLE)).withText("to", "box").withNumber("amount", 1))
                 .wire(1, "crossed", 2, "do").build();
     }
@@ -160,8 +161,8 @@ public final class LogicBudgetGameTests {
                     helper.assertTrue(helper.getLevel().getGameTime() / TeamBudget.SECOND > spentIn[0],
                             "moved in a later second");
                     helper.assertValueEqual(entity.worker().status(0), LogicWorker.Status.RUNNING, "status after");
-                    helper.assertValueEqual(entity.worker().lastActionPoints(0), NodeTypes.MOVE_ITEMS.actionPoints(),
-                            "the move's points");
+                    helper.assertValueEqual(entity.worker().lastActionPoints(0),
+                            StorageActions.MOVE_ITEMS.actionPoints(), "the move's points");
                 }).thenSucceed();
     }
 }

@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
@@ -100,7 +101,7 @@ public final class LogicExtraNodeGameTests {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "lx_timer");
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
                 .node(1, NodeTypes.TIMER, s -> s.withNumber("interval", 1))
-                .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "tick").withFlag("toast", false))
+                .node(2, StorageActions.NOTIFY, s -> s.withText("text", "tick").withFlag("toast", false))
                 .wire(1, "fired", 2, "do").build();
         long[] due = new long[2];
         long[] taskRuns = new long[1];
@@ -141,7 +142,7 @@ public final class LogicExtraNodeGameTests {
     private static void graphStart(GameTestHelper helper) {
         LogicControllerBlockEntity first = LogicControllerGameTests.setUp(helper, "lx_start");
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph().node(1, NodeTypes.GRAPH_START, s -> s)
-                .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "started")).wire(1, "started", 2, "do").build();
+                .node(2, StorageActions.NOTIFY, s -> s.withText("text", "started")).wire(1, "started", 2, "do").build();
         BlockPos pos = NetworkGameTests.at(3);
         CompoundTag[] saved = new CompoundTag[1];
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, first))
@@ -182,7 +183,7 @@ public final class LogicExtraNodeGameTests {
                 .node(1, StorageNodes.ITEM_COUNT, s -> s.withItem("item", LogicKey.of(COBBLE)))
                 .node(2, NodeTypes.COMPARE, s -> s.withNumber("threshold", 10)).node(3, NodeTypes.EDGE, s -> s)
                 .node(4, NodeTypes.TOGGLE, s -> s).node(5, NodeTypes.COOLDOWN, s -> s.withNumber("seconds", 60))
-                .node(6, NodeTypes.NOTIFY, s -> s.withText("text", "cooled")).node(7, NodeTypes.STATS, s -> s)
+                .node(6, StorageActions.NOTIFY, s -> s.withText("text", "cooled")).node(7, NodeTypes.STATS, s -> s)
                 .wire(1, "count", 2, "value").wire(2, "result", 3, "value").wire(3, "turned_yes", 4, "flip")
                 .wire(3, "turned_yes", 5, "in").wire(5, "passed", 6, "do").wire(1, "count", 7, "value").build();
         BlockPos pos = NetworkGameTests.at(3);

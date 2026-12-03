@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.logic;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageWatch;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -91,7 +92,7 @@ class ScriptNodesTest {
                     ctx.setNumber("count", ctx.memory(0));
                 }));
         CompiledGraph<String> graph = new TestGraph().node(1, NodeTypes.REDSTONE_CHANGES).node(2, counter)
-                .node(3, NodeTypes.NOTIFY, s -> s.withText("text", "third")).wire(1, "changed", 2, "up")
+                .node(3, StorageActions.NOTIFY, s -> s.withText("text", "third")).wire(1, "changed", 2, "up")
                 .wire(2, "every_third", 3, "do").compiled();
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
         FakeContext context = new FakeContext();
@@ -118,8 +119,8 @@ class ScriptNodesTest {
         }));
         // The notice is ordered before the script node, so it has emitted when the script fails.
         CompiledGraph<String> graph = new TestGraph().node(1, NodeTypes.REDSTONE_CHANGES)
-                .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "x")).node(3, broken).wire(1, "changed", 2, "do")
-                .wire(1, "changed", 3, "go").compiled();
+                .node(2, StorageActions.NOTIFY, s -> s.withText("text", "x")).node(3, broken)
+                .wire(1, "changed", 2, "do").wire(1, "changed", 3, "go").compiled();
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
         FakeContext context = new FakeContext();
         evaluator.run(context, 0);

@@ -11,11 +11,10 @@ import dev.silencebound.maxtech.lib.logic.NodeSettings;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** How task nodes name their board's task through the logic compiler's text hook (M7C item 15). */
+/** How task nodes name their board's task (M7C item 15). */
 class TaskNamesTest {
     @Test
     void aTaskNodeWatchesItsScopeBoardAndTask() {
-        TaskNames.registerLogicNodes();
         LogicGraph<String> graph = new LogicGraph<>(
                 List.of(new LogicNode<>(1, StorageNodes.TASK_STATE, 0, 0, NodeSettings.<String>empty()
                         .withText("board", " Base ").withText("task", "Furnaces").withText("board_scope", "network"))),

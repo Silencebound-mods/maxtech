@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.lib.logic;
 
+import dev.silencebound.maxtech.storage.logic.nodes.ActionHost;
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.lib.api.logic.LogicWatchKind;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageWatch;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
@@ -86,7 +88,7 @@ class ExtraNodesTest {
     @Test
     void graphStartFiresOnceOnEachStart() {
         CompiledGraph<String> graph = new TestGraph().node(1, NodeTypes.GRAPH_START)
-                .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "hello")).node(3, StorageNodes.POWER_CHANGES)
+                .node(2, StorageActions.NOTIFY, s -> s.withText("text", "hello")).node(3, StorageNodes.POWER_CHANGES)
                 .wire(1, "started", 2, "do").compiled();
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
         FakeContext context = new FakeContext();
@@ -501,13 +503,11 @@ class ExtraNodesTest {
     }
 
     /** A context that only counts, so the allocation test measures the evaluator alone. */
-    private static final class CountingContext
-            implements
-                LogicContext<String>,
-                HostServices.Crafting<String>,
-                HostServices.PoolSends<String>,
-                HostServices.Stock<String>,
-                HostServices.Displays {
+    private static final class CountingContext implements LogicContext<String>, ActionHost<String> {
+        @Override
+        public void setTask(String name, boolean done) {
+        }
+
         @Override
         public <T> java.util.Optional<T> service(Class<T> type) {
             return type.isInstance(this) ? java.util.Optional.of(type.cast(this)) : java.util.Optional.empty();
@@ -522,7 +522,7 @@ class ExtraNodesTest {
         }
 
         @Override
-        public boolean craftRunning(String item) {
+        public boolean craftRunning(String item, String label) {
             return false;
         }
 
@@ -542,7 +542,7 @@ class ExtraNodesTest {
         }
 
         @Override
-        public void requestCraft(String item, long amount) {
+        public void requestCraft(String item, long amount, String label) {
             actions++;
         }
 

@@ -3,28 +3,13 @@ package dev.silencebound.maxtech.lib.logic;
 import dev.silencebound.maxtech.lib.api.logic.LogicWatchKind;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
-/** A logic context over maps: values by watch, running crafts, and every action as a line of text. */
-class FakeContext
-        implements
-            LogicContext<String>,
-            HostServices.Crafting<String>,
-            HostServices.PoolSends<String>,
-            HostServices.Stock<String>,
-            HostServices.Tasks,
-            HostServices.Displays {
-    @Override
-    public <T> java.util.Optional<T> service(Class<T> type) {
-        return type.isInstance(this) ? java.util.Optional.of(type.cast(this)) : java.util.Optional.empty();
-    }
-
+/** A logic context over maps for the core's nodes: values by watch, and every core action as a line of text. */
+class FakeContext implements LogicContext<String> {
     final Map<String, Long> values = new HashMap<>();
-    final Set<String> runningCrafts = new HashSet<>();
     final List<String> actions = new ArrayList<>();
     int reads;
 
@@ -34,8 +19,7 @@ class FakeContext
     }
 
     static String key(Watch<String> watch) {
-        String key = key(watch.kind(), watch.item().orElse(""), watch.label(), watch.name());
-        return key;
+        return key(watch.kind(), watch.item().orElse(""), watch.label(), watch.name());
     }
 
     FakeContext set(LogicWatchKind kind, String item, String label, String name, long value) {
@@ -47,26 +31,6 @@ class FakeContext
     public long read(Watch<String> watch) {
         reads++;
         return values.getOrDefault(key(watch), 0L);
-    }
-
-    @Override
-    public boolean craftRunning(String item) {
-        return runningCrafts.contains(item);
-    }
-
-    @Override
-    public void switchDevice(String label, boolean on) {
-        actions.add("switch " + label + " " + on);
-    }
-
-    @Override
-    public void setPriority(String label, long priority) {
-        actions.add("priority " + label + " " + priority);
-    }
-
-    @Override
-    public void setPowerPriority(String label, long priority) {
-        actions.add("power " + label + " " + priority);
     }
 
     @Override
@@ -85,57 +49,13 @@ class FakeContext
     }
 
     @Override
-    public void requestCraft(String item, long amount) {
-        actions.add("craft " + item + " " + amount);
-    }
-
-    @Override
-    public void requestCraft(String item, long amount, String label) {
-        if (label.isEmpty()) {
-            requestCraft(item, amount);
-        } else {
-            actions.add("craft " + item + " " + amount + " " + label);
-        }
-    }
-
-    @Override
-    public void moveItems(String item, String from, String to, long amount) {
-        actions.add("move " + item + " " + from + ">" + to + " " + amount);
-    }
-
-    @Override
-    public void notify(String text, int channels) {
-        actions.add("notify " + text + " " + channels);
-    }
-
-    @Override
     public void pulse(String label, int strength, boolean on) {
         actions.add("pulse " + label + " " + strength + (on ? "" : " off"));
     }
 
     @Override
-    public void cancelCraft(String item, boolean ownOnly) {
-        actions.add("cancel " + item + (ownOnly ? " own" : " all"));
-    }
-
-    @Override
-    public void writeDisplay(String label, String text, long a, long b) {
-        actions.add("display " + label + " " + HostServices.Displays.fillValues(text, a, b));
-    }
-
-    @Override
-    public void setFilter(String label, @Nullable String item, int slot, int portMode) {
-        actions.add("filter " + label + " " + item + " " + slot + " " + portMode);
-    }
-
-    @Override
     public void setVariable(String name, long value, boolean yesNo) {
         actions.add("variable " + name + " " + value + (yesNo ? " yes/no" : ""));
-    }
-
-    @Override
-    public void setTask(String name, boolean done) {
-        actions.add("task " + name.replace('\n', '|') + " " + done);
     }
 
     @Override
@@ -152,28 +72,9 @@ class FakeContext
         }
     }
 
-    @Override
-    public void switchStockRule(String label, @Nullable String item, boolean on) {
-        actions.add("stock " + label + " " + item + " " + on);
-    }
-
-    @Override
-    public void setStockAmount(String label, String item, int field, long amount) {
-        actions.add("stock " + label + " " + item + " field " + field + " " + amount);
-    }
-
-    /** Where the fake moves a pool send's turn: each send moves it on by one. */
-    @Override
-    public long sendToPool(String item, String label, long amount, int strategy, String idleValue, long idle,
-            long cursor) {
-        actions.add("pool " + item + " " + label + " " + amount + " strategy " + strategy + " idle " + idleValue + " "
-                + Pools.idleCompare(idle) + " " + Pools.idleLimit(idle) + " at " + cursor);
-        return cursor + 1;
-    }
-
-    // For each (M7L2 row 18): tags and stock keepers by name, the run's item limit and the team's checks left.
+    // For each (M7L2 row 18): tags and labelled item lists by name, the run's item limit and the team's checks left.
     final Map<String, List<String>> tags = new HashMap<>();
-    final Map<String, List<String>> keepers = new HashMap<>();
+    final Map<String, List<String>> labelled = new HashMap<>();
     int maxEach = 64;
     long checksLeft = Long.MAX_VALUE;
     long actionPointsLeft = Long.MAX_VALUE;
@@ -182,8 +83,7 @@ class FakeContext
     @Override
     public long readEach(LogicWatchKind kind, String item, String label, long number) {
         reads++;
-        String key = key(kind, item, label, "");
-        return values.getOrDefault(key, 0L);
+        return values.getOrDefault(key(kind, item, label, ""), 0L);
     }
 
     @Override
@@ -201,8 +101,8 @@ class FakeContext
     }
 
     @Override
-    public void stockItems(String label, List<String> out, int max) {
-        for (String item : keepers.getOrDefault(label, List.of())) {
+    public void labelItems(String label, List<String> out, int max) {
+        for (String item : labelled.getOrDefault(label, List.of())) {
             if (out.size() < max) {
                 out.add(item);
             }

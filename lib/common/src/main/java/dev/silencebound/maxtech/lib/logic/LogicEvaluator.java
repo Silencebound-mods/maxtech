@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.lib.logic;
 
+import dev.silencebound.maxtech.lib.api.logic.ActionBatch;
 import dev.silencebound.maxtech.lib.api.logic.LogicNodeType;
+import dev.silencebound.maxtech.lib.api.logic.LogicServices;
 import dev.silencebound.maxtech.lib.api.logic.NodeAction;
 import dev.silencebound.maxtech.lib.api.logic.NodeBehaviour;
 import dev.silencebound.maxtech.lib.api.logic.NodeContext;
@@ -21,7 +23,9 @@ import org.jspecify.annotations.Nullable;
  * {@link #run} runs only the nodes downstream of what changed, in the compiled order. Triggers fire on threshold
  * crossings with a switch-back value, not on every change. Actions are collected while nodes run, duplicates within the
  * run are dropped (one-shot work) or replaced (settings), and the batch goes to the {@link LogicContext} once at the
- * end. A delay asks for a wake ({@link #nextWake}); nothing polls.
+ * end, only when the run ended without error: the core's own actions through its methods, behaviour nodes' actions
+ * ({@link NodeAction}, kept in an {@link ActionBatch}) through {@link LogicContext#perform}, all in the order the run
+ * asked for them. A delay asks for a wake ({@link #nextWake}); nothing polls.
  *
  * <p>
  * Each run counts its cost in checks ({@link #lastCost}): the node type's cost per node evaluated plus
@@ -125,13 +129,27 @@ public final class LogicEvaluator<K> {
     private final Script scriptContext = new Script();
     /** What behaviour nodes see; one per evaluator, bound to the node running. */
     private final NodeRun nodeRun = new NodeRun();
-    /** The context whose host services the fields below hold; looked up again only when another context runs this. */
-    private @Nullable LogicContext<K> servicesOf;
-    private HostServices.@Nullable Crafting<K> crafting;
-    private HostServices.@Nullable PoolSends<K> poolSends;
-    private HostServices.@Nullable Stock<K> stock;
-    private HostServices.@Nullable Tasks tasks;
-    private HostServices.@Nullable Displays displays;
+    /** What an action of a behaviour node is performed with: the context's services and the acting node. */
+    private final Acting actingServices = new Acting();
+    /**
+     * The behaviour nodes' actions of the run outside For each passes, and per kept action the position of the node
+     * that asked (the later one, for a setting asked again).
+     */
+    private final ActionBatch batch = new ActionBatch();
+    private int[] batchNode = new int[8];
+    /** The behaviour nodes' actions of For each and call passes, one per item, with their nodes. */
+    private final ActionBatch eachBatch = new ActionBatch();
+    private int[] eachBatchNode = new int[8];
+    /**
+     * The run's actions outside passes in the order first asked: a core action slot's index in {@link #touched}, or
+     * {@code -1 - i} for {@link #batch}'s action i. {@link #eachOrder} is the same for passes, over the per-item queue.
+     */
+    private int[] order = new int[8];
+    private int orderCount;
+    private int[] eachOrder = new int[8];
+    private int eachOrderCount;
+    /** Behaviour nodes' actions the last run sent to the context. */
+    private int behaviourActions;
     /** The id of the script node that failed in the last run, or -1. */
     private int scriptFailedNode = -1;
     /** The failed script's message; empty when none failed. */
@@ -163,8 +181,6 @@ public final class LogicEvaluator<K> {
     private Object[] eachItem = new Object[0];
     /** In {@link #eachItem}: an action without an item (a notice). */
     private static final Object NO_ITEM = new Object();
-    /** In a notice's text: the name of the missing item of a crafting job that failed in this run. */
-    public static final String ITEM_PLACEHOLDER = "{item}";
     private long[] eachValue = new long[0];
     private int eachCount;
     /** The per-item queue's lookup table by action and item: queue index, and the run that wrote it (else free). */
@@ -332,8 +348,8 @@ public final class LogicEvaluator<K> {
 
     /** Runs the graph at {@code gameTime}, reading from and acting through {@code context}. */
     public void run(LogicContext<K> context, long gameTime) {
-        bindServices(context);
         nodeRun.host = context;
+        actingServices.host = context;
         run++;
         cost = 0;
         points = 0;
@@ -343,6 +359,8 @@ public final class LogicEvaluator<K> {
         readWhyNode = -1;
         touchedCount = 0;
         eachCount = 0;
+        clearBehaviourActions();
+        behaviourActions = 0;
         eachLeft = -1;
         rerun = false;
         wanted = false;
@@ -399,6 +417,7 @@ public final class LogicEvaluator<K> {
                 // the graph.
                 touchedCount = 0;
                 eachCount = 0;
+                clearBehaviourActions();
                 break;
             }
         }
@@ -409,22 +428,6 @@ public final class LogicEvaluator<K> {
         nextWake = earliestDue();
         // A watch the actions changed (a device turned off) asks for the next run.
         wanted = rerun || anyWatchMarked();
-    }
-
-    /** Looks up {@code context}'s host services, unless they are those of the context of the last run. */
-    // Unchecked: the service kinds are generic and a context offers them over its own K, the evaluator's.
-    // ReferenceEquality: the same context object, not an equal one.
-    @SuppressWarnings({"unchecked", "ReferenceEquality"})
-    private void bindServices(LogicContext<K> context) {
-        if (context == servicesOf) {
-            return;
-        }
-        servicesOf = context;
-        crafting = context.service(HostServices.Crafting.class).orElse(null);
-        poolSends = context.service(HostServices.PoolSends.class).orElse(null);
-        stock = context.service(HostServices.Stock.class).orElse(null);
-        tasks = context.service(HostServices.Tasks.class).orElse(null);
-        displays = context.service(HostServices.Displays.class).orElse(null);
     }
 
     private boolean anyWatchMarked() {
@@ -481,13 +484,6 @@ public final class LogicEvaluator<K> {
                 long value = watchValue[node.watch];
                 boolean changed = set(out, value);
                 yield set(out + 1, value != 0 ? 1 : 0) || changed;
-            }
-            case SET_TASK -> {
-                // As a shared variable's setter: unwired "when" writes whenever "done" changed.
-                if (!wired(node, 0) || fired(node, 0)) {
-                    emit(node, values[node.in[1]] != 0 ? 1 : 0);
-                }
-                yield false;
             }
             case SET_VARIABLE -> {
                 // Unwired "when": the node runs when its value changed (or on a recheck), so it writes then.
@@ -607,56 +603,11 @@ public final class LogicEvaluator<K> {
                 }
                 yield set(out, memory[m]);
             }
-            case DEVICE_SWITCH -> {
-                long state = values[node.in[0]] != 0 ? Checks.YES : Checks.NO;
-                if (state != memory[m]) {
-                    memory[m] = state;
-                    emit(node, state == Checks.YES ? 1 : 0);
-                }
-                yield false;
-            }
-            case SET_PRIORITY -> {
-                if (fired(node, 0)) {
-                    emit(node, Math.clamp(values[node.in[1]], -NodeTypes.MAX_PRIORITY, NodeTypes.MAX_PRIORITY));
-                }
-                yield false;
-            }
             case REDSTONE_OUT -> {
                 long strength = values[node.in[0]] != 0 ? Math.clamp(values[node.in[1]], 0, 15) : 0;
                 if (strength + 1 != memory[m]) {
                     memory[m] = strength + 1;
                     emit(node, strength);
-                }
-                yield false;
-            }
-            case REQUEST_CRAFT -> {
-                K item = itemOf(node);
-                if (fired(node, 0) && item != null) {
-                    cost += READ_COST;
-                    HostServices.Crafting<K> jobs = crafting;
-                    if (jobs != null && jobs.craftRunning(item, node.label)) {
-                        trace.add(node.id, LogicLang.WHY_CRAFT_RUNNING, 0, 0);
-                    } else {
-                        emit(node, Math.clamp(values[node.in[2]], 1, SettingSpec.MAX_NUMBER));
-                    }
-                }
-                yield false;
-            }
-            case MOVE_ITEMS -> {
-                if (fired(node, 0)) {
-                    emit(node, Math.clamp(values[node.in[2]], 1, SettingSpec.MAX_NUMBER));
-                }
-                yield false;
-            }
-            case POOL_SEND -> {
-                if (fired(node, 0)) {
-                    emit(node, Math.clamp(values[node.in[1]], 1, SettingSpec.MAX_NUMBER));
-                }
-                yield false;
-            }
-            case NOTIFY -> {
-                if (fired(node, 0)) {
-                    emit(node, 0);
                 }
                 yield false;
             }
@@ -733,27 +684,6 @@ public final class LogicEvaluator<K> {
                 boolean changed = set(out, weather);
                 yield set(out + 1, weather > 0 ? 1 : 0) || changed;
             }
-            case STOCK_SWITCH -> {
-                long state = values[node.in[0]] != 0 ? Checks.YES : Checks.NO;
-                if (state != memory[m]) {
-                    memory[m] = state;
-                    emit(node, state == Checks.YES ? 1 : 0);
-                }
-                yield false;
-            }
-            case STOCK_SET -> {
-                // Unwired "when": the node runs when its amount changed (or on a recheck), so it sets it then.
-                if (!wired(node, 0) || fired(node, 0)) {
-                    emit(node, Math.max(0, number(node, 1)));
-                }
-                yield false;
-            }
-            case SET_POWER_PRIORITY -> {
-                if (fired(node, 0)) {
-                    emit(node, Math.clamp(values[node.in[1]], 1, 5));
-                }
-                yield false;
-            }
             case MATH -> {
                 yield set(out, math(node, number(node, 0), number(node, 1)));
             }
@@ -819,12 +749,6 @@ public final class LogicEvaluator<K> {
                 }
                 yield set(out, memory[m + RATE_VALUE]);
             }
-            case CANCEL_CRAFT, SET_FILTER -> {
-                if (fired(node, 0) && (node.op == Op.SET_FILTER || itemOf(node) != null)) {
-                    emit(node, 0);
-                }
-                yield false;
-            }
             case PULSE_REDSTONE -> {
                 long due = memory[m];
                 if (due != 0 && due <= gameTime) {
@@ -843,13 +767,6 @@ public final class LogicEvaluator<K> {
                         // Strength + 1, so a pulse of strength 0 is still told apart from the end of a pulse (0).
                         emit(node, strength + 1);
                     }
-                }
-                yield false;
-            }
-            case WRITE_DISPLAY -> {
-                // Unwired "when": the node runs when a or b changed (or on a recheck), so it writes then.
-                if (!wired(node, 0) || fired(node, 0)) {
-                    emit(node, 0);
                 }
                 yield false;
             }
@@ -1297,10 +1214,7 @@ public final class LogicEvaluator<K> {
             default -> {
                 cost += READ_COST;
                 eachScratch.clear();
-                HostServices.Stock<K> keepers = stock;
-                if (keepers != null) {
-                    keepers.stockItems(node.label, eachScratch, most);
-                }
+                context.labelItems(node.label, eachScratch, most);
                 keepNew(most);
             }
         }
@@ -1548,7 +1462,7 @@ public final class LogicEvaluator<K> {
      * index, bound to one node at a time. One per evaluator; name lookups walk the node's few ports and settings, and
      * nothing here allocates but {@link #key} for an item that came while the rule runs.
      */
-    private final class NodeRun implements NodeContext {
+    private final class NodeRun implements NodeContext, HostedNode {
         private @Nullable CompiledNode<K> node;
         private CompiledNode.@Nullable Behaving behaving;
         /** The bound node's evaluation position. */
@@ -1877,13 +1791,119 @@ public final class LogicEvaluator<K> {
             return slot;
         }
 
+        /**
+         * Keeps {@code action} for the end of the run: in the per-item batch during a For each's or a call's pass, else
+         * in the run's batch, where an equal one-shot action asked again is dropped with a why line and a setting asked
+         * again takes the earlier one's place. Each kept action costs the type's action points once.
+         */
         @Override
+        @SuppressWarnings("ReferenceEquality") // the kept action is found by identity on purpose
         public boolean act(NodeAction action) {
-            if (behaving().api.actionPoints() == 0) {
+            int actionPoints = behaving().api.actionPoints();
+            if (actionPoints == 0) {
                 throw new IllegalArgumentException("Node " + behaving().api.id() + " has no action points to act with");
             }
-            // Behaviour nodes' actions come with the next step of the logic move; until then a host takes none.
-            return false;
+            if (host == null) {
+                return false;
+            }
+            ActionBatch kept = iterating ? eachBatch : batch;
+            int before = kept.size();
+            boolean added = kept.add(action);
+            if (kept.size() > before) {
+                if (iterating) {
+                    eachBatchNode = grown(eachBatchNode, before);
+                    eachBatchNode[before] = position;
+                    eachOrder = grown(eachOrder, eachOrderCount);
+                    eachOrder[eachOrderCount++] = -1 - before;
+                } else {
+                    batchNode = grown(batchNode, before);
+                    batchNode[before] = position;
+                    order = grown(order, orderCount);
+                    order[orderCount++] = -1 - before;
+                }
+                points += actionPoints;
+                return true;
+            }
+            if (added) {
+                // A setting asked again: the later node is the one the why lines name.
+                int[] nodesOf = iterating ? eachBatchNode : batchNode;
+                for (int i = 0; i < kept.size(); i++) {
+                    if (kept.get(i) == action) {
+                        nodesOf[i] = position;
+                        break;
+                    }
+                }
+            } else if (!iterating) {
+                trace.add(node().id, LogicLang.WHY_ALREADY_DONE, 0, 0);
+            }
+            return true;
+        }
+
+        @Override
+        public @Nullable Object item(String name) {
+            CompiledNode<K> bound = node();
+            if ((bound.eachItem || bound.itemFrom >= 0) && name.equals(itemInput(bound))) {
+                return itemOf(bound);
+            }
+            int s = setting(name);
+            return s < 0 ? null : behaving().items[s];
+        }
+
+        @Override
+        public void charge(int checks) {
+            cost += Math.max(0, checks);
+        }
+    }
+
+    /** {@code array}, grown when {@code index} is past its end. */
+    private static int[] grown(int[] array, int index) {
+        return index < array.length ? array : Arrays.copyOf(array, Math.max(8, array.length * 2));
+    }
+
+    /** Drops the behaviour nodes' actions of the run: it failed, or a new one starts. */
+    private void clearBehaviourActions() {
+        batch.clear();
+        eachBatch.clear();
+        orderCount = 0;
+        eachOrderCount = 0;
+    }
+
+    /**
+     * What a behaviour node's action is performed with: the context's services, and the acting node
+     * ({@link ActingNode}). One per evaluator, bound to the node whose action runs now.
+     */
+    private final class Acting implements LogicServices, ActingNode {
+        @Nullable
+        LogicContext<K> host;
+        /** The position of the acting node; -1 outside an action. */
+        int position = -1;
+        private final Optional<ActingNode> self = Optional.of(this);
+
+        @Override
+        @SuppressWarnings("unchecked") // self is an ActingNode, the type asked for
+        public <T> Optional<T> service(Class<T> type) {
+            if (type == ActingNode.class) {
+                return (Optional<T>) self;
+            }
+            LogicContext<K> context = host;
+            return context == null ? Optional.empty() : context.service(type);
+        }
+
+        @Override
+        public long memory(int slot) {
+            return position < 0 ? 0 : memoryAt(position, slot);
+        }
+
+        @Override
+        public void setMemory(int slot, long value) {
+            if (position >= 0 && slot >= 0 && slot < nodes[position].type.memory()) {
+                memory[nodes[position].mem + slot] = value;
+            }
+        }
+
+        @Override
+        public @Nullable Object runItem() {
+            return runItemRun == run ? runItem : null;
         }
     }
 
@@ -2010,6 +2030,8 @@ public final class LogicEvaluator<K> {
         actionRun[slot] = run;
         actionValue[slot] = value;
         actionEmitter[slot] = current;
+        order = grown(order, orderCount);
+        order[orderCount++] = touchedCount;
         touched[touchedCount++] = slot;
         points += node.type.actionPoints();
     }
@@ -2046,6 +2068,8 @@ public final class LogicEvaluator<K> {
         eachNode[eachCount] = current;
         eachItem[eachCount] = item;
         eachValue[eachCount] = value;
+        eachOrder = grown(eachOrder, eachOrderCount);
+        eachOrder[eachOrderCount++] = eachCount;
         eachCount++;
         points += node.type.actionPoints();
     }
@@ -2073,39 +2097,61 @@ public final class LogicEvaluator<K> {
         return h ^ (h >>> 16);
     }
 
+    /**
+     * Sends the run's actions to the context in the order the run asked for them: outside passes first, then the
+     * passes' per-item ones, the core's through its methods and behaviour nodes' through {@link LogicContext#perform}.
+     */
     @SuppressWarnings("unchecked") // The queue's items are only ever the passes' items, which are K.
     private void flush(LogicContext<K> context) {
-        for (int t = 0; t < touchedCount; t++) {
-            int slot = touched[t];
-            CompiledNode<K> node = nodes[actionEmitter[slot]];
-            send(context, node, itemOf(node), actionValue[slot]);
+        behaviourActions = batch.size() + eachBatch.size();
+        try {
+            for (int o = 0; o < orderCount; o++) {
+                int entry = order[o];
+                if (entry < 0) {
+                    perform(context, batch.get(-1 - entry), batchNode[-1 - entry]);
+                } else {
+                    int slot = touched[entry];
+                    CompiledNode<K> node = nodes[actionEmitter[slot]];
+                    send(context, node, itemOf(node), actionValue[slot]);
+                }
+            }
+            for (int o = 0; o < eachOrderCount; o++) {
+                int entry = eachOrder[o];
+                if (entry < 0) {
+                    perform(context, eachBatch.get(-1 - entry), eachBatchNode[-1 - entry]);
+                } else {
+                    Object item = eachItem[entry];
+                    send(context, nodes[eachNode[entry]], NO_ITEM.equals(item) ? null : (K) item, eachValue[entry]);
+                    eachItem[entry] = NO_ITEM;
+                }
+            }
+        } finally {
+            acting = -1;
+            actingServices.position = -1;
+            clearBehaviourActions();
         }
-        for (int q = 0; q < eachCount; q++) {
-            Object item = eachItem[q];
-            send(context, nodes[eachNode[q]], NO_ITEM.equals(item) ? null : (K) item, eachValue[q]);
-            eachItem[q] = NO_ITEM;
-        }
-        acting = -1;
     }
 
     /**
-     * A notice's text with {@link #ITEM_PLACEHOLDER} replaced by the name of this run's missing item (a
-     * crafting-job-failed node fired); unchanged when there is none or the text has no placeholder.
+     * Hands a behaviour node's action to the context, with the node at {@code position} acting (its why lines and
+     * memory). An action that throws gets a why line and the rest still run.
      */
-    private String noticeText(LogicContext<K> context, String text) {
-        K item = runItem;
-        if (runItemRun != run || item == null || !text.contains(ITEM_PLACEHOLDER)) {
-            return text;
+    private void perform(LogicContext<K> context, NodeAction action, int position) {
+        acting = nodes[position].id;
+        actingServices.position = position;
+        try {
+            context.perform(action, actingServices);
+        } catch (RuntimeException e) {
+            String message = e.getMessage();
+            trace.add(acting, LogicLang.WHY_ACTION_FAILED, 0, 0,
+                    message == null || message.isBlank() ? e.getClass().getSimpleName() : message);
         }
-        return text.replace(ITEM_PLACEHOLDER, context.itemName(item));
     }
 
     /** Sends one action of {@code node} on {@code item} with {@code value} to the context. */
     private void send(LogicContext<K> context, CompiledNode<K> node, @Nullable K item, long value) {
         acting = node.id;
         switch (node.op) {
-            case DEVICE_SWITCH -> context.switchDevice(node.label, value != 0);
-            case SET_PRIORITY -> context.setPriority(node.label, value);
             case REDSTONE_OUT -> {
                 if (node.colour >= 0) {
                     context.channel(node.colour, (int) value);
@@ -2113,18 +2159,6 @@ public final class LogicEvaluator<K> {
                     context.redstone(node.label, (int) value);
                 }
             }
-            case REQUEST_CRAFT -> {
-                HostServices.Crafting<K> jobs = crafting;
-                if (item != null && jobs != null) {
-                    jobs.requestCraft(item, value, node.label);
-                }
-            }
-            case MOVE_ITEMS -> {
-                if (item != null) {
-                    context.moveItems(item, node.label, node.to, value);
-                }
-            }
-            case NOTIFY -> context.notify(noticeText(context, node.text), node.channels);
             case PULSE_REDSTONE -> {
                 if (node.colour >= 0) {
                     if (value == 0) {
@@ -2138,48 +2172,8 @@ public final class LogicEvaluator<K> {
                     context.pulse(node.label, (int) value - 1, true);
                 }
             }
-            case CANCEL_CRAFT -> {
-                HostServices.Crafting<K> jobs = crafting;
-                if (item != null && jobs != null) {
-                    jobs.cancelCraft(item, node.mode == 1);
-                }
-            }
-            case WRITE_DISPLAY -> {
-                HostServices.Displays screens = displays;
-                if (screens != null) {
-                    screens.writeDisplay(node.label, node.text, values[node.in[1]], values[node.in[2]]);
-                }
-            }
-            case SET_FILTER -> context.setFilter(node.label, item, (int) node.number, node.mode);
             case SET_VARIABLE -> context.setVariable(node.text, value, node.mode == 1);
-            case SET_TASK -> {
-                HostServices.Tasks boards = tasks;
-                if (boards != null) {
-                    boards.setTask(node.text, value != 0);
-                }
-            }
             case RUN_RULE -> context.runRule(node.text, item, node.label, value, node.to);
-            case STOCK_SWITCH -> {
-                HostServices.Stock<K> keepers = stock;
-                if (keepers != null) {
-                    keepers.switchStockRule(node.label, item, value != 0);
-                }
-            }
-            case STOCK_SET -> {
-                HostServices.Stock<K> keepers = stock;
-                if (item != null && keepers != null) {
-                    keepers.setStockAmount(node.label, item, node.mode, value);
-                }
-            }
-            case POOL_SEND -> {
-                // The memory is where round robin and spread evenly start next; the context says where to go on.
-                HostServices.PoolSends<K> pools = poolSends;
-                if (item != null && pools != null) {
-                    memory[node.mem] = pools.sendToPool(item, node.label, value, node.mode, node.text, node.number,
-                            memory[node.mem]);
-                }
-            }
-            case SET_POWER_PRIORITY -> context.setPowerPriority(node.label, value);
             default -> throw new IllegalStateException("Not an action: " + node.op);
         }
     }
@@ -2260,9 +2254,9 @@ public final class LogicEvaluator<K> {
         return points;
     }
 
-    /** Actions the last run sent to the context, a For each's per-item actions included. */
+    /** Actions the last run sent to the context, a For each's per-item actions and behaviour nodes' included. */
     public int lastActions() {
-        return touchedCount + eachCount;
+        return touchedCount + eachCount + behaviourActions;
     }
 
     /** Whether a loop through a Remember or Delay node moved and wants the next run (next tick, not this one). */
@@ -2337,7 +2331,7 @@ public final class LogicEvaluator<K> {
         List<LogicMemory.Entry> entries = new ArrayList<>();
         for (CompiledNode<K> node : nodes) {
             int size = node.type.memory();
-            if (size > 0 && node.op.savesMemory()) {
+            if (size > 0 && node.type.savesMemory()) {
                 List<Long> saved = new ArrayList<>(size);
                 for (int i = 0; i < size; i++) {
                     saved.add(memory[node.mem + i]);
@@ -2355,7 +2349,7 @@ public final class LogicEvaluator<K> {
     public void load(LogicMemory saved) {
         for (LogicMemory.Entry entry : saved.nodes()) {
             for (CompiledNode<K> node : nodes) {
-                if (node.id == entry.node() && node.type.id().equals(entry.type()) && node.op.savesMemory()
+                if (node.id == entry.node() && node.type.id().equals(entry.type()) && node.type.savesMemory()
                         && node.type.memory() == entry.values().size()) {
                     for (int i = 0; i < entry.values().size(); i++) {
                         memory[node.mem + i] = entry.values().get(i);

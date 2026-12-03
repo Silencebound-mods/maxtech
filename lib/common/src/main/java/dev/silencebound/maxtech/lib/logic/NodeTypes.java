@@ -35,9 +35,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * in graphs and must never change.
  *
  * <p>
- * Storage's network reads and events are behaviours it registers itself ({@link #registerHosted}); the network actions
- * still here (crafting, devices, pools, stock keepers, task boards, displays) follow in the actions step of the logic
- * move (PR D2). Lib registers no content of its own.
+ * Storage's network reads, events and actions are behaviours it registers itself ({@link #registerHosted}). Lib
+ * registers no content of its own.
  */
 public final class NodeTypes {
     private static final Map<String, NodeType> BY_ID = new LinkedHashMap<>();
@@ -50,7 +49,7 @@ public final class NodeTypes {
      * and/or/not, latch, counter, the main actions, delay and timer. "All" lists every type.
      */
     private static final Set<String> COMMON = Set.of("redstone_changes", "compare", "and", "or", "not", "latch",
-            "counter", "device_switch", "redstone_out", "request_craft", "move_items", "notify", "delay", "timer");
+            "counter", "redstone_out", "delay", "timer");
 
     // Setting and port names the compiler and evaluator look up.
     public static final String ITEM_NAME = "item";
@@ -222,37 +221,11 @@ public final class NodeTypes {
             List.of(Port.output(VALUE, NUMBER, "Value")), List.of(), 1, 1, true);
 
     // Act
-    public static final NodeType DEVICE_SWITCH = register("device_switch", "Switch device", NodeCategory.ACT,
-            Op.DEVICE_SWITCH, List.of(Port.required("on", YES_NO, "On"), IN_LABEL), List.of(), List.of(DEVICE_LABEL), 2,
-            1, false);
-    public static final NodeType SET_PRIORITY = register("set_priority", "Set priority", NodeCategory.ACT,
-            Op.SET_PRIORITY, List.of(IN_DO, Port.optional(PRIORITY, NUMBER, "Priority"), IN_LABEL), List.of(),
-            List.of(DEVICE_LABEL, SettingSpec.number(PRIORITY, -MAX_PRIORITY, MAX_PRIORITY, 0, "Priority")), 2, 0,
-            false);
     public static final NodeType REDSTONE_OUT = register("redstone_out", "Redstone out", NodeCategory.ACT,
             Op.REDSTONE_OUT,
             List.of(Port.optional("on", YES_NO, 1, "On"), Port.optional(STRENGTH, NUMBER, "Strength"), IN_LABEL),
             List.of(), List.of(DEVICE_LABEL, SettingSpec.number(STRENGTH, 0, 15, 15, "Strength"), CHANNEL_SETTING), 2,
             1, false);
-    public static final NodeType REQUEST_CRAFT = register(
-            "request_craft", "Request craft", NodeCategory.ACT, Op.REQUEST_CRAFT,
-            List.of(IN_DO, IN_ITEM, Port.optional(AMOUNT, NUMBER, "Amount")), List.of(), List.of(ITEM_SETTING,
-                    SettingSpec.number(AMOUNT, 1, MAX, 1, "Amount"), SettingSpec.label(NETWORK, false, "Network")),
-            2, 0, false);
-    /** Moves between the network's storage and labelled devices; an empty label is the network's storage. */
-    public static final NodeType MOVE_ITEMS = register("move_items", "Move items", NodeCategory.ACT, Op.MOVE_ITEMS,
-            List.of(IN_DO, IN_ITEM, Port.optional(AMOUNT, NUMBER, "Amount"), Port.optional(FROM, LABEL, "From"),
-                    Port.optional(TO, LABEL, "To")),
-            List.of(), List.of(ITEM_SETTING, SettingSpec.label(FROM, false, "From"), SettingSpec.label(TO, false, "To"),
-                    SettingSpec.number(AMOUNT, 1, MAX, 64, "Amount")),
-            4, 0, false);
-    public static final NodeType NOTIFY = register("notify", "Notify", NodeCategory.ACT, Op.NOTIFY, List.of(IN_DO),
-            List.of(),
-            List.of(SettingSpec.text(TEXT, true, "Message"), SettingSpec.flag(LOG, true, "Network log"),
-                    SettingSpec.flag(TOAST, true, "Team toast"), SettingSpec.flag(CHAT, false, "Team chat"),
-                    SettingSpec.flag(DISPLAYS, false, "Bound displays")),
-            2, 0, false);
-
     // Time
     /**
      * Fires "done" a set number of ticks after "start", through one scheduled wake (never polling). A start while it is
@@ -376,16 +349,6 @@ public final class NodeTypes {
     // Extra node types, batch 3: actions. Ids are saved like the ones above.
 
     /**
-     * Cancels the waiting and running crafting jobs for an item on the network, or only those this graph requested
-     * (tracked while the controller is loaded). Through the job queue's cancel, which gives back what a job holds; jobs
-     * the controller's owner may not cancel are left alone.
-     */
-    public static final NodeType CANCEL_CRAFT = register("cancel_craft", "Cancel craft", NodeCategory.ACT,
-            Op.CANCEL_CRAFT, List.of(IN_DO, IN_ITEM), List.of(),
-            List.of(ITEM_SETTING,
-                    SettingSpec.choice(SCOPE, "Which jobs", "all", "Every job for it", "own", "Only this graph's")),
-            2, 0, false);
-    /**
      * Turns the labelled condition switches in logic mode on for a number of ticks, then off again through one
      * scheduled wake. A new pulse while one is on starts it again or is ignored (setting). The time it switches off is
      * remembered across saves, so a pulse never stays on.
@@ -397,28 +360,6 @@ public final class NodeTypes {
                     SettingSpec.choice(AGAIN, "A pulse while on", "restart", "Starts it again", "ignore", "Is ignored"),
                     CHANNEL_SETTING),
             2, 2, false);
-    /**
-     * Shows a text on the labelled display panels and display parts, as their text source; {@code {a}} and {@code {b}}
-     * in it show the inputs. Writes when "when" fires, or, unwired, whenever a or b changes. The controller writes one
-     * display at most once per {@code logic.displayWriteTicks}; a later text waits for that and is then shown.
-     */
-    public static final NodeType WRITE_DISPLAY = register("write_display", "Write to display", NodeCategory.ACT,
-            Op.WRITE_DISPLAY,
-            List.of(Port.optional("do", EVENT, "When"), Port.optional("a", NUMBER, "A"),
-                    Port.optional("b", NUMBER, "B"), IN_LABEL),
-            List.of(), List.of(DEVICE_LABEL, SettingSpec.text(TEXT, true, "Message"),
-                    SettingSpec.number("a", -MAX, MAX, 0, "A"), SettingSpec.number("b", -MAX, MAX, 0, "B")),
-            2, 0, false);
-    /**
-     * Sets one filter slot of the labelled ports to an item (empty clears it) and, or, switches their mode between
-     * import and export, as a player's edit would, saved with the port. Only for an owner allowed to change the port.
-     */
-    public static final NodeType SET_FILTER = register("set_filter", "Set port filter", NodeCategory.ACT, Op.SET_FILTER,
-            List.of(IN_DO, IN_ITEM, IN_LABEL), List.of(),
-            List.of(DEVICE_LABEL, SettingSpec.number(SLOT, 0, 9, 1, "Filter slot (0: none)"), ANY_ITEM, SettingSpec
-                    .choice(PORT_MODE, "Port mode", "keep", "Keep it", "import", "Import", "export", "Export")),
-            2, 0, false);
-
     // Extra node types, batch 4: hooks. Ids are saved like the ones above.
 
     /**
@@ -455,14 +396,6 @@ public final class NodeTypes {
                     SettingSpec.number(VALUE, -MAX, MAX, 0, "Value")),
             2, 0, false);
     /**
-     * Ticks a task on a task board or opens it again (M7C item 15), as a player's right-click would; writes when "when"
-     * fires, or, unwired, whenever "done" changes.
-     */
-    public static final NodeType SET_TASK = register("set_task", "Set task", NodeCategory.ACT, Op.SET_TASK,
-            List.of(Port.optional("do", EVENT, "When"), Port.optional(DONE, YES_NO, 1, "Done")), List.of(),
-            List.of(SettingSpec.text(BOARD, false, "Board"), SettingSpec.text(TASK, true, "Task"), taskScope()), 2, 0,
-            false);
-    /**
      * Runs another graph of the same controller, named or by its row number: its "Run by another rule" nodes fire. A
      * graph that would end up running itself is paused with an error; calls nest at most {@code logic.maxRuleDepth}
      * deep.
@@ -487,29 +420,6 @@ public final class NodeTypes {
                     SettingSpec.number(HOLD_MOST, 1, MAX_HELD, 4, "Most held")),
             1, 1 + MAX_HELD, false);
 
-    // Logic controls the Stock Keeper (M7L2 row 15). Ids are saved like the ones above.
-
-    /**
-     * Switches a labelled stock keeper's rule for the item (every rule when empty) on or off, as its screen's button
-     * does. A switched-off rule requests nothing; a job it has out keeps running.
-     */
-    public static final NodeType STOCK_RULE_SWITCH = register("stock_rule_switch", "Switch stock rule",
-            NodeCategory.ACT, Op.STOCK_SWITCH, List.of(Port.required("on", YES_NO, "On"), IN_ITEM, IN_LABEL), List.of(),
-            List.of(DEVICE_LABEL, ANY_ITEM), 2, 1, false);
-    /**
-     * Sets the keep amount, restart threshold or batch of a labelled stock keeper's rule for the item, clamped as the
-     * keeper's screen clamps it. Sets it when "when" fires, or, unwired, whenever the amount changes. Only an existing
-     * rule changes.
-     */
-    public static final NodeType STOCK_RULE_SET = register("stock_rule_set", "Set stock amount", NodeCategory.ACT,
-            Op.STOCK_SET,
-            List.of(Port.optional("do", EVENT, "When"), Port.optional(AMOUNT, NUMBER, "Amount"), IN_ITEM, IN_LABEL),
-            List.of(),
-            List.of(DEVICE_LABEL, ITEM_SETTING, SettingSpec.choice(FIELD, "Which amount", "keep_amount", "Keep",
-                    "restart_below", "Restart below", "batch_size", "Batch"),
-                    SettingSpec.number(AMOUNT, 0, MAX, 64, "Amount")),
-            2, 0, false);
-
     // Step sequences (M7L2 row 16). Ids are saved like the ones above.
 
     /**
@@ -524,21 +434,6 @@ public final class NodeTypes {
     public static final NodeType STEP_IS = register("step_is", "Step is", NodeCategory.CHECK, Op.STEP_IS,
             List.of(Port.required(Sequences.STEP, NUMBER, "Step")), List.of(Port.output("result", YES_NO, "Result")),
             List.of(SettingSpec.text(Sequences.WHICH, true, "Step (name or number)")), 1, 0, false);
-
-    // Machine pools (M7L2 row 17). Ids are saved like the ones above. A member is idle while the sensor value named in
-    // "idle_value" on its machine meets "idle_when" and "idle_limit"; with no value named every member counts as idle.
-
-    /**
-     * Sends items from the network's storage to the idle members of a machine pool (the ports and interfaces with the
-     * label) by a strategy: the first idle one, round robin (the turn is saved), the least full, or spread evenly. A
-     * member that takes less leaves the rest for the next; members the owner may not change are skipped.
-     */
-    public static final NodeType MOVE_TO_POOL = register("move_to_pool", "Send to pool", NodeCategory.ACT, Op.POOL_SEND,
-            List.of(IN_DO, Port.optional(AMOUNT, NUMBER, "Amount"), IN_ITEM, IN_LABEL), List.of(),
-            List.of(SettingSpec.choice(STRATEGY, "Strategy", "first_idle", "First idle", "round_robin", "Round robin",
-                    "least_full", "Least full", "spread_evenly", "Spread evenly"), DEVICE_LABEL, ITEM_SETTING,
-                    SettingSpec.number(AMOUNT, 1, MAX, 16, "Amount"), idleValue(false), idleWhen(), idleLimit()),
-            4, 1, false);
 
     // For each (M7L2 row 18). The id is saved like the ones above.
 
@@ -575,19 +470,9 @@ public final class NodeTypes {
         describe(LATCH, "Turns on at Set and stays on until Reset.", "on after {set} until {reset}");
         describe(COUNTER, "Counts events up or down by a step.", "count {up} in steps of {step}");
         describe(HOLD, "Remembers a number when Store fires.", "{value} as it was at {store}");
-        describe(DEVICE_SWITCH, "Switches labelled devices on or off.", "switch {label} on while {on}");
-        describe(SET_PRIORITY, "Sets the storage priority of labelled devices.",
-                "set the priority of {label} to {priority}");
         describe(REDSTONE_OUT,
                 "Sends redstone from labelled condition switches in logic mode, or onto a network channel.",
                 "send redstone {strength} from {label} while {on}");
-        describe(REQUEST_CRAFT,
-                "Asks the network (or another one, named as @name) to craft an item, once while a craft of it runs.",
-                "craft {amount} {item}");
-        LogicLang.add("node.request_craft.network_sentence", "craft {amount} {item} on {network}");
-        describe(MOVE_ITEMS, "Moves items between the network's storage and labelled ports or interfaces.",
-                "move {amount} {item} from {from} to {to}");
-        describe(NOTIFY, "Posts a message to the network's log, the team or displays.", "notify \"{text}\"");
         describe(DELAY, "Fires Done a number of ticks after Start.", "{ticks} ticks after {start}");
         describe(TIMER, "Fires every so many seconds, without costing anything in between.",
                 "every {interval} seconds");
@@ -613,20 +498,13 @@ public final class NodeTypes {
         describe(CHANGE_RATE, "How fast a number changes, per second.", "how fast {value} changes per second");
         describe(COOLDOWN, "Lets an event through at most once every so many seconds.",
                 "{in} at most every {seconds} seconds");
-        describe(CANCEL_CRAFT, "Cancels crafting jobs for an item; what they hold goes back to storage.",
-                "cancel the crafts of {item} ({scope})");
         describe(PULSE_REDSTONE,
                 "Turns labelled condition switches in logic mode, or a network channel, on for some ticks, then off.",
                 "pulse redstone {strength} from {label} for {ticks} ticks");
-        describe(WRITE_DISPLAY, "Shows a text on labelled display panels; {a} and {b} in it show the inputs.",
-                "show \"{text}\" on {label}");
-        describe(SET_FILTER, "Sets a filter slot of labelled ports to an item, or switches them to import or export.",
-                "set filter slot {slot} of {label} to {item}, port mode {port_mode}");
         describe(PLAYER_NEARBY, "Fires when a player comes within a radius of a labelled device, or leaves it.",
                 "when a player comes within {radius} blocks of {label}");
         describe(RUN_BY_RULE, "Fires when another graph of this controller runs this one.",
                 "when another rule runs this one");
-        describe(SET_TASK, "Ticks a task on a task board, or opens it again.", "set task {task} on board {board}");
         describe(SHARED_VARIABLE, "A value the graphs of this controller share by name.", "the shared value {name}");
         describe(SET_SHARED_VARIABLE, "Sets a value the graphs of this controller share by name.",
                 "set shared value {name} ({kind})");
@@ -635,34 +513,9 @@ public final class NodeTypes {
                 "run rule {rule}");
         describe(WAIT_UNTIL, "Holds events until a yes/no turns yes, or gives up after a while.",
                 "hold {in} until {condition}, giving up after {timeout} seconds");
-        describe(STOCK_RULE_SWITCH, "Switches a labelled stock keeper's rule (or all of them) on or off.",
-                "switch the stock rule for {item} in {label} on while {on}");
-        describe(STOCK_RULE_SET, "Sets the keep, restart or batch amount of a labelled stock keeper's rule.",
-                "set {field} of the stock rule for {item} in {label} to {amount}");
-        describe(MOVE_TO_POOL, "Sends items to the idle machines of a pool: ports or interfaces sharing a label.",
-                "send {amount} {item} to the idle members of {label} ({strategy}), idle while {idle_value} is {idle_when} {idle_limit}");
         describe(FOR_EACH,
                 "Runs the nodes after it once for each item of a tag, a list or a stock keeper's rules, then fires Done.",
                 "for each item of {source}");
-        // For each (M7L2 row 18): sentences of the nodes whose item comes from a For each's "item" ("it").
-        LogicLang.add("node.request_craft.each_sentence", "craft {amount} of it");
-        LogicLang.add("node.move_items.each_sentence", "move {amount} of it from {from} to {to}");
-        LogicLang.add("node.move_to_pool.each_sentence",
-                "send {amount} of it to the idle members of {label} ({strategy}), idle while {idle_value} is {idle_when} {idle_limit}");
-        LogicLang.add("node.move_to_pool.each_any_sentence",
-                "send {amount} of it to the members of {label} ({strategy}); idle check: {idle_value}");
-        LogicLang.add("node.cancel_craft.each_sentence", "cancel the crafts of it ({scope})");
-        // A failed job's missing item (M7L2): sentences of the nodes whose item comes from "missing item".
-        LogicLang.add("node.request_craft.missing_sentence", "craft {amount} of the missing item");
-        LogicLang.add("node.move_items.missing_sentence", "move {amount} of the missing item from {from} to {to}");
-        LogicLang.add("node.move_to_pool.missing_sentence",
-                "send {amount} of the missing item to the idle members of {label} ({strategy}), idle while {idle_value} is {idle_when} {idle_limit}");
-        LogicLang.add("node.move_to_pool.missing_any_sentence",
-                "send {amount} of the missing item to the members of {label} ({strategy}); idle check: {idle_value}");
-        LogicLang.add("node.cancel_craft.missing_sentence", "cancel the crafts of the missing item ({scope})");
-        // Machine pools (M7L2): the sentence while no idle value is named, so every member counts as idle.
-        LogicLang.add("node.move_to_pool.any_sentence",
-                "send {amount} {item} to the members of {label} ({strategy}); idle check: {idle_value}");
         // Network redstone channels (M7L2): the sentence when the channel setting replaces the label.
         LogicLang.add("node.redstone_changes.channel_sentence", "when {label} changes");
         LogicLang.add("node.redstone_strength.channel_sentence", "the value of {label}");
@@ -694,23 +547,6 @@ public final class NodeTypes {
                 "A named input of this rule with a default value. Copies of the rule with their own values, and other rules running it, can fill it.",
                 "the {kind} parameter {name}");
         LogicLang.add("node.run_rule.each_sentence", "run rule {rule} for it");
-    }
-
-    // Load shedding (M7L2 row 21). Ids are saved like the ones above.
-
-    /**
-     * Sets the power priority (1 to 5) of the labelled devices load shedding can pause, when "when" fires; needs the
-     * owner's access to each device, like every action.
-     */
-    public static final NodeType SET_POWER_PRIORITY = register("set_power_priority", "Set power priority",
-            NodeCategory.ACT, Op.SET_POWER_PRIORITY,
-            List.of(IN_DO, Port.optional(PRIORITY, NUMBER, "Priority"), IN_LABEL), List.of(),
-            List.of(DEVICE_LABEL, SettingSpec.number(PRIORITY, 1, 5, 3, "Priority")), 2, 0, false);
-
-    static {
-        describe(SET_POWER_PRIORITY,
-                "Sets the power priority of labelled devices: 1 essential (never paused) to 5 optional (paused first).",
-                "set the power priority of {label} to {priority}");
     }
 
     /**
@@ -775,7 +611,10 @@ public final class NodeTypes {
         return new NodeSettingsView() {
             @Override
             public long number(String name) {
-                return type.setting(name).map(spec -> spec.clamp(settings.number(name).orElse(spec.defaultValue())))
+                return type.setting(name)
+                        .map(spec -> spec.kind() == SettingKind.FLAG
+                                ? (settings.flag(name).orElse(spec.defaultValue() != 0) ? 1L : 0L)
+                                : spec.clamp(settings.number(name).orElse(spec.defaultValue())))
                         .orElse(0L);
             }
 
@@ -864,14 +703,7 @@ public final class NodeTypes {
         if (!takesMissingItem(type)) {
             return Optional.empty();
         }
-        if (type.op() == Op.BEHAVIOUR) {
-            return type.hints().missingSentence().apply(settings);
-        }
-        String suffix = "";
-        if (type == MOVE_TO_POOL && settings.text(IDLE_VALUE).filter(text -> !text.isBlank()).isEmpty()) {
-            suffix = "_any";
-        }
-        return Optional.of(LogicLang.PREFIX + "node." + type.id() + ".missing" + suffix + "_sentence");
+        return type.hints().missingSentence().apply(settings);
     }
 
     /**
@@ -880,8 +712,7 @@ public final class NodeTypes {
      * with no watch and no memory of the item. A behaviour type says so in its {@link NodeHints}.
      */
     public static boolean takesMissingItem(NodeType type) {
-        return type.hints().takesRuntimeItem() || type == REQUEST_CRAFT || type == MOVE_ITEMS || type == MOVE_TO_POOL
-                || type == CANCEL_CRAFT;
+        return type.hints().takesRuntimeItem();
     }
 
     /**
@@ -892,28 +723,10 @@ public final class NodeTypes {
         if (type.op() == Op.BEHAVIOUR) {
             return type.hints().eachSentence().apply(settings);
         }
-        if (type == MOVE_TO_POOL && settings.text(IDLE_VALUE).filter(text -> !text.isBlank()).isEmpty()) {
-            return Optional.of(LogicLang.PREFIX + "node.move_to_pool.each_any_sentence");
-        }
-        if (type == REQUEST_CRAFT || type == MOVE_ITEMS || type == MOVE_TO_POOL || type == CANCEL_CRAFT
-                || type == RUN_RULE) {
+        if (type == RUN_RULE) {
             return Optional.of(LogicLang.PREFIX + "node." + type.id() + ".each_sentence");
         }
         return Optional.empty();
-    }
-
-    /** The value of a pool member's machine (a sensor value id) that says it is idle; the pool event needs one. */
-    public static SettingSpec idleValue(boolean required) {
-        return SettingSpec.text(IDLE_VALUE, required, "Idle value");
-    }
-
-    public static SettingSpec idleWhen() {
-        return SettingSpec.choice(IDLE_WHEN, "Idle while it is", "equal_to", "Equal to", "below", "Below", "above",
-                "Above");
-    }
-
-    public static SettingSpec idleLimit() {
-        return SettingSpec.number(IDLE_LIMIT, -Pools.MAX_IDLE_LIMIT, Pools.MAX_IDLE_LIMIT, 0, "Idle limit");
     }
 
     private static SettingSpec channelSetting() {
@@ -947,13 +760,6 @@ public final class NodeTypes {
      * "the red channel").
      */
     public static <K> String sentenceKey(NodeType type, NodeSettings<K> settings) {
-        if (type == REQUEST_CRAFT && settings.text(NETWORK).filter(text -> !text.isBlank()).isPresent()) {
-            // A craft on another network (M7L2 row 13) names it.
-            return LogicLang.PREFIX + "node.request_craft.network_sentence";
-        }
-        if (type == MOVE_TO_POOL && settings.text(IDLE_VALUE).filter(text -> !text.isBlank()).isEmpty()) {
-            return LogicLang.PREFIX + "node." + type.id() + ".any_sentence";
-        }
         if (type.op() == Op.BEHAVIOUR) {
             return type.hints().sentence().apply(settings).orElse(type.sentenceKey());
         }
@@ -1041,9 +847,21 @@ public final class NodeTypes {
     public static NodeType registerHosted(String id, String english, NodeCategory category, List<Port> inputs,
             List<Port> outputs, List<SettingSpec> settings, int cost, int memory, boolean common,
             List<LogicWatch> watches, NodeBehaviour behaviour, NodeHints hints) {
+        return registerHosted(id, english, category, inputs, outputs, settings, cost, 0, memory, common, watches,
+                behaviour, hints);
+    }
+
+    /**
+     * {@link #registerHosted(String, String, NodeCategory, List, List, List, int, int, boolean, List, NodeBehaviour, NodeHints)}
+     * for a type that acts: each action its node asks for costs {@code actionPoints}.
+     */
+    public static NodeType registerHosted(String id, String english, NodeCategory category, List<Port> inputs,
+            List<Port> outputs, List<SettingSpec> settings, int cost, int actionPoints, int memory, boolean common,
+            List<LogicWatch> watches, NodeBehaviour behaviour, NodeHints hints) {
         LogicNodeType.Builder builder = LogicNodeType.builder(LogicLang.CORE_NAMESPACE, id)
-                .category(LogicCategory.valueOf(category.name())).cost(cost).memory(memory).common(common)
-                .langPrefix(LogicLang.PREFIX).nameKey(LogicLang.add("node." + id, english)).behaviour(behaviour);
+                .category(LogicCategory.valueOf(category.name())).cost(cost).actionPoints(actionPoints).memory(memory)
+                .common(common).langPrefix(LogicLang.PREFIX).nameKey(LogicLang.add("node." + id, english))
+                .behaviour(behaviour);
         for (Port port : inputs) {
             builder.input(apiPort(port));
         }

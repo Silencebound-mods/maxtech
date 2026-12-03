@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
@@ -296,7 +297,7 @@ public final class LogicHookNodeGameTests {
         entity.setOwner(OwnerRecord.of(NetworkGameTests.player(helper.getLevel(), "lh_missing")));
         LogicGraph<LogicKey> graph = graph()
                 .node(1, StorageNodes.CRAFT_FAILED, s -> s.withItem("item", LogicKey.of(torch)))
-                .node(2, NodeTypes.REQUEST_CRAFT, s -> s.withNumber("amount", 16)).wire(1, "failed", 2, "do")
+                .node(2, StorageActions.REQUEST_CRAFT, s -> s.withNumber("amount", 16)).wire(1, "failed", 2, "do")
                 .wire(1, "missing_item", 2, "item").build();
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity))
                 .thenExecute(() -> entity.worker().setGraph(0, "Refill", graph))

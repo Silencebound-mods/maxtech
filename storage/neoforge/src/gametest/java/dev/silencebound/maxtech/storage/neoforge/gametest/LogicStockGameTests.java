@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
@@ -149,18 +150,16 @@ public final class LogicStockGameTests {
     /** "Switch the stock rule for cobblestone on while the controller gets redstone". */
     private static LogicGraph<LogicKey> switchOnRedstone() {
         return new LogicControllerGameTests.Graph().node(1, NodeTypes.REDSTONE_STRENGTH, s -> s)
-                .node(2, NodeTypes.STOCK_RULE_SWITCH,
+                .node(2, StorageActions.STOCK_RULE_SWITCH,
                         s -> s.withText("label", LABEL).withItem("item", LogicKey.of(COBBLE)))
                 .wire(1, "powered", 2, "on").build();
     }
 
     /** "When the graph starts, set {@code field} of the stock rule for cobblestone to {@code amount}". */
     private static LogicGraph<LogicKey> setOnStart(String field, long amount) {
-        return new LogicControllerGameTests.Graph()
-                .node(1, NodeTypes.GRAPH_START,
-                        s -> s)
-                .node(2, NodeTypes.STOCK_RULE_SET, s -> s.withText("label", LABEL).withItem("item", LogicKey.of(COBBLE))
-                        .withText("field", field).withNumber("amount", amount))
+        return new LogicControllerGameTests.Graph().node(1, NodeTypes.GRAPH_START, s -> s)
+                .node(2, StorageActions.STOCK_RULE_SET, s -> s.withText("label", LABEL)
+                        .withItem("item", LogicKey.of(COBBLE)).withText("field", field).withNumber("amount", amount))
                 .wire(1, "started", 2, "do").build();
     }
 
@@ -270,8 +269,8 @@ public final class LogicStockGameTests {
         StockKeeperBlockEntity keeper = keeper(helper);
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
                 .node(1, StorageNodes.STOCK_SHORT, s -> s.withText("label", LABEL))
-                .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "short")).wire(1, "went_short", 2, "do")
-                .node(3, NodeTypes.NOTIFY, s -> s.withText("text", "back")).wire(1, "recovered", 3, "do").build();
+                .node(2, StorageActions.NOTIFY, s -> s.withText("text", "short")).wire(1, "went_short", 2, "do")
+                .node(3, StorageActions.NOTIFY, s -> s.withText("text", "back")).wire(1, "recovered", 3, "do").build();
         helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenExecute(() -> {
             entity.worker().setGraph(0, "Short", graph);
         }).thenWaitUntil(() -> helper.assertTrue(evaluator(entity).runs() > 0, "ran")).thenExecute(() -> {
@@ -314,10 +313,10 @@ public final class LogicStockGameTests {
         StockKeeperBlockEntity keeper = keeper(helper);
         keeper.setOwner(OwnerRecord.of(NetworkGameTests.player(helper.getLevel(), "lst_access_stranger")));
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph().node(1, NodeTypes.REDSTONE_STRENGTH, s -> s)
-                .node(2, NodeTypes.STOCK_RULE_SWITCH,
+                .node(2, StorageActions.STOCK_RULE_SWITCH,
                         s -> s.withText("label", LABEL).withItem("item", LogicKey.of(COBBLE)))
                 .wire(1, "powered", 2, "on").node(3, NodeTypes.GRAPH_START, s -> s)
-                .node(4, NodeTypes.STOCK_RULE_SET,
+                .node(4, StorageActions.STOCK_RULE_SET,
                         s -> s.withText("label", LABEL).withItem("item", LogicKey.of(COBBLE)).withNumber("amount", 7))
                 .wire(3, "started", 4, "do").build();
         helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenExecute(() -> {
@@ -336,10 +335,10 @@ public final class LogicStockGameTests {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "lst_sim");
         StockKeeperBlockEntity keeper = keeper(helper);
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph().node(1, NodeTypes.REDSTONE_STRENGTH, s -> s)
-                .node(2, NodeTypes.STOCK_RULE_SWITCH,
+                .node(2, StorageActions.STOCK_RULE_SWITCH,
                         s -> s.withText("label", LABEL).withItem("item", LogicKey.of(COBBLE)))
                 .wire(1, "powered", 2, "on").node(3, NodeTypes.GRAPH_START, s -> s)
-                .node(4, NodeTypes.STOCK_RULE_SET,
+                .node(4, StorageActions.STOCK_RULE_SET,
                         s -> s.withText("label", LABEL).withItem("item", LogicKey.of(COBBLE)).withNumber("amount", 7))
                 .wire(3, "started", 4, "do").build();
         helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenExecute(() -> {

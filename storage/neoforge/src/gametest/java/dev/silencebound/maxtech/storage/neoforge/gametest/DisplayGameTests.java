@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
@@ -702,10 +703,10 @@ public final class DisplayGameTests {
         ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "viewer");
         List<Sent> sent = collect(helper, viewer);
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph().node(1, NodeTypes.REDSTONE_CHANGES, s -> s)
-                .node(2, NodeTypes.NOTIFY,
+                .node(2, StorageActions.NOTIFY,
                         s -> s.withText("text", "door open").withFlag("log", false).withFlag("toast", false)
                                 .withFlag("displays", true))
-                .node(3, NodeTypes.NOTIFY, s -> s.withText("text", "elsewhere").withFlag("log", false))
+                .node(3, StorageActions.NOTIFY, s -> s.withText("text", "elsewhere").withFlag("log", false))
                 .wire(1, "changed", 2, "do").wire(1, "changed", 3, "do").build();
         BlockPos top = NetworkGameTests.at(3).above();
         helper.startSequence().thenWaitUntil(() -> {

@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
@@ -340,7 +341,7 @@ public final class CraftLimitsGameTests {
                             new LogicControllerGameTests.Graph()
                                     .node(1, NodeTypes.REDSTONE_CHANGES,
                                             s -> s)
-                                    .node(2, NodeTypes.REQUEST_CRAFT,
+                                    .node(2, StorageActions.REQUEST_CRAFT,
                                             s -> s.withItem("item", LogicKey.of(ItemKey.of(Items.STONE)))
                                                     .withNumber("amount", 5000))
                                     .wire(1, "changed", 2, "do").build());

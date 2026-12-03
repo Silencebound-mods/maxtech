@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.logic;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageWatch;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -64,7 +65,7 @@ class LogicCompilerTest {
 
     @Test
     void emptyRequiredTextMustBeFilledIn() {
-        GraphError error = only(new TestGraph().node(1, NodeTypes.NOTIFY, s -> s.withText("text", "  "))
+        GraphError error = only(new TestGraph().node(1, StorageActions.NOTIFY, s -> s.withText("text", "  "))
                 .node(2, StorageNodes.POWER_CHANGES).wire(2, "changed", 1, "do").compile());
         assertEquals("text", error.port());
         assertEquals(LogicLang.FILL_IN, error.key());
@@ -129,11 +130,11 @@ class LogicCompilerTest {
     @Test
     void movingNeedsALabelOnOneSide() {
         GraphError error = only(new TestGraph().node(1, StorageNodes.POWER_CHANGES)
-                .node(2, NodeTypes.MOVE_ITEMS, s -> s.withItem("item", "cobble")).wire(1, "changed", 2, "do")
+                .node(2, StorageActions.MOVE_ITEMS, s -> s.withItem("item", "cobble")).wire(1, "changed", 2, "do")
                 .compile());
         assertEquals(LogicLang.MOVE_NOWHERE, error.key());
         assertFalse(new TestGraph().node(1, StorageNodes.POWER_CHANGES)
-                .node(2, NodeTypes.MOVE_ITEMS, s -> s.withItem("item", "cobble").withText("to", "chest"))
+                .node(2, StorageActions.MOVE_ITEMS, s -> s.withItem("item", "cobble").withText("to", "chest"))
                 .wire(1, "changed", 2, "do").compile().paused());
     }
 

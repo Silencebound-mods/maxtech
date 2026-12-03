@@ -82,7 +82,7 @@ public record EditorNote(int node, String port, String key, String arg, boolean 
                     }
                 } else if (!labels.has(NetworkRef.device(label))) {
                     notes.add(new EditorNote(node.id(), spec.name(), LogicLang.NO_SUCH_LABEL, label, false));
-                } else if (node.type() == NodeTypes.DEVICE_SWITCH && !labels.switchable(NetworkRef.device(label))) {
+                } else if (node.type().hints().switchesDevices() && !labels.switchable(NetworkRef.device(label))) {
                     notes.add(new EditorNote(node.id(), spec.name(), LogicLang.CANT_SWITCH, "", false));
                 }
             }

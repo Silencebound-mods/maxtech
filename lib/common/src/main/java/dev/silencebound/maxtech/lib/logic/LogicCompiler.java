@@ -12,7 +12,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
-import java.util.concurrent.ConcurrentHashMap;
 import dev.silencebound.maxtech.lib.api.logic.LogicNodeType;
 import dev.silencebound.maxtech.lib.api.logic.LogicWatch;
 import dev.silencebound.maxtech.lib.api.logic.LogicWatchKind;
@@ -37,34 +36,7 @@ public final class LogicCompiler {
     private static final int REJECTED = -2;
     private static final int[] NO_WATCHES = new int[0];
     private static final long[] NO_TABLE = new long[0];
-    /** The text hooks by node type id ({@link #registerText}). */
-    private static final Map<String, TextHook> TEXT_HOOKS = new ConcurrentHashMap<>();
-
     private LogicCompiler() {
-    }
-
-    /**
-     * Turns a node's settings into the one text its compiled node carries, for node types whose text the mod that owns
-     * the feature defines (a task node's scope, board and task as the task boards name them). Called while compiling;
-     * must be pure and safe on any thread.
-     */
-    @FunctionalInterface
-    public interface TextHook {
-        /** The compiled text of a node of {@code type} with {@code settings}; empty for none. */
-        String text(NodeType type, NodeSettings<?> settings);
-    }
-
-    /**
-     * Sets the text hook of the node type {@code typeId}, replacing an earlier one. Called during mod construction,
-     * before any graph compiles; a type without a hook compiles to an empty text.
-     */
-    public static void registerText(String typeId, TextHook hook) {
-        TEXT_HOOKS.put(typeId, hook);
-    }
-
-    /** Drops the text hook of {@code typeId}; tests only. */
-    static void unregisterTextForTests(String typeId) {
-        TEXT_HOOKS.remove(typeId);
     }
 
     private record WatchKey<K>(LogicWatchKind kind, Optional<K> item, String label, String name, long number) {
@@ -399,16 +371,9 @@ public final class LogicCompiler {
                 errors.add(GraphError.port(node.id(), NodeTypes.AMOUNT_PARAM, LogicLang.FILL_IN));
             }
         }
-        if (type.op() == Op.MOVE_ITEMS && from[portIndex(inputs, NodeTypes.FROM)] == -1
-                && from[portIndex(inputs, NodeTypes.TO)] == -1
-                && node.settings().text(NodeTypes.FROM).orElse("").isEmpty()
-                && node.settings().text(NodeTypes.TO).orElse("").isEmpty()) {
-            errors.add(GraphError.port(node.id(), NodeTypes.TO, LogicLang.MOVE_NOWHERE));
-        }
-        if (type.op() == Op.SET_FILTER && number(node.settings(), type.setting(NodeTypes.SLOT).orElseThrow()) == 0
-                && type.setting(NodeTypes.PORT_MODE).orElseThrow()
-                        .choiceIndex(node.settings().text(NodeTypes.PORT_MODE).orElse("")) == 0) {
-            errors.add(GraphError.port(node.id(), NodeTypes.SLOT, LogicLang.FILTER_NOTHING));
+        if (type.op() == Op.BEHAVIOUR) {
+            // The host's own checks of its node (a move needs a side).
+            type.hints().inputCheck().check(checked(nodes, i, inputs, from), errors);
         }
         if (type.op() == Op.FOR_EACH) {
             switch (ForEach.source(node.settings())) {
@@ -649,23 +614,21 @@ public final class LogicCompiler {
             // A network redstone channel (M7L2) replaces the label: the node watches or writes the channel.
             int colour = NodeTypes.channel(type, settings);
             String label = colour >= 0 ? "" : resolveLabel(nodes, ports, fromNode[i], settings, labelName(type));
-            String to = op == Op.MOVE_ITEMS ? resolveLabel(nodes, ports, fromNode[i], settings, NodeTypes.TO) : "";
+            String to = secondLabel(type).isEmpty()
+                    ? ""
+                    : resolveLabel(nodes, ports, fromNode[i], settings, secondLabel(type));
             if (op == Op.RUN_RULE) {
                 // The parameters of the called rule its item and amount fill (M7L2 row 19), keyed.
                 label = Parameters.key(settings.text(NodeTypes.ITEM_PARAM).orElse(""));
                 to = Parameters.key(settings.text(NodeTypes.AMOUNT_PARAM).orElse(""));
             }
             String text = switch (op) {
-                case NOTIFY, WRITE_DISPLAY -> settings.text(NodeTypes.TEXT).orElse("").strip();
                 case SET_VARIABLE -> variableName(settings.text(NodeTypes.NAME).orElse(""));
-                case SET_TASK -> hookText(type, settings);
                 case RUN_RULE -> settings.text(NodeTypes.RULE).orElse("").strip();
-                // The sensor value that says a pool member is idle (M7L2); empty: every member is.
-                case POOL_SEND -> settings.text(NodeTypes.IDLE_VALUE).orElse("").strip();
                 default -> "";
             };
             String name = op == Op.VARIABLE ? variableName(settings.text(NodeTypes.NAME).orElse("")) : "";
-            int channels = op == Op.NOTIFY ? channels(type, settings) : 0;
+            int channels = 0;
 
             // The type's choice setting (a mode, a constant's kind, a math operation, a statistics window).
             int mode = choiceSetting(type).map(spec -> spec.choiceIndex(settings.text(spec.name()).orElse("")))
@@ -687,8 +650,6 @@ public final class LogicCompiler {
             long number = switch (op) {
                 case COUNTER -> number(settings, type.setting(NodeTypes.STEP).orElseThrow());
                 case DELAY, PULSE_REDSTONE -> number(settings, type.setting(NodeTypes.TICKS).orElseThrow());
-                // The filter slot, 1 to 9; 0 leaves the slots alone.
-                case SET_FILTER -> number(settings, type.setting(NodeTypes.SLOT).orElseThrow());
                 case CONSTANT,
                         PARAMETER ->
                     mode == 1
@@ -709,8 +670,6 @@ public final class LogicCompiler {
                 // The step count, and the step a step-is node names (checked above).
                 case SEQUENCE -> Sequences.steps(settings);
                 case STEP_IS -> stepIndex(nodes, node, fromNode[i][portIndex(ports, Sequences.STEP)]);
-                // A pool's idle condition and limit, packed.
-                case POOL_SEND -> idleCondition(type, settings);
                 default -> 0;
             };
             long[] table = NO_TABLE;
@@ -744,12 +703,10 @@ public final class LogicCompiler {
                     : null;
             int action = -1;
             if (op.acts()) {
-                // A setting replaces per target: a label, a redstone channel, a shared variable's name, or a stock
-                // rule (label, item and, for amounts, which one).
-                boolean stock = op == Op.STOCK_SWITCH || op == Op.STOCK_SET;
+                // A setting replaces per target: a label, a redstone channel or a shared variable's name.
                 ActionKey<K> key = op.replaces()
-                        ? new ActionKey<>(op, stock ? Optional.ofNullable(item) : Optional.empty(), label, "",
-                                op == Op.SET_VARIABLE || op == Op.SET_TASK ? text : "", colour + 1, 0, stock ? mode : 0)
+                        ? new ActionKey<>(op, Optional.empty(), label, "", op == Op.SET_VARIABLE ? text : "",
+                                colour + 1, 0, 0)
                         : new ActionKey<>(op, Optional.ofNullable(item), label, to, text, channels, number, mode);
                 Integer existing = actionIndex.get(key);
                 if (existing == null) {
@@ -1017,6 +974,8 @@ public final class LogicCompiler {
         long[] numbers = new long[count];
         String[] texts = new String[count];
         Object[] keys = new Object[count];
+        @Nullable
+        Object[] items = new Object[count];
         boolean[] set = new boolean[count];
         for (int s = 0; s < count; s++) {
             SettingSpec spec = specs.get(s);
@@ -1039,6 +998,7 @@ public final class LogicCompiler {
                     @Nullable
                     K item = itemNamed(spec.name(), nodes, ports, from, settings);
                     keys[s] = item instanceof NodeKey key ? Optional.of(key) : Optional.empty();
+                    items[s] = item;
                 }
             }
         }
@@ -1081,7 +1041,7 @@ public final class LogicCompiler {
             prepared = NodeBehaviour.NOTHING_PREPARED;
         }
         return new CompiledNode.Behaving(api, behaviour, prepared, ports.toArray(new Port[0]),
-                outs.toArray(new Port[0]), used, names, kinds, numbers, texts, keys, set, inputLabels, watchAt,
+                outs.toArray(new Port[0]), used, names, kinds, numbers, texts, keys, items, set, inputLabels, watchAt,
                 watchKinds, watchLabels, watchNumbers);
     }
 
@@ -1119,9 +1079,11 @@ public final class LogicCompiler {
     /** The setting (and input) a node of {@code op} takes its label from. */
     static String labelName(NodeType type) {
         return switch (type.op()) {
-            case MOVE_ITEMS -> NodeTypes.FROM;
-            case REQUEST_CRAFT -> NodeTypes.NETWORK;
             case BEHAVIOUR -> {
+                List<String> labels = type.hints().labels();
+                if (!labels.isEmpty()) {
+                    yield labels.getFirst();
+                }
                 // The label of the type's first watch that has one.
                 for (LogicWatch watch : type.watches()) {
                     if (!watch.label().isEmpty()) {
@@ -1134,10 +1096,43 @@ public final class LogicCompiler {
         };
     }
 
+    /** The second label a behaviour node acts on (a move's destination, {@link NodeHints#labels}); empty for none. */
+    static String secondLabel(NodeType type) {
+        List<String> labels = type.hints().labels();
+        return labels.size() > 1 ? labels.get(1) : "";
+    }
+
+    /** Node {@code i} as a host's {@link NodeHints.Check} sees it. */
+    private static <K> NodeHints.Checked checked(List<LogicNode<K>> nodes, int i, List<Port> inputs, int[] from) {
+        LogicNode<K> node = nodes.get(i);
+        return new NodeHints.Checked() {
+            @Override
+            public int id() {
+                return node.id();
+            }
+
+            @Override
+            public NodeSettings<?> settings() {
+                return node.settings();
+            }
+
+            @Override
+            public boolean wired(String name) {
+                int port = portIndex(inputs, name);
+                return port >= 0 && from[port] != -1;
+            }
+
+            @Override
+            public String label(String name) {
+                return resolveLabel(nodes, inputs, from, node.settings(), name);
+            }
+        };
+    }
+
     /**
-     * Rules across networks (M7L2 row 13): a node may name another network in its label only when its kind can reach
-     * one ({@link NetworkRef#supports}); a request craft names only a network; a move's two sides share one network (an
-     * empty side is the storage of the other side's network). Whether the network exists and the owner may use it is
+     * Rules across networks (M7L2 row 13): a node may name another network in its labels only when its kind can reach
+     * one ({@link NetworkRef#supports}); what more the host checks (a request craft names only a network, a move's two
+     * sides share one) is its {@link NodeHints#networkCheck}. Whether the network exists and the owner may use it is
      * the controller's check, since names change.
      */
     private static <K> void checkNetworks(List<LogicNode<K>> nodes, int i, List<Port> inputs, int[] from,
@@ -1154,24 +1149,15 @@ public final class LogicCompiler {
             return;
         }
         String label = resolveLabel(nodes, inputs, from, node.settings(), labelName);
-        String to = op == Op.MOVE_ITEMS ? resolveLabel(nodes, inputs, from, node.settings(), NodeTypes.TO) : "";
+        String toName = secondLabel(type);
+        String to = toName.isEmpty() ? "" : resolveLabel(nodes, inputs, from, node.settings(), toName);
         String network = NetworkRef.network(label);
         String toNetwork = NetworkRef.network(to);
-        if (network.isEmpty() && toNetwork.isEmpty()) {
-            if (op == Op.REQUEST_CRAFT && !label.isEmpty()) {
-                errors.add(new GraphError(node.id(), labelName, LogicLang.NET_NETWORK_ONLY, label));
-            }
-            return;
-        }
-        if (!NetworkRef.supports(type)) {
-            errors.add(new GraphError(node.id(), network.isEmpty() ? NodeTypes.TO : labelName, LogicLang.NET_NOT_HERE,
+        if ((!network.isEmpty() || !toNetwork.isEmpty()) && !NetworkRef.supports(type)) {
+            errors.add(new GraphError(node.id(), network.isEmpty() ? toName : labelName, LogicLang.NET_NOT_HERE,
                     network.isEmpty() ? toNetwork : network));
-        } else if (op == Op.REQUEST_CRAFT && !NetworkRef.device(label).isEmpty()) {
-            errors.add(new GraphError(node.id(), labelName, LogicLang.NET_NETWORK_ONLY, network));
-        } else if (op == Op.MOVE_ITEMS && !label.isEmpty() && !to.isEmpty()
-                && !NetworkRef.key(network).equals(NetworkRef.key(toNetwork))) {
-            errors.add(new GraphError(node.id(), NodeTypes.TO, LogicLang.NET_MOVE_SIDES,
-                    toNetwork.isEmpty() ? network : toNetwork));
+        } else if (op == Op.BEHAVIOUR) {
+            type.hints().networkCheck().check(checked(nodes, i, inputs, from), errors);
         }
     }
 
@@ -1182,12 +1168,6 @@ public final class LogicCompiler {
     public static String variableName(String typed) {
         String name = typed.strip().toLowerCase(Locale.ROOT);
         return name.length() > SettingSpec.MAX_LABEL ? name.substring(0, SettingSpec.MAX_LABEL) : name;
-    }
-
-    /** The text {@code type}'s registered hook makes of {@code settings} ({@link #registerText}); empty without one. */
-    private static String hookText(NodeType type, NodeSettings<?> settings) {
-        TextHook hook = TEXT_HOOKS.get(type.id());
-        return hook == null ? "" : hook.text(type, settings);
     }
 
     /** The type's first choice setting besides the redstone channel; types have at most one. */
@@ -1202,22 +1182,6 @@ public final class LogicCompiler {
 
     private static <K> long number(NodeSettings<K> settings, SettingSpec spec) {
         return spec.clamp(settings.number(spec.name()).orElse(spec.defaultValue()));
-    }
-
-    private static <K> int channels(NodeType type, NodeSettings<K> settings) {
-        int channels = 0;
-        channels |= flag(type, settings, NodeTypes.LOG) ? LogicContext.CHANNEL_LOG : 0;
-        channels |= flag(type, settings, NodeTypes.TOAST) ? LogicContext.CHANNEL_TOAST : 0;
-        channels |= flag(type, settings, NodeTypes.CHAT) ? LogicContext.CHANNEL_CHAT : 0;
-        channels |= flag(type, settings, NodeTypes.DISPLAYS) ? LogicContext.CHANNEL_DISPLAYS : 0;
-        return channels;
-    }
-
-    /** A machine pool node's idle condition and limit, packed ({@link Pools#packIdle}). */
-    private static <K> long idleCondition(NodeType type, NodeSettings<K> settings) {
-        SettingSpec when = type.setting(NodeTypes.IDLE_WHEN).orElseThrow();
-        int compare = when.choiceIndex(settings.text(NodeTypes.IDLE_WHEN).orElse(""));
-        return Pools.packIdle(compare, number(settings, type.setting(NodeTypes.IDLE_LIMIT).orElseThrow()));
     }
 
     private static <K> boolean flag(NodeType type, NodeSettings<K> settings, String name) {

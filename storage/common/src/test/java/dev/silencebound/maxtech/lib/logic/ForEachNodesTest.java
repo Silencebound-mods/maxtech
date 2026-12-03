@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.logic;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.lib.api.logic.LogicWatchKind;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageWatch;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
@@ -37,7 +38,7 @@ class ForEachNodesTest {
         return new TestGraph().node(1, NodeTypes.GRAPH_START).node(2, NodeTypes.FOR_EACH, source)
                 .node(3, StorageNodes.ITEM_COUNT)
                 .node(4, NodeTypes.COMPARE, s -> s.withText("mode", "below").withNumber("threshold", 1_000))
-                .node(5, NodeTypes.IF).node(6, NodeTypes.REQUEST_CRAFT, s -> s.withNumber("amount", 64))
+                .node(5, NodeTypes.IF).node(6, StorageActions.REQUEST_CRAFT, s -> s.withNumber("amount", 64))
                 .wire(1, "started", 2, "do").wire(2, "item", 3, "item").wire(3, "count", 4, "value")
                 .wire(2, "each", 5, "when").wire(4, "result", 5, "condition").wire(5, "then", 6, "do")
                 .wire(2, "item", 6, "item");
@@ -95,7 +96,7 @@ class ForEachNodesTest {
                 .node(2, NodeTypes.FOR_EACH, s -> s.withText("source", "tag").withItem("tag", "#ores"))
                 .node(3, StorageNodes.ITEM_COUNT)
                 .node(4, NodeTypes.COMPARE, s -> s.withText("mode", "below").withNumber("threshold", 100))
-                .node(5, NodeTypes.REQUEST_CRAFT, s -> s.withNumber("amount", 2)).wire(1, "started", 2, "do")
+                .node(5, StorageActions.REQUEST_CRAFT, s -> s.withNumber("amount", 2)).wire(1, "started", 2, "do")
                 .wire(2, "item", 3, "item").wire(3, "count", 4, "value").wire(4, "turned_yes", 5, "do")
                 .wire(2, "item", 5, "item").compiled();
         FakeContext context = new FakeContext().count("gold", 10).count("iron", 10).count("copper", 500);
@@ -143,7 +144,7 @@ class ForEachNodesTest {
         CompiledGraph<String> graph = new TestGraph().node(1, NodeTypes.GRAPH_START)
                 .node(2, NodeTypes.FOR_EACH, s -> s.withText("source", "stock_keeper").withText("label", "k"))
                 .node(3, StorageNodes.STOCK_STATUS, s -> s.withText("label", "k")).node(4, NodeTypes.IF)
-                .node(5, NodeTypes.MOVE_ITEMS, s -> s.withText("to", "out").withNumber("amount", 8))
+                .node(5, StorageActions.MOVE_ITEMS, s -> s.withText("to", "out").withNumber("amount", 8))
                 .wire(1, "started", 2, "do").wire(2, "item", 3, "item").wire(2, "each", 4, "when")
                 .wire(3, "below", 4, "condition").wire(4, "otherwise", 5, "do").wire(2, "item", 5, "item").compiled();
         FakeContext context = new FakeContext().count("iron", 50).count("gold", 50)
@@ -170,7 +171,7 @@ class ForEachNodesTest {
     void theLimitCountsOverEveryForEachOfTheRun() {
         TestGraph graph = oresGraph()
                 .node(7, NodeTypes.FOR_EACH, s -> s.withText("source", "tag").withItem("tag", "#ores"))
-                .node(8, NodeTypes.NOTIFY, s -> s.withText("text", "seen")).wire(1, "started", 7, "do")
+                .node(8, StorageActions.NOTIFY, s -> s.withText("text", "seen")).wire(1, "started", 7, "do")
                 .wire(7, "each", 8, "do");
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph.compiled());
         FakeContext context = ores();
@@ -194,7 +195,7 @@ class ForEachNodesTest {
 
     @Test
     void doneFiresOnceAfterEveryItem() {
-        CompiledGraph<String> graph = oresGraph().node(7, NodeTypes.NOTIFY, s -> s.withText("text", "all checked"))
+        CompiledGraph<String> graph = oresGraph().node(7, StorageActions.NOTIFY, s -> s.withText("text", "all checked"))
                 .wire(2, "done", 7, "do").compiled();
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
         FakeContext context = ores();
@@ -211,7 +212,7 @@ class ForEachNodesTest {
         TestGraph graph = new TestGraph().node(1, NodeTypes.GRAPH_START)
                 .node(2, NodeTypes.FOR_EACH, s -> s.withText("source", "list").withItem(ForEach.item(1), "gold"))
                 .node(3, NodeTypes.AND).node(4, NodeTypes.IF)
-                .node(5, NodeTypes.REQUEST_CRAFT, s -> s.withNumber("amount", 1))
+                .node(5, StorageActions.REQUEST_CRAFT, s -> s.withNumber("amount", 1))
                 .node(6, StorageNodes.ITEM_COUNT, s -> s.withItem("item", "power"))
                 .node(7, NodeTypes.COMPARE, s -> s.withNumber("threshold", 5))
                 .node(8, NodeTypes.CONSTANT, s -> s.withText("kind", "yes_no")).wire(1, "started", 2, "do")
@@ -297,7 +298,7 @@ class ForEachNodesTest {
     void listsStockKeepersAndDoneReadOnTheCard() {
         TestGraph list = keepStocked(s -> s.withText("source", "list").withNumber("items", 5)
                 .withItem(ForEach.item(1), "gold").withItem(ForEach.item(2), "iron").withItem(ForEach.item(3), "tin")
-                .withItem(ForEach.item(5), "zinc")).node(7, NodeTypes.NOTIFY, s -> s.withText("text", "done"))
+                .withItem(ForEach.item(5), "zinc")).node(7, StorageActions.NOTIFY, s -> s.withText("text", "done"))
                 .wire(2, "done", 7, "do");
         assertEquals(List.of("WHEN the graph starts", "FOR EACH item in the list gold, iron, tin and 1 more",
                 "THEN if its count is below 1,000: craft 64 of it", "AND once every item is checked, notify \"done\""),
@@ -316,7 +317,7 @@ class ForEachNodesTest {
         assertEquals("its count in {label}", text(NodeTypes
                 .eachSentenceKey(StorageNodes.ITEM_COUNT, NodeSettings.<String>empty().withText("label", "chest"))
                 .orElseThrow()));
-        assertTrue(NodeTypes.eachSentenceKey(NodeTypes.NOTIFY, NodeSettings.empty()).isEmpty());
+        assertTrue(NodeTypes.eachSentenceKey(StorageActions.NOTIFY, NodeSettings.empty()).isEmpty());
     }
 
     // ---- saving

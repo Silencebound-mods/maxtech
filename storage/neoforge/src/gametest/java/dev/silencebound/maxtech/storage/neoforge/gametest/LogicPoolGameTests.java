@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitType;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
@@ -190,7 +191,7 @@ public final class LogicPoolGameTests {
     /** "Redstone into the controller changes" sends {@code amount} raw iron to the pool by {@code strategy}. */
     private static LogicGraph<LogicKey> send(String strategy, long amount) {
         return new LogicControllerGameTests.Graph().node(1, NodeTypes.REDSTONE_CHANGES, s -> s)
-                .node(2, NodeTypes.MOVE_TO_POOL, pool(s -> s.withItem("item", LogicKey.of(IRON))
+                .node(2, StorageActions.MOVE_TO_POOL, pool(s -> s.withItem("item", LogicKey.of(IRON))
                         .withNumber("amount", amount).withText("strategy", strategy)))
                 .wire(1, "changed", 2, "do").build();
     }
@@ -461,8 +462,8 @@ public final class LogicPoolGameTests {
         burn(setup.furnaces().get(0));
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
                 .node(1, StorageNodes.POOL_STATUS, pool(s -> s)).node(2, StorageNodes.POOL_MEMBER_IDLE, pool(s -> s))
-                .node(3, NodeTypes.NOTIFY, s -> s.withText("text", "a furnace is free")).wire(2, "turned_idle", 3, "do")
-                .build();
+                .node(3, StorageActions.NOTIFY, s -> s.withText("text", "a furnace is free"))
+                .wire(2, "turned_idle", 3, "do").build();
         long[] runs = new long[1];
         int[] reads = new int[1];
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))
@@ -506,7 +507,7 @@ public final class LogicPoolGameTests {
         setup.furnaces().get(0).setItem(1, new ItemStack(Items.COAL, 8));
         setup.furnaces().get(0).setChanged();
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph().node(1, NodeTypes.REDSTONE_CHANGES, s -> s)
-                .node(2, NodeTypes.MOVE_TO_POOL,
+                .node(2, StorageActions.MOVE_TO_POOL,
                         s -> s.withText("label", POOL).withText("idle_value", "items.total")
                                 .withItem("item", LogicKey.of(IRON)).withNumber("amount", 8)
                                 .withText("strategy", "spread_evenly"))

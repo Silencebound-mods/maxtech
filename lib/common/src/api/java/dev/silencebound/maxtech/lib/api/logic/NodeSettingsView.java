@@ -10,8 +10,8 @@ import org.jetbrains.annotations.ApiStatus;
 @ApiStatus.Experimental
 public interface NodeSettingsView {
     /**
-     * Number setting {@code name}: its saved value clamped to the setting's bounds, else the setting's default; 0 for a
-     * name the type has no number setting for.
+     * Number setting {@code name} (a yes/no setting as 1 or 0): its saved value clamped to the setting's bounds, else
+     * the setting's default; 0 for a name the type has no number setting for.
      */
     long number(String name);
 

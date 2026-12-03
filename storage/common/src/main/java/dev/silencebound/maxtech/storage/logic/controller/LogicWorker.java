@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
+import dev.silencebound.maxtech.storage.logic.nodes.ActionHost;
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageWatch;
 import com.mojang.logging.LogUtils;
@@ -36,7 +38,6 @@ import dev.silencebound.maxtech.lib.logic.CompiledGraph;
 import dev.silencebound.maxtech.lib.logic.GraphChange;
 import dev.silencebound.maxtech.lib.logic.GraphError;
 import dev.silencebound.maxtech.lib.logic.LogicCompiler;
-import dev.silencebound.maxtech.lib.logic.HostServices;
 import dev.silencebound.maxtech.lib.logic.LogicContext;
 import dev.silencebound.maxtech.lib.logic.LogicEvaluator;
 import dev.silencebound.maxtech.lib.logic.LogicGraph;
@@ -45,12 +46,14 @@ import dev.silencebound.maxtech.lib.logic.LogicMemory;
 import dev.silencebound.maxtech.lib.logic.NetworkRef;
 import dev.silencebound.maxtech.lib.logic.NodeTypes;
 import dev.silencebound.maxtech.lib.logic.Parameters;
-import dev.silencebound.maxtech.lib.logic.Pools;
+import dev.silencebound.maxtech.storage.logic.nodes.Pools;
 import dev.silencebound.maxtech.lib.logic.RuleCalls;
 import dev.silencebound.maxtech.lib.logic.SettingSpec;
 import dev.silencebound.maxtech.lib.logic.SettingValue;
 import dev.silencebound.maxtech.lib.logic.Watch;
+import dev.silencebound.maxtech.lib.api.logic.LogicServices;
 import dev.silencebound.maxtech.lib.api.logic.LogicWatchKind;
+import dev.silencebound.maxtech.lib.api.logic.NodeAction;
 import dev.silencebound.maxtech.lib.logic.WatchKind;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.ByteCapacity;
@@ -166,11 +169,7 @@ public final class LogicWorker
         implements
             StorageTask,
             LogicContext<LogicKey>,
-            HostServices.Crafting<LogicKey>,
-            HostServices.PoolSends<LogicKey>,
-            HostServices.Stock<LogicKey>,
-            HostServices.Tasks,
-            HostServices.Displays,
+            ActionHost<LogicKey>,
             KeyListener,
             ContentsWatcher,
             JobEvents.KeyWatcher,
@@ -3462,7 +3461,7 @@ public final class LogicWorker
         return type.isInstance(this) ? (Optional<T>) self : Optional.empty();
     }
 
-    @Override
+    /** {@link #craftRunning(LogicKey, String)} on the own network; tests read it. */
     public boolean craftRunning(LogicKey item) {
         return craftRunning(item, "");
     }
@@ -3561,7 +3560,7 @@ public final class LogicWorker
      * is skipped, as the keeper skips it.
      */
     @Override
-    public void stockItems(String label, List<LogicKey> out, int max) {
+    public void labelItems(String label, List<LogicKey> out, int max) {
         NetworkState network = bound;
         if (network == null || label.isBlank()) {
             return;
@@ -3640,6 +3639,28 @@ public final class LogicWorker
             LOGGER.debug("Logic controller at {} graph {}: {}", BlockPos.of(device.nodePos()).toShortString(),
                     kept.graph(), kept.describe());
         }
+    }
+
+    /**
+     * Carries out an action of a behaviour node: Storage's own through their {@link ActionHost} calls, which check
+     * access and record the action (only record it while the rule simulates) as before; another mod's only for a rule
+     * that does not simulate, else the why line says it was only simulated. Every one counts as an action of the run.
+     */
+    @Override
+    public void perform(NodeAction action, LogicServices services) {
+        if (action instanceof StorageActions.StorageAction) {
+            action.perform(services);
+            return;
+        }
+        int g = running;
+        if (g >= 0 && g < graphs.size()) {
+            graphs.get(g).lastActions++;
+        }
+        if (simulatingNow()) {
+            why(LogicLang.WHY_SIMULATED, 0, 0);
+            return;
+        }
+        action.perform(services);
     }
 
     /** Whether the graph running now simulates its actions. */
@@ -3952,7 +3973,6 @@ public final class LogicWorker
      * network's log; a refusal also to the why line. The network's craft limits (M7L2 chunk 20) show there too: an
      * amount capped to the most per job, and a job that will wait because the free CPUs are kept for players.
      */
-    @Override
     public void requestCraft(LogicKey item, long amount) {
         requestCraft(item, amount, "");
     }
@@ -4470,10 +4490,10 @@ public final class LogicWorker
             return;
         }
         NetworkState network = bound;
-        if (network != null && (channels & LogicContext.CHANNEL_LOG) != 0) {
+        if (network != null && (channels & ActionHost.CHANNEL_LOG) != 0) {
             network.notices().post(new NetworkNotices.Notice(now, "", text, ""));
         }
-        if (network != null && (channels & LogicContext.CHANNEL_DISPLAYS) != 0) {
+        if (network != null && (channels & ActionHost.CHANNEL_DISPLAYS) != 0) {
             network.postDisplayNotice(new NetworkNotices.Notice(now, "", text, ""));
         }
         ServerLevel level = host.serverLevel();
@@ -4656,7 +4676,7 @@ public final class LogicWorker
      */
     @Override
     public void writeDisplay(String label, String text, long a, long b) {
-        String markup = HostServices.Displays.fillValues(text, a, b);
+        String markup = ActionHost.fillValues(text, a, b);
         if (!collect(
                 new LogicAction(running, LogicAction.Kind.WRITE_DISPLAY, label, Optional.empty(), "", 0, markup, 0))) {
             return;
@@ -4797,9 +4817,9 @@ public final class LogicWorker
             if (slot >= 1 && slot <= PortFilter.SIZE && !ItemStack.matches(port.filter().getItem(slot - 1), stack)) {
                 port.filter().setItem(slot - 1, stack.copy());
             }
-            if (portMode == LogicContext.PORT_IMPORT) {
+            if (portMode == ActionHost.PORT_IMPORT) {
                 port.setMode(PortMode.IMPORT);
-            } else if (portMode == LogicContext.PORT_EXPORT) {
+            } else if (portMode == ActionHost.PORT_EXPORT) {
                 port.setMode(PortMode.EXPORT);
             }
         }

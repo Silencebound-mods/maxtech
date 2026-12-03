@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.logic.editor;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -27,7 +28,7 @@ class LiveLineTest {
             assertTrue(output || entry.equals(LiveLine.WATCHED) || entry.equals(LiveLine.DUE),
                     type.id() + " reads an output it has, the watch or the due tick: " + entry);
         }
-        assertFalse(LiveLine.has(NodeTypes.NOTIFY));
+        assertFalse(LiveLine.has(StorageActions.NOTIFY));
         assertFalse(LiveLine.has(NodeTypes.COMPARE));
         assertEquals(LiveLine.WATCHED, LiveLine.of(StorageNodes.COUNT_CROSSES).orElseThrow().entry(),
                 "a crossing reads the watched count, which its outputs miss while no limit is crossed");

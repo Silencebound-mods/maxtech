@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.compat.kubejs;
 
+import dev.silencebound.maxtech.storage.logic.nodes.ActionHost;
 import dev.latvian.mods.kubejs.event.EventGroup;
 import dev.latvian.mods.kubejs.event.EventHandler;
 import dev.latvian.mods.kubejs.event.KubeEvent;
@@ -154,19 +155,19 @@ public final class LogicKubeEvents {
         }
 
         public boolean isLog() {
-            return (channels & LogicContext.CHANNEL_LOG) != 0;
+            return (channels & ActionHost.CHANNEL_LOG) != 0;
         }
 
         public boolean isToast() {
-            return (channels & LogicContext.CHANNEL_TOAST) != 0;
+            return (channels & ActionHost.CHANNEL_TOAST) != 0;
         }
 
         public boolean isChat() {
-            return (channels & LogicContext.CHANNEL_CHAT) != 0;
+            return (channels & ActionHost.CHANNEL_CHAT) != 0;
         }
 
         public boolean isDisplays() {
-            return (channels & LogicContext.CHANNEL_DISPLAYS) != 0;
+            return (channels & ActionHost.CHANNEL_DISPLAYS) != 0;
         }
 
         /** The team the notice went to: an FTB party, or the owner's own team id when alone. */

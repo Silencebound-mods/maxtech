@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.lib.logic;
 
+import dev.silencebound.maxtech.storage.logic.nodes.ActionHost;
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.lib.api.logic.LogicWatchKind;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageWatch;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
@@ -28,10 +30,10 @@ class LogicEvaluatorTest {
         CompiledGraph<String> graph = new TestGraph()
                 .node(1, StorageNodes.ITEM_COUNT, s -> s.withItem("item", "cobble"))
                 .node(2, NodeTypes.COMPARE, s -> s.withNumber("threshold", 10))
-                .node(3, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "a"))
+                .node(3, StorageActions.DEVICE_SWITCH, s -> s.withText("label", "a"))
                 .node(4, StorageNodes.ITEM_COUNT, s -> s.withItem("item", "dirt"))
                 .node(5, NodeTypes.COMPARE, s -> s.withNumber("threshold", 10))
-                .node(6, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "b")).wire(1, "count", 2, "value")
+                .node(6, StorageActions.DEVICE_SWITCH, s -> s.withText("label", "b")).wire(1, "count", 2, "value")
                 .wire(2, "result", 3, "on").wire(4, "count", 5, "value").wire(5, "result", 6, "on").compiled();
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
         FakeContext context = new FakeContext().count("cobble", 5).count("dirt", 5);
@@ -70,7 +72,7 @@ class LogicEvaluatorTest {
                 .node(1, StorageNodes.COUNT_CROSSES,
                         s -> s.withItem("item", "cobble").withText("mode", "below").withNumber("threshold", 100)
                                 .withNumber("switch_back", 200))
-                .node(2, NodeTypes.REQUEST_CRAFT, s -> s.withItem("item", "cobble").withNumber("amount", 64))
+                .node(2, StorageActions.REQUEST_CRAFT, s -> s.withItem("item", "cobble").withNumber("amount", 64))
                 .wire(1, "crossed", 2, "do").compiled();
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
         FakeContext context = new FakeContext();
@@ -92,8 +94,8 @@ class LogicEvaluatorTest {
     void compareAboveHoldsUntilTheSwitchBackValue() {
         CompiledGraph<String> graph = new TestGraph().node(1, StorageNodes.ITEM_COUNT, s -> s.withItem("item", "a"))
                 .node(2, NodeTypes.COMPARE, s -> s.withNumber("threshold", 100).withNumber("switch_back", 80))
-                .node(3, NodeTypes.NOTIFY, s -> s.withText("text", "on"))
-                .node(4, NodeTypes.NOTIFY, s -> s.withText("text", "off")).wire(1, "count", 2, "value")
+                .node(3, StorageActions.NOTIFY, s -> s.withText("text", "on"))
+                .node(4, StorageActions.NOTIFY, s -> s.withText("text", "off")).wire(1, "count", 2, "value")
                 .wire(2, "turned_yes", 3, "do").wire(2, "turned_no", 4, "do").compiled();
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
         FakeContext context = new FakeContext();
@@ -113,8 +115,8 @@ class LogicEvaluatorTest {
         CompiledGraph<String> graph = new TestGraph().node(1, StorageNodes.ITEM_COUNT, s -> s.withItem("item", "a"))
                 .node(2, NodeTypes.COMPARE,
                         s -> s.withText("mode", "between").withNumber("threshold", 20).withNumber("upper", 10))
-                .node(3, NodeTypes.NOTIFY, s -> s.withText("text", "in"))
-                .node(4, NodeTypes.NOTIFY, s -> s.withText("text", "out")).wire(1, "count", 2, "value")
+                .node(3, StorageActions.NOTIFY, s -> s.withText("text", "in"))
+                .node(4, StorageActions.NOTIFY, s -> s.withText("text", "out")).wire(1, "count", 2, "value")
                 .wire(2, "turned_yes", 3, "do").wire(2, "turned_no", 4, "do").compiled();
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
         FakeContext context = new FakeContext();
@@ -185,9 +187,9 @@ class LogicEvaluatorTest {
     @Test
     void duplicateActionsInOneRunAreDropped() {
         CompiledGraph<String> graph = new TestGraph().node(1, StorageNodes.JOB_FINISHED)
-                .node(2, NodeTypes.REQUEST_CRAFT, s -> s.withItem("item", "gear").withNumber("amount", 1))
-                .node(3, NodeTypes.REQUEST_CRAFT, s -> s.withItem("item", "gear").withNumber("amount", 5))
-                .node(4, NodeTypes.REQUEST_CRAFT, s -> s.withItem("item", "plate")).wire(1, "finished", 2, "do")
+                .node(2, StorageActions.REQUEST_CRAFT, s -> s.withItem("item", "gear").withNumber("amount", 1))
+                .node(3, StorageActions.REQUEST_CRAFT, s -> s.withItem("item", "gear").withNumber("amount", 5))
+                .node(4, StorageActions.REQUEST_CRAFT, s -> s.withItem("item", "plate")).wire(1, "finished", 2, "do")
                 .wire(1, "finished", 3, "do").wire(1, "finished", 4, "do").compiled();
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
         FakeContext context = new FakeContext();
@@ -211,8 +213,8 @@ class LogicEvaluatorTest {
     void settingActionsInOneRunKeepTheLastValue() {
         CompiledGraph<String> graph = new TestGraph()
                 .node(1, NodeTypes.CONSTANT, s -> s.withText("kind", "yes_no").withFlag("yes", true))
-                .node(2, NodeTypes.NOT).node(3, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "door"))
-                .node(4, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "door")).wire(1, "value", 3, "on")
+                .node(2, NodeTypes.NOT).node(3, StorageActions.DEVICE_SWITCH, s -> s.withText("label", "door"))
+                .node(4, StorageActions.DEVICE_SWITCH, s -> s.withText("label", "door")).wire(1, "value", 3, "on")
                 .wire(1, "value", 2, "value").wire(2, "result", 4, "on").compiled();
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
         FakeContext context = new FakeContext();
@@ -224,7 +226,7 @@ class LogicEvaluatorTest {
     void whyTraceNamesTheIfThatStopped() {
         CompiledGraph<String> graph = new TestGraph().node(1, StorageNodes.JOB_FINISHED)
                 .node(2, StorageNodes.DEVICE_STATE, s -> s.withText("label", "door")).node(3, NodeTypes.IF)
-                .node(4, NodeTypes.NOTIFY, s -> s.withText("text", "done").withFlag("chat", true))
+                .node(4, StorageActions.NOTIFY, s -> s.withText("text", "done").withFlag("chat", true))
                 .wire(1, "finished", 3, "when").wire(2, "on", 3, "condition").wire(3, "then", 4, "do").compiled();
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
         FakeContext context = new FakeContext();
@@ -240,7 +242,7 @@ class LogicEvaluatorTest {
         evaluator.changed(watch(graph, StorageWatch.DEVICE, ""));
         evaluator.signal(watch(graph, StorageWatch.JOB_FINISHED, ""));
         evaluator.run(context, 2);
-        int channels = LogicContext.CHANNEL_LOG | LogicContext.CHANNEL_TOAST | LogicContext.CHANNEL_CHAT;
+        int channels = ActionHost.CHANNEL_LOG | ActionHost.CHANNEL_TOAST | ActionHost.CHANNEL_CHAT;
         assertEquals(List.of("notify done " + channels), context.take());
         assertEquals(0, evaluator.trace().size());
     }
@@ -250,7 +252,7 @@ class LogicEvaluatorTest {
         CompiledGraph<String> graph = new TestGraph()
                 .node(1, StorageNodes.COUNT_CROSSES,
                         s -> s.withItem("item", "a").withNumber("threshold", 100).withNumber("switch_back", 80))
-                .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "full")).wire(1, "crossed", 2, "do").compiled();
+                .node(2, StorageActions.NOTIFY, s -> s.withText("text", "full")).wire(1, "crossed", 2, "do").compiled();
         int w = watch(graph, StorageWatch.ITEM_COUNT, "a");
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
         assertTrue(evaluator.matters(w, 5), "before the first look everything matters");
@@ -277,9 +279,10 @@ class LogicEvaluatorTest {
         CompiledGraph<String> graph = new TestGraph()
                 .node(1, StorageNodes.COUNT_CROSSES,
                         s -> s.withItem("item", "cobble").withText("mode", "below").withNumber("threshold", 100))
-                .node(2, NodeTypes.REQUEST_CRAFT, s -> s.withItem("item", "cobble")).node(3, StorageNodes.JOB_FINISHED)
-                .node(4, NodeTypes.COUNTER).node(5, NodeTypes.DELAY, s -> s.withNumber("ticks", 50))
-                .node(6, NodeTypes.NOTIFY, s -> s.withText("text", "late")).wire(1, "crossed", 2, "do")
+                .node(2, StorageActions.REQUEST_CRAFT, s -> s.withItem("item", "cobble"))
+                .node(3, StorageNodes.JOB_FINISHED).node(4, NodeTypes.COUNTER)
+                .node(5, NodeTypes.DELAY, s -> s.withNumber("ticks", 50))
+                .node(6, StorageActions.NOTIFY, s -> s.withText("text", "late")).wire(1, "crossed", 2, "do")
                 .wire(3, "finished", 4, "up").wire(3, "finished", 5, "start").wire(5, "done", 6, "do").compiled();
         FakeContext context = new FakeContext().count("cobble", 50);
         LogicEvaluator<String> first = new LogicEvaluator<>(graph);
@@ -310,7 +313,7 @@ class LogicEvaluatorTest {
     @Test
     void settingActionsAreSentAgainAfterALoad() {
         CompiledGraph<String> graph = new TestGraph().node(1, StorageNodes.DEVICE_STATE, s -> s.withText("label", "a"))
-                .node(2, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "b")).wire(1, "on", 2, "on").compiled();
+                .node(2, StorageActions.DEVICE_SWITCH, s -> s.withText("label", "b")).wire(1, "on", 2, "on").compiled();
         FakeContext context = new FakeContext().set(StorageWatch.DEVICE, "", "a", "", 1);
         LogicEvaluator<String> first = new LogicEvaluator<>(graph);
         first.run(context, 0);
@@ -328,10 +331,11 @@ class LogicEvaluatorTest {
     void aLoadedGraphSendsTheSameActionsAsBeforeTheSave() {
         CompiledGraph<String> graph = new TestGraph().node(1, StorageNodes.ITEM_COUNT, s -> s.withItem("item", "a"))
                 .node(2, NodeTypes.COMPARE, s -> s.withNumber("threshold", 10))
-                .node(3, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "b"))
+                .node(3, StorageActions.DEVICE_SWITCH, s -> s.withText("label", "b"))
                 .node(4, StorageNodes.COUNT_CROSSES, s -> s.withItem("item", "a").withNumber("threshold", 10))
-                .node(5, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "c")).node(6, StorageNodes.POWER_CHANGES)
-                .node(7, NodeTypes.DEVICE_SWITCH, s -> s.withText("label", "d")).wire(1, "count", 2, "value")
+                .node(5, StorageActions.DEVICE_SWITCH, s -> s.withText("label", "c"))
+                .node(6, StorageNodes.POWER_CHANGES)
+                .node(7, StorageActions.DEVICE_SWITCH, s -> s.withText("label", "d")).wire(1, "count", 2, "value")
                 .wire(2, "result", 3, "on").wire(4, "past", 5, "on").wire(6, "powered", 7, "on").compiled();
         FakeContext context = new FakeContext().count("a", 20).set(StorageWatch.POWER, "", "", "", 1);
         LogicEvaluator<String> first = new LogicEvaluator<>(graph);
@@ -399,7 +403,7 @@ class LogicEvaluatorTest {
     void delayWakesOnceAndIgnoresStartsWhileWaiting() {
         CompiledGraph<String> graph = new TestGraph().node(1, StorageNodes.JOB_FINISHED)
                 .node(2, NodeTypes.DELAY, s -> s.withNumber("ticks", 20))
-                .node(3, NodeTypes.NOTIFY, s -> s.withText("text", "ping").withFlag("log", false))
+                .node(3, StorageActions.NOTIFY, s -> s.withText("text", "ping").withFlag("log", false))
                 .wire(1, "finished", 2, "start").wire(2, "done", 3, "do").compiled();
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
         FakeContext context = new FakeContext();
@@ -415,7 +419,7 @@ class LogicEvaluatorTest {
         assertEquals(120, evaluator.nextWake(), "a start while waiting does not restart");
         assertTrue(evaluator.pending(120));
         evaluator.run(context, 120);
-        assertEquals(List.of("notify ping " + LogicContext.CHANNEL_TOAST), context.take());
+        assertEquals(List.of("notify ping " + ActionHost.CHANNEL_TOAST), context.take());
         assertEquals(LogicEvaluator.NO_WAKE, evaluator.nextWake());
         assertFalse(evaluator.pending(1000));
     }
@@ -527,7 +531,7 @@ class LogicEvaluatorTest {
     @Test
     void contextAddsWhyForTheActingNode() {
         CompiledGraph<String> graph = new TestGraph().node(1, StorageNodes.POWER_CHANGES)
-                .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "hi")).wire(1, "changed", 2, "do").compiled();
+                .node(2, StorageActions.NOTIFY, s -> s.withText("text", "hi")).wire(1, "changed", 2, "do").compiled();
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
         int[] acting = {-2};
         FakeContext context = new FakeContext() {
@@ -582,13 +586,11 @@ class LogicEvaluatorTest {
     }
 
     /** A context that only counts, so the allocation test measures the evaluator alone. */
-    private static final class CountingContext
-            implements
-                LogicContext<String>,
-                HostServices.Crafting<String>,
-                HostServices.PoolSends<String>,
-                HostServices.Stock<String>,
-                HostServices.Displays {
+    private static final class CountingContext implements LogicContext<String>, ActionHost<String> {
+        @Override
+        public void setTask(String name, boolean done) {
+        }
+
         @Override
         public <T> java.util.Optional<T> service(Class<T> type) {
             return type.isInstance(this) ? java.util.Optional.of(type.cast(this)) : java.util.Optional.empty();
@@ -603,7 +605,7 @@ class LogicEvaluatorTest {
         }
 
         @Override
-        public boolean craftRunning(String item) {
+        public boolean craftRunning(String item, String label) {
             return false;
         }
 
@@ -623,7 +625,7 @@ class LogicEvaluatorTest {
         }
 
         @Override
-        public void requestCraft(String item, long amount) {
+        public void requestCraft(String item, long amount, String label) {
             actions++;
         }
 

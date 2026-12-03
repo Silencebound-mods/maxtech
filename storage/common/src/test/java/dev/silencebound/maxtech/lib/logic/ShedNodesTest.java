@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.logic;
 
+import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageWatch;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -45,10 +46,10 @@ class ShedNodesTest {
     @Test
     void setPowerPriorityActsOnTheEventWithTheSettingClamped() {
         CompiledGraph<String> graph = new TestGraph().node(1, StorageNodes.SHEDDING_CHANGES)
-                .node(2, NodeTypes.SET_POWER_PRIORITY, s -> s.withText("label", "lamps").withNumber("priority", 4))
+                .node(2, StorageActions.SET_POWER_PRIORITY, s -> s.withText("label", "lamps").withNumber("priority", 4))
                 .node(3, NodeTypes.CONSTANT, s -> s.withNumber("value", 9))
-                .node(4, NodeTypes.SET_POWER_PRIORITY, s -> s.withText("label", "pumps")).wire(1, "changed", 2, "do")
-                .wire(1, "changed", 4, "do").wire(3, "value", 4, "priority").compiled();
+                .node(4, StorageActions.SET_POWER_PRIORITY, s -> s.withText("label", "pumps"))
+                .wire(1, "changed", 2, "do").wire(1, "changed", 4, "do").wire(3, "value", 4, "priority").compiled();
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
         FakeContext context = new FakeContext();
         evaluator.run(context, 0);
