@@ -34,6 +34,7 @@ import dev.silencebound.maxtech.storage.logic.CompiledGraph;
 import dev.silencebound.maxtech.storage.logic.GraphChange;
 import dev.silencebound.maxtech.storage.logic.GraphError;
 import dev.silencebound.maxtech.storage.logic.LogicCompiler;
+import dev.silencebound.maxtech.storage.logic.HostServices;
 import dev.silencebound.maxtech.storage.logic.LogicContext;
 import dev.silencebound.maxtech.storage.logic.LogicEvaluator;
 import dev.silencebound.maxtech.storage.logic.LogicGraph;
@@ -162,6 +163,11 @@ public final class LogicWorker
         implements
             StorageTask,
             LogicContext<LogicKey>,
+            HostServices.Crafting<LogicKey>,
+            HostServices.PoolSends<LogicKey>,
+            HostServices.Stock<LogicKey>,
+            HostServices.Tasks,
+            HostServices.Displays,
             KeyListener,
             ContentsWatcher,
             JobEvents.KeyWatcher,
@@ -3419,6 +3425,12 @@ public final class LogicWorker
         };
     }
 
+    /** The worker offers every host service itself. */
+    @Override
+    public <T> @Nullable T service(Class<T> type) {
+        return type.isInstance(this) ? type.cast(this) : null;
+    }
+
     @Override
     public boolean craftRunning(LogicKey item) {
         return craftRunning(item, "");
@@ -4614,7 +4626,7 @@ public final class LogicWorker
      */
     @Override
     public void writeDisplay(String label, String text, long a, long b) {
-        String markup = LogicContext.fillValues(text, a, b);
+        String markup = HostServices.Displays.fillValues(text, a, b);
         if (!collect(
                 new LogicAction(running, LogicAction.Kind.WRITE_DISPLAY, label, Optional.empty(), "", 0, markup, 0))) {
             return;

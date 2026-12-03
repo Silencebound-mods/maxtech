@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
-import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 import dev.silencebound.maxtech.storage.tool.wheel.RequestWheel;
 import dev.silencebound.maxtech.storage.tool.wheel.WheelContent;
 import dev.silencebound.maxtech.storage.tool.wheel.WheelLayout;

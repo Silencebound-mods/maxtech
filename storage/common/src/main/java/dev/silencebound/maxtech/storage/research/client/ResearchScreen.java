@@ -14,7 +14,7 @@ import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
-import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 import dev.silencebound.maxtech.storage.research.DraftTree;
 import dev.silencebound.maxtech.storage.research.PuzzleOption;
 import dev.silencebound.maxtech.storage.research.ResearchMenu;

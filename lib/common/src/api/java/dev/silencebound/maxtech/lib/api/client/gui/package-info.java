@@ -21,6 +21,9 @@
  * {@link dev.silencebound.maxtech.lib.api.client.gui.TextScale} (the client's text size option) and
  * {@link dev.silencebound.maxtech.lib.api.text.TextFit} (fitting with an ellipsis);
  * {@link dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck} checks that a layout stays on the smallest GUI.
+ * Status colours and glyphs: {@link dev.silencebound.maxtech.lib.api.client.gui.StatusPalette} (no client classes, so
+ * server code may name its tones); {@link dev.silencebound.maxtech.lib.api.client.gui.AccentFrame} is {@code Accent}
+ * under its older name.
  * <p>
  * Moved from {@code lib.client.gui} in Lib 0.15.0 (ADR-0016) so addons on the api jar draw the same look; experimental
  * until Farms (FM1) settles it. Positions are absolute screen coordinates unless a type says otherwise; call from the

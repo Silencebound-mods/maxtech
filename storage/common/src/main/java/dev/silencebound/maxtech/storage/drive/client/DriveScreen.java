@@ -14,7 +14,7 @@ import dev.silencebound.maxtech.storage.drive.CellTransfer;
 import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
 import dev.silencebound.maxtech.storage.drive.DriveContent;
 import dev.silencebound.maxtech.storage.drive.DriveMenu;
-import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;

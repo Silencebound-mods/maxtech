@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.crafting.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck;
-import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 
 /**
  * How the request and jobs screens fit a short window: their tile grid gives up rows (five down to three) so the panel

@@ -9,7 +9,19 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /** A logic context over maps: values by watch, running crafts, and every action as a line of text. */
-class FakeContext implements LogicContext<String> {
+class FakeContext
+        implements
+            LogicContext<String>,
+            HostServices.Crafting<String>,
+            HostServices.PoolSends<String>,
+            HostServices.Stock<String>,
+            HostServices.Tasks,
+            HostServices.Displays {
+    @Override
+    public <T> @Nullable T service(Class<T> type) {
+        return type.isInstance(this) ? type.cast(this) : null;
+    }
+
     final Map<String, Long> values = new HashMap<>();
     final Set<String> runningCrafts = new HashSet<>();
     final List<String> actions = new ArrayList<>();
@@ -118,7 +130,7 @@ class FakeContext implements LogicContext<String> {
 
     @Override
     public void writeDisplay(String label, String text, long a, long b) {
-        actions.add("display " + label + " " + LogicContext.fillValues(text, a, b));
+        actions.add("display " + label + " " + HostServices.Displays.fillValues(text, a, b));
     }
 
     @Override

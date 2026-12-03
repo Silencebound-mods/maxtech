@@ -10,7 +10,7 @@ import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.RenderPipelines;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonInfo;
-import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 import dev.silencebound.maxtech.storage.terminal.ResourceTypeChoice;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;

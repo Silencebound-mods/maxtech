@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.storage.logic.LogicGraph;
+import dev.silencebound.maxtech.storage.logic.LogicLang;
 import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
 
@@ -67,7 +68,7 @@ public record LogicTemplate<K>(String name, String description, String category,
 
     /** The lang key of a category's name. */
     public static String categoryKey(String category) {
-        return "gui.maxtech_storage.logic.template.category." + category;
+        return LogicLang.PREFIX + "template.category." + category;
     }
 
     private static String key(ResourceLocation id) {

@@ -8,7 +8,7 @@ import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.crafting.share.LibraryCoreMenu;
 import dev.silencebound.maxtech.storage.crafting.share.RecipeShare;
 import dev.silencebound.maxtech.storage.crafting.share.ShareContent;
-import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 import dev.silencebound.maxtech.storage.machine.client.MenuClick;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;

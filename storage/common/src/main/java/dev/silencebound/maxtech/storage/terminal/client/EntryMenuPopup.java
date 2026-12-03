@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.terminal.client;
 
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
-import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.Font;

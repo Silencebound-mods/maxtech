@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.lib.api.config.ConfigType;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.sync.ListSort;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.palette.StatusPalette.Palette;
+import dev.silencebound.maxtech.lib.api.client.gui.StatusPalette.Palette;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;

@@ -30,6 +30,7 @@ import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperContent;
 import dev.silencebound.maxtech.storage.crafting.stock.StockRule;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
 import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
+import dev.silencebound.maxtech.storage.logic.HostServices;
 import dev.silencebound.maxtech.storage.logic.LogicContext;
 import dev.silencebound.maxtech.storage.logic.NodeTypes;
 import dev.silencebound.maxtech.storage.logic.Pools;
@@ -355,7 +356,7 @@ public final class LogicCostBenchGameTests {
                 i -> worker.switchStockRule("keeper", cobble, i % 2 == 0)));
         worker.switchStockRule("keeper", cobble, false);
         stats.add(time("stock_rule_set (keeper, restart amount)", WARM, ITERS,
-                i -> worker.setStockAmount("keeper", cobble, LogicContext.STOCK_RESTART, i % 10)));
+                i -> worker.setStockAmount("keeper", cobble, HostServices.Stock.STOCK_RESTART, i % 10)));
         // The worker's clock moves only inside a run, so after the first send the port's rate refuses: this times the
         // pool's lookup, idle check and plan plus a refused move; a real send adds one move per member that takes.
         stats.add(time("move_to_pool: plan and a refused move (one port)", WARM, ITERS,

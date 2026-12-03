@@ -2,7 +2,6 @@ package dev.silencebound.maxtech.storage.logic.controller.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
-import dev.silencebound.maxtech.storage.network.ResourcePicks;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
@@ -21,7 +20,6 @@ import dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
-import dev.silencebound.maxtech.storage.crafting.client.KeyDisplay;
 import dev.silencebound.maxtech.storage.logic.GraphError;
 import dev.silencebound.maxtech.storage.logic.LogicCompiler;
 import dev.silencebound.maxtech.storage.logic.LogicGraph;
@@ -52,10 +50,8 @@ import dev.silencebound.maxtech.storage.logic.editor.LiveLine;
 import dev.silencebound.maxtech.storage.logic.editor.NodeLayout;
 import dev.silencebound.maxtech.storage.logic.editor.Palette;
 import dev.silencebound.maxtech.storage.logic.editor.SettingRules;
-import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
-import dev.silencebound.maxtech.storage.network.DeviceLabel;
-import dev.silencebound.maxtech.storage.network.StorageKeys;
-import dev.silencebound.maxtech.storage.palette.StatusPalette;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
+import dev.silencebound.maxtech.lib.api.client.gui.StatusPalette;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
@@ -596,7 +592,7 @@ public final class LogicEditorScreen extends ExtractScreen {
         }
         dirty = false;
         savedPaused = paused;
-        menu.setName(index, DeviceLabel.clean(name));
+        menu.setName(index, EditorHost.get().cleanLabel(name));
         flash(Component.translatable(paused ? EditorTexts.SAVED_PAUSED : EditorTexts.SAVED),
                 paused ? StatusPalette.warn() : StatusPalette.good());
     }
@@ -655,8 +651,9 @@ public final class LogicEditorScreen extends ExtractScreen {
                 kept.add(pins.getInt(i));
             }
         }
-        Platform.get().network().sendToServer(new EditorPayloads.Save(menu.containerId, index, DeviceLabel.clean(name),
-                LogicEditing.encode(Minecraft.getInstance().level.registryAccess(), current.snapshot()), kept));
+        Platform.get().network()
+                .sendToServer(new EditorPayloads.Save(menu.containerId, index, EditorHost.get().cleanLabel(name),
+                        LogicEditing.encode(Minecraft.getInstance().level.registryAccess(), current.snapshot()), kept));
     }
 
     /** Whether the graph only simulates its actions, as the server last said. */
@@ -899,7 +896,7 @@ public final class LogicEditorScreen extends ExtractScreen {
     }
 
     private EditorPayloads.@Nullable LabelInfo labelInfo(String label) {
-        String key = DeviceLabel.key(label);
+        String key = EditorHost.get().labelKey(label);
         for (EditorPayloads.LabelInfo info : labels) {
             if (info.label().key().equals(key)) {
                 return info;
@@ -973,7 +970,7 @@ public final class LogicEditorScreen extends ExtractScreen {
     /** Draws {@code key}'s icon: {@code icon} (from {@link #icon}), or the sprite of a key of another stored kind. */
     static void drawKey(GuiGraphicsExtractor graphics, @Nullable LogicKey key, ItemStack icon, int x, int y) {
         if (icon.isEmpty() && key instanceof LogicKey.Stack stack) {
-            KeyDisplay.draw(graphics, stack.key(), x, y);
+            EditorHost.get().draw(graphics, stack.key(), x, y);
         } else if (!icon.isEmpty()) {
             graphics.item(icon, x, y);
         }
@@ -981,7 +978,7 @@ public final class LogicEditorScreen extends ExtractScreen {
 
     static String keyName(LogicKey key) {
         return switch (key) {
-            case LogicKey.Stack stack -> KeyDisplay.name(stack.key()).getString();
+            case LogicKey.Stack stack -> EditorHost.get().name(stack.key()).getString();
             case LogicKey.Tag tag -> "#" + tag.tag().location();
             case LogicKey.FluidTag tag -> "#" + tag.tag().location();
         };
@@ -991,13 +988,13 @@ public final class LogicEditorScreen extends ExtractScreen {
         return switch (key) {
             // A kind the editor can't draw (an unknown one) shows as a barrier; another stored kind as its sprite
             // (drawKey), with no stack.
-            case LogicKey.Stack stack -> StorageKeys.movable(stack.key())
-                    ? KeyDisplay.icon(stack.key())
-                    : StorageKeys.storable(stack.key()) ? ItemStack.EMPTY : new ItemStack(Items.BARRIER);
+            case LogicKey.Stack stack -> EditorHost.get().movable(stack.key())
+                    ? EditorHost.get().icon(stack.key())
+                    : EditorHost.get().storable(stack.key()) ? ItemStack.EMPTY : new ItemStack(Items.BARRIER);
             case LogicKey.Tag tag -> BuiltInRegistries.ITEM.getTag(tag.tag()).filter(set -> set.size() > 0)
                     .map(set -> new ItemStack(set.get(0).value())).orElse(new ItemStack(Items.NAME_TAG));
             case LogicKey.FluidTag tag -> BuiltInRegistries.FLUID.getTag(tag.tag()).filter(set -> set.size() > 0)
-                    .map(set -> KeyDisplay.icon(StorageKeys.of(FluidKey.of(set.get(0).value()))))
+                    .map(set -> EditorHost.get().icon(EditorHost.get().fluid(FluidKey.of(set.get(0).value()))))
                     .orElse(new ItemStack(Items.BUCKET));
         };
     }
@@ -1320,7 +1317,7 @@ public final class LogicEditorScreen extends ExtractScreen {
 
     private int labelChips(Entry entry, int y, int width) {
         EditBox box = entry.box;
-        String typed = box == null ? "" : DeviceLabel.key(box.getValue());
+        String typed = box == null ? "" : EditorHost.get().labelKey(box.getValue());
         int chip = (width - 2) / 2;
         int shown = 0;
         for (EditorPayloads.LabelInfo info : labels) {
@@ -1428,8 +1425,8 @@ public final class LogicEditorScreen extends ExtractScreen {
             }
             FluidKey key = FluidKey.of(fluid);
             ResourceLocation id = BuiltInRegistries.FLUID.getKey(fluid);
-            if ((id != null && id.toString().contains(query))
-                    || KeyDisplay.name(StorageKeys.of(key)).getString().toLowerCase(Locale.ROOT).contains(query)) {
+            if ((id != null && id.toString().contains(query)) || EditorHost.get().name(EditorHost.get().fluid(key))
+                    .getString().toLowerCase(Locale.ROOT).contains(query)) {
                 found.add(LogicKey.of(key));
                 if (found.size() == ITEM_RESULTS) {
                     return found;
@@ -1443,7 +1440,8 @@ public final class LogicEditorScreen extends ExtractScreen {
     /** Adds resources of other stored kinds (Mekanism's chemicals) whose id or name contains {@code query}. */
     private static void addOthers(String query, List<LogicKey> found) {
         List<StoredKey<?>> others = new ArrayList<>();
-        ResourcePicks.search(query, key -> KeyDisplay.name(key).getString().toLowerCase(Locale.ROOT).contains(query),
+        EditorHost.get().searchOthers(query,
+                key -> EditorHost.get().name(key).getString().toLowerCase(Locale.ROOT).contains(query),
                 ITEM_RESULTS - found.size(), others);
         for (StoredKey<?> other : others) {
             found.add(LogicKey.of(other));

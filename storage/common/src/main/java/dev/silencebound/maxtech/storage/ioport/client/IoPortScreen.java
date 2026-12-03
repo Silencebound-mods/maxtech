@@ -10,7 +10,7 @@ import dev.silencebound.maxtech.storage.ioport.IoPortContent;
 import dev.silencebound.maxtech.storage.ioport.IoPortMenu;
 import dev.silencebound.maxtech.storage.ioport.IoPortMode;
 import dev.silencebound.maxtech.storage.ioport.IoPortOutput;
-import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 import dev.silencebound.maxtech.storage.machine.client.MenuClick;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;

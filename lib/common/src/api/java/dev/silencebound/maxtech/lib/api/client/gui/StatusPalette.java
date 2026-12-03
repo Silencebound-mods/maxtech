@@ -1,13 +1,17 @@
-package dev.silencebound.maxtech.storage.palette;
+package dev.silencebound.maxtech.lib.api.client.gui;
 
-import dev.silencebound.maxtech.storage.config.StorageClientConfig;
+import java.util.function.Supplier;
 
 /**
- * The colours and glyphs of Storage's status signals (M7C item 23): good, warning, bad and dim, used by the display
- * panels, the controller's alarm list, the crafting screens and the logic editor. Every status colour is read here, and
- * every status also has a glyph that is always drawn, so colour is never the only signal. The client picks the palette
- * with {@code visuals.palette}. Pure arithmetic; the lookups without a palette argument read the client config and
- * belong on the client thread.
+ * The colours and glyphs of status signals: good, warning, bad and dim, used by Storage's display panels, alarm list,
+ * crafting screens and the logic editor. Every status colour is read here, and every status also has a glyph that is
+ * always drawn, so colour is never the only signal. The player picks the palette in the setting of the mod that
+ * {@linkplain #usePalette installs} it (Storage's {@code visuals.palette}); {@link Palette#DEFAULT} until then. Unlike
+ * the rest of this package it has no client classes, so server code may name a {@link Tone}. Pure arithmetic; the
+ * lookups without a palette argument belong on the client thread.
+ *
+ * <p>
+ * Moved from Storage (where it was {@code storage.palette.StatusPalette}) in Lib 0.41.0, for the logic editor.
  */
 public final class StatusPalette {
     /** A status. */
@@ -65,7 +69,17 @@ public final class StatusPalette {
         }
     }
 
+    private static volatile Supplier<Palette> current = () -> Palette.DEFAULT;
+
     private StatusPalette() {
+    }
+
+    /**
+     * Makes {@code palette} the source of the client's palette, read at each lookup, so a changed setting shows at
+     * once. Called once while the client starts, by the mod that owns the setting.
+     */
+    public static void usePalette(Supplier<Palette> palette) {
+        current = palette;
     }
 
     /** The colour of {@code tone} in {@code palette}. */
@@ -75,7 +89,7 @@ public final class StatusPalette {
 
     /** The colour of {@code tone} in the client's palette. */
     public static int colour(Tone tone) {
-        return StorageClientConfig.palette().colour(tone);
+        return current.get().colour(tone);
     }
 
     /** The good colour in the client's palette. */

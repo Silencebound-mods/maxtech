@@ -1,15 +1,13 @@
 package dev.silencebound.maxtech.storage.logic;
 
-import dev.silencebound.maxtech.storage.crafting.worker.DispatchSplit;
-import dev.silencebound.maxtech.storage.crafting.worker.DispatchStrategy;
 import java.util.Arrays;
 
 /**
  * Machine pools (M7L2 row 17): the ports and interfaces sharing a label are one pool of machines, and a send shares
  * items out over its idle members by a strategy. Pure: the controller gathers the members, decides which are idle (a
  * sensor value on each member's machine against a condition) and moves the items; this class packs the values the nodes
- * read and plans a send, reusing the crafting dispatcher's split ({@link DispatchSplit}) for "spread evenly" and "least
- * full". Members are numbered in the controller's order from 0.
+ * read and plans a send, with the split the crafting dispatcher uses too ({@link ShareSplit}) for "spread evenly" and
+ * "least full". Members are numbered in the controller's order from 0.
  */
 public final class Pools {
     /** Strategy: everything to the first idle member, the rest to the next ones when it takes less. */
@@ -120,7 +118,7 @@ public final class Pools {
             int total = (int) Math.min(amount, Integer.MAX_VALUE);
             switch (strategy) {
                 case SPREAD_EVENLY -> {
-                    DispatchSplit.split(DispatchStrategy.ROUND_ROBIN, total, count, load, null, split);
+                    ShareSplit.even(total, count, split);
                     for (int j = 0; j < count; j++) {
                         share[order[j]] = split[j];
                     }
@@ -139,7 +137,7 @@ public final class Pools {
                     for (int j = 0; j < count; j++) {
                         load[j] = (int) Math.clamp(held[order[j]], 0, Integer.MAX_VALUE / 2);
                     }
-                    DispatchSplit.split(DispatchStrategy.LOWEST_LOAD, total, count, load, null, split);
+                    ShareSplit.level(total, count, load, null, split);
                     for (int j = 0; j < count; j++) {
                         share[order[j]] = split[j];
                     }

@@ -1,17 +1,19 @@
-package dev.silencebound.maxtech.storage.machine.client;
+package dev.silencebound.maxtech.lib.api.client.gui;
 
-import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 
 /**
- * Storage's name for the Accent Frame look, which lives in Lib since the GUI pass (B09 item 21a) so every MaxTech
- * screen shares it: palette and drawing are {@link Accent}'s, the widgets are in {@code lib.client.gui.accent}. This
- * class only forwards, so Storage's screens keep their imports; new code uses {@link Accent} directly. Colours follow
- * the player's GUI theme, so read them every frame instead of keeping them in constants. Client only.
+ * The Accent Frame look under its older name: palette and drawing are {@link Accent}'s, and this class only forwards,
+ * so screens written against it (Storage's, the logic editor) keep working; new code uses {@link Accent} directly.
+ * Colours follow the player's GUI theme, so read them every frame instead of keeping them in constants. Client only.
+ *
+ * <p>
+ * Moved from Storage (where it was {@code storage.machine.client.AccentFrame}) in Lib 0.41.0, for the logic editor.
  */
 public final class AccentFrame {
+    /** See {@link Accent#TAB_HEIGHT}. */
     public static final int TAB_HEIGHT = Accent.TAB_HEIGHT;
 
     private AccentFrame() {

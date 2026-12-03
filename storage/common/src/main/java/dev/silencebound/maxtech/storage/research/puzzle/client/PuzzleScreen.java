@@ -8,7 +8,7 @@ import dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
-import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 import dev.silencebound.maxtech.storage.research.puzzle.PuzzlePayloads;
 import dev.silencebound.maxtech.storage.research.puzzle.PuzzleTexts;
 import dev.silencebound.maxtech.storage.research.puzzle.PuzzleType;

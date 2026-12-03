@@ -1,5 +1,6 @@
-package dev.silencebound.maxtech.storage.logic;
+package dev.silencebound.maxtech.storage.logic.controller;
 
+import dev.silencebound.maxtech.storage.logic.LogicLang;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import java.util.Map;
 

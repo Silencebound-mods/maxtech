@@ -42,10 +42,10 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The server side of sharing graphs (M7L2): as text ({@link GraphText}) for the system clipboard or the client's
- * in-game clipboard, on a logic card ({@link LogicCard}), and from datapack templates ({@link LogicTemplates}). Export
- * reads graph {@code index} of the sender's open controller; every add (Import, Paste, From card, a template) puts the
- * graph switched off in the next free row. All of them need the open menu with that container id to be still valid
- * (reach and the logic access level, as for every click on the controller). Every request, refused or not, counts
+ * in-game clipboard, on a logic card ({@link LogicCard}), and from datapack templates ({@link LogicTemplateListener}).
+ * Export reads graph {@code index} of the sender's open controller; every add (Import, Paste, From card, a template)
+ * puts the graph switched off in the next free row. All of them need the open menu with that container id to be still
+ * valid (reach and the logic access level, as for every click on the controller). Every request, refused or not, counts
  * against a per-player rate limit across all controllers ({@link ShareLimits}): adds {@link #IMPORT_INTERVAL}, exports
  * and card writes {@link #EXPORT_INTERVAL}, template lists {@link #LIST_INTERVAL} ticks of server time. Texts and card
  * data are untrusted and go through the same checks ({@link GraphText#read}, {@link GraphText#fromData}); every problem
@@ -215,10 +215,10 @@ public final class GraphSharing {
         if (controller(player, containerId) == null || !allow(player, ShareLimits.LIST, LIST_INTERVAL)) {
             return null;
         }
-        List<LogicTemplates.Entry> all = LogicTemplates.all();
+        List<LogicTemplates.Entry<LogicKey>> all = LogicTemplateListener.TEMPLATES.all();
         List<SharePayloads.TemplateInfo> infos = new ArrayList<>(Math.min(all.size(), SharePayloads.MAX_TEMPLATES));
         for (int i = 0; i < all.size() && i < SharePayloads.MAX_TEMPLATES; i++) {
-            LogicTemplates.Entry entry = all.get(i);
+            LogicTemplates.Entry<LogicKey> entry = all.get(i);
             LogicTemplate<LogicKey> template = entry.template();
             List<SharePayloads.ParamInfo> params = new ArrayList<>();
             for (Parameters.Param<LogicKey> param : Parameters.of(template.graph())) {
@@ -260,7 +260,7 @@ public final class GraphSharing {
         if (refused != null) {
             return refused;
         }
-        Optional<LogicTemplate<LogicKey>> template = LogicTemplates.get(id);
+        Optional<LogicTemplate<LogicKey>> template = LogicTemplateListener.TEMPLATES.get(id);
         if (template.isEmpty()) {
             return importRefused(containerId, ControllerTexts.SHARE_NO_TEMPLATE, List.of());
         }
