@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.lib.logic;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.silencebound.maxtech.lib.api.logic.LogicCategory;
@@ -10,8 +11,11 @@ import dev.silencebound.maxtech.lib.api.logic.LogicRegistry;
 import dev.silencebound.maxtech.lib.api.logic.LogicServices;
 import dev.silencebound.maxtech.lib.api.logic.NodeAction;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -120,5 +124,94 @@ class BehaviourActionsTest {
             assertTrue(graph.position(id) < graph.position(id + 1), "nodes " + id + " and " + (id + 1));
         }
         assertEquals(List.of("variable a 1", "notify middle 3", "run other", "marked"), context.take());
+    }
+
+    /** A fake that also keeps every action object handed to it. */
+    private static final class Keeping extends FakeContext {
+        final List<NodeAction> performed = new ArrayList<>();
+
+        @Override
+        public void perform(NodeAction action, LogicServices services) {
+            performed.add(action);
+            super.perform(action, services);
+        }
+    }
+
+    @Test
+    void aNodeReusesItsActionAcrossRunsWithEachRunsValue() {
+        // Iron's count above 0 crafts that many: once at 5, once at 9, with the count back at 0 between.
+        CompiledGraph<String> graph = new TestGraph().node(1, StorageNodes.ITEM_COUNT, s -> s.withItem("item", "iron"))
+                .node(2, NodeTypes.COMPARE, s -> s.withText("mode", "above").withNumber("threshold", 0))
+                .node(3, StorageActions.REQUEST_CRAFT, s -> s.withItem("item", "iron")).wire(1, "count", 2, "value")
+                .wire(2, "turned_yes", 3, "do").wire(1, "count", 3, "amount").compiled();
+        LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
+        Keeping context = new Keeping();
+        context.count("iron", 5);
+        evaluator.run(context, 0);
+        assertEquals(List.of("craft iron 5"), context.take());
+        context.count("iron", 0);
+        evaluator.changed(0);
+        evaluator.run(context, 1);
+        assertEquals(List.of(), context.take());
+        context.count("iron", 9);
+        evaluator.changed(0);
+        evaluator.run(context, 2);
+        assertEquals(List.of("craft iron 9"), context.take(), "the second run's amount, not the first's");
+        assertEquals(2, context.performed.size());
+        assertSame(context.performed.get(0), context.performed.get(1), "one action object for the node and item");
+    }
+
+    /** A setting per item, the item's own target: a later value for the same item replaces the earlier one. */
+    private record SetFor(@Nullable Object item, long value) implements NodeAction {
+        @Override
+        public void perform(LogicServices host) {
+            host.service(FakeContext.class).ifPresent(fake -> fake.actions.add("set " + item + " " + value));
+        }
+
+        @Override
+        public boolean replaces() {
+            return true;
+        }
+
+        @Override
+        public boolean sameTarget(NodeAction other) {
+            return other instanceof SetFor that && Objects.equals(item, that.item);
+        }
+    }
+
+    /**
+     * A host's setting node that fits a For each branch (none of Storage's settings does): sets the item's value to its
+     * "value" input.
+     */
+    private static final NodeType SETS_FOR = setsFor();
+
+    private static NodeType setsFor() {
+        NodeTypes.init();
+        if (LogicRegistry.node("testmod:sets_for").isEmpty()) {
+            NodeTypes.registerHosted(LogicNodeType.builder("testmod", "testmod:sets_for").category(LogicCategory.ACT)
+                    .actionPoints(1).input("in", LogicPortType.EVENT).input("item", LogicPortType.ITEM)
+                    .input("value", LogicPortType.NUMBER).behaviour(context -> {
+                        if (context.fired("in")) {
+                            context.act(new SetFor(((HostedNode) context).item("item"), context.number("value")));
+                        }
+                    }).build(), NodeHints.NONE.takingRuntimeItem().fittingBranches());
+        }
+        return NodeTypes.byId("testmod:sets_for").orElseThrow();
+    }
+
+    @Test
+    void aSettingInAForEachPassIsKeptPerItem() {
+        // For each ore: set its value to its count. A setting, but each item its own target, so all three are kept.
+        CompiledGraph<String> graph = new TestGraph().node(1, NodeTypes.GRAPH_START)
+                .node(2, NodeTypes.FOR_EACH, s -> s.withText("source", "tag").withItem("tag", "#ores"))
+                .node(3, StorageNodes.ITEM_COUNT).node(4, SETS_FOR).wire(1, "started", 2, "do")
+                .wire(2, "item", 3, "item").wire(2, "each", 4, "in").wire(2, "item", 4, "item")
+                .wire(3, "count", 4, "value").compiled();
+        LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
+        FakeContext context = new FakeContext().count("gold", 10).count("iron", 2_000).count("copper", 999);
+        context.tags.put("#ores", List.of("gold", "iron", "copper"));
+        evaluator.run(context, 0);
+        assertEquals(List.of("set gold 10", "set iron 2000", "set copper 999"), context.take());
+        assertEquals(3, evaluator.lastActions());
     }
 }

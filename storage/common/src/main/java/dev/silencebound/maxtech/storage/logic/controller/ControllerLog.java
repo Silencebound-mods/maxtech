@@ -285,6 +285,7 @@ public final class ControllerLog {
             case POOL_SEND -> ControllerTexts.ACTION_POOL;
             case POWER_PRIORITY -> ControllerTexts.ACTION_POWER_PRIORITY;
             case SET_TASK -> action.value() != 0 ? ControllerTexts.ACTION_TASK_DONE : ControllerTexts.ACTION_TASK_OPEN;
+            case ADDON -> ControllerTexts.ACTION_ADDON;
         };
         if (action.simulated()) {
             key = ControllerTexts.would(key);
@@ -292,6 +293,10 @@ public final class ControllerLog {
         LogicAction.Kind kind = action.kind();
         String a = kind == LogicAction.Kind.NOTIFY || kind == LogicAction.Kind.SET_VARIABLE
                 || kind == LogicAction.Kind.RUN_RULE || kind == LogicAction.Kind.SET_TASK ? action.text() : label;
+        if (kind == LogicAction.Kind.ADDON) {
+            // The node's name, translated on the client like an item's.
+            return new Line("", key, "", "", "", action.text(), "");
+        }
         return new Line("", key, a, amount,
                 action.kind() == LogicAction.Kind.WRITE_DISPLAY ? action.text() : action.to(), itemKey, itemText);
     }

@@ -242,6 +242,8 @@ public final class ControllerTexts {
     public static final String ACTION_POWER_PRIORITY = key("action.power_priority");
     public static final String ACTION_TASK_DONE = key("action.task_done");
     public static final String ACTION_TASK_OPEN = key("action.task_open");
+    /** Another mod's action node ran: its name as the item argument. */
+    public static final String ACTION_ADDON = key("action.addon");
     // Debugging (M7L2 chunk 8): simulate mode, revert, pinned values.
     public static final String SIMULATE = key("simulate");
     public static final String SIMULATE_TIP = key("simulate_tip");
@@ -394,6 +396,7 @@ public final class ControllerTexts {
         ModContent.CONTENT.translation(ACTION_POWER_PRIORITY, "Set the power priority of %1$s to %2$s");
         ModContent.CONTENT.translation(ACTION_TASK_DONE, "Tick task %1$s");
         ModContent.CONTENT.translation(ACTION_TASK_OPEN, "Open task %1$s again");
+        ModContent.CONTENT.translation(ACTION_ADDON, "Ran %4$s");
         ModContent.CONTENT.translation(SIMULATE, "Simulate");
         ModContent.CONTENT.translation(SIMULATE_TIP,
                 "Run this rule without touching anything: its actions are only logged as \"Would ...\"");
@@ -447,6 +450,7 @@ public final class ControllerTexts {
         would(ACTION_POWER_PRIORITY, "Would set the power priority of %1$s to %2$s");
         would(ACTION_TASK_DONE, "Would tick task %1$s");
         would(ACTION_TASK_OPEN, "Would open task %1$s again");
+        would(ACTION_ADDON, "Would run %4$s");
     }
 
     /** Declares the "would" form of action line {@code action}. */

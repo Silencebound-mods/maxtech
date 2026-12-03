@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.logic.nodes.ActionHost;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.lib.api.research.Research;
@@ -60,6 +61,7 @@ import dev.silencebound.maxtech.storage.logic.controller.LogicEvents;
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.logic.controller.LogicNoticePayload;
 import dev.silencebound.maxtech.storage.logic.controller.LogicWorker;
+import dev.silencebound.maxtech.storage.logic.controller.LogicAction;
 import dev.silencebound.maxtech.storage.logic.controller.NoticeDelivery;
 import dev.silencebound.maxtech.storage.logic.controller.TeamBudget;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
@@ -85,6 +87,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -166,6 +169,8 @@ public final class LogicActionGameTests {
         register("logic_behaviour_addon_action_runs_after_the_run", helper -> addonAction(helper, "real"));
         register("logic_behaviour_addon_action_not_simulated", helper -> addonAction(helper, "simulated"));
         register("logic_behaviour_addon_action_not_after_failed_run", helper -> addonAction(helper, "failed"));
+        register("logic_behaviour_addon_action_needs_logic_access", helper -> addonAction(helper, "denied"));
+        register("logic_behaviour_addon_action_runs_with_logic_access", helper -> addonAction(helper, "allowed"));
         register("logic_action_terminal_log", LogicActionGameTests::terminalLog);
         register("logic_trigger_bulk_drive_full", LogicActionGameTests::bulkDriveFull);
         register("logic_trigger_storage_chest_full", LogicActionGameTests::storageChestFull);
@@ -796,13 +801,21 @@ public final class LogicActionGameTests {
     private static final class Marker {
         static final Map<String, Integer> DONE = new ConcurrentHashMap<>();
 
-        /** The addon's action: counts one for its tag. */
+        /**
+         * The addon's action: counts one for its tag, and one for {@code tag + LEAK} when the host's services hand out
+         * more than the action service.
+         */
         record Mark(String tag) implements NodeAction {
             @Override
             public void perform(LogicServices host) {
                 DONE.merge(tag, 1, Integer::sum);
+                if (host.service(LogicWorker.class).isPresent() || host.service(Object.class).isPresent()) {
+                    DONE.merge(tag + LEAK, 1, Integer::sum);
+                }
             }
         }
+
+        static final String LEAK = "/leak";
 
         static final LogicNodeType TYPE = LogicRegistry
                 .register(LogicNodeType.builder("gametest", "gametest:marker").category(LogicCategory.ACT)
@@ -825,15 +838,42 @@ public final class LogicActionGameTests {
         }
     }
 
+    /** The kinds of the actions the controller recorded, with {@code would } before a simulated one. */
+    private static List<String> recorded(LogicControllerBlockEntity entity) {
+        List<String> kinds = new ArrayList<>();
+        for (LogicAction action : entity.worker().actions()) {
+            kinds.add((action.simulated() ? "would " : "") + action.kind().name().toLowerCase(Locale.ROOT));
+        }
+        return kinds;
+    }
+
     /**
-     * An addon's action node goes through the controller's checks: it is carried out after a run without error and
-     * charged its action points ({@code real}); a simulating rule only says so on the node ({@code simulated}); a run
-     * in which another node fails does nothing it asked for ({@code failed}).
+     * An addon's action node goes through the controller's checks: it is carried out after a run without error, charged
+     * its action points, recorded like Storage's actions and handed only the controller's action service
+     * ({@code real}); a simulating rule records it and only says so on the node ({@code simulated}); a run in which
+     * another node fails does nothing it asked for ({@code failed}). On a secured network it runs only when the rule's
+     * owner has the logic level there ({@code allowed}); with less the node says why, while Storage's own notice in the
+     * same run still goes out ({@code denied}).
      */
     private static void addonAction(GameTestHelper helper, String mode) {
         String tag = mode + "@" + helper.absolutePos(BlockPos.ZERO).toShortString();
         Marker.DONE.remove(tag);
+        Marker.DONE.remove(tag + Marker.LEAK);
         LogicControllerBlockEntity entity = setUp(helper, "la_addon_" + mode);
+        boolean secured = mode.equals("denied") || mode.equals("allowed");
+        if (secured) {
+            // A test player has a new id each time: the rule names the controller's owner itself.
+            ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "la_addon_owner_" + mode);
+            entity.setOwner(OwnerRecord.of(owner));
+            BlockPos core = NetworkGameTests.at(1);
+            // The network is another player's: an unowned network's rules let anyone edit.
+            NetworkGameTests.controllerEntity(helper, core)
+                    .setOwner(OwnerRecord.of(NetworkGameTests.player(helper.getLevel(), "la_addon_net_" + mode)));
+            ControllerClusterGameTests.expansion(helper, core.above(), ExpansionContent.SECURITY_MODULE);
+            NetworkGameTests.controllerEntity(helper, core)
+                    .setSecurity(SecuritySettings.DEFAULT.withPlayer(owner.getUUID(), owner.getGameProfile().getName(),
+                            mode.equals("denied") ? AccessLevel.CRAFT : AccessLevel.LOGIC));
+        }
         LogicControllerGameTests.Graph graph = new LogicControllerGameTests.Graph()
                 .node(1, NodeTypes.REDSTONE_CHANGES, s -> s)
                 .node(2, NodeTypes.byId(Marker.TYPE.id()).orElseThrow(), s -> s.withText("tag", tag))
@@ -841,8 +881,15 @@ public final class LogicActionGameTests {
         if (mode.equals("failed")) {
             graph.node(3, NodeTypes.byId(Marker.BREAKS.id()).orElseThrow(), s -> s).wire(1, "changed", 3, "in");
         }
+        if (secured) {
+            graph.node(3, StorageActions.NOTIFY, s -> s.withText("text", "storage").withFlag("toast", false)).wire(1,
+                    "changed", 3, "do");
+        }
         LogicGraph<LogicKey> built = graph.build();
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))
+                .thenWaitUntil(() -> helper.assertTrue(
+                        !secured || NetworkGameTests.controllerEntity(helper, NetworkGameTests.at(1)).secured(),
+                        "the security module is not active yet"))
                 .thenExecute(() -> entity.worker().setGraph(0, "Addon action", built))
                 .thenWaitUntil(() -> ran(helper, entity)).thenExecute(() -> {
                     if (mode.equals("simulated")) {
@@ -863,14 +910,35 @@ public final class LogicActionGameTests {
                         case "real" -> {
                             helper.assertValueEqual(done, 1, "carried out once");
                             helper.assertTrue(entity.worker().lastActionPoints(0) >= 5, "charged its points");
+                            helper.assertValueEqual(recorded(entity), List.of("addon"), "recorded");
+                            helper.assertValueEqual(entity.worker().actions().get(0).text(), Marker.TYPE.nameKey(),
+                                    "recorded with its node's name");
+                            helper.assertValueEqual(Marker.DONE.getOrDefault(tag + Marker.LEAK, 0), 0,
+                                    "the action reached more of the controller than its action service");
+                            helper.assertTrue(entity.worker().service(ActionHost.class).isPresent(), "action service");
+                            helper.assertTrue(entity.worker().service(LogicWorker.class).isEmpty(),
+                                    "the worker itself");
+                            helper.assertTrue(entity.worker().service(Object.class).isEmpty(), "any object");
                         }
                         case "simulated" -> {
                             helper.assertValueEqual(done, 0, "not carried out while simulating");
                             helper.assertValueEqual(why(entity, 2), LogicLang.WHY_SIMULATED, "the why line");
+                            helper.assertValueEqual(recorded(entity), List.of("would addon"), "recorded as simulated");
+                        }
+                        case "denied" -> {
+                            helper.assertValueEqual(done, 0, "not carried out without the logic level");
+                            helper.assertValueEqual(why(entity, 2), StorageActions.WHY_ADDON_DENIED, "the why line");
+                            helper.assertTrue(recorded(entity).contains("notify"), "Storage's notice still went out");
+                        }
+                        case "allowed" -> {
+                            helper.assertValueEqual(done, 1,
+                                    "carried out with the logic level; why: " + why(entity, 2));
+                            helper.assertTrue(recorded(entity).contains("notify"), "Storage's notice");
                         }
                         default -> helper.assertValueEqual(done, 0, "nothing of the failed run");
                     }
                     Marker.DONE.remove(tag);
+                    Marker.DONE.remove(tag + Marker.LEAK);
                 }).thenSucceed();
     }
 

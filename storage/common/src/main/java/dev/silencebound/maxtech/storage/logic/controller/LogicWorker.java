@@ -33,6 +33,7 @@ import dev.silencebound.maxtech.storage.display.DisplayText;
 import dev.silencebound.maxtech.storage.display.task.TaskBoards;
 import dev.silencebound.maxtech.storage.display.task.TaskNames;
 import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
+import dev.silencebound.maxtech.lib.logic.ActingNode;
 import dev.silencebound.maxtech.lib.logic.CompileResult;
 import dev.silencebound.maxtech.lib.logic.CompiledGraph;
 import dev.silencebound.maxtech.lib.logic.GraphChange;
@@ -431,8 +432,8 @@ public final class LogicWorker
         }
     }
 
-    // What service() hands out for every host service: the worker itself, in one Optional.
-    private final Optional<LogicWorker> self = Optional.of(this);
+    // What service() hands out for ActionHost, the one service it offers: the worker itself, in one Optional.
+    private final Optional<ActionHost<LogicKey>> self = Optional.of(this);
     private final NetworkDevice device;
     private final Host host;
     private final ObjectArrayList<Graph> graphs = new ObjectArrayList<>();
@@ -3453,12 +3454,16 @@ public final class LogicWorker
         };
     }
 
-    /** The worker offers every host service itself, through one {@code Optional} made once. */
-    // Unchecked: self holds this worker, and type.isInstance(this) checked it is a T.
+    /**
+     * The services the worker offers actions: only {@link ActionHost}, through one {@code Optional} made once. Any
+     * other type, the worker's own class included, is empty, so another mod's action reaches nothing else of the
+     * worker.
+     */
+    // Unchecked: self holds this worker, which is the ActionHost asked for.
     @SuppressWarnings("unchecked")
     @Override
     public <T> Optional<T> service(Class<T> type) {
-        return type.isInstance(this) ? (Optional<T>) self : Optional.empty();
+        return type == ActionHost.class ? (Optional<T>) self : Optional.empty();
     }
 
     /** {@link #craftRunning(LogicKey, String)} on the own network; tests read it. */
@@ -3643,8 +3648,9 @@ public final class LogicWorker
 
     /**
      * Carries out an action of a behaviour node: Storage's own through their {@link ActionHost} calls, which check
-     * access and record the action (only record it while the rule simulates) as before; another mod's only for a rule
-     * that does not simulate, else the why line says it was only simulated. Every one counts as an action of the run.
+     * access and record the action (only record it while the rule simulates) as before. Another mod's is recorded the
+     * same way and then runs only for a rule that does not simulate and whose owner has at least the logic level on
+     * this network (owner decision 2026-12-03); else the why line says why not.
      */
     @Override
     public void perform(NodeAction action, LogicServices services) {
@@ -3652,15 +3658,27 @@ public final class LogicWorker
             action.perform(services);
             return;
         }
-        int g = running;
-        if (g >= 0 && g < graphs.size()) {
-            graphs.get(g).lastActions++;
+        String nameKey = services.service(ActingNode.class).map(ActingNode::nameKey).orElse("");
+        if (!collect(new LogicAction(running, LogicAction.Kind.ADDON, "", Optional.empty(), "", 0, nameKey, 0))) {
+            return;
         }
-        if (simulatingNow()) {
-            why(LogicLang.WHY_SIMULATED, 0, 0);
+        if (!ownerMayLogic()) {
+            why(StorageActions.WHY_ADDON_DENIED, 0, 0);
             return;
         }
         action.perform(services);
+    }
+
+    /**
+     * Whether the controller's owner has at least the logic level on this network, as for editing its rules: the
+     * network's security rules, else the owner security of the controller. An unowned controller has no owner to ask.
+     */
+    private boolean ownerMayLogic() {
+        if (!device.ownerRecord().isOwned()) {
+            return false;
+        }
+        ServerPlayer actor = actor();
+        return actor != null && NetworkAccess.level(actor, device).atLeast(AccessLevel.LOGIC);
     }
 
     /** Whether the graph running now simulates its actions. */

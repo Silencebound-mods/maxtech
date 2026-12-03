@@ -18,4 +18,7 @@ public interface ActingNode {
     /** The item a node passed on from a signal in the run (a failed job's missing item); null when none did. */
     @Nullable
     Object runItem();
+
+    /** The lang key of the acting node's type, for the host's record of what ran; empty outside an action. */
+    String nameKey();
 }

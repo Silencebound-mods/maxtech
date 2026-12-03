@@ -1945,8 +1945,13 @@ public final class LogicEvaluator<K> {
 
     /** Drops the behaviour nodes' actions of the run: it failed, or a new one starts. */
     private void clearBehaviourActions() {
-        batch.clear();
-        eachBatch.clear();
+        // Most runs ask for nothing: skip the lists then.
+        if (batch.size() > 0) {
+            batch.clear();
+        }
+        if (eachBatch.size() > 0) {
+            eachBatch.clear();
+        }
         orderCount = 0;
         eachOrderCount = 0;
     }
@@ -1961,15 +1966,34 @@ public final class LogicEvaluator<K> {
         /** The position of the acting node; -1 outside an action. */
         int position = -1;
         private final Optional<ActingNode> self = Optional.of(this);
+        /** The last service looked up, kept per host: actions ask for the same one each time. */
+        private @Nullable Class<?> lastType;
+        private @Nullable LogicContext<K> lastHost;
+        private Optional<?> lastFound = Optional.empty();
 
         @Override
-        @SuppressWarnings("unchecked") // self is an ActingNode, the type asked for
+        // Unchecked: self is an ActingNode and lastFound was looked up for lastType, the type asked. The host is kept
+        // by identity on purpose: the evaluator's one context.
+        @SuppressWarnings({"unchecked", "ReferenceEquality"})
         public <T> Optional<T> service(Class<T> type) {
             if (type == ActingNode.class) {
                 return (Optional<T>) self;
             }
             LogicContext<K> context = host;
-            return context == null ? Optional.empty() : context.service(type);
+            if (context == null) {
+                return Optional.empty();
+            }
+            if (type != lastType || context != lastHost) {
+                lastFound = context.service(type);
+                lastType = type;
+                lastHost = context;
+            }
+            return (Optional<T>) lastFound;
+        }
+
+        @Override
+        public String nameKey() {
+            return position < 0 ? "" : nodes[position].type.nameKey();
         }
 
         @Override
@@ -2177,6 +2201,10 @@ public final class LogicEvaluator<K> {
     @SuppressWarnings("unchecked") // The queue's items are only ever the passes' items, which are K.
     private void flush(LogicContext<K> context) {
         behaviourActions = batch.size() + eachBatch.size();
+        if (orderCount == 0 && eachOrderCount == 0) {
+            // Nothing asked: every kept action has its place in an order, so both batches are empty too.
+            return;
+        }
         try {
             for (int o = 0; o < orderCount; o++) {
                 int entry = order[o];

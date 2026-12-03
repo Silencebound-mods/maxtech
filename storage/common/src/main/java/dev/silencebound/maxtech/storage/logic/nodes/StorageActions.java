@@ -84,6 +84,9 @@ public final class StorageActions {
             "restart_below", "Restart below", "batch_size", "Batch");
 
     // Card phrases of the switch actions with their checks inline (moved here from the core's cards).
+    /** Another mod's action did not run: the rule's owner lacks the logic level on the controller's network. */
+    public static final String WHY_ADDON_DENIED = LogicLang.add("why.addon_denied",
+            "The rule's owner has no logic access to this network, so this other mod's action did not run");
     private static final String SWITCH_WHILE = LogicLang.add("card.switch_while",
             "switch %s on while %s, otherwise off");
     private static final String SWITCH_LIFTED = LogicLang.add("card.switch_lifted", "switch %s on, otherwise off");
