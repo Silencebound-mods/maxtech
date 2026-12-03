@@ -284,15 +284,13 @@ class LogicEvaluatorTest {
         assertTrue(values.matters(watch(reading, StorageWatch.ITEM_COUNT, "a"), 102), "the count output is read");
     }
 
-    /** The evaluator runs a crossing on a graph watch itself; its outputs and why lines are the behaviour's. */
+    /** A crossing's outputs and why lines are the behaviour's, however the evaluator runs it (Lib's fast path test). */
     @Test
     void aCrossingShowsItsStateCountAndWhy() {
         CompiledGraph<String> graph = new TestGraph()
                 .node(1, StorageNodes.COUNT_CROSSES,
                         s -> s.withItem("item", "a").withNumber("threshold", 100).withNumber("switch_back", 80))
                 .node(2, NodeTypes.COUNTER).wire(1, "crossed", 2, "up").compiled();
-        CompiledNode.Behaving crossing = graph.nodes[0].behaving;
-        assertTrue(crossing != null && crossing.crossing, "run without calls through the context");
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
         FakeContext context = new FakeContext();
         long[] counts = {50, 60, 120, 90, 70};

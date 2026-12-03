@@ -10,6 +10,7 @@ import dev.silencebound.maxtech.lib.logic.LogicNode;
 import dev.silencebound.maxtech.lib.logic.NodeSettings;
 import dev.silencebound.maxtech.lib.logic.NodeType;
 import dev.silencebound.maxtech.lib.logic.NodeTypes;
+import dev.silencebound.maxtech.lib.logic.Parameters;
 import dev.silencebound.maxtech.lib.logic.Port;
 import dev.silencebound.maxtech.lib.logic.SettingSpec;
 import dev.silencebound.maxtech.lib.logic.Watch;
@@ -255,7 +256,7 @@ class LogicCostBenchmark {
                         : settings.withText(spec.name(), "L" + copy);
                 // A step is names its step by number when no sequence is wired in.
                 case TEXT -> settings.withText(spec.name(),
-                        spec.name().equals(Sequences.WHICH) ? String.valueOf(copy + 1) : "text" + copy);
+                        spec.name().equals("which") ? String.valueOf(copy + 1) : "text" + copy);
                 default -> settings;
             };
         }
