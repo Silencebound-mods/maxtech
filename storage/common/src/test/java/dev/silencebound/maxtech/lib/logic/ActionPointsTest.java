@@ -26,10 +26,15 @@ class ActionPointsTest {
 
     // ---- the cost table
 
+    /** Whether nodes of {@code type} act: the core's acting ops, and behaviour types in the Act category. */
+    private static boolean acts(NodeType type) {
+        return type.op().acts() || (type.op() == Op.BEHAVIOUR && type.category() == NodeCategory.ACT);
+    }
+
     @Test
     void everyActionTypeCostsPointsAndNoOtherTypeDoes() {
         for (NodeType type : NodeTypes.all()) {
-            if (type.op().acts()) {
+            if (acts(type)) {
                 assertTrue(type.actionPoints() >= 1, type.id() + " acts but costs no action points");
             } else {
                 assertEquals(0, type.actionPoints(), type.id() + " does not act but costs action points");

@@ -33,6 +33,7 @@ import dev.silencebound.maxtech.lib.logic.NodeTypes;
 import dev.silencebound.maxtech.lib.logic.Port;
 import dev.silencebound.maxtech.lib.logic.SettingSpec;
 import dev.silencebound.maxtech.storage.display.task.TaskNames;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -106,8 +107,8 @@ public final class StorageActions {
             List.of(DEVICE_LABEL, SettingSpec.number(PRIORITY, -MAX_PRIORITY, MAX_PRIORITY, 0, "Priority")),
             context -> {
                 if (context.fired(DO)) {
-                    context.act(new SetPriority(context.label(LABEL_NAME),
-                            Math.clamp(context.number(PRIORITY), -MAX_PRIORITY, MAX_PRIORITY)));
+                    ask(context, null, Math.clamp(context.number(PRIORITY), -MAX_PRIORITY, MAX_PRIORITY), 0,
+                            (c, item) -> new SetPriority(c.label(LABEL_NAME)));
                 }
             }, NodeHints.NONE.reachingNetworks());
     public static final NodeType REQUEST_CRAFT = register("request_craft", "Request craft", 2, 4, 0, true,
@@ -130,8 +131,8 @@ public final class StorageActions {
                     SettingSpec.number(AMOUNT, 1, MAX, 64, "Amount")),
             context -> {
                 if (context.fired(DO)) {
-                    context.act(new MoveItems(item(context), context.label(FROM), context.label(TO),
-                            Math.clamp(context.number(AMOUNT), 1, MAX)));
+                    ask(context, item(context), Math.clamp(context.number(AMOUNT), 1, MAX), 0,
+                            (c, item) -> new MoveItems(item, c.label(FROM), c.label(TO)));
                 }
             },
             NodeHints.NONE.reachingNetworks().takingRuntimeItem().fittingBranches().withLabels(FROM, TO)
@@ -179,7 +180,7 @@ public final class StorageActions {
                 public void evaluate(NodeContext context) {
                     Object item = item(context);
                     if (context.fired(DO) && item != null) {
-                        context.act(new CancelCraft(item, Boolean.TRUE.equals(context.prepared())));
+                        ask(context, item, 0, 0, (c, it) -> new CancelCraft(it, Boolean.TRUE.equals(c.prepared())));
                     }
                 }
             },
@@ -206,8 +207,8 @@ public final class StorageActions {
                 public void evaluate(NodeContext context) {
                     // Unwired "when": the node runs when a or b changed (or on a recheck), so it writes then.
                     if (!context.isWired(DO) || context.fired(DO)) {
-                        context.act(new WriteDisplay(context.label(LABEL_NAME), (String) context.prepared(),
-                                context.number("a"), context.number("b")));
+                        ask(context, null, context.number("a"), context.number("b"),
+                                (c, item) -> new WriteDisplay(c.label(LABEL_NAME), (String) c.prepared()));
                     }
                 }
             }, NodeHints.NONE.reachingNetworks());
@@ -226,9 +227,11 @@ public final class StorageActions {
 
                 @Override
                 public void evaluate(NodeContext context) {
-                    if (context.fired(DO) && context.prepared() instanceof FilterChange change) {
-                        context.act(
-                                new SetFilter(context.label(LABEL_NAME), item(context), change.slot, change.portMode));
+                    if (context.fired(DO)) {
+                        ask(context, item(context), 0, 0, (c, item) -> {
+                            FilterChange change = (FilterChange) c.prepared();
+                            return new SetFilter(c.label(LABEL_NAME), item, change.slot, change.portMode);
+                        });
                     }
                 }
             }, NodeHints.NONE.reachingNetworks().withInputCheck(StorageActions::filterSomething)
@@ -270,7 +273,8 @@ public final class StorageActions {
                 long state = context.yes(ON) ? Checks.YES : Checks.NO;
                 if (state != context.memory(0)) {
                     context.setMemory(0, state);
-                    context.act(new StockSwitch(context.label(LABEL_NAME), item(context), state == Checks.YES));
+                    ask(context, item(context), state == Checks.YES ? 1 : 0, 0,
+                            (c, item) -> new StockSwitch(c.label(LABEL_NAME), item));
                 }
             }, NodeHints.NONE.keepingNoMemory().withSwitching(new NodeHints.Switching(STOCK_SWITCH_WHILE,
                     STOCK_SWITCH_LIFTED, WHILE_STOCK, List.of(ITEM_NAME, LABEL_NAME))));
@@ -291,9 +295,9 @@ public final class StorageActions {
                 @Override
                 public void evaluate(NodeContext context) {
                     // Unwired "when": the node runs when its amount changed (or on a recheck), so it sets it then.
-                    if ((!context.isWired(DO) || context.fired(DO)) && context.prepared() instanceof Integer field) {
-                        context.act(new StockSet(context.label(LABEL_NAME), item(context), field,
-                                Math.max(0, context.number(AMOUNT))));
+                    if (!context.isWired(DO) || context.fired(DO)) {
+                        ask(context, item(context), Math.max(0, context.number(AMOUNT)), 0,
+                                (c, item) -> new StockSet(c.label(LABEL_NAME), item, (Integer) c.prepared()));
                     }
                 }
             }, NodeHints.NONE);
@@ -319,9 +323,11 @@ public final class StorageActions {
 
                 @Override
                 public void evaluate(NodeContext context) {
-                    if (context.fired(DO) && context.prepared() instanceof PoolSettings pool) {
-                        context.act(new PoolSend(item(context), context.label(LABEL_NAME),
-                                Math.clamp(context.number(AMOUNT), 1, MAX), pool.strategy, pool.idleValue, pool.idle));
+                    if (context.fired(DO)) {
+                        ask(context, item(context), Math.clamp(context.number(AMOUNT), 1, MAX), 0, (c, item) -> {
+                            PoolSettings pool = (PoolSettings) c.prepared();
+                            return new PoolSend(item, c.label(LABEL_NAME), pool.strategy, pool.idleValue, pool.idle);
+                        });
                     }
                 }
             },
@@ -349,8 +355,8 @@ public final class StorageActions {
             false, List.of(IN_DO, Port.optional(PRIORITY, NUMBER, "Priority"), IN_LABEL),
             List.of(DEVICE_LABEL, SettingSpec.number(PRIORITY, 1, 5, 3, "Priority")), context -> {
                 if (context.fired(DO)) {
-                    context.act(new SetPowerPriority(context.label(LABEL_NAME),
-                            Math.clamp(context.number(PRIORITY), 1, 5)));
+                    ask(context, null, Math.clamp(context.number(PRIORITY), 1, 5), 0,
+                            (c, item) -> new SetPowerPriority(c.label(LABEL_NAME)));
                 }
             }, NodeHints.NONE.reachingNetworks());
 
@@ -439,19 +445,13 @@ public final class StorageActions {
         return ((HostedNode) context).item(ITEM_NAME);
     }
 
-    /** The controller's action service among {@code services}; null when the host offers none. */
-    @SuppressWarnings("unchecked") // the host's actions take the items its graphs hold
-    private static @Nullable ActionHost<Object> host(LogicServices services) {
-        return services.service(ActionHost.class).orElse(null);
-    }
-
-    // Behaviours. They run on the server thread during a rule's run; one action record when they act.
+    // Behaviours. They run on the server thread during a rule's run and allocate nothing once warm.
 
     private static void switchDevice(NodeContext context) {
         long state = context.yes(ON) ? Checks.YES : Checks.NO;
         if (state != context.memory(0)) {
             context.setMemory(0, state);
-            context.act(new SwitchDevice(context.label(LABEL_NAME), state == Checks.YES));
+            ask(context, null, state == Checks.YES ? 1 : 0, 0, (c, item) -> new SwitchDevice(c.label(LABEL_NAME)));
         }
     }
 
@@ -463,12 +463,13 @@ public final class StorageActions {
         }
         ((HostedNode) context).charge(LogicEvaluator.READ_COST);
         String network = context.label(NETWORK);
-        ActionHost<Object> jobs = host(context);
+        ActionHost<Object> jobs = StorageAction.host(context);
         if (jobs != null && jobs.craftRunning(item, network)) {
             context.explain(LogicLang.WHY_CRAFT_RUNNING, 0, 0);
             return;
         }
-        context.act(new RequestCraft(item, network, Math.clamp(context.number(AMOUNT), 1, MAX)));
+        ask(context, item, Math.clamp(context.number(AMOUNT), 1, MAX), 0,
+                (c, it) -> new RequestCraft(it, c.label(NETWORK)));
     }
 
     // Checks the compiler runs.
@@ -519,18 +520,128 @@ public final class StorageActions {
     }
 
     // The actions. Settings (switch, priorities, displays, stock rules, tasks) replace an earlier one of the run with
-    // the same target; one-shot work is kept once per target, whatever amount comes again.
+    // the same target, so the last value asked wins; one-shot work is kept once per target, whatever amount comes
+    // again. A node reuses its action objects from run to run (one per item, kept in its evaluator), so asking for an
+    // action allocates nothing once warm: an action's target is fixed when it is made, its value set when asked.
 
-    /** Storage's own actions, which the Logic Controller carries out and records itself, simulating or not. */
-    public sealed interface StorageAction extends NodeAction {
+    /** Makes a node's action for an item; non-capturing, so passing one allocates nothing. */
+    @FunctionalInterface
+    private interface Maker {
+        StorageAction make(NodeContext context, @Nullable Object item);
     }
 
-    record SwitchDevice(String label, boolean on) implements StorageAction {
+    /**
+     * Asks for the node's action on {@code item} with {@code value} (and {@code second}): its reused action object,
+     * made the first time. A setting asked again in the same run takes the later value; one-shot work keeps the first.
+     */
+    private static void ask(NodeContext context, @Nullable Object item, long value, long second, Maker maker) {
+        HostedNode hosted = (HostedNode) context;
+        Reused reused;
+        if (hosted.kept() instanceof Reused kept) {
+            reused = kept;
+        } else {
+            reused = new Reused();
+            hosted.keep(reused);
+        }
+        StorageAction action = reused.get(item);
+        if (action == null) {
+            action = maker.make(context, item);
+            reused.put(item, action);
+        }
+        long run = hosted.run();
+        if (action.run != run || action.replaces()) {
+            action.value = value;
+            action.second = second;
+        }
+        action.run = run;
+        context.act(action);
+    }
+
+    /** A node's reused actions by item: the last one at hand, the rest in a map that never outgrows {@link #MOST}. */
+    private static final class Reused {
+        private static final int MOST = 512;
+        private static final Object NO_ITEM = new Object();
+        private @Nullable Object lastItem;
+        private @Nullable StorageAction last;
+        private final HashMap<Object, StorageAction> byItem = new HashMap<>();
+
+        @Nullable
+        StorageAction get(@Nullable Object item) {
+            Object key = item == null ? NO_ITEM : item;
+            if (last != null && key.equals(lastItem)) {
+                return last;
+            }
+            StorageAction found = byItem.get(key);
+            if (found != null) {
+                lastItem = key;
+                last = found;
+            }
+            return found;
+        }
+
+        void put(@Nullable Object item, StorageAction action) {
+            Object key = item == null ? NO_ITEM : item;
+            if (byItem.size() >= MOST) {
+                byItem.clear();
+            }
+            byItem.put(key, action);
+            lastItem = key;
+            last = action;
+        }
+    }
+
+    /**
+     * Storage's own actions, which the Logic Controller carries out and records itself, simulating or not. Equal by
+     * their target (the value is not part of it); a node changes {@link #value} only between runs, or within a run for
+     * a setting asked again.
+     */
+    public abstract static sealed class StorageAction implements NodeAction
+            permits SwitchDevice, SetPriority, SetPowerPriority, RequestCraft, MoveItems, Notify, CancelCraft,
+            WriteDisplay, SetFilter, SetTask, StockSwitch, StockSet, PoolSend {
+        /** The item it is about; null for none. */
+        final @Nullable Object item;
+        /** The run it was last asked in; -1 before. */
+        long run = -1;
+        /** The value asked: on (1) or off (0), a priority, an amount, a display's A. */
+        long value;
+        /** A display's B; 0 for the others. */
+        long second;
+
+        StorageAction(@Nullable Object item) {
+            this.item = item;
+        }
+
+        /** The controller's action service, or null when the host offers none. */
+        @SuppressWarnings("unchecked") // the host's actions take the items its graphs hold
+        static @Nullable ActionHost<Object> host(LogicServices services) {
+            return services.service(ActionHost.class).orElse(null);
+        }
+
+        @Override
+        public boolean sameTarget(NodeAction other) {
+            return equals(other);
+        }
+
+        @Override
+        public String toString() {
+            return getClass().getSimpleName() + "[" + item + " " + value + "]";
+        }
+    }
+
+    /** Switch labelled devices on or off: a setting. */
+    static final class SwitchDevice extends StorageAction {
+        private final String label;
+
+        SwitchDevice(String label) {
+            super(null);
+            this.label = label;
+        }
+
         @Override
         public void perform(LogicServices services) {
             ActionHost<Object> host = host(services);
             if (host != null) {
-                host.switchDevice(label, on);
+                host.switchDevice(label, value != 0);
             }
         }
 
@@ -540,17 +651,30 @@ public final class StorageActions {
         }
 
         @Override
-        public boolean sameTarget(NodeAction other) {
+        public boolean equals(@Nullable Object other) {
             return other instanceof SwitchDevice that && label.equals(that.label);
         }
+
+        @Override
+        public int hashCode() {
+            return label.hashCode();
+        }
     }
 
-    record SetPriority(String label, long priority) implements StorageAction {
+    /** Set labelled devices' storage priority: a setting. */
+    static final class SetPriority extends StorageAction {
+        private final String label;
+
+        SetPriority(String label) {
+            super(null);
+            this.label = label;
+        }
+
         @Override
         public void perform(LogicServices services) {
             ActionHost<Object> host = host(services);
             if (host != null) {
-                host.setPriority(label, priority);
+                host.setPriority(label, value);
             }
         }
 
@@ -560,17 +684,30 @@ public final class StorageActions {
         }
 
         @Override
-        public boolean sameTarget(NodeAction other) {
+        public boolean equals(@Nullable Object other) {
             return other instanceof SetPriority that && label.equals(that.label);
         }
+
+        @Override
+        public int hashCode() {
+            return label.hashCode();
+        }
     }
 
-    record SetPowerPriority(String label, long priority) implements StorageAction {
+    /** Set labelled devices' power priority: a setting. */
+    static final class SetPowerPriority extends StorageAction {
+        private final String label;
+
+        SetPowerPriority(String label) {
+            super(null);
+            this.label = label;
+        }
+
         @Override
         public void perform(LogicServices services) {
             ActionHost<Object> host = host(services);
             if (host != null) {
-                host.setPowerPriority(label, priority);
+                host.setPowerPriority(label, value);
             }
         }
 
@@ -580,24 +717,38 @@ public final class StorageActions {
         }
 
         @Override
-        public boolean sameTarget(NodeAction other) {
+        public boolean equals(@Nullable Object other) {
             return other instanceof SetPowerPriority that && label.equals(that.label);
+        }
+
+        @Override
+        public int hashCode() {
+            return label.hashCode();
         }
     }
 
     /** One craft request per item and network in a run: a second one with another amount is the same work. */
-    record RequestCraft(Object item, String network, long amount) implements StorageAction {
+    static final class RequestCraft extends StorageAction {
+        private final String network;
+
+        RequestCraft(@Nullable Object item, String network) {
+            super(item);
+            this.network = network;
+        }
+
         @Override
         public void perform(LogicServices services) {
             ActionHost<Object> host = host(services);
-            if (host != null) {
-                host.requestCraft(item, amount, network);
+            Object asked = item;
+            if (host != null && asked != null) {
+                host.requestCraft(asked, value, network);
             }
         }
 
         @Override
         public boolean equals(@Nullable Object other) {
-            return other instanceof RequestCraft that && item.equals(that.item) && network.equals(that.network);
+            return other instanceof RequestCraft that && Objects.equals(item, that.item)
+                    && network.equals(that.network);
         }
 
         @Override
@@ -607,13 +758,22 @@ public final class StorageActions {
     }
 
     /** One move per item and sides in a run. A move without an item (none wired in this run) moves nothing. */
-    record MoveItems(@Nullable Object item, String from, String to, long amount) implements StorageAction {
+    static final class MoveItems extends StorageAction {
+        private final String from;
+        private final String to;
+
+        MoveItems(@Nullable Object item, String from, String to) {
+            super(item);
+            this.from = from;
+            this.to = to;
+        }
+
         @Override
         public void perform(LogicServices services) {
             ActionHost<Object> host = host(services);
             Object moved = item;
             if (host != null && moved != null) {
-                host.moveItems(moved, from, to, amount);
+                host.moveItems(moved, from, to, value);
             }
         }
 
@@ -630,10 +790,19 @@ public final class StorageActions {
     }
 
     /**
-     * A notice; {@link StorageActions#ITEM_PLACEHOLDER} in its text names the run's missing item (a crafting-job-failed
-     * node fired).
+     * A notice, made when the rule compiles; {@link StorageActions#ITEM_PLACEHOLDER} in its text names the run's
+     * missing item (a crafting-job-failed node fired).
      */
-    record Notify(String text, int channels) implements StorageAction {
+    static final class Notify extends StorageAction {
+        private final String text;
+        private final int channels;
+
+        Notify(String text, int channels) {
+            super(null);
+            this.text = text;
+            this.channels = channels;
+        }
+
         @Override
         public void perform(LogicServices services) {
             ActionHost<Object> host = host(services);
@@ -643,32 +812,69 @@ public final class StorageActions {
             String shown = text;
             if (text.contains(ITEM_PLACEHOLDER)) {
                 ActingNode node = services.service(ActingNode.class).orElse(null);
-                Object item = node == null ? null : node.runItem();
-                if (item != null) {
-                    shown = text.replace(ITEM_PLACEHOLDER, host.itemName(item));
+                Object runItem = node == null ? null : node.runItem();
+                if (runItem != null) {
+                    shown = text.replace(ITEM_PLACEHOLDER, host.itemName(runItem));
                 }
             }
             host.notify(shown, channels);
         }
-    }
 
-    record CancelCraft(Object item, boolean ownOnly) implements StorageAction {
         @Override
-        public void perform(LogicServices services) {
-            ActionHost<Object> host = host(services);
-            if (host != null) {
-                host.cancelCraft(item, ownOnly);
-            }
+        public boolean equals(@Nullable Object other) {
+            return other instanceof Notify that && text.equals(that.text) && channels == that.channels;
+        }
+
+        @Override
+        public int hashCode() {
+            return text.hashCode() * 31 + channels;
         }
     }
 
-    /** A display's text; the last one of a run for the label wins. */
-    record WriteDisplay(String label, String text, long a, long b) implements StorageAction {
+    static final class CancelCraft extends StorageAction {
+        private final boolean ownOnly;
+
+        CancelCraft(@Nullable Object item, boolean ownOnly) {
+            super(item);
+            this.ownOnly = ownOnly;
+        }
+
+        @Override
+        public void perform(LogicServices services) {
+            ActionHost<Object> host = host(services);
+            Object cancelled = item;
+            if (host != null && cancelled != null) {
+                host.cancelCraft(cancelled, ownOnly);
+            }
+        }
+
+        @Override
+        public boolean equals(@Nullable Object other) {
+            return other instanceof CancelCraft that && Objects.equals(item, that.item) && ownOnly == that.ownOnly;
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hashCode(item) * 31 + (ownOnly ? 1 : 0);
+        }
+    }
+
+    /** A display's text with A and B: a setting, the last one of a run for the label wins. */
+    static final class WriteDisplay extends StorageAction {
+        private final String label;
+        private final String text;
+
+        WriteDisplay(String label, String text) {
+            super(null);
+            this.label = label;
+            this.text = text;
+        }
+
         @Override
         public void perform(LogicServices services) {
             ActionHost<Object> host = host(services);
             if (host != null) {
-                host.writeDisplay(label, text, a, b);
+                host.writeDisplay(label, text, value, second);
             }
         }
 
@@ -678,12 +884,28 @@ public final class StorageActions {
         }
 
         @Override
-        public boolean sameTarget(NodeAction other) {
+        public boolean equals(@Nullable Object other) {
             return other instanceof WriteDisplay that && label.equals(that.label);
+        }
+
+        @Override
+        public int hashCode() {
+            return label.hashCode();
         }
     }
 
-    record SetFilter(String label, @Nullable Object item, int slot, int portMode) implements StorageAction {
+    static final class SetFilter extends StorageAction {
+        private final String label;
+        private final int slot;
+        private final int portMode;
+
+        SetFilter(String label, @Nullable Object item, int slot, int portMode) {
+            super(item);
+            this.label = label;
+            this.slot = slot;
+            this.portMode = portMode;
+        }
+
         @Override
         public void perform(LogicServices services) {
             ActionHost<Object> host = host(services);
@@ -691,9 +913,30 @@ public final class StorageActions {
                 host.setFilter(label, item, slot, portMode);
             }
         }
+
+        @Override
+        public boolean equals(@Nullable Object other) {
+            return other instanceof SetFilter that && label.equals(that.label) && Objects.equals(item, that.item)
+                    && slot == that.slot && portMode == that.portMode;
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(label, item, slot, portMode);
+        }
     }
 
-    record SetTask(String name, boolean done) implements StorageAction {
+    /** Tick or open a board's task: a setting, made when the rule compiles (one for done, one for open). */
+    static final class SetTask extends StorageAction {
+        private final String name;
+        private final boolean done;
+
+        SetTask(String name, boolean done) {
+            super(null);
+            this.name = name;
+            this.done = done;
+        }
+
         @Override
         public void perform(LogicServices services) {
             ActionHost<Object> host = host(services);
@@ -711,14 +954,32 @@ public final class StorageActions {
         public boolean sameTarget(NodeAction other) {
             return other instanceof SetTask that && name.equals(that.name);
         }
+
+        @Override
+        public boolean equals(@Nullable Object other) {
+            return other instanceof SetTask that && name.equals(that.name) && done == that.done;
+        }
+
+        @Override
+        public int hashCode() {
+            return name.hashCode() * 31 + (done ? 1 : 0);
+        }
     }
 
-    record StockSwitch(String label, @Nullable Object item, boolean on) implements StorageAction {
+    /** Switch a stock keeper's rule for the item (every rule when none) on or off: a setting. */
+    static final class StockSwitch extends StorageAction {
+        private final String label;
+
+        StockSwitch(String label, @Nullable Object item) {
+            super(item);
+            this.label = label;
+        }
+
         @Override
         public void perform(LogicServices services) {
             ActionHost<Object> host = host(services);
             if (host != null) {
-                host.switchStockRule(label, item, on);
+                host.switchStockRule(label, item, value != 0);
             }
         }
 
@@ -728,19 +989,33 @@ public final class StorageActions {
         }
 
         @Override
-        public boolean sameTarget(NodeAction other) {
+        public boolean equals(@Nullable Object other) {
             return other instanceof StockSwitch that && label.equals(that.label) && Objects.equals(item, that.item);
+        }
+
+        @Override
+        public int hashCode() {
+            return label.hashCode() * 31 + Objects.hashCode(item);
         }
     }
 
-    /** A stock rule's amount; the last one of a run for the label, item and field wins. Needs an item. */
-    record StockSet(String label, @Nullable Object item, int field, long amount) implements StorageAction {
+    /** A stock rule's amount: a setting per label, item and field. Needs an item. */
+    static final class StockSet extends StorageAction {
+        private final String label;
+        private final int field;
+
+        StockSet(String label, @Nullable Object item, int field) {
+            super(item);
+            this.label = label;
+            this.field = field;
+        }
+
         @Override
         public void perform(LogicServices services) {
             ActionHost<Object> host = host(services);
             Object rule = item;
             if (host != null && rule != null) {
-                host.setStockAmount(label, rule, field, amount);
+                host.setStockAmount(label, rule, field, value);
             }
         }
 
@@ -750,18 +1025,35 @@ public final class StorageActions {
         }
 
         @Override
-        public boolean sameTarget(NodeAction other) {
+        public boolean equals(@Nullable Object other) {
             return other instanceof StockSet that && label.equals(that.label) && Objects.equals(item, that.item)
                     && field == that.field;
+        }
+
+        @Override
+        public int hashCode() {
+            return (label.hashCode() * 31 + Objects.hashCode(item)) * 31 + field;
         }
     }
 
     /**
      * A pool send; the node's memory is whose turn round robin and spread evenly serve next, which the controller says
-     * after the send. One per item and pool in a run.
+     * after the send. One per item and pool in a run; without an item it sends nothing.
      */
-    record PoolSend(@Nullable Object item, String label, long amount, int strategy, String idleValue,
-            long idle) implements StorageAction {
+    static final class PoolSend extends StorageAction {
+        private final String label;
+        private final int strategy;
+        private final String idleValue;
+        private final long idle;
+
+        PoolSend(@Nullable Object item, String label, int strategy, String idleValue, long idle) {
+            super(item);
+            this.label = label;
+            this.strategy = strategy;
+            this.idleValue = idleValue;
+            this.idle = idle;
+        }
+
         @Override
         public void perform(LogicServices services) {
             ActionHost<Object> host = host(services);
@@ -770,7 +1062,7 @@ public final class StorageActions {
             if (host == null || node == null || sent == null) {
                 return;
             }
-            node.setMemory(0, host.sendToPool(sent, label, amount, strategy, idleValue, idle, node.memory(0)));
+            node.setMemory(0, host.sendToPool(sent, label, value, strategy, idleValue, idle, node.memory(0)));
         }
 
         @Override

@@ -18,4 +18,17 @@ public interface HostedNode {
 
     /** Adds {@code checks} to the run's cost, for a read the node made through the host's services. */
     void charge(int checks);
+
+    /** The id of the run in progress; each run of the rule has a new one. */
+    long run();
+
+    /**
+     * What the host's behaviour keeps for this node in this rule's evaluator (its reusable actions, so asking for one
+     * allocates nothing once warm); null until it {@linkplain #keep keeps} something. Not saved.
+     */
+    @Nullable
+    Object kept();
+
+    /** Keeps {@code value} for this node in this rule's evaluator ({@link #kept}). */
+    void keep(Object value);
 }

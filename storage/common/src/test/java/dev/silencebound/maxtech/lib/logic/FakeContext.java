@@ -14,9 +14,13 @@ import org.jspecify.annotations.Nullable;
 
 /** A logic context over maps: values by watch, running crafts, and every action as a line of text. */
 class FakeContext implements LogicContext<String>, ActionHost<String> {
+    /** Lookups hand out one Optional, as Lib's services contract says. */
+    private final java.util.Optional<Object> self = java.util.Optional.of(this);
+
     @Override
+    @SuppressWarnings("unchecked") // self holds this, an instance of type
     public <T> java.util.Optional<T> service(Class<T> type) {
-        return type.isInstance(this) ? java.util.Optional.of(type.cast(this)) : java.util.Optional.empty();
+        return type.isInstance(this) ? (java.util.Optional<T>) self : java.util.Optional.empty();
     }
 
     final Map<String, Long> values = new HashMap<>();

@@ -181,11 +181,14 @@ final class CompiledNode<K> {
         final boolean[] signals;
         final String[] watchLabels;
         final long[] watchNumbers;
+        /** The input the node's item, fluid or tag setting is named after, which takes an item while the rule runs. */
+        final String itemInput;
 
         Behaving(LogicNodeType api, NodeBehaviour behaviour, Object prepared, Port[] inputs, Port[] outputs,
                 boolean[] used, String[] settingNames, SettingKind[] settingKinds, long[] numbers, String[] texts,
                 Object[] keys, @Nullable Object[] items, boolean[] set, String[] inputLabels, int[] watches,
-                LogicWatchKind[] kinds, String[] watchLabels, long[] watchNumbers) {
+                LogicWatchKind[] kinds, String[] watchLabels, long[] watchNumbers, String itemInput) {
+            this.itemInput = itemInput;
             this.api = api;
             this.behaviour = behaviour;
             this.prepared = prepared;

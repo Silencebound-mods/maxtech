@@ -1042,7 +1042,7 @@ public final class LogicCompiler {
         }
         return new CompiledNode.Behaving(api, behaviour, prepared, ports.toArray(new Port[0]),
                 outs.toArray(new Port[0]), used, names, kinds, numbers, texts, keys, items, set, inputLabels, watchAt,
-                watchKinds, watchLabels, watchNumbers);
+                watchKinds, watchLabels, watchNumbers, itemInputName(type));
     }
 
     /** The item of item input or setting {@code name}: the wired constant's item, else the node's own setting. */

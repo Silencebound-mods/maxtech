@@ -150,6 +150,8 @@ public final class LogicEvaluator<K> {
     private int eachOrderCount;
     /** Behaviour nodes' actions the last run sent to the context. */
     private int behaviourActions;
+    /** Per node position, what the host's behaviour keeps there ({@link HostedNode#kept}). */
+    private final @Nullable Object[] hostKept;
     /** The id of the script node that failed in the last run, or -1. */
     private int scriptFailedNode = -1;
     /** The failed script's message; empty when none failed. */
@@ -216,6 +218,7 @@ public final class LogicEvaluator<K> {
         Arrays.fill(watchText, "");
         nodeItem = new Object[n];
         nodeItemRun = new long[n];
+        hostKept = new Object[n];
         watchValue = new long[watches];
         behavioursOnly = new boolean[watches];
         volatileWatch = new boolean[watches];
@@ -1102,7 +1105,7 @@ public final class LogicEvaluator<K> {
         }
         long left = context.checksLeft();
         long pointsLeft = context.actionPointsLeft();
-        int queuedBefore = eachCount;
+        int queuedBefore = eachOrderCount;
         int served = 0;
         boolean capped = false;
         boolean broke = false;
@@ -1163,7 +1166,7 @@ public final class LogicEvaluator<K> {
             rerun = true;
             nextDirty[self] = true;
         }
-        trace.add(node.id, LogicLang.WHY_CALLS, served, eachCount - queuedBefore);
+        trace.add(node.id, LogicLang.WHY_CALLS, served, eachOrderCount - queuedBefore);
         if (capped) {
             trace.add(node.id, LogicLang.WHY_EACH_CAP, served,
                     Math.clamp(context.maxEachItems(), 1, ForEach.HARD_MAX_ITEMS));
@@ -1220,7 +1223,7 @@ public final class LogicEvaluator<K> {
         }
         long left = context.checksLeft();
         long pointsLeft = context.actionPointsLeft();
-        int queuedBefore = eachCount;
+        int queuedBefore = eachOrderCount;
         int checked = 0;
         boolean capped = false;
         boolean broke = false;
@@ -1259,7 +1262,7 @@ public final class LogicEvaluator<K> {
         }
         set(out + ForEach.OUT_CHECKED, checked);
         fire(out + ForEach.OUT_DONE);
-        trace.add(node.id, LogicLang.WHY_EACH, checked, eachCount - queuedBefore);
+        trace.add(node.id, LogicLang.WHY_EACH, checked, eachOrderCount - queuedBefore);
         if (capped) {
             trace.add(node.id, LogicLang.WHY_EACH_CAP, checked,
                     Math.clamp(context.maxEachItems(), 1, ForEach.HARD_MAX_ITEMS));
@@ -1653,7 +1656,7 @@ public final class LogicEvaluator<K> {
         @SuppressWarnings("unchecked") // keys hold only the Optional<NodeKey> the compiler made
         public Optional<NodeKey> key(String name) {
             CompiledNode<K> bound = node();
-            if ((bound.eachItem || bound.itemFrom >= 0) && name.equals(itemInput(bound))) {
+            if ((bound.eachItem || bound.itemFrom >= 0) && name.equals(behaving().itemInput)) {
                 // The item of a For each's pass, a call or a failed job: only known now.
                 K item = itemOf(bound);
                 return item instanceof NodeKey key ? Optional.of(key) : Optional.empty();
@@ -1842,7 +1845,7 @@ public final class LogicEvaluator<K> {
         @Override
         public @Nullable Object item(String name) {
             CompiledNode<K> bound = node();
-            if ((bound.eachItem || bound.itemFrom >= 0) && name.equals(itemInput(bound))) {
+            if ((bound.eachItem || bound.itemFrom >= 0) && name.equals(behaving().itemInput)) {
                 return itemOf(bound);
             }
             int s = setting(name);
@@ -1852,6 +1855,21 @@ public final class LogicEvaluator<K> {
         @Override
         public void charge(int checks) {
             cost += Math.max(0, checks);
+        }
+
+        @Override
+        public long run() {
+            return run;
+        }
+
+        @Override
+        public @Nullable Object kept() {
+            return hostKept[position];
+        }
+
+        @Override
+        public void keep(Object value) {
+            hostKept[position] = value;
         }
     }
 
@@ -1905,16 +1923,6 @@ public final class LogicEvaluator<K> {
         public @Nullable Object runItem() {
             return runItemRun == run ? runItem : null;
         }
-    }
-
-    /** The input a node's item, fluid or tag setting is named after, as the compiler resolves it. */
-    private static <K> String itemInput(CompiledNode<K> node) {
-        for (SettingSpec spec : node.type.settings()) {
-            if (spec.kind().holdsKey()) {
-                return spec.name();
-            }
-        }
-        return NodeTypes.ITEM_NAME;
     }
 
     /** The script context, bound to one script node while it runs. */

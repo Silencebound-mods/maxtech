@@ -63,8 +63,8 @@ class NodeTypesTest {
             }
             assertTrue(type.op().watch() == null || type.inputs().stream().noneMatch(p -> !p.type().fixed()),
                     type + " reads the network, so it takes no runtime inputs");
-            assertEquals(type.op().acts(), type.outputs(NodeSettings.empty()).isEmpty(),
-                    type + ": actions and only actions have no outputs");
+            assertEquals(type.op().acts() || type.category() == NodeCategory.ACT,
+                    type.outputs(NodeSettings.empty()).isEmpty(), type + ": actions and only actions have no outputs");
         }
     }
 
