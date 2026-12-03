@@ -78,7 +78,7 @@ public final class RuleCards {
      * "yes" when the language lower-cases the first letter of choice and port names inside a sentence ("Above" reads
      * "above"); any other text keeps them as the lang file writes them.
      */
-    static final String LOWER_WORDS = LogicLang.add("card.lower_words", "yes");
+    public static final String LOWER_WORDS = LogicLang.add("card.lower_words", "yes");
     // Memory nodes in REMEMBER.
     static final String MEM_LATCH = LogicLang.add("card.memory.latch", "on once %s");
     static final String MEM_LATCH_RESET = LogicLang.add("card.memory.latch_reset", "on once %s, until %s");

@@ -43,7 +43,7 @@ public final class GraphText {
     /** The longest text read at all, whatever the config allows; also the import packet's bound. */
     public static final int HARD_MAX_LENGTH = 65_536;
     /** Most bytes the decompressed data may hold. */
-    static final int MAX_DATA = 1 << 20;
+    public static final int MAX_DATA = 1 << 20;
     /** Longest graph name kept from a text (the controller's name limit). */
     public static final int MAX_NAME = 32;
     private static final int MAX_DEPTH = 32;

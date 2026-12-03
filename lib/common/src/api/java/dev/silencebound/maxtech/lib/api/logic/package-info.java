@@ -18,9 +18,10 @@
  * A node reads what changes outside the rule through watches ({@link LogicWatch}, of a {@link LogicWatchKind} its mod
  * registers): the host subscribes to them and wakes the rule when one changes, so nothing polls.
  * <p>
- * Experimental (Lib 0.41.0) while the engine moves from Storage into Lib. Storage's Logic Controller runs every
- * behaviour node, Storage's network reads among them (Lib 0.44.0); it takes no actions from behaviours and reads no
- * sensor readings yet. Any type may change in a Lib minor version.
+ * Experimental (Lib 0.41.0; ADR-0023). Storage's Logic Controller is the host today: it runs every behaviour node and
+ * carries out other mods' actions only when the controller's owner has the LOGIC access level on its network, and its
+ * sensors read every registered reading ({@code reading.<namespace:path>}). How to add nodes and readings:
+ * {@code docs/api/logic-addon.md}. Any type may change in a Lib minor version.
  */
 @ApiStatus.Experimental
 @NullMarked

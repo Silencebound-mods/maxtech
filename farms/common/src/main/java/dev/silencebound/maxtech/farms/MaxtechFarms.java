@@ -10,6 +10,7 @@ import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.registry.FarmsCreativeTab;
 import dev.silencebound.maxtech.farms.vat.VatMenu;
+import dev.silencebound.maxtech.farms.vat.VatReadings;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -36,5 +37,6 @@ public final class MaxtechFarms {
         HubMenu.MENU.register(Registrars.create(MOD_ID, Registries.MENU));
         MixerMenu.MENU.register(Registrars.create(MOD_ID, Registries.MENU));
         VatMenu.register(Registrars.create(MOD_ID, Registries.MENU));
+        VatReadings.init();
     }
 }

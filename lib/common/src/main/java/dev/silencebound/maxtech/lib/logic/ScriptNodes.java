@@ -134,7 +134,7 @@ public final class ScriptNodes {
     }
 
     /** The registered type {@code id}. */
-    static Optional<NodeType> byId(String id) {
+    public static Optional<NodeType> byId(String id) {
         synchronized (ScriptNodes.class) {
             return Optional.ofNullable(BY_ID.get(id));
         }
@@ -171,7 +171,7 @@ public final class ScriptNodes {
     }
 
     /** Forgets every script type; tests only. */
-    static synchronized void clearForTests() {
+    public static synchronized void clearForTests() {
         for (String id : BY_ID.keySet()) {
             LogicRegistry.unregisterForTests(id);
         }
