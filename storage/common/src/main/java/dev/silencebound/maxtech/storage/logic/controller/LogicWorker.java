@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
 import dev.silencebound.maxtech.storage.logic.nodes.ActionHost;
+import dev.silencebound.maxtech.storage.logic.nodes.CraftLookup;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageWatch;
@@ -178,6 +179,9 @@ public final class LogicWorker
             ItemMoveListener,
             NetworkState.TerminalWatcher {
     private static final Logger LOGGER = LogUtils.getLogger();
+    private static final byte OWNER_UNKNOWN = 0;
+    private static final byte OWNER_MAY = 1;
+    private static final byte OWNER_MAY_NOT = 2;
     /** Collected actions kept for area E and tests; the oldest go first. */
     public static final int KEPT_ACTIONS = 64;
 
@@ -432,8 +436,11 @@ public final class LogicWorker
         }
     }
 
-    // What service() hands out for ActionHost, the one service it offers: the worker itself, in one Optional.
-    private final Optional<ActionHost<LogicKey>> self = Optional.of(this);
+    // What service() hands out for ActionHost, the one service it offers: a view that only forwards the
+    // ActionHost calls, so an action cannot cast it to the worker. Made once.
+    private final Optional<ActionHost<LogicKey>> actionService = Optional.of(new Actions(this));
+    // What readService() hands out for CraftLookup, the one service nodes get while a rule evaluates.
+    private final Optional<CraftLookup<LogicKey>> crafts = Optional.of(new Crafts(this));
     private final NetworkDevice device;
     private final Host host;
     private final ObjectArrayList<Graph> graphs = new ObjectArrayList<>();
@@ -630,6 +637,8 @@ public final class LogicWorker
     private int redstone;
     /** The graph running now, for the action calls; -1 between runs. */
     private int running = -1;
+    // Whether the owner may run other mods' actions in the run in progress: OWNER_UNKNOWN until the first one asks.
+    private byte ownerLogic = OWNER_UNKNOWN;
     /** The game time of the run in progress, for the action calls. */
     private long now;
     /** Some running graph watches link load: the load watcher is bound. */
@@ -2964,6 +2973,7 @@ public final class LogicWorker
             graph.lastActions = 0;
             graph.lastRun = gameTime;
             running = g;
+            ownerLogic = OWNER_UNKNOWN;
             now = gameTime;
             depthNow = graph.pendingDepth;
             graph.pendingDepth = 0;
@@ -3455,15 +3465,125 @@ public final class LogicWorker
     }
 
     /**
-     * The services the worker offers actions: only {@link ActionHost}, through one {@code Optional} made once. Any
-     * other type, the worker's own class included, is empty, so another mod's action reaches nothing else of the
-     * worker.
+     * The services the worker offers actions: only {@link ActionHost}, through one {@code Optional} made once, as a
+     * view that is not the worker. Any other type, the worker's own class included, is empty, so another mod's action
+     * reaches nothing else of the worker.
      */
-    // Unchecked: self holds this worker, which is the ActionHost asked for.
+    // Unchecked: actionService holds the ActionHost asked for.
     @SuppressWarnings("unchecked")
     @Override
     public <T> Optional<T> service(Class<T> type) {
-        return type == ActionHost.class ? (Optional<T>) self : Optional.empty();
+        return type == ActionHost.class ? (Optional<T>) actionService : Optional.empty();
+    }
+
+    /**
+     * What nodes may use while a rule evaluates: only the read-only {@link CraftLookup}, as a view that is not the
+     * worker. Nodes act only through {@code NodeContext.act}, so another mod's node cannot skip {@link #perform}.
+     */
+    // Unchecked: crafts holds the CraftLookup asked for.
+    @SuppressWarnings("unchecked")
+    @Override
+    public <T> Optional<T> readService(Class<T> type) {
+        return type == CraftLookup.class ? (Optional<T>) crafts : Optional.empty();
+    }
+
+    /** The craft lookup nodes get: forwards to the worker without being it. */
+    private static final class Crafts implements CraftLookup<LogicKey> {
+        private final LogicWorker worker;
+
+        Crafts(LogicWorker worker) {
+            this.worker = worker;
+        }
+
+        @Override
+        public boolean craftRunning(LogicKey item, String label) {
+            return worker.craftRunning(item, label);
+        }
+    }
+
+    /** The action host actions get: forwards each {@link ActionHost} call to the worker without being it. */
+    private static final class Actions implements ActionHost<LogicKey> {
+        private final LogicWorker worker;
+
+        Actions(LogicWorker worker) {
+            this.worker = worker;
+        }
+
+        @Override
+        public void switchDevice(String label, boolean on) {
+            worker.switchDevice(label, on);
+        }
+
+        @Override
+        public void setPriority(String label, long priority) {
+            worker.setPriority(label, priority);
+        }
+
+        @Override
+        public void setPowerPriority(String label, long priority) {
+            worker.setPowerPriority(label, priority);
+        }
+
+        @Override
+        public void moveItems(LogicKey item, String from, String to, long amount) {
+            worker.moveItems(item, from, to, amount);
+        }
+
+        @Override
+        public void notify(String text, int channels) {
+            worker.notify(text, channels);
+        }
+
+        @Override
+        public String itemName(LogicKey item) {
+            return worker.itemName(item);
+        }
+
+        @Override
+        public void setFilter(String label, @Nullable LogicKey item, int slot, int portMode) {
+            worker.setFilter(label, item, slot, portMode);
+        }
+
+        @Override
+        public boolean craftRunning(LogicKey item, String label) {
+            return worker.craftRunning(item, label);
+        }
+
+        @Override
+        public void requestCraft(LogicKey item, long amount, String label) {
+            worker.requestCraft(item, amount, label);
+        }
+
+        @Override
+        public void cancelCraft(LogicKey item, boolean ownOnly) {
+            worker.cancelCraft(item, ownOnly);
+        }
+
+        @Override
+        public long sendToPool(LogicKey item, String label, long amount, int strategy, String idleValue, long idle,
+                long cursor) {
+            return worker.sendToPool(item, label, amount, strategy, idleValue, idle, cursor);
+        }
+
+        @Override
+        public void switchStockRule(String label, @Nullable LogicKey item, boolean on) {
+            worker.switchStockRule(label, item, on);
+        }
+
+        @Override
+        public void setStockAmount(String label, LogicKey item, int field, long amount) {
+            worker.setStockAmount(label, item, field, amount);
+        }
+
+        @Override
+        public void setTask(String name, boolean done) {
+            worker.setTask(name, done);
+        }
+
+        @Override
+        public void writeDisplay(String label, String text, long a, long b) {
+            worker.writeDisplay(label, text, a, b);
+        }
     }
 
     /** {@link #craftRunning(LogicKey, String)} on the own network; tests read it. */
@@ -3672,13 +3792,16 @@ public final class LogicWorker
     /**
      * Whether the controller's owner has at least the logic level on this network, as for editing its rules: the
      * network's security rules, else the owner security of the controller. An unowned controller has no owner to ask.
+     * Looked up once per run.
      */
     private boolean ownerMayLogic() {
-        if (!device.ownerRecord().isOwned()) {
-            return false;
+        if (ownerLogic == OWNER_UNKNOWN) {
+            ServerPlayer actor = device.ownerRecord().isOwned() ? actor() : null;
+            ownerLogic = actor != null && NetworkAccess.level(actor, device).atLeast(AccessLevel.LOGIC)
+                    ? OWNER_MAY
+                    : OWNER_MAY_NOT;
         }
-        ServerPlayer actor = actor();
-        return actor != null && NetworkAccess.level(actor, device).atLeast(AccessLevel.LOGIC);
+        return ownerLogic == OWNER_MAY;
     }
 
     /** Whether the graph running now simulates its actions. */

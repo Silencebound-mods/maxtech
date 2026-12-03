@@ -44,6 +44,9 @@ import dev.silencebound.maxtech.lib.api.logic.LogicServices;
 import dev.silencebound.maxtech.lib.api.logic.LogicSetting;
 import dev.silencebound.maxtech.lib.api.logic.LogicSettingKind;
 import dev.silencebound.maxtech.lib.api.logic.NodeAction;
+import dev.silencebound.maxtech.lib.api.logic.NodeContext;
+import dev.silencebound.maxtech.lib.logic.LogicContext;
+import dev.silencebound.maxtech.storage.logic.nodes.CraftLookup;
 import dev.silencebound.maxtech.lib.logic.GraphError;
 import dev.silencebound.maxtech.lib.logic.LogicEvaluator;
 import dev.silencebound.maxtech.lib.logic.LogicGraph;
@@ -809,13 +812,29 @@ public final class LogicActionGameTests {
             @Override
             public void perform(LogicServices host) {
                 DONE.merge(tag, 1, Integer::sum);
-                if (host.service(LogicWorker.class).isPresent() || host.service(Object.class).isPresent()) {
+                if (host.service(LogicWorker.class).isPresent() || host.service(Object.class).isPresent()
+                        || host.service(ActionHost.class).orElse(null) instanceof LogicWorker) {
                     DONE.merge(tag + LEAK, 1, Integer::sum);
                 }
             }
         }
 
         static final String LEAK = "/leak";
+        /** Counted when the node, while the rule evaluates, gets something that could act around the host's checks. */
+        static final String NODE_LEAK = "/node-leak";
+
+        /** Whether a node's services hand out the action service, or the worker under any type the node tries. */
+        static boolean leaks(NodeContext context) {
+            if (context.service(ActionHost.class).isPresent() || context.service(LogicWorker.class).isPresent()) {
+                return true;
+            }
+            for (Class<?> type : List.of(Object.class, CraftLookup.class, LogicContext.class)) {
+                if (context.service(type).orElse(null) instanceof LogicWorker) {
+                    return true;
+                }
+            }
+            return false;
+        }
 
         static final LogicNodeType TYPE = LogicRegistry
                 .register(LogicNodeType.builder("gametest", "gametest:marker").category(LogicCategory.ACT)
@@ -823,6 +842,9 @@ public final class LogicActionGameTests {
                                 LogicSettingKind.TEXT, 0, 0, 0, List.of(), false, "gui.gametest.logic.setting.tag"))
                         .behaviour(context -> {
                             if (context.fired("in")) {
+                                if (leaks(context)) {
+                                    DONE.merge(context.text("tag") + NODE_LEAK, 1, Integer::sum);
+                                }
                                 context.act(new Mark(context.text("tag")));
                             }
                         }).build());
@@ -859,16 +881,17 @@ public final class LogicActionGameTests {
         String tag = mode + "@" + helper.absolutePos(BlockPos.ZERO).toShortString();
         Marker.DONE.remove(tag);
         Marker.DONE.remove(tag + Marker.LEAK);
+        Marker.DONE.remove(tag + Marker.NODE_LEAK);
         LogicControllerBlockEntity entity = setUp(helper, "la_addon_" + mode);
         boolean secured = mode.equals("denied") || mode.equals("allowed");
         if (secured) {
             // A test player has a new id each time: the rule names the controller's owner itself.
-            ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "la_addon_owner_" + mode);
+            ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "lao_" + mode);
             entity.setOwner(OwnerRecord.of(owner));
             BlockPos core = NetworkGameTests.at(1);
             // The network is another player's: an unowned network's rules let anyone edit.
             NetworkGameTests.controllerEntity(helper, core)
-                    .setOwner(OwnerRecord.of(NetworkGameTests.player(helper.getLevel(), "la_addon_net_" + mode)));
+                    .setOwner(OwnerRecord.of(NetworkGameTests.player(helper.getLevel(), "lan_" + mode)));
             ControllerClusterGameTests.expansion(helper, core.above(), ExpansionContent.SECURITY_MODULE);
             NetworkGameTests.controllerEntity(helper, core)
                     .setSecurity(SecuritySettings.DEFAULT.withPlayer(owner.getUUID(), owner.getGameProfile().getName(),
@@ -906,6 +929,8 @@ public final class LogicActionGameTests {
                     }
                 }).thenIdle(3).thenExecute(() -> {
                     int done = Marker.DONE.getOrDefault(tag, 0);
+                    helper.assertValueEqual(Marker.DONE.getOrDefault(tag + Marker.NODE_LEAK, 0), 0,
+                            "the node got the action service or the worker while the rule evaluated");
                     switch (mode) {
                         case "real" -> {
                             helper.assertValueEqual(done, 1, "carried out once");
@@ -916,6 +941,15 @@ public final class LogicActionGameTests {
                             helper.assertValueEqual(Marker.DONE.getOrDefault(tag + Marker.LEAK, 0), 0,
                                     "the action reached more of the controller than its action service");
                             helper.assertTrue(entity.worker().service(ActionHost.class).isPresent(), "action service");
+                            helper.assertTrue(
+                                    !(entity.worker().service(ActionHost.class).orElseThrow() instanceof LogicWorker),
+                                    "the action service is the worker");
+                            helper.assertTrue(entity.worker().readService(ActionHost.class).isEmpty(),
+                                    "nodes get the action service");
+                            helper.assertTrue(
+                                    entity.worker().readService(CraftLookup.class).<Object>map(crafts -> crafts)
+                                            .filter(crafts -> !(crafts instanceof LogicWorker)).isPresent(),
+                                    "craft lookup");
                             helper.assertTrue(entity.worker().service(LogicWorker.class).isEmpty(),
                                     "the worker itself");
                             helper.assertTrue(entity.worker().service(Object.class).isEmpty(), "any object");

@@ -466,13 +466,19 @@ public final class StorageActions {
         }
         ((HostedNode) context).charge(LogicEvaluator.READ_COST);
         String network = context.label(NETWORK);
-        ActionHost<Object> jobs = StorageAction.host(context);
+        CraftLookup<Object> jobs = crafts(context);
         if (jobs != null && jobs.craftRunning(item, network)) {
             context.explain(LogicLang.WHY_CRAFT_RUNNING, 0, 0);
             return;
         }
         ask(context, item, Math.clamp(context.number(AMOUNT), 1, MAX), 0,
                 (c, it) -> new RequestCraft(it, c.label(NETWORK)));
+    }
+
+    /** The host's read-only craft lookup, or null when it offers none. */
+    @SuppressWarnings("unchecked") // the host's lookup takes the items its graphs hold
+    private static @Nullable CraftLookup<Object> crafts(NodeContext context) {
+        return context.service(CraftLookup.class).orElse(null);
     }
 
     // Checks the compiler runs.

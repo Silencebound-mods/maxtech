@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.lib.logic;
 
 import dev.silencebound.maxtech.storage.logic.nodes.ActionHost;
+import dev.silencebound.maxtech.storage.logic.nodes.CraftLookup;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.lib.api.logic.LogicWatchKind;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageWatch;
@@ -586,7 +587,11 @@ class LogicEvaluatorTest {
     }
 
     /** A context that only counts, so the allocation test measures the evaluator alone. */
-    private static final class CountingContext implements LogicContext<String>, ActionHost<String> {
+    private static final class CountingContext
+            implements
+                LogicContext<String>,
+                ActionHost<String>,
+                CraftLookup<String> {
         @Override
         public void setTask(String name, boolean done) {
         }
@@ -598,6 +603,12 @@ class LogicEvaluatorTest {
         @SuppressWarnings("unchecked") // self holds this, an instance of type
         public <T> java.util.Optional<T> service(Class<T> type) {
             return type.isInstance(this) ? (java.util.Optional<T>) self : java.util.Optional.empty();
+        }
+
+        @Override
+        @SuppressWarnings("unchecked") // self holds this, the CraftLookup asked for
+        public <T> java.util.Optional<T> readService(Class<T> type) {
+            return type == CraftLookup.class ? (java.util.Optional<T>) self : java.util.Optional.empty();
         }
 
         long value;

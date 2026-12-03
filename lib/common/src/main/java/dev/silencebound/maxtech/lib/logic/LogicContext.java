@@ -139,6 +139,16 @@ public interface LogicContext<K> extends LogicServices {
     }
 
     /**
+     * The host service of kind {@code type} a node may use while the rule evaluates, which is what
+     * {@link dev.silencebound.maxtech.lib.api.logic.NodeContext#service} hands out: only lookups that change nothing,
+     * never a service that acts and never the host itself, so every action goes through {@code NodeContext.act} and
+     * {@link #perform}, where the host checks it. Same {@code Optional} rules as {@link #service}. None by default.
+     */
+    default <T> Optional<T> readService(Class<T> type) {
+        return Optional.empty();
+    }
+
+    /**
      * Carries out {@code action}, which a behaviour node asked for in the run that just ended without error, with
      * {@code services} (this context's services and the {@link ActingNode}). The host decides whether: a simulating
      * rule records rather than acts, and the host checks access. Called in the order the run asked, each equal action

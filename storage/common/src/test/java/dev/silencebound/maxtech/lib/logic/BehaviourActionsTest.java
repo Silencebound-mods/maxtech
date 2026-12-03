@@ -201,17 +201,31 @@ class BehaviourActionsTest {
 
     @Test
     void aSettingInAForEachPassIsKeptPerItem() {
-        // For each ore: set its value to its count. A setting, but each item its own target, so all three are kept.
+        // For each ore: set its value to its count, then to its count plus one; each item is its own target, so the
+        // later value replaces the earlier one per item, and the core's call keeps the item of each pass. Outside the
+        // pass the core's shared variable is set twice: the later value replaces the first in its place.
         CompiledGraph<String> graph = new TestGraph().node(1, NodeTypes.GRAPH_START)
                 .node(2, NodeTypes.FOR_EACH, s -> s.withText("source", "tag").withItem("tag", "#ores"))
-                .node(3, StorageNodes.ITEM_COUNT).node(4, SETS_FOR).wire(1, "started", 2, "do")
-                .wire(2, "item", 3, "item").wire(2, "each", 4, "in").wire(2, "item", 4, "item")
-                .wire(3, "count", 4, "value").compiled();
+                .node(3, StorageNodes.ITEM_COUNT).node(4, SETS_FOR)
+                .node(5, NodeTypes.MATH, s -> s.withText("operation", "add").withNumber("b", 1)).node(6, SETS_FOR)
+                .node(7, NodeTypes.RUN_RULE, s -> s.withText("rule", "keep").withText("item_param", "item"))
+                .node(8, NodeTypes.SET_SHARED_VARIABLE, s -> s.withText("name", "ores").withNumber("value", 1))
+                .node(9, NodeTypes.SET_SHARED_VARIABLE, s -> s.withText("name", "ores").withNumber("value", 2))
+                .wire(1, "started", 2, "do").wire(2, "item", 3, "item").wire(2, "each", 4, "in")
+                .wire(2, "item", 4, "item").wire(3, "count", 4, "value").wire(3, "count", 5, "a")
+                .wire(2, "each", 6, "in").wire(2, "item", 6, "item").wire(5, "result", 6, "value")
+                .wire(2, "each", 7, "do").wire(2, "item", 7, "item").wire(1, "started", 8, "do")
+                .wire(2, "done", 9, "do").compiled();
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
         FakeContext context = new FakeContext().count("gold", 10).count("iron", 2_000).count("copper", 999);
         context.tags.put("#ores", List.of("gold", "iron", "copper"));
         evaluator.run(context, 0);
-        assertEquals(List.of("set gold 10", "set iron 2000", "set copper 999"), context.take());
-        assertEquals(3, evaluator.lastActions());
+        List<String> actions = context.take();
+        assertEquals(List.of("set gold 11", "set iron 2001", "set copper 1000"),
+                actions.stream().filter(line -> line.startsWith("set ")).toList(), "the later setting per item");
+        assertEquals(List.of("run keep item=gold =0", "run keep item=iron =0", "run keep item=copper =0"),
+                actions.stream().filter(line -> line.startsWith("run ")).toList(), "a call per item");
+        assertEquals(List.of("variable ores 2"), actions.stream().filter(line -> line.startsWith("variable ")).toList(),
+                "the later variable value");
     }
 }

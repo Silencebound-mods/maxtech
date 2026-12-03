@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.lib.logic;
 
 import dev.silencebound.maxtech.storage.logic.nodes.ActionHost;
+import dev.silencebound.maxtech.storage.logic.nodes.CraftLookup;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import java.io.IOException;
@@ -42,7 +43,7 @@ class LogicCostBenchmark {
     private static long sink;
 
     /** Reads cost nothing beyond an array index; actions only count. Values flip with the phase. */
-    private static final class BenchContext implements LogicContext<String>, ActionHost<String> {
+    private static final class BenchContext implements LogicContext<String>, ActionHost<String>, CraftLookup<String> {
         @Override
         public void setTask(String name, boolean done) {
         }
@@ -54,6 +55,12 @@ class LogicCostBenchmark {
         @SuppressWarnings("unchecked") // self holds this, an instance of type
         public <T> java.util.Optional<T> service(Class<T> type) {
             return type.isInstance(this) ? (java.util.Optional<T>) self : java.util.Optional.empty();
+        }
+
+        @Override
+        @SuppressWarnings("unchecked") // self holds this, the CraftLookup asked for
+        public <T> java.util.Optional<T> readService(Class<T> type) {
+            return type == CraftLookup.class ? (java.util.Optional<T>) self : java.util.Optional.empty();
         }
 
         long phase;

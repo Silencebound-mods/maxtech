@@ -1594,8 +1594,9 @@ public final class LogicEvaluator<K> {
 
         @Override
         public <T> Optional<T> service(Class<T> type) {
+            // Only the host's read services: a node acts through act(), never by calling the host directly.
             LogicContext<K> context = host;
-            return context == null ? Optional.empty() : context.service(type);
+            return context == null ? Optional.empty() : context.readService(type);
         }
 
         @Override
