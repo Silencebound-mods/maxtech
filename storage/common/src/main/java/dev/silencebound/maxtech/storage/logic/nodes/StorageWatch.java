@@ -92,7 +92,12 @@ public enum StorageWatch implements LogicWatchKind {
      * {@code TaskNames.logicName} writes them): its goal's progress shifted left by one, with bit 0 set while it is
      * done.
      */
-    TASK("task", false);
+    TASK("task", false),
+    /**
+     * How many alarms of the network's controller are active, of the kind the watch's number names
+     * ({@code AlarmKind.id() + 1}, 0 for any kind).
+     */
+    ALARMS("alarms", false);
 
     /** {@link #STOCK} value: the rule's keep amount. */
     public static final long STOCK_KEEP = 0;

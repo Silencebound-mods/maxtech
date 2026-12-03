@@ -832,10 +832,7 @@ public final class NodeTypes {
                 watches, behaviour, hints, PortShape.ALL);
     }
 
-    /**
-     * {@link #registerHosted(String, String, NodeCategory, List, List, List, int, int, int, boolean, List, NodeBehaviour, NodeHints)}
-     * for a type whose settings pick the ports it shows ({@code shape}).
-     */
+    /** The registration above for a type whose settings pick the ports it shows ({@code shape}). */
     public static NodeType registerHosted(String id, String english, NodeCategory category, List<Port> inputs,
             List<Port> outputs, List<SettingSpec> settings, int cost, int actionPoints, int memory, boolean common,
             List<LogicWatch> watches, NodeBehaviour behaviour, NodeHints hints, PortShape shape) {

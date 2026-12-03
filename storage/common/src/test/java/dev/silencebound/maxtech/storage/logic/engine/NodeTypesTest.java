@@ -63,6 +63,7 @@ class NodeTypesTest {
                         case NUMBER -> SettingKind.NUMBER;
                         case ITEM -> SettingKind.ITEM;
                         case LABEL -> SettingKind.LABEL;
+                        case TEXT -> SettingKind.TEXT;
                         default ->
                             throw new AssertionError(type + "." + port.name() + " cannot fall back to a setting");
                     };

@@ -732,6 +732,8 @@ public final class StorageServerConfig {
     public static final IntSupplier LOGIC_FOR_EACH_MAX_ITEMS;
     /** Most entries a list wire of a rule holds ({@code logic.listMaxItems}). */
     public static final IntSupplier LOGIC_LIST_MAX_ITEMS;
+    /** Shortest cooldown of an alert node, in seconds ({@code logic.alertMinCooldownSeconds}). */
+    public static final IntSupplier LOGIC_ALERT_MIN_COOLDOWN;
     /** FE a logic remote holds ({@code logic.remote.energyCapacity}, M7L2). */
     public static final IntSupplier LOGIC_REMOTE_ENERGY_CAPACITY;
     /** FE per transfer a charger puts into a logic remote ({@code logic.remote.maxInput}, M7L2). */
@@ -812,6 +814,11 @@ public final class StorageServerConfig {
                 .comment("Most entries a list in a rule holds (Make a list, Top of a list and the other list nodes);",
                         "a list stops there. At most " + LogicList.MAX_SIZE + ".")
                 .defineInRange("listMaxItems", CONFIG.intDefault("logic.listMaxItems"), 1, LogicList.MAX_SIZE);
+        LOGIC_ALERT_MIN_COOLDOWN = builder
+                .comment("Shortest time in seconds between two alerts of one Alert node; a node set shorter waits",
+                        "this long.")
+                .defineInRange("alertMinCooldownSeconds", CONFIG.intDefault("logic.alertMinCooldownSeconds"), 1,
+                        86_400);
         builder.push("remote");
         LOGIC_REMOTE_ENERGY_CAPACITY = builder
                 .comment("MU a logic remote holds. It charges in any FE charger; one that cannot pay an operation",

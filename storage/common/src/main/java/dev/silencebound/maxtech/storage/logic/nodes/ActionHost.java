@@ -58,6 +58,14 @@ public interface ActionHost<K> {
     /** Post {@code text} (the player's own words) to the channels set in {@code channels} (the CHANNEL bits). */
     void notify(String text, int channels);
 
+    /**
+     * Raise an alert with {@code text}: with {@code sound} a sound and with {@code toast} a toast for the players of
+     * the network owner's team within {@code radius} blocks of the controller, and with {@code chat} a chat line for
+     * every online player of that team. Does nothing by default.
+     */
+    default void alert(String text, boolean sound, boolean toast, boolean chat, int radius) {
+    }
+
     /** The name a notice shows for {@code item} in place of {@code {item}} (a failed job's missing item, M7L2). */
     default String itemName(K item) {
         return item.toString();

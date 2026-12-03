@@ -1821,7 +1821,12 @@ public final class LogicEvaluator<K> {
                 throw new IllegalArgumentException("This node has no list input called " + name);
             }
             int slot = node().in[i];
-            return slot >= 0 && objects[slot] instanceof LiveList list ? list : NO_LIST;
+            if (slot >= 0 && objects[slot] instanceof LiveList list) {
+                // A lower limit (the server's config) holds at once, also for a list written before it changed.
+                list.trim(listLimit());
+                return list;
+            }
+            return NO_LIST;
         }
 
         @Override

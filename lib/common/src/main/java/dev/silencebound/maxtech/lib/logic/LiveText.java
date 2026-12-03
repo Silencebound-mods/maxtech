@@ -16,9 +16,12 @@ public final class LiveText implements CharSequence {
         set(initial);
     }
 
-    /** Sets the text to {@code value}, cut at {@link NodeContext#MAX_TEXT}; whether it changed. */
+    /**
+     * Sets the text to {@code value}, cut at {@link NodeContext#MAX_TEXT} characters (one fewer when the cut would
+     * split a surrogate pair); whether it changed.
+     */
     boolean set(CharSequence value) {
-        int length = Math.min(value.length(), NodeContext.MAX_TEXT);
+        int length = cut(value);
         if (length == text.length()) {
             boolean same = true;
             for (int i = 0; i < length; i++) {
@@ -35,6 +38,15 @@ public final class LiveText implements CharSequence {
         text.append(value, 0, length);
         string = null;
         return true;
+    }
+
+    /** How many characters of {@code value} a text keeps. */
+    static int cut(CharSequence value) {
+        int length = Math.min(value.length(), NodeContext.MAX_TEXT);
+        if (length < value.length() && length > 0 && Character.isHighSurrogate(value.charAt(length - 1))) {
+            length--;
+        }
+        return length;
     }
 
     /** The text as a {@code String}; the same instance until it changes. */

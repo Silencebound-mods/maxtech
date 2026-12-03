@@ -32,6 +32,8 @@ Count and value events fire when a value **crosses** a limit; **switch-back** is
 | Day or night begins | day or night starts | day began, night began |
 | Weather changes | the weather changes | changed, weather |
 | Items move in or out | items pass a labelled device | moved, amount |
+| Item arrives or leaves | the first of an item comes in, or the last goes | arrived, left, present |
+| Alarm raised or cleared | a [controller alarm](controller.md#alarms) of one kind, or any | raised, cleared, active alarms |
 | Player nearby | a player comes or leaves | came, left, players |
 | Player opens a terminal | a terminal opens | opened |
 | Run by another rule | another graph runs this one | run |
@@ -138,11 +140,15 @@ Actions run together at the end of a run and change only devices the controller'
 | Send to pool | shares items over idle pool members |
 | Set port filter | a [port](ports.md) filter slot |
 | Notify | log, toast, chat or display |
+| Alert | sound and toast for the team nearby, team chat; at most once per cooldown |
 | Write to display | text with {a} and {b} |
 | Set task | ticks or opens a display task |
 | Set shared variable | number or yes/no |
 | Switch stock rule, Set stock amount | a keeper rule on or off; keep, restart, batch |
 | Run another rule | runs a graph of this controller |
+
+A [Text format](#text-format) wired into the "text" input of Notify, Alert or Write to display replaces its message.
+An alert waits at least <Config key="logic.alertMinCooldownSeconds" unit="seconds" /> between two alerts.
 
 Limits: <Config key="logic.maxVariables" /> variables, rules calling rules <Config key="logic.maxRuleDepth" /> deep,
 a display written every <Config key="logic.displayWriteTicks" unit="ticks" /> at most.

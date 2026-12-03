@@ -17,7 +17,7 @@ class StorageWatchSavedNamesTest {
     void storageKindsKeepTheirSavedNames() {
         assertEquals(Set.of("ITEM_COUNT", "POWER", "JOB_FINISHED", "SENSOR", "DEVICE", "LOAD", "DEVICE_COUNT", "FULL",
                 "ENERGY", "ENERGY_CAPACITY", "BYTES_USED", "BYTES_TOTAL", "CRAFT_JOBS", "CRAFT_CPUS", "ITEM_MOVES",
-                "CRAFT_FAILED", "TERMINAL_OPENED", "STOCK", "POOL", "POOL_IDLE", "SHED_LEVEL", "TASK"),
+                "CRAFT_FAILED", "TERMINAL_OPENED", "STOCK", "POOL", "POOL_IDLE", "SHED_LEVEL", "TASK", "ALARMS"),
                 names(StorageWatch.values()));
     }
 
