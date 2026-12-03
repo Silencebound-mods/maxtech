@@ -5,11 +5,18 @@ name: Review gate
 # pull_request_review on a fork PR gets a read-only token and cannot set the status (the owner merges those by hand).
 # pull_request_review runs this workflow file from the PR's merge ref, so a same-repo branch could change it; the
 # script itself always comes from main, and only people with write access can push such a branch.
+#
+# Merge queue: branch protection requires review-gate on the queue's commit too, but that commit is new and has no
+# reviews. A PR can only enter the queue once its own review-gate status is green on its head, so the queued commit
+# inherits that verdict: the queued job (script from the base commit, not the queue ref) reads the PR number from the queue ref, requires
+# that PR's head to have review-gate success and sets the same state on the queued commit. A push to the PR
+# removes it from the queue, and the gate runs again on the new head before it can re-enter.
 on:
   pull_request_target:
     types: [opened, reopened, synchronize, labeled, unlabeled, ready_for_review]
   pull_request_review:
     types: [submitted, edited, dismissed]
+  merge_group:
 
 permissions:
   contents: read
@@ -17,11 +24,12 @@ permissions:
   statuses: write
 
 concurrency:
-  group: review-gate-${{ github.event.pull_request.number }}
+  group: review-gate-${{ github.event.pull_request.number || github.event.merge_group.head_sha }}
   cancel-in-progress: false
 
 jobs:
   gate:
+    if: github.event_name != 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -34,4 +42,23 @@ jobs:
       - name: Set the review-gate status
         env:
           GH_TOKEN: ${{ github.token }}
+          REVIEW_GATE_REVIEWERS: ${{ vars.REVIEW_GATE_REVIEWERS || 'Silencebound' }}
         run: bash .github/scripts/review-gate.sh "${{ github.repository }}" "${{ github.event.pull_request.number }}"
+
+  queued:
+    if: github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout from the base branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.merge_group.base_sha }}
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: false
+      - name: Carry the PR's review-gate status to the queued commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.merge_group.head_sha }}
+          HEAD_REF: ${{ github.event.merge_group.head_ref }}
+        run: bash .github/scripts/review-gate-queued.sh "$GITHUB_REPOSITORY" "$HEAD_REF" "$SHA"

@@ -67,4 +67,9 @@ git mv lib/common/src/main/java/Moved.java docs/moved/Moved.java
 git commit -q -m move
 out=$(GITHUB_EVENT_NAME=pull_request bash "$script" HEAD^1 HEAD)
 expect "rename from lib into docs" "$out" lib=true docs_only=false
+# A merge-queue entry diffs against merge_group.base_sha, which can be several commits back (entries queued ahead).
+flags storage/common/src/main/Queued.java >/dev/null
+flags docs/queued.md >/dev/null
+out=$(GITHUB_EVENT_NAME=merge_group bash "$script" HEAD~2 HEAD)
+expect "merge queue base two commits back" "$out" storage=true docs_only=false
 echo "changed-areas tests passed"
