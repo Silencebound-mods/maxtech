@@ -12,6 +12,7 @@ import dev.silencebound.maxtech.storage.crafting.pattern.PatternTable;
 import dev.silencebound.maxtech.storage.crafting.plan.PlanTree;
 import dev.silencebound.maxtech.storage.crafting.worker.WorkerDispatch;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
+import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
@@ -78,13 +79,58 @@ public final class JobDriver {
     }
 
     /**
+     * The job's network for this run, after moving {@code run.origin} when a split or a break left it apart from the
+     * job (owner 2026-12-03): to the piece with the job's CPU when the CPU was on the job's own network, else to the
+     * piece with the job's controller. A piece with neither keeps the origin, and the job pauses unpowered until the
+     * network is joined again. The new origin is saved with the run. A few lookups and no allocation while nothing
+     * changed; null when the origin is in no network and nothing took its place (the caller falls back to the CPU's).
+     */
+    static @Nullable NetworkState anchor(ServerLevel level, JobRun run, @Nullable NetworkState cpuNetwork) {
+        NetworkState origin = network(level, run.origin);
+        if (cpuNetwork != null && origin == cpuNetwork) {
+            run.cpuLocal = true;
+            return remember(run, origin);
+        }
+        if (cpuNetwork != null && origin != null && origin.linkedTo(cpuNetwork)) {
+            // A CPU on a linked network (a subnet's) runs the job; it is not a piece of the job's network.
+            run.cpuLocal = false;
+        } else if (cpuNetwork != null && run.cpuLocal) {
+            // The CPU ran on the job's network, so its piece is one of the job's: the job follows the CPU.
+            return reanchor(run, cpuNetwork);
+        }
+        if (origin != null && origin.controllerDevice() != null) {
+            return remember(run, origin);
+        }
+        NetworkState controlled = run.controllerAt == Long.MIN_VALUE ? null : network(level, run.controllerAt);
+        if (controlled != null && controlled != origin && controlled.controllerDevice() != null) {
+            return reanchor(run, controlled);
+        }
+        return origin;
+    }
+
+    private static NetworkState remember(JobRun run, NetworkState network) {
+        NetworkDevice controller = network.controllerDevice();
+        run.controllerAt = controller == null ? Long.MIN_VALUE : controller.nodePos();
+        return network;
+    }
+
+    private static NetworkState reanchor(JobRun run, NetworkState network) {
+        long node = QueueBackgroundCrafting.origin(network);
+        if (node != Long.MIN_VALUE && node != run.origin) {
+            run.origin = node;
+            run.changed();
+        }
+        return remember(run, network);
+    }
+
+    /**
      * One run: returns the ticks until the next one, {@link #WAIT}, or {@link #DONE}, {@link #PARTIAL} or
      * {@link #CANCELLED} when the job ended (the caller tells the queue).
      */
     public int run(ServerLevel level, CraftingJob job, JobRun run, Limits limits, @Nullable NetworkState cpuNetwork,
             long gameTime) {
         run.lockHeld = false;
-        NetworkState network = network(level, run.origin);
+        NetworkState network = anchor(level, run, cpuNetwork);
         if (network == null) {
             network = cpuNetwork;
         }

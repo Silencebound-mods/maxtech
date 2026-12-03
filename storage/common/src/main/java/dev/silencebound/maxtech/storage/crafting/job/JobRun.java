@@ -81,7 +81,8 @@ public final class JobRun {
             run -> Pair.of(run.save(), new More(run.handed, run.startedAt)));
 
     private final UUID job;
-    final long origin;
+    /** A node of the job's network; moved to another node of it when a split or a break leaves it elsewhere. */
+    long origin;
     long cpu = NO_CPU;
     boolean started;
     long[] sent;
@@ -136,6 +137,13 @@ public final class JobRun {
     boolean lockHeld;
     long lastCharge = Long.MIN_VALUE;
     long lastProgress;
+    /**
+     * Whether the CPU was on the job's own network at its last run, so a later split that parts them leaves the CPU on
+     * a piece of that network rather than on a linked one. Not saved: unknown until the first run after a load.
+     */
+    boolean cpuLocal;
+    /** The node of the controller in charge of the job's network at its last run, or {@code Long.MIN_VALUE}. */
+    long controllerAt = Long.MIN_VALUE;
     /** Networks whose outputs this job counts: its own, the CPU's and the linked ones; refreshed by each CPU run. */
     final ObjectArrayList<NetworkState> claimNetworks = new ObjectArrayList<>(2);
     /** Who hears when the job ends; not saved, so a restart drops it (documented for background requesters). */

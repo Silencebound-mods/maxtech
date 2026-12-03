@@ -51,6 +51,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -77,7 +78,8 @@ public final class CraftingCpuGameTests {
     private static final String[] NAMES = {"cpu_cluster_forms", "cpu_job_lifecycle", "cpu_cancel_returns",
             "cpu_partial_and_resume", "cpu_unpowered_stalls", "cpu_queue_order_and_fit", "cpu_subnet_shares",
             "cpu_background_job", "cpu_cancel_while_unloaded", "cpu_outputs_reserved",
-            "cpu_job_through_controller_join", "cpu_cluster_changes_keep_job", "cpu_reload_keeps_job"};
+            "cpu_job_through_controller_join", "cpu_cluster_changes_keep_job", "cpu_reload_keeps_job",
+            "cpu_split_origin_to_controller", "cpu_split_origin_pauses"};
     /** One run of a CPU working a job, mean. */
     private static final long RUN_BUDGET_NANOS = 200_000;
     private static final StoredKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
@@ -105,6 +107,8 @@ public final class CraftingCpuGameTests {
         register(NAMES[10], CraftingCpuGameTests::jobThroughControllerJoin);
         register(NAMES[11], CraftingCpuGameTests::clusterChangesKeepJob);
         register(NAMES[12], CraftingCpuGameTests::reloadKeepsJob);
+        register(NAMES[13], CraftingCpuGameTests::splitToController);
+        register(NAMES[14], CraftingCpuGameTests::splitPauses);
         register(CLASSIC, CraftingCpuGameTests::classicRefuses);
         register(FURNACE, CraftingCpuGameTests::furnaceEndToEnd);
         register(PERF, CraftingCpuGameTests::perf);
@@ -629,6 +633,128 @@ public final class CraftingCpuGameTests {
             helper.assertTrue(job.id().equals(cpu(helper, cpu).job()), "the parent's job on the subnet's CPU");
         }).thenWaitUntil(() -> helper.assertValueEqual(childHost.pushed, 1, "sent to the subnet's provider"))
                 .thenSucceed();
+    }
+
+    /**
+     * A parent network with the controller, the stick host and storage; its only CPU on a subnet that shares up; a
+     * cable branch above the controller, two long ({@code cables}: the near one, then the far one, the job's origin).
+     * The returned sequence waits until the networks formed and are powered, then submits the sticks job into
+     * {@code id}.
+     */
+    private static GameTestSequence splitSetUp(GameTestHelper helper, BlockPos[] cables, UUID[] id) {
+        BlockPos controller = NetworkGameTests.controller(helper, 1);
+        BlockPos hostPos = NetworkGameTests.at(2);
+        helper.setBlock(hostPos, CraftingTestContent.HOST.get());
+        GameTestHelpers.getBlockEntity(helper, hostPos, CraftingTestContent.Host.class).setPatterns(List.of(STICKS));
+        NetworkGameTests.device(helper, NetworkGameTests.at(2).south());
+        SubnetBlockEntity subnet = SubnetGameTests.subnet(helper, NetworkGameTests.at(3), Direction.WEST);
+        BlockPos cpu = NetworkGameTests.at(4);
+        helper.setBlock(cpu, CpuContent.CORE_1.get());
+        cables[0] = controller.above();
+        cables[1] = controller.above(2);
+        for (BlockPos cable : cables) {
+            ConduitBlock.placeConduit(helper.getLevel(), helper.absolutePos(cable),
+                    CableContent.STORAGE_CABLE_TIER_1.type().get(), null);
+        }
+        return helper.startSequence().thenWaitUntil(() -> {
+            NetworkState parent = NetworkGameTests.state(helper, controller);
+            helper.assertTrue(subnet.parent() == parent, "uplink in the parent");
+            helper.assertTrue(NetworkGameTests.state(helper, cables[1]) == parent, "the branch in the parent");
+        }).thenExecute(() -> {
+            NetworkGameTests.power(helper, controller, 1_000_000);
+            subnet.buffer().receive(1_000_000);
+            subnet.setMode(SubnetMode.SHARES_UP);
+        }).thenIdle(2).thenExecute(() -> {
+            NetworkState parent = NetworkGameTests.state(helper, controller);
+            NetworkGameTests.insert(parent, PLANKS, 2);
+            CraftingPlanner.Result plan = CraftingPlanner.planNow(parent, STICK, 4);
+            JobQueue.Submission submission = JobQueue.submit(parent, helper.absolutePos(cables[1]).asLong(), plan,
+                    JobQueue.Request.player(UUID.randomUUID()));
+            id[0] = submission.job().orElseThrow(() -> new GameTestAssertException("refused")).id();
+            helper.assertTrue(id[0].equals(cpu(helper, cpu).job()), "the parent's job on the subnet's CPU");
+        });
+    }
+
+    private static JobRun run(GameTestHelper helper, UUID id) {
+        JobRun run = JobQueue.progress(helper.getLevel(), id);
+        if (run == null) {
+            throw new GameTestAssertException("no run for the job");
+        }
+        return run;
+    }
+
+    /**
+     * The CPU is on a subnet, so no piece of the job's network has it: a broken cable that cuts the origin off moves
+     * the origin to the piece with the controller (owner 2026-12-03), where the job finishes.
+     */
+    private static void splitToController(GameTestHelper helper) {
+        BlockPos[] cables = new BlockPos[2];
+        BlockPos controller = NetworkGameTests.at(1);
+        UUID[] id = new UUID[1];
+        long[] origin = new long[1];
+        GameTestSequence sequence = splitSetUp(helper, cables, id);
+        CraftingTestContent.Host host = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(2),
+                CraftingTestContent.Host.class);
+        sequence.thenWaitUntil(() -> {
+            helper.assertValueEqual(host.pushed, 1, "sent to the host");
+        }).thenExecute(() -> {
+            origin[0] = run(helper, id[0]).origin();
+            helper.destroyBlock(cables[0]);
+        }).thenWaitUntil(() -> {
+            NetworkState parent = NetworkGameTests.state(helper, controller);
+            helper.assertTrue(
+                    run(helper, id[0]).origin() != origin[0] && parent.nodes().contains(run(helper, id[0]).origin()),
+                    "the origin moved to the controller");
+        }).thenExecute(() -> offer(NetworkGameTests.state(helper, controller), STICK, 4, true))
+                .thenWaitUntil(() -> helper.assertTrue(job(helper, id[0]) == null, "the job finished"))
+                .thenExecute(() -> {
+                    NetworkState parent = NetworkGameTests.state(helper, controller);
+                    helper.assertValueEqual(parent.contents().amount(STICK), 4L, "the sticks");
+                    helper.assertValueEqual(parent.contents().amount(PLANKS), 0L, "the planks went to the host");
+                }).thenSucceed();
+    }
+
+    /**
+     * Breaking the controller cuts the origin's cable off: no piece has the CPU (it is on a subnet) or the controller,
+     * so the job keeps its origin and pauses, holding on to what it has. Once the controller is back and the network
+     * joined again, it finishes.
+     */
+    private static void splitPauses(GameTestHelper helper) {
+        BlockPos[] cables = new BlockPos[2];
+        BlockPos controller = NetworkGameTests.at(1);
+        UUID[] id = new UUID[1];
+        long[] origin = new long[1];
+        GameTestSequence sequence = splitSetUp(helper, cables, id);
+        CraftingTestContent.Host host = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(2),
+                CraftingTestContent.Host.class);
+        sequence.thenWaitUntil(() -> {
+            helper.assertValueEqual(host.pushed, 1, "sent to the host");
+        }).thenExecute(() -> {
+            origin[0] = run(helper, id[0]).origin();
+            helper.destroyBlock(controller);
+        }).thenIdle(60).thenExecute(() -> {
+            JobRun run = run(helper, id[0]);
+            helper.assertValueEqual(state(helper, id[0]), JobState.RUNNING, "still running");
+            helper.assertValueEqual(run.origin(), origin[0], "the origin stays");
+            helper.assertTrue(run.stalled(), "paused");
+            helper.assertValueEqual(run.sent(0), 1L, "the craft stays sent");
+            NetworkState rest = NetworkGameTests.state(helper, NetworkGameTests.at(2));
+            helper.assertValueEqual(rest.contents().amount(PLANKS), 0L, "no planks came back");
+            helper.assertValueEqual(rest.contents().amount(STICK), 0L, "no sticks yet");
+            NetworkGameTests.controller(helper, 1);
+        }).thenWaitUntil(() -> {
+            NetworkState parent = NetworkGameTests.state(helper, controller);
+            helper.assertTrue(NetworkGameTests.state(helper, cables[1]) == parent, "joined again");
+        }).thenExecute(() -> NetworkGameTests.power(helper, controller, 1_000_000))
+                .thenWaitUntil(
+                        () -> helper.assertTrue(NetworkGameTests.state(helper, controller).isPowered(), "powered"))
+                .thenExecute(() -> offer(NetworkGameTests.state(helper, controller), STICK, 4, true))
+                .thenWaitUntil(() -> helper.assertTrue(job(helper, id[0]) == null, "the job finished"))
+                .thenExecute(() -> {
+                    NetworkState parent = NetworkGameTests.state(helper, controller);
+                    helper.assertValueEqual(parent.contents().amount(STICK), 4L, "the sticks, once");
+                    helper.assertValueEqual(parent.contents().amount(PLANKS), 0L, "the planks went to the host");
+                }).thenSucceed();
     }
 
     /**
