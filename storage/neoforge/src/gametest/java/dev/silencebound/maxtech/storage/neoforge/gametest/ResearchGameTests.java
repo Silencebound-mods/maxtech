@@ -37,6 +37,7 @@ import dev.silencebound.maxtech.storage.research.StorageResearch;
 import dev.silencebound.maxtech.storage.research.TaskOption;
 import dev.silencebound.maxtech.storage.research.TaskType;
 import dev.silencebound.maxtech.storage.research.puzzle.PuzzlePayloads;
+import dev.silencebound.maxtech.storage.showcase.Site;
 import dev.silencebound.maxtech.storage.research.puzzle.PuzzleSessions;
 import dev.silencebound.maxtech.storage.research.puzzle.PuzzleType;
 import dev.silencebound.maxtech.storage.research.puzzle.PuzzleTypes;
@@ -62,6 +63,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.TagParser;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ClientInformation;
@@ -109,6 +111,8 @@ public final class ResearchGameTests {
         plain("research_saves_and_loads", ResearchGameTests::savesAndLoads);
         plain("research_unlock_checks", ResearchGameTests::unlockChecks);
         plain("research_puzzle_completes_node", ResearchGameTests::puzzle);
+        plain("research_bulk_grant_posts_one_line", ResearchGameTests::bulkGrantOneLine);
+        plain("research_single_completion_posts_own_line", ResearchGameTests::singleCompletionOwnLine);
         plain("research_legacy_save_imports", ResearchGameTests::legacyImport);
         plain("research_legacy_save_backup", ResearchGameTests::legacyBackup);
         function("research_off_by_config_wakes_machine", ResearchGameTests::offWakesMachine);
@@ -629,6 +633,46 @@ public final class ResearchGameTests {
         NetworkGameTests.power(helper, controller, 10_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         return StorageResearch.team(owner);
+    }
+
+    private static List<String> keys(List<Component> messages) {
+        List<String> keys = new ArrayList<>();
+        for (Component message : messages) {
+            if (message.getContents() instanceof TranslatableContents translatable) {
+                keys.add(translatable.getKey());
+            }
+        }
+        return keys;
+    }
+
+    /** Granting every research at once (the showcase) posts one summary line, not one per entry. */
+    private static void bulkGrantOneLine(GameTestHelper helper) {
+        List<Component> messages = new ArrayList<>();
+        ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "research_bulk");
+        StorageResearch.watchMessages((team, message) -> messages.add(message));
+        try {
+            Site.completeResearch(player);
+        } finally {
+            StorageResearch.watchMessages(null);
+        }
+        helper.assertValueEqual(keys(messages), List.of(StorageResearch.COMPLETE_MANY_KEY), "one summary line");
+        helper.succeed();
+    }
+
+    /** A completion in normal play still posts its own line. */
+    private static void singleCompletionOwnLine(GameTestHelper helper) {
+        List<Component> messages = new ArrayList<>();
+        ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "research_single");
+        StorageResearch.watchMessages((team, message) -> messages.add(message));
+        try {
+            ResearchState team = StorageResearch.team(player);
+            Research.addPoints(team, 100);
+            Research.spendPoints(team, FAMILY_MASKS);
+        } finally {
+            StorageResearch.watchMessages(null);
+        }
+        helper.assertValueEqual(keys(messages), List.of(StorageResearch.COMPLETE_KEY), "the entry's own line");
+        helper.succeed();
     }
 
     private static boolean complete(GameTestHelper helper, ResearchState team, ResourceLocation node) {

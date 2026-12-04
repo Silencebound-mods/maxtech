@@ -2167,3 +2167,5 @@ The 26.1 sections below hold for 1.21.1 except for these points.
   the stack would lose items (encoding terminal GameTests, 2026-12-04).
 - `BlockEntity.applyComponentsFromItemStack(stack)` runs `applyImplicitComponents` on a placed block entity, as
   `BlockItem` placement does; GameTests use it to place a dropped item's data back (2026-12-04).
+
+- FTB Library 2101.1.40 adds `sidebar.SidebarGroupGuiButton` (a whole-screen-corner overlay, positions from the player's sidebar config) to every screen's children; `LayoutCheckClient` now checks only MaxTech and vanilla widgets, so such overlays are not reported as our overlaps (verified by javap of the jar, not seen running).

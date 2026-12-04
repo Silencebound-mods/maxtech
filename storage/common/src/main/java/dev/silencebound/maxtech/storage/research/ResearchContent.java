@@ -94,6 +94,7 @@ public final class ResearchContent {
                 MaterialTags.component("advanced_memory_processor"),
                 MaterialTags.component("advanced_signal_processor"), MaterialTags.component("advanced_io_processor"));
         ModContent.CONTENT.translation(StorageResearch.COMPLETE_KEY, "Research complete: %s");
+        ModContent.CONTENT.translation(StorageResearch.COMPLETE_MANY_KEY, "Research complete: %s entries");
         ModContent.CONTENT.translation(StorageResearch.TOKEN_KEY, "Your team earned a research skip token");
         for (DraftTree.Draft draft : DraftTree.NODES) {
             ModContent.CONTENT.translation(ResearchTexts.nameKey(draft.id()), draft.name());

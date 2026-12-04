@@ -4709,6 +4709,7 @@
   "message.maxtech_storage.research.analysed": "Analysed %s: %s research points",
   "message.maxtech_storage.research.analysed_known": "Your team has already analysed %s",
   "message.maxtech_storage.research.complete": "Research complete: %s",
+  "message.maxtech_storage.research.complete_many": "Research complete: %s entries",
   "message.maxtech_storage.research.denied": "The network's owner has not given you access",
   "message.maxtech_storage.research.no_power": "The research terminal needs an online, powered network",
   "message.maxtech_storage.research.scanned": "Scanned %s: %s research points",

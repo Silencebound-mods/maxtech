@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiConsumer;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -47,6 +48,10 @@ import org.jspecify.annotations.Nullable;
  */
 public final class StorageResearch {
     public static final String COMPLETE_KEY = "message.maxtech_storage.research.complete";
+    /** The one line a bulk grant posts instead of one per entry; {@code %s} is the number of entries. */
+    public static final String COMPLETE_MANY_KEY = "message.maxtech_storage.research.complete_many";
+    /** The branch of GameTest-only nodes (gametest resources); never listed in messages or on the research screen. */
+    public static final String TEST_BRANCH = "test";
     public static final String TOKEN_KEY = "message.maxtech_storage.research.token";
     /** The seen set of item ids the team's networks discovered. */
     public static final String DISCOVERED_ITEMS = "discovered_items";
@@ -64,6 +69,8 @@ public final class StorageResearch {
 
     private static final Map<ResourceLocation, Gate> GATES = new ConcurrentHashMap<>();
     private static volatile @Nullable MinecraftServer server;
+    /** Sees every message told to a team, for GameTests (the player list cannot take a test player). */
+    private static volatile @Nullable BiConsumer<ResearchState, Component> messageWatcher;
 
     private StorageResearch() {
     }
@@ -249,19 +256,73 @@ public final class StorageResearch {
         Research.count(team, TaskType.PROCESSORS_MADE.getSerializedName(), processors);
     }
 
+    /** Sets (or with null clears) a watcher of the messages told to teams; for GameTests. */
+    public static void watchMessages(@Nullable BiConsumer<ResearchState, Component> watcher) {
+        messageWatcher = watcher;
+    }
+
+    /**
+     * Runs {@code grant}, which completes many entries at once (the showcase's "every research"), and tells the team's
+     * online members one line for all of them instead of one per entry. A single entry gets its normal line. Server
+     * thread only; not reentrant.
+     */
+    public static void bulk(ResearchState team, Runnable grant) {
+        Messages.bulk(team, grant);
+    }
+
     /** Tells a team's online members what their research came to. */
     private static final class Messages implements ResearchListener {
+        private static boolean collecting;
+        private static int collected;
+        private static ResearchTree.@Nullable Entry lastCollected;
+
+        static void bulk(ResearchState team, Runnable grant) {
+            collecting = true;
+            collected = 0;
+            lastCollected = null;
+            try {
+                grant.run();
+            } finally {
+                collecting = false;
+                ResearchTree.Entry only = lastCollected;
+                lastCollected = null;
+                if (collected == 1 && only != null) {
+                    tell(team, complete(only));
+                } else if (collected > 1) {
+                    tell(team, Component.translatable(COMPLETE_MANY_KEY, collected));
+                }
+            }
+        }
+
+        private static Component complete(ResearchTree.Entry entry) {
+            return Component.translatable(COMPLETE_KEY, Component.translatable(ResearchTexts.nameKey(entry.id())));
+        }
+
         @Override
         public void completed(ResearchState team, ResearchTree.Entry entry) {
-            tell(team, Component.translatable(COMPLETE_KEY, Component.translatable(ResearchTexts.nameKey(entry.id()))));
+            if (collecting) {
+                if (!entry.entry().branch().equals(TEST_BRANCH)) {
+                    collected++;
+                    lastCollected = entry;
+                }
+                return;
+            }
+            tell(team, complete(entry));
         }
 
         @Override
         public void tokenEarned(ResearchState team) {
+            if (collecting) {
+                return;
+            }
             tell(team, Component.translatable(TOKEN_KEY));
         }
 
         private static void tell(ResearchState team, Component message) {
+            BiConsumer<ResearchState, Component> watcher = messageWatcher;
+            if (watcher != null) {
+                watcher.accept(team, message);
+            }
             MinecraftServer running = server;
             if (running == null) {
                 return;

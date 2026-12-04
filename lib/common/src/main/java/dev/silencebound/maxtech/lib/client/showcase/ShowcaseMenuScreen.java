@@ -41,6 +41,8 @@ final class ShowcaseMenuScreen extends ExtractScreen {
     private static final int ROW = 12;
     private static final int BUTTON = 14;
     private static final int ACTION = 40;
+    /** Where the station count starts, from the panel's left. */
+    private static final int COUNT_X = 142;
     /** Ticks between refreshes while a smoke test runs and the results page is open. */
     private static final int REFRESH = 20;
     private static String query = "";
@@ -140,10 +142,12 @@ final class ShowcaseMenuScreen extends ExtractScreen {
         boolean inHall = ShowcaseClient.inHall();
         Component count = Component.translatable(inHall ? ShowcaseTexts.MENU_COUNT_HALL : ShowcaseTexts.MENU_COUNT,
                 available.size());
-        TextScale.text(graphics, font, count, left + 142, top + 8, Accent.palette().label(), false);
+        Component back = Component.translatable(ShowcaseTexts.MENU_BACK);
+        int backWidth = font.width(back) + 10;
+        int countRight = inHall ? left + WIDTH - 6 - backWidth - 4 : left + WIDTH - 6;
+        Accent.text(graphics, font, count, left + COUNT_X, top + 8, countRight - (left + COUNT_X),
+                Accent.palette().label(), mouseX, mouseY);
         if (inHall) {
-            Component back = Component.translatable(ShowcaseTexts.MENU_BACK);
-            int backWidth = font.width(back) + 10;
             hits.button(graphics, font, left + WIDTH - 6 - backWidth, top + 5, backWidth, BUTTON, back, true, mouseX,
                     mouseY, () -> {
                         ShowcaseClient.send(ShowcaseRequest.of(ShowcaseRequest.LEAVE));

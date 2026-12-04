@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.neoforged.api.distmarker.Dist;
@@ -75,12 +76,28 @@ public final class LayoutCheckClient {
         check(screen, LayoutCheck.stopTexts());
     }
 
+    /**
+     * The screen's own and vanilla's widgets. Other mods add widgets to every screen (FTB Library's sidebar buttons,
+     * the recipe viewers' buttons) where the player or their config put them, so a clash with one is not a layout
+     * fault.
+     */
+    private static List<GuiEventListener> ownChildren(Screen screen) {
+        List<GuiEventListener> own = new ArrayList<>();
+        for (GuiEventListener child : screen.children()) {
+            String name = child.getClass().getName();
+            if (name.startsWith(PACKAGE) || name.startsWith("net.minecraft.")) {
+                own.add(child);
+            }
+        }
+        return own;
+    }
+
     private static void check(Screen screen, List<LayoutCheck.Box> texts) {
         List<LayoutCheck.Box> panels = screen instanceof AbstractContainerScreen<?> container
                 ? List.of(new LayoutCheck.Box("panel", container.getGuiLeft(), container.getGuiTop(),
                         container.getXSize(), container.getYSize()))
                 : List.of();
-        List<LayoutCheck.Box> widgets = new ArrayList<>(LayoutCheck.widgets(screen.children()));
+        List<LayoutCheck.Box> widgets = new ArrayList<>(LayoutCheck.widgets(ownChildren(screen)));
         LayoutCheck.Box settings = GuiSettings.button();
         if (settings != null) {
             widgets.add(settings);

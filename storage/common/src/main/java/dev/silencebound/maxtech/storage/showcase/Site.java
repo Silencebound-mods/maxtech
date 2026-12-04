@@ -360,21 +360,23 @@ public final class Site {
     public static void completeResearch(ServerPlayer player) {
         var server = player.serverLevel().getServer();
         ResearchState team = StorageResearch.team(player);
-        boolean progress = true;
-        while (progress) {
-            progress = false;
-            for (ResearchTree.Entry entry : StorageResearch.tree(server).entries()) {
-                if (Research.isComplete(team, entry)) {
-                    continue;
-                }
-                if (team.tokens() <= 0) {
-                    Research.addToken(team);
-                }
-                if (Research.useToken(team, entry.id()) == Research.Result.DONE) {
-                    progress = true;
+        StorageResearch.bulk(team, () -> {
+            boolean progress = true;
+            while (progress) {
+                progress = false;
+                for (ResearchTree.Entry entry : StorageResearch.tree(server).entries()) {
+                    if (Research.isComplete(team, entry)) {
+                        continue;
+                    }
+                    if (team.tokens() <= 0) {
+                        Research.addToken(team);
+                    }
+                    if (Research.useToken(team, entry.id()) == Research.Result.DONE) {
+                        progress = true;
+                    }
                 }
             }
-        }
+        });
     }
 
     public static ItemStack bound(Item item, GlobalPos link) {
