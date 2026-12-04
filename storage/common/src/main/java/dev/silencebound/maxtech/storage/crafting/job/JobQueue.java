@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.job;
 
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorDispatch;
+import dev.silencebound.maxtech.storage.crafting.hooks.CraftingHooks;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.plan.PlanTree;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -82,7 +83,9 @@ public final class JobQueue {
         /** Classic mode starts only jobs that can be made in full. */
         INCOMPLETE,
         /** The plan has no steps. */
-        EMPTY
+        EMPTY,
+        /** A script refused the job before it was queued ({@link CraftingHooks}). */
+        CANCELLED
     }
 
     /** What {@link #submit} did: the queued job, or why none was queued. */
@@ -137,6 +140,10 @@ public final class JobQueue {
         }
         ServerLevel level = (ServerLevel) network.level();
         CraftingJob job = CraftingJob.planned(plan, request.requester(), level.getGameTime());
+        // A script may refuse the job here, before it is stored and before a CPU takes anything from storage.
+        if (!CraftingHooks.jobStarting(level, job, network)) {
+            return new Submission(Optional.empty(), Optional.of(Refusal.CANCELLED));
+        }
         JobRun run = new JobRun(job.id(), origin, job.steps().size(), request.priority(), request.cpuTier());
         run.onEnd = request.onEnd();
         run.need.putAll(plan.plan().used());
@@ -513,6 +520,7 @@ public final class JobQueue {
         }
         // The requester (and, by config, their team) hears how it ended (B09 item 21d).
         JobNotices.ended(level, job, run, state, failed, JobDriver.network(level, run.origin()));
+        CraftingHooks.jobEnded(level, next, state, run.cancelledBy, JobDriver.network(level, run.origin()));
         if (state != JobState.CANCELLED) {
             NetworkState network = JobDriver.network(level, run.origin());
             // Every request of an order list counts as finished for logic (M7C item 6).

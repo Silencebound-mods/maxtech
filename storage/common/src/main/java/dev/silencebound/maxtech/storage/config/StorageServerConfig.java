@@ -1079,6 +1079,11 @@ public final class StorageServerConfig {
     public static final LongSupplier HOLOGRAM_ENERGY_PER_PROJECTOR;
     /** MU per second a lit panel draws per block of its area ({@code holograms.energyPerPanelBlock}). */
     public static final LongSupplier HOLOGRAM_ENERGY_PER_PANEL_BLOCK;
+    /**
+     * Most changes logic rules make to one projector group's panel per second
+     * ({@code holograms.logicUpdatesPerSecond}).
+     */
+    public static final IntSupplier HOLOGRAM_LOGIC_UPDATES_PER_SECOND;
 
     static {
         ConfigBuilder builder = BUILDER;
@@ -1092,6 +1097,10 @@ public final class StorageServerConfig {
                 .comment("MU per second a lit hologram panel draws per block of its area (width x height).")
                 .defineInRange("energyPerPanelBlock", CONFIG.longDefault("holograms.energyPerPanelBlock"), 0L,
                         1_000_000L);
+        HOLOGRAM_LOGIC_UPDATES_PER_SECOND = builder
+                .comment("Most times per second logic rules change what one projector group's panel shows (shown,",
+                        "page, tone, text, item, chart). Changes in between wait and the newest is shown then.")
+                .defineInRange("logicUpdatesPerSecond", CONFIG.intDefault("holograms.logicUpdatesPerSecond"), 1, 20);
         builder.pop();
     }
 

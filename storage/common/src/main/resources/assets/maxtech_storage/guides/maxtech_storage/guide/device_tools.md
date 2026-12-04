@@ -6,7 +6,7 @@ navigation:
 item_ids:
   - maxtech_storage:storage_wrench
   - maxtech_storage:settings_card
-  - maxtech_storage:setup_blueprint
+  - maxtech_storage:blueprint
 ---
 
 # Device tools
@@ -21,7 +21,10 @@ world devices, sensors, stock keepers and drive priorities; never contents.
 
 <RecipeFor id="maxtech_storage:settings_card" />
 
-The <ItemLink id="maxtech_storage:setup_blueprint" /> copies a whole group between two corners and places a ghost of it.
-With a bound <ItemLink id="maxtech_storage:wireless_terminal" /> the network builds the ghost from its storage.
+The <ItemLink id="maxtech_storage:blueprint" /> copies the blocks between two corners, or a whole network when
+sneak-used on a cable, and places a ghost of them. It takes MaxTech and vanilla blocks, never contents. Build into the
+ghost by hand, or use the blueprint on it to build it from your inventory and a carried
+<ItemLink id="maxtech_storage:wireless_terminal" />'s network; in creative it builds for free.
+`/mtblueprint export` copies the held blueprint as text; `/mtblueprint import` loads the clipboard onto it.
 
-<RecipeFor id="maxtech_storage:setup_blueprint" />
+<RecipeFor id="maxtech_storage:blueprint" />

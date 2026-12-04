@@ -141,7 +141,7 @@ public final class CpuFeed implements RowFeed {
     }
 
     /** The loaded cores on {@code network} or a linked one, in position order so a CPU keeps its number. */
-    private static List<CpuCoreBlockEntity> cores(ServerLevel level, NetworkState network) {
+    public static List<CpuCoreBlockEntity> cores(ServerLevel level, NetworkState network) {
         List<CpuCoreBlockEntity> out = new ArrayList<>();
         for (JobQueue.Cpu cpu : JobQueue.cpusIn(level)) {
             NetworkState home = cpu.network();

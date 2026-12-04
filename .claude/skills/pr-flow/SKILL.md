@@ -57,8 +57,9 @@ Merge queue on `main` (2026-12-03, squash): a direct merge is refused; a PR ente
 1. **Trivial PR** (main session's own docs, config, small fixes), labeled `trivial`: merge with `scripts/pr.sh merge <pr>` once CI is green.
 2. **Normal PR** (implementer, self-checked): skim the diff and the implementer's report, then `scripts/pr.sh merge <pr>`. No reviewer.
 3. **Risky PR** (transfers, persistence, planner/executor, `src/api`, `Platform`, build-logic): launch one `reviewer` with the PR number and two or three focus points. Musts go back to the implementer and then to the same reviewer; shoulds are fixed on the branch without re-review. Merge with `scripts/pr.sh merge <pr>`.
-4. **Stacked PRs** only within one chunk's own chain; `scripts/pr.sh merge` retargets and updates the child. Never auto-merge with `--delete-branch` a PR that another open PR uses as its base.
-5. **After a merge:** tell running implementers on overlapping files to merge origin/main.
+4. **No stacked PRs** (owner, 2026-12-04): one PR per feature, several commits. A big risky PR is reviewed per commit (one reviewer per risky commit, one verdict on the head at the end). If an earlier part must land first (a Lib api), merge it before the next part branches. For an existing stack: `scripts/pr.sh merge` retargets and updates the child. Never auto-merge with `--delete-branch` a PR that another open PR uses as its base.
+5. **Merge one PR at a time:** run a single `pr.sh merge` loop over the approved PRs in order, never several merge scripts at once; parallel scripts push updates that cancel each other's CI runs (2026-12-04).
+6. **After a merge:** tell running implementers on overlapping files to merge origin/main.
 
 ## Idle Gradle daemons (2026-10-03)
 

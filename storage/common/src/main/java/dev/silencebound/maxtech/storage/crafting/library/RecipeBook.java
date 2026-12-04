@@ -39,7 +39,9 @@ public final class RecipeBook {
          * The recipe is out of what the book saves (inputs, outputs, amounts or priority beyond
          * {@link RecipeChecks#ranges}); nothing changed.
          */
-        TOO_LARGE
+        TOO_LARGE,
+        /** A script refused the change ({@code CraftingHooks}); nothing changed. */
+        REFUSED
     }
 
     private final LinkedHashMap<UUID, Recipe> recipes = new LinkedHashMap<>();
@@ -205,20 +207,26 @@ public final class RecipeBook {
      * {@code capacity} recipes or more.
      */
     AddResult add(Recipe recipe, int capacity) {
-        if (!fits(recipe)) {
-            return AddResult.TOO_LARGE;
-        }
-        if (recipes.containsKey(recipe.id())) {
-            return AddResult.DUPLICATE;
-        }
-        if (size() >= capacity) {
-            return AddResult.FULL;
+        AddResult check = check(recipe, capacity);
+        if (check != AddResult.ADDED) {
+            return check;
         }
         recipes.put(recipe.id(), recipe);
         recheck(recipe);
         version++;
         changed.run();
         return AddResult.ADDED;
+    }
+
+    /** What {@link #add} would answer, without adding: {@code ADDED} when it would take {@code recipe}. */
+    AddResult check(Recipe recipe, int capacity) {
+        if (!fits(recipe)) {
+            return AddResult.TOO_LARGE;
+        }
+        if (recipes.containsKey(recipe.id())) {
+            return AddResult.DUPLICATE;
+        }
+        return size() >= capacity ? AddResult.FULL : AddResult.ADDED;
     }
 
     /**

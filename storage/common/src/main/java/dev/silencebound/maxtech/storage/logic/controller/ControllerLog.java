@@ -287,6 +287,15 @@ public final class ControllerLog {
             case SET_TASK -> action.value() != 0 ? ControllerTexts.ACTION_TASK_DONE : ControllerTexts.ACTION_TASK_OPEN;
             case ADDON -> ControllerTexts.ACTION_ADDON;
             case ALERT -> ControllerTexts.ACTION_ALERT;
+            case HOLOGRAM -> switch (action.to()) {
+                case "show" -> ControllerTexts.ACTION_HOLO_SHOW;
+                case "hide" -> ControllerTexts.ACTION_HOLO_HIDE;
+                case "page" -> ControllerTexts.ACTION_HOLO_PAGE;
+                case "tone" -> ControllerTexts.ACTION_HOLO_TONE;
+                case "item" -> ControllerTexts.ACTION_HOLO_ITEM;
+                case "chart" -> ControllerTexts.ACTION_HOLO_CHART;
+                default -> ControllerTexts.ACTION_HOLO_TEXT;
+            };
         };
         if (action.simulated()) {
             key = ControllerTexts.would(key);
@@ -299,7 +308,10 @@ public final class ControllerLog {
             return new Line("", key, "", "", "", action.text(), "");
         }
         return new Line("", key, a, amount,
-                action.kind() == LogicAction.Kind.WRITE_DISPLAY ? action.text() : action.to(), itemKey, itemText);
+                kind == LogicAction.Kind.WRITE_DISPLAY || kind == LogicAction.Kind.HOLOGRAM
+                        ? action.text()
+                        : action.to(),
+                itemKey, itemText);
     }
 
     private static String cut(String text) {

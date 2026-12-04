@@ -6,7 +6,10 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
+import dev.silencebound.maxtech.storage.network.AnalyzerItem;
+import dev.silencebound.maxtech.storage.network.NetworkState;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -18,16 +21,19 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Rotation;
 
 /**
- * The setup blueprint (M7C item 21): copies a group of devices and pastes it as a ghost to build into. Blank, it is
- * used on two opposite corners of a box; the second use copies the device blocks between them ({@link SetupCopy}). A
- * use on a block in one of the player's ghosts, or on the face of a block next to one, builds that ghost from the
- * network of a carried wireless terminal ({@link SetupBuild}), whatever the item holds. Holding a group, a use on a
- * block elsewhere places a ghost next to the clicked face ({@link SetupGhosts#paste}); sneak-use in the air turns the
- * next paste by 90 degrees clockwise; sneak-use on a block inside one of the player's ghosts removes that ghost,
- * elsewhere it forgets the group and takes the block as the first corner of a new copy. Changes only on the server.
+ * The blueprint (M7C item 21; the setup blueprint until 2026-12): copies a group of blocks and pastes it as a ghost to
+ * build into. Blank, it is used on two opposite corners of a box; the second use copies the blocks between them
+ * ({@link SetupCopy}). Sneak-used on a storage cable or device, it copies that whole network instead. A use on a block
+ * in one of the player's ghosts, or on the face of a block next to one, builds that ghost from the player's inventory
+ * and the network of a carried wireless terminal ({@link SetupBuild}), whatever the item holds; placing blocks into a
+ * ghost by hand works too and sets devices up. Holding a group, a use on a block elsewhere places a ghost next to the
+ * clicked face ({@link SetupGhosts#paste}); sneak-use in the air turns the next paste by 90 degrees clockwise;
+ * sneak-use on a block inside one of the player's ghosts removes that ghost, on a network copies it, elsewhere it
+ * forgets the group and takes the block as the first corner of a new copy. Changes only on the server.
  */
 public final class SetupBlueprintItem extends Item {
     public SetupBlueprintItem(Properties properties) {
@@ -57,6 +63,11 @@ public final class SetupBlueprintItem extends Item {
             }
             stack.remove(SetupContent.BLUEPRINT.get());
             stack.remove(SetupContent.ROTATION.get());
+            NetworkState network = AnalyzerItem.networkAt(server, pos);
+            if (network != null) {
+                stack.remove(SetupContent.CORNER.get());
+                return copied(player, stack, SetupCopy.copyNetwork(player, server, network));
+            }
             return corner(server, pos, player, stack);
         }
         SetupGhosts.Ghost ghost = ghosts.ghostAt(player.getUUID(), server.dimension(), pos)
@@ -65,8 +76,7 @@ public final class SetupBlueprintItem extends Item {
             if (player instanceof ServerPlayer serverPlayer) {
                 SetupGhosts.message(player, Component.translatable(switch (SetupBuild.start(serverPlayer, ghost)) {
                     case STARTED -> SetupContent.BUILD_STARTED_KEY;
-                    case NO_TERMINAL -> SetupContent.BUILD_NO_TERMINAL_KEY;
-                    case DENIED -> SetupContent.BUILD_DENIED_KEY;
+                    case INVENTORY_ONLY -> SetupContent.BUILD_INVENTORY_KEY;
                     case OTHER_LEVEL -> SetupContent.BUILD_OTHER_LEVEL_KEY;
                 }));
             }
@@ -83,8 +93,12 @@ public final class SetupBlueprintItem extends Item {
         if (corner == null || !corner.dimension().equals(server.dimension())) {
             return corner(server, pos, player, stack);
         }
-        SetupCopy.Result result = SetupCopy.copy(player, server, corner.pos(), pos);
-        SetupGhosts.message(player, switch (result.status()) {
+        return copied(player, stack, SetupCopy.copy(player, server, corner.pos(), pos));
+    }
+
+    /** Tells {@code player} what a copy did and keeps the copied group on {@code stack}. */
+    private static InteractionResult copied(Player player, ItemStack stack, SetupCopy.Result result) {
+        MutableComponent message = switch (result.status()) {
             case COPIED -> result.withoutSettings() == 0
                     ? Component.translatable(SetupContent.COPIED_KEY, count(result))
                     : Component.translatable(SetupContent.COPIED_PARTLY_KEY, count(result), result.withoutSettings());
@@ -93,12 +107,37 @@ public final class SetupBlueprintItem extends Item {
             case TOO_BIG -> Component.translatable(SetupContent.TOO_BIG_KEY, SetupBlueprint.MAX_BYTES / 1024);
             case UNLOADED -> Component.translatable(SetupContent.UNLOADED_KEY);
             case EMPTY -> Component.translatable(SetupContent.EMPTY_KEY);
-        });
+            case DENIED -> Component.translatable(SetupContent.COPY_DENIED_KEY);
+        };
+        if (!result.skipped().isEmpty()) {
+            message.append(
+                    Component.translatable(SetupContent.SKIPPED_KEY, result.skippedCount(), skippedNames(result)));
+        }
+        SetupGhosts.message(player, message);
         if (result.blueprint().isPresent()) {
             stack.remove(SetupContent.CORNER.get());
             stack.set(SetupContent.BLUEPRINT.get(), result.blueprint().get());
         }
         return InteractionResult.SUCCESS;
+    }
+
+    /** The first few kinds of skipped block, by name, then how many more. */
+    private static Component skippedNames(SetupCopy.Result result) {
+        MutableComponent names = Component.empty();
+        int shown = 0;
+        for (Block block : result.skipped().keySet()) {
+            if (shown == SetupCopy.SKIPPED_NAMED) {
+                names.append(Component.translatable(SetupContent.BUILD_MORE_KEY,
+                        result.skipped().size() - SetupCopy.SKIPPED_NAMED));
+                break;
+            }
+            if (shown > 0) {
+                names.append(", ");
+            }
+            names.append(block.getName());
+            shown++;
+        }
+        return names;
     }
 
     private static int count(SetupCopy.Result result) {

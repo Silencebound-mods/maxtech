@@ -1,6 +1,5 @@
 package dev.silencebound.maxtech.storage.hologram;
 
-import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplayWalls;
 import dev.silencebound.maxtech.storage.display.WallLayout;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -81,11 +80,11 @@ public final class ProjectorGroups {
             for (int dv = 0; dv < rect.height(); dv++) {
                 column[dv] = group.get(WallLayout.pack(rect.u(), rect.v() + dv)).ownMaxSize();
             }
-            DisplaySettings shown = shown(group, rect, lead);
+            ProjectorPages shown = shown(group, rect, lead);
             for (int dv = 0; dv < rect.height(); dv++) {
                 for (int du = 0; du < rect.width(); du++) {
                     HologramProjectorBlockEntity member = group.get(WallLayout.pack(rect.u() + du, rect.v() + dv));
-                    member.setDisplay(shown);
+                    member.setPages(shown);
                     member.setGroup(lead.getBlockPos(), rect.width(), rect.height(), capacity(row), capacity(column));
                 }
             }
@@ -93,23 +92,23 @@ public final class ProjectorGroups {
     }
 
     /**
-     * What a re-formed group shows: the lead's display settings unless they are the defaults and another member's are
-     * not (set before the group formed), then the first such member's, bottom row first, left to right.
+     * What a re-formed group shows: the lead's pages unless they are the defaults and another member's are not (set
+     * before the group formed), then the first such member's, bottom row first, left to right.
      */
-    private static DisplaySettings shown(Long2ObjectOpenHashMap<HologramProjectorBlockEntity> group,
+    private static ProjectorPages shown(Long2ObjectOpenHashMap<HologramProjectorBlockEntity> group,
             WallLayout.Rect rect, HologramProjectorBlockEntity lead) {
-        if (!lead.settings().equals(DisplaySettings.DEFAULT)) {
-            return lead.settings();
+        if (!lead.pages().equals(ProjectorPages.DEFAULT)) {
+            return lead.pages();
         }
         for (int dv = 0; dv < rect.height(); dv++) {
             for (int du = 0; du < rect.width(); du++) {
-                DisplaySettings settings = group.get(WallLayout.pack(rect.u() + du, rect.v() + dv)).settings();
-                if (!settings.equals(DisplaySettings.DEFAULT)) {
-                    return settings;
+                ProjectorPages pages = group.get(WallLayout.pack(rect.u() + du, rect.v() + dv)).pages();
+                if (!pages.equals(ProjectorPages.DEFAULT)) {
+                    return pages;
                 }
             }
         }
-        return DisplaySettings.DEFAULT;
+        return ProjectorPages.DEFAULT;
     }
 
     private static long cell(BlockPos pos, Direction right) {
