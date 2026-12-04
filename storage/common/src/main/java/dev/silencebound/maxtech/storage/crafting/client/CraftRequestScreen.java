@@ -1,6 +1,16 @@
 package dev.silencebound.maxtech.storage.crafting.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentToast;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
+import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
+import dev.silencebound.maxtech.storage.crafting.book.BookContent;
+import dev.silencebound.maxtech.storage.crafting.book.RecipeFinder;
+import dev.silencebound.maxtech.storage.crafting.book.client.RecipeBookScreen;
+import dev.silencebound.maxtech.storage.crafting.detect.DetectPayloads;
+import net.minecraft.Util;
+import net.minecraft.network.chat.MutableComponent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentDropdown;
 import dev.silencebound.maxtech.lib.api.client.gui.RowLayout;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
@@ -61,6 +71,11 @@ public final class CraftRequestScreen extends TerminalSubScreen {
     private static final int CPU_WIDTH = 84;
     /** The CPU tiers a request can ask for: 0 is automatic. */
     private static final int CPU_TIERS = 4;
+    /** The offer's head line and rows (two text lines and an icon) when the book has no recipe. */
+    private static final int PICK_HEAD = 12;
+    private static final int PICK_ROW = 21;
+    /** How long the toast with Undo shows after a recipe was added for a request. */
+    private static final int UNDO_MILLIS = 8000;
 
     private final StoredKey<?> key;
     private final long initialAmount;
@@ -81,6 +96,20 @@ public final class CraftRequestScreen extends TerminalSubScreen {
     private boolean started;
     /** The debounce of a changed amount; one plan in flight, the latest amount sent once its answer is in. */
     private final ReplanTimer replan = new ReplanTimer(REPLAN_TICKS);
+    /**
+     * The book has no recipe for the key (finding design, item 7): the grid shows the recipes the network's machines
+     * could use, Start adds the chosen one and starts the craft.
+     */
+    private boolean finding;
+    private RecipeFinder.@Nullable Found offer;
+    private int chosen = -1;
+    private boolean askedOffer;
+    /** A pick went out and its plan has not come back. */
+    private boolean pickPending;
+    private RecipeFinder.@Nullable Picked lastPicked;
+    private final AccentToast toast = new AccentToast();
+    private long undoUntil;
+    private @Nullable AccentButton undoButton;
 
     /**
      * @param autoPlan
@@ -102,6 +131,8 @@ public final class CraftRequestScreen extends TerminalSubScreen {
         this.order = List.copyOf(order);
         this.orderText = orderText;
         this.key = key;
+        this.finding = order.isEmpty() && !menu.craftingData().isCraftable(key);
+        this.lastPicked = RecipeFinder.picked(menu.containerId);
         this.initialAmount = Math.clamp(initialAmount, 1, CraftingSession.MAX_AMOUNT);
         this.amountText = Long.toString(this.initialAmount);
         if (autoPlan) {
@@ -169,6 +200,36 @@ public final class CraftRequestScreen extends TerminalSubScreen {
         addRenderableWidget(cpu);
         addRenderableWidget(AccentButton.dynamic(left + WIDTH - MARGIN - 80, buttonY, 80, 16, this::startLabel,
                 this::canStart, input -> start()));
+        Component undo = Component.translatable(BookContent.PICK_UNDO);
+        int undoWidth = AccentButton.width(font, undo);
+        AccentButton undoNow = new AccentButton(left + WIDTH - MARGIN - 80 - 4 - undoWidth, buttonY, undoWidth, 16,
+                undo, this::undoShown, this::undo);
+        undoNow.tooltip(Component.translatable(BookContent.PICK_UNDO_HINT));
+        undoNow.visible = undoShown();
+        undoButton = addRenderableWidget(undoNow);
+        if (finding && !askedOffer) {
+            askedOffer = true;
+            Platform.get().network().sendToServer(new RecipeFinder.Find(menu.containerId, key));
+        }
+    }
+
+    private boolean undoShown() {
+        return Util.getMillis() < undoUntil;
+    }
+
+    /** Takes the pick back: the server cancels its job and removes the recipe; the screen offers recipes again. */
+    private void undo() {
+        Platform.get().network().sendToServer(new RecipeFinder.Undo(menu.containerId));
+        undoUntil = 0;
+        toast.hide();
+        started = false;
+        pickPending = false;
+        finding = true;
+        offer = null;
+        chosen = -1;
+        data().clearPlan();
+        Platform.get().network().sendToServer(new RecipeFinder.Find(menu.containerId, key));
+        showView();
     }
 
     @Override
@@ -229,9 +290,9 @@ public final class CraftRequestScreen extends TerminalSubScreen {
     }
 
     private void showView() {
-        boolean showTree = treeView && treeAvailable();
+        boolean showTree = treeView && treeAvailable() && !finding;
         if (tiles != null) {
-            tiles.visible = !showTree;
+            tiles.visible = !showTree && !finding;
         }
         if (tree != null) {
             tree.visible = showTree;
@@ -272,6 +333,9 @@ public final class CraftRequestScreen extends TerminalSubScreen {
     }
 
     private Component startLabel() {
+        if (finding) {
+            return Component.translatable(BookContent.PICK_START);
+        }
         PlanView plan = data().plan();
         return Component.translatable(
                 plan != null && partial(plan) ? RequestContent.START_PARTIAL_KEY : RequestContent.START_KEY);
@@ -300,7 +364,7 @@ public final class CraftRequestScreen extends TerminalSubScreen {
 
     private void plan() {
         long value = amountValue();
-        if (value <= 0) {
+        if (value <= 0 || finding) {
             return;
         }
         int request = data().newRequest();
@@ -322,6 +386,11 @@ public final class CraftRequestScreen extends TerminalSubScreen {
     }
 
     private boolean canStart() {
+        if (finding) {
+            RecipeFinder.Found shown = offer;
+            return shown != null && shown.canPick() && chosen >= 0 && chosen < shown.candidates().size() && !started
+                    && amountValue() > 0;
+        }
         PlanView plan = data().plan();
         return plan != null && (plan.complete() || partial(plan)) && !data().planning() && !started && !replan.armed()
                 && amountValue() > 0;
@@ -332,6 +401,13 @@ public final class CraftRequestScreen extends TerminalSubScreen {
         started = true;
         data().clearNotice();
         int tier = extended() ? cpuTier : 0;
+        RecipeFinder.Found shown = offer;
+        if (finding && shown != null && chosen >= 0 && chosen < shown.candidates().size()) {
+            pickPending = true;
+            Platform.get().network().sendToServer(new RecipeFinder.Pick(menu.containerId, key,
+                    shown.candidates().get(chosen).bookId(), amountValue(), data().newRequest(), tier, deliverTo()));
+            return;
+        }
         Platform.get().network().sendToServer(new RequestPayloads.Request(menu.containerId,
                 RequestPayloads.Action.START, deliverTo(), Optional.empty(), tier, Optional.empty()));
     }
@@ -340,13 +416,19 @@ public final class CraftRequestScreen extends TerminalSubScreen {
     public void tick() {
         super.tick();
         CraftingClientData data = data();
-        if (started && data.job() != null && !data.job().equals(jobBefore) && minecraft != null) {
+        receiveFinder(data);
+        AccentButton undoShownButton = undoButton;
+        if (undoShownButton != null) {
+            undoShownButton.visible = undoShown();
+        }
+        if (started && data.job() != null && !data.job().equals(jobBefore) && minecraft != null && !undoShown()) {
             minecraft.setScreen(new CraftingJobsScreen(menu, parentTerminal(), terminalTitle()));
             return;
         }
         if (started && data.notice() != null) {
             // The start was refused; the notice says why.
             started = false;
+            pickPending = false;
         }
         if (replan.tick(data.planning())) {
             plan();
@@ -361,6 +443,47 @@ public final class CraftRequestScreen extends TerminalSubScreen {
                 tree.setView(plan);
             }
             showView();
+        }
+    }
+
+    /** Takes in the offer, the pick's answer and the plan after a pick. */
+    // Each payload arrives as a new object; identity is the cheap per-tick check for a new one.
+    @SuppressWarnings("ReferenceEquality")
+    private void receiveFinder(CraftingClientData data) {
+        RecipeFinder.Found got = RecipeFinder.found(menu.containerId);
+        if (finding && got != null && got != offer && got.key().equals(key)) {
+            offer = got;
+            // The preferred recipe is chosen; Start adds it without asking (design item 7).
+            chosen = got.auto();
+        }
+        RecipeFinder.Picked pick = RecipeFinder.picked(menu.containerId);
+        if (pick != null && pick != lastPicked) {
+            lastPicked = pick;
+            if (pickPending) {
+                RecipeFinder.Found shown = offer;
+                Component detail = Component.empty();
+                if (shown != null) {
+                    for (DetectPayloads.Entry entry : shown.candidates()) {
+                        if (entry.bookId().equals(pick.bookId())) {
+                            detail = RecipeBookScreen.workerName(entry.worker());
+                        }
+                    }
+                }
+                long now = Util.getMillis();
+                toast.show(Component.translatable(BookContent.PICK_ADDED), detail, AccentToast.Kind.INFO, now,
+                        UNDO_MILLIS);
+                undoUntil = now + UNDO_MILLIS;
+                finding = false;
+                showView();
+            }
+        }
+        if (pickPending && !finding && data.plan() != null && !data.planning()) {
+            pickPending = false;
+            PlanView plan = data.plan();
+            if (plan != null && !plan.complete()) {
+                // The plan lacks items: it stays for the player to look at, start partial or change the amount.
+                started = false;
+            }
         }
     }
 
@@ -381,6 +504,91 @@ public final class CraftRequestScreen extends TerminalSubScreen {
     }
 
     @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        RecipeFinder.Found shown = offer;
+        if (finding && shown != null && event.button() == 0) {
+            int row = pickRow(event.x(), event.y());
+            if (row >= 0 && row < shown.candidates().size()) {
+                chosen = row;
+                return true;
+            }
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    /** The offer's row at a screen point, or -1. */
+    private int pickRow(double x, double y) {
+        int listTop = top + GRID_Y + PICK_HEAD;
+        if (x < left + MARGIN || x >= left + WIDTH - MARGIN || y < listTop) {
+            return -1;
+        }
+        int row = (int) (y - listTop) / PICK_ROW;
+        return row < pickRows() ? row : -1;
+    }
+
+    private int pickRows() {
+        return Math.max(1, (gridHeight() - PICK_HEAD) / PICK_ROW);
+    }
+
+    /** The offer in the grid's place: a line on top, then one row per recipe with its machine, inputs and mods. */
+    private void extractOffer(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        int x = left + MARGIN;
+        int y = top + GRID_Y;
+        int width = WIDTH - 2 * MARGIN;
+        RecipeFinder.Found shown = offer;
+        Component head;
+        if (shown == null) {
+            head = Component.translatable(BookContent.LOADING);
+        } else if (shown.candidates().isEmpty()) {
+            head = Component.translatable(BookContent.PICK_NONE);
+        } else if (!shown.canPick()) {
+            head = Component.translatable(BookContent.PICK_CANNOT);
+        } else {
+            head = Component.translatable(shown.auto() >= 0 ? BookContent.PICK_AUTO : BookContent.PICK_CHOOSE);
+        }
+        AccentFrame.text(graphics, font, head, x, y + 1, width, AccentFrame.label(), mouseX, mouseY);
+        if (shown == null) {
+            return;
+        }
+        int rows = Math.min(pickRows(), shown.candidates().size());
+        for (int i = 0; i < rows; i++) {
+            DetectPayloads.Entry entry = shown.candidates().get(i);
+            int rowY = y + PICK_HEAD + i * PICK_ROW;
+            if (i == chosen) {
+                graphics.fill(x - 1, rowY, x + width, rowY + PICK_ROW - 1, AccentFrame.accentDim());
+            } else if (pickRow(mouseX, mouseY) == i) {
+                graphics.fill(x - 1, rowY, x + width, rowY + PICK_ROW - 1, Accent.palette().hoverFill());
+            }
+            AccentFrame.slot(graphics, x + 1, rowY + 2);
+            RecipeBookScreen.drawWorker(graphics, entry.worker(), x + 1, rowY + 2);
+            MutableComponent name = RecipeBookScreen.workerName(entry.worker()).copy();
+            if (entry.rank() >= 0) {
+                name.append(" ").append(Component.translatable(BookContent.PREFERRED, entry.rank() + 1)
+                        .withColor(AccentFrame.accent()));
+            }
+            AccentFrame.text(graphics, font, name, x + 22, rowY + 1, width - 24, AccentFrame.text(), mouseX, mouseY);
+            AccentFrame.text(graphics, font, inputsLine(entry), x + 22, rowY + 11, width - 24, AccentFrame.label(),
+                    mouseX, mouseY);
+        }
+    }
+
+    /** "2 Raw Iron, 1 Coal · minecraft": what goes in per craft and the recipe's mods. */
+    private static Component inputsLine(DetectPayloads.Entry entry) {
+        MutableComponent line = Component.empty();
+        for (int i = 0; i < entry.inputs().size(); i++) {
+            PatternOutput input = entry.inputs().get(i);
+            if (i > 0) {
+                line.append(", ");
+            }
+            line.append(KeyDisplay.amount(input.key(), input.amount()) + " ").append(KeyDisplay.name(input.key()));
+        }
+        if (!entry.sources().isEmpty()) {
+            line.append(" · " + String.join(", ", entry.sources()));
+        }
+        return line;
+    }
+
+    @Override
     public boolean keyPressed(KeyEvent event) {
         if (event.isConfirmation() && canStart() && amount != null && amount.isFocused()) {
             start();
@@ -397,8 +605,12 @@ public final class CraftRequestScreen extends TerminalSubScreen {
         // The header has the whole row but the Tree/Tiles button.
         AccentFrame.text(graphics, font, header, left + MARGIN + 20, top + 12, WIDTH - 2 * MARGIN - 20 - 44,
                 AccentFrame.text(), mouseX, mouseY);
+        if (finding) {
+            extractOffer(graphics, mouseX, mouseY);
+        }
+        toast.draw(graphics, font, left + WIDTH - MARGIN, top + GRID_Y + gridHeight(), Util.getMillis());
         CraftingClientData data = data();
-        PlanView plan = data.plan();
+        PlanView plan = finding ? null : data.plan();
         int statusY = top + GRID_Y + gridHeight() + 4;
         int infoY = statusY + 11;
         int noticeY = infoY + 11;
