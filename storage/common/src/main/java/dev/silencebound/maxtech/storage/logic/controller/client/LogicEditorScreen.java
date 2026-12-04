@@ -510,8 +510,14 @@ public final class LogicEditorScreen extends ExtractScreen {
         dirty = false;
         savedPaused = paused;
         menu.setName(index, EditorHost.get().cleanLabel(name));
-        canvas.flash(Component.translatable(paused ? EditorTexts.SAVED_PAUSED : EditorTexts.SAVED),
-                paused ? StatusPalette.warn() : StatusPalette.good());
+        EditorPayloads.Spread spread = payload.spread();
+        MutableComponent message = Component.translatable(paused ? EditorTexts.SAVED_PAUSED : EditorTexts.SAVED);
+        if (spread.any()) {
+            message.append(" ").append(Component.translatable(EditorTexts.SAVED_SPREAD, spread.updated(),
+                    spread.skipped(), spread.paused()));
+        }
+        boolean warn = paused || spread.skipped() > 0 || spread.paused() > 0;
+        canvas.flash(message, warn ? StatusPalette.warn() : StatusPalette.good());
     }
 
     void receive(EditorPayloads.Live payload) {

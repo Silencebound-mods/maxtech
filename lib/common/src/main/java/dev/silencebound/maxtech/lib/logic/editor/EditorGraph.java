@@ -6,6 +6,8 @@ import dev.silencebound.maxtech.lib.logic.NodeGroup;
 import dev.silencebound.maxtech.lib.logic.NodeSettings;
 import dev.silencebound.maxtech.lib.logic.NodeType;
 import dev.silencebound.maxtech.lib.logic.Port;
+import dev.silencebound.maxtech.lib.logic.SubRule;
+import dev.silencebound.maxtech.lib.logic.SubRules;
 import dev.silencebound.maxtech.lib.logic.Wire;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -49,6 +51,8 @@ public final class EditorGraph<K> {
     private final List<LogicNode<K>> nodes = new ArrayList<>();
     private final List<Wire> wires = new ArrayList<>();
     private final List<NodeGroup> groups = new ArrayList<>();
+    /** The rule's sub-rules, kept as loaded; the editor's sub-rule edits replace them whole. */
+    private List<SubRule<K>> subRules = List.of();
     private int nextId = 1;
     private int nextGroupId = 1;
 
@@ -64,6 +68,7 @@ public final class EditorGraph<K> {
         wires.addAll(graph.wires());
         groups.clear();
         groups.addAll(graph.groups());
+        subRules = graph.subRules();
         for (NodeGroup group : groups) {
             nextGroupId = Math.max(nextGroupId, group.id() + 1);
         }
@@ -76,7 +81,7 @@ public final class EditorGraph<K> {
 
     /** The graph as it is now. */
     public LogicGraph<K> snapshot() {
-        return new LogicGraph<>(nodes, wires, groups);
+        return SubRules.pruned(new LogicGraph<>(nodes, wires, groups, subRules));
     }
 
     /** The nodes in drawing order (the last on top). */

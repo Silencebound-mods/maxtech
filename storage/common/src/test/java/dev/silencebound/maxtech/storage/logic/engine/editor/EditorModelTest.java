@@ -22,6 +22,7 @@ import dev.silencebound.maxtech.lib.logic.NodeCategory;
 import dev.silencebound.maxtech.lib.logic.NodeSettings;
 import dev.silencebound.maxtech.lib.logic.NodeType;
 import dev.silencebound.maxtech.lib.logic.NodeTypes;
+import dev.silencebound.maxtech.lib.logic.SubRules;
 import dev.silencebound.maxtech.lib.logic.PortType;
 import dev.silencebound.maxtech.lib.logic.SettingSpec;
 import dev.silencebound.maxtech.lib.logic.Wire;
@@ -133,8 +134,9 @@ class EditorModelTest {
                 Palette.settingsFor(NodeTypes.CONSTANT, PortType.LABEL, NodeSettings.<String>empty()).text("kind"));
 
         List<Palette.Row> rows = Palette.rows();
-        assertEquals(NodeTypes.all().size() + NodeCategory.values().length, rows.size(),
-                "every type once under its category");
+        long listed = NodeTypes.all().stream().filter(type -> !SubRules.subRuleType(type)).count();
+        assertEquals(listed + NodeCategory.values().length, rows.size(),
+                "every type but the sub-rule ones once under its category");
         assertTrue(rows.get(0).type().isEmpty(), "starts with a heading");
 
         List<Palette.Row> common = Palette.rows(false);

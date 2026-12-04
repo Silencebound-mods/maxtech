@@ -21,6 +21,12 @@ public final class EditorTexts {
     public static final String UNSAVED = key("unsaved", "Not saved yet");
     public static final String SAVED = key("saved", "Saved and running");
     public static final String SAVED_PAUSED = key("saved_paused", "Saved but paused: fix the red notes to run it");
+    /**
+     * After a save that changed a sub-rule other rules use: how many of them took the change, how many kept their
+     * version, how many are paused now.
+     */
+    public static final String SAVED_SPREAD = key("saved_spread",
+            "Sub-rule: %s other rules updated, %s skipped (no access, open elsewhere or would break), %s paused");
     public static final String LEAVE_UNSAVED = key("leave_unsaved",
             "Unsaved changes: press Esc again to leave without saving");
     public static final String PROBLEMS = key("problems", "%s problems to fix before it runs");
@@ -106,6 +112,9 @@ public final class EditorTexts {
     public static final String REFUSED_TOO_FAST = key("refused.too_fast", "Saved a moment ago; try again");
     public static final String REFUSED_UNREADABLE = key("refused.unreadable",
             "The graph could not be read; nothing was saved");
+    /** The rule's sub-rules are over a limit or name each other wrongly ({@code SubRules#check}). */
+    public static final String REFUSED_SUBRULES = key("refused.subrules",
+            "The rule's sub-rules are too large or damaged; nothing was saved");
     public static final String REFUSED_NO_SLOT = key("refused.no_slot", "This graph slot no longer exists");
     /** A card edit while another player has the rule open in the editor; the argument is their name. */
     public static final String REFUSED_LOCKED = key("refused.locked", "%s is editing this rule; try again later");

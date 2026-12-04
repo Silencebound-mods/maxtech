@@ -7,6 +7,7 @@ import dev.silencebound.maxtech.lib.logic.NodeType;
 import dev.silencebound.maxtech.lib.logic.NodeTypes;
 import dev.silencebound.maxtech.lib.logic.Port;
 import dev.silencebound.maxtech.lib.logic.PortType;
+import dev.silencebound.maxtech.lib.logic.SubRules;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -44,7 +45,8 @@ public final class Palette {
         for (NodeCategory category : NodeCategory.values()) {
             int heading = rows.size();
             for (NodeType type : types) {
-                if (type.category() == category && (all || type.common())) {
+                // Sub-rule nodes come from making or picking a sub-rule, not from the type list.
+                if (type.category() == category && (all || type.common()) && !SubRules.subRuleType(type)) {
                     if (rows.size() == heading) {
                         rows.add(new Row(category, Optional.empty()));
                     }

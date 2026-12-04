@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.lib.logic.SettingSpec;
+import dev.silencebound.maxtech.lib.logic.SubRule;
 import dev.silencebound.maxtech.storage.logic.controller.client.LogicEditorClient;
 import dev.silencebound.maxtech.lib.logic.editor.EditorNote;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
@@ -63,18 +64,26 @@ public final class EditorPayloads {
 
     /**
      * Client to server: save {@code graph} (encoded with {@link LogicKey#GRAPH_CODEC}) as graph {@code index}, with the
-     * ids of the nodes whose values it pins to the controller screen.
+     * ids of the nodes whose values it pins to the controller screen and the ids of the sub-rules the player changed in
+     * this edit ({@link SubRuleLibrary}: those go to the network's other rules, the rest follow the network).
      */
-    public record Save(int containerId, int index, String name, CompoundTag graph,
-            List<Integer> pins) implements CustomPacketPayload {
+    public record Save(int containerId, int index, String name, CompoundTag graph, List<Integer> pins,
+            List<Long> edited) implements CustomPacketPayload {
         public static final Type<Save> TYPE = new Type<>(MaxtechStorage.id("logic_editor_save"));
         public static final StreamCodec<ByteBuf, Save> STREAM_CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT,
                 Save::containerId, ByteBufCodecs.VAR_INT, Save::index, ByteBufCodecs.stringUtf8(GraphSlot.MAX_NAME),
                 Save::name, ByteBufCodecs.COMPOUND_TAG, Save::graph,
-                ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(GraphSlot.MAX_PINS)), Save::pins, Save::new);
+                ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(GraphSlot.MAX_PINS)), Save::pins,
+                ByteBufCodecs.VAR_LONG.apply(ByteBufCodecs.list(SubRule.HARD_MAX)), Save::edited, Save::new);
 
         public Save {
             pins = List.copyOf(pins);
+            edited = List.copyOf(edited);
+        }
+
+        /** A save that changed no sub-rule. */
+        public Save(int containerId, int index, String name, CompoundTag graph, List<Integer> pins) {
+            this(containerId, index, name, graph, pins, List.of());
         }
 
         /** A save that pins nothing. */
@@ -132,17 +141,45 @@ public final class EditorPayloads {
      * Server to client: the answer to a {@link Save}. Saved with its notes (errors mean it is saved but paused), or
      * refused with {@code refusal} (a lang key) and nothing changed.
      */
-    public record Saved(int containerId, int index, boolean saved, String refusal,
-            List<EditorNote> notes) implements CustomPacketPayload {
+    public record Saved(int containerId, int index, boolean saved, String refusal, List<EditorNote> notes,
+            Spread spread) implements CustomPacketPayload {
         public static final Type<Saved> TYPE = new Type<>(MaxtechStorage.id("logic_editor_saved"));
         public static final StreamCodec<ByteBuf, Saved> STREAM_CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT,
                 Saved::containerId, ByteBufCodecs.VAR_INT, Saved::index, ByteBufCodecs.BOOL, Saved::saved,
                 ByteBufCodecs.stringUtf8(MAX_KEY), Saved::refusal, NOTE_CODEC.apply(ByteBufCodecs.list(EditorNote.MAX)),
-                Saved::notes, Saved::new);
+                Saved::notes, Spread.STREAM_CODEC, Saved::spread, Saved::new);
+
+        /** An answer that changed no other rule. */
+        public Saved(int containerId, int index, boolean saved, String refusal, List<EditorNote> notes) {
+            this(containerId, index, saved, refusal, notes, Spread.NONE);
+        }
 
         @Override
         public Type<Saved> type() {
             return TYPE;
+        }
+    }
+
+    /**
+     * What a save did to the network's other rules that use a sub-rule it changed ({@code SubRuleLibrary#spread}).
+     *
+     * @param updated
+     *            rules that took the change
+     * @param skipped
+     *            rules that kept their version: on a controller the player may not edit, open in another player's
+     *            editor, a copy with values, or one the change would break (a loop, too deep, too many sub-rules)
+     * @param paused
+     *            updated rules that now have errors, so they are paused
+     */
+    public record Spread(int updated, int skipped, int paused) {
+        public static final Spread NONE = new Spread(0, 0, 0);
+        public static final StreamCodec<ByteBuf, Spread> STREAM_CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT,
+                Spread::updated, ByteBufCodecs.VAR_INT, Spread::skipped, ByteBufCodecs.VAR_INT, Spread::paused,
+                Spread::new);
+
+        /** Whether the save touched or skipped any other rule. */
+        public boolean any() {
+            return updated > 0 || skipped > 0;
         }
     }
 

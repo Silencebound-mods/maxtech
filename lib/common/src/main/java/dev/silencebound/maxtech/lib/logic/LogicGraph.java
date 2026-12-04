@@ -5,6 +5,7 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * A logic graph as the player built it: nodes and wires, nothing checked yet. {@link LogicCompiler} turns it into a
@@ -18,6 +19,11 @@ import java.util.List;
  * changes. The codec caps list sizes ({@link #HARD_MAX_NODES}, {@link #HARD_MAX_WIRES}) so a bad payload cannot
  * allocate much; the configured size limit is the compiler's.
  *
+ * <p>
+ * A rule that uses sub-rules ({@link SubRule}) also saves {@code "subrules": [...]}: a copy of every sub-rule its
+ * sub-rule nodes run, nested ones included, so the rule runs, travels in items and exports and loads on its own. The
+ * field is left out when there are none, so rules without sub-rules save byte for byte as before.
+ *
  * @param <K>
  *            what item settings hold
  * @param nodes
@@ -26,8 +32,12 @@ import java.util.List;
  *            the wires
  * @param groups
  *            the editor's titled frames around nodes; empty for most rules
+ * @param subRules
+ *            the sub-rules this rule's sub-rule nodes run, by id; empty for most rules and always for a sub-rule's own
+ *            body
  */
-public record LogicGraph<K>(List<LogicNode<K>> nodes, List<Wire> wires, List<NodeGroup> groups) {
+public record LogicGraph<K>(List<LogicNode<K>> nodes, List<Wire> wires, List<NodeGroup> groups,
+        List<SubRule<K>> subRules) {
     /** The format version this code writes. */
     public static final int FORMAT_VERSION = 1;
     /** Most nodes the codec reads, whatever the config allows. */
@@ -39,11 +49,17 @@ public record LogicGraph<K>(List<LogicNode<K>> nodes, List<Wire> wires, List<Nod
         nodes = List.copyOf(nodes);
         wires = List.copyOf(wires);
         groups = List.copyOf(groups);
+        subRules = List.copyOf(subRules);
     }
 
-    /** A graph without groups. */
+    /** A graph without groups or sub-rules. */
     public LogicGraph(List<LogicNode<K>> nodes, List<Wire> wires) {
-        this(nodes, wires, List.of());
+        this(nodes, wires, List.of(), List.of());
+    }
+
+    /** A graph without sub-rules. */
+    public LogicGraph(List<LogicNode<K>> nodes, List<Wire> wires, List<NodeGroup> groups) {
+        this(nodes, wires, groups, List.of());
     }
 
     public static <K> LogicGraph<K> empty() {
@@ -52,14 +68,8 @@ public record LogicGraph<K>(List<LogicNode<K>> nodes, List<Wire> wires, List<Nod
 
     /** The codec of graphs whose item settings use {@code itemCodec}. */
     public static <K> Codec<LogicGraph<K>> codec(Codec<K> itemCodec) {
-        Codec<NodeSettings<K>> settings = NodeSettings.codec(itemCodec);
-        Codec<LogicNode<K>> node = RecordCodecBuilder.create(instance -> instance
-                .group(Codec.INT.fieldOf("id").forGetter(LogicNode::id),
-                        NodeTypes.CODEC.fieldOf("type").forGetter(LogicNode::type),
-                        Codec.INT.optionalFieldOf("x", 0).forGetter(LogicNode::x),
-                        Codec.INT.optionalFieldOf("y", 0).forGetter(LogicNode::y),
-                        settings.optionalFieldOf("settings", NodeSettings.empty()).forGetter(LogicNode::settings))
-                .apply(instance, LogicNode::new));
+        Codec<LogicNode<K>> node = nodeCodec(itemCodec);
+        Codec<SubRule<K>> subRule = SubRule.codec(node);
         Codec<Integer> version = Codec.INT.validate(value -> value >= 1 && value <= FORMAT_VERSION
                 ? DataResult.success(value)
                 : DataResult.error(() -> "Logic graph format " + value + " is not supported"));
@@ -69,9 +79,23 @@ public record LogicGraph<K>(List<LogicNode<K>> nodes, List<Wire> wires, List<Nod
                         Wire.CODEC.listOf(0, HARD_MAX_WIRES).optionalFieldOf("wires", List.of())
                                 .forGetter(LogicGraph::wires),
                         NodeGroup.CODEC.listOf(0, NodeGroup.HARD_MAX).optionalFieldOf("groups", List.of())
-                                .forGetter(LogicGraph::groups))
-                .apply(instance, (formatVersion, nodes, wires, groups) -> new LogicGraph<>(nodes, wires,
-                        NodeGroup.pruned(groups, nodes))));
+                                .forGetter(LogicGraph::groups),
+                        subRule.listOf(0, SubRule.HARD_MAX).optionalFieldOf("subrules", List.of())
+                                .forGetter(LogicGraph::subRules))
+                .apply(instance, (formatVersion, nodes, wires, groups, subRules) -> new LogicGraph<>(nodes, wires,
+                        NodeGroup.pruned(groups, nodes), subRules)));
+    }
+
+    /** The codec of one node whose item settings use {@code itemCodec}. */
+    static <K> Codec<LogicNode<K>> nodeCodec(Codec<K> itemCodec) {
+        Codec<NodeSettings<K>> settings = NodeSettings.codec(itemCodec);
+        return RecordCodecBuilder.create(instance -> instance
+                .group(Codec.INT.fieldOf("id").forGetter(LogicNode::id),
+                        NodeTypes.CODEC.fieldOf("type").forGetter(LogicNode::type),
+                        Codec.INT.optionalFieldOf("x", 0).forGetter(LogicNode::x),
+                        Codec.INT.optionalFieldOf("y", 0).forGetter(LogicNode::y),
+                        settings.optionalFieldOf("settings", NodeSettings.empty()).forGetter(LogicNode::settings))
+                .apply(instance, LogicNode::new));
     }
 
     /** The node with id {@code id}, or null. */
@@ -85,17 +109,32 @@ public record LogicGraph<K>(List<LogicNode<K>> nodes, List<Wire> wires, List<Nod
         return null;
     }
 
+    /** The sub-rule with id {@code id}, or empty. */
+    public Optional<SubRule<K>> subRule(long id) {
+        for (SubRule<K> rule : subRules) {
+            if (rule.id() == id) {
+                return Optional.of(rule);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** A copy with {@code value} as its sub-rules. */
+    public LogicGraph<K> withSubRules(List<SubRule<K>> value) {
+        return new LogicGraph<>(nodes, wires, groups, value);
+    }
+
     /** A copy with {@code node} added. */
     public LogicGraph<K> with(LogicNode<K> node) {
         List<LogicNode<K>> copy = new ArrayList<>(nodes);
         copy.add(node);
-        return new LogicGraph<>(copy, wires, groups);
+        return new LogicGraph<>(copy, wires, groups, subRules);
     }
 
     /** A copy with {@code wire} added. */
     public LogicGraph<K> with(Wire wire) {
         List<Wire> copy = new ArrayList<>(wires);
         copy.add(wire);
-        return new LogicGraph<>(nodes, copy, groups);
+        return new LogicGraph<>(nodes, copy, groups, subRules);
     }
 }

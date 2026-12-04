@@ -53,7 +53,9 @@ class NodeTypesTest {
         for (NodeType type : NodeTypes.all()) {
             Set<String> inputs = new HashSet<>();
             for (Port port : type.inputs()) {
-                assertTrue(inputs.add(port.name()), type + " has two inputs called " + port.name());
+                // A sub-rule output declares one "value" input per kind and shows the one its kind picks.
+                assertTrue(inputs.add(port.name()) || type.op() == Op.SUBRULE_OUTPUT,
+                        type + " has two inputs called " + port.name());
                 Optional<SettingSpec> spec = type.setting(port.name());
                 if (spec.isPresent() && port.type() == PortType.ITEM) {
                     // An item input falls back to an item, fluid or tag setting.
@@ -78,7 +80,8 @@ class NodeTypesTest {
             }
             assertTrue(type.op().watch() == null || type.inputs().stream().noneMatch(p -> !p.type().fixed()),
                     type + " reads the network, so it takes no runtime inputs");
-            assertEquals(type.op().acts() || type.category() == NodeCategory.ACT,
+            // A sub-rule node's ports come from its sub-rule; without one it has none.
+            assertEquals(type.op().acts() || type.category() == NodeCategory.ACT || type.op() == Op.SUBRULE,
                     type.outputs(NodeSettings.empty()).isEmpty(), type + ": actions and only actions have no outputs");
         }
     }
