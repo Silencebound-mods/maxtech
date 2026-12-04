@@ -200,6 +200,12 @@ public final class LogicWorker
 
         /** Something to save changed. */
         void changed();
+
+        /**
+         * Whether an open editor session still shows graph {@code index}: the backstop that ends a graph's debugging
+         * state when its editors went away without closing (a crash, a kick).
+         */
+        boolean editorShows(int index);
     }
 
     /** A graph's state as the screen and Jade show it. */
@@ -515,6 +521,10 @@ public final class LogicWorker
     private boolean watchesFails;
     /** Whether a running graph reads a task board (M7C item 15); the boards then tell this controller of changes. */
     private boolean watchesTasks;
+    /** Ticks between two looks for debugging states whose editors went away without closing ({@link #sweepDebug}). */
+    private static final int DEBUG_SWEEP_TICKS = 20;
+    /** When to look next; only while some graph has a debugging state. */
+    private long nextDebugSweep;
     private @Nullable MinecraftServer taskServer;
     private final Runnable taskWatcher = this::tasksChanged;
     /** Whether a running graph reads the network's alarms; the network's alarm center then tells this controller. */
@@ -1093,12 +1103,33 @@ public final class LogicWorker
         Graph graph = graphs.get(index);
         if (on && graph.debug == null) {
             graph.debug = new Debug(StorageServerConfig.LOGIC_DEBUG_REPLAY_RUNS.getAsInt());
+            // A pass now starts the looks for editors that go away without closing (sweepDebug).
+            wake();
         } else if (!on && graph.debug != null) {
             setDebugPaused(index, false);
             graph.debug = null;
             LogicEvaluator<LogicKey> evaluator = graph.evaluator;
             if (evaluator != null) {
                 evaluator.trackEvaluated(false);
+            }
+        }
+    }
+
+    /** Whether any graph has a debugging state. */
+    private boolean debugging() {
+        for (int g = 0; g < graphs.size(); g++) {
+            if (graphs.get(g).debug != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Ends the debugging state of every graph no open editor shows any more ({@link Host#editorShows}). */
+    private void sweepDebug() {
+        for (int g = 0; g < graphs.size(); g++) {
+            if (graphs.get(g).debug != null && !host.editorShows(g)) {
+                watchDebug(g, false);
             }
         }
     }
@@ -1128,7 +1159,10 @@ public final class LogicWorker
         if (!paused) {
             LogicEvaluator<LogicKey> evaluator = graph.evaluator;
             if (evaluator != null) {
+                // Drop the events and calls of the pause, but read every value as it is now: a crossing that is true
+                // now fires once (memory keeps crossings that held before the pause from firing again).
                 evaluator.dropWaiting();
+                evaluator.everythingChanged();
             }
             wake();
         }
@@ -3133,6 +3167,13 @@ public final class LogicWorker
                 offerAll(WatchKind.PLAYERS_NEAR, false);
             }
             due = Math.min(due, nextPlayerLook);
+        }
+        if (debugging()) {
+            if (gameTime >= nextDebugSweep) {
+                nextDebugSweep = gameTime + DEBUG_SWEEP_TICKS;
+                sweepDebug();
+            }
+            due = Math.min(due, nextDebugSweep);
         }
         for (int g = 0; g < graphs.size(); g++) {
             Graph graph = graphs.get(g);
