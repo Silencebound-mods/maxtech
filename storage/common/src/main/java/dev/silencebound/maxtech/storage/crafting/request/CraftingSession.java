@@ -389,6 +389,55 @@ public final class CraftingSession {
         return true;
     }
 
+    /**
+     * Plans {@code amount} of {@code key} as a PLAN request numbered {@code request} does and, when the plan comes back
+     * complete, starts it as START does with {@code cpuTier} and {@code deliverTo} (finding design, item 7: a recipe
+     * added for a request starts without another click). When the plan comes back, {@code wanted} is asked first: false
+     * (the pick was taken back meanwhile) drops the plan unsent and starts nothing. {@code started} hears the job's id,
+     * or null when the plan was not wanted, not complete, was dropped or the start was refused; a wanted plan is sent
+     * either way, so the player sees why. The caller checked craft access. False when nothing was planned (a plan in
+     * flight, a full pool, bad input).
+     */
+    public boolean planAndStart(StoredKey<?> key, long amount, int request, long cpuTier, int deliverTo,
+            BooleanSupplier wanted, Consumer<@Nullable UUID> started) {
+        NetworkState net = network.get();
+        if (closed || net == null || !StorageKeys.storable(key) || amount < 1 || amount > MAX_AMOUNT) {
+            return false;
+        }
+        if (planning) {
+            notice(RequestContent.BUSY_KEY);
+            return false;
+        }
+        int generation = ++planGeneration;
+        planning = true;
+        if (!CraftingPlanner.submitCrafted(net, net.interned(key), amount, result -> {
+            if (!wanted.getAsBoolean()) {
+                if (generation == planGeneration) {
+                    planning = false;
+                }
+                started.accept(null);
+                return;
+            }
+            planned(net, generation, request, result);
+            UUID job = null;
+            if (!closed && generation == planGeneration && result.plan().complete() && start(net, cpuTier, deliverTo)) {
+                CraftingJob watching = watched;
+                job = watching == null ? null : watching.id();
+            }
+            started.accept(job);
+        })) {
+            planning = false;
+            notice(RequestContent.POOL_FULL_KEY);
+            return false;
+        }
+        return true;
+    }
+
+    /** Cancels job {@code id} as a CANCEL_JOB request does, without the one-action-per-tick limit; for an undo. */
+    public boolean cancelJob(NetworkState net, UUID id) {
+        return !closed && cancel(net, id);
+    }
+
     private void planned(NetworkState net, int generation, int number, CraftingPlanner.Result result) {
         if (closed || generation != planGeneration) {
             return;

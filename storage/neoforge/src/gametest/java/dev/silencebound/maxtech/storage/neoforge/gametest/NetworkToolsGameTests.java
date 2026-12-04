@@ -9,7 +9,9 @@ import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.network.ZoneBorders;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
+import dev.silencebound.maxtech.storage.energy.ItemEnergy;
 import dev.silencebound.maxtech.storage.tool.goggles.GogglesContent;
+import dev.silencebound.maxtech.storage.tool.goggles.GogglesMode;
 import dev.silencebound.maxtech.storage.tool.goggles.GogglesView;
 import dev.silencebound.maxtech.storage.tool.goggles.NetworkGogglesItem;
 import dev.silencebound.maxtech.storage.tool.tracepen.TracePenContent;
@@ -62,6 +64,7 @@ public final class NetworkToolsGameTests {
     private static final String CAP = "network_tools_border_past_cap";
     private static final String GOGGLES = "network_tools_goggles";
     private static final String TRACE = "network_tools_trace_pen";
+    private static final String GOGGLES_VIEWS = "network_tools_goggles_devices_access";
 
     static {
         TestStorage.init();
@@ -70,6 +73,7 @@ public final class NetworkToolsGameTests {
         StorageTests.function(CAP, StorageTestEnvironment.clearing(NetworkToolsGameTests::borderPastCap));
         StorageTests.function(GOGGLES, StorageTestEnvironment.clearing(NetworkToolsGameTests::goggles));
         StorageTests.function(TRACE, StorageTestEnvironment.clearing(NetworkToolsGameTests::trace));
+        StorageTests.function(GOGGLES_VIEWS, StorageTestEnvironment.clearing(NetworkToolsGameTests::gogglesViews));
     }
 
     private NetworkToolsGameTests() {
@@ -82,6 +86,7 @@ public final class NetworkToolsGameTests {
         StorageTests.test(event, plain, PAINT, STRUCTURE, 300);
         StorageTests.test(event, plain, GOGGLES, STRUCTURE, 300);
         StorageTests.test(event, plain, TRACE, STRUCTURE, 300);
+        StorageTests.test(event, plain, GOGGLES_VIEWS, STRUCTURE, 300);
         StorageTests.test(event, event.registerEnvironment(MaxtechStorage.id("network_tools_cap"),
                 new StorageTestEnvironment("caps.zonesPerTeam", "1", false)), CAP, STRUCTURE, 300);
     }
@@ -321,6 +326,64 @@ public final class NetworkToolsGameTests {
 
     private static ZonePainterItem.Outcome paint(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
         return ZonePainterItem.paint(helper.getLevel(), player, pos, StorageNetworks.ID);
+    }
+
+    /**
+     * An owned network: a stranger's charged goggles show nothing on it, spend nothing and send no overlay. The owner's
+     * goggles, held in the hand and switched to the devices view, send a box on the device in its role's colour and no
+     * route lines; worn goggles win over held ones.
+     */
+    private static void gogglesViews(GameTestHelper helper) {
+        BlockPos core = NetworkGameTests.controller(helper, 1);
+        ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "goggles_owner");
+        ServerPlayer stranger = NetworkGameTests.player(helper.getLevel(), "goggles_stranger");
+        NetworkGameTests.controllerEntity(helper, core).setOwner(OwnerRecord.of(owner));
+        TestStorage.TestDevice device = row(helper);
+        List<HighlightRequest> sent = new ArrayList<>();
+        helper.startSequence().thenWaitUntil(() -> {
+            NetworkState network = NetworkGameTests.net(helper, device);
+            helper.assertTrue(network.canAccess(owner) && !network.canAccess(stranger), "owner not taken yet");
+        }).thenExecute(() -> {
+            int cost = NetworkGogglesItem.energyPerSecond();
+            BlockPos cable = helper.absolutePos(NetworkGameTests.at(3));
+            NetworkGogglesItem.forgetShown();
+            Highlights.setObserver((to, request) -> sent.add(request));
+            try {
+                ItemStack theirs = charged(5 * cost);
+                stranger.setItemSlot(EquipmentSlot.HEAD, theirs);
+                look(stranger, cable);
+                helper.assertFalse(NetworkGogglesItem.show(theirs, helper.getLevel(), stranger), "shown to a stranger");
+                helper.assertValueEqual(NetworkGogglesItem.energy(theirs), 5 * cost, "a stranger paid");
+                helper.assertTrue(sent.isEmpty(), "an overlay for a stranger");
+
+                ItemStack held = charged(5 * cost);
+                owner.setItemInHand(InteractionHand.MAIN_HAND, held);
+                owner.setShiftKeyDown(true);
+                held.use(helper.getLevel(), owner, InteractionHand.MAIN_HAND);
+                owner.setShiftKeyDown(false);
+                helper.assertValueEqual(NetworkGogglesItem.mode(held), GogglesMode.DEVICES, "sneak-use switches");
+                helper.assertTrue(NetworkGogglesItem.active(owner) == held, "held goggles show");
+                look(owner, cable);
+                helper.assertTrue(NetworkGogglesItem.show(held, helper.getLevel(), owner), "shown to the owner");
+                helper.assertValueEqual(sent.size(), 1, "one overlay");
+                HighlightRequest overlay = sent.get(0);
+                helper.assertValueEqual(overlay.lineCount(), 0, "route lines in the devices view");
+                helper.assertTrue(hasBox(overlay, GogglesView.roleColour(device.role()),
+                        helper.absolutePos(NetworkGameTests.at(7))), "the device's box");
+                ItemStack worn = charged(cost);
+                owner.setItemSlot(EquipmentSlot.HEAD, worn);
+                helper.assertTrue(NetworkGogglesItem.active(owner) == worn, "worn goggles win");
+            } finally {
+                Highlights.setObserver(null);
+                NetworkGogglesItem.forgetShown();
+            }
+        }).thenSucceed();
+    }
+
+    private static ItemStack charged(int energy) {
+        ItemStack goggles = new ItemStack(GogglesContent.NETWORK_GOGGLES.get());
+        ItemEnergy.setInt(goggles, ModDataComponents.GOGGLES_ENERGY.get(), energy);
+        return goggles;
     }
 
     /**

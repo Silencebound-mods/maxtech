@@ -3,8 +3,8 @@ package dev.silencebound.maxtech.storage.condition;
 import dev.silencebound.maxtech.storage.crafting.recipe.GeneratorHost;
 import dev.silencebound.maxtech.storage.crafting.recipe.GeneratorSource;
 import dev.silencebound.maxtech.storage.network.ChannelFree;
-import dev.silencebound.maxtech.storage.tool.blueprint.DeviceSettings;
-import dev.silencebound.maxtech.storage.tool.blueprint.SettingsCopyable;
+import dev.silencebound.maxtech.storage.tool.settings.DeviceSettings;
+import dev.silencebound.maxtech.storage.tool.settings.SettingsCopyable;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.world.entity.player.Player;
 
@@ -23,7 +23,7 @@ public interface ConditionDevice extends SettingsCopyable, ChannelFree, Generato
         return worker().craftSource();
     }
 
-    /** The condition for the blueprint card, as the item holds it. */
+    /** The condition for the settings card, as the item holds it. */
     @Override
     default DeviceSettings copyableSettings() {
         return new DeviceSettings(DeviceSettings.kind("condition_switch"), () -> {

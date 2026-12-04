@@ -1,4 +1,4 @@
-package dev.silencebound.maxtech.storage.tool.blueprint;
+package dev.silencebound.maxtech.storage.tool.settings;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import java.util.function.Consumer;
@@ -8,7 +8,7 @@ import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * One device's settings for the blueprint card ({@link SettingsCopyable}): its kind, which a paste must match, how to
+ * One device's settings for the settings card ({@link SettingsCopyable}): its kind, which a paste must match, how to
  * write the settings as item components (the same components the device's item carries) and how to apply such
  * components to the live device, saving it and waking its work. A paste only ever sees components its own kind's
  * {@code copy} wrote. Server thread.
@@ -22,9 +22,9 @@ import net.minecraft.resources.ResourceLocation;
  */
 public record DeviceSettings(ResourceLocation kind, Supplier<DataComponentMap> copy,
         Consumer<DataComponentHolder> paste) {
-    /** The lang key of a kind's name, {@code blueprint.<namespace>.<path>}. */
+    /** The lang key of a kind's name, {@code settings_card.<namespace>.<path>}. */
     public static String storedKey(ResourceLocation kind) {
-        return "blueprint." + kind.getNamespace() + "." + kind.getPath().replace('/', '.');
+        return "settings_card." + kind.getNamespace() + "." + kind.getPath().replace('/', '.');
     }
 
     /** A kind in Storage's namespace. */

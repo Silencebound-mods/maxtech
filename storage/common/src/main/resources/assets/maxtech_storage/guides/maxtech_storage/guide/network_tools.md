@@ -14,8 +14,9 @@ item_ids:
 
 Tools for reading a network's routes, like the analyzer in [cables](cables.md).
 
-The <ItemLink id="maxtech_storage:network_goggles" /> draw nearby routes through walls, green, amber or red by load. They
-use <Config key="tools.goggles.energyPerSecond" unit="MU" /> a second.
+The <ItemLink id="maxtech_storage:network_goggles" /> draw nearby routes through walls, green, amber or red by load. Wear
+or hold them (a Curios head slot works too); sneak-use switches to boxes on every device, coloured by role. They show
+only networks you may access and use <Config key="tools.goggles.energyPerSecond" unit="MU" /> a second.
 
 <RecipeFor id="maxtech_storage:network_goggles" />
 

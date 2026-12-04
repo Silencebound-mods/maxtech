@@ -28,7 +28,7 @@ import dev.silencebound.maxtech.storage.crafting.plan.PlanTree;
 import dev.silencebound.maxtech.storage.crafting.worker.CraftingDeliveries;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import dev.silencebound.maxtech.storage.tool.blueprint.DeviceSettings;
+import dev.silencebound.maxtech.storage.tool.settings.DeviceSettings;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;

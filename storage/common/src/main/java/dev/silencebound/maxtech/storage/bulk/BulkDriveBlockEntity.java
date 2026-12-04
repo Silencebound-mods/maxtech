@@ -28,8 +28,8 @@ import dev.silencebound.maxtech.storage.priority.PriorityControl;
 import dev.silencebound.maxtech.storage.priority.StoragePrioritized;
 import dev.silencebound.maxtech.storage.priority.StoragePriority;
 import dev.silencebound.maxtech.storage.save.KeptValue;
-import dev.silencebound.maxtech.storage.tool.blueprint.DeviceSettings;
-import dev.silencebound.maxtech.storage.tool.blueprint.SettingsCopyable;
+import dev.silencebound.maxtech.storage.tool.settings.DeviceSettings;
+import dev.silencebound.maxtech.storage.tool.settings.SettingsCopyable;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -198,10 +198,10 @@ public final class BulkDriveBlockEntity extends StorageDeviceBlockEntity
         return moved <= 0 ? ItemStack.EMPTY : key.toStack((int) moved);
     }
 
-    /** The blueprint card's kind for bulk drives. */
+    /** The settings card's kind for bulk drives. */
     public static final ResourceLocation SETTINGS_KIND = DeviceSettings.kind("bulk_drive");
 
-    /** The priority for the blueprint card; the lock and the items are contents and stay. */
+    /** The priority for the settings card; the lock and the items are contents and stay. */
     @Override
     public DeviceSettings copyableSettings() {
         return new DeviceSettings(SETTINGS_KIND, () -> {

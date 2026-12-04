@@ -125,7 +125,7 @@
   "caps.devicesPerTeam": 5000,
   "caps.zonesPerTeam": 64,
   "caps.bytesPerTeam": 0,
-  "tools.blueprint.rowLength": 16,
+  "tools.settingsCard.rowLength": 16,
   "tools.goggles.energyCapacity": 50000,
   "tools.goggles.maxInput": 1000,
   "tools.goggles.energyPerSecond": 20,
@@ -288,5 +288,7 @@
   "crafting.recipeLibrary.tier3Recipes": 512,
   "crafting.recipeLibrary.tier4Recipes": 2048,
   "crafting.recipeLibrary.recipeDataEntries": 64,
-  "crafting.recordTimeoutSeconds": 300
+  "crafting.recordTimeoutSeconds": 300,
+  "holograms.energyPerProjector": 10,
+  "holograms.energyPerPanelBlock": 4
 }

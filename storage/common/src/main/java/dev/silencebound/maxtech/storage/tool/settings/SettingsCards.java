@@ -1,4 +1,4 @@
-package dev.silencebound.maxtech.storage.tool.blueprint;
+package dev.silencebound.maxtech.storage.tool.settings;
 
 import dev.silencebound.maxtech.storage.cable.StorageCableBlock;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
@@ -19,13 +19,13 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The blueprint card's work on devices: finding the device a click hit, copying, pasting, and pasting along a row.
+ * The settings card's work on devices: finding the device a click hit, copying, pasting, and pasting along a row.
  * Server thread.
  */
-public final class Blueprints {
+public final class SettingsCards {
     private static final Direction[] SIDES = Direction.values();
 
-    private Blueprints() {
+    private SettingsCards() {
     }
 
     /** The device {@code hit} landed on: a part on a storage cable, else the block's own device; null for neither. */
@@ -38,30 +38,30 @@ public final class Blueprints {
     }
 
     /** {@code device}'s settings as a card holds them, with its label (M7L) when it has one. */
-    public static Blueprint copy(SettingsCopyable device) {
+    public static CardSettings copy(SettingsCopyable device) {
         DeviceSettings settings = device.copyableSettings();
         DataComponentPatch.Builder patch = ComponentPatches.set(DataComponentPatch.builder(), settings.copy().get());
         if (device instanceof NetworkDevice labelled && !labelled.label().isEmpty()) {
             patch.set(ModDataComponents.DEVICE_LABEL.get(), labelled.label());
         }
-        return new Blueprint(settings.kind(), patch.build());
+        return new CardSettings(settings.kind(), patch.build());
     }
 
-    /** Whether {@code blueprint} fits {@code device}: both are the same kind. */
-    public static boolean fits(SettingsCopyable device, Blueprint blueprint) {
-        return device.copyableSettings().kind().equals(blueprint.kind());
+    /** Whether {@code settings} fits {@code device}: both are the same kind. */
+    public static boolean fits(SettingsCopyable device, CardSettings settings) {
+        return device.copyableSettings().kind().equals(settings.kind());
     }
 
     /**
-     * Pastes {@code blueprint} onto {@code device}; false, changing nothing, when it is another kind. A card with a
-     * label labels the device the same; a card without one leaves the device's label alone.
+     * Pastes {@code card} onto {@code device}; false, changing nothing, when it is another kind. A card with a label
+     * labels the device the same; a card without one leaves the device's label alone.
      */
-    public static boolean paste(SettingsCopyable device, Blueprint blueprint) {
+    public static boolean paste(SettingsCopyable device, CardSettings card) {
         DeviceSettings settings = device.copyableSettings();
-        if (!settings.kind().equals(blueprint.kind())) {
+        if (!settings.kind().equals(card.kind())) {
             return false;
         }
-        DataComponentMap components = blueprint.components();
+        DataComponentMap components = card.components();
         settings.paste().accept(() -> components);
         DeviceLabel label = components.get(ModDataComponents.DEVICE_LABEL.get());
         if (label != null && device instanceof NetworkDevice labelled) {
@@ -71,20 +71,20 @@ public final class Blueprints {
     }
 
     /**
-     * Pastes {@code blueprint} onto {@code start} at {@code pos} and onto the devices of its kind in a straight line
+     * Pastes {@code settings} onto {@code start} at {@code pos} and onto the devices of its kind in a straight line
      * through it, at most {@code limit} in all. The line runs across the clicked face ({@code face}; a part's own face
      * for a part): along the axis where a neighbour of the same kind sits, or, with neighbours on both axes, the one
      * the player looks along more. Devices the player may not configure are skipped but do not end the line. Parts line
      * up on the same face of neighbouring cables.
      */
     public static Result pasteRow(Player player, BlockGetter level, BlockPos pos, Direction face,
-            SettingsCopyable start, Blueprint blueprint, int limit) {
+            SettingsCopyable start, CardSettings settings, int limit) {
         Direction across = start instanceof CablePart part ? part.face() : face;
-        Direction.Axis axis = rowAxis(player.getViewVector(1.0F), level, pos, start, across.getAxis(), blueprint);
+        Direction.Axis axis = rowAxis(player.getViewVector(1.0F), level, pos, start, across.getAxis(), settings);
         int pasted = 0;
         int denied = 0;
         int visited = 1;
-        if (pasteOne(player, start, blueprint)) {
+        if (pasteOne(player, start, settings)) {
             pasted++;
         } else {
             denied++;
@@ -103,7 +103,7 @@ public final class Blueprints {
                 }
                 cursor.set(pos).move(positive, step * sign);
                 SettingsCopyable next = neighbour(level, cursor, start);
-                if (next == null || !fits(next, blueprint)) {
+                if (next == null || !fits(next, settings)) {
                     if (sign > 0) {
                         forward = false;
                     } else {
@@ -112,7 +112,7 @@ public final class Blueprints {
                     continue;
                 }
                 visited++;
-                if (pasteOne(player, next, blueprint)) {
+                if (pasteOne(player, next, settings)) {
                     pasted++;
                 } else {
                     denied++;
@@ -122,13 +122,13 @@ public final class Blueprints {
         return new Result(pasted, denied);
     }
 
-    private static boolean pasteOne(Player player, SettingsCopyable device, Blueprint blueprint) {
-        return NetworkAccess.canConfigure(player, device) && paste(device, blueprint);
+    private static boolean pasteOne(Player player, SettingsCopyable device, CardSettings settings) {
+        return NetworkAccess.canConfigure(player, device) && paste(device, settings);
     }
 
     /** The axis across {@code excluded} with a fitting neighbour, the one nearer the look when both have one. */
     private static Direction.@Nullable Axis rowAxis(Vec3 look, BlockGetter level, BlockPos pos, SettingsCopyable start,
-            Direction.Axis excluded, Blueprint blueprint) {
+            Direction.Axis excluded, CardSettings settings) {
         Direction.Axis best = null;
         double bestLook = -1;
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
@@ -138,7 +138,7 @@ public final class Blueprints {
             }
             cursor.setWithOffset(pos, side);
             SettingsCopyable next = neighbour(level, cursor, start);
-            if (next == null || !fits(next, blueprint)) {
+            if (next == null || !fits(next, settings)) {
                 continue;
             }
             double along = Math.abs(side.getAxis().choose(look.x, look.y, look.z));
