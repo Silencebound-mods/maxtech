@@ -64,6 +64,31 @@ class PresetSyncTest {
     @Test
     void reloadDuringADatapackSaveDoesNotWaitForIt() throws InterruptedException {
         sync.sync(configPath);
+
+        reloadOnWatcherWhileDatapackSaves(() -> {
+        });
+
+        assertEquals(400, config.values.get("scheduler.ownerBudgetMicros"));
+    }
+
+    /** A reload that came while the datapack's save held the sync is applied once that save is done, not dropped. */
+    @Test
+    void reloadDuringADatapackSaveIsAppliedAfterIt() throws IOException, InterruptedException {
+        sync.sync(configPath);
+        Files.writeString(dir.resolve("presets/strict.json"), "{\"networks.allowAnchors\": false}");
+
+        // The edited file the watcher reloads switches the preset.
+        reloadOnWatcherWhileDatapackSaves(() -> config.values.put("preset", "strict"));
+
+        assertEquals(false, config.values.get("networks.allowAnchors"));
+        assertEquals(400, config.values.get("scheduler.ownerBudgetMicros"));
+    }
+
+    /**
+     * Runs a datapack overlay on a "server" thread and, while it saves, a reload on a "watcher" thread that holds the
+     * mod's config lock; {@code edit} runs on the watcher just before its reload.
+     */
+    private void reloadOnWatcherWhileDatapackSaves(Runnable edit) throws InterruptedException {
         ReentrantLock modLock = new ReentrantLock();
         CountDownLatch locked = new CountDownLatch(1);
         CountDownLatch saving = new CountDownLatch(1);
@@ -74,6 +99,7 @@ class PresetSyncTest {
             try {
                 locked.countDown();
                 if (saving.await(5, TimeUnit.SECONDS)) {
+                    edit.run();
                     sync.sync(configPath);
                 }
             } catch (InterruptedException e) {
@@ -93,7 +119,6 @@ class PresetSyncTest {
         watcher.join(5_000);
         server.join(5_000);
         assertFalse(watcher.isAlive() || server.isAlive(), "the reload and the save waited on each other");
-        assertEquals(400, config.values.get("scheduler.ownerBudgetMicros"));
     }
 
     @Test

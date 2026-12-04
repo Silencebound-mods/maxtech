@@ -67,6 +67,7 @@ import dev.silencebound.maxtech.storage.network.NetworkService;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import dev.silencebound.maxtech.storage.network.TeamCaps;
+import dev.silencebound.maxtech.storage.redstone.RedstoneUpdates;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
@@ -904,19 +905,10 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
             return;
         }
         Block block = getBlockState().getBlock();
-        tellNeighbours(server, worldPosition, block);
+        // An alarm rule changing as the network leaves while chunks unload lands here: only loaded blocks hear it.
+        RedstoneUpdates.tellNeighbours(server, worldPosition, block);
         for (int i = 0; i < blocks.size(); i++) {
-            tellNeighbours(server, BlockPos.of(blocks.getLong(i)), block);
-        }
-    }
-
-    /**
-     * A block update around {@code at}, unless a chunk it would reach is not loaded: an alarm rule changing as the
-     * network leaves while chunks unload lands here, and the update would load them again.
-     */
-    private static void tellNeighbours(ServerLevel server, BlockPos at, Block block) {
-        if (server.hasChunksAt(at.offset(-2, 0, -2), at.offset(2, 0, 2))) {
-            server.updateNeighborsAt(at, block);
+            RedstoneUpdates.tellNeighbours(server, BlockPos.of(blocks.getLong(i)), block);
         }
     }
 

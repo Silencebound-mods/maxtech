@@ -18,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
@@ -41,8 +42,8 @@ final class PresetSync {
     private final Presets presets;
     private final Path overrideDirectory;
     private final ReentrantLock lock = new ReentrantLock();
-    // save() fires a reload that re-enters sync() on the same thread; the nested call has nothing left to do.
-    private boolean syncing;
+    /** The latest reload not yet applied: one that came while another thread held {@link #lock}. */
+    private final AtomicReference<@Nullable Path> pending = new AtomicReference<>();
     private Map<String, Object> overlay = Map.of();
     // Bumped per datapack reload; shadowed keys and an ignored overlay are logged once per generation.
     private int overlayGeneration;
@@ -60,35 +61,44 @@ final class PresetSync {
     /**
      * The config file loaded or reloaded: applies the preset. FML calls this while holding the mod's config lock, from
      * its file watcher thread too, and saving takes that lock. So while another thread applies the preset (and saves,
-     * which fires its own reload) this returns at once: waiting deadlocked a datapack reload on the server thread
-     * against the watcher.
+     * which fires its own reload) this leaves the reload to that thread and returns at once: waiting deadlocked a
+     * datapack reload on the server thread against the watcher.
      */
     void sync(@Nullable Path configPath) {
-        // A client's synced copy of the server config has no file; the server has already applied the preset.
-        if (configPath == null || !lock.tryLock()) {
+        // A client's synced copy of the server config has no file; the server has already applied the preset. save()
+        // fires a reload that re-enters here on the same thread; the nested call has nothing left to do.
+        if (configPath == null || lock.isHeldByCurrentThread()) {
             return;
         }
-        try {
-            syncLocked(configPath);
-        } finally {
-            lock.unlock();
+        pending.set(configPath);
+        applyPending();
+    }
+
+    /**
+     * Applies a reload no thread has applied yet. A thread that finds the lock taken leaves its reload here for the
+     * holder, which checks again after unlocking, so none is lost.
+     */
+    private void applyPending() {
+        while (pending.get() != null && lock.tryLock()) {
+            try {
+                Path path = pending.getAndSet(null);
+                if (path != null) {
+                    syncLocked(path);
+                }
+            } finally {
+                lock.unlock();
+            }
         }
     }
 
     private void syncLocked(Path configPath) {
-        if (syncing) {
-            return;
-        }
         lastPath = configPath;
-        syncing = true;
         try {
             if (apply(configPath)) {
                 file.save();
             }
         } catch (IOException e) {
             LOGGER.error("Could not apply the config preset to {}", configPath, e);
-        } finally {
-            syncing = false;
         }
     }
 
@@ -108,6 +118,7 @@ final class PresetSync {
         } finally {
             lock.unlock();
         }
+        applyPending();
     }
 
     /** Where the once-per-reload info lines go; tests capture them. */

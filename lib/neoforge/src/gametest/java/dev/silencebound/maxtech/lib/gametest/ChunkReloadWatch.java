@@ -1,25 +1,25 @@
-package dev.silencebound.maxtech.lib.shim.gametest;
+package dev.silencebound.maxtech.lib.gametest;
 
 import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import java.util.function.LongFunction;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.function.LongFunction;
 import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.gametest.framework.GameTestTicker;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ChunkLevel;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.DistanceManager;
-import net.minecraft.server.level.Ticket;
-import net.minecraft.util.SortedArraySet;
 import net.minecraft.server.level.FullChunkStatus;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.Ticket;
+import net.minecraft.util.SortedArraySet;
 import net.minecraft.world.level.ChunkPos;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -35,8 +35,7 @@ import org.slf4j.Logger;
 
 /**
  * GameTest servers only: catches code that loads a chunk again while it unloads, which hangs a dedicated server on stop
- * ({@code ChunkMap.processUnloads} waits forever for the revived chunk). Not a 26.1 stand-in; it lives in this package
- * because this source set is the one part of Lib in every mod's GameTest run.
+ * ({@code ChunkMap.processUnloads} waits forever for the revived chunk).
  * <p>
  * A reload is a chunk reaching a loaded ticket level while it waited in the unload queue or was not in memory at all.
  * It is a finding while the server stops, inside a chunk's unload ({@code ChunkMap.scheduleUnload},
@@ -130,6 +129,10 @@ public final class ChunkReloadWatch {
             return;
         }
         ChunkMap map = level.getChunkSource().chunkMap;
+        // Reflection by Mojang field name (NeoForge 1.21.1 runs with Mojang names, dev and production alike): swaps the
+        // private unload queue (ChunkMap.pendingUnloads) and ticket map (DistanceManager.tickets) for subclasses that
+        // see revivals and ticket adds, which no event reports. GameTest servers only (checked above); a renamed field
+        // fails the run here instead of watching nothing.
         try {
             Field field = ChunkMap.class.getDeclaredField("pendingUnloads");
             field.setAccessible(true);
@@ -167,7 +170,8 @@ public final class ChunkReloadWatch {
         });
         // Taken out of the unload queue, or not in memory at all (a fresh holder has no chunk yet): a level change of a
         // holder that stayed in memory (the ticket levels settling within one update) is no reload.
-        boolean reload = fromQueue || event.getChunkHolder().getLatestChunk() == null;
+        ChunkHolder holder = event.getChunkHolder();
+        boolean reload = fromQueue || holder == null || holder.getLatestChunk() == null;
         String why;
         if (!reload) {
             return;
@@ -219,8 +223,8 @@ public final class ChunkReloadWatch {
         void add(StackWalker.StackFrame frame) {
             String type = frame.getClassName();
             String method = frame.getMethodName();
-            if (type.equals("net.minecraft.server.level.ChunkMap") && method.startsWith("lambda$scheduleUnload")
-                    || type.equals("net.minecraft.server.level.ServerLevel") && method.equals("unload")) {
+            if ((type.equals("net.minecraft.server.level.ChunkMap") && method.startsWith("lambda$scheduleUnload"))
+                    || (type.equals("net.minecraft.server.level.ServerLevel") && method.equals("unload"))) {
                 inUnload = true;
             } else if (type.equals("net.minecraft.server.level.ServerChunkCache")
                     && method.equals("getChunkFutureMainThread")) {
@@ -234,6 +238,7 @@ public final class ChunkReloadWatch {
 
     @SuppressWarnings("unchecked") // GameTestTicker's field type
     private static Collection<GameTestInfo> running() {
+        // The ticker's private running tests, by Mojang field name (see levelLoaded); a finding fails them all.
         try {
             Field field = GameTestTicker.class.getDeclaredField("testInfos");
             field.setAccessible(true);

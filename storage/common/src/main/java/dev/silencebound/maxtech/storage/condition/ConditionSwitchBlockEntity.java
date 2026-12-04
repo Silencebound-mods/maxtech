@@ -10,6 +10,7 @@ import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
+import dev.silencebound.maxtech.storage.redstone.RedstoneUpdates;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentHolder;
@@ -69,23 +70,25 @@ public final class ConditionSwitchBlockEntity extends StorageDeviceBlockEntity
     /**
      * Shows the worker's output in the block and tells the neighbours. Nothing while this chunk is not loaded: the
      * network leaving as chunks unload lands here, and writing would load the chunk again (at server stop, forever);
-     * {@link #onLoad} shows it then. While a chunk the redstone update would reach is not loaded, the block changes
-     * without telling its neighbours, as reading them would load that chunk.
+     * {@link #onLoad} shows it then. Only neighbours in loaded chunks hear it ({@link RedstoneUpdates}).
      */
     private void showOutput() {
         Level current = level;
         BlockState state = getBlockState();
-        if (current == null || current.isClientSide() || isRemoved() || !state.hasProperty(ConditionSwitchBlock.POWERED)
-                || !current.isLoaded(worldPosition)) {
+        if (current == null || isRemoved() || !state.hasProperty(ConditionSwitchBlock.POWERED)
+                || !RedstoneUpdates.canUpdate(current, worldPosition)) {
             return;
         }
-        boolean neighbours = current.hasChunksAt(worldPosition.offset(-2, 0, -2), worldPosition.offset(2, 0, 2));
         if (state.getValue(ConditionSwitchBlock.POWERED) != worker.output()) {
+            // A vanilla update reads every neighbour: only with all of them loaded.
+            boolean all = RedstoneUpdates.neighboursLoaded(current, worldPosition);
             current.setBlock(worldPosition, state.setValue(ConditionSwitchBlock.POWERED, worker.output()),
-                    neighbours ? Block.UPDATE_ALL : Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
-        } else if (neighbours) {
-            current.updateNeighborsAt(worldPosition, state.getBlock());
+                    all ? Block.UPDATE_ALL : Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            if (all) {
+                return;
+            }
         }
+        RedstoneUpdates.tellNeighbours(current, worldPosition, state.getBlock());
     }
 
     /**

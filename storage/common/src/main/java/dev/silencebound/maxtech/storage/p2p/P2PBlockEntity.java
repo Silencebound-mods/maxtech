@@ -9,6 +9,7 @@ import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
+import dev.silencebound.maxtech.storage.redstone.RedstoneUpdates;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -79,12 +80,11 @@ public final class P2PBlockEntity extends StorageDeviceBlockEntity implements P2
         endpoint.networkChanged();
     }
 
-    /** Not while a chunk the update would reach is not loaded (it would load them again as chunks unload). */
+    /** Tells the loaded neighbours; not while this chunk unloads or the server stops ({@link RedstoneUpdates}). */
     private void signalChanged() {
         Level current = level;
-        if (current != null && !current.isClientSide()
-                && current.hasChunksAt(worldPosition.offset(-2, 0, -2), worldPosition.offset(2, 0, 2))) {
-            current.updateNeighborsAt(worldPosition, getBlockState().getBlock());
+        if (current != null) {
+            RedstoneUpdates.tellNeighbours(current, worldPosition, getBlockState().getBlock());
         }
     }
 

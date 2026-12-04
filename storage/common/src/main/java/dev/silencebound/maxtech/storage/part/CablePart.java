@@ -13,6 +13,7 @@ import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.NetworkInfo;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
 import dev.silencebound.maxtech.storage.network.SwitchSource;
+import dev.silencebound.maxtech.storage.redstone.RedstoneUpdates;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -150,14 +151,14 @@ public abstract class CablePart implements NetworkDevice {
     }
 
     /**
-     * Tells the blocks around the cable that {@link #signal()} changed. Server side. Not while a chunk the update would
-     * reach is not loaded: a network leaving as chunks unload lands here, and the update would load them again.
+     * Tells the loaded blocks around the cable that {@link #signal()} changed. Server side. Not while the cable's chunk
+     * unloads or the server stops: a network leaving then lands here ({@link RedstoneUpdates}).
      */
     protected final void signalChanged() {
         Level level = host.level();
         BlockPos pos = host.pos();
-        if (level != null && !level.isClientSide() && level.hasChunksAt(pos.offset(-2, 0, -2), pos.offset(2, 0, 2))) {
-            level.updateNeighborsAt(pos, level.getBlockState(pos).getBlock());
+        if (level != null && RedstoneUpdates.canUpdate(level, pos)) {
+            RedstoneUpdates.tellNeighbours(level, pos, level.getBlockState(pos).getBlock());
         }
     }
 

@@ -92,7 +92,8 @@ sourceSets.test {
 tasks.test {
     testClassesDirs += commonTest.output.classesDirs
     include("dev/silencebound/maxtech/lib/neoforge/**", "dev/silencebound/maxtech/lib/shim/transfer/bridge/legacy/**",
-        "dev/silencebound/maxtech/lib/shim/saving/**", "dev/silencebound/maxtech/lib/shim/gametest/**")
+        "dev/silencebound/maxtech/lib/shim/saving/**", "dev/silencebound/maxtech/lib/shim/gametest/**",
+        "dev/silencebound/maxtech/lib/gametest/**")
 }
 
 // The vendored transfer api is common's transferJar, nested; only Lib's legacy bridge stays in Lib's own jar.

@@ -14,7 +14,9 @@ import dev.silencebound.maxtech.storage.controller.ControllerStatus;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionBlock;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.creative.CreativeEnergyContent;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -26,6 +28,7 @@ import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.level.ChunkEvent;
@@ -47,6 +50,7 @@ public final class ControllerUnloadGameTests {
     private static final String NO_RELOAD = "controller_unload_does_not_reload_chunk";
     private static final String DEVICE_NO_RELOAD = "service_device_unload_does_not_reload_chunk";
     private static final String SWITCH_OUTPUT = "condition_switch_output_while_unloading";
+    private static final String SWITCH_EDGE = "condition_switch_at_loaded_edge_tells_neighbours";
     private static final int CHUNK_X = 3_040;
     private static final int CHUNK_Z = 3_040;
     private static final int Y = 100;
@@ -90,6 +94,7 @@ public final class ControllerUnloadGameTests {
         StorageTests.function(NO_RELOAD, ControllerUnloadGameTests::noReload);
         StorageTests.function(DEVICE_NO_RELOAD, ControllerUnloadGameTests::deviceNoReload);
         StorageTests.function(SWITCH_OUTPUT, ControllerUnloadGameTests::switchOutput);
+        StorageTests.function(SWITCH_EDGE, ControllerUnloadGameTests::switchAtEdge);
     }
 
     private ControllerUnloadGameTests() {
@@ -102,6 +107,7 @@ public final class ControllerUnloadGameTests {
         StorageTests.test(event, environment, NO_RELOAD, StorageTests.SMALL, 600);
         StorageTests.test(event, environment, DEVICE_NO_RELOAD, StorageTests.SMALL, 600);
         StorageTests.test(event, environment, SWITCH_OUTPUT, StorageTests.SMALL, 600);
+        StorageTests.test(event, environment, SWITCH_EDGE, StorageTests.SMALL, 300);
     }
 
     @SubscribeEvent
@@ -166,11 +172,13 @@ public final class ControllerUnloadGameTests {
     /**
      * A condition switch whose output changes while its chunk unloads (a logic rule's redstone-out action as the
      * network leaves, say) must not load its chunk again to show it. Its block, saved showing another output than the
-     * switch holds, shows the switch's output once the chunk loads again.
+     * switch holds, shows the switch's output once the chunk loads again: loaded by a plain ticket (as by a player),
+     * not forced.
      */
     private static void switchOutput(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         int chunkX = CHUNK_X + 2 * DEVICE_OFFSET;
+        ChunkPos chunk = new ChunkPos(chunkX, CHUNK_Z);
         BlockPos pos = new BlockPos(chunkX * 16 + 8, Y, CHUNK_Z * 16 + 8);
         level.setChunkForced(chunkX, CHUNK_Z, true);
         place(level, pos, ConditionContent.SWITCH.get());
@@ -208,12 +216,64 @@ public final class ControllerUnloadGameTests {
             } else if (step[0] == 2) {
                 helper.assertFalse(reloaded[0], "the switch loaded its chunk again");
                 if (entity.isRemoved() && !level.hasChunk(chunkX, CHUNK_Z)) {
-                    level.setChunkForced(chunkX, CHUNK_Z, true);
+                    level.getChunkSource().addRegionTicket(ALONE, chunk, 0, chunk);
                     step[0] = 3;
                 }
             } else if (step[0] == 3 && powered) {
+                level.getChunkSource().removeRegionTicket(ALONE, chunk, 0, chunk);
                 helper.succeed();
             }
+        });
+    }
+
+    /**
+     * In normal play a switch at the edge of the loaded chunks still tells its loaded neighbours (a lamp beside it)
+     * when its output changes. (The lamp then reads through the switch, a full block, into the next chunk and loads it
+     * for a tick, as vanilla redstone does; only the switch's own update skips that chunk.)
+     */
+    private static void switchAtEdge(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int chunkX = CHUNK_X + 2 * DEVICE_OFFSET;
+        // Far from the other tests' chunks: this one's ticket keeps chunks around it in memory, which would keep theirs
+        // from unloading.
+        int chunkZ = CHUNK_Z + 4 * DEVICE_OFFSET;
+        ChunkPos chunk = new ChunkPos(chunkX, chunkZ);
+        // The chunk's last column: the east neighbour is in the next chunk, which stays unloaded.
+        BlockPos pos = new BlockPos(chunkX * 16 + 15, Y, chunkZ * 16 + 8);
+        BlockPos lamp = pos.west();
+        level.getChunkSource().addRegionTicket(ALONE, chunk, 0, chunk);
+        int[] ticks = {0};
+        List<ConditionSwitchBlockEntity> placed = new ArrayList<>();
+        helper.onEachTick(() -> {
+            if (++ticks[0] > 200) {
+                level.getChunkSource().removeRegionTicket(ALONE, chunk, 0, chunk);
+                helper.fail("the chunk never loaded alone");
+                return;
+            }
+            if (!level.hasChunk(chunkX, chunkZ) || level.hasChunk(chunkX + 1, chunkZ)) {
+                return;
+            }
+            if (placed.isEmpty()) {
+                // Placed without neighbour updates: those would read the unloaded chunk next door.
+                level.setBlock(lamp, Blocks.REDSTONE_LAMP.defaultBlockState(),
+                        Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                level.setBlock(pos, ConditionContent.SWITCH.get().defaultBlockState(),
+                        Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                if (!(level.getBlockEntity(pos) instanceof ConditionSwitchBlockEntity made)) {
+                    throw new GameTestAssertException("no condition switch");
+                }
+                placed.add(made);
+                return;
+            }
+            ConditionSwitchBlockEntity entity = placed.get(0);
+            entity.worker().setSettings(ConditionSettings.DEFAULT.withType(ConditionType.LOGIC));
+            entity.worker().setLogicStrength(15);
+            boolean on = level.getBlockState(pos).getValue(ConditionSwitchBlock.POWERED);
+            boolean lit = level.getBlockState(lamp).getValue(RedstoneLampBlock.LIT);
+            level.getChunkSource().removeRegionTicket(ALONE, chunk, 0, chunk);
+            helper.assertTrue(on, "the switch is on");
+            helper.assertTrue(lit, "the lamp beside the switch heard its output");
+            helper.succeed();
         });
     }
 
