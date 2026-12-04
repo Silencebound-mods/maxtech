@@ -186,7 +186,8 @@ public final class LogicWorker
             JobEvents.KeyWatcher,
             JobEvents.FailWatcher,
             ItemMoveListener,
-            NetworkState.TerminalWatcher {
+            NetworkState.TerminalWatcher,
+            NetworkState.HologramWatcher {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final byte OWNER_UNKNOWN = 0;
     private static final byte OWNER_MAY = 1;
@@ -522,6 +523,8 @@ public final class LogicWorker
     private boolean watchesPlayers;
     /** Some running graph waits for a terminal to be opened: the terminal watcher is bound. */
     private boolean watchesTerminals;
+    private boolean watchesHologramClicks;
+    private boolean watchesHologramPlayers;
     /** Some running graph waits for a crafting job that failed: the fail watcher is bound. */
     private boolean watchesFails;
     /** Whether a running graph reads a task board (M7C item 15); the boards then tell this controller of changes. */
@@ -1784,6 +1787,8 @@ public final class LogicWorker
         watchesMoves = false;
         watchesPlayers = false;
         watchesTerminals = false;
+        watchesHologramClicks = false;
+        watchesHologramPlayers = false;
         watchesFails = false;
         watchesTasks = false;
         watchesAlarms = false;
@@ -1805,6 +1810,8 @@ public final class LogicWorker
                 }
                 watchesPlayers |= watch.kind() == WatchKind.PLAYERS_NEAR;
                 watchesTerminals |= watch.kind() == StorageWatch.TERMINAL_OPENED;
+                watchesHologramClicks |= watch.kind() == StorageWatch.HOLOGRAM_CLICKED;
+                watchesHologramPlayers |= watch.kind() == StorageWatch.HOLOGRAM_PLAYERS;
                 watchesFails |= watch.kind() == StorageWatch.CRAFT_FAILED;
                 watchesTasks |= watch.kind() == StorageWatch.TASK;
                 watchesAlarms |= watch.kind() == StorageWatch.ALARMS;
@@ -1868,6 +1875,9 @@ public final class LogicWorker
         }
         if (watchesTerminals) {
             network.watchTerminals(this);
+        }
+        if (watchesHologramClicks) {
+            network.watchHologramClicks(this);
         }
         if (watchesMoves) {
             bindMoves(network);
@@ -1937,6 +1947,7 @@ public final class LogicWorker
             JobEvents.unwatchFinishedKeys(network, this);
             JobEvents.unwatchFailed(network, this);
             network.unwatchTerminals(this);
+            network.unwatchHologramClicks(this);
             network.unlistenItemMoves(this);
         }
         ServerLevel level = skyLevel;
@@ -2810,6 +2821,37 @@ public final class LogicWorker
         }
     }
 
+    /**
+     * A player pressed the hologram button of {@code projector} (its group's lead): hologram clicked nodes for its
+     * label fire (no label matches only a button without one).
+     */
+    @Override
+    public void hologramClicked(NetworkDevice projector) {
+        String pressed = projector.label().key();
+        boolean any = false;
+        for (int g = 0; g < graphs.size(); g++) {
+            Graph graph = graphs.get(g);
+            LogicEvaluator<LogicKey> evaluator = graph.evaluator;
+            if (evaluator == null || !runnable(g)) {
+                continue;
+            }
+            List<Watch<LogicKey>> watches = evaluator.graph().watches();
+            for (int w = 0; w < watches.size(); w++) {
+                if (watches.get(w).kind() != StorageWatch.HOLOGRAM_CLICKED) {
+                    continue;
+                }
+                String labelKey = graph.labelKeys[w];
+                if (labelKey.equals(pressed)) {
+                    evaluator.signal(w);
+                    any = true;
+                }
+            }
+        }
+        if (any) {
+            wake();
+        }
+    }
+
     /** The network's devices, status or power changed. */
     private void devicesChanged() {
         NetworkState network = bound;
@@ -3165,11 +3207,16 @@ public final class LogicWorker
                 due = Math.min(due, nextSampleLook);
             }
         }
-        if (watchesPlayers) {
+        if (watchesPlayers || watchesHologramPlayers) {
             // No event says a player moved: while a graph looks for players, look on the configured timer.
             if (gameTime >= nextPlayerLook) {
                 nextPlayerLook = gameTime + StorageServerConfig.LOGIC_PLAYER_CHECK_TICKS.getAsInt();
-                offerAll(WatchKind.PLAYERS_NEAR, false);
+                if (watchesPlayers) {
+                    offerAll(WatchKind.PLAYERS_NEAR, false);
+                }
+                if (watchesHologramPlayers) {
+                    offerAll(StorageWatch.HOLOGRAM_PLAYERS, false);
+                }
             }
             due = Math.min(due, nextPlayerLook);
         }
@@ -3413,8 +3460,9 @@ public final class LogicWorker
             case TASK -> TaskBoards.logicValue(network, watch.name());
             case ALARMS -> activeAlarms(network, watch.number());
             case POOL -> pools.status(network, labelKey, watch.name(), watch.number(), network.level().getGameTime());
+            case HOLOGRAM_PLAYERS -> hologramPlayers(network, labelKey);
             // Signals: never read.
-            case JOB_FINISHED, ITEM_MOVES, CRAFT_FAILED, TERMINAL_OPENED, POOL_IDLE -> 0;
+            case JOB_FINISHED, ITEM_MOVES, CRAFT_FAILED, TERMINAL_OPENED, POOL_IDLE, HOLOGRAM_CLICKED -> 0;
         };
     }
 
@@ -3469,6 +3517,37 @@ public final class LogicWorker
                 if (near(player, labelled.get(d).blockPos(), reach)) {
                     count++;
                     break;
+                }
+            }
+        }
+        return count;
+    }
+
+    /**
+     * Players (not spectators) within the "Player near" range of a hologram projector labelled {@code labelKey} (its
+     * group lead's setting), each counted once; 0 without a label. O(players in the level times labelled devices), on
+     * the player timer only; allocates nothing.
+     */
+    private long hologramPlayers(NetworkState network, String labelKey) {
+        ServerLevel level = host.serverLevel();
+        if (level == null || labelKey.isEmpty()) {
+            return 0;
+        }
+        List<ServerPlayer> players = level.players();
+        List<NetworkDevice> labelled = network.labels().devicesByKey(labelKey);
+        long count = 0;
+        for (int p = 0; p < players.size(); p++) {
+            ServerPlayer player = players.get(p);
+            if (player.isSpectator()) {
+                continue;
+            }
+            for (int d = 0; d < labelled.size(); d++) {
+                if (labelled.get(d) instanceof HologramProjectorBlockEntity projector) {
+                    double range = projector.leadEntity().projector().nearRange();
+                    if (near(player, projector.blockPos(), range * range)) {
+                        count++;
+                        break;
+                    }
                 }
             }
         }

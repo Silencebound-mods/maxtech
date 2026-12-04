@@ -88,6 +88,8 @@ public final class HologramProjectorBlockEntity extends StorageDeviceBlockEntity
     private @Nullable DisplayView view;
     /** The client renderer's state for this projector's panel; client side. */
     private @Nullable Object renderData;
+    /** Game time the local player last pressed this button panel; client side. */
+    private long pressedAt = Long.MIN_VALUE;
 
     public HologramProjectorBlockEntity(BlockPos pos, BlockState state) {
         super(ProjectorContent.BLOCK_ENTITY.get(), pos, state);
@@ -243,6 +245,16 @@ public final class HologramProjectorBlockEntity extends StorageDeviceBlockEntity
 
     public void setRenderData(Object data) {
         renderData = data;
+    }
+
+    /** The local player pressed this button panel at {@code gameTime}; it lights up briefly. Client side. */
+    public void pressed(long gameTime) {
+        pressedAt = gameTime;
+    }
+
+    /** Game time the local player last pressed this button panel; client side. */
+    public long pressedAt() {
+        return pressedAt;
     }
 
     /** A picked block (display copier) in range is read from above it; a projector has no block behind it. */

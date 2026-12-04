@@ -45,6 +45,8 @@ import org.jspecify.annotations.Nullable;
 final class HologramProjectorRenderer implements BlockEntityRenderer<HologramProjectorBlockEntity>, HologramPainter {
     /** Placement of the panel being drawn; render thread only. */
     private static final ProjectorGeometry GEOMETRY = new ProjectorGeometry();
+    /** Ticks a pressed button panel stays lit up. */
+    private static final int PRESS_TICKS = 6;
     private final Font font;
     private @Nullable MultiBufferSource collectorBuffers;
     private @Nullable SubmitNodeCollector collector;
@@ -104,7 +106,7 @@ final class HologramProjectorRenderer implements BlockEntityRenderer<HologramPro
         projection.panel.anchor(x, y, z).size(w, h).angles(geometry.yaw(), placement.tilt())
                 .facePlayer(placement.facePlayer()).colour(colour(rules.tone(), settings))
                 .scanlines(placement.scanlines()).power(projector.shown(), gameTime)
-                .highlighted(HologramClient.hovered(projector, geometry));
+                .highlighted(HologramClient.hovered(projector, geometry) || pressed(projector, gameTime));
         Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         current = projection;
         prepareCollector(buffers);
@@ -113,7 +115,7 @@ final class HologramProjectorRenderer implements BlockEntityRenderer<HologramPro
         double cz = camera.z - pos.getZ();
         long chunk = ChunkPos.asLong(pos);
         switch (placement.style()) {
-            case PANEL -> Holograms.draw(pose, buffers, projection.panel, cx, cy, cz, chunk, time, this);
+            case PANEL, BUTTON -> Holograms.draw(pose, buffers, projection.panel, cx, cy, cz, chunk, time, this);
             case ITEM -> {
                 Item item = rules.item().isPresent() ? rules.item().get() : ProjectionData.item(settings, view);
                 if (item == null) {
@@ -141,6 +143,12 @@ final class HologramProjectorRenderer implements BlockEntityRenderer<HologramPro
             }
         }
         current = null;
+    }
+
+    /** Whether a button panel was pressed within the last {@link #PRESS_TICKS} ticks. */
+    private static boolean pressed(HologramProjectorBlockEntity projector, long gameTime) {
+        long at = projector.pressedAt();
+        return at != Long.MIN_VALUE && gameTime >= at && gameTime - at < PRESS_TICKS;
     }
 
     /** The panel's colour: the display accent, or the tone a rule set (amber and red from the status palette). */
