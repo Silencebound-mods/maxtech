@@ -61,8 +61,14 @@ class SavedDataFilesTest {
         return new DimensionDataStorage(folder.toFile(), null, REGISTRIES);
     }
 
+    /**
+     * Loads and lets NeoForge's temp file cleanup, queued by the read, finish: it lists the folder on another thread
+     * and fails when a file there goes meanwhile, and a failure stops the whole IO worker chain.
+     */
     private static Counter load(DimensionDataStorage storage, Path folder) {
-        return LegacySavedData.computeIfAbsent(storage, folder, REGISTRIES, TYPE);
+        Counter loaded = LegacySavedData.computeIfAbsent(storage, folder, REGISTRIES, TYPE);
+        IOUtilities.waitUntilIOWorkerComplete();
+        return loaded;
     }
 
     private static void save(DimensionDataStorage storage, Counter counter, int count) {
