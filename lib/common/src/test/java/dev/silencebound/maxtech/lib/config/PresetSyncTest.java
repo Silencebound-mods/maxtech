@@ -4,9 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.silencebound.maxtech.lib.api.config.ConfigFile;
 import dev.silencebound.maxtech.lib.api.config.PresetConfig;
 import dev.silencebound.maxtech.lib.api.network.UnloadedChunkMode;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonPrimitive;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -66,6 +67,50 @@ class PresetSyncTest {
         assertEquals(false, config.values.get("networks.allowAnchors"));
     }
 
+    private Map<String, Object> datapack(Map<String, JsonElement> json) {
+        return BalanceFiles.overlay(List.of(new BalanceFiles.Source(0, "pack:test", "pack", json)), config, "preset")
+                .values();
+    }
+
+    @Test
+    void anOutOfRangeDatapackValueNeverGoesLiveOrCountsAsAnEdit() {
+        sync.sync(configPath);
+        Map<String, JsonElement> bad = new LinkedHashMap<>();
+        bad.put("scheduler.ownerBudgetMicros", new JsonPrimitive(100_000_000));
+        bad.put("networks.allowAnchors", new JsonPrimitive(false));
+
+        sync.setOverlay(datapack(bad));
+
+        assertEquals(250, config.values.get("scheduler.ownerBudgetMicros"));
+        assertEquals(false, config.values.get("networks.allowAnchors"));
+        // The ignored value must not have been recorded as what the datapack wrote: a later valid one still applies.
+        sync.setOverlay(datapack(Map.of("scheduler.ownerBudgetMicros", new JsonPrimitive(400))));
+        assertEquals(400, config.values.get("scheduler.ownerBudgetMicros"));
+    }
+
+    @Test
+    void aSaveKeepsADatapackValueUnedited() {
+        sync.sync(configPath);
+        sync.setOverlay(datapack(Map.of("scheduler.ownerBudgetMicros", new JsonPrimitive(400))));
+
+        config.save();
+        sync.sync(configPath);
+        sync.setOverlay(datapack(Map.of("scheduler.ownerBudgetMicros", new JsonPrimitive(500))));
+
+        assertEquals(500, config.values.get("scheduler.ownerBudgetMicros"), "still following the datapack");
+    }
+
+    @Test
+    void reloadWithoutTheFileRestoresThePresetValue() {
+        sync.sync(configPath);
+        sync.setOverlay(datapack(Map.of("scheduler.ownerBudgetMicros", new JsonPrimitive(400))));
+        assertEquals(400, config.values.get("scheduler.ownerBudgetMicros"));
+
+        sync.setOverlay(Map.of());
+
+        assertEquals(250, config.values.get("scheduler.ownerBudgetMicros"));
+    }
+
     @Test
     void customChangesNothingAndWritesNoState() {
         config.values.put("preset", PresetConfig.CUSTOM_PRESET);
@@ -109,8 +154,75 @@ class PresetSyncTest {
         assertEquals(250, config.values.get("scheduler.ownerBudgetMicros"));
     }
 
+    @Test
+    void datapackValueBeatsThePresetAndLeavesWhenTheFileGoes() {
+        sync.sync(configPath);
+        sync.setOverlay(Map.of("scheduler.ownerBudgetMicros", 400));
+
+        assertEquals(400, config.values.get("scheduler.ownerBudgetMicros"));
+
+        sync.setOverlay(Map.of());
+
+        assertEquals(250, config.values.get("scheduler.ownerBudgetMicros"), "untouched value back to the preset");
+    }
+
+    @Test
+    void overlayBeforeTheFileLoadsAppliesOnLoad() {
+        sync.setOverlay(Map.of("scheduler.ownerBudgetMicros", 400));
+        assertEquals(0, config.saves, "nothing to apply to before the first load");
+
+        sync.sync(configPath);
+
+        assertEquals(400, config.values.get("scheduler.ownerBudgetMicros"));
+    }
+
+    @Test
+    void handEditedValueSurvivesADatapackReloadAndIsLoggedOncePerReload() {
+        List<String> infos = new ArrayList<>();
+        sync.infoLog(infos::add);
+        sync.sync(configPath);
+        sync.setOverlay(Map.of("scheduler.ownerBudgetMicros", 400));
+        config.values.put("scheduler.ownerBudgetMicros", 123);
+        sync.sync(configPath);
+
+        sync.setOverlay(Map.of("scheduler.ownerBudgetMicros", 500));
+        sync.sync(configPath);
+        sync.sync(configPath);
+
+        assertEquals(123, config.values.get("scheduler.ownerBudgetMicros"));
+        assertEquals(1, infos.size(), infos.toString());
+        assertTrue(infos.get(0).contains("scheduler.ownerBudgetMicros"), infos.toString());
+    }
+
+    @Test
+    void revertingTheEditHandsTheValueToTheDatapack() {
+        sync.sync(configPath);
+        sync.setOverlay(Map.of("scheduler.ownerBudgetMicros", 400));
+        config.values.put("scheduler.ownerBudgetMicros", 123);
+        sync.sync(configPath);
+
+        config.values.put("scheduler.ownerBudgetMicros", 400);
+        sync.setOverlay(Map.of("scheduler.ownerBudgetMicros", 500));
+
+        assertEquals(500, config.values.get("scheduler.ownerBudgetMicros"));
+    }
+
+    @Test
+    void customIgnoresTheDatapack() {
+        List<String> infos = new ArrayList<>();
+        sync.infoLog(infos::add);
+        config.values.put("preset", PresetConfig.CUSTOM_PRESET);
+        config.values.put("scheduler.ownerBudgetMicros", 300);
+        sync.sync(configPath);
+
+        sync.setOverlay(Map.of("scheduler.ownerBudgetMicros", 400));
+
+        assertEquals(300, config.values.get("scheduler.ownerBudgetMicros"));
+        assertEquals(1, infos.size(), infos.toString());
+    }
+
     /** Map-backed stand-in whose save() fires the load listeners, as NeoForge's reload does. */
-    private final class FakeConfig implements ConfigFile {
+    private final class FakeConfig implements ValidatedConfigFile {
         final Map<String, Object> defaults = new LinkedHashMap<>();
         final Map<String, Object> values = new LinkedHashMap<>();
         final List<Consumer<@Nullable Path>> listeners = new ArrayList<>();
@@ -150,8 +262,19 @@ class PresetSyncTest {
         }
 
         @Override
+        public boolean accepts(String path, Object value) {
+            return !path.equals("scheduler.ownerBudgetMicros") || ((Integer) value >= 1 && (Integer) value <= 10_000);
+        }
+
+        @Override
         public void save() {
             saves++;
+            // NeoForge corrects a value its spec rejects to the default when it writes the file.
+            for (String path : List.copyOf(values.keySet())) {
+                if (!accepts(path, get(path))) {
+                    values.put(path, defaults.get(path));
+                }
+            }
             for (Consumer<@Nullable Path> listener : listeners) {
                 listener.accept(configPath);
             }

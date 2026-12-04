@@ -48,6 +48,19 @@ public final class ProjectionData {
         return settings.item().isEmpty() && !top.isEmpty() ? top.getFirst().count() : view.value();
     }
 
+    /** Sets {@code chart}'s columns from a rule's values, against the largest of them. */
+    public static void chart(List<Long> bars, HologramChart chart) {
+        int count = Math.min(bars.size(), HologramChart.MAX_BARS);
+        long largest = 1;
+        for (int i = 0; i < count; i++) {
+            largest = Math.max(largest, bars.get(i));
+        }
+        chart.count(count);
+        for (int i = 0; i < count; i++) {
+            chart.set(i, (float) ((double) bars.get(i) / largest));
+        }
+    }
+
     /** Sets {@code chart}'s columns from the screen's top items or its value's window. */
     public static void chart(DisplayView view, HologramChart chart) {
         List<TopItems.Entry> top = view.top().entries();

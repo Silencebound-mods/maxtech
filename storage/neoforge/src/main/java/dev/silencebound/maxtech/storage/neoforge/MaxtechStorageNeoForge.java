@@ -10,9 +10,12 @@ import dev.silencebound.maxtech.storage.neoforge.compat.create.CreateCompat;
 import dev.silencebound.maxtech.storage.neoforge.compat.create.CreateDetect;
 import dev.silencebound.maxtech.storage.neoforge.compat.create.StockLinkContent;
 import dev.silencebound.maxtech.storage.neoforge.compat.curios.CuriosCarriedSource;
+import dev.silencebound.maxtech.storage.neoforge.compat.curios.CuriosGoggles;
 import dev.silencebound.maxtech.storage.neoforge.compat.curios.CuriosSlots;
 import dev.silencebound.maxtech.storage.neoforge.compat.ftbquests.FtbQuestsCompat;
 import dev.silencebound.maxtech.storage.neoforge.compat.ftbquests.FtbQuestsLang;
+import dev.silencebound.maxtech.storage.neoforge.compat.farmersdelight.FarmersDelightDetect;
+import dev.silencebound.maxtech.storage.neoforge.compat.industrialforegoing.IndustrialForegoingDetect;
 import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.ChemicalCellContent;
 import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.MekanismDetect;
 import dev.silencebound.maxtech.storage.neoforge.compat.polymorph.PolymorphCompat;
@@ -34,6 +37,7 @@ public final class MaxtechStorageNeoForge {
         WorldDeviceEvents.install();
         if (ModList.get().isLoaded(CuriosSlots.MOD_ID)) {
             CuriosCarriedSource.install();
+            CuriosGoggles.install();
         }
         if (ModList.get().isLoaded(Ae2Lang.MOD_ID)) {
             Ae2Compat.install();
@@ -50,6 +54,12 @@ public final class MaxtechStorageNeoForge {
         }
         if (ModList.get().isLoaded(FtbQuestsLang.MOD_ID)) {
             FtbQuestsCompat.install();
+        }
+        if (ModList.get().isLoaded(FarmersDelightDetect.MOD_ID)) {
+            FarmersDelightDetect.register();
+        }
+        if (ModList.get().isLoaded(IndustrialForegoingDetect.MOD_ID)) {
+            IndustrialForegoingDetect.register();
         }
         RefinedStorageCompat.init();
         PolymorphCompat.install(ModList.get().isLoaded(PolymorphCompat.MOD_ID));

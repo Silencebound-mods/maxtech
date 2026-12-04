@@ -6,10 +6,11 @@ import net.minecraft.util.StringRepresentable;
 
 /**
  * How a projector shows its display content (owner 2026-12-03): a flat panel, a spinning render of the item it shows
- * with its value below, or 3D bar columns of its values. Saved by name.
+ * with its value below, 3D bar columns of its values, or a button: a flat panel whose click fires logic rules' Hologram
+ * clicked instead of opening anything (owner 2026-12-04, hologram logic). Saved by name.
  */
 public enum ProjectionStyle implements StringRepresentable {
-    PANEL("panel"), ITEM("item"), CHART("chart");
+    PANEL("panel"), ITEM("item"), CHART("chart"), BUTTON("button");
 
     public static final Codec<ProjectionStyle> CODEC = StringRepresentable.fromEnum(ProjectionStyle::values);
     private static final ProjectionStyle[] VALUES = values();
@@ -36,6 +37,7 @@ public enum ProjectionStyle implements StringRepresentable {
             case PANEL -> 0;
             case ITEM -> 1;
             case CHART -> 2;
+            case BUTTON -> 3;
         };
     }
 

@@ -97,7 +97,17 @@ public enum StorageWatch implements LogicWatchKind {
      * How many alarms of the network's controller are active, of the kind the watch's number names
      * ({@code AlarmKind.id() + 1}, 0 for any kind).
      */
-    ALARMS("alarms", false);
+    ALARMS("alarms", false),
+    /**
+     * A player with access pressed a hologram button (a projector in the Button style) labelled with the watch's label
+     * (any button when empty). A signal.
+     */
+    HOLOGRAM_CLICKED("hologram_clicked", true),
+    /**
+     * Players (not spectators) within the "Player near" range of a hologram projector labelled with the watch's label,
+     * each counted once. Looked at on {@code logic.playerCheckTicks}, as Player nearby, while a rule watches it.
+     */
+    HOLOGRAM_PLAYERS("hologram_players", false);
 
     /** {@link #STOCK} value: the rule's keep amount. */
     public static final long STOCK_KEEP = 0;
