@@ -260,7 +260,8 @@ public final class CardEdits {
                 wires.add(wire);
             }
         }
-        return Result.ok(new LogicGraph<>(nodes, wires, graph.groups(), graph.subRules()));
+        return Result
+                .ok(new LogicGraph<>(nodes, wires, graph.groups(), graph.subRules(), graph.layout().pruned(wires)));
     }
 
     private static boolean hasPort(List<Port> ports, String name) {
@@ -639,6 +640,7 @@ public final class CardEdits {
         private final List<Wire> wires;
         private final List<NodeGroup> groups;
         private final List<SubRule<K>> subRules;
+        private final CanvasLayout layout;
 
         Draft(LogicGraph<K> graph) {
             for (LogicNode<K> node : graph.nodes()) {
@@ -647,11 +649,13 @@ public final class CardEdits {
             wires = new ArrayList<>(graph.wires());
             groups = graph.groups();
             subRules = graph.subRules();
+            layout = graph.layout();
         }
 
         LogicGraph<K> graph() {
             List<LogicNode<K>> kept = new ArrayList<>(nodes.values());
-            return SubRules.pruned(new LogicGraph<>(kept, wires, NodeGroup.pruned(groups, kept), subRules));
+            return SubRules.pruned(
+                    new LogicGraph<>(kept, wires, NodeGroup.pruned(groups, kept), subRules, layout.pruned(wires)));
         }
 
         boolean empty() {

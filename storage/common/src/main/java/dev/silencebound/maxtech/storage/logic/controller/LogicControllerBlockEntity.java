@@ -22,6 +22,7 @@ import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
@@ -89,9 +90,19 @@ public final class LogicControllerBlockEntity extends StorageDeviceBlockEntity
         }
     }
 
-    /** Whether {@code player} may keep the screen open: the controller is still there and in reach. */
+    /**
+     * Whether {@code player} may keep the screen open: the controller is still there and in reach, in the same level
+     * (reach is only a distance, and a dimension change leaves the menu open).
+     */
     public boolean stillValid(Player player) {
-        return !isRemoved() && player.canInteractWithBlock(getBlockPos(), RANGE_BUFFER);
+        Level current = level;
+        return !isRemoved() && current != null && player.level().dimension().equals(current.dimension())
+                && player.canInteractWithBlock(getBlockPos(), RANGE_BUFFER);
+    }
+
+    @Override
+    public boolean editorShows(int index) {
+        return editors.watching(index);
     }
 
     @Override

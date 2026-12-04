@@ -206,6 +206,7 @@
   "logic.playerRadiusMax": 16,
   "logic.maxPins": 4,
   "logic.historyEntries": 20,
+  "logic.debugReplayRuns": 10,
   "logic.forEachMaxItems": 64,
   "logic.listMaxItems": 64,
   "logic.alertMinCooldownSeconds": 5,

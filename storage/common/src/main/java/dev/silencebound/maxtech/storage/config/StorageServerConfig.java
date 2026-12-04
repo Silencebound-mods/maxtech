@@ -13,6 +13,7 @@ import dev.silencebound.maxtech.storage.crafting.job.CraftingMode;
 import dev.silencebound.maxtech.lib.api.logic.LogicList;
 import dev.silencebound.maxtech.lib.logic.ForEach;
 import dev.silencebound.maxtech.storage.logic.controller.GraphSlot;
+import dev.silencebound.maxtech.lib.logic.RunRecorder;
 import dev.silencebound.maxtech.storage.logic.controller.HistoryEntry;
 import dev.silencebound.maxtech.storage.logic.controller.SharedVariable;
 import dev.silencebound.maxtech.storage.network.ChannelMode;
@@ -728,6 +729,8 @@ public final class StorageServerConfig {
     public static final IntSupplier LOGIC_MAX_PINS;
     /** Change history entries kept per rule ({@code logic.historyEntries}, M7L2 multiplayer). */
     public static final IntSupplier LOGIC_HISTORY_ENTRIES;
+    /** Runs of a rule the editor can replay ({@code logic.debugReplayRuns}, logic canvas batch 3). */
+    public static final IntSupplier LOGIC_DEBUG_REPLAY_RUNS;
     /** Most items one rule run goes through over all its For each nodes ({@code logic.forEachMaxItems}, M7L2). */
     public static final IntSupplier LOGIC_FOR_EACH_MAX_ITEMS;
     /** Most entries a list wire of a rule holds ({@code logic.listMaxItems}). */
@@ -804,6 +807,10 @@ public final class StorageServerConfig {
                 .comment("Change history entries kept per rule: who saved, reverted, switched or added it, when, and",
                         "what changed. Older entries are dropped; saved with the controller. 0 keeps no history.")
                 .defineInRange("historyEntries", CONFIG.intDefault("logic.historyEntries"), 0, HistoryEntry.HARD_MAX);
+        LOGIC_DEBUG_REPLAY_RUNS = builder
+                .comment("Last runs of a rule the node editor keeps for replay, only while somebody has the rule open",
+                        "in the editor; never saved.")
+                .defineInRange("debugReplayRuns", CONFIG.intDefault("logic.debugReplayRuns"), 1, RunRecorder.HARD_MAX);
         LOGIC_FOR_EACH_MAX_ITEMS = builder
                 .comment("Most items one run of a rule goes through over all its \"For each\" nodes. Each item costs",
                         "the checks of the nodes it runs; a run stops here, or earlier when the team's checks run",

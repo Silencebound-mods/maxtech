@@ -28,4 +28,10 @@ public final class LogicEditorClient {
             screen.receive(payload);
         }
     }
+
+    public static void replay(EditorPayloads.Replay payload) {
+        if (Minecraft.getInstance().screen instanceof LogicEditorScreen screen) {
+            screen.receive(payload);
+        }
+    }
 }
