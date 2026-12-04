@@ -162,6 +162,13 @@ public final class NodeCanvas<K> {
     private long paletteSubRule;
     /** The sub-rule being renamed from the breadcrumb; 0 for none. */
     private long renamingRule;
+    /** The breadcrumb as last laid out ({@link #layoutCrumbs}), and whether it must be laid out again. */
+    private List<String> crumbLabels = List.of();
+    private LayoutCheck.Box[] crumbBoxes = new LayoutCheck.Box[0];
+    private boolean crumbsDirty = true;
+    private int crumbViewX;
+    private int crumbViewY;
+    private int crumbViewWidth;
     private final List<Component> reasons = new ArrayList<>(accepts.length);
     private boolean centred;
     private final QuickAddMenu quick = new QuickAddMenu();
@@ -454,6 +461,7 @@ public final class NodeCanvas<K> {
     /** Rebuilds every cache from the graph: nodes by id, notes, summaries, ports, wires and the canvas bounds. */
     public void refresh() {
         EditorGraph<K> current = graph;
+        crumbsDirty = true;
         byId.clear();
         notesByNode.clear();
         summaries.clear();
@@ -931,9 +939,18 @@ public final class NodeCanvas<K> {
         reasons.clear();
         PortType type = NodeLook.portType(wireType);
         Component typeName = Component.translatable(type.nameKey());
+        EditorGraph<K> current = graph;
         for (int i = 0; i < rows.size(); i++) {
-            Optional<NodeType> row = rows.get(i).type();
-            accepts[i] = row.isPresent() && Palette.joinPort(row.get(), type, wireFromOutput).isPresent();
+            Palette.Row each = rows.get(i);
+            Optional<NodeType> row = each.type();
+            if (each.subRule() != 0) {
+                // A sub-rule node's ports come from its sub-rule, not from the bare type.
+                accepts[i] = current != null && current.subRule(each.subRule()).flatMap(
+                        rule -> Palette.joinPort(NodeTypes.SUBRULE, SubRules.callSettings(rule), type, wireFromOutput))
+                        .isPresent();
+            } else {
+                accepts[i] = row.isPresent() && Palette.joinPort(row.get(), type, wireFromOutput).isPresent();
+            }
             reasons.add(Component.translatable(wireFromOutput ? EditorLang.TAKES_NO : EditorLang.GIVES_NO, typeName));
         }
     }
@@ -1585,6 +1602,7 @@ public final class NodeCanvas<K> {
             if (codepoint >= ' ' && codepoint != 127 && codepoint != 167 && codepoint != '%'
                     && renameBuffer.length() < SubRule.MAX_NAME) {
                 renameBuffer += Character.toString(codepoint);
+                crumbsDirty = true;
             }
             return true;
         }
@@ -1601,6 +1619,7 @@ public final class NodeCanvas<K> {
     /** A key for the quick-add search or a group title (they take every key while open); whether it took it. */
     public boolean keyPressed(int key) {
         if (renamingRule != 0) {
+            crumbsDirty = true;
             if (key == InputConstants.KEY_ESCAPE) {
                 renamingRule = 0;
             } else if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
@@ -1734,11 +1753,24 @@ public final class NodeCanvas<K> {
         fitAll();
     }
 
-    /** The breadcrumb's labels: the rule, then each sub-rule entered; empty at the rule itself. */
-    private List<String> crumbLabels() {
+    /**
+     * The breadcrumb's labels and parts, worked out again only after the graph, the level, the rename text or the view
+     * changed ({@link #crumbsDirty}), not per frame or mouse move.
+     */
+    private void layoutCrumbs() {
+        if (!crumbsDirty && crumbViewX == view.viewX() && crumbViewY == view.viewY()
+                && crumbViewWidth == view.viewWidth()) {
+            return;
+        }
+        crumbsDirty = false;
+        crumbViewX = view.viewX();
+        crumbViewY = view.viewY();
+        crumbViewWidth = view.viewWidth();
         EditorGraph<K> current = graph;
         if (current == null || current.path().isEmpty()) {
-            return List.of();
+            crumbLabels = List.of();
+            crumbBoxes = new LayoutCheck.Box[0];
+            return;
         }
         List<String> labels = new ArrayList<>(current.path().size() + 1);
         labels.add(I18n.get(EditorLang.SUBRULE_ROOT));
@@ -1748,28 +1780,23 @@ public final class NodeCanvas<K> {
         if (renamingRule != 0) {
             labels.set(labels.size() - 1, renameBuffer + "_");
         }
-        return labels;
-    }
-
-    /** Breadcrumb segment {@code i} of {@code labels}, left to right at the view's top left. */
-    private LayoutCheck.Box crumb(List<String> labels, int i) {
-        int x = view.viewX() + CanvasOverlay.INSET;
-        for (int k = 0; k < i; k++) {
-            x += crumbWidth(labels.get(k)) + CanvasOverlay.GAP;
+        int[] widths = new int[labels.size()];
+        for (int i = 0; i < widths.length; i++) {
+            widths[i] = font.width(labels.get(i));
         }
-        return new LayoutCheck.Box("crumb " + i, x, view.viewY() + CanvasOverlay.INSET, crumbWidth(labels.get(i)),
-                CanvasOverlay.BUTTON);
-    }
-
-    private int crumbWidth(String label) {
-        return Math.min(font.width(label), 96) + 8;
+        crumbBoxes = CanvasOverlay.crumbs(view.viewX(), view.viewY(), view.viewWidth(), widths);
+        List<String> fitted = new ArrayList<>(labels.size());
+        for (int i = 0; i < widths.length; i++) {
+            fitted.add(TextFit.fit(labels.get(i), crumbBoxes[i].width() - CanvasOverlay.CRUMB_PAD, font::width));
+        }
+        crumbLabels = fitted;
     }
 
     /** The breadcrumb segment at screen point ({@code ux}, {@code uy}); -1 for none. */
     private int crumbAt(double ux, double uy) {
-        List<String> labels = crumbLabels();
-        for (int i = 0; i < labels.size(); i++) {
-            if (inBox(crumb(labels, i), ux, uy)) {
+        layoutCrumbs();
+        for (int i = 0; i < crumbBoxes.length; i++) {
+            if (inBox(crumbBoxes[i], ux, uy)) {
                 return i;
             }
         }
@@ -1777,14 +1804,13 @@ public final class NodeCanvas<K> {
     }
 
     private void drawCrumbs(GuiGraphicsExtractor graphics, int mx, int my) {
-        List<String> labels = crumbLabels();
-        for (int i = 0; i < labels.size(); i++) {
-            LayoutCheck.Box box = crumb(labels, i);
-            boolean last = i == labels.size() - 1;
+        layoutCrumbs();
+        for (int i = 0; i < crumbBoxes.length; i++) {
+            LayoutCheck.Box box = crumbBoxes[i];
+            boolean last = i == crumbBoxes.length - 1;
             boolean hovered = inBox(box, mx, my) && !quick.contains(mx, my);
-            String label = TextFit.fit(labels.get(i), box.width() - 8, font::width);
-            Accent.button(graphics, font, box.x(), box.y(), box.width(), box.height(), Component.literal(label),
-                    hovered && (!last || host.editable()));
+            Accent.button(graphics, font, box.x(), box.y(), box.width(), box.height(),
+                    Component.literal(crumbLabels.get(i)), hovered && (!last || host.editable()));
             if (hovered) {
                 tooltip = last
                         ? List.of(Component.translatable(EditorLang.SUBRULE_RENAME),
@@ -1806,6 +1832,7 @@ public final class NodeCanvas<K> {
             long id = current.path().get(current.path().size() - 1);
             renamingRule = id;
             renameBuffer = current.subRule(id).map(SubRule::name).orElse("");
+            crumbsDirty = true;
         }
     }
 
@@ -1813,6 +1840,7 @@ public final class NodeCanvas<K> {
         long id = renamingRule;
         String name = renameBuffer.strip();
         renamingRule = 0;
+        crumbsDirty = true;
         host.change(g -> g.renameSubRule(id, name));
     }
 
@@ -2312,10 +2340,23 @@ public final class NodeCanvas<K> {
             flash(Component.translatable(EditorLang.FULL, maxNodes), StatusPalette.bad());
             return;
         }
+        boolean joining = pending;
         pending = false;
+        Optional<String> port = joining
+                ? current.subRule(id)
+                        .flatMap(rule -> Palette.joinPort(NodeTypes.SUBRULE, SubRules.callSettings(rule),
+                                NodeLook.portType(wireType), wireFromOutput))
+                : Optional.empty();
         int[] added = {-1};
         host.change(g -> {
             added[0] = g.addSubRule(id, x, y);
+            if (added[0] >= 0 && port.isPresent()) {
+                if (wireFromOutput) {
+                    g.connect(wireNode, wirePort, added[0], port.get());
+                } else {
+                    g.connect(added[0], port.get(), wireNode, wirePort);
+                }
+            }
             return added[0] >= 0;
         });
         if (added[0] >= 0) {

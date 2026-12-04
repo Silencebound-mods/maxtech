@@ -54,9 +54,12 @@ class CanvasOverlayTest {
 
     @Test
     void overlayPartsFitTheViewAndKeepApart() {
+        // Breadcrumbs at the deepest nesting (the rule and four sub-rules), with short and long names.
+        int[][] crumbs = {{20, 30, 40, 50, 60}, {200, 200, 200, 200, 200}, {10}};
         for (int width = 180; width <= 800; width += 13) {
             for (int height = 90; height <= 400; height += 17) {
-                List<LayoutCheck.Box> parts = new ArrayList<>();
+                List<LayoutCheck.Box> parts = new ArrayList<>(
+                        List.of(CanvasOverlay.crumbs(0, 0, width, crumbs[(width + height) % crumbs.length])));
                 for (int part = CanvasOverlay.MINUS; part <= CanvasOverlay.FIT; part++) {
                     parts.add(CanvasOverlay.bar(0, 0, width, part));
                 }
@@ -75,6 +78,11 @@ class CanvasOverlayTest {
             }
         }
         assertFalse(CanvasOverlay.roomForMap(150, 200), "a narrow view has no minimap");
+        LayoutCheck.Box[] roomy = CanvasOverlay.crumbs(0, 0, 800, new int[]{20, 30});
+        assertEquals(28, roomy[0].width(), "with room, a part is as wide as its label");
+        for (LayoutCheck.Box part : CanvasOverlay.crumbs(0, 0, 180, crumbs[1])) {
+            assertTrue(part.width() >= CanvasOverlay.CRUMB_MIN, "never narrower than " + CanvasOverlay.CRUMB_MIN);
+        }
     }
 
     @Test

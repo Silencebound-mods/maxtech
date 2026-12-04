@@ -143,9 +143,18 @@ public final class Palette {
      * the node has none of that type.
      */
     public static Optional<String> joinPort(NodeType node, PortType type, boolean fromOutput) {
+        return joinPort(node, NodeSettings.empty(), type, fromOutput);
+    }
+
+    /**
+     * {@link #joinPort(NodeType, PortType, boolean)} for a new {@code node} with {@code settings}, whose ports depend
+     * on them (a sub-rule node: {@link SubRules#callSettings}).
+     */
+    public static <K> Optional<String> joinPort(NodeType node, NodeSettings<K> settings, PortType type,
+            boolean fromOutput) {
         if (fromOutput) {
             Optional<String> optional = Optional.empty();
-            for (Port port : node.inputs(NodeSettings.empty())) {
+            for (Port port : node.inputs(settings)) {
                 if (port.type() == type) {
                     if (port.required()) {
                         return Optional.of(port.name());
@@ -157,7 +166,7 @@ public final class Palette {
             }
             return optional;
         }
-        for (Port port : node.outputs(settingsFor(node, type, NodeSettings.empty()))) {
+        for (Port port : node.outputs(settingsFor(node, type, settings))) {
             if (port.type() == type) {
                 return Optional.of(port.name());
             }

@@ -76,8 +76,9 @@ public final class EditorGraph<K> {
     }
 
     /**
-     * Replaces everything with {@code graph} (on open and undo). Sub-rules the editor knew stay listed; a sub-rule that
-     * is still there stays entered.
+     * Replaces everything with {@code graph} (on open and undo). Sub-rules the editor knew stay listed; a sub-rule
+     * entered stays entered while {@code graph} still runs it from the level outside it, else the editor goes back out
+     * to the last level that is still there (an undo of making the sub-rule shows the rule again).
      */
     public void load(LogicGraph<K> graph) {
         for (SubRule<K> rule : graph.subRules()) {
@@ -88,13 +89,27 @@ public final class EditorGraph<K> {
             library.put(rule.id(), rule);
         }
         root = graph.withSubRules(List.of());
+        LogicGraph<K> outside = root;
         for (int i = 0; i < path.size(); i++) {
-            if (!library.containsKey(path.get(i))) {
+            long id = path.get(i);
+            Optional<SubRule<K>> rule = graph.subRule(id);
+            if (rule.isEmpty() || !runs(outside, id)) {
                 path.subList(i, path.size()).clear();
                 break;
             }
+            outside = rule.get().body();
         }
         show(root);
+    }
+
+    /** Whether a node of {@code level} runs sub-rule {@code id}. */
+    private static <K> boolean runs(LogicGraph<K> level, long id) {
+        for (LogicNode<K> node : level.nodes()) {
+            if (node.type().op() == Op.SUBRULE && SubRules.id(node.settings()) == id) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Shows the level at the end of {@link #path}, with {@code rootLevel} as the rule's own level. */
@@ -236,7 +251,7 @@ public final class EditorGraph<K> {
         if (rule == null || clean.isEmpty() || clean.equals(rule.name())) {
             return false;
         }
-        library.put(id, new SubRule<>(id, clean, rule.body()));
+        library.put(id, new SubRule<>(id, clean, rule.body(), rule.rev()));
         settle();
         show(root);
         return true;

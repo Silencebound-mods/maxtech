@@ -85,6 +85,61 @@ class SubRuleEditingTest {
     }
 
     @Test
+    void undoingMakeSubRuleWhileInsideGoesBackOut() {
+        EditorGraph<String> graph = new EditorGraph<>(chain());
+        LogicGraph<String> before = graph.snapshot();
+        graph.makeSubRule(List.of(2, 3), 11, "Twice not");
+        LogicGraph<String> made = graph.snapshot();
+        int call = made.nodes().stream().filter(n -> n.type() == NodeTypes.SUBRULE).findFirst().orElseThrow().id();
+        assertTrue(graph.enter(call));
+        graph.load(before);
+        assertEquals(List.of(), graph.path(), "the sub-rule is gone, so the rule is shown");
+        assertEquals(4, graph.nodes().size(), "with its own nodes");
+        int added = graph.add(NodeTypes.NOT, 0, 200, NodeSettings.empty());
+        assertTrue(graph.snapshot().node(added) != null, "an edit now lands in the rule, not in an orphan body");
+
+        graph.load(made);
+        assertTrue(graph.enter(call));
+        graph.load(made.withSubRules(List.of()).withSubRules(made.subRules()));
+        assertEquals(List.of(11L), graph.path(), "still run from outside: stays open");
+    }
+
+    @Test
+    void aDraggedWireFindsTheSubRulesRealPorts() {
+        EditorGraph<String> graph = new EditorGraph<>(chain());
+        graph.makeSubRule(List.of(2, 3), 11, "Twice not");
+        NodeSettings<String> call = SubRules.callSettings(graph.subRule(11).orElseThrow());
+        assertEquals(java.util.Optional.empty(), Palette.joinPort(NodeTypes.SUBRULE, PortType.YES_NO, true),
+                "the bare type has no ports");
+        assertTrue(Palette.joinPort(NodeTypes.SUBRULE, call, PortType.YES_NO, true).isPresent(),
+                "a yes/no wire goes into its input");
+        assertTrue(Palette.joinPort(NodeTypes.SUBRULE, call, PortType.YES_NO, false).isPresent(),
+                "and comes from its output");
+        assertEquals(java.util.Optional.empty(), Palette.joinPort(NodeTypes.SUBRULE, call, PortType.NUMBER, true),
+                "a number wire does not fit");
+    }
+
+    @Test
+    void renameThenUndoLeavesTheSubRuleAsItWas() {
+        SubRule<String> host = new SubRule<>(11, "Twice not",
+                new LogicGraph<>(List.of(node(1, NodeTypes.CONSTANT)), List.of()), 4);
+        LogicGraph<String> opened = new LogicGraph<>(
+                List.of(new LogicNode<>(1, NodeTypes.SUBRULE, 0, 0, SubRules.callSettings(host))), List.of(), List.of(),
+                List.of(host));
+        EditorGraph<String> graph = new EditorGraph<>(opened);
+        LogicGraph<String> before = graph.snapshot();
+        assertTrue(graph.renameSubRule(11, "Double"));
+        assertEquals(4, graph.subRule(11).orElseThrow().rev(), "a rename keeps the revision");
+        assertEquals(List.of(11L), graph.changedSubRules());
+        graph.load(before);
+        assertEquals("Twice not", graph.subRule(11).orElseThrow().name());
+        assertEquals("Twice not",
+                Objects.requireNonNull(graph.snapshot().node(1)).settings().text(SubRules.NAME).orElseThrow(),
+                "the node follows");
+        assertEquals(List.of(), graph.changedSubRules(), "nothing changed any more");
+    }
+
+    @Test
     void theNetworksSubRulesAreOfferedButOnlyUsedOnesSaved() {
         SubRule<String> other = new SubRule<>(99, "Elsewhere",
                 new LogicGraph<>(List.of(node(1, NodeTypes.CONSTANT)), List.of()));

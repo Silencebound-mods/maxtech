@@ -248,6 +248,15 @@ public final class LogicSubRuleGameTests {
                     LogicEditing.save(owner, save(helper, 3, SubRules.pruned(sent), List.of())), "an answer");
             helper.assertTrue(saved.saved(), "saved: " + saved.refusal());
             helper.assertValueEqual(second.worker().graph(0).subRules().size(), 0, "unused, so not saved");
+
+            // A player who may edit only the second controller is offered nothing from the first.
+            ServerPlayer stranger = LogicShareGameTests.near(helper, "sr_offer_other");
+            second.setOwner(OwnerRecord.of(stranger));
+            LogicShareGameTests.menu(stranger, 4, second);
+            EditorPayloads.Graph theirs = LogicShareGameTests.present(helper, LogicEditing.open(stranger, 4, 0),
+                    "the stranger's editor");
+            helper.assertValueEqual(LogicEditing.decode(helper.getLevel().registryAccess(), theirs.graph())
+                    .orElseThrow().subRules().size(), 0, "no sub-rule from a controller they may not edit");
             helper.succeed();
         });
     }

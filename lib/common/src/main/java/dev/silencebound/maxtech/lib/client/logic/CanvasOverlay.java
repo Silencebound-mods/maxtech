@@ -39,6 +39,11 @@ public final class CanvasOverlay {
     public static final int TOOL_SUBRULE = 6;
     public static final int TOOLS = 7;
     public static final int TOOL_WIDTH = 14;
+    /** The widest breadcrumb label shown, and the narrowest a breadcrumb part gets when the row is short of room. */
+    public static final int CRUMB_TEXT = 96;
+    public static final int CRUMB_MIN = 14;
+    /** The room around a breadcrumb part's label. */
+    public static final int CRUMB_PAD = 8;
 
     private CanvasOverlay() {
     }
@@ -61,6 +66,34 @@ public final class CanvasOverlay {
     public static LayoutCheck.Box tool(int x, int y, int height, int part) {
         return new LayoutCheck.Box("tool " + part, x + INSET + part * (TOOL_WIDTH + GAP), y + height - INSET - BUTTON,
                 TOOL_WIDTH, BUTTON);
+    }
+
+    /**
+     * The breadcrumb parts in a view at ({@code x}, {@code y}) {@code width} wide, left to right from the top left
+     * corner, for labels {@code labelWidths} pixels wide: each part as wide as its label (at most {@link #CRUMB_TEXT})
+     * when the row fits before the zoom bar, else the parts share the room equally (never below {@link #CRUMB_MIN}),
+     * the labels cut to fit. Kept clear of the zoom bar in any view {@link #MAP_MIN_WIDTH} wide or more for up to six
+     * parts.
+     */
+    public static LayoutCheck.Box[] crumbs(int x, int y, int width, int[] labelWidths) {
+        int n = labelWidths.length;
+        LayoutCheck.Box[] out = new LayoutCheck.Box[n];
+        if (n == 0) {
+            return out;
+        }
+        int room = bar(x, y, width, MINUS).x() - GAP - (x + INSET) - GAP * (n - 1);
+        int total = 0;
+        for (int label : labelWidths) {
+            total += Math.min(label, CRUMB_TEXT) + CRUMB_PAD;
+        }
+        int share = total <= room ? Integer.MAX_VALUE : Math.max(CRUMB_MIN, room / n);
+        int left = x + INSET;
+        for (int i = 0; i < n; i++) {
+            int w = Math.min(Math.min(labelWidths[i], CRUMB_TEXT) + CRUMB_PAD, share);
+            out[i] = new LayoutCheck.Box("crumb " + i, left, y + INSET, w, BUTTON);
+            left += w + GAP;
+        }
+        return out;
     }
 
     /** Whether a view this size has room for the minimap. */
