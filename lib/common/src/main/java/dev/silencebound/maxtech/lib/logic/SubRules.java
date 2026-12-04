@@ -726,7 +726,8 @@ public final class SubRules {
         outer.add(new LogicNode<>(call, NodeTypes.SUBRULE, x, y, callSettings(rule)));
         List<SubRule<K>> rules = new ArrayList<>(graph.subRules());
         rules.add(rule);
-        LogicGraph<K> made = new LogicGraph<>(outer, outerWires, NodeGroup.pruned(graph.groups(), outer), rules);
+        LogicGraph<K> made = new LogicGraph<>(outer, outerWires, NodeGroup.pruned(graph.groups(), outer), rules,
+                graph.layout().pruned(outerWires));
         return Result.made(new Extracted<>(made, call, rule));
     }
 
@@ -842,10 +843,12 @@ public final class SubRules {
             changed |= inner != null;
             rules.add(inner == null
                     ? rule
-                    : rule.withBody(new LogicGraph<>(inner, rule.body().wires(), rule.body().groups())));
+                    : rule.withBody(new LogicGraph<>(inner, rule.body().wires(), rule.body().groups(), List.of(),
+                            rule.body().layout())));
         }
         return changed
-                ? new LogicGraph<>(nodes != null ? nodes : graph.nodes(), graph.wires(), graph.groups(), rules)
+                ? new LogicGraph<>(nodes != null ? nodes : graph.nodes(), graph.wires(), graph.groups(), rules,
+                        graph.layout())
                 : graph;
     }
 
@@ -1072,11 +1075,12 @@ public final class SubRules {
         List<SubRule<K>> rules = new ArrayList<>(kept.subRules().size());
         for (SubRule<K> rule : kept.subRules()) {
             LogicGraph<K> body = rule.body();
-            SubRule<K> moved = rule
-                    .withBody(new LogicGraph<>(renamedCalls(body.nodes(), renamed), body.wires(), body.groups()));
+            SubRule<K> moved = rule.withBody(new LogicGraph<>(renamedCalls(body.nodes(), renamed), body.wires(),
+                    body.groups(), List.of(), body.layout()));
             rules.add(moved.withId(renamed.getOrDefault(rule.id(), rule.id())));
         }
-        return refreshCalls(new LogicGraph<>(renamedCalls(kept.nodes(), renamed), kept.wires(), kept.groups(), rules));
+        return refreshCalls(new LogicGraph<>(renamedCalls(kept.nodes(), renamed), kept.wires(), kept.groups(), rules,
+                kept.layout()));
     }
 
     private static <K> List<LogicNode<K>> renamedCalls(List<LogicNode<K>> nodes, Map<Long, Long> renamed) {

@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.lib.logic;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 /**
@@ -16,8 +17,10 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
  *            the input port's name
  */
 public record Wire(int from, String output, int to, String input) {
-    public static final Codec<Wire> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    /** The wire's fields, for records that name a wire among their own fields (a reroute). */
+    public static final MapCodec<Wire> MAP_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             Codec.INT.fieldOf("from").forGetter(Wire::from), Codec.string(1, 32).fieldOf("out").forGetter(Wire::output),
             Codec.INT.fieldOf("to").forGetter(Wire::to), Codec.string(1, 32).fieldOf("in").forGetter(Wire::input))
             .apply(instance, Wire::new));
+    public static final Codec<Wire> CODEC = MAP_CODEC.codec();
 }

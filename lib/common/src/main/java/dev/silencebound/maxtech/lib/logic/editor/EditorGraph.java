@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.logic.editor;
 
+import dev.silencebound.maxtech.lib.logic.CanvasLayout;
 import dev.silencebound.maxtech.lib.logic.LogicGraph;
 import dev.silencebound.maxtech.lib.logic.LogicNode;
 import dev.silencebound.maxtech.lib.logic.NodeGroup;
@@ -57,6 +58,9 @@ public final class EditorGraph<K> {
     private final List<LogicNode<K>> nodes = new ArrayList<>();
     private final List<Wire> wires = new ArrayList<>();
     private final List<NodeGroup> groups = new ArrayList<>();
+    /** The level's sticky notes and bent wires (canvas batch 3). */
+    private final List<CanvasLayout.Note> stickyNotes = new ArrayList<>();
+    private final List<CanvasLayout.Reroute> reroutes = new ArrayList<>();
     /**
      * Every sub-rule the editor knows, by id: the rule's own and the network's others the host sent along (canvas batch
      * 2). The snapshot keeps only those the rule uses.
@@ -70,6 +74,7 @@ public final class EditorGraph<K> {
     private LogicGraph<K> root = LogicGraph.empty();
     private int nextId = 1;
     private int nextGroupId = 1;
+    private int nextNoteId = 1;
 
     public EditorGraph(LogicGraph<K> graph) {
         load(graph);
@@ -122,6 +127,13 @@ public final class EditorGraph<K> {
         nodes.addAll(level.nodes());
         wires.addAll(level.wires());
         groups.addAll(level.groups());
+        stickyNotes.clear();
+        reroutes.clear();
+        stickyNotes.addAll(level.layout().notes());
+        reroutes.addAll(level.layout().reroutes());
+        for (CanvasLayout.Note note : stickyNotes) {
+            nextNoteId = Math.max(nextNoteId, note.id() + 1);
+        }
         for (NodeGroup group : groups) {
             nextGroupId = Math.max(nextGroupId, group.id() + 1);
         }
@@ -134,7 +146,7 @@ public final class EditorGraph<K> {
 
     /** The level shown, as a graph without sub-rules. */
     private LogicGraph<K> level() {
-        return new LogicGraph<>(nodes, wires, groups);
+        return new LogicGraph<>(nodes, wires, groups, List.of(), new CanvasLayout(stickyNotes, reroutes).pruned(wires));
     }
 
     /**
@@ -343,6 +355,7 @@ public final class EditorGraph<K> {
         nodes.remove(index);
         wires.removeIf(wire -> wire.from() == id || wire.to() == id);
         dropFromGroups(Collections.singleton(id));
+        dropLostReroutes();
         return true;
     }
 
@@ -467,7 +480,9 @@ public final class EditorGraph<K> {
 
     /** Deletes {@code wire}; false when it is not there. */
     public boolean remove(Wire wire) {
-        return wires.remove(wire);
+        boolean removed = wires.remove(wire);
+        dropLostReroutes();
+        return removed;
     }
 
     /** Changes node {@code id}'s settings and drops its wires that no longer fit; false when nothing changed. */
@@ -478,6 +493,7 @@ public final class EditorGraph<K> {
         }
         nodes.set(index, nodes.get(index).withSettings(settings));
         wires.removeIf(wire -> (wire.from() == id || wire.to() == id) && !fits(wire));
+        dropLostReroutes();
         return true;
     }
 
@@ -527,9 +543,167 @@ public final class EditorGraph<K> {
         }
         if (old != null) {
             wires.remove(old);
+            dropLostReroutes();
         }
         wires.add(wire);
         return Connect.MADE;
+    }
+
+    // ---- sticky notes and reroute points (canvas batch 3)
+
+    /** The sticky notes of the level shown, oldest first (drawn in that order). */
+    public List<CanvasLayout.Note> stickyNotes() {
+        return Collections.unmodifiableList(stickyNotes);
+    }
+
+    private int noteIndex(int id) {
+        for (int i = 0; i < stickyNotes.size(); i++) {
+            if (stickyNotes.get(i).id() == id) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    public CanvasLayout.@Nullable Note stickyNote(int id) {
+        int index = noteIndex(id);
+        return index < 0 ? null : stickyNotes.get(index);
+    }
+
+    /**
+     * Adds a sticky note saying {@code text} (cleaned, see {@link #cleanNoteText}) at ({@code x}, {@code y}); its id,
+     * or -1 at {@link CanvasLayout#MAX_NOTES}.
+     */
+    public int addNote(int x, int y, String text) {
+        if (stickyNotes.size() >= CanvasLayout.MAX_NOTES) {
+            return -1;
+        }
+        int id = nextNoteId++;
+        stickyNotes.add(new CanvasLayout.Note(id, x, y, cleanNoteText(text)));
+        return id;
+    }
+
+    /** Moves note {@code id} to ({@code x}, {@code y}); false when it is not there or already there. */
+    public boolean moveNote(int id, int x, int y) {
+        int index = noteIndex(id);
+        if (index < 0 || (stickyNotes.get(index).x() == x && stickyNotes.get(index).y() == y)) {
+            return false;
+        }
+        stickyNotes.set(index, stickyNotes.get(index).at(x, y));
+        return true;
+    }
+
+    /** Sets note {@code id}'s text (cleaned); false when it is not there or says that already. */
+    public boolean setNoteText(int id, String text) {
+        int index = noteIndex(id);
+        String clean = cleanNoteText(text);
+        if (index < 0 || stickyNotes.get(index).text().equals(clean)) {
+            return false;
+        }
+        stickyNotes.set(index, stickyNotes.get(index).withText(clean));
+        return true;
+    }
+
+    /** Deletes note {@code id}; false when it is not there. */
+    public boolean removeNote(int id) {
+        int index = noteIndex(id);
+        if (index < 0) {
+            return false;
+        }
+        stickyNotes.remove(index);
+        return true;
+    }
+
+    /**
+     * {@code text} as a note may hold it: control characters and formatting codes become spaces, cut to
+     * {@link CanvasLayout#MAX_TEXT} characters.
+     */
+    public static String cleanNoteText(String text) {
+        StringBuilder out = new StringBuilder(Math.min(text.length(), CanvasLayout.MAX_TEXT));
+        for (int i = 0; i < text.length() && out.length() < CanvasLayout.MAX_TEXT; i++) {
+            char c = text.charAt(i);
+            out.append(c < ' ' || c == '\u007f' || c == '\u00a7' ? ' ' : c);
+        }
+        return out.toString();
+    }
+
+    /** The reroute points of {@code wire} as {@code x, y} pairs; empty when it runs straight. */
+    public List<Integer> points(Wire wire) {
+        int index = rerouteIndex(wire);
+        return index < 0 ? List.of() : reroutes.get(index).points();
+    }
+
+    private int rerouteIndex(Wire wire) {
+        for (int i = 0; i < reroutes.size(); i++) {
+            if (reroutes.get(i).wire().equals(wire)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Puts a reroute point at ({@code x}, {@code y}) as point {@code at} of {@code wire} (0 is nearest its output);
+     * false when the wire is not there or has {@link CanvasLayout#MAX_POINTS} points already.
+     */
+    public boolean addPoint(Wire wire, int at, int x, int y) {
+        if (!wires.contains(wire)) {
+            return false;
+        }
+        List<Integer> points = new ArrayList<>(points(wire));
+        if (points.size() / 2 >= CanvasLayout.MAX_POINTS) {
+            return false;
+        }
+        int index = Math.clamp(at, 0, points.size() / 2) * 2;
+        points.add(index, y);
+        points.add(index, x);
+        setPoints(wire, points);
+        return true;
+    }
+
+    /**
+     * Moves point {@code at} of {@code wire} to ({@code x}, {@code y}); false when there is no such point or no move.
+     */
+    public boolean movePoint(Wire wire, int at, int x, int y) {
+        List<Integer> points = new ArrayList<>(points(wire));
+        if (at < 0 || at * 2 >= points.size() || (points.get(at * 2) == x && points.get(at * 2 + 1) == y)) {
+            return false;
+        }
+        points.set(at * 2, x);
+        points.set(at * 2 + 1, y);
+        setPoints(wire, points);
+        return true;
+    }
+
+    /** Deletes point {@code at} of {@code wire}; false when there is no such point. */
+    public boolean removePoint(Wire wire, int at) {
+        List<Integer> points = new ArrayList<>(points(wire));
+        if (at < 0 || at * 2 >= points.size()) {
+            return false;
+        }
+        points.subList(at * 2, at * 2 + 2).clear();
+        setPoints(wire, points);
+        return true;
+    }
+
+    private void setPoints(Wire wire, List<Integer> points) {
+        int index = rerouteIndex(wire);
+        if (points.isEmpty()) {
+            if (index >= 0) {
+                reroutes.remove(index);
+            }
+        } else if (index < 0) {
+            reroutes.add(new CanvasLayout.Reroute(wire, points));
+        } else {
+            reroutes.set(index, new CanvasLayout.Reroute(wire, points));
+        }
+    }
+
+    /** Forgets the reroute points of wires that are gone. */
+    private void dropLostReroutes() {
+        if (!reroutes.isEmpty()) {
+            reroutes.removeIf(reroute -> !wires.contains(reroute.wire()));
+        }
     }
 
     /** {@code node}'s output called {@code name}, as its settings make it (a constant's output follows its kind). */
