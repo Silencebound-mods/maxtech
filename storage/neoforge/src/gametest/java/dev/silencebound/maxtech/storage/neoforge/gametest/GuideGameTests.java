@@ -362,7 +362,10 @@ public final class GuideGameTests {
         String target = hash < 0 ? url : url.substring(0, hash);
         Optional<ResourceLocation> id;
         if (target.isEmpty()) {
-            id = Optional.of(page);
+            // GuideME 21.1.22's PageCompiler and the website draw a bare #anchor as "Page does not exist".
+            String file = page.getPath().substring(page.getPath().lastIndexOf('/') + 1);
+            problems.add(page + ": link " + url + " has no page; write " + file + url);
+            return;
         } else if (target.contains(":")) {
             id = Optional.ofNullable(ResourceLocation.tryParse(target));
         } else {

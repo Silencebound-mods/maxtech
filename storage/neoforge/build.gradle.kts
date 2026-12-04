@@ -341,3 +341,128 @@ providers.gradleProperty("soak").orNull?.let { minutes ->
         }
     }
 }
+
+// ---- Guide website ------------------------------------------------------------------------------------------------
+// The in-game guide as a static website, built by .github/workflows/guide-site.yml (manual runs and v* tags). Steps:
+//   ./gradlew :storage:neoforge:runExportGuide        a client starts, exports the guide, the game quits
+//   ./gradlew :storage:neoforge:createGuideWebsite    turns the export into a site in build/guideWebsite/guide/<folder>
+//   ./gradlew :storage:neoforge:serveGuideWebsite     serves build/guideWebsite on http://localhost:8000 until stopped
+// GuideME 21.1.22 can export a guide but starts no export and has no site generator. The export is started by
+// GuideSiteExport (storage.neoforge.guide), which also rewrites MaxTech's own tags (GuideWebExport). The site comes
+// from the generator in GuideME 26.1.17-beta (guideme.internal.web.StaticSiteGenerator), plain Java that reads older
+// exports, on Java 25; it needs no game but one Minecraft interface (StringRepresentable), which 1.21.1 has too. It has
+// no title or logo arguments, so the site uses our copy of its page template (guide-web/templates/layout.html).
+// Only the four values below are this guide's; another mod's guide repeats this section with its own.
+val guideSiteId = "maxtech_storage:guide"
+val guideSiteTitle = "MaxTech Storage"
+val guideSiteFolder = "storage" // the site's path: guide/<folder>/
+val guideSiteLogo = rootProject.file("docs/branding/maxtech_storage_icon_256.png")
+
+val guideExportDir = layout.buildDirectory.dir("exportedGuide")
+val guideWebsiteRoot = layout.buildDirectory.dir("guideWebsite")
+// GuideME writes icons and scene pictures as WebP through FFmpeg (bytedeco), which it does not ship. MDG has no per-run
+// classpath, so FFmpeg (this machine's natives only) joins the runtime classpath only when the export runs; never the
+// jar or other runs. 6.0-1.5.9 is the version GuideME 21.1.22 and AE2 for 1.21.1 build against.
+if (gradle.startParameter.taskNames.any { it.contains("ExportGuide") }) {
+    val osName = System.getProperty("os.name").lowercase()
+    val arch = if (System.getProperty("os.arch") in setOf("aarch64", "arm64")) "arm64" else "x86_64"
+    val platform = when {
+        osName.contains("win") -> "windows-$arch"
+        osName.contains("mac") -> "macosx-$arch"
+        else -> "linux-$arch"
+    }
+    dependencies {
+        runtimeOnly("org.bytedeco:ffmpeg:6.0-1.5.9")
+        runtimeOnly("org.bytedeco:ffmpeg:6.0-1.5.9:$platform")
+        runtimeOnly("org.bytedeco:javacpp:1.5.9:$platform")
+    }
+}
+neoForge {
+    runs.register("exportGuide") {
+        client()
+        systemProperty("maxtech.guideExport", guideSiteId)
+        systemProperty("maxtech.guideExportDir", guideExportDir.get().asFile.absolutePath)
+    }
+}
+tasks.matching { it.name == "runExportGuide" }.configureEach {
+    group = "guide"
+    outputs.dir(guideExportDir)
+    // The export is the game's output: always run it, never restore it from a cache.
+    outputs.upToDateWhen { false }
+    val dir = guideExportDir.get().asFile
+    doFirst { dir.deleteRecursively() }
+}
+// The generator's --web-assets: our page template with the guide's title, plus the logo (also the favicon).
+val guideWebAssets = tasks.register<Sync>("guideWebAssets") {
+    into(layout.buildDirectory.dir("guideWebAssets"))
+    val title = guideSiteTitle
+    inputs.property("title", title)
+    from("guide-web/templates") {
+        into("templates")
+        filter { line: String -> line.replace("{{MAXTECH_GUIDE_TITLE}}", title) }
+    }
+    from(guideSiteLogo) {
+        into("assets")
+        rename { "guide_logo.png" }
+    }
+}
+// The generator's own jar, without its dependencies: the rest comes from this mod's runtime classpath minus GuideME
+// 21.1.22, whose classes share packages with it, plus stubs of the 26.1 Minecraft classes it needs to load
+// (guide-web/generator-stubs; the generator's classpath only).
+val guideSiteGenerator = configurations.detachedConfiguration(
+    dependencies.create("org.appliedenergistics:guideme:26.1.17-beta"),
+).apply { isTransitive = false }
+val guideSiteGeneratorStubs = tasks.register<JavaCompile>("compileGuideSiteGeneratorStubs") {
+    source(fileTree("guide-web/generator-stubs"))
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir("guideSiteGeneratorStubs")
+    options.release = 21
+}
+val createGuideWebsite = tasks.register<JavaExec>("createGuideWebsite") {
+    group = "guide"
+    description = "Builds the static guide website from the last runExportGuide."
+    dependsOn(guideWebAssets)
+    inputs.dir(guideExportDir)
+    inputs.files(guideWebAssets)
+    outputs.dir(guideWebsiteRoot)
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+    classpath = files(guideSiteGenerator, guideSiteGeneratorStubs) + sourceSets.main.get().runtimeClasspath
+        .filter { !it.name.startsWith("guideme-") }
+    // A package-private class with a public main, which the launcher accepts.
+    mainClass = "guideme.internal.web.StaticSiteGenerator"
+    val root = guideWebsiteRoot.get().asFile
+    doFirst { root.deleteRecursively() } // the generator has no --clean
+    // GuideME 21.1's export names a scene's textures from the site root ("/minecraft/textures/..."), and the 3D viewer
+    // puts the page's prefix to the root ("" or "../") in front. Under a sub-path such as /maxtech/guide/storage/ that
+    // leaves the root, so the prefix loses its trailing slash ("." or ".."), which makes the textures relative again.
+    // The generator also misplaces a quote in external links (<a href="https://x title=""">); that is put right too.
+    doLast {
+        val prefix = Regex("data-scene-asset-prefix=\"([^\"]*)\"")
+        val external = Regex("<a href=\"([^\" ]+) title=\"([^\"]*)\"\">")
+        root.walk().filter { it.isFile && it.name.endsWith(".html") }.forEach { file ->
+            val text = file.readText()
+            val fixed = external.replace(prefix.replace(text) {
+                "data-scene-asset-prefix=\"" + it.groupValues[1].removeSuffix("/").ifEmpty { "." } + "\""
+            }) { "<a href=\"" + it.groupValues[1] + "\" title=\"" + it.groupValues[2] + "\">" }
+            if (fixed != text) {
+                file.writeText(fixed)
+            }
+        }
+    }
+    args(
+        "--data", guideExportDir.get().asFile.absolutePath,
+        "--output", root.resolve("guide/$guideSiteFolder").absolutePath,
+        "--web-assets", layout.buildDirectory.dir("guideWebAssets").get().asFile.absolutePath,
+    )
+}
+// The generator has no preview server; the JDK's jwebserver serves the folder instead.
+tasks.register<Exec>("serveGuideWebsite") {
+    group = "guide"
+    description = "Serves the guide website on http://localhost:8000/guide/$guideSiteFolder/ until stopped."
+    mustRunAfter(createGuideWebsite)
+    val javaHome = javaToolchains.launcherFor(java.toolchain).map { it.metadata.installationPath }
+    val windows = System.getProperty("os.name").lowercase().contains("win")
+    executable = javaHome.get().file(if (windows) "bin/jwebserver.exe" else "bin/jwebserver").asFile.absolutePath
+    args("-d", guideWebsiteRoot.get().asFile.absolutePath, "-p", "8000")
+}
+// ---- end guide website --------------------------------------------------------------------------------------------
