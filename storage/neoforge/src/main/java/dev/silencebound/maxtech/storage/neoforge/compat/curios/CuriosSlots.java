@@ -7,11 +7,12 @@ import net.minecraft.world.item.Item;
 
 /**
  * Which Curios slot each carried gadget goes into. Curios ships the preset slot types ({@code belt}, {@code charm} and
- * the others) but gives a player none of them until a mod asks; Storage's data asks for the two it uses
+ * the others) but gives a player none of them until a mod asks; Storage's data asks for the three it uses
  * ({@code data/maxtech_storage/curios/entities/storage_gadgets.json}) and puts its items into Curios' preset item tags:
  * the restock belt into {@code curios:belt}; the wireless terminal, crafting tablet, logic remote, pocket uplink and
- * portable cell into {@code curios:charm}, Curios' slot for gadgets not tied to a body part. Plain data, no Curios
- * classes: datagen and {@link CuriosCarriedSource} share it.
+ * portable cell into {@code curios:charm}, Curios' slot for gadgets not tied to a body part; the network goggles into
+ * {@code curios:head} ({@link CuriosGoggles}). Plain data, no Curios classes: datagen and {@link CuriosCarriedSource}
+ * share it.
  */
 public final class CuriosSlots {
     /** Curios' mod id. */
@@ -20,6 +21,8 @@ public final class CuriosSlots {
     public static final String BELT = "belt";
     /** The charm slot type, for the handheld gadgets. */
     public static final String CHARM = "charm";
+    /** The head slot type, for the network goggles. */
+    public static final String HEAD = "head";
     /** Curios' universal slot type, which takes any curio when a pack or another mod gives a player one. */
     public static final String CURIO = "curio";
     /** The slot types {@link CuriosCarriedSource} looks in, in order. */
@@ -27,6 +30,8 @@ public final class CuriosSlots {
 
     public static final TagKey<Item> BELT_TAG = TagKey.create(Registries.ITEM,
             ResourceLocation.fromNamespaceAndPath(MOD_ID, BELT));
+    public static final TagKey<Item> HEAD_TAG = TagKey.create(Registries.ITEM,
+            ResourceLocation.fromNamespaceAndPath(MOD_ID, HEAD));
     public static final TagKey<Item> CHARM_TAG = TagKey.create(Registries.ITEM,
             ResourceLocation.fromNamespaceAndPath(MOD_ID, CHARM));
 
