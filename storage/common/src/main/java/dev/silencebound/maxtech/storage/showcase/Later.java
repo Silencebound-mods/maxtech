@@ -112,6 +112,16 @@ public final class Later {
         return false;
     }
 
+    /** Whether a task queued for {@code pos} has not finished (nor run out of patience) yet. */
+    public static boolean taskPending(ServerLevel level, BlockPos pos) {
+        for (Pending pending : TASKS) {
+            if (pending.level.equals(level) && pending.pos.equals(pos)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Whether any stock, graphs or task still waits. */
     public static boolean busy() {
         return !STOCK.isEmpty() || !GRAPHS.isEmpty() || !TASKS.isEmpty();
