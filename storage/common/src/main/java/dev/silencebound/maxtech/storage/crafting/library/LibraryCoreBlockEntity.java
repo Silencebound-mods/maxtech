@@ -13,6 +13,7 @@ import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
+import dev.silencebound.maxtech.storage.crafting.hooks.CraftingHooks;
 import dev.silencebound.maxtech.storage.network.ChannelFree;
 import dev.silencebound.maxtech.storage.network.NetworkService;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -156,10 +157,14 @@ public final class LibraryCoreBlockEntity extends StorageDeviceBlockEntity imple
 
     /** This library's book. Server only. */
     public RecipeBook book() {
+        return RecipeBooks.book(serverLevel().getServer(), libraryId());
+    }
+
+    private ServerLevel serverLevel() {
         if (!(level instanceof ServerLevel server)) {
             throw new IllegalStateException("The Recipe Book is on the server only");
         }
-        return RecipeBooks.book(server.getServer(), libraryId());
+        return server;
     }
 
     /** Whether the book holds more recipes than the library's capacity, so it takes no new ones. Server only. */
@@ -182,19 +187,45 @@ public final class LibraryCoreBlockEntity extends StorageDeviceBlockEntity imple
         return network != null && RecipeLibraries.inCharge(network) != this;
     }
 
-    /** Adds {@code recipe} to the book unless the id is taken or the book holds its capacity or more. Server only. */
+    /**
+     * Adds {@code recipe} to the book unless the id is taken, the book holds its capacity or more, or a script refuses
+     * it ({@link CraftingHooks}). Server only.
+     */
     public RecipeBook.AddResult add(Recipe recipe) {
-        return book().add(recipe, capacity());
+        RecipeBook book = book();
+        RecipeBook.AddResult check = book.check(recipe, capacity());
+        if (check != RecipeBook.AddResult.ADDED) {
+            return check;
+        }
+        if (!CraftingHooks.bookChanging(serverLevel(), libraryId(), CraftingHooks.BookChange.ADDED, recipe,
+                network())) {
+            return RecipeBook.AddResult.REFUSED;
+        }
+        return book.add(recipe, capacity());
     }
 
-    /** Replaces the book's recipe of {@code recipe}'s id; false when there is none. Server only. */
+    /**
+     * Replaces the book's recipe of {@code recipe}'s id; false when there is none, it does not fit, or a script refuses
+     * the change. Server only.
+     */
     public boolean update(Recipe recipe) {
-        return book().update(recipe);
+        RecipeBook book = book();
+        Recipe held = book.get(recipe.id()).orElse(null);
+        if (held == null || !RecipeBook.fits(recipe)) {
+            return false;
+        }
+        CraftingHooks.BookChange change = held.enabled() == recipe.enabled()
+                ? CraftingHooks.BookChange.EDITED
+                : recipe.enabled() ? CraftingHooks.BookChange.ENABLED : CraftingHooks.BookChange.DISABLED;
+        return CraftingHooks.bookChanging(serverLevel(), libraryId(), change, recipe, network()) && book.update(recipe);
     }
 
-    /** Removes the recipe {@code id} from the book; false when there is none. Server only. */
+    /** Removes the recipe {@code id} from the book; false when there is none or a script refuses. Server only. */
     public boolean remove(UUID id) {
-        return book().remove(id);
+        RecipeBook book = book();
+        Recipe held = book.get(id).orElse(null);
+        return held != null && CraftingHooks.bookChanging(serverLevel(), libraryId(), CraftingHooks.BookChange.REMOVED,
+                held, network()) && book.remove(id);
     }
 
     /**

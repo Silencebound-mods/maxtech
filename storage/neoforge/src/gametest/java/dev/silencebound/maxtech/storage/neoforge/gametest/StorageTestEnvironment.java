@@ -18,6 +18,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.crafting.job.CraftDelivery;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingMode;
+import dev.silencebound.maxtech.storage.crafting.hooks.CraftingHooks;
 import dev.silencebound.maxtech.storage.logic.controller.LogicEvents;
 import dev.silencebound.maxtech.storage.network.ChannelMode;
 import dev.silencebound.maxtech.storage.research.ResearchPreset;
@@ -279,6 +280,7 @@ record StorageTestEnvironment(String option, String value,
         // A test's logic event listener never outlives its batch, also when the test failed: later batches (the perf
         // budgets among them) run as without KubeJS.
         LogicEvents.setListener(null);
+        CraftingHooks.setListener(null);
         // Likewise a delivery test's requester lookup (CraftDeliveryGameTests).
         CraftDelivery.setPlayerLookup(null);
         StockKeepingGameTests.QUEUE.forgetAll();
