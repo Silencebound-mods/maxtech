@@ -51,6 +51,8 @@ import dev.silencebound.maxtech.storage.hologram.client.ProjectorScreen;
 import dev.silencebound.maxtech.storage.terminal.client.NetworkLogScreen;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalScreen;
 import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalContent;
+import dev.silencebound.maxtech.storage.terminal.encoding.EncodingTerminalContent;
+import dev.silencebound.maxtech.storage.terminal.encoding.client.EncodingTerminalScreen;
 import dev.silencebound.maxtech.storage.terminal.export.client.ExportScreen;
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterContent;
 import dev.silencebound.maxtech.storage.terminal.filter.client.ViewFilterScreen;
@@ -89,6 +91,8 @@ public final class MaxtechStorageClient {
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ModMenus.MACHINE, StorageMachineScreen::new);
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ModMenus.TERMINAL, TerminalScreen::new);
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, CraftingTerminalContent.MENU, TerminalScreen::new);
+        Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, EncodingTerminalContent.MENU,
+                EncodingTerminalScreen::new);
         CraftingScreens.init();
         // Storage's guide (maxtech_storage:guide), drawn by Lib's GuideME; its pages load on the first resource reload.
         Guides.register(MaxtechStorage.MOD_ID);

@@ -45,7 +45,12 @@ public record TerminalAction(Kind kind, int keyId) {
         /** Return the crafting terminal's grid to the network (the clear button). */
         GRID_CLEAR(11),
         /** Order crafting jobs for what the crafting terminal's grid lacks of the last transferred recipe. */
-        GRID_REQUEST(12);
+        GRID_REQUEST(12),
+        /**
+         * Change the encoding terminal's recipe; the key id carries the change ({@code EncodingPanel#action}), not an
+         * entry.
+         */
+        ENCODING(13);
 
         private final int code;
 

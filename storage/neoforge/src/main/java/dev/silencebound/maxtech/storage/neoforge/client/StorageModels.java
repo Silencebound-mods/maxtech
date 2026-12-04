@@ -24,6 +24,7 @@ import dev.silencebound.maxtech.storage.shim.model.PortModels;
 import dev.silencebound.maxtech.storage.shim.render.Material;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalContent;
+import dev.silencebound.maxtech.storage.terminal.encoding.EncodingTerminalContent;
 import dev.silencebound.maxtech.storage.togglebus.ToggleBusContent;
 import dev.silencebound.maxtech.storage.world.WorldContent;
 import java.util.ArrayList;
@@ -171,6 +172,9 @@ final class StorageModels {
                 .panel(new Material.Baked[]{sprite(atlas, "world/breaker_front")}, sprite(atlas, "port/side"), false));
         bakers.put(CraftingTerminalContent.TERMINAL_PART.id(),
                 PartBaker.panel(new Material.Baked[]{sprite(atlas, "crafting_terminal_front")},
+                        sprite(atlas, "terminal/bezel"), false));
+        bakers.put(EncodingTerminalContent.TERMINAL_PART.id(),
+                PartBaker.panel(new Material.Baked[]{sprite(atlas, "encoding_terminal_front")},
                         sprite(atlas, "terminal/bezel"), false));
         return Map.copyOf(bakers);
     }

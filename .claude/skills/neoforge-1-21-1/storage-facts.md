@@ -505,6 +505,16 @@ Parts, by topic. A new section goes at the end of the part it fits:
 - The swap-hands key (`ServerGamePacketListenerImpl`, `SWAP_ITEM_WITH_OFFHAND`) is handled while a menu is open and moves the same `ItemStack` objects between the hands (through NeoForge's `LivingSwapHandItemsEvent`). Taking a whole stack out of a slot (`ContainerHelper.removeItem` -> `ItemStack.split`, used by `Inventory.removeItem`, `removeFromSelected` and menu pickups) returns a copy and leaves the old object at count 0. So a GUI bound to a carried item tells "the very stack it opened for" from a copy by reference (`slot.get() == opened && !opened.isEmpty()`).
 - `SimpleContainer.stillValid` returns true and `Container.canPlaceItem` defaults to true, so a `Slot` subclass may ask its container in `mayPickup`/`mayPlace` without changing plain containers (the client's stand-ins).
 
+## Ghost slots in a container menu (encoding terminal; verified 2026-12-04 in the NeoForge 21.1.268 merged sources and by the `encoding_*` GameTests)
+
+- `AbstractContainerMenu.clicked` runs every click type through `doClick`; on a slot that holds a stack, `CLONE`
+  (creative, empty cursor) copies it onto the cursor and `THROW` drops it, `PICKUP_ALL` collects from slots that pass
+  `mayPickup` and `canTakeItemForPickAll`, `SWAP` swaps with the hotbar (or 40, the offhand). A ghost slot therefore
+  overrides `clicked` for its index (all types but `QUICK_CRAFT`), refuses drags in `canDragTo`, and returns empty from
+  `Slot.remove`; `TerminalMenu` does this for `EncodingPanel`'s slots.
+- `ItemStack.CODEC` takes counts 1 to 99 without checking the item's max stack size (only `STRICT_CODEC` validates),
+  so a ghost stack of 99 of an unstackable item saves and syncs.
+
 # Ports, buses and world devices
 
 ## Storage ports: container wake-ups, ghost slots, cauldrons (M6a area 4; verified in the patched 26.1.2.109 and NeoForge 26.1.2.109 sources and by the `port_*` and `perf_storage_idle_ports` GameTests)

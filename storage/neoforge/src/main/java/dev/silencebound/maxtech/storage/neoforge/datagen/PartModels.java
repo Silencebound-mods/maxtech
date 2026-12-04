@@ -21,6 +21,7 @@ import dev.silencebound.maxtech.storage.shim.models.TextureSlot;
 import dev.silencebound.maxtech.storage.shim.render.Material;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalContent;
+import dev.silencebound.maxtech.storage.terminal.encoding.EncodingTerminalContent;
 import dev.silencebound.maxtech.storage.togglebus.ToggleBusContent;
 import dev.silencebound.maxtech.storage.world.WorldContent;
 import java.util.List;
@@ -82,6 +83,8 @@ final class PartModels {
                 MaxtechStorage.id("block/world/breaker_front"), MaxtechStorage.id("block/port/side"), false);
         item(itemModels, CraftingTerminalContent.TERMINAL_PART_ITEM.get(), CraftingTerminalContent.TERMINAL_PART,
                 MaxtechStorage.id("block/crafting_terminal_front"), MaxtechStorage.id("block/terminal/bezel"), false);
+        item(itemModels, EncodingTerminalContent.TERMINAL_PART_ITEM.get(), EncodingTerminalContent.TERMINAL_PART,
+                MaxtechStorage.id("block/encoding_terminal_front"), MaxtechStorage.id("block/terminal/bezel"), false);
     }
 
     /**

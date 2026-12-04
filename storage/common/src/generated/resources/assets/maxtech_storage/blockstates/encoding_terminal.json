@@ -1,0 +1,49 @@
+{
+  "variants": {
+    "facing=east,link=no_channel": {
+      "model": "maxtech_storage:block/encoding_terminal",
+      "y": 90
+    },
+    "facing=east,link=offline": {
+      "model": "maxtech_storage:block/encoding_terminal",
+      "y": 90
+    },
+    "facing=east,link=online": {
+      "model": "maxtech_storage:block/encoding_terminal",
+      "y": 90
+    },
+    "facing=north,link=no_channel": {
+      "model": "maxtech_storage:block/encoding_terminal"
+    },
+    "facing=north,link=offline": {
+      "model": "maxtech_storage:block/encoding_terminal"
+    },
+    "facing=north,link=online": {
+      "model": "maxtech_storage:block/encoding_terminal"
+    },
+    "facing=south,link=no_channel": {
+      "model": "maxtech_storage:block/encoding_terminal",
+      "y": 180
+    },
+    "facing=south,link=offline": {
+      "model": "maxtech_storage:block/encoding_terminal",
+      "y": 180
+    },
+    "facing=south,link=online": {
+      "model": "maxtech_storage:block/encoding_terminal",
+      "y": 180
+    },
+    "facing=west,link=no_channel": {
+      "model": "maxtech_storage:block/encoding_terminal",
+      "y": 270
+    },
+    "facing=west,link=offline": {
+      "model": "maxtech_storage:block/encoding_terminal",
+      "y": 270
+    },
+    "facing=west,link=online": {
+      "model": "maxtech_storage:block/encoding_terminal",
+      "y": 270
+    }
+  }
+}

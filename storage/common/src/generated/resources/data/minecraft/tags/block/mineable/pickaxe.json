@@ -46,6 +46,7 @@
     "maxtech_storage:storage_drive",
     "maxtech_storage:storage_terminal",
     "maxtech_storage:crafting_terminal",
+    "maxtech_storage:encoding_terminal",
     "maxtech_storage:storage_chest",
     "maxtech_storage:storage_port_tier_1",
     "maxtech_storage:storage_port_tier_2",

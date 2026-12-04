@@ -59,6 +59,7 @@ import dev.silencebound.maxtech.storage.storagechest.StorageChestContent;
 import dev.silencebound.maxtech.storage.subnet.SubnetContent;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalContent;
+import dev.silencebound.maxtech.storage.terminal.encoding.EncodingTerminalContent;
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterContent;
 import dev.silencebound.maxtech.storage.togglebus.ToggleBusContent;
 import dev.silencebound.maxtech.storage.tool.belt.BeltContent;
@@ -114,6 +115,7 @@ public final class ModContent {
         LabelContent.init();
         TerminalContent.init();
         CraftingTerminalContent.init();
+        EncodingTerminalContent.init();
         ViewFilterContent.init();
         StorageChestContent.init();
         PortContent.init();

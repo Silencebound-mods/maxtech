@@ -7,6 +7,8 @@ item_ids:
   - maxtech_storage:storage_terminal
   - maxtech_storage:crafting_terminal
   - maxtech_storage:crafting_terminal_part
+  - maxtech_storage:encoding_terminal
+  - maxtech_storage:encoding_terminal_part
   - maxtech_storage:storage_chest
   - maxtech_storage:portable_storage_cell
   - maxtech_storage:view_filter

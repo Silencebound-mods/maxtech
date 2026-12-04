@@ -161,11 +161,12 @@ def smart_label_front():
 
 # Paths relative to textures/. Screen colours follow the page's scene: storage terminals cyan (the crafting terminal with
 # the 3 x 3 grid layout), pattern and request teal (owner 2026-10-18, away from AE2's purple); research blue and stock
-# keeper green so the blocks tell apart.
+# keeper green so the blocks tell apart. The encoding terminal takes the recipe layout in teal (draft, owner to check).
 OUTPUTS = (
     ("block/terminal/screen", lambda: screen_face("term", SCREEN_COLOURS["cyan"])),
     ("block/terminal/bezel", plain_casing),
     ("block/crafting_terminal_front", lambda: screen_face("craft2", SCREEN_COLOURS["cyan"])),
+    ("block/encoding_terminal_front", lambda: screen_face("recipe", SCREEN_COLOURS["teal"])),
     ("block/research_terminal_front", lambda: screen_face("grid", SCREEN_COLOURS["blue"])),
     ("block/request_board_front", lambda: screen_face("list", SCREEN_COLOURS["teal"])),
     ("block/stock_keeper_front", lambda: screen_face("list", SCREEN_COLOURS["green"], line=False)),
