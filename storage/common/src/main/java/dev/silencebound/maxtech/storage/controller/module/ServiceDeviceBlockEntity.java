@@ -153,7 +153,8 @@ public class ServiceDeviceBlockEntity extends StorageDeviceBlockEntity implement
         BlockState state = level.getBlockState(pos);
         int band = active ? 1 : 0;
         if (state.getBlock() instanceof ServiceDeviceBlock && state.getValue(ExpansionBlock.LOAD) != band) {
-            level.setBlock(pos, state.setValue(ExpansionBlock.LOAD, band), Block.UPDATE_CLIENTS);
+            level.setBlock(pos, state.setValue(ExpansionBlock.LOAD, band),
+                    Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         }
     }
 

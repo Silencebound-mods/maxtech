@@ -85,7 +85,9 @@ public final class LogicRegistry {
 
     /**
      * Ends registration; Lib calls it at its common setup. Calling it again does nothing. Safe against a registration
-     * running at the same time: that one either finishes first or throws.
+     * running at the same time: that one either finishes first or throws. Lib closes script node registering
+     * ({@code ScriptNodes.close}) as a separate common-setup task that may run in parallel with this one, so script
+     * node types must also be registered during mod construction.
      */
     @ApiStatus.Internal
     public static void freeze() {

@@ -67,6 +67,7 @@ import dev.silencebound.maxtech.storage.network.NetworkService;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import dev.silencebound.maxtech.storage.network.TeamCaps;
+import dev.silencebound.maxtech.storage.redstone.RedstoneUpdates;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
@@ -642,9 +643,11 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
         ControllerStatus desired = desiredStatus();
         // A device leaving as its chunk unloads lands here while this block's chunk may be unloading too: writing then
         // would load that chunk again at once (and at server stop, never let it finish unloading). The status is
-        // worked out again when the chunk loads.
+        // worked out again when the chunk loads. No shape updates: the status shapes no neighbour, and a shape update
+        // reads the neighbours, loading a neighbouring chunk that is not loaded (beside a chunk loaded on its own).
         if (state.getValue(ControllerBlock.STATUS) != desired && current.isLoaded(worldPosition)) {
-            current.setBlock(worldPosition, state.setValue(ControllerBlock.STATUS, desired), Block.UPDATE_CLIENTS);
+            current.setBlock(worldPosition, state.setValue(ControllerBlock.STATUS, desired),
+                    Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             showMemberStatus(desired);
         }
         // Joins, leaves and rebuilds all pass here: an anchored network's chunks may have changed.
@@ -688,7 +691,8 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
         }
         BlockState state = server.getBlockState(pos);
         if (state.getBlock() instanceof ControllerBlock && state.getValue(ControllerBlock.STATUS) != status) {
-            server.setBlock(pos, state.setValue(ControllerBlock.STATUS, status), Block.UPDATE_CLIENTS);
+            server.setBlock(pos, state.setValue(ControllerBlock.STATUS, status),
+                    Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         }
     }
 
@@ -901,12 +905,10 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
             return;
         }
         Block block = getBlockState().getBlock();
-        server.updateNeighborsAt(worldPosition, block);
+        // An alarm rule changing as the network leaves while chunks unload lands here: only loaded blocks hear it.
+        RedstoneUpdates.tellNeighbours(server, worldPosition, block);
         for (int i = 0; i < blocks.size(); i++) {
-            BlockPos at = BlockPos.of(blocks.getLong(i));
-            if (server.isLoaded(at)) {
-                server.updateNeighborsAt(at, block);
-            }
+            RedstoneUpdates.tellNeighbours(server, BlockPos.of(blocks.getLong(i)), block);
         }
     }
 

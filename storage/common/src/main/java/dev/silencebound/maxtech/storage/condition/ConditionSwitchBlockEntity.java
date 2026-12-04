@@ -10,6 +10,7 @@ import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
+import dev.silencebound.maxtech.storage.redstone.RedstoneUpdates;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentHolder;
@@ -17,6 +18,7 @@ import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -62,16 +64,31 @@ public final class ConditionSwitchBlockEntity extends StorageDeviceBlockEntity
     @Override
     public void outputChanged() {
         setChanged();
+        showOutput();
+    }
+
+    /**
+     * Shows the worker's output in the block and tells the neighbours. Nothing while this chunk is not loaded: the
+     * network leaving as chunks unload lands here, and writing would load the chunk again (at server stop, forever);
+     * {@link #onLoad} shows it then. Only neighbours in loaded chunks hear it ({@link RedstoneUpdates}).
+     */
+    private void showOutput() {
+        Level current = level;
         BlockState state = getBlockState();
-        if (level == null || isRemoved() || !state.hasProperty(ConditionSwitchBlock.POWERED)) {
+        if (current == null || isRemoved() || !state.hasProperty(ConditionSwitchBlock.POWERED)
+                || !RedstoneUpdates.canUpdate(current, worldPosition)) {
             return;
         }
         if (state.getValue(ConditionSwitchBlock.POWERED) != worker.output()) {
-            level.setBlock(worldPosition, state.setValue(ConditionSwitchBlock.POWERED, worker.output()),
-                    Block.UPDATE_ALL);
-        } else {
-            level.updateNeighborsAt(worldPosition, state.getBlock());
+            // A vanilla update reads every neighbour: only with all of them loaded.
+            boolean all = RedstoneUpdates.neighboursLoaded(current, worldPosition);
+            current.setBlock(worldPosition, state.setValue(ConditionSwitchBlock.POWERED, worker.output()),
+                    all ? Block.UPDATE_ALL : Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            if (all) {
+                return;
+            }
         }
+        RedstoneUpdates.tellNeighbours(current, worldPosition, state.getBlock());
     }
 
     /**
@@ -107,6 +124,11 @@ public final class ConditionSwitchBlockEntity extends StorageDeviceBlockEntity
     public void onLoad() {
         super.onLoad();
         if (level instanceof ServerLevel) {
+            // The block may have kept an output the worker dropped while the chunk unloaded.
+            if (getBlockState().hasProperty(ConditionSwitchBlock.POWERED)
+                    && getBlockState().getValue(ConditionSwitchBlock.POWERED) != worker.output()) {
+                showOutput();
+            }
             worker.start();
         }
     }

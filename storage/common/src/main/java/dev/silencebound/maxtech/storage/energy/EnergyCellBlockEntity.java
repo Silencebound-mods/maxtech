@@ -153,7 +153,8 @@ public final class EnergyCellBlockEntity extends StorageDeviceBlockEntity implem
         BlockState state = getBlockState();
         int charge = EnergyCellBlock.charge(store.stored(), store.capacity());
         if (state.hasProperty(EnergyCellBlock.CHARGE) && state.getValue(EnergyCellBlock.CHARGE) != charge) {
-            current.setBlock(worldPosition, state.setValue(EnergyCellBlock.CHARGE, charge), Block.UPDATE_CLIENTS);
+            current.setBlock(worldPosition, state.setValue(EnergyCellBlock.CHARGE, charge),
+                    Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         }
     }
 

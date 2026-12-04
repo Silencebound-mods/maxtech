@@ -38,6 +38,7 @@ import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.book.BookPreferences;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
+import dev.silencebound.maxtech.storage.crafting.cpu.CpuCoreBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.library.LibraryContent;
 import dev.silencebound.maxtech.storage.crafting.library.LibraryCoreBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.library.LibraryShelfBlockEntity;
@@ -121,10 +122,10 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
  * {@code fixtures/save_2026_12_04/}, and every later build must load it with its content intact. The fixture holds what
  * a world keeps: the base's blocks with their block entity data as a structure ({@code blocks.snbt}: a powered
  * controller naming its network, a drive with an item cell and a fluid cell and its priorities, a Logic Controller with
- * a sub-rule, a group, a note and list and text wires, a hologram projector with two pages, a crafting CPU, a Recipe
- * Library with recipes and machine preferences, and a chest holding a blueprint and a settings card), Storage's and
- * Lib's saved data files ({@code data/*.snbt}: the cells' contents, the recipe books, research progress and the rest),
- * the owner's player attachments ({@code player.snbt}: guide task progress), and a datapack balance file
+ * a sub-rule, a group, a note and list and text wires, a hologram projector with two pages, a tier 1 crafting CPU, a
+ * Recipe Library with recipes and machine preferences, and a chest holding a blueprint and a settings card), Storage's
+ * and Lib's saved data files ({@code data/*.snbt}: the cells' contents, the recipe books, research progress and the
+ * rest), the owner's player attachments ({@code player.snbt}: guide task progress), and a datapack balance file
  * ({@code data/maxtech_storage/maxtech_storage/balance_save_fixture/}).
  *
  * <p>
@@ -217,6 +218,11 @@ public final class SaveFixtureGameTests {
             helper.assertValueEqual(cells.amount(fluidCell, WATER), 64_000L, "water");
             helper.assertValueEqual(cells.amount(fluidCell, LAVA), 1_000L, "lava");
             helper.assertValueEqual(cells.keptKinds(itemCell) + cells.keptKinds(fluidCell), 0, "nothing kept unread");
+
+            // The crafting CPU: a tier 1 core with no job.
+            CpuCoreBlockEntity cpu = entity(entities, "crafting_cpu_tier_1", CpuCoreBlockEntity.class);
+            helper.assertValueEqual(cpu.tier(), 1, "CPU tier");
+            helper.assertTrue(cpu.job() == null && !cpu.busy(), "the CPU has no job");
 
             // The Recipe Library: its book's recipes and machine preferences.
             LibraryCoreBlockEntity core = entity(entities, "recipe_library_core", LibraryCoreBlockEntity.class);

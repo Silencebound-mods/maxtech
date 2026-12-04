@@ -73,8 +73,9 @@ comments, which had counted the stable `conduit`, `network` and `save` types as 
 | Package | Types | Stable | Experimental | Internal |
 |---|---|---|---|---|
 | `lib.api.carried` | 4 | 0 | 4 | 0 |
-| `lib.api.client.gui` | 20 | 0 | 20 | 0 |
+| `lib.api.client.gui` | 30 | 0 | 30 | 0 |
 | `lib.api.client.gui.input` | 1 | 0 | 1 | 0 |
+| `lib.api.client.hologram` | 4 | 0 | 4 | 0 |
 | `lib.api.client.resource` | 2 | 0 | 2 | 0 |
 | `lib.api.conduit` | 17 | 4 | 13 | 0 |
 | `lib.api.conduit.layer` | 4 | 0 | 4 | 0 |
@@ -85,6 +86,7 @@ comments, which had counted the stable `conduit`, `network` and `save` types as 
 | `lib.api.guide` | 2 | 0 | 2 | 0 |
 | `lib.api.info` | 5 | 5 | 0 | 0 |
 | `lib.api.inventory` | 5 | 0 | 4 | 1 |
+| `lib.api.logic` | 20 | 0 | 20 | 0 |
 | `lib.api.machine` | 5 | 0 | 4 | 1 |
 | `lib.api.menu` | 21 | 0 | 21 | 0 |
 | `lib.api.multiblock` | 18 | 0 | 18 | 0 |
@@ -97,6 +99,7 @@ comments, which had counted the stable `conduit`, `network` and `save` types as 
 | `lib.api.save` | 5 | 2 | 3 | 0 |
 | `lib.api.schedule` | 5 | 0 | 5 | 0 |
 | `lib.api.security` | 4 | 4 | 0 | 0 |
+| `lib.api.showcase` | 12 | 0 | 12 | 0 |
 | `lib.api.style` | 1 | 0 | 1 | 0 |
 | `lib.api.team` | 3 | 0 | 3 | 0 |
 | `lib.api.text` | 10 | 0 | 9 | 1 |
@@ -109,38 +112,43 @@ comments, which had counted the stable `conduit`, `network` and `save` types as 
 | `lib.neoforge.api.perf` | 1 | 0 | 1 | 0 |
 | `lib.neoforge.api.research` | 1 | 0 | 1 | 0 |
 | `lib.neoforge.api.transfer` | 5 | 0 | 5 | 0 |
-| **37 packages** | **238** | **20** | **214** | **4** |
+| **40 packages** | **284** | **20** | **260** | **4** |
 
 | Internal package | Imports in `storage/` and `farms/` |
 |---|---|
-| `lib.shim` | 2248 |
-| `lib.platform` | 221 |
-| `lib.content` | 183 |
-| `lib.conduit` | 98 |
-| `lib.client` | 58 |
-| `lib.energy` | 48 |
+| `lib.shim` | 2293 |
+| `lib.logic` | 841 |
+| `lib.platform` | 233 |
+| `lib.content` | 182 |
+| `lib.conduit` | 99 |
+| `lib.client` | 69 |
+| `lib.energy` | 49 |
 | `lib.sync` | 43 |
 | `lib.resource` | 34 |
-| `lib.save` | 30 |
+| `lib.save` | 31 |
 | `lib.gui` | 25 |
-| `lib.config` | 20 |
+| `lib.config` | 22 |
 | `lib.highlight` | 19 |
 | `lib.info` | 16 |
-| `lib.tool` | 14 |
+| `lib.tool` | 13 |
 | `lib.text` | 12 |
 | `lib.schedule` | 9 |
+| `lib.showcase` | 7 |
+| `lib.neoforge.compat` | 6 |
 | `lib.facade` | 5 |
-| `lib.neoforge.compat` | 5 |
+| `lib.MaxtechLib` | 4 |
 | `lib.neoforge.datagen` | 4 |
 | `lib.neoforge.platform` | 4 |
 | `lib.registry` | 4 |
 | `lib.viewer` | 4 |
-| `lib.MaxtechLib` | 3 |
 | `lib.concurrent` | 3 |
+| `lib.multiblock` | 2 |
 | `lib.neoforge.guide` | 2 |
+| `lib.guide` | 1 |
 | `lib.level` | 1 |
 | `lib.neoforge.ContentEnabledCondition` | 1 |
 | `lib.neoforge.client` | 1 |
+| `lib.research` | 1 |
 
 <!-- api-counts:end -->
 
@@ -166,6 +174,11 @@ through the api jar.
 | `lib.sync` | Synced lists for open screens. | internal |
 | `lib.highlight` | World highlights. | internal |
 | `lib.config` | Lib's own configs and the preset machinery behind `lib.api.config`. | internal |
+| `lib.logic` | The logic rule engine (graphs, codec, compiler, evaluator); addons use `lib.api.logic`. | internal |
+| `lib.multiblock` | The engine behind `lib.api.multiblock`. | internal |
+| `lib.showcase` | The showroom hall, its saved state and the smoke test behind `lib.api.showcase`. | internal |
+| `lib.guide` | Guide data for Lib's guide tags (the player's guide tasks). | internal |
+| `lib.research` | Research payloads, `/maxtech research` and `ResearchEvents` (Storage's FTB Quests research tasks listen to it). | internal |
 | `lib.save` | Versioned block entities and saved data files (save versions are `lib.api.save` since Lib 0.29.0). | internal |
 | `lib.facade`, `lib.tool`, `lib.registry`, `lib.viewer`, `lib.concurrent` | Smaller helpers. | internal |
 | `lib.neoforge.datagen`, `.platform`, `.compat` | Datagen providers, loader glue (the perf budgets became `lib.neoforge.api.perf` in Lib 0.19.0). | internal |

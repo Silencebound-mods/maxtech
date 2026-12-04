@@ -26,15 +26,17 @@ val common = maxtech.commonProject(project.parent!!.path)
 val gametest = sourceSets.create("gametest")
 
 // Lib's GameTest compatibility layer (lib.shim.gametest: 26.1's test registries, TestData, RegisterGameTestsEvent on
-// 1.21.1's GameTest framework) is a source set of its own inside Lib's GameTest folder, so other mods' GameTests compile
-// against it without seeing Lib's GameTests; it is part of Lib's mod in every dev run (MaxtechNeoForgeExtension).
-val gametestShimPackage = "dev/silencebound/maxtech/lib/shim/gametest/**"
+// 1.21.1's GameTest framework) and Lib's GameTest-only helpers for every mod (lib.gametest: the chunk reload watch) are a
+// source set of their own inside Lib's GameTest folder, so other mods' GameTests compile against them without seeing
+// Lib's GameTests; it is part of Lib's mod in every dev run (MaxtechNeoForgeExtension) and never in a jar.
+val gametestShimPackages =
+    arrayOf("dev/silencebound/maxtech/lib/shim/gametest/**", "dev/silencebound/maxtech/lib/gametest/**")
 val gametestShim = if (modGroupName == "lib") {
     sourceSets.create(GAMETEST_SHIM) {
         java.setSrcDirs(listOf(file("src/gametest/java")))
-        java.include(gametestShimPackage)
+        java.include(*gametestShimPackages)
         resources.setSrcDirs(emptyList<File>())
-    }.also { gametest.java.exclude(gametestShimPackage) }
+    }.also { gametest.java.exclude(*gametestShimPackages) }
 } else {
     null
 }

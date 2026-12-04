@@ -77,7 +77,7 @@ public final class ExpansionBlock extends StorageDeviceBlock implements ModuleBl
         }
         BlockState state = level.getBlockState(pos);
         if (state.getBlock() instanceof ExpansionBlock && state.getValue(LOAD) != band) {
-            level.setBlock(pos, state.setValue(LOAD, band), Block.UPDATE_CLIENTS);
+            level.setBlock(pos, state.setValue(LOAD, band), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         }
     }
 
