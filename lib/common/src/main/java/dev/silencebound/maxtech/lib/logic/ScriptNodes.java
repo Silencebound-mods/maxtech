@@ -128,7 +128,10 @@ public final class ScriptNodes {
         return spaced.isEmpty() ? name : Character.toUpperCase(spaced.charAt(0)) + spaced.substring(1);
     }
 
-    /** Ends registering; the KubeJS compat calls it once the startup scripts ran. */
+    /**
+     * Ends registering; Lib calls it at its common setup, with {@link LogicRegistry#freeze}, when every mod's
+     * construction and KubeJS's startup scripts are over.
+     */
     public static void close() {
         closed = true;
     }

@@ -15,13 +15,19 @@ builds on Lib's public api only; its rules: `farms/CLAUDE.md`.
 ./gradlew :storage:neoforge:runGameTestServer -Pgametest='maxtech_storage:foo_*'   # only your tests while iterating
 ./gradlew :storage:neoforge:runData              # datagen (same for lib); commit the generated files
 ./gradlew :storage:neoforge:runClient            # dev client; /maxtech showcase (menu, K) or /maxtech_storage showcase <station>
-./gradlew :storage:neoforge:runSuiteClient       # dev client with Storage and Farms together
+./gradlew :storage:neoforge:runSuiteClient       # dev client with Storage and Farms together (runSuiteServer: server)
 ./gradlew spotlessApply                          # format before committing
+scripts/soak.sh [minutes]                        # local only: big base on the dev server, tick time and heap report
+scripts/modpack-smoke.sh [--rei] [--gametests]   # local only: Lib, Storage, Farms and every optional mod on one server
 scripts/pr.sh merge <pr>                         # wait for green CI and squash-merge (run in the background)
 ```
 
-Optional mods join the dev runs only with their flag: `-PwithAe2`, `-PwithRs`, `-PwithRei`, `-PwithJei`, `-PwithCurios`, `-PwithPolymorph`,
-`-PwithKubeJs`, `-PwithCc`, `-PwithArs`, `-PwithThaumaturge` (each `=true`). `-PwithFtbChunks` and `runScreenshots` are not on 1.21.1 yet. `-Pgametest`
+Optional mods join the dev runs only with their flag: `-PwithAe2`, `-PwithRs`, `-PwithRei`, `-PwithEmi`, `-PwithCurios`, `-PwithPolymorph`,
+`-PwithKubeJs` (GameTests too: `-Pgametest='maxtech_storage:kubejs_*'`), `-PwithFtbQuests` (with FTB Teams; never GameTests), `-PwithCc`,
+`-PwithMekanism`, `-PwithCreate`, `-PwithArs`, `-PwithThaumaturge` and the machine-recipe mods (`-PwithFarmersDelight`,
+`-PwithModernIndustrialization` and the others in `storage/neoforge/build.gradle.kts`), each `=true`; `scripts/modpack-smoke.sh` sets them
+all. `-PwithFtbChunks` and `runScreenshots` are not on 1.21.1 yet. `-PwriteSaveFixture=true` rewrites the save fixture (only for a
+deliberate breaking save change, `docs/workflow.md`); `-Psoak=<minutes>` is `scripts/soak.sh`'s. `-Pgametest`
 takes a comma list of `<namespace>[:<glob>]` (`maxtech_storage:ae2_*,maxtech_storage:showcase_bridge_ae2`); a bare
 namespace runs all its tests.
 

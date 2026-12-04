@@ -795,8 +795,8 @@ public final class NodeTypes {
 
     /**
      * Loads the registry, which registers every built-in type with Lib's {@link LogicRegistry}. Storage calls it during
-     * mod construction, before Lib's common setup freezes that registry, before the startup scripts close
-     * {@link ScriptNodes} (whose checks load this class too) and before any world loads a saved graph.
+     * mod construction, before Lib's common setup freezes that registry and closes {@link ScriptNodes} (whose checks
+     * load this class too) and before any world loads a saved graph.
      */
     public static void init() {
     }

@@ -29,9 +29,10 @@ public final class LogicKubeEvents {
     }
 
     /**
-     * Posts {@code registerNodeTypes} once, registers what the scripts described and closes the registry; a type the
-     * registry refuses is reported in the startup log and left out. Later reloads of the startup scripts change nothing
-     * (saved graphs name these types).
+     * Posts {@code registerNodeTypes} once and registers what the scripts described; a type the registry refuses is
+     * reported in the startup log and left out. Later reloads of the startup scripts change nothing (saved graphs name
+     * these types). Lib's common setup closes {@link ScriptNodes}, not this: KubeJS runs the startup scripts in its own
+     * mod constructor, and mods constructed after it may still register script node types.
      */
     static void registerNodeTypes() {
         if (registered) {
@@ -47,7 +48,6 @@ public final class LogicKubeEvents {
         for (String problem : event.registerAll()) {
             ScriptType.STARTUP.console.error(problem);
         }
-        ScriptNodes.close();
     }
 
     /** {@code MaxtechLogicEvents.registerNodeTypes}: {@code event.create('mypack:my_node')} returns a spec to fill. */

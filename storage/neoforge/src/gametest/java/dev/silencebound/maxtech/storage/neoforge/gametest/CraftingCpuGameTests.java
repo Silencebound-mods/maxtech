@@ -61,6 +61,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -95,6 +96,9 @@ public final class CraftingCpuGameTests {
     private static final CraftingPattern TORCHES = crafting(Items.TORCH, 4,
             List.of(in(Items.COAL, 1), in(Items.STICK, 1)));
 
+    /** Runs with KubeJS only (-PwithKubeJs=true): the scripts in {@code src/gametest/kubejs}. */
+    private static final String KUBEJS = "kubejs_crafting_job_events";
+
     static {
         TestStorage.init();
         StorageTestEnvironment.init();
@@ -120,6 +124,9 @@ public final class CraftingCpuGameTests {
         register(CLASSIC, CraftingCpuGameTests::classicRefuses);
         register(FURNACE, CraftingCpuGameTests::furnaceEndToEnd);
         register(PERF, CraftingCpuGameTests::perf);
+        if (ModList.get().isLoaded("kubejs")) {
+            register(KUBEJS, CraftingCpuGameTests::kubeJsJobEvents);
+        }
     }
 
     private CraftingCpuGameTests() {
@@ -147,6 +154,12 @@ public final class CraftingCpuGameTests {
         StorageTests.test(event, environment, FURNACE, MaxtechStorage.id("empty_16x12x16"), 900);
         StorageTests.test(event, event.registerEnvironment(MaxtechStorage.id(PERF), StorageTestEnvironment.plain()),
                 PERF, MaxtechStorage.id("empty_16x12x16"), 400);
+        if (ModList.get().isLoaded("kubejs")) {
+            // Its own batch, so no recorder replaces KubeJS's listener while it runs.
+            StorageTests.test(event,
+                    event.registerEnvironment(MaxtechStorage.id(KUBEJS), StorageTestEnvironment.plain()), KUBEJS,
+                    MaxtechStorage.id("empty_16x12x16"), 400);
+        }
     }
 
     private static PatternInput in(Item item, long amount) {
@@ -430,6 +443,42 @@ public final class CraftingCpuGameTests {
                     UUID third = submit(network, STICK, 4, JobQueue.Request.player(player)).id();
                     helper.assertValueEqual(recorder.calls.size(), 4, "nobody hears a job without a listener");
                     JobQueue.cancel(helper.getLevel(), third);
+                }).thenSucceed();
+    }
+
+    /**
+     * {@link #scriptHooksJobEvents} and {@link #scriptHooksRefuseStart} with the real KubeJS: the server script hears
+     * an 8-stick job start ({@code planned}) and finish ({@code done}) with its output, and cancels a 12-stick job,
+     * which is refused before anything is saved or taken.
+     */
+    private static void kubeJsJobEvents(GameTestHelper helper) {
+        Setup setup = setUp(helper, 1_000_000, List.of(STICKS));
+        UUID[] id = new UUID[1];
+        helper.startSequence().thenWaitUntil(() -> network(setup)).thenExecute(() -> {
+            NetworkState network = network(setup);
+            NetworkGameTests.insert(network, PLANKS, 4);
+            id[0] = submit(network, STICK, 8, JobQueue.Request.player(UUID.randomUUID())).id();
+            helper.assertTrue(KubeJsProbe.lines().contains("job planned:minecraft:stick:8"),
+                    "the script heard it: " + KubeJsProbe.lines());
+        }).thenWaitUntil(() -> helper.assertValueEqual(setup.host().pushed, 2, "both crafts sent"))
+                .thenExecute(() -> offer(network(setup), STICK, 8, true))
+                .thenWaitUntil(() -> helper.assertValueEqual(state(helper, id[0]), JobState.DONE, "done"))
+                .thenWaitUntil(() -> helper.assertTrue(KubeJsProbe.lines().contains("job done:minecraft:stick:8"),
+                        "the script heard it finish"))
+                .thenExecute(() -> {
+                    NetworkState network = network(setup);
+                    int jobs = CraftingJobs.get(helper.getLevel()).all().size();
+                    long planks = network.contents().amount(PLANKS);
+                    NetworkGameTests.insert(network, PLANKS, 6);
+                    CraftingPlanner.Result plan = CraftingPlanner.planNow(network, STICK, 12);
+                    JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(),
+                            plan, JobQueue.Request.player(UUID.randomUUID()));
+                    helper.assertValueEqual(submission.refusal(), Optional.of(JobQueue.Refusal.CANCELLED),
+                            "the script cancelled it");
+                    helper.assertTrue(KubeJsProbe.lines().contains("job planned:minecraft:stick:12"),
+                            "the script heard the refused start");
+                    helper.assertValueEqual(CraftingJobs.get(helper.getLevel()).all().size(), jobs, "no job saved");
+                    helper.assertValueEqual(network.contents().amount(PLANKS), planks + 6, "planks untouched");
                 }).thenSucceed();
     }
 

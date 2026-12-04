@@ -1,0 +1,48 @@
+{
+    DataVersion: 3955,
+    data: {
+        cells: [
+            {
+                contents: {
+                    bytes: [L; 1552L, 65L],
+                    counts: [L; 12345L, 3L],
+                    indices: [I; 0, 1],
+                    keys: [
+                        {
+                            id: "minecraft:cobblestone",
+                            kind: "maxtech_lib:item"
+                        },
+                        {
+                            components: {
+                                "minecraft:custom_name": '"Fixture gem"'
+                            },
+                            id: "minecraft:diamond",
+                            kind: "maxtech_lib:item"
+                        }
+                    ]
+                },
+                id: 1L
+            },
+            {
+                contents: {
+                    bytes: [L; 16L, 9L],
+                    counts: [L; 64000L, 1000L],
+                    indices: [I; 0, 1],
+                    keys: [
+                        {
+                            id: "minecraft:water",
+                            kind: "maxtech_lib:fluid"
+                        },
+                        {
+                            id: "minecraft:lava",
+                            kind: "maxtech_lib:fluid"
+                        }
+                    ]
+                },
+                id: 2L
+            }
+        ],
+        data_version: 2,
+        next_id: 3L
+    }
+}

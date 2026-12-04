@@ -6,6 +6,8 @@ import dev.latvian.mods.kubejs.event.EventResult;
 import dev.latvian.mods.kubejs.event.KubeEvent;
 import dev.latvian.mods.kubejs.event.KubeStartupEvent;
 import dev.latvian.mods.kubejs.script.ScriptType;
+import dev.silencebound.maxtech.lib.api.resource.FluidKey;
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
@@ -19,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import org.jspecify.annotations.Nullable;
@@ -97,11 +100,44 @@ public final class StorageKubeEvents {
         }
     }
 
-    /** One output of a job or recipe: the resource's id, its resource type and the amount. */
-    public record Output(String id, String type, long amount) {
+    /**
+     * One output of a job or recipe: the resource's id, its resource type and the amount. A class with getters, not a
+     * record: Rhino shows a record's {@code id()} to scripts as a function, so {@code o.id} never equalled a string.
+     */
+    public static final class Output {
+        private final String id;
+        private final String type;
+        private final long amount;
+
+        private Output(String id, String type, long amount) {
+            this.id = id;
+            this.type = type;
+            this.amount = amount;
+        }
+
         static Output of(StoredKey<?> key, long amount) {
-            ResourceLocation id = ResourceDescriptions.id(key);
+            // ResourceDescriptions covers other types only; an item or fluid key is no registry object itself.
+            ResourceLocation id = switch (key.key()) {
+                case ItemKey item -> BuiltInRegistries.ITEM.getKey(item.item());
+                case FluidKey fluid -> BuiltInRegistries.FLUID.getKey(fluid.fluid());
+                default -> ResourceDescriptions.id(key);
+            };
             return new Output(id == null ? "" : id.toString(), key.typeId().toString(), amount);
+        }
+
+        /** The resource's id, such as {@code minecraft:stick}; empty when it has none. */
+        public String getId() {
+            return id;
+        }
+
+        /** The id of the resource's type (items, fluids or another mod's type). */
+        public String getType() {
+            return type;
+        }
+
+        /** The amount (items, or millibuckets for fluids). */
+        public long getAmount() {
+            return amount;
         }
     }
 

@@ -1,0 +1,4 @@
+maxtech_lib_research_maxtech_storage_research
+maxtech_storage_cells_0
+maxtech_storage_recipes_13
+maxtech_storage_storage_network_names

@@ -1,0 +1,16 @@
+{
+    DataVersion: 3955,
+    data: {
+        data_version: 1,
+        teams: [
+            {
+                completed: [
+                    "maxtech_storage:holo_displays"
+                ],
+                points: 25L,
+                team: [I; 924809332, 1701021729, -1637782177, 1936694698],
+                token_progress: 25L
+            }
+        ]
+    }
+}
