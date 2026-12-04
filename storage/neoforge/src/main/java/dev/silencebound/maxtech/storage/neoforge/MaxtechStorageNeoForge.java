@@ -21,6 +21,7 @@ import dev.silencebound.maxtech.storage.neoforge.compat.immersiveengineering.Imm
 import dev.silencebound.maxtech.storage.neoforge.compat.industrialforegoing.IndustrialForegoingDetect;
 import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.ChemicalCellContent;
 import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.MekanismDetect;
+import dev.silencebound.maxtech.storage.neoforge.compat.modernindustrialization.ModernIndustrializationDetect;
 import dev.silencebound.maxtech.storage.neoforge.compat.mysticalagriculture.MysticalAgricultureDetect;
 import dev.silencebound.maxtech.storage.neoforge.compat.oritech.OritechDetect;
 import dev.silencebound.maxtech.storage.neoforge.compat.pneumaticcraft.PneumaticCraftDetect;
@@ -85,6 +86,9 @@ public final class MaxtechStorageNeoForge {
         }
         if (ModList.get().isLoaded(MysticalAgricultureDetect.MOD_ID)) {
             MysticalAgricultureDetect.register();
+        }
+        if (ModList.get().isLoaded(ModernIndustrializationDetect.MOD_ID)) {
+            ModernIndustrializationDetect.register();
         }
         RefinedStorageCompat.init();
         PolymorphCompat.install(ModList.get().isLoaded(PolymorphCompat.MOD_ID));

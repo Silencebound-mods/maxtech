@@ -279,6 +279,8 @@ dependencies {
         "maven.modrinth:mystical-agriculture:4Wc9oVPI", // 8.0.29, MIT
         "maven.modrinth:cucumber:8421rqFF",
     )
+    // Modern Industrialization needs GuideME, which Lib's jar brings; Grand Power is nested in its jar.
+    machineRecipeMod("withModernIndustrialization", "maven.modrinth:modern-industrialization:RlOkEiCK") // 2.5.14, MIT
     // Unit tests run inside FML with both mods loaded; they compile against both.
     testImplementation(project(":storage:common"))
     testImplementation(project(":lib:neoforge"))
