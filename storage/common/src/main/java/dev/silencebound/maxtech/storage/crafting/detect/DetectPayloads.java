@@ -285,6 +285,25 @@ public final class DetectPayloads {
             groups = List.copyOf(groups);
         }
 
+        /**
+         * The entries of the page's row {@code at}: a grouped page's group {@code at}, best variant first, or a flat
+         * page's one entry; empty past the end.
+         */
+        public List<Entry> row(int at) {
+            if (groups.isEmpty()) {
+                return at < 0 || at >= entries.size() ? List.of() : List.of(entries.get(at));
+            }
+            if (at < 0 || at >= groups.size()) {
+                return List.of();
+            }
+            int from = 0;
+            for (int i = 0; i < at; i++) {
+                from += groups.get(i).shown();
+            }
+            int to = Math.min(entries.size(), from + groups.get(at).shown());
+            return from >= to ? List.of() : entries.subList(from, to);
+        }
+
         @Override
         public Type<Page> type() {
             return TYPE;

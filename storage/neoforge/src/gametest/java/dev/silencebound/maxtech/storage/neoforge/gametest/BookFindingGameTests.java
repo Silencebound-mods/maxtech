@@ -187,6 +187,8 @@ public final class BookFindingGameTests {
                     helper.assertValueEqual(page.groups().getFirst().shown(), page.entries().size(),
                             "the group's variants are the entries");
                     helper.assertValueEqual(page.entries().getFirst().rank(), 0, "the preferred one first");
+                    helper.assertValueEqual(page.row(0), page.entries(), "row 0 is the group's variants");
+                    helper.assertValueEqual(page.row(1), List.of(), "nothing past the last group");
                     helper.assertTrue(!page.entries().getFirst().inputs().isEmpty(), "inputs for the tooltip");
                     RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(),
                             helper.getLevel().registryAccess());
