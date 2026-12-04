@@ -1,0 +1,12 @@
+{
+  "goal": {
+    "item": "maxtech_storage:storage_controller"
+  },
+  "order": 20,
+  "text": {
+    "translate": "guide_task.maxtech_storage.controller.text"
+  },
+  "title": {
+    "translate": "guide_task.maxtech_storage.controller"
+  }
+}

@@ -235,9 +235,10 @@ dependencies {
     // types and how those recipes read). Each is compiled against only, from Modrinth's maven by version id, never
     // bundled, and joins the dev client, server and GameTest runs only with its with<Mod>=true flag (the
     // <mod>_detect_* GameTests, with Storage's whole suite unless -Pgametest selects them), bringing the
-    // libraries it requires; never datagen or the jar. With Titanium loaded (Industrial Foregoing) the GameTests that
-    // join a mock player fail on Titanium's titanium:reward_sync payload, and with Ender IO a mock player changing
-    // dimension crashes the server (enderio:sync_travel_data); only the detect tests count in such runs.
+    // libraries it requires; never datagen or the jar. Some send their own payloads to joining players (Titanium for
+    // Industrial Foregoing, Mystical Agriculture), which fails the 19 GameTests that join a mock player, and with Ender
+    // IO a mock player changing dimension crashes the server (enderio:sync_travel_data); only the detect tests count in
+    // such runs.
     machineRecipeMod("withFarmersDelight", "maven.modrinth:farmers-delight:XTVZDOol") // 1.21.1-1.3.4, MIT
     machineRecipeMod(
         "withIndustrialForegoing",
@@ -255,6 +256,15 @@ dependencies {
         "dev.architectury:architectury-neoforge:13.0.6",
         "maven.modrinth:geckolib:k7D9pAsm",
         "maven.modrinth:athena-ctm:dJgL278E",
+    )
+    machineRecipeMod("withActuallyAdditions", "maven.modrinth:actually-additions:iNeJmgFj") // 1.3.26, MIT
+    // Immersive Engineering: Blu's License of Common Sense, which allows addons; compiled against only, nothing copied.
+    machineRecipeMod("withImmersiveEngineering", "maven.modrinth:immersiveengineering:uNRARSH2") // 12.4.2-194
+    // Mystical Agriculture's compat names none of its classes; the jar is on the compile classpath like the others.
+    machineRecipeMod(
+        "withMysticalAgriculture",
+        "maven.modrinth:mystical-agriculture:4Wc9oVPI", // 8.0.29, MIT
+        "maven.modrinth:cucumber:8421rqFF",
     )
     // Unit tests run inside FML with both mods loaded; they compile against both.
     testImplementation(project(":storage:common"))

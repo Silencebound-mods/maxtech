@@ -7,6 +7,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Changed
+- Guide pages may use `<GuideTasks />` (internal): it lists the tasks the page's mod handed Lib for the player, ticked when done.
 - The logic canvas makes and opens sub-rules (internal): the new tool at the bottom left makes the selected nodes one sub-rule node whose ports are the wires that crossed the selection; double-click it to edit inside, with a breadcrumb back out (click the last part to rename). The palette lists the network's sub-rules and, inside one, its input and output nodes. Live values, the why line and pins show only on the rule's own level.
 - Logic sub-rules (internal, engine and saves): part of a rule can be a sub-rule, run by one node whose ports are its "Sub-rule input" and "Sub-rule output" nodes. A rule saves a copy of each sub-rule it uses (a rule without sub-rules saves exactly as before); the compiler inlines them, so a rule runs and costs as if the nodes were in it, refuses sub-rules that run each other, nests at most 4 deep and counts inlined nodes against the node limit.
 - The logic canvas gets groups and arranging (internal): a titled, coloured frame around selected nodes that moves them together, folds to its title bar, and is saved with the rule and in exported or shared rules (a rule without groups saves exactly as before). Drag on empty canvas draws a selection box (the right button pans); the tools at the canvas's bottom left group, align left or top, space evenly and tidy the selection or the whole rule into left-to-right columns, each one undo step.

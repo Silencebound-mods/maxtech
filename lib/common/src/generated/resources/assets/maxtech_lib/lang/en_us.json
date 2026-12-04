@@ -63,6 +63,7 @@
   "gui.maxtech_lib.multiblock_need.dark": "Over the size limit: %1$s of %2$s blocks work, %3$s stay dark",
   "gui.maxtech_lib.multiblock_need.full": "Full: %1$s of %2$s blocks",
   "gui.maxtech_lib.multiblock_need.room": "%1$s of %2$s blocks, room for %3$s more",
+  "guide.maxtech_lib.tasks.none": "No tasks yet; open the guide in a world.",
   "info.maxtech.conduit": "%s (%s, %s)",
   "info.maxtech.conduit.colour_mark": "Colour mark %s: %s",
   "info.maxtech.conduit.face": "%s face: %s",

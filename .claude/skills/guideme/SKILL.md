@@ -130,6 +130,7 @@ GuideME is back as Storage's required guide (MGM item 1, 26.1.15-beta, bundled j
   the builder refuses the same instance twice. `el.getAttributeString(name, fallback)`; `parent.appendError(compiler,
   text, el)` draws red text; `LytTooltipSpan` (`modifyStyle(b -> b.bold(true))`, `appendComponent`, `setTooltip(new
   TextTooltip(List<Component>))`) is a hoverable span. `MdxJsxElementFields.name()` is `@Nullable` (fragments).
+- **Pages compile on every load** (21.1.22 jar, `javap` of `GuideScreen.loadPage`, 2026-12-04): opening or navigating to a page calls `PageCompiler.compile` on the parsed page each time, so a tag compiler that reads client state (Lib's `<GuideTasks />`, `TasksTagCompiler`) shows that state as of the moment the page opens; an open page does not update by itself.
 - **Tables**: `PageCompiler.parse` enables GFM tables (`GfmTableSyntax`); `compileTable` makes a `LytTable` with a
   bold first row and column alignment, and compiles each cell in block context, so tags such as `<ItemLink>` and
   custom flow tags work inside cells.

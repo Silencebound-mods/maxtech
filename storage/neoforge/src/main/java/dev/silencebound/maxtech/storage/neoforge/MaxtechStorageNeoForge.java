@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.neoforge.compat.ae2.Ae2Compat;
+import dev.silencebound.maxtech.storage.neoforge.compat.actuallyadditions.ActuallyAdditionsDetect;
 import dev.silencebound.maxtech.storage.neoforge.compat.ae2.Ae2Lang;
 import dev.silencebound.maxtech.storage.neoforge.compat.arsnouveau.SourceCellContent;
 import dev.silencebound.maxtech.storage.neoforge.compat.computercraft.CcStorage;
@@ -14,9 +15,11 @@ import dev.silencebound.maxtech.storage.neoforge.compat.curios.CuriosGoggles;
 import dev.silencebound.maxtech.storage.neoforge.compat.curios.CuriosSlots;
 import dev.silencebound.maxtech.storage.neoforge.compat.enderio.EnderIoDetect;
 import dev.silencebound.maxtech.storage.neoforge.compat.farmersdelight.FarmersDelightDetect;
+import dev.silencebound.maxtech.storage.neoforge.compat.immersiveengineering.ImmersiveEngineeringDetect;
 import dev.silencebound.maxtech.storage.neoforge.compat.industrialforegoing.IndustrialForegoingDetect;
 import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.ChemicalCellContent;
 import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.MekanismDetect;
+import dev.silencebound.maxtech.storage.neoforge.compat.mysticalagriculture.MysticalAgricultureDetect;
 import dev.silencebound.maxtech.storage.neoforge.compat.oritech.OritechDetect;
 import dev.silencebound.maxtech.storage.neoforge.compat.pneumaticcraft.PneumaticCraftDetect;
 import dev.silencebound.maxtech.storage.neoforge.compat.polymorph.PolymorphCompat;
@@ -36,6 +39,7 @@ public final class MaxtechStorageNeoForge {
         SourceCellContent.init();
         EssentiaCellContent.init();
         WorldDeviceEvents.install();
+        GuideTaskSetup.init();
         if (ModList.get().isLoaded(CuriosSlots.MOD_ID)) {
             CuriosCarriedSource.install();
             CuriosGoggles.install();
@@ -67,6 +71,15 @@ public final class MaxtechStorageNeoForge {
         }
         if (ModList.get().isLoaded(OritechDetect.MOD_ID)) {
             OritechDetect.register();
+        }
+        if (ModList.get().isLoaded(ActuallyAdditionsDetect.MOD_ID)) {
+            ActuallyAdditionsDetect.register();
+        }
+        if (ModList.get().isLoaded(ImmersiveEngineeringDetect.MOD_ID)) {
+            ImmersiveEngineeringDetect.register();
+        }
+        if (ModList.get().isLoaded(MysticalAgricultureDetect.MOD_ID)) {
+            MysticalAgricultureDetect.register();
         }
         RefinedStorageCompat.init();
         PolymorphCompat.install(ModList.get().isLoaded(PolymorphCompat.MOD_ID));
