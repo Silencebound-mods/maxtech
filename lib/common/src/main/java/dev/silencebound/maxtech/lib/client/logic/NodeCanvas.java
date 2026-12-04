@@ -109,10 +109,17 @@ public final class NodeCanvas<K> {
 
         /** The device labels the compiler checks label settings against. */
         EditorNote.Labels labels();
+
+        /**
+         * The player picked run {@code run} in the replay strip to look at (canvas batch 3), or -1 for the rule as it
+         * is now. The host fetches the run and shows it with {@link NodeCanvas#replay}.
+         */
+        default void pickRun(long run) {
+        }
     }
 
     private enum Drag {
-        NONE, PAN, NODE, WIRE, PALETTE, MAP, BOX
+        NONE, PAN, NODE, WIRE, PALETTE, MAP, BOX, SCRUB
     }
 
     /** The palette row's text starts this far into the body (after the category mark). */
@@ -141,6 +148,8 @@ public final class NodeCanvas<K> {
     public static final int SELECTED = 0xFFFFFF55;
     /** The colour of the why line and of nodes on it. */
     public static final int WHY_MARK = 0xFFFF9F40;
+    /** The edge of a node the replayed run evaluated, and of the picked run's cell. */
+    public static final int RAN_MARK = 0xFF4FD0FF;
     private static final int LIVE_BACK = 0xC0000000;
     private static final int HOVER = 0x30FFFFFF;
     /** The look of the palette and the host's settings panel. */
@@ -219,6 +228,13 @@ public final class NodeCanvas<K> {
     /** Whether the why panel over the canvas's bottom lists every step; a row selects its node. */
     private boolean whyOpen;
     private List<Component> whyLines = List.of();
+
+    // Debugging (canvas batch 3): the runs the server keeps for replay, and the one shown.
+    private long[] debugRuns = new long[0];
+    private boolean debugPaused;
+    /** The run shown from the replay strip, or -1 for the rule as it is now. */
+    private long replaying = -1;
+    private final IntOpenHashSet ranNodes = new IntOpenHashSet();
 
     // Selection and dragging.
     /** The single selected node, or -1 (none, or several: see {@link #selection}). */
@@ -1115,9 +1131,10 @@ public final class NodeCanvas<K> {
             }
         }
         boolean why = inWhy(node.id());
+        boolean ran = replaying >= 0 && ranNodes.contains(node.id());
         int edge = selection.contains(node.id())
                 ? SELECTED
-                : error ? StatusPalette.bad() : why ? WHY_MARK : warning ? StatusPalette.warn() : 0;
+                : error ? StatusPalette.bad() : why ? WHY_MARK : ran ? RAN_MARK : warning ? StatusPalette.warn() : 0;
         if (edge != 0) {
             graphics.fill(x - 2, y - 2, x + width + 2, y + height + 2, edge);
         }
@@ -1706,10 +1723,125 @@ public final class NodeCanvas<K> {
                 && ux < lastTool.x() + lastTool.width()) {
             return true;
         }
-        if (crumbAt(ux, uy) >= 0) {
+        if (crumbAt(ux, uy) >= 0 || stripAt(ux, uy) != STRIP_MISS) {
             return true;
         }
         return mapShown() && inBox(mapBox(), ux, uy);
+    }
+
+    // ---- debugging (canvas batch 3)
+
+    /** {@link #stripAt} when the point is on no cell of the replay strip. */
+    private static final long STRIP_MISS = Long.MIN_VALUE;
+
+    /**
+     * The runs the server keeps for replay, oldest first, and whether the rule is paused for debugging; the strip next
+     * to the tools shows them. A run shown that is no longer kept goes back to the rule as it is now.
+     */
+    public void debugRuns(long[] runs, boolean paused) {
+        debugRuns = runs.clone();
+        debugPaused = paused;
+        if (replaying >= 0 && !contains(debugRuns, replaying)) {
+            endReplay();
+            host.pickRun(-1);
+        }
+    }
+
+    private static boolean contains(long[] values, long value) {
+        for (long each : values) {
+            if (each == value) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Shows run {@code run} from the replay strip: its nodes in {@code evaluated} get an edge; the host hands its
+     * values and why line through {@link #live} as for live values.
+     */
+    public void replay(long run, Collection<Integer> evaluated) {
+        replaying = run;
+        ranNodes.clear();
+        ranNodes.addAll(evaluated);
+    }
+
+    /** Back to the rule as it is now. */
+    public void endReplay() {
+        replaying = -1;
+        ranNodes.clear();
+    }
+
+    /** The run shown from the replay strip, or -1 for the rule as it is now. */
+    public long replaying() {
+        return replaying;
+    }
+
+    private void pickRun(long run) {
+        if (run == replaying) {
+            return;
+        }
+        if (run < 0) {
+            endReplay();
+        } else {
+            replaying = run;
+        }
+        host.pickRun(run);
+    }
+
+    /** The right end the replay strip must stay left of: the minimap, else the view's edge. */
+    private int stripRight() {
+        return mapShown() ? mapBox().x() - CanvasOverlay.GAP : view.viewX() + view.viewWidth() - CanvasOverlay.INSET;
+    }
+
+    /** The run under ({@code ux}, {@code uy}) in the replay strip, -1 for its live cell, else {@link #STRIP_MISS}. */
+    private long stripAt(double ux, double uy) {
+        if (debugRuns.length == 0 && !debugPaused) {
+            return STRIP_MISS;
+        }
+        int cells = CanvasOverlay.stripCells(view.viewX(), stripRight(), debugRuns.length);
+        int first = debugRuns.length - cells;
+        for (int i = 0; i < cells; i++) {
+            if (inBox(CanvasOverlay.runCell(view.viewX(), view.viewY(), view.viewHeight(), i), ux, uy)) {
+                return debugRuns[first + i];
+            }
+        }
+        return inBox(CanvasOverlay.liveCell(view.viewX(), view.viewY(), view.viewHeight(), cells), ux, uy)
+                ? -1
+                : STRIP_MISS;
+    }
+
+    /** The replay strip: a cell per kept run (newest right), then the live cell, which says when the rule is paused. */
+    private void drawStrip(GuiGraphicsExtractor graphics, int mx, int my) {
+        if (debugRuns.length == 0 && !debugPaused) {
+            return;
+        }
+        int cells = CanvasOverlay.stripCells(view.viewX(), stripRight(), debugRuns.length);
+        int first = debugRuns.length - cells;
+        for (int i = 0; i < cells; i++) {
+            LayoutCheck.Box box = CanvasOverlay.runCell(view.viewX(), view.viewY(), view.viewHeight(), i);
+            long run = debugRuns[first + i];
+            boolean hovered = inBox(box, mx, my) && !quick.contains(mx, my);
+            int fill = run == replaying ? RAN_MARK : hovered ? AccentFrame.text() : Accent.palette().dim();
+            graphics.fill(box.x(), box.y(), box.x() + box.width(), box.y() + box.height(), fill);
+            if (hovered) {
+                tooltip = List.of(Component.translatable(EditorLang.REPLAY_RUN_TIP, run));
+            }
+        }
+        LayoutCheck.Box live = CanvasOverlay.liveCell(view.viewX(), view.viewY(), view.viewHeight(), cells);
+        boolean hovered = inBox(live, mx, my) && !quick.contains(mx, my);
+        Accent.button(graphics, font, live.x(), live.y(), live.width(), live.height(),
+                Component.translatable(debugPaused ? EditorLang.REPLAY_PAUSED : EditorLang.REPLAY_LIVE),
+                hovered || replaying < 0);
+        if (debugPaused) {
+            graphics.outline(live.x(), live.y(), live.width(), live.height(), StatusPalette.warn());
+        }
+        if (hovered) {
+            tooltip = debugPaused
+                    ? List.of(Component.translatable(EditorLang.REPLAY_LIVE_TIP),
+                            Component.translatable(EditorLang.REPLAY_PAUSED_TIP).withStyle(ChatFormatting.GRAY))
+                    : List.of(Component.translatable(EditorLang.REPLAY_LIVE_TIP));
+        }
     }
 
     // ---- sub-rules (canvas batch 2)
@@ -1940,6 +2072,12 @@ public final class NodeCanvas<K> {
             moveToMap(ux, uy);
             return true;
         }
+        long run = stripAt(ux, uy);
+        if (run != STRIP_MISS) {
+            drag = Drag.SCRUB;
+            pickRun(run);
+            return true;
+        }
         return false;
     }
 
@@ -2029,6 +2167,7 @@ public final class NodeCanvas<K> {
         if (mapShown()) {
             drawMap(graphics);
         }
+        drawStrip(graphics, mx, my);
         drawCrumbs(graphics, mx, my);
     }
 
@@ -2143,6 +2282,12 @@ public final class NodeCanvas<K> {
             case PAN -> view.drag(dx, dy);
             case NODE -> moveDragged(ux, uy);
             case MAP -> moveToMap(ux, uy);
+            case SCRUB -> {
+                long run = stripAt(ux, uy);
+                if (run != STRIP_MISS) {
+                    pickRun(run);
+                }
+            }
             case BOX -> {
                 boxX1 = view.canvasX(ux);
                 boxY1 = view.canvasY(uy);

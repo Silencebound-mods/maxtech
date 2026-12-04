@@ -53,6 +53,7 @@ import dev.silencebound.maxtech.lib.logic.NodeTypes;
 import dev.silencebound.maxtech.lib.logic.Parameters;
 import dev.silencebound.maxtech.storage.logic.nodes.Pools;
 import dev.silencebound.maxtech.lib.logic.RuleCalls;
+import dev.silencebound.maxtech.lib.logic.RunRecorder;
 import dev.silencebound.maxtech.lib.logic.SettingSpec;
 import dev.silencebound.maxtech.lib.logic.SettingValue;
 import dev.silencebound.maxtech.lib.logic.Watch;
@@ -301,6 +302,9 @@ public final class LogicWorker
         PinnedValues pins = PinnedValues.NONE;
         /** Which save made this graph ({@link LogicWorker#edit}), so an open editor hears of a revert. */
         final long edit;
+        /** The editor's debugging state while somebody has the graph open in the editor; null otherwise. */
+        @Nullable
+        Debug debug;
 
         Graph(GraphSlot slot, CompileResult<LogicKey> compiled, long edit) {
             this.slot = slot;
@@ -308,6 +312,22 @@ public final class LogicWorker
             this.result = compiled;
             this.realMemory = slot.memory();
             this.edit = edit;
+        }
+    }
+
+    /**
+     * The editor's debugging state of one graph, kept only while somebody has it open in the editor and never saved: a
+     * debugging pause, a step asked for, and the last runs for replay.
+     */
+    private static final class Debug {
+        final RunRecorder recorder;
+        /** The graph does not run, apart from steps; it takes no actions. */
+        boolean paused;
+        /** One run is asked for while paused; cleared by that run. */
+        boolean step;
+
+        Debug(int runs) {
+            recorder = new RunRecorder(runs);
         }
     }
 
@@ -797,7 +817,7 @@ public final class LogicWorker
                 result, ++edits);
         prepare(next, memory);
         if (index < graphs.size()) {
-            graphs.set(index, next);
+            replace(index, next);
         } else {
             graphs.add(next);
         }
@@ -904,7 +924,7 @@ public final class LogicWorker
                 continue;
             }
             prepare(next, before.memory());
-            graphs.set(g, next);
+            replace(g, next);
         }
     }
 
@@ -976,7 +996,7 @@ public final class LogicWorker
         GraphSlot before = saved(graphs.get(index)).withInstance(Optional.empty());
         Graph next = new Graph(before, compile(before.graph()), ++edits);
         prepare(next, before.memory());
-        graphs.set(index, next);
+        replace(index, next);
         checkRuleLoops();
         changed();
         return true;
@@ -997,7 +1017,7 @@ public final class LogicWorker
         }
         Graph next = made(before.withInstance(Optional.of(link.get().withValue(key, value))), rows());
         prepare(next, before.memory());
-        graphs.set(index, next);
+        replace(index, next);
         checkRuleLoops();
         changed();
         return true;
@@ -1051,6 +1071,104 @@ public final class LogicWorker
             checkRuleLoops();
             changed();
         }
+    }
+
+    /** Puts {@code next} in place of graph {@code index}; its debugging state stays, so a save keeps a pause. */
+    private void replace(int index, Graph next) {
+        next.debug = graphs.get(index).debug;
+        graphs.set(index, next);
+    }
+
+    // ---- debugging from the editor (logic canvas batch 3)
+
+    /**
+     * Starts or ends the debugging state of graph {@code index}: on while somebody has it open in the editor, which
+     * keeps its last runs ({@code logic.debugReplayRuns}) for replay; off when the last editor closes, which resumes a
+     * paused graph and drops the runs kept. Nothing is kept while it is off.
+     */
+    public void watchDebug(int index, boolean on) {
+        if (index < 0 || index >= graphs.size()) {
+            return;
+        }
+        Graph graph = graphs.get(index);
+        if (on && graph.debug == null) {
+            graph.debug = new Debug(StorageServerConfig.LOGIC_DEBUG_REPLAY_RUNS.getAsInt());
+        } else if (!on && graph.debug != null) {
+            setDebugPaused(index, false);
+            graph.debug = null;
+            LogicEvaluator<LogicKey> evaluator = graph.evaluator;
+            if (evaluator != null) {
+                evaluator.trackEvaluated(false);
+            }
+        }
+    }
+
+    /** Whether graph {@code index} keeps its runs for an open editor. */
+    public boolean debugWatched(int index) {
+        return index >= 0 && index < graphs.size() && graphs.get(index).debug != null;
+    }
+
+    /**
+     * Pauses or resumes graph {@code index} for debugging; only while it is watched ({@link #watchDebug}). A paused
+     * graph does not run and takes no actions; other rules cannot run it. On resume the events and calls that came
+     * while it was paused are dropped, so it does not act on them all at once; values that changed are read as they are
+     * now on its next run. Returns false when nothing changed.
+     */
+    public boolean setDebugPaused(int index, boolean paused) {
+        if (index < 0 || index >= graphs.size()) {
+            return false;
+        }
+        Graph graph = graphs.get(index);
+        Debug debug = graph.debug;
+        if (debug == null || debug.paused == paused) {
+            return false;
+        }
+        debug.paused = paused;
+        debug.step = false;
+        if (!paused) {
+            LogicEvaluator<LogicKey> evaluator = graph.evaluator;
+            if (evaluator != null) {
+                evaluator.dropWaiting();
+            }
+            wake();
+        }
+        return true;
+    }
+
+    /** Whether graph {@code index} is paused for debugging. */
+    public boolean debugPaused(int index) {
+        if (index < 0 || index >= graphs.size()) {
+            return false;
+        }
+        Debug debug = graphs.get(index).debug;
+        return debug != null && debug.paused;
+    }
+
+    /**
+     * Asks paused graph {@code index} to run once, with what is waiting or, when nothing is, with everything read
+     * afresh. The run is a normal run (budgets, actions); it happens on the controller's next pass that has budget.
+     * False when the graph is not paused or cannot run.
+     */
+    public boolean step(int index) {
+        if (index < 0 || index >= graphs.size() || !runnable(index)) {
+            return false;
+        }
+        Debug debug = graphs.get(index).debug;
+        if (debug == null || !debug.paused) {
+            return false;
+        }
+        debug.step = true;
+        wake();
+        return true;
+    }
+
+    /** The runs graph {@code index} kept for an open editor; empty while nobody watches it. */
+    public Optional<RunRecorder> recorder(int index) {
+        if (index < 0 || index >= graphs.size()) {
+            return Optional.empty();
+        }
+        Debug debug = graphs.get(index).debug;
+        return debug == null ? Optional.empty() : Optional.of(debug.recorder);
     }
 
     /** Switches graph {@code index} on or off; a graph switched on reads everything once. */
@@ -1188,7 +1306,7 @@ public final class LogicWorker
                         GraphSlot.cleanPins(before.pins(), back, maxPins()), before.history()).withId(before.id()),
                 compile(back), ++edits);
         prepare(next, before.memory());
-        graphs.set(index, next);
+        replace(index, next);
         refreshCopies(index);
         checkRuleLoops();
         changed();
@@ -3016,6 +3134,18 @@ public final class LogicWorker
                 graph.waiting = false;
                 continue;
             }
+            Debug debug = graph.debug;
+            if (debug != null) {
+                if (debug.paused && !debug.step) {
+                    // Paused for debugging: no run and no wake until a step or resume wakes the controller.
+                    graph.waiting = false;
+                    continue;
+                }
+                evaluator.trackEvaluated(true);
+                if (debug.step && !evaluator.pending(gameTime)) {
+                    evaluator.everythingChanged();
+                }
+            }
             if (!evaluator.pending(gameTime)) {
                 graph.waiting = false;
                 due = Math.min(due, evaluator.nextWake());
@@ -3072,6 +3202,10 @@ public final class LogicWorker
             graph.pointsRate.add(points, gameTime);
             budget.spendPoints(points);
             countChecks(cost, points, gameTime);
+            if (debug != null) {
+                debug.step = false;
+                debug.recorder.record(evaluator, gameTime, cost);
+            }
             if (evaluator.scriptFailedNode() >= 0) {
                 pauseForScript(graph, evaluator.scriptFailedNode(), evaluator.scriptFailure());
                 continue;
@@ -3080,6 +3214,9 @@ public final class LogicWorker
             if (events != null && events.wantsRuns()) {
                 events.ruleRan(level, position(), graph.slot.name(), g, cost, graph.lastActions, graph.slot.simulate(),
                         gameTime);
+            }
+            if (debug != null && debug.paused) {
+                continue;
             }
             // An action of this run may have changed what a graph watches (a device turned off): run again then.
             due = Math.min(due,
@@ -4641,7 +4778,7 @@ public final class LogicWorker
         }
         Graph graph = graphs.get(target);
         LogicEvaluator<LogicKey> evaluator = graph.evaluator;
-        if (evaluator == null || !runnable(target)) {
+        if (evaluator == null || !runnable(target) || debugPaused(target)) {
             why(LogicLang.WHY_RULE_OFF, 0, 0);
             return;
         }

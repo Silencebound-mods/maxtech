@@ -173,6 +173,11 @@ public final class LogicEvaluator<K> {
     private int scriptFailedNode = -1;
     /** The failed script's message; empty when none failed. */
     private String scriptFailure = "";
+    /**
+     * Per node position, the run that last evaluated it, for the editor's step and replay view; null (and never
+     * written) unless {@link #trackEvaluated} turned it on, so a rule nobody debugs pays nothing for it.
+     */
+    private long @Nullable [] evaluatedIn;
 
     // For each (M7L2 row 18).
     /** The item of the pass a For each is running, which its branch's nodes with an item from it take; else null. */
@@ -542,6 +547,10 @@ public final class LogicEvaluator<K> {
 
     /** Runs one node; returns whether its outputs changed or an event fired, so the nodes it feeds must run. */
     private boolean evaluate(CompiledNode<K> node, LogicContext<K> context, long gameTime) {
+        long[] seen = evaluatedIn;
+        if (seen != null) {
+            seen[current] = run;
+        }
         int out = node.out;
         int m = node.mem;
         return switch (node.op) {
@@ -1178,6 +1187,42 @@ public final class LogicEvaluator<K> {
     /** Calls waiting for the next run. */
     public int callsWaiting() {
         return callCount;
+    }
+
+    /**
+     * Forgets the events and calls waiting for the next run, so a rule that resumes after a debugging pause does not
+     * act on what happened while it was paused. Changed values stay marked: the next run reads them as they are now.
+     */
+    public void dropWaiting() {
+        Arrays.fill(watchSignal, false);
+        Arrays.fill(signalAmount, 0);
+        Arrays.fill(signalItem, null);
+        Arrays.fill(signalText, "");
+        Arrays.fill(callItem, null);
+        callCount = 0;
+    }
+
+    /**
+     * Turns on or off keeping which nodes each run evaluates ({@link #evaluatedInLastRun}), for the editor's debugging
+     * view while it is open. Off by default; off costs nothing per node.
+     */
+    public void trackEvaluated(boolean on) {
+        if (!on) {
+            evaluatedIn = null;
+        } else if (evaluatedIn == null) {
+            evaluatedIn = new long[nodes.length];
+        }
+    }
+
+    /** Whether the node at evaluation {@code position} ran in the last run; false while tracking is off. */
+    public boolean evaluatedInLastRun(int position) {
+        long[] seen = evaluatedIn;
+        return seen != null && run > 0 && seen[position] == run;
+    }
+
+    /** How many value slots the graph has ({@link #value}). */
+    public int slotCount() {
+        return values.length;
     }
 
     /**

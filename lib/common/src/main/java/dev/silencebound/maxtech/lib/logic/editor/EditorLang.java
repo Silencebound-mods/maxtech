@@ -58,6 +58,14 @@ public final class EditorLang {
             "Click to rename this sub-rule; the new name shows in every rule on the network that uses it");
     public static final String SUBRULE_SHARED = key("subrule_shared",
             "Changes inside reach every rule on this network that uses this sub-rule when you save");
+    // Debugging on the canvas (canvas batch 3).
+    public static final String REPLAY_LIVE = key("replay_live", "Live");
+    public static final String REPLAY_PAUSED = key("replay_paused", "Paused");
+    public static final String REPLAY_LIVE_TIP = key("replay_live_tip", "Show the rule as it is now");
+    public static final String REPLAY_PAUSED_TIP = key("replay_paused_tip",
+            "The rule is paused: it takes no actions until someone resumes it");
+    public static final String REPLAY_RUN_TIP = key("replay_run_tip",
+            "Run %s: show its values and the nodes it evaluated. Drag along the runs to scrub.");
 
     private EditorLang() {
     }
