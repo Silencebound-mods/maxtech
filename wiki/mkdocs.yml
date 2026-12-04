@@ -2,6 +2,9 @@
 #   python3 scripts/wiki/build.py && mkdocs build --strict -f wiki/mkdocs.yml
 # A build with more pages (the private wiki) inherits this file (INHERIT: mkdocs.yml), passes --extra to build.py and
 # changes only what differs, such as site_dir.
+# Published with mike by .github/workflows/pages.yml: one folder per version (dev follows main, release versions from v*
+# tags, alias latest), the exported player guide under guide/<mod>/ of each version (hooks/guide_site.py).
+# The site makes no requests to third parties: no web fonts (font: false), no GitHub repository facts (overrides/).
 site_name: MaxTech
 site_description: Reference, design and api docs for the MaxTech mods for Minecraft
 site_url: https://silencebound-mods.github.io/maxtech/
@@ -15,6 +18,8 @@ site_dir: ../build/wiki/site
 
 theme:
   name: material
+  custom_dir: overrides
+  font: false
   logo: assets/logo.png
   favicon: assets/logo.png
   palette:
@@ -46,13 +51,21 @@ extra_css:
   - assets/wiki.css
 
 extra:
-  # Versions (latest release by default, dev for main) are published with mike.
+  # Versions (latest release by default, dev for main) are published with mike; the selector in the header reads
+  # versions.json from the site root.
   version:
     provider: mike
     default: latest
+  # Footer links on every docs and guide page, e.g. {name: Impressum, link: /maxtech/impressum/}; none yet.
+  legal: []
+
+hooks:
+  - hooks/guide_site.py
 
 plugins:
   - search
+  # On mike builds: site_url points into the version's folder; with extra.version, Material draws the selector.
+  - mike
   - literate-nav:
       nav_file: nav.md
 
