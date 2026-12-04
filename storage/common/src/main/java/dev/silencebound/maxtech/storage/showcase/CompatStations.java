@@ -17,6 +17,7 @@ import dev.silencebound.maxtech.storage.port.PortContent;
 import dev.silencebound.maxtech.storage.port.PortMode;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalContent;
+import dev.silencebound.maxtech.storage.terminal.encoding.EncodingTerminalContent;
 import dev.silencebound.maxtech.storage.tool.uplink.UplinkContent;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -364,14 +365,15 @@ final class CompatStations {
                 });
     }
 
-    // Recipe viewers: the "+" of a recipe fills the open Recipe Book editor or the crafting grid.
+    // Recipe viewers: the "+" of a recipe fills the encoding terminal's cells or the crafting grid.
 
     private static void viewer(String mod, String name, String line) {
         Def.of(mod, StorageShowcase.COMPAT, name, line).requires(mod)
                 .step("Walk up to the pad", "the controller is online and powered", Checks.online())
-                .step("Open the terminal's Recipe Book tab, press New", "the recipe editor opens")
-                .step("Look up a recipe in " + name + " and press its +", "the recipe fills the open editor")
-                .step("Drag an item from " + name + " onto an editor slot", "the slot takes it")
+                .step("Open the Encoding Terminal", "the encoding panel under the item grid")
+                .step("Look up a recipe in " + name + " and press its +",
+                        "the cells, mode and worker fill; nothing is saved")
+                .step("Drag an item from " + name + " onto an input cell", "the cell takes it")
                 .step("In the crafting terminal, press + on a crafting recipe", "the grid fills from the network")
                 .build(pad -> {
                     Kit kit = new Kit(pad);
@@ -379,7 +381,7 @@ final class CompatStations {
                     kit.drive(PadZone.MACHINERY, 1, StorageStations.itemCell(CellCasing.LARGE));
                     kit.place(PadZone.MACHINERY, 7, 0, Kit.MACHINE_DZ, CrafterContent.CRAFTER.get(), Direction.NORTH);
                     kit.library(PadZone.MACHINERY, 9, 0, Kit.MACHINE_DZ, Direction.SOUTH, () -> List.of(Site.STICKS));
-                    kit.place(PadZone.CONTROLS, 1, 0, Kit.ROW, TerminalContent.TERMINAL.get(), Direction.NORTH);
+                    kit.place(PadZone.CONTROLS, 1, 0, Kit.ROW, EncodingTerminalContent.TERMINAL.get(), Direction.NORTH);
                     kit.place(PadZone.CONTROLS, 3, 0, Kit.ROW, CraftingTerminalContent.TERMINAL.get(), Direction.NORTH);
                     kit.stock(controller, StorageStations.item(Items.OAK_PLANKS), 256);
                     kit.stock(controller, StorageStations.COBBLE, 256);

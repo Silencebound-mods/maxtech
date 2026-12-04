@@ -16,9 +16,8 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The recipe editor's open draft, kept while the terminal menu stays open, so switching to the terminal and back keeps
- * it and a recipe viewer's "+" on the terminal can fill it (batch C, commit 2). One draft at a time, for one menu;
- * closing the editor drops it. Client only.
+ * The recipe editor's open draft, kept while the encoding terminal's menu stays open, so a recipe viewer's "+" over the
+ * editor fills it (batch C, commit 2). One draft at a time, for one menu; closing the editor drops it. Client only.
  */
 public final class RecipeDrafts {
     private static @Nullable Held held;

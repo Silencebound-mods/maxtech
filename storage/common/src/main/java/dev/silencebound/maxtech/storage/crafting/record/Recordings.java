@@ -18,9 +18,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The server's recordings (batch D decisions 7 and 8): at most one running per player, and the last finished one kept
- * per player as a draft until the player saves it from a terminal's Recipe Book tab or records again. A recording is
- * cancelled when its player logs out or its interface is broken or unloaded. Kept drafts live in memory and are gone
- * after a server restart. Server thread.
+ * per player as a draft until the player saves it from the Recipe Book of an encoding terminal or records again. A
+ * recording is cancelled when its player logs out or its interface is broken or unloaded. Kept drafts live in memory
+ * and are gone after a server restart. Server thread.
  */
 public final class Recordings {
     private static final Map<UUID, Recording> RUNNING = new HashMap<>();

@@ -66,7 +66,7 @@ public final class ShowcaseGameTests {
     static {
         for (String station : List.of("core", "access", "chests", "priority", "tools", "cables", "channels", "hubs",
                 "controllers", "subnet", "antennas", "p2p", "energy", "ports", "world", "display", "script", "logic",
-                "crafting", "keeper", "card", "progress", "cpus", "machines")) {
+                "crafting", "encoding", "keeper", "card", "progress", "cpus", "machines")) {
             STATIONS.put(station, "");
         }
         STATIONS.put("bridge_ae2", "ae2");

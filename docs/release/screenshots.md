@@ -55,7 +55,7 @@ those shots are for checking the stations, not for the mod pages.
 2. Controller screen, Network tab (channels per root link) and Cards tab.
 3. Controller History tab with graphs and ledger (research nodes done, or creative).
 4. Crafting request with the job plan tree showing a shortfall in red (`crafting` scene).
-5. Recipe editor with a processing recipe filled in (Recipe Book tab, + New).
+5. Recipe editor with a processing recipe filled in (Encoding Terminal, Recipe Book button, + New).
 6. Cell workbench with a cell being built.
 7. Logic editor with one of the ready graphs (`monitoring` scene, or the `logic` showcase station).
 8. Research screen with a few completed nodes.

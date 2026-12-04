@@ -25,7 +25,7 @@ crafted ([crafting requests](crafting_requests.md)).
 The button right of the sort buttons sets the size: small, medium (three more rows), tall (six more) or fit (as many
 rows as the window holds). Each kind of terminal keeps its own size.
 
-Under **Screens** the rail lists **Items** and three groups: **Crafting** (jobs, orders, [recipes](recipe_library.md#recipe-book-tab)), **Network** (log,
+Under **Screens** the rail lists **Items** and three groups: **Crafting** (jobs, orders), **Network** (log,
 history) and **Automation** (stock keepers, export). A group opens the tab you used last; its tabs sit along the top of
 its screens, and the rail stays on each of them, so one click switches screens. They grey out while the network has no
 power or is not connected. A red or amber dot on one says something needs you, such as a stopped or waiting crafting
@@ -56,6 +56,10 @@ The <ItemLink id="maxtech_storage:crafting_terminal" /> (block or cable part) ad
 - The cross returns the grid to the network. The grid keeps its items; breaking the terminal drops them.
 
 <RecipeFor id="maxtech_storage:crafting_terminal" />
+
+## Encoding terminal
+
+The [Encoding Terminal](encoding_terminal.md) writes recipes into the Recipe Book and opens the book.
 
 ## View filters
 

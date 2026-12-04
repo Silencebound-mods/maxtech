@@ -16,6 +16,11 @@ import dev.silencebound.maxtech.storage.terminal.crafting.CraftingPanel;
 import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminal;
 import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalContent;
 import dev.silencebound.maxtech.storage.terminal.crafting.TerminalGrid;
+import dev.silencebound.maxtech.storage.terminal.encoding.EncodingLayout;
+import dev.silencebound.maxtech.storage.terminal.encoding.EncodingPanel;
+import dev.silencebound.maxtech.storage.terminal.encoding.EncodingPayloads;
+import dev.silencebound.maxtech.storage.terminal.encoding.EncodingTerminal;
+import dev.silencebound.maxtech.storage.terminal.encoding.EncodingTerminalContent;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -40,6 +45,7 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.SimpleContainerData;
@@ -72,7 +78,10 @@ import org.jspecify.annotations.Nullable;
  * and the result after the player's inventory, filled by a recipe viewer's "+" instead of the inventory. A source with
  * view filter slots ({@link TerminalSource#viewFilters}) adds them last; their filters reach the client through the
  * slot sync and only the client filters with them (B09 item 24). The client's slots follow the screen's size
- * ({@link #relayout}).
+ * ({@link #relayout}). An encoding terminal's menu ({@link EncodingTerminal}, its own menu type) adds the
+ * {@link EncodingPanel} after the player's inventory instead: ghost slots for the recipe being written, which never
+ * hold or move real items, and the mode and substitute switches as data slots; its slots keep the encoding screen's
+ * fixed places.
  */
 public final class TerminalMenu extends AbstractContainerMenu
         implements
@@ -112,6 +121,7 @@ public final class TerminalMenu extends AbstractContainerMenu
     /** The client's layout follows the screen's size ({@link #relayout}); the server's stays the base one. */
     private TerminalLayout layout;
     private final @Nullable CraftingPanel panel;
+    private final @Nullable EncodingPanel encoding;
     /** The first view filter slot, -1 for a source without them; the four come after every other slot. */
     private final int firstFilter;
     /** Whether the screen shows the view filter slots (its popup is open); client side, false on the server. */
@@ -126,19 +136,22 @@ public final class TerminalMenu extends AbstractContainerMenu
     private boolean dumpWanted;
     private long lastDump = Long.MIN_VALUE / 2;
     private long lastLocate = Long.MIN_VALUE / 2;
+    /** The encoding recipe's version last sent to the client; -1 before the first. */
+    private int sentEncoding = -1;
 
     private TerminalMenu(MenuType<?> type, int containerId, Inventory inventory, @Nullable TerminalSource source,
             ContainerData data, ServerSyncedList.@Nullable Sink<StoredKey<?>> sink,
-            @Nullable Consumer<CustomPacketPayload> payloads, @Nullable TerminalGrid grid,
-            @Nullable Container filters) {
+            @Nullable Consumer<CustomPacketPayload> payloads, @Nullable TerminalGrid grid, @Nullable Container filters,
+            @Nullable EncodingPanel encoding) {
         super(type, containerId);
         this.source = source;
         this.data = data;
+        this.encoding = encoding;
         // Slot positions matter only on the client, which moves them to its screen's size; the server keeps the base.
         this.layout = new TerminalLayout(0, grid != null);
         {
             Container portInventory = inventory;
-            int portLeft = INVENTORY_X;
+            int portLeft = encoding != null ? EncodingPanel.INVENTORY_X : INVENTORY_X;
             int portTop = inventoryY();
             for (int portRow = 0; portRow < 3; portRow++) {
                 for (int portColumn = 0; portColumn < 9; portColumn++) {
@@ -146,8 +159,9 @@ public final class TerminalMenu extends AbstractContainerMenu
                             portTop + portRow * 18));
                 }
             }
+            int hotbarTop = encoding != null ? encoding.layout().hotbarY() : portTop + 58;
             for (int portColumn = 0; portColumn < 9; portColumn++) {
-                addSlot(new Slot(portInventory, portColumn, portLeft + portColumn * 18, portTop + 58));
+                addSlot(new Slot(portInventory, portColumn, portLeft + portColumn * 18, hotbarTop));
             }
         }
         if (grid != null) {
@@ -159,6 +173,11 @@ public final class TerminalMenu extends AbstractContainerMenu
             this.panel = crafting;
         } else {
             this.panel = null;
+        }
+        if (encoding != null) {
+            for (Slot slot : encoding.slots()) {
+                addSlot(slot);
+            }
         }
         if (filters != null) {
             this.firstFilter = slots.size();
@@ -216,10 +235,14 @@ public final class TerminalMenu extends AbstractContainerMenu
         };
         if (source instanceof CraftingTerminal terminal) {
             return new TerminalMenu(CraftingTerminalContent.MENU.get(), containerId, inventory, source, data, sink,
-                    payloads, terminal.grid(), source.viewFilters());
+                    payloads, terminal.grid(), source.viewFilters(), null);
+        }
+        if (source instanceof EncodingTerminal terminal) {
+            return new TerminalMenu(EncodingTerminalContent.MENU.get(), containerId, inventory, source, data, sink,
+                    payloads, null, source.viewFilters(), EncodingPanel.server(terminal.encoding()));
         }
         return new TerminalMenu(ModMenus.TERMINAL.get(), containerId, inventory, source, data, sink, payloads, null,
-                source.viewFilters());
+                source.viewFilters(), null);
     }
 
     /**
@@ -229,7 +252,8 @@ public final class TerminalMenu extends AbstractContainerMenu
      * difference. Client only, before a screen is made for this menu.
      */
     public void relayout(TerminalLayout next) {
-        if (next.equals(layout)) {
+        // The encoding screen has one fixed size.
+        if (encoding != null || next.equals(layout)) {
             return;
         }
         int dy = next.inventoryY() - layout.inventoryY();
@@ -252,6 +276,27 @@ public final class TerminalMenu extends AbstractContainerMenu
                 replace(firstFilter + i, new ViewFilterSlots.FilterSlot(old.container, i, next.filterX(i),
                         next.filterY(i), filtersShown));
             }
+        }
+    }
+
+    /**
+     * Moves the client's slots to the encoding screen's {@code next} layout: the inventory and the hotbar follow the
+     * network grid's rows, and so do the ghost slots. As {@link #relayout}, each slot is replaced by a copy at its new
+     * place. Client only, before the screen lays out.
+     */
+    public void relayoutEncoding(EncodingLayout next) {
+        EncodingPanel ghosts = encoding;
+        if (ghosts == null || next.equals(ghosts.layout())) {
+            return;
+        }
+        ghosts.relayout(next);
+        for (int i = 0; i < GRID_SLOT; i++) {
+            Slot old = slots.get(i);
+            int y = i < 27 ? next.inventoryY() + i / 9 * 18 : next.hotbarY();
+            replace(i, new Slot(old.container, old.getContainerSlot(), old.x, y));
+        }
+        for (int i = 0; i < ghosts.slots().size(); i++) {
+            replace(GRID_SLOT + i, ghosts.slots().get(i));
         }
     }
 
@@ -282,7 +327,8 @@ public final class TerminalMenu extends AbstractContainerMenu
 
     /** The y of the player's inventory in the GUI. */
     public int inventoryY() {
-        return layout.inventoryY();
+        EncodingPanel ghosts = encoding;
+        return ghosts != null ? ghosts.layout().inventoryY() : layout.inventoryY();
     }
 
     /** Where the GUI puts things: the client's layout, the base one on the server. */
@@ -295,11 +341,25 @@ public final class TerminalMenu extends AbstractContainerMenu
         return panel;
     }
 
+    /** The encoding terminal's ghost slots and switches; null for every other terminal. */
+    public @Nullable EncodingPanel encodingPanel() {
+        return encoding;
+    }
+
+    /**
+     * The encoding panel when {@code player} may change it: an encoding terminal's server menu whose terminal lets the
+     * player in; null otherwise.
+     */
+    public @Nullable EncodingPanel encodingPanelFor(Player player) {
+        TerminalSource from = source;
+        return encoding != null && from != null && from.canAccess(player) ? encoding : null;
+    }
+
     /** The client's menu; its list and status are filled from the server. */
     public static TerminalMenu fromNetwork(int containerId, Inventory inventory, RegistryFriendlyByteBuf buffer) {
         buffer.readBlockPos();
         return new TerminalMenu(ModMenus.TERMINAL.get(), containerId, inventory, null, new SimpleContainerData(DATA),
-                null, null, null, clientFilters(buffer)).readUniversal(buffer);
+                null, null, null, clientFilters(buffer), null).readUniversal(buffer);
     }
 
     private TerminalMenu readUniversal(RegistryFriendlyByteBuf buffer) {
@@ -326,7 +386,16 @@ public final class TerminalMenu extends AbstractContainerMenu
             RegistryFriendlyByteBuf buffer) {
         buffer.readBlockPos();
         return new TerminalMenu(CraftingTerminalContent.MENU.get(), containerId, inventory, null,
-                new SimpleContainerData(DATA), null, null, TerminalGrid.detached(), clientFilters(buffer))
+                new SimpleContainerData(DATA), null, null, TerminalGrid.detached(), clientFilters(buffer), null)
+                .readUniversal(buffer);
+    }
+
+    /** The client's encoding terminal menu: a terminal menu with ghost slots that mirror the server's. */
+    public static TerminalMenu fromNetworkEncoding(int containerId, Inventory inventory,
+            RegistryFriendlyByteBuf buffer) {
+        buffer.readBlockPos();
+        return new TerminalMenu(EncodingTerminalContent.MENU.get(), containerId, inventory, null,
+                new SimpleContainerData(DATA), null, null, null, clientFilters(buffer), EncodingPanel.client())
                 .readUniversal(buffer);
     }
 
@@ -467,6 +536,13 @@ public final class TerminalMenu extends AbstractContainerMenu
             gridPanel.refresh(viewer);
         }
         super.broadcastChanges();
+        EncodingPanel ghosts = encoding;
+        CraftingSession session = crafting;
+        if (ghosts != null && session != null && ghosts.state().version() != sentEncoding) {
+            // The recipe with its fluids and amounts goes as one value; the slots only show the item cells.
+            sentEncoding = ghosts.state().version();
+            session.send(new EncodingPayloads.Sync(containerId, ghosts.state().recipe()));
+        }
         ServerSyncedList<StoredKey<?>> current = list;
         TerminalSource from = source;
         if (current == null || from == null || viewer == null) {
@@ -532,6 +608,7 @@ public final class TerminalMenu extends AbstractContainerMenu
                 panel != null && clicker instanceof ServerPlayer serverPlayer && panel.clear(serverPlayer);
             case GRID_REQUEST ->
                 panel != null && clicker instanceof ServerPlayer serverPlayer && panel.requestMissing(serverPlayer);
+            case ENCODING -> encoding != null && encoding.apply(action.keyId(), clicker.level());
             case REFRESH -> false;
         };
     }
@@ -794,12 +871,33 @@ public final class TerminalMenu extends AbstractContainerMenu
         return ItemStack.EMPTY;
     }
 
-    /** A double click never collects from the result slot. */
+    /**
+     * A double click never collects from the result slot. Ghost slots need no check here: vanilla's pick-all and drag
+     * ask {@code mayPickup} and {@code mayPlace} first, and ghosts refuse both.
+     */
     @Override
     public boolean canTakeItemForPickAll(ItemStack carried, Slot target) {
         CraftingPanel gridPanel = panel;
         return (gridPanel == null || !gridPanel.isResults(target.container))
                 && super.canTakeItemForPickAll(carried, target);
+    }
+
+    /**
+     * A click on an encoding ghost slot sets or clears the ghost ({@link EncodingPanel#click}) and nothing else: the
+     * cursor and the inventory stay as they are, whatever the click type. Drags pass, since their slots are refused.
+     */
+    @Override
+    public void clicked(int slotId, int button, ClickType clickType, Player clicker) {
+        EncodingPanel ghosts = encoding;
+        if (ghosts != null && slotId >= 0 && slotId < slots.size() && clickType != ClickType.QUICK_CRAFT
+                && EncodingPanel.isGhost(slots.get(slotId))) {
+            TerminalSource from = source;
+            if (from == null || from.canAccess(clicker)) {
+                ghosts.click(slots.get(slotId), button, clickType, getCarried(), clicker);
+            }
+            return;
+        }
+        super.clicked(slotId, button, clickType, clicker);
     }
 
     @Override

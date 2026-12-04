@@ -55,8 +55,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The Recipe Book tab's server side (batch C): one list of manual and detected recipes, filtered, sorted, limited to a
- * worker and searched; the payload handlers check the menu, the rate per kind (a toggle in the tick of an ask goes
+ * The Recipe Book screen's server side (batch C): one list of manual and detected recipes, filtered, sorted, limited to
+ * a worker and searched; the payload handlers check the menu, the rate per kind (a toggle in the tick of an ask goes
  * through), access (view-only players see but change nothing) and ranges; a full book refuses enabling; detection is
  * read once per network until something changes; pages survive their codec. Layout: a powered, secured controller at x
  * = 1, a terminal at x = 2, the library core at x = 3 with a shelf south of it, an interface at x = 4 and a furnace at

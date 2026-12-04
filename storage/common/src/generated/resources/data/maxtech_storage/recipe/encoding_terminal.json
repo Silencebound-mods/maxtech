@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "maxtech_storage:storage_terminal"
+    },
+    {
+      "tag": "maxtech_storage:basic_memory_processor"
+    },
+    {
+      "tag": "maxtech_storage:basic_logic_processor"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:encoding_terminal"
+  }
+}

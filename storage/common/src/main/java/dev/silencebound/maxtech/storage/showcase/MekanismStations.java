@@ -41,6 +41,7 @@ import dev.silencebound.maxtech.storage.port.PortDevice;
 import dev.silencebound.maxtech.storage.port.PortMode;
 import dev.silencebound.maxtech.storage.storageblock.StorageBlockContent;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
+import dev.silencebound.maxtech.storage.terminal.encoding.EncodingTerminalContent;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -488,7 +489,7 @@ final class MekanismStations {
     private static void crafting() {
         station("crafting", "Infuser crafting", "Recipe with faces")
                 .step("Walk up to the pad", "the controller is online and powered", Checks.online())
-                .step("Open the terminal's Recipe Book tab",
+                .step("Open the Recipe Book from the Encoding Terminal",
                         "hydrogen chloride from the infuser, each input on its face",
                         Checks.when(
                                 pad -> chemical("hydrogen_chloride").map(key -> CraftingStations.inBook(pad, key))
@@ -503,6 +504,7 @@ final class MekanismStations {
                     BlockPos infuser = platformMachine(kit, MACHINE_DX, "chemical_infuser", Direction.SOUTH);
                     BlockPos worker = kit.worker(PadZone.MACHINERY, MACHINE_DX, 0, Kit.MACHINE_DZ);
                     kit.place(PadZone.CONTROLS, 2, 0, Kit.ROW, TerminalContent.TERMINAL.get(), Direction.NORTH);
+                    kit.place(PadZone.CONTROLS, 3, 0, Kit.ROW, EncodingTerminalContent.TERMINAL.get(), Direction.NORTH);
                     stock(kit, controller, "hydrogen", 20_000);
                     stock(kit, controller, "chlorine", 20_000);
                     Optional<StoredKey<?>> hydrogen = chemical("hydrogen");
@@ -527,7 +529,7 @@ final class MekanismStations {
                             0, true, Recipe.Source.MANUAL, Recipe.Substitutes.NONE, Map.of());
                     kit.library(PadZone.MACHINERY, 10, 0, Kit.MACHINE_DZ, Direction.SOUTH, () -> List.of(recipe));
                     Later.task(kit.level, worker, () -> request(kit.level, controller, wanted));
-                    kit.marker(2, PadZone.CONTROLS, 2, 0);
+                    kit.marker(2, PadZone.CONTROLS, 3, 0);
                     kit.marker(3, PadZone.MACHINERY, MACHINE_DX - 1, 1);
                 });
     }

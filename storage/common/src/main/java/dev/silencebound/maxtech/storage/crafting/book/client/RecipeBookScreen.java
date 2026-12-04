@@ -18,11 +18,11 @@ import dev.silencebound.maxtech.storage.crafting.book.EditorPayloads;
 import dev.silencebound.maxtech.storage.crafting.client.KeyDisplay;
 import dev.silencebound.maxtech.storage.crafting.detect.DetectPayloads;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
+import dev.silencebound.maxtech.storage.terminal.TerminalAction;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
+import dev.silencebound.maxtech.storage.terminal.encoding.EncodingPanel;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalScreen;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalSubScreen;
-import dev.silencebound.maxtech.storage.terminal.client.TerminalTab;
-import dev.silencebound.maxtech.storage.terminal.client.TerminalTabs;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.crafting.crafter.CrafterContent;
@@ -45,21 +45,21 @@ import org.jspecify.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * The terminal's Recipe Book tab (batch C decisions 1 to 6, mockup "(a) A: one list"): every recipe of the network's
- * book and every detected one in one list with a search, the all / enabled / detected filter, the sort and a worker
- * filter (click a row's worker; click the column head to clear it). Detected recipes not in the book are greyed; the
- * switch on the right adds or removes them, and switches the book's own recipes on and off. A click on a priority edits
- * it. A banner names a missing, conflicting, full or overfull library. The server filters, sorts and pages; the list
- * scrolls over all rows and asks for the pages it shows, one request at a time. Changes need craft access; with less
- * the list is view only. A box left of each manual or recorded recipe selects it to copy onto recipe data at the
- * library core; the box in the column head selects every such recipe the view shows, or clears them (batch D). Finding
- * design: the second toolbar row switches between your machines and all machines, and between one row per output (a
- * strip of machine icons, one per way to make it, preferred first; a click shows that way in the row) and one row per
- * recipe, and opens the preferred machines; "?" lists the search tags; a row's tooltip lists its inputs and outputs.
- * Client only.
+ * The Recipe Book screen, opened from the encoding terminal's Recipe Book button (batch C decisions 1 to 6, mockup "(a)
+ * A: one list"; the terminal's own tab is gone since the encoding terminal): every recipe of the network's book and
+ * every detected one in one list with a search, the all / enabled / detected filter, the sort and a worker filter
+ * (click a row's worker; click the column head to clear it). Detected recipes not in the book are greyed; the switch on
+ * the right adds or removes them, and switches the book's own recipes on and off. A click on a priority edits it. A
+ * banner names a missing, conflicting, full or overfull library. The server filters, sorts and pages; the list scrolls
+ * over all rows and asks for the pages it shows, one request at a time. Changes need craft access; with less the list
+ * is view only. A box left of each manual or recorded recipe selects it to copy onto recipe data at the library core;
+ * the box in the column head selects every such recipe the view shows, or clears them (batch D). Finding design: the
+ * second toolbar row switches between your machines and all machines, and between one row per output (a strip of
+ * machine icons, one per way to make it, preferred first; a click shows that way in the row) and one row per recipe,
+ * and opens the preferred machines; "?" lists the search tags; a row's tooltip lists its inputs and outputs. Client
+ * only.
  */
 public final class RecipeBookScreen extends TerminalSubScreen {
-    private static final ResourceLocation TAB = MaxtechStorage.id("recipe_book");
     public static final int WIDTH = 320;
     public static final int HEIGHT = 222;
     private static final int MARGIN = 8;
@@ -141,21 +141,6 @@ public final class RecipeBookScreen extends TerminalSubScreen {
         this.view = view;
     }
 
-    /** Adds the tab to network terminals' crafting group; called once from client setup. */
-    public static void registerTab() {
-        TerminalTabs.register(new TerminalTab(TAB, TerminalTab.sprite("tab_book"),
-                Component.translatable(BookContent.TITLE), TerminalMenu::networked,
-                (parent, menu) -> RecipeDrafts.open(menu.containerId)
-                        ? RecipeEditorScreen.forDraft(menu, parent, parent.getTitle())
-                        : new RecipeBookScreen(menu, parent, parent.getTitle(), BookList.View.START))
-                .inGroup(TerminalTabs.CRAFTING, 3));
-    }
-
-    @Override
-    protected ResourceLocation railTab() {
-        return TAB;
-    }
-
     @Override
     protected void init() {
         super.init();
@@ -196,8 +181,11 @@ public final class RecipeBookScreen extends TerminalSubScreen {
         addRenderableWidget(sort);
         addRenderableWidget(new AccentButton(tools.next(newWidth), top + 19, newWidth, AccentButton.HEIGHT, newLabel,
                 this::changes, () -> {
-                    if (minecraft != null) {
-                        minecraft.setScreen(RecipeEditorScreen.create(menu, parent(), terminalTitle(), view));
+                    if (minecraft != null && minecraft.gameMode != null) {
+                        // New starts in the encoding terminal: empty grid, same mode, no editor.
+                        minecraft.gameMode.handleInventoryButtonClick(menu.containerId,
+                                new TerminalAction(TerminalAction.Kind.ENCODING, EncodingPanel.NEW_RECIPE).buttonId());
+                        back();
                     }
                 }).tooltip(Component.translatable(BookContent.NEW_HINT)));
         // Second row: whose machines, one row per output or per recipe, and the preferred machines.

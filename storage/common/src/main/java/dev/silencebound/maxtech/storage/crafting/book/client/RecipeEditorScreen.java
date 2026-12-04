@@ -63,7 +63,6 @@ import org.lwjgl.glfw.GLFW;
  * checks both. Detected recipes are read only with Copy to manual; without craft access everything is. Client only.
  */
 public final class RecipeEditorScreen extends TerminalSubScreen {
-    private static final ResourceLocation TAB = MaxtechStorage.id("recipe_book");
     public static final int WIDTH = 320;
     /** With its 12 px title tab it fits the smallest GUI, 320 x 240 (audit X8). */
     public static final int HEIGHT = 228;
@@ -144,13 +143,6 @@ public final class RecipeEditorScreen extends TerminalSubScreen {
         return new RecipeEditorScreen(menu, parent, terminalTitle, open != null ? open : RecipeDraft.empty(), null);
     }
 
-    /** A new, empty recipe; the list goes back to {@code view}. */
-    static RecipeEditorScreen create(TerminalMenu menu, @Nullable TerminalScreen parent, Component terminalTitle,
-            BookList.View view) {
-        returnView = view;
-        return new RecipeEditorScreen(menu, parent, terminalTitle, RecipeDraft.empty(), null);
-    }
-
     /** The player's kept recording as a new recorded recipe (batch D); the list goes back to {@code view}. */
     static RecipeEditorScreen recorded(TerminalMenu menu, @Nullable TerminalScreen parent, Component terminalTitle,
             BookList.View view, Recipe recorded) {
@@ -167,11 +159,6 @@ public final class RecipeEditorScreen extends TerminalSubScreen {
         RecipeDrafts.close();
         Platform.get().network().sendToServer(new EditorPayloads.Open(menu.containerId, bookId));
         return new RecipeEditorScreen(menu, parent, terminalTitle, null, bookId);
-    }
-
-    @Override
-    protected ResourceLocation railTab() {
-        return TAB;
     }
 
     private @Nullable Level level() {

@@ -13,10 +13,10 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The recipes each player selected in the Recipe Book tab to copy onto recipe data at the library core (batch D, commit
- * 2). One selection per player, for one library: selecting in another library's book starts a new one. Only manual and
- * recorded recipes of the book are taken in; a copy reads the selection again against the core's book, so a recipe
- * deleted since is left out. Kept in memory until the server stops. Server thread.
+ * The recipes each player selected in the Recipe Book screen to copy onto recipe data at the library core (batch D,
+ * commit 2). One selection per player, for one library: selecting in another library's book starts a new one. Only
+ * manual and recorded recipes of the book are taken in; a copy reads the selection again against the core's book, so a
+ * recipe deleted since is left out. Kept in memory until the server stops. Server thread.
  */
 public final class RecipeSelection {
     private record Held(UUID library, ObjectOpenHashSet<UUID> ids) {

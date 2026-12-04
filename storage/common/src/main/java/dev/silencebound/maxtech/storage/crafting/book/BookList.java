@@ -35,7 +35,7 @@ import net.minecraft.tags.TagKey;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The Recipe Book tab's one list (batch C decisions 1 and 2): every recipe of the network's book and every detected
+ * The Recipe Book screen's one list (batch C decisions 1 and 2): every recipe of the network's book and every detected
  * recipe of the blocks its interfaces face, searched, filtered (all, enabled, detected), limited to one worker type and
  * sorted (name, worker, priority) here on the server, then paged. A detected recipe not enabled yet is greyed; a recipe
  * that cannot run names why. Toggles and priority edits change the book of the library in charge. The rows and their

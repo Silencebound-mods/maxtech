@@ -354,6 +354,7 @@ Parts, by topic. A new section goes at the end of the part it fits:
 - A block entity drops its contents on removal from `BlockEntity.preRemoveSideEffects(BlockPos, BlockState)`; the default does `Containers.dropContents` only when the block entity itself implements `Container`, so one holding a `SimpleContainer` field overrides it and calls `Containers.dropContents(level, pos, container)`.
 - Saving one stack: `ValueOutput.storeNullable(name, ItemStack.CODEC, stackOrNull)` and `ValueInput.read(name, ItemStack.CODEC)` (an `Optional`); `ItemStack.CODEC` refuses empty stacks, hence the nullable form.
 - A menu slot whose shown item is computed (parts named in a component): override `getItem()`, make `set`/`setByPlayer`/`remove` no-ops and `mayPlace`/`mayPickup` false, and handle its clicks in `AbstractContainerMenu.clicked` on the server only (`level.getServer() == null` on the client). The client predicts nothing, and vanilla's slot sync and carried-stack sync bring the server's result back; the client's own `set` from that sync is ignored.
+- 1.21.1 (verified in `AbstractContainerMenu.doClick`): a drag (`QUICK_CRAFT`) adds a slot only when `slot.mayPlace(carried)` and then `canDragTo(slot)` hold, and a double click (`PICKUP_ALL`) takes from a slot only when `slot.mayPickup(player)` and then `canTakeItemForPickAll(carried, slot)` hold; a ghost slot refusing `mayPlace`/`mayPickup` needs no menu override for either.
 - `Level.getServer()` is `@Nullable` (null on the client); Error Prone's `BadInstanceof` rejects `getServer() instanceof MinecraftServer server` as a null check in disguise.
 - Error Prone's `ReferenceEquality` also fires on `player == otherPlayer` (`Entity` defines `equals`); compare `getUUID()`.
 - Item FE: `ItemAccessEnergyHandler(ItemAccess, DataComponentType<Integer>, capacity, maxInsert, maxExtract)` keeps the charge in an `Integer` component; register it with `RegisterCapabilitiesEvent.registerItem(Capabilities.Energy.ITEM, (stack, access) -> handler, items...)`.
@@ -504,6 +505,16 @@ Parts, by topic. A new section goes at the end of the part it fits:
 - `ItemStackTemplate` (record `item`, `count`, `components`; equal by value) has a `CODEC` in the same `id`/`count`/`components` shape as `ItemStack.CODEC`, `fromNonEmptyStack(stack)` and `create()` (logs and returns `EMPTY` when the stack fails `validateStrict`). A component of templates needs no hand-written `equals`.
 - The swap-hands key (`ServerGamePacketListenerImpl`, `SWAP_ITEM_WITH_OFFHAND`) is handled while a menu is open and moves the same `ItemStack` objects between the hands (through NeoForge's `LivingSwapHandItemsEvent`). Taking a whole stack out of a slot (`ContainerHelper.removeItem` -> `ItemStack.split`, used by `Inventory.removeItem`, `removeFromSelected` and menu pickups) returns a copy and leaves the old object at count 0. So a GUI bound to a carried item tells "the very stack it opened for" from a copy by reference (`slot.get() == opened && !opened.isEmpty()`).
 - `SimpleContainer.stillValid` returns true and `Container.canPlaceItem` defaults to true, so a `Slot` subclass may ask its container in `mayPickup`/`mayPlace` without changing plain containers (the client's stand-ins).
+
+## Ghost slots in a container menu (encoding terminal; verified 2026-12-04 in the NeoForge 21.1.268 merged sources and by the `encoding_*` GameTests)
+
+- `AbstractContainerMenu.clicked` runs every click type through `doClick`; on a slot that holds a stack, `CLONE`
+  (creative, empty cursor) copies it onto the cursor and `THROW` drops it, `PICKUP_ALL` collects from slots that pass
+  `mayPickup` and `canTakeItemForPickAll`, `SWAP` swaps with the hotbar (or 40, the offhand). A ghost slot therefore
+  overrides `clicked` for its index (all types but `QUICK_CRAFT`), refuses drags in `canDragTo`, and returns empty from
+  `Slot.remove`; `TerminalMenu` does this for `EncodingPanel`'s slots.
+- `ItemStack.CODEC` takes counts 1 to 99 without checking the item's max stack size (only `STRICT_CODEC` validates),
+  so a ghost stack of 99 of an unstackable item saves and syncs.
 
 # Ports, buses and world devices
 
@@ -2145,3 +2156,14 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 - The GameTest source set is part of the mod in every dev run (runServer too), so a gametest class with
   `@EventBusSubscriber` on the game bus (`SoakBase`) runs on the dev dedicated server; it must stay inert unless its own
   system property is set. `level.setChunkForced` keeps the soak base ticking with no player online.
+- JEI 19.76.1 (1.21.1): `IRecipeTransferHandler.transferRecipe(IRecipeTransferContext, boolean)` is a default method
+  that calls the deprecated six-argument `transferRecipe`, so a handler may implement only the latter (javap, 2026-12-04).
+- EMI 1.1.24+1.21.1: `EmiRecipe.getBackingRecipe()` is a default returning the `RecipeHolder<?>` or null;
+  `TagEmiIngredient.key` is a public `TagKey<?>` field; `registry.addExclusionArea(Class, (screen, Consumer<Bounds>))`
+  with `dev.emi.emi.api.widget.Bounds(x, y, w, h)` (javap, 2026-12-04).
+- Vanilla 1.21.1 `AbstractContainerMenu`: PICKUP_ALL collects only when the clicked slot is empty or not pickable, and
+  skips slots with `!mayPickup` or `!canTakeItemForPickAll`; a QUICK_CRAFT drag adds a slot only when `mayPlace` and
+  `canDragTo` both pass, but the even split uses the count of added slots, so a slot that took the drag without storing
+  the stack would lose items (encoding terminal GameTests, 2026-12-04).
+- `BlockEntity.applyComponentsFromItemStack(stack)` runs `applyImplicitComponents` on a placed block entity, as
+  `BlockItem` placement does; GameTests use it to place a dropped item's data back (2026-12-04).

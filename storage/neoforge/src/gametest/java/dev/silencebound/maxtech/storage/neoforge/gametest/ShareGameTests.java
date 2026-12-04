@@ -53,8 +53,8 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
- * Sharing recipes (batch D, commit 2): the Recipe Book tab's selection (one recipe, all a view shows, detected recipes
- * left out), "Copy selected" and "Import" at the library core's menu (round trip with switches and priorities,
+ * Sharing recipes (batch D, commit 2): the Recipe Book screen's selection (one recipe, all a view shows, detected
+ * recipes left out), "Copy selected" and "Import" at the library core's menu (round trip with switches and priorities,
  * duplicates skipped, a full book giving a partial import, view-only players refused) and the recipe data's codecs
  * refusing oversize or malformed data. Layout as {@link BookTabGameTests}.
  */

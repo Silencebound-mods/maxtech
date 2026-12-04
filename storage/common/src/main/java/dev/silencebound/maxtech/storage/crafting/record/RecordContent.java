@@ -42,7 +42,8 @@ public final class RecordContent {
         ModContent.CONTENT.translation(DESCRIPTION_KEY,
                 "Use on an interface to record once: craft one recipe by hand in the machine it faces. Use it again to stop");
         ModContent.CONTENT.translation(STARTED_KEY, "Recording: craft once by hand in the machine");
-        ModContent.CONTENT.translation(DONE_KEY, "Recorded: review and save it in a terminal's Recipe Book tab");
+        ModContent.CONTENT.translation(DONE_KEY,
+                "Recorded: review and save it in the Recipe Book of an Encoding Terminal");
         ModContent.CONTENT.translation(TIMED_OUT_KEY, "Recording timed out");
         ModContent.CONTENT.translation(OUTPUTS_CUT_KEY, "(only the first 6 outputs: a recipe holds 6)");
         ModContent.CONTENT.translation(NOTHING_KEY, "Nothing recorded: it needs an input and an output");
@@ -54,7 +55,7 @@ public final class RecordContent {
         ModContent.CONTENT.translation(START_KEY, "Record");
         ModContent.CONTENT.translation(STOP_KEY, "Stop");
         ModContent.CONTENT.translation(HINT_KEY,
-                "Craft once by hand in the machine: what goes in and comes out opens in a terminal's Recipe Book for review");
+                "Craft once by hand in the machine: what goes in and comes out opens in the Recipe Book for review");
     }
 
     private RecordContent() {

@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.compat.rei;
 
 import dev.silencebound.maxtech.storage.crafting.book.client.RecipeEditorScreen;
+import dev.silencebound.maxtech.storage.terminal.encoding.client.EncodingTerminalScreen;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
@@ -31,9 +32,10 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * REI's entries dragged onto Storage's ghost slots, the counterpart of the JEI handlers: the pattern terminal's draft
- * slots (an item or a fluid sets the slot), the request board's request slot (an item picks what to ask for), a port's
- * filter slots (an item names itself, a fluid its filled bucket) and the view filter's entries. Each drop goes through
- * the screen method the JEI handler calls, so the same server payloads are sent; no item moves. Client only.
+ * slots and the encoding terminal's cells (an item or a fluid sets the slot), the request board's request slot (an item
+ * picks what to ask for), a port's filter slots (an item names itself, a fluid its filled bucket) and the view filter's
+ * entries. Each drop goes through the screen method the JEI handler calls, so the same server payloads are sent; no
+ * item moves. Client only.
  */
 final class ReiGhostTargets {
     private ReiGhostTargets() {
@@ -51,6 +53,18 @@ final class ReiGhostTargets {
                     StoredKey<?> key = key(v);
                     if (key != null) {
                         screen.drop(slot.slot(), key);
+                    }
+                }));
+            }
+            return targets;
+        }));
+        registry.registerDraggableStackVisitor(new Visitor<>(EncodingTerminalScreen.class, screen -> {
+            List<Target> targets = new ArrayList<>();
+            for (EncodingTerminalScreen.DropTarget cell : screen.dropTargets()) {
+                targets.add(new Target(cell.area(), v -> key(v) != null, v -> {
+                    StoredKey<?> key = key(v);
+                    if (key != null) {
+                        screen.drop(cell.cell(), key);
                     }
                 }));
             }

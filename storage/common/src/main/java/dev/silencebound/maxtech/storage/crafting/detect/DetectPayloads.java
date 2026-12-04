@@ -38,12 +38,12 @@ import net.minecraft.world.entity.player.Player;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The Recipe Book tab's list over the network ({@link BookList}: the book's recipes and the detected ones): the client
- * asks for a page of a {@link BookList.View} ({@link Ask}) and gets it ({@link Page}); it switches a row on or off
- * ({@link Toggle}) or sets its priority ({@link Priority}) and gets the page again, a toggle first with what happened
- * ({@link Toggled}). Every payload names the terminal menu's container id; the server answers only for the sender's
- * open, valid terminal menu on a network the player may view, and changes only with craft access. One request of each
- * kind per player per tick, so a toggle right after an ask is not dropped (#265 review).
+ * The Recipe Book screen's list over the network ({@link BookList}: the book's recipes and the detected ones): the
+ * client asks for a page of a {@link BookList.View} ({@link Ask}) and gets it ({@link Page}); it switches a row on or
+ * off ({@link Toggle}) or sets its priority ({@link Priority}) and gets the page again, a toggle first with what
+ * happened ({@link Toggled}). Every payload names the terminal menu's container id; the server answers only for the
+ * sender's open, valid terminal menu on a network the player may view, and changes only with craft access. One request
+ * of each kind per player per tick, so a toggle right after an ask is not dropped (#265 review).
  */
 public final class DetectPayloads {
     private static final StreamCodec<RegistryFriendlyByteBuf, PatternOutput> OUTPUT = ByteBufCodecs
@@ -407,8 +407,10 @@ public final class DetectPayloads {
         });
     }
 
-    private static boolean open(Player player, int containerId) {
-        return player.containerMenu instanceof TerminalMenu menu && menu.containerId == containerId;
+    /** Whether {@code containerId} is the player's open encoding terminal menu, the only one with a Recipe Book. */
+    public static boolean open(Player player, int containerId) {
+        return player.containerMenu instanceof TerminalMenu menu && menu.containerId == containerId
+                && menu.encodingPanel() != null;
     }
 
     /** The last page the client received for menu {@code containerId}; null when none came for it. */
