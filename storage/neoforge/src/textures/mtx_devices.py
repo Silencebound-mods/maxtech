@@ -431,6 +431,28 @@ def toggle_collar(linked, inverted):
     return c
 
 
+def projector_emitter(c, lit, tier):
+    """A hologram projector's top: a lens ring round a bright emitter, the tier marks in the corners."""
+    window(c)
+    plot(c, disc(7.5, 7.5, 3.5, 4.6), HI)
+    plot(c, disc(7.5, 7.5, 1.5, 3.5), DIM)
+    plot(c, disc(7.5, 7.5, 0, 1.5), A if lit else MID)
+    tier_pips(c, tier + 1)
+
+
+def projector_front(c, lit):
+    """A hologram projector's front: a small floating panel over a beam rising from a slot."""
+    window(c)
+    col = A if lit else DIM
+    c.rect(4, 4, 11, 4, col)
+    c.rect(4, 8, 11, 8, col)
+    c.rect(4, 5, 4, 7, col)
+    c.rect(11, 5, 11, 7, col)
+    c.rect(6, 6, 9, 6, MID)
+    plot(c, mirror([(6, 10), (7, 9)]), MID)
+    c.rect(5, 11, 10, 11, HI)
+
+
 def retired(c, lit):
     """A retired expansion (old worlds only, never lit): an empty module slot."""
     window(c, 4, 4, 11, 11)
@@ -498,6 +520,11 @@ def outputs():
         idle = face(motif, "idle", line=NO_LINE)
         o.append(("block/controller/" + kind, idle))
         o.append(("block/controller/" + kind + "_glow_1", overlay(idle, face(motif, "working", line=NO_LINE))))
+    # Hologram projectors: the emitter on top (tier marks), the front shows which way the panel faces.
+    for tier in (1, 2):
+        o.append((f"block/hologram/emitter_tier_{tier}", face(projector_emitter, "working", tier, line=NO_LINE)))
+    o.append(("block/hologram/front", face(projector_front, "working", line=FRONT)))
+    o.append(("block/hologram/side", face(casing_top, "idle", line=NO_LINE)))
     for kind in RETIRED:
         o.append(("block/controller/" + kind, face(retired, "off", line=NO_LINE)))
     return o

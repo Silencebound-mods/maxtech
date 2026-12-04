@@ -7,7 +7,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
-/** Finds the screen a payload names: a panel block at a position, or a display part on a cable's face. */
+/**
+ * Finds the screen a payload names: a panel block or another {@link ScreenBlock} at a position, or a display part on a
+ * cable's face.
+ */
 final class DisplayTargets {
     private DisplayTargets() {
     }
@@ -18,7 +21,11 @@ final class DisplayTargets {
             return null;
         }
         if (side < 0) {
-            return level.getBlockEntity(pos) instanceof DisplayPanelBlockEntity panel ? panel.view() : null;
+            return switch (level.getBlockEntity(pos)) {
+                case DisplayPanelBlockEntity panel -> panel.view();
+                case ScreenBlock screen -> screen.view();
+                case null, default -> null;
+            };
         }
         if (side >= 6) {
             return null;
@@ -37,7 +44,11 @@ final class DisplayTargets {
             return null;
         }
         if (side < 0) {
-            return level.getBlockEntity(pos) instanceof DisplayPanelBlockEntity panel ? panel.settings() : null;
+            return switch (level.getBlockEntity(pos)) {
+                case DisplayPanelBlockEntity panel -> panel.settings();
+                case ScreenBlock screen -> screen.settings();
+                case null, default -> null;
+            };
         }
         CableParts parts = StorageCableBlock.parts(level, pos);
         return parts != null && parts.part(Direction.from3DDataValue(side)) instanceof DisplayPart part

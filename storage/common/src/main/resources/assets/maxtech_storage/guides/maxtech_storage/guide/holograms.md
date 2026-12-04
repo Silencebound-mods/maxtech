@@ -1,0 +1,33 @@
+---
+navigation:
+  title: Hologram projectors
+  icon: maxtech_storage:hologram_projector
+  parent: displays.md
+  position: 1
+item_ids:
+  - maxtech_storage:hologram_projector
+  - maxtech_storage:advanced_hologram_projector
+---
+
+# Hologram projectors
+
+A <ItemLink id="maxtech_storage:hologram_projector" /> projects a floating, see-through panel above itself that shows
+anything a [display panel](displays.md) shows. The panel faces the way the projector's front faces. A basic projector
+projects panels up to 3 by 3 blocks, an <ItemLink id="maxtech_storage:advanced_hologram_projector" /> up to 8 by 8.
+
+<RecipeFor id="maxtech_storage:hologram_projector" />
+
+Projectors need the Holographic Displays [research](research.md) and a network: each one draws
+<Config key="holograms.energyPerProjector" /> MU per second plus <Config key="holograms.energyPerPanelBlock" /> MU per
+second for each block of its panel. When the network cannot pay, the panel goes dark.
+
+## Setup
+
+Use a projector to set the panel's size, offset, distance, rotation and tilt (sneak-click for larger steps), its
+colour, scanlines and whether it turns to face the player. **Content...** opens the display settings for what it shows.
+There are no handles in the world.
+
+Projectors placed side by side or stacked, facing the same way, merge into one screen: its width is what the bottom row
+projects together, its height what the left column projects. Set one to **Stands alone** to keep it out.
+
+Panels are hidden behind walls, give no light and are not drawn beyond the view distance in Lib's client config.

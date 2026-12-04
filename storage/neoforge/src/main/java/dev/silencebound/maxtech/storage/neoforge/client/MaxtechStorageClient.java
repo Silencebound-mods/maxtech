@@ -45,6 +45,8 @@ import dev.silencebound.maxtech.storage.sensor.client.SensorScreen;
 import dev.silencebound.maxtech.storage.storageblock.StorageBlockContent;
 import dev.silencebound.maxtech.storage.storageblock.client.StorageBlockScreen;
 import dev.silencebound.maxtech.storage.subnet.client.SubnetScreen;
+import dev.silencebound.maxtech.storage.hologram.ProjectorContent;
+import dev.silencebound.maxtech.storage.hologram.client.ProjectorScreen;
 import dev.silencebound.maxtech.storage.terminal.client.NetworkLogScreen;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalScreen;
 import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalContent;
@@ -75,9 +77,9 @@ public final class MaxtechStorageClient {
     /** Top sections of Storage's config files, most often changed first; the rest follow as declared. */
     private static final List<String> CONFIG_ORDER = List.of("terminal", "visuals", "modules", "network", "cells",
             "controller", "ports", "crafting", "energy", "signal", "worldgen", "machines", "tools", "devices", "world",
-            "interface", "bulkDrive", "p2p", "display", "research", "materials", "logic", "sensor", "condition",
-            "alarms", "claims", "caps", "loadShedding", "history", "recovery", "setup", "snapshots", "services",
-            "bridges");
+            "interface", "bulkDrive", "p2p", "display", "holograms", "research", "materials", "logic", "sensor",
+            "condition", "alarms", "claims", "caps", "loadShedding", "history", "recovery", "setup", "snapshots",
+            "services", "bridges");
 
     public MaxtechStorageClient(ModContainer container) {
         ConfigScreens.register(container, CONFIG_ORDER);
@@ -105,6 +107,7 @@ public final class MaxtechStorageClient {
         PuzzleScreens.install();
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ModMenus.WORKBENCH, CellWorkbenchScreen::new);
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ModMenus.DISPLAY, DisplayScreen::new);
+        Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ProjectorContent.MENU, ProjectorScreen::new);
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ModMenus.INTERFACE, InterfaceScreen::new);
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ModMenus.WORLD, WorldScreen::new);
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ModMenus.SECURITY, SecurityScreen::new);

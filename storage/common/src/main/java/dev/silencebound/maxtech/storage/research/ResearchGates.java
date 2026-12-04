@@ -57,6 +57,8 @@ public final class ResearchGates {
     public static final ResourceLocation COLLECTOR = MaxtechStorage.id("collector");
     /** The placer port (M6c). */
     public static final ResourceLocation PLACER = MaxtechStorage.id("placer_port");
+    /** Hologram projectors project their panels (Holographic Displays research). */
+    public static final ResourceLocation HOLOGRAM_PROJECTOR = MaxtechStorage.id("hologram_projector");
     /** The breaker port (M6c). */
     public static final ResourceLocation BREAKER = MaxtechStorage.id("breaker_port");
 
