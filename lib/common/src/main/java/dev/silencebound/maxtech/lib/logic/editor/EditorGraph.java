@@ -5,6 +5,8 @@ import dev.silencebound.maxtech.lib.logic.LogicNode;
 import dev.silencebound.maxtech.lib.logic.NodeGroup;
 import dev.silencebound.maxtech.lib.logic.NodeSettings;
 import dev.silencebound.maxtech.lib.logic.NodeType;
+import dev.silencebound.maxtech.lib.logic.NodeTypes;
+import dev.silencebound.maxtech.lib.logic.Op;
 import dev.silencebound.maxtech.lib.logic.Port;
 import dev.silencebound.maxtech.lib.logic.SubRule;
 import dev.silencebound.maxtech.lib.logic.SubRules;
@@ -12,7 +14,10 @@ import dev.silencebound.maxtech.lib.logic.Wire;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
@@ -48,11 +53,21 @@ public final class EditorGraph<K> {
         }
     }
 
+    /** The nodes, wires and groups of the level shown: the rule itself, or the sub-rule last entered. */
     private final List<LogicNode<K>> nodes = new ArrayList<>();
     private final List<Wire> wires = new ArrayList<>();
     private final List<NodeGroup> groups = new ArrayList<>();
-    /** The rule's sub-rules, kept as loaded; the editor's sub-rule edits replace them whole. */
-    private List<SubRule<K>> subRules = List.of();
+    /**
+     * Every sub-rule the editor knows, by id: the rule's own and the network's others the host sent along (canvas batch
+     * 2). The snapshot keeps only those the rule uses.
+     */
+    private final Map<Long, SubRule<K>> library = new LinkedHashMap<>();
+    /** Each sub-rule as it was when the editor first saw it, to tell which ones this edit changed. */
+    private final Map<Long, SubRule<K>> baseline = new HashMap<>();
+    /** The sub-rules entered, outermost first; empty when the rule itself is shown. */
+    private final List<Long> path = new ArrayList<>();
+    /** While a sub-rule is shown: the rule's own nodes, wires and groups. */
+    private LogicGraph<K> root = LogicGraph.empty();
     private int nextId = 1;
     private int nextGroupId = 1;
 
@@ -60,15 +75,53 @@ public final class EditorGraph<K> {
         load(graph);
     }
 
-    /** Replaces everything with {@code graph} (on open and undo). */
+    /**
+     * Replaces everything with {@code graph} (on open and undo). Sub-rules the editor knew stay listed; a sub-rule
+     * entered stays entered while {@code graph} still runs it from the level outside it, else the editor goes back out
+     * to the last level that is still there (an undo of making the sub-rule shows the rule again).
+     */
     public void load(LogicGraph<K> graph) {
+        for (SubRule<K> rule : graph.subRules()) {
+            if (!library.containsKey(rule.id())) {
+                // First seen as the host sent it; one made in this edit stays new after an undo.
+                baseline.put(rule.id(), rule);
+            }
+            library.put(rule.id(), rule);
+        }
+        root = graph.withSubRules(List.of());
+        LogicGraph<K> outside = root;
+        for (int i = 0; i < path.size(); i++) {
+            long id = path.get(i);
+            Optional<SubRule<K>> rule = graph.subRule(id);
+            if (rule.isEmpty() || !runs(outside, id)) {
+                path.subList(i, path.size()).clear();
+                break;
+            }
+            outside = rule.get().body();
+        }
+        show(root);
+    }
+
+    /** Whether a node of {@code level} runs sub-rule {@code id}. */
+    private static <K> boolean runs(LogicGraph<K> level, long id) {
+        for (LogicNode<K> node : level.nodes()) {
+            if (node.type().op() == Op.SUBRULE && SubRules.id(node.settings()) == id) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Shows the level at the end of {@link #path}, with {@code rootLevel} as the rule's own level. */
+    private void show(LogicGraph<K> rootLevel) {
+        SubRule<K> entered = path.isEmpty() ? null : library.get(path.get(path.size() - 1));
+        LogicGraph<K> level = entered == null ? rootLevel : entered.body();
         nodes.clear();
         wires.clear();
-        nodes.addAll(graph.nodes());
-        wires.addAll(graph.wires());
         groups.clear();
-        groups.addAll(graph.groups());
-        subRules = graph.subRules();
+        nodes.addAll(level.nodes());
+        wires.addAll(level.wires());
+        groups.addAll(level.groups());
         for (NodeGroup group : groups) {
             nextGroupId = Math.max(nextGroupId, group.id() + 1);
         }
@@ -76,12 +129,144 @@ public final class EditorGraph<K> {
         for (LogicNode<K> node : nodes) {
             max = Math.max(max, node.id());
         }
-        nextId = Math.max(nextId, max + 1);
+        nextId = path.isEmpty() ? Math.max(nextId, max + 1) : max + 1;
     }
 
-    /** The graph as it is now. */
+    /** The level shown, as a graph without sub-rules. */
+    private LogicGraph<K> level() {
+        return new LogicGraph<>(nodes, wires, groups);
+    }
+
+    /**
+     * The graph as it is now: the whole rule, with the sub-rule shown written back, sub-rule nodes following their
+     * sub-rules' ports, and only the sub-rules it uses.
+     */
     public LogicGraph<K> snapshot() {
-        return SubRules.pruned(new LogicGraph<>(nodes, wires, groups, subRules));
+        LogicGraph<K> top = path.isEmpty() ? level() : root;
+        List<SubRule<K>> rules = new ArrayList<>(library.size());
+        long shown = path.isEmpty() ? 0 : path.get(path.size() - 1);
+        for (SubRule<K> rule : library.values()) {
+            rules.add(rule.id() == shown ? rule.withBody(level()) : rule);
+        }
+        return SubRules.pruned(SubRules.refreshCalls(top.withSubRules(rules)));
+    }
+
+    // ---- sub-rules (canvas batch 2)
+
+    /** The ids of the sub-rules entered, outermost first; empty when the rule itself is shown. */
+    public List<Long> path() {
+        return Collections.unmodifiableList(path);
+    }
+
+    /** The sub-rule with id {@code id} the editor knows. */
+    public Optional<SubRule<K>> subRule(long id) {
+        return Optional.ofNullable(library.get(id));
+    }
+
+    /** Every sub-rule the editor knows: the rule's and the network's, in the order they came. */
+    public List<SubRule<K>> subRules() {
+        return List.copyOf(library.values());
+    }
+
+    /** Writes the level shown back and makes the snapshot's sub-rules the library's (their nodes follow them). */
+    private LogicGraph<K> settle() {
+        LogicGraph<K> whole = snapshot();
+        for (SubRule<K> rule : whole.subRules()) {
+            library.put(rule.id(), rule);
+        }
+        root = whole.withSubRules(List.of());
+        return whole;
+    }
+
+    /**
+     * Shows the inside of the sub-rule node {@code node} of the level shown; false when it is no sub-rule node, its
+     * sub-rule is unknown or already entered. Not an edit: the snapshot stays the same.
+     */
+    public boolean enter(int node) {
+        LogicNode<K> call = node(node);
+        long id = call == null || call.type().op() != Op.SUBRULE ? 0 : SubRules.id(call.settings());
+        if (id == 0 || !library.containsKey(id) || path.contains(id)) {
+            return false;
+        }
+        settle();
+        path.add(id);
+        show(root);
+        return true;
+    }
+
+    /** Goes back out to {@code depth} levels entered (0: the rule itself); false when already there. */
+    public boolean leave(int depth) {
+        if (depth < 0 || depth >= path.size()) {
+            return false;
+        }
+        settle();
+        path.subList(depth, path.size()).clear();
+        show(root);
+        return true;
+    }
+
+    /**
+     * Makes the nodes {@code ids} of the level shown into a sub-rule with id {@code id} called {@code name}
+     * ({@link SubRules#extract}). Returns the refusal's lang key and arguments, or an empty list when it was made.
+     */
+    public List<String> makeSubRule(Collection<Integer> ids, long id, String name) {
+        if (snapshot().subRules().size() >= SubRule.HARD_MAX) {
+            return List.of(SubRules.TOO_MANY, Integer.toString(SubRule.HARD_MAX));
+        }
+        SubRules.Result<K> result = SubRules.extract(level(), ids, id, name);
+        if (result.made().isEmpty()) {
+            List<String> refusal = new ArrayList<>();
+            refusal.add(result.refused());
+            refusal.addAll(result.args());
+            return refusal;
+        }
+        SubRules.Extracted<K> made = result.made().get();
+        library.put(made.rule().id(), made.rule());
+        nodes.clear();
+        wires.clear();
+        groups.clear();
+        nodes.addAll(made.graph().nodes());
+        wires.addAll(made.graph().wires());
+        groups.addAll(made.graph().groups());
+        nextId = Math.max(nextId, made.node() + 1);
+        return List.of();
+    }
+
+    /**
+     * Adds a node running known sub-rule {@code id} at ({@code x}, {@code y}); -1 when the sub-rule is unknown or
+     * entered (a sub-rule cannot run itself).
+     */
+    public int addSubRule(long id, int x, int y) {
+        SubRule<K> rule = library.get(id);
+        if (rule == null || path.contains(id)) {
+            return -1;
+        }
+        return add(NodeTypes.SUBRULE, x, y, SubRules.callSettings(rule));
+    }
+
+    /** Renames known sub-rule {@code id}; false when unknown, empty or unchanged. */
+    public boolean renameSubRule(long id, String name) {
+        SubRule<K> rule = library.get(id);
+        String clean = SubRules.cleanName(name, SubRule.MAX_NAME);
+        if (rule == null || clean.isEmpty() || clean.equals(rule.name())) {
+            return false;
+        }
+        library.put(id, new SubRule<>(id, clean, rule.body(), rule.rev()));
+        settle();
+        show(root);
+        return true;
+    }
+
+    /** The ids of the rule's sub-rules this edit made or changed, for the host's save. */
+    public List<Long> changedSubRules() {
+        List<Long> out = new ArrayList<>();
+        for (SubRule<K> rule : snapshot().subRules()) {
+            SubRule<K> before = baseline.get(rule.id());
+            if (before == null || !before.equals(rule)) {
+                out.add(rule.id());
+            }
+        }
+        return out;
     }
 
     /** The nodes in drawing order (the last on top). */

@@ -160,6 +160,29 @@ final class SubRuleLibrary {
     }
 
     /**
+     * {@code graph}, a rule of {@code controller}, as {@code player}'s editor gets it: with the other sub-rules of the
+     * network's controllers the player may edit added (up to {@link SubRule#HARD_MAX} in all), so the palette can offer
+     * them. The editor saves only the ones the rule uses.
+     */
+    static LogicGraph<LogicKey> offered(LogicControllerBlockEntity controller, LogicGraph<LogicKey> graph,
+            Player player) {
+        Map<Long, SubRule<LogicKey>> library = of(controller, player);
+        if (library.isEmpty()) {
+            return graph;
+        }
+        List<SubRule<LogicKey>> rules = new ArrayList<>(graph.subRules());
+        for (SubRule<LogicKey> rule : library.values()) {
+            if (rules.size() >= SubRule.HARD_MAX) {
+                break;
+            }
+            if (graph.subRule(rule.id()).isEmpty()) {
+                rules.add(rule);
+            }
+        }
+        return graph.withSubRules(rules);
+    }
+
+    /**
      * {@code graph} from outside the network, with its sub-rules set against the network's ({@link SubRules#adopt}).
      * Looks at every controller on the network, so an import never shares an id with a different version anywhere;
      * {@link SubRules#adopt} only renames, so nothing of another player's controller reaches the importer.

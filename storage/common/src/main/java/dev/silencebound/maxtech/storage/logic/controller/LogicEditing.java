@@ -242,7 +242,8 @@ public final class LogicEditing {
         LogicWorker worker = controller.worker();
         int index = session.index;
         boolean exists = index < worker.size();
-        LogicGraph<LogicKey> graph = exists ? worker.graph(index) : LogicGraph.empty();
+        LogicGraph<LogicKey> graph = SubRuleLibrary.offered(controller,
+                exists ? worker.graph(index) : LogicGraph.empty(), session.player);
         NetworkState network = controller.network();
         List<EditorNote> notes = List.of();
         if (exists) {

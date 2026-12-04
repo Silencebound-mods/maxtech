@@ -1089,6 +1089,40 @@ public final class SubRules {
     }
 
     /**
+     * The problems inside sub-rule body {@code body} as the editor shows them while the sub-rule is open: the body
+     * compiled with its input nodes standing in for whatever the sub-rule node gets, nested sub-rules from
+     * {@code rules} inlined (their problems on their nodes). An input fed from an input node counts as wired, and
+     * problems that only the rule using the sub-rule can have (an unwired sub-rule input) are left out. Allocates; for
+     * the editor, not per run.
+     */
+    public static <K> List<GraphError> bodyErrors(LogicGraph<K> body, List<SubRule<K>> rules, int maxNodes) {
+        Expanded<K> expanded = expand(body.withSubRules(rules), maxNodes);
+        List<GraphError> errors = new ArrayList<>();
+        for (GraphError error : expanded.errors()) {
+            if (!error.key().equals(OUTSIDE)) {
+                errors.add(error);
+            }
+        }
+        if (errors.isEmpty()) {
+            errors.addAll(outside(LogicCompiler.compileFlat(expanded.graph(), maxNodes).errors(), expanded.origin()));
+        }
+        Set<String> fedInside = new HashSet<>();
+        for (Wire wire : body.wires()) {
+            LogicNode<K> from = body.node(wire.from());
+            if (from != null && from.type().op() == Op.SUBRULE_INPUT) {
+                fedInside.add(wire.to() + "/" + wire.input());
+            }
+        }
+        List<GraphError> out = new ArrayList<>(errors.size());
+        for (GraphError error : errors) {
+            if (!fedInside.contains(error.node() + "/" + error.port())) {
+                out.add(error);
+            }
+        }
+        return out;
+    }
+
+    /**
      * Adds the sub-rules of {@code graph} to {@code library} (by id), for the host's list of a network's sub-rules:
      * where two versions of one id differ, the one with the higher {@link SubRule#rev} stays, on a tie the one found
      * first (the host walks its controllers in a fixed order).

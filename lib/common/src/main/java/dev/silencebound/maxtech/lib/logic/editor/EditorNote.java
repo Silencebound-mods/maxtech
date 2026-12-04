@@ -58,11 +58,15 @@ public record EditorNote(int node, String port, String key, String arg, boolean 
      * when no device carries it, and for a device switch whose label holds only devices that cannot be turned off.
      */
     public static List<EditorNote> of(CompileResult<?> result, Labels labels) {
+        return of(result.errors(), result.source(), labels);
+    }
+
+    /** The notes of {@code errors} on {@code graph}, with its label warnings (a sub-rule's inside, canvas batch 2). */
+    public static List<EditorNote> of(List<GraphError> errors, LogicGraph<?> graph, Labels labels) {
         List<EditorNote> notes = new ArrayList<>();
-        for (GraphError error : result.errors()) {
+        for (GraphError error : errors) {
             notes.add(new EditorNote(error.node(), error.port(), error.key(), error.arg(), true));
         }
-        LogicGraph<?> graph = result.source();
         for (LogicNode<?> node : graph.nodes()) {
             for (SettingSpec spec : node.type().settings()) {
                 if (spec.kind() != SettingKind.LABEL || !SettingRules.shows(node.type(), node.settings(), spec)

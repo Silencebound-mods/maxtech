@@ -63,7 +63,8 @@ public final class LogicCompiler {
         return new CompileResult<>(graph, flat.graph(), SubRules.outside(flat.errors(), expanded.origin()));
     }
 
-    private static <K> CompileResult<K> compileFlat(LogicGraph<K> graph, int maxNodes) {
+    /** Compiles {@code graph} as it is, sub-rule nodes and all ({@link SubRules#bodyErrors} checks a body so). */
+    static <K> CompileResult<K> compileFlat(LogicGraph<K> graph, int maxNodes) {
         List<GraphError> errors = new ArrayList<>();
         List<LogicNode<K>> nodes = graph.nodes();
         int n = nodes.size();

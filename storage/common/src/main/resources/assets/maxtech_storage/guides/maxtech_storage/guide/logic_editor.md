@@ -22,3 +22,10 @@ pauses it. A graph holds <Config key="logic.maxNodes" /> nodes at most; Undo and
 Wires and nodes show live values, and the line at the bottom says how the last run went. The top bar has **History**,
 **Simulate** and **Revert** (see [Testing rules](logic_controller.md#testing-rules)). A graph another player has open
 opens read only.
+
+## Sub-rules
+
+Select nodes and press the sub-rule tool at the bottom left to fold them into one node: the wires that crossed the
+selection become its inputs and outputs. Double-click the node to edit inside; the bar at the top leads back out, and
+a click on its last part renames the sub-rule. Every rule on the network can use it from the palette's **Sub-rules**,
+and a saved change inside reaches all of them. A sub-rule runs and costs exactly like the nodes it holds.
