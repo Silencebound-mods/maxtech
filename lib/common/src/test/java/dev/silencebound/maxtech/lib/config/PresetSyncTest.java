@@ -109,6 +109,73 @@ class PresetSyncTest {
         assertEquals(250, config.values.get("scheduler.ownerBudgetMicros"));
     }
 
+    @Test
+    void datapackValueBeatsThePresetAndLeavesWhenTheFileGoes() {
+        sync.sync(configPath);
+        sync.setOverlay(Map.of("scheduler.ownerBudgetMicros", 400));
+
+        assertEquals(400, config.values.get("scheduler.ownerBudgetMicros"));
+
+        sync.setOverlay(Map.of());
+
+        assertEquals(250, config.values.get("scheduler.ownerBudgetMicros"), "untouched value back to the preset");
+    }
+
+    @Test
+    void overlayBeforeTheFileLoadsAppliesOnLoad() {
+        sync.setOverlay(Map.of("scheduler.ownerBudgetMicros", 400));
+        assertEquals(0, config.saves, "nothing to apply to before the first load");
+
+        sync.sync(configPath);
+
+        assertEquals(400, config.values.get("scheduler.ownerBudgetMicros"));
+    }
+
+    @Test
+    void handEditedValueSurvivesADatapackReloadAndIsLoggedOncePerReload() {
+        List<String> infos = new ArrayList<>();
+        sync.infoLog(infos::add);
+        sync.sync(configPath);
+        sync.setOverlay(Map.of("scheduler.ownerBudgetMicros", 400));
+        config.values.put("scheduler.ownerBudgetMicros", 123);
+        sync.sync(configPath);
+
+        sync.setOverlay(Map.of("scheduler.ownerBudgetMicros", 500));
+        sync.sync(configPath);
+        sync.sync(configPath);
+
+        assertEquals(123, config.values.get("scheduler.ownerBudgetMicros"));
+        assertEquals(1, infos.size(), infos.toString());
+        assertTrue(infos.get(0).contains("scheduler.ownerBudgetMicros"), infos.toString());
+    }
+
+    @Test
+    void revertingTheEditHandsTheValueToTheDatapack() {
+        sync.sync(configPath);
+        sync.setOverlay(Map.of("scheduler.ownerBudgetMicros", 400));
+        config.values.put("scheduler.ownerBudgetMicros", 123);
+        sync.sync(configPath);
+
+        config.values.put("scheduler.ownerBudgetMicros", 400);
+        sync.setOverlay(Map.of("scheduler.ownerBudgetMicros", 500));
+
+        assertEquals(500, config.values.get("scheduler.ownerBudgetMicros"));
+    }
+
+    @Test
+    void customIgnoresTheDatapack() {
+        List<String> infos = new ArrayList<>();
+        sync.infoLog(infos::add);
+        config.values.put("preset", PresetConfig.CUSTOM_PRESET);
+        config.values.put("scheduler.ownerBudgetMicros", 300);
+        sync.sync(configPath);
+
+        sync.setOverlay(Map.of("scheduler.ownerBudgetMicros", 400));
+
+        assertEquals(300, config.values.get("scheduler.ownerBudgetMicros"));
+        assertEquals(1, infos.size(), infos.toString());
+    }
+
     /** Map-backed stand-in whose save() fires the load listeners, as NeoForge's reload does. */
     private final class FakeConfig implements ConfigFile {
         final Map<String, Object> defaults = new LinkedHashMap<>();

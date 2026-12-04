@@ -32,3 +32,15 @@ Option 1, chosen by the owner on 2026-09-29. Built-in presets live in `<mod>/com
 ## Multi-mod use (2026-09-29)
 
 Every suite mod with balance values gets its own preset-backed server config through core's `PresetConfig`; core keeps the only implementation. A mod ships its built-in presets at `<modid>/presets/<name>.json` in its `common` resources, server owners override them in `config/<modid>/presets/`, and the state file is named after that mod's config file (`<modid>-server-preset.json`). Each mod has its own `preset` value, so mods can run different presets; the rules above apply to each mod on its own. Addons pass a class from their own jar so core can read their preset resources.
+
+## Datapack balance files (2026-12-04)
+
+Pack-maker features (owner decisions 2026-12-01): a world's datapacks can set balance values in
+`data/<namespace>/<modid>/balance/*.json`, flat objects with the same keys as the preset JSON. Precedence, highest
+first: values edited in the server config, datapack balance files (later pack wins; within a pack, file name order), the
+preset picked by `preset` (a file in `config/<modid>/presets/` replaces or adds one), the built-in presets. The
+datapack values join the preset's target values, so the state file still tells edits from untouched values; they are
+written to the config file on server start and `/reload`, and readers keep using the usual suppliers. `custom` ignores
+them, as it ignores presets. Unknown keys and wrong types are logged once per reload; an edited value that hides a
+datapack value is logged once per reload at info level. Clients get changed values on their next join, as with any
+server config change.
