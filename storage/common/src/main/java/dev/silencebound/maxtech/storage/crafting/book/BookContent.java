@@ -254,7 +254,7 @@ public final class BookContent {
         ModContent.CONTENT.translation(LOADING_RECIPE, "Loading recipe...");
         ModContent.CONTENT.translation(SEARCH_NETWORK, "Search the network");
         ModContent.CONTENT.translation(SEARCH_HELP,
-                "Search tags, all must match:\n@name  mod or machine\n#tag  item tag\n>item  output (out:)\n<item  input (in:)\nmachine:name  machine only\n\"two words\"  one term");
+                "Search tags, all must match:\n@name  mod or machine\n#tag  tag of an output or input\n>item  output (out:)\n<item  input (in:)\n>#tag <#tag  tag of an output, of an input\nmachine:name  machine only\n\"two words\"  one term");
         ModContent.CONTENT.translation(MACHINES_YOURS, "Your machines");
         ModContent.CONTENT.translation(MACHINES_ALL, "All machines");
         ModContent.CONTENT.translation(MACHINES_HINT,
