@@ -11,6 +11,8 @@ import dev.silencebound.maxtech.storage.neoforge.compat.create.CreateDetect;
 import dev.silencebound.maxtech.storage.neoforge.compat.create.StockLinkContent;
 import dev.silencebound.maxtech.storage.neoforge.compat.curios.CuriosCarriedSource;
 import dev.silencebound.maxtech.storage.neoforge.compat.curios.CuriosSlots;
+import dev.silencebound.maxtech.storage.neoforge.compat.ftbquests.FtbQuestsCompat;
+import dev.silencebound.maxtech.storage.neoforge.compat.ftbquests.FtbQuestsLang;
 import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.ChemicalCellContent;
 import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.MekanismDetect;
 import dev.silencebound.maxtech.storage.neoforge.compat.polymorph.PolymorphCompat;
@@ -45,6 +47,9 @@ public final class MaxtechStorageNeoForge {
         }
         if (ModList.get().isLoaded(ChemicalCellContent.MEKANISM)) {
             MekanismDetect.register();
+        }
+        if (ModList.get().isLoaded(FtbQuestsLang.MOD_ID)) {
+            FtbQuestsCompat.install();
         }
         RefinedStorageCompat.init();
         PolymorphCompat.install(ModList.get().isLoaded(PolymorphCompat.MOD_ID));

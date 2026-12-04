@@ -65,6 +65,11 @@ final class StorageIndex implements StorageContents {
     /** The network's observer (research), told about every change with its delta; set once by the network. */
     @Nullable
     NetworkObserver observer;
+    /** The network this index belongs to, for {@link #contentHook}; set once by the network. */
+    @Nullable
+    NetworkState network;
+    /** The quest hook ({@link NetworkState#hookContents}); null without one, so a change costs one null check. */
+    static NetworkState.@Nullable ContentHook contentHook;
     /** Where overflow a provider destroyed goes (the network's recovery bin); set once by the network. */
     StorageProvider.@Nullable Listener voids;
     /** Views of this storage in other networks, told every committed change of a provider that is no view. */
@@ -198,6 +203,10 @@ final class StorageIndex implements StorageContents {
         }
         if (observer != null) {
             observer.keyChanged(interned, total, delta);
+        }
+        NetworkState.ContentHook hook = contentHook;
+        if (hook != null && network != null) {
+            hook.changed(network, interned);
         }
         if (!keyListeners.isEmpty()) {
             ObjectArrayList<KeyListener> listening = keyListeners.get(interned);

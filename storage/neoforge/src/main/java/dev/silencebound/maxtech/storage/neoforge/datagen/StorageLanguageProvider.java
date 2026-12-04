@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageConfigNames;
 import dev.silencebound.maxtech.storage.dev.DevCommands;
 import dev.silencebound.maxtech.storage.neoforge.compat.ae2.Ae2Lang;
+import dev.silencebound.maxtech.storage.neoforge.compat.ftbquests.FtbQuestsLang;
 import dev.silencebound.maxtech.storage.logic.template.BuiltInTemplates;
 import dev.silencebound.maxtech.lib.logic.template.LogicTemplate;
 import dev.silencebound.maxtech.storage.neoforge.compat.viewer.StorageRecipeViews;
@@ -47,6 +48,8 @@ final class StorageLanguageProvider extends ContentLanguageProvider {
         DevCommands.translations().forEach(this::add);
         // The network bridge's AE2 side; Ae2Lang holds no AE2 classes.
         Ae2Lang.translations().forEach(this::add);
+        // FTB Quests' task and reward names; FtbQuestsLang holds no FTB classes.
+        FtbQuestsLang.translations().forEach(this::add);
         // Names and tooltips of every config value and section for NeoForge's config screen.
         ConfigTranslations.english(MaxtechStorage.MOD_ID, StorageConfigNames.NAMES).forEach(this::add);
     }

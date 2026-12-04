@@ -361,6 +361,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         Function<NetworkState, @Nullable NetworkObserver> factory = observers;
         observer = factory == null ? null : factory.apply(this);
         index.observer = observer;
+        index.network = this;
         index.voids = new StorageProvider.Listener() {
             @Override
             public void changed(StoredKey<?> key, long delta) {
@@ -376,6 +377,23 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
             }
         };
         recipes.link(this::linkedRecipes);
+    }
+
+    /**
+     * Told about every committed change of any network's totals (quest tasks, {@code compat.ftbquests}). One per game;
+     * must only check whether it cares about {@code key} and return, since it runs on every change. Server thread.
+     */
+    @FunctionalInterface
+    public interface ContentHook {
+        void changed(NetworkState network, StoredKey<?> key);
+    }
+
+    /**
+     * Installs the content hook, or removes it with null; during mod construction, or on the server thread in tests.
+     * Unlike {@link #observeNetworks}, it reaches networks created before the call too.
+     */
+    public static void hookContents(@Nullable ContentHook hook) {
+        StorageIndex.contentHook = hook;
     }
 
     /**

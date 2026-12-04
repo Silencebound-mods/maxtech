@@ -74,5 +74,14 @@ versionRange = "[1.2.0,)"
 ordering = "NONE"
 side = "BOTH"
 
+# FTB Quests tasks (network stock, research) and a research reward (compat.ftbquests), installed only when FTB Quests
+# is loaded. The minimum is the version it is compiled against.
+[[dependencies.maxtech_storage]]
+modId = "ftbquests"
+type = "optional"
+versionRange = "[2101.1.39,)"
+ordering = "NONE"
+side = "BOTH"
+
 [[accessTransformers]]
 file = "META-INF/accesstransformer.cfg"
