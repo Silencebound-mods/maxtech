@@ -90,6 +90,27 @@ final class SubRuleLibrary {
     }
 
     /**
+     * Rule {@code index} of {@code controller} as the editor gets it: with the network's other sub-rules added (up to
+     * {@link SubRule#HARD_MAX} in all), so the palette can offer them. The editor saves only the ones the rule uses.
+     */
+    static LogicGraph<LogicKey> offered(LogicControllerBlockEntity controller, int index, LogicGraph<LogicKey> graph) {
+        Map<Long, SubRule<LogicKey>> library = of(controller, index);
+        if (library.isEmpty()) {
+            return graph;
+        }
+        List<SubRule<LogicKey>> rules = new ArrayList<>(graph.subRules());
+        for (SubRule<LogicKey> rule : library.values()) {
+            if (rules.size() >= SubRule.HARD_MAX) {
+                break;
+            }
+            if (graph.subRule(rule.id()).isEmpty()) {
+                rules.add(rule);
+            }
+        }
+        return graph.withSubRules(rules);
+    }
+
+    /**
      * {@code graph} from outside the network, with its sub-rules set against the network's ({@link SubRules#adopt}).
      */
     static LogicGraph<LogicKey> adopt(LogicControllerBlockEntity controller, LogicGraph<LogicKey> graph) {

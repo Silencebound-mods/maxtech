@@ -35,7 +35,9 @@ public final class CanvasOverlay {
     public static final int TOOL_SPREAD_H = 3;
     public static final int TOOL_SPREAD_V = 4;
     public static final int TOOL_TIDY = 5;
-    public static final int TOOLS = 6;
+    /** Makes the selection a sub-rule (canvas batch 2). */
+    public static final int TOOL_SUBRULE = 6;
+    public static final int TOOLS = 7;
     public static final int TOOL_WIDTH = 14;
 
     private CanvasOverlay() {

@@ -21,9 +21,12 @@ import dev.silencebound.maxtech.lib.logic.NodeGroup;
 import dev.silencebound.maxtech.lib.logic.NodeSettings;
 import dev.silencebound.maxtech.lib.logic.NodeType;
 import dev.silencebound.maxtech.lib.logic.NodeTypes;
+import dev.silencebound.maxtech.lib.logic.Op;
 import dev.silencebound.maxtech.lib.logic.Port;
 import dev.silencebound.maxtech.lib.logic.PortType;
 import dev.silencebound.maxtech.lib.logic.Sequences;
+import dev.silencebound.maxtech.lib.logic.SubRule;
+import dev.silencebound.maxtech.lib.logic.SubRules;
 import dev.silencebound.maxtech.lib.logic.Wire;
 import dev.silencebound.maxtech.lib.logic.editor.CanvasEdits;
 import dev.silencebound.maxtech.lib.logic.editor.EditorGraph;
@@ -47,6 +50,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import net.minecraft.ChatFormatting;
@@ -151,7 +155,13 @@ public final class NodeCanvas<K> {
     /** Whether the palette lists every node type or only the common ones; remembered for the player. */
     private boolean paletteAll = LogicEditorPrefs.paletteAll();
     private List<Palette.Row> rows = Palette.rows(paletteAll);
-    private final boolean[] accepts = new boolean[Palette.rows(true).size()];
+    private boolean[] accepts = new boolean[Palette.rows(true).size()];
+    /** Sub-rule rows' names fitted to the palette, by sub-rule id. */
+    private final Map<Long, String> subRuleTitles = new HashMap<>();
+    /** The sub-rule a palette drag places; 0 for a plain node type. */
+    private long paletteSubRule;
+    /** The sub-rule being renamed from the breadcrumb; 0 for none. */
+    private long renamingRule;
     private final List<Component> reasons = new ArrayList<>(accepts.length);
     private boolean centred;
     private final QuickAddMenu quick = new QuickAddMenu();
@@ -298,6 +308,40 @@ public final class NodeCanvas<K> {
         return title == null ? type.id() : title;
     }
 
+    /** The full title of {@code node}: a sub-rule node shows its sub-rule's name. */
+    public String nodeTitle(LogicNode<?> node) {
+        if (node.type().op() == Op.SUBRULE) {
+            String name = node.settings().text(SubRules.NAME).orElse("");
+            if (!name.isEmpty()) {
+                return name;
+            }
+        }
+        return title(node.type());
+    }
+
+    /** The palette's rows now: the node types, then the sub-rule rows (canvas batch 2). */
+    private void rebuildRows() {
+        List<Palette.Row> next = new ArrayList<>(Palette.rows(paletteAll));
+        EditorGraph<K> current = graph;
+        subRuleTitles.clear();
+        if (current != null) {
+            List<Palette.Row> extra = Palette.subRuleRows(!current.path().isEmpty(), current.subRules(),
+                    current.path());
+            for (Palette.Row row : extra) {
+                if (row.subRule() != 0) {
+                    subRuleTitles.put(row.subRule(),
+                            TextFit.fit(row.name(), palette.bodyWidth() - PALETTE_TEXT - 1, font::width));
+                }
+            }
+            next.addAll(extra);
+        }
+        rows = next;
+        if (accepts.length < rows.size()) {
+            accepts = new boolean[rows.size()];
+        }
+        palette.setContentHeight(rows.size() * ROW);
+    }
+
     // ---- the graph
 
     /** The graph being edited; null until it arrives. */
@@ -429,7 +473,7 @@ public final class NodeCanvas<K> {
             heights.put(node.id(), NodeLayout.height(inPorts.get(node.id()).size(), outPorts.get(node.id()).size(),
                     LiveLine.has(node.type())));
             String summary = NodeArt.summary(node, keyName);
-            String title = title(node.type());
+            String title = nodeTitle(node);
             int width = NodeLayout.width(font.width(title),
                     Math.max(font.width(summary), NodeArt.liveSampleWidth(font, node)));
             widths.put(node.id(), width);
@@ -454,7 +498,15 @@ public final class NodeCanvas<K> {
             renaming = -1;
         }
         LogicGraph<K> snapshot = current.snapshot();
-        notes = EditorNote.of(LogicCompiler.compile(snapshot, host.maxNodes()), host.labels());
+        if (current.path().isEmpty()) {
+            notes = EditorNote.of(LogicCompiler.compile(snapshot, host.maxNodes()), host.labels());
+        } else {
+            // Inside a sub-rule: its own problems, on its own nodes.
+            LogicGraph<K> level = new LogicGraph<>(current.nodes(), current.wires(), current.groups());
+            notes = EditorNote.of(SubRules.bodyErrors(level, snapshot.subRules(), host.maxNodes()), level,
+                    host.labels());
+        }
+        rebuildRows();
         errors = 0;
         for (EditorNote note : notes) {
             errors += note.error() ? 1 : 0;
@@ -676,6 +728,12 @@ public final class NodeCanvas<K> {
      */
     public <V> void live(long runs, List<V> values, LiveReader<V> reader, @Nullable Component line,
             List<Component> steps, int[] stepNodes) {
+        EditorGraph<K> current = graph;
+        if (current != null && !current.path().isEmpty()) {
+            // Values and steps name the rule's own nodes; inside a sub-rule none of them is shown.
+            dropLive();
+            return;
+        }
         this.live = true;
         this.runs = runs;
         liveValues.clear();
@@ -697,6 +755,15 @@ public final class NodeCanvas<K> {
     /** Forgets the live values until the host sends new ones. */
     public void clearLive() {
         live = false;
+    }
+
+    /** Drops the live values and the why line, which name the rule's own nodes, while a sub-rule is shown. */
+    private void dropLive() {
+        live = false;
+        liveValues.clear();
+        whyNodes = new int[0];
+        whyLines = List.of();
+        whyLine = null;
     }
 
     /** Remakes the live lines while a delay counts down; call each tick. */
@@ -831,8 +898,8 @@ public final class NodeCanvas<K> {
             int y = palette.screenY(i * ROW);
             int x = palette.bodyLeft();
             if (row.type().isEmpty()) {
-                TextScale.text(graphics, font, I18n.get(row.category().nameKey()), x, y + ROW_TEXT,
-                        NodeArt.categoryColour(NodeLook.category(row.category())), false);
+                TextScale.text(graphics, font, I18n.get(row.name().isEmpty() ? row.category().nameKey() : row.name()),
+                        x, y + ROW_TEXT, NodeArt.categoryColour(NodeLook.category(row.category())), false);
                 continue;
             }
             NodeType type = row.type().get();
@@ -842,13 +909,17 @@ public final class NodeCanvas<K> {
             }
             graphics.fill(x + 1, y + ROW_TEXT + 2, x + 4, y + ROW_TEXT + 5,
                     usable ? NodeArt.categoryColour(NodeLook.category(type)) : Accent.palette().dim());
-            TextScale.text(graphics, font, paletteTitles.getOrDefault(type, ""), x + 7, y + ROW_TEXT,
+            String shown = row.subRule() != 0
+                    ? subRuleTitles.getOrDefault(row.subRule(), "")
+                    : paletteTitles.getOrDefault(type, "");
+            TextScale.text(graphics, font, shown, x + 7, y + ROW_TEXT,
                     usable ? AccentFrame.text() : Accent.palette().dim(), false);
+            String full = row.subRule() != 0 ? row.name() : title(type);
             if (i == hovered && filtering && !accepts[i] && i < reasons.size()) {
-                tooltip = List.of(Component.literal(title(type)), reasons.get(i));
+                tooltip = List.of(Component.literal(full), reasons.get(i));
             } else if (i == hovered) {
                 // The whole name and what the node does.
-                tooltip = List.of(Component.literal(title(type)),
+                tooltip = List.of(Component.literal(full),
                         Component.translatable(type.descriptionKey()).withStyle(ChatFormatting.GRAY));
             }
         }
@@ -1051,11 +1122,11 @@ public final class NodeCanvas<K> {
         if (overBody && liveTip != null && ry >= NodeLayout.LIVE_TOP - 1 && ry < NodeLayout.LIVE_TOP + 9) {
             tooltip = liveTip;
         }
-        String fullTitle = title(node.type());
+        String fullTitle = nodeTitle(node);
         if (hovered && !fullTitle.equals(shownTitle) && NodeLayout.onHeader(width, cx - node.x(), ry)) {
             tooltip = List.of(Component.literal(fullTitle));
         }
-        if (host.pinned(node.id())) {
+        if (atRoot() && host.pinned(node.id())) {
             // Pinned to the host's overview: a small mark at the title's right end, left of a note badge.
             int px = x + width - (error || warning ? 15 : 8);
             graphics.fill(px + 1, y + 3, px + 5, y + 7, PIN_MARK);
@@ -1320,6 +1391,10 @@ public final class NodeCanvas<K> {
             commitRename();
             return true;
         }
+        if (renamingRule != 0) {
+            commitRuleRename();
+            return true;
+        }
         if (quick.isOpen()) {
             NodeType picked = button == 0 ? quick.click(ux, uy) : null;
             if (picked != null) {
@@ -1335,8 +1410,7 @@ public final class NodeCanvas<K> {
             // The heading switches between the common node types and all of them.
             paletteAll = !paletteAll;
             LogicEditorPrefs.setPaletteAll(paletteAll);
-            rows = Palette.rows(paletteAll);
-            palette.setContentHeight(rows.size() * ROW);
+            rebuildRows();
             if (drag == Drag.WIRE || pending) {
                 filterPalette();
             }
@@ -1349,6 +1423,7 @@ public final class NodeCanvas<K> {
                 boolean filtering = pending;
                 if (type.isPresent() && (!filtering || accepts[row])) {
                     paletteType = type.get();
+                    paletteSubRule = rows.get(row).subRule();
                     paletteTypeHeight = NodeLayout.height(NodeLook.inputs(type.get(), NodeSettings.empty()).size(),
                             NodeLook.outputs(type.get(), NodeSettings.empty()).size(), LiveLine.has(type.get()));
                     drag = Drag.PALETTE;
@@ -1396,6 +1471,9 @@ public final class NodeCanvas<K> {
                 updatePrimary();
             } else if (!selection.contains(id)) {
                 select(id);
+            }
+            if (doubleClick && node != null && node.type().op() == Op.SUBRULE && enter(id)) {
+                return true;
             }
             current.raise(id);
             if (node != null && host.editable() && selection.contains(id)) {
@@ -1498,11 +1576,18 @@ public final class NodeCanvas<K> {
      * to the canvas first.
      */
     public boolean modalOpen() {
-        return quick.isOpen() || renaming >= 0;
+        return quick.isOpen() || renaming >= 0 || renamingRule != 0;
     }
 
     /** A typed character for the quick-add search or a group title; whether it took it. */
     public boolean charTyped(int codepoint) {
+        if (renamingRule != 0) {
+            if (codepoint >= ' ' && codepoint != 127 && codepoint != 167 && codepoint != '%'
+                    && renameBuffer.length() < SubRule.MAX_NAME) {
+                renameBuffer += Character.toString(codepoint);
+            }
+            return true;
+        }
         if (renaming >= 0) {
             if (codepoint >= ' ' && codepoint != 127 && codepoint != 167
                     && renameBuffer.length() < NodeGroup.MAX_TITLE) {
@@ -1515,6 +1600,16 @@ public final class NodeCanvas<K> {
 
     /** A key for the quick-add search or a group title (they take every key while open); whether it took it. */
     public boolean keyPressed(int key) {
+        if (renamingRule != 0) {
+            if (key == InputConstants.KEY_ESCAPE) {
+                renamingRule = 0;
+            } else if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
+                commitRuleRename();
+            } else if (key == InputConstants.KEY_BACKSPACE && !renameBuffer.isEmpty()) {
+                renameBuffer = renameBuffer.substring(0, renameBuffer.length() - 1);
+            }
+            return true;
+        }
         if (renaming >= 0) {
             if (key == InputConstants.KEY_ESCAPE) {
                 renaming = -1;
@@ -1592,7 +1687,156 @@ public final class NodeCanvas<K> {
                 && ux < lastTool.x() + lastTool.width()) {
             return true;
         }
+        if (crumbAt(ux, uy) >= 0) {
+            return true;
+        }
         return mapShown() && inBox(mapBox(), ux, uy);
+    }
+
+    // ---- sub-rules (canvas batch 2)
+
+    /**
+     * Shows the inside of sub-rule node {@code id}; false when it is no sub-rule node or its sub-rule is unknown or
+     * already open. The breadcrumb at the top left leads back out.
+     */
+    public boolean enter(int id) {
+        EditorGraph<K> current = graph;
+        if (current == null || !current.enter(id)) {
+            return false;
+        }
+        levelChanged();
+        return true;
+    }
+
+    /** Goes back out to {@code depth} sub-rules deep (0: the rule itself). */
+    public boolean leave(int depth) {
+        EditorGraph<K> current = graph;
+        if (current == null || !current.leave(depth)) {
+            return false;
+        }
+        levelChanged();
+        return true;
+    }
+
+    /** Whether the rule itself is shown, not a sub-rule's inside. */
+    public boolean atRoot() {
+        EditorGraph<K> current = graph;
+        return current == null || current.path().isEmpty();
+    }
+
+    private void levelChanged() {
+        dropLive();
+        renaming = -1;
+        renamingRule = 0;
+        selectedWire = null;
+        select(-1);
+        refresh();
+        fitAll();
+    }
+
+    /** The breadcrumb's labels: the rule, then each sub-rule entered; empty at the rule itself. */
+    private List<String> crumbLabels() {
+        EditorGraph<K> current = graph;
+        if (current == null || current.path().isEmpty()) {
+            return List.of();
+        }
+        List<String> labels = new ArrayList<>(current.path().size() + 1);
+        labels.add(I18n.get(EditorLang.SUBRULE_ROOT));
+        for (long id : current.path()) {
+            labels.add(current.subRule(id).map(SubRule::name).orElse("?"));
+        }
+        if (renamingRule != 0) {
+            labels.set(labels.size() - 1, renameBuffer + "_");
+        }
+        return labels;
+    }
+
+    /** Breadcrumb segment {@code i} of {@code labels}, left to right at the view's top left. */
+    private LayoutCheck.Box crumb(List<String> labels, int i) {
+        int x = view.viewX() + CanvasOverlay.INSET;
+        for (int k = 0; k < i; k++) {
+            x += crumbWidth(labels.get(k)) + CanvasOverlay.GAP;
+        }
+        return new LayoutCheck.Box("crumb " + i, x, view.viewY() + CanvasOverlay.INSET, crumbWidth(labels.get(i)),
+                CanvasOverlay.BUTTON);
+    }
+
+    private int crumbWidth(String label) {
+        return Math.min(font.width(label), 96) + 8;
+    }
+
+    /** The breadcrumb segment at screen point ({@code ux}, {@code uy}); -1 for none. */
+    private int crumbAt(double ux, double uy) {
+        List<String> labels = crumbLabels();
+        for (int i = 0; i < labels.size(); i++) {
+            if (inBox(crumb(labels, i), ux, uy)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private void drawCrumbs(GuiGraphicsExtractor graphics, int mx, int my) {
+        List<String> labels = crumbLabels();
+        for (int i = 0; i < labels.size(); i++) {
+            LayoutCheck.Box box = crumb(labels, i);
+            boolean last = i == labels.size() - 1;
+            boolean hovered = inBox(box, mx, my) && !quick.contains(mx, my);
+            String label = TextFit.fit(labels.get(i), box.width() - 8, font::width);
+            Accent.button(graphics, font, box.x(), box.y(), box.width(), box.height(), Component.literal(label),
+                    hovered && (!last || host.editable()));
+            if (hovered) {
+                tooltip = last
+                        ? List.of(Component.translatable(EditorLang.SUBRULE_RENAME),
+                                Component.translatable(EditorLang.SUBRULE_SHARED).withStyle(ChatFormatting.GRAY))
+                        : List.of(Component.translatable(EditorLang.SUBRULE_CRUMB));
+            }
+        }
+    }
+
+    /** A click on breadcrumb segment {@code i}: back out to it, or rename the sub-rule shown (the last one). */
+    private void clickCrumb(int i) {
+        EditorGraph<K> current = graph;
+        if (current == null) {
+            return;
+        }
+        if (i < current.path().size()) {
+            leave(i);
+        } else if (host.editable()) {
+            long id = current.path().get(current.path().size() - 1);
+            renamingRule = id;
+            renameBuffer = current.subRule(id).map(SubRule::name).orElse("");
+        }
+    }
+
+    private void commitRuleRename() {
+        long id = renamingRule;
+        String name = renameBuffer.strip();
+        renamingRule = 0;
+        host.change(g -> g.renameSubRule(id, name));
+    }
+
+    /** Makes the selection a sub-rule, or says why not. */
+    private void makeSubRule(EditorGraph<K> current) {
+        Set<Integer> ids = new HashSet<>(selection);
+        long id = ThreadLocalRandom.current().nextLong();
+        while (id == 0 || current.subRule(id).isPresent()) {
+            id = ThreadLocalRandom.current().nextLong();
+        }
+        long made = id;
+        String name = I18n.get(EditorLang.SUBRULE_DEFAULT, current.subRules().size() + 1);
+        List<String> refusal = new ArrayList<>();
+        if (host.change(g -> {
+            refusal.addAll(g.makeSubRule(ids, made, name));
+            return refusal.isEmpty();
+        })) {
+            selection.clear();
+            updatePrimary();
+            flash(Component.translatable(EditorLang.SUBRULE_MADE), StatusPalette.good());
+        } else if (!refusal.isEmpty()) {
+            flash(Component.translatable(refusal.get(0), refusal.subList(1, refusal.size()).toArray()),
+                    StatusPalette.bad());
+        }
     }
 
     private LayoutCheck.Box tool(int part) {
@@ -1605,7 +1849,7 @@ public final class NodeCanvas<K> {
             return false;
         }
         return switch (part) {
-            case CanvasOverlay.TOOL_GROUP -> !selection.isEmpty();
+            case CanvasOverlay.TOOL_GROUP, CanvasOverlay.TOOL_SUBRULE -> !selection.isEmpty();
             case CanvasOverlay.TOOL_LEFT, CanvasOverlay.TOOL_TOP -> selection.size() >= 2;
             case CanvasOverlay.TOOL_SPREAD_H, CanvasOverlay.TOOL_SPREAD_V -> selection.size() >= 3;
             default -> current.size() >= 2;
@@ -1637,6 +1881,11 @@ public final class NodeCanvas<K> {
     }
 
     private boolean clickControls(double ux, double uy) {
+        int crumb = crumbAt(ux, uy);
+        if (crumb >= 0) {
+            clickCrumb(crumb);
+            return true;
+        }
         double centreX = view.viewX() + view.viewWidth() / 2.0;
         double centreY = view.viewY() + view.viewHeight() / 2.0;
         for (int part = CanvasOverlay.MINUS; part <= CanvasOverlay.FIT; part++) {
@@ -1670,6 +1919,10 @@ public final class NodeCanvas<K> {
     private void runTool(int part) {
         EditorGraph<K> current = graph;
         if (current == null) {
+            return;
+        }
+        if (part == CanvasOverlay.TOOL_SUBRULE) {
+            makeSubRule(current);
             return;
         }
         if (part == CanvasOverlay.TOOL_GROUP) {
@@ -1733,7 +1986,7 @@ public final class NodeCanvas<K> {
             }
         }
         String[] toolTips = {EditorLang.TOOL_GROUP, EditorLang.TOOL_LEFT, EditorLang.TOOL_TOP, EditorLang.TOOL_SPREAD_H,
-                EditorLang.TOOL_SPREAD_V, EditorLang.TOOL_TIDY};
+                EditorLang.TOOL_SPREAD_V, EditorLang.TOOL_TIDY, EditorLang.TOOL_SUBRULE};
         for (int part = 0; part < CanvasOverlay.TOOLS; part++) {
             LayoutCheck.Box box = tool(part);
             boolean enabled = toolEnabled(part);
@@ -1748,6 +2001,7 @@ public final class NodeCanvas<K> {
         if (mapShown()) {
             drawMap(graphics);
         }
+        drawCrumbs(graphics, mx, my);
     }
 
     /** The tool's picture in the 14 x 12 button at ({@code x}, {@code y}), drawn with fills. */
@@ -1776,6 +2030,15 @@ public final class NodeCanvas<K> {
                 g.fill(x + 2, y + 2, x + 12, y + 3, c);
                 g.fill(x + 2, y + 9, x + 12, y + 10, c);
                 g.fill(x + 3, y + 5, x + 11, y + 7, c);
+            }
+            case CanvasOverlay.TOOL_SUBRULE -> {
+                // Three small nodes folding into one box.
+                g.outline(x + 6, y + 2, 7, 8, c);
+                g.fill(x + 8, y + 4, x + 11, y + 8, c);
+                g.fill(x + 1, y + 3, x + 4, y + 5, c);
+                g.fill(x + 1, y + 7, x + 4, y + 9, c);
+                g.fill(x + 4, y + 4, x + 6, y + 5, c);
+                g.fill(x + 4, y + 7, x + 6, y + 8, c);
             }
             default -> {
                 g.fill(x + 2, y + 5, x + 5, y + 8, c);
@@ -2013,7 +2276,9 @@ public final class NodeCanvas<K> {
 
     private void dropPalette(double ux, double uy) {
         NodeType type = paletteType;
+        long subRule = paletteSubRule;
         paletteType = null;
+        paletteSubRule = 0;
         EditorGraph<K> current = graph;
         if (type == null || current == null) {
             return;
@@ -2033,7 +2298,29 @@ public final class NodeCanvas<K> {
         } else {
             return;
         }
+        if (subRule != 0) {
+            addSubRule(current, subRule, NodeLayout.snap(x), NodeLayout.snap(y));
+            return;
+        }
         addNode(current, type, NodeLayout.snap(x), NodeLayout.snap(y));
+    }
+
+    /** Places a node running known sub-rule {@code id}. */
+    private void addSubRule(EditorGraph<K> current, long id, int x, int y) {
+        int maxNodes = host.maxNodes();
+        if (current.size() >= maxNodes) {
+            flash(Component.translatable(EditorLang.FULL, maxNodes), StatusPalette.bad());
+            return;
+        }
+        pending = false;
+        int[] added = {-1};
+        host.change(g -> {
+            added[0] = g.addSubRule(id, x, y);
+            return added[0] >= 0;
+        });
+        if (added[0] >= 0) {
+            select(added[0]);
+        }
     }
 
     private void addNode(EditorGraph<K> current, NodeType type, int x, int y) {

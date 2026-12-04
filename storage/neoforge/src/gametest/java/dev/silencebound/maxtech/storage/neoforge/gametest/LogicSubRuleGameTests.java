@@ -52,6 +52,7 @@ public final class LogicSubRuleGameTests {
         register("logic_subrule_change_reaches_the_network", LogicSubRuleGameTests::spreads);
         register("logic_subrule_export_carries_it", LogicSubRuleGameTests::export);
         register("logic_subrule_bad_data_refused", LogicSubRuleGameTests::refused);
+        register("logic_subrule_editor_offers_the_networks", LogicSubRuleGameTests::offered);
     }
 
     private LogicSubRuleGameTests() {
@@ -177,6 +178,36 @@ public final class LogicSubRuleGameTests {
             helper.assertTrue(to.worker().errors(imported.index()).isEmpty(),
                     "the import compiles: " + to.worker().errors(imported.index()));
             helper.assertValueEqual(carried.withId(ID), rule("exported").subRules().get(0), "the same sub-rule");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * The editor opening a rule of another controller on the network gets the network's sub-rules with it, for the
+     * palette; saving the rule without using them saves none.
+     */
+    private static void offered(GameTestHelper helper) {
+        LogicControllerBlockEntity first = LogicControllerGameTests.setUp(helper, "sr_offer");
+        ServerPlayer owner = LogicShareGameTests.near(helper, "sr_offer");
+        first.setOwner(OwnerRecord.of(owner));
+        LogicControllerBlockEntity second = LogicShareGameTests.second(helper, owner);
+        helper.startSequence().thenWaitUntil(() -> {
+            LogicControllerGameTests.network(helper, first);
+            LogicControllerGameTests.network(helper, second);
+        }).thenExecute(() -> {
+            first.worker().setGraph(0, "Uses it", rule("full"));
+            second.worker().setGraph(0, "Plain", LogicControllerGameTests.crossesNotify(COBBLE, 10, "plain"));
+            LogicShareGameTests.menu(owner, 3, second);
+            EditorPayloads.Graph opened = LogicShareGameTests.present(helper, LogicEditing.open(owner, 3, 0),
+                    "the editor");
+            LogicGraph<LogicKey> sent = LogicEditing.decode(helper.getLevel().registryAccess(), opened.graph())
+                    .orElseThrow();
+            helper.assertValueEqual(sent.subRules().size(), 1, "the network's sub-rule comes along");
+            helper.assertValueEqual(sent.subRules().get(0).id(), ID, "by id");
+            EditorPayloads.Saved saved = LogicShareGameTests.present(helper,
+                    LogicEditing.save(owner, save(helper, 3, SubRules.pruned(sent), List.of())), "an answer");
+            helper.assertTrue(saved.saved(), "saved: " + saved.refusal());
+            helper.assertValueEqual(second.worker().graph(0).subRules().size(), 0, "unused, so not saved");
             helper.succeed();
         });
     }

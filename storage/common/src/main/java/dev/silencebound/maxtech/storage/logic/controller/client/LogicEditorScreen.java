@@ -554,16 +554,19 @@ public final class LogicEditorScreen extends ExtractScreen {
         if (current == null || readOnly || Minecraft.getInstance().level == null) {
             return;
         }
-        // Pins of nodes deleted since are dropped; the server checks again.
+        // Pins of nodes deleted since are dropped (of the rule itself, even while a sub-rule is open); the server
+        // checks again.
+        LogicGraph<LogicKey> whole = current.snapshot();
         List<Integer> kept = new ArrayList<>(pins.size());
         for (int i = 0; i < pins.size(); i++) {
-            if (canvas.node(pins.getInt(i)) != null) {
+            if (whole.node(pins.getInt(i)) != null) {
                 kept.add(pins.getInt(i));
             }
         }
         Platform.get().network()
                 .sendToServer(new EditorPayloads.Save(menu.containerId, index, EditorHost.get().cleanLabel(name),
-                        LogicEditing.encode(Minecraft.getInstance().level.registryAccess(), current.snapshot()), kept));
+                        LogicEditing.encode(Minecraft.getInstance().level.registryAccess(), whole), kept,
+                        current.changedSubRules()));
     }
 
     /** Whether the graph only simulates its actions, as the server last said. */
@@ -985,7 +988,8 @@ public final class LogicEditorScreen extends ExtractScreen {
             }
             y += 3;
         }
-        if (!readOnly && maxPins > 0 && LiveLine.pin(node.type(), node.settings()).isPresent()) {
+        // Only the rule's own nodes pin; inside a sub-rule its nodes have ids of their own.
+        if (!readOnly && maxPins > 0 && canvas.atRoot() && LiveLine.pin(node.type(), node.settings()).isPresent()) {
             boolean pinned = pins.contains(node.id());
             controls.add(control(ControlKind.PIN, "", 0, y, width, 11, "",
                     Component.translatable(pinned ? EditorTexts.UNPIN : EditorTexts.PIN), null, 0, pinned));

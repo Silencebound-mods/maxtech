@@ -45,6 +45,19 @@ public final class EditorLang {
     public static final String TOOL_SPREAD_V = key("tool_spread_v", "Space the selected nodes evenly down");
     public static final String TOOL_TIDY = key("tool_tidy",
             "Tidy into columns, left to right (the selection, or the whole rule)");
+    // Sub-rules (canvas batch 2).
+    public static final String TOOL_SUBRULE = key("tool_subrule",
+            "Make the selected nodes a sub-rule: one node whose ports are the wires crossing the selection");
+    public static final String SUBRULE_DEFAULT = key("subrule_default", "Sub-rule %s");
+    public static final String SUBRULE_MADE = key("subrule_made", "Made a sub-rule; double-click it to see inside");
+    public static final String SUBRULES = key("subrules", "Sub-rules");
+    public static final String SUBRULE_PORTS = key("subrule_ports", "This sub-rule");
+    public static final String SUBRULE_ROOT = key("subrule_root", "Rule");
+    public static final String SUBRULE_CRUMB = key("subrule_crumb", "Back out to here");
+    public static final String SUBRULE_RENAME = key("subrule_rename",
+            "Click to rename this sub-rule; the new name shows in every rule on the network that uses it");
+    public static final String SUBRULE_SHARED = key("subrule_shared",
+            "Changes inside reach every rule on this network that uses this sub-rule when you save");
 
     private EditorLang() {
     }

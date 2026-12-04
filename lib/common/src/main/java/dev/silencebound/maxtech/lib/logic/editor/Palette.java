@@ -7,8 +7,10 @@ import dev.silencebound.maxtech.lib.logic.NodeType;
 import dev.silencebound.maxtech.lib.logic.NodeTypes;
 import dev.silencebound.maxtech.lib.logic.Port;
 import dev.silencebound.maxtech.lib.logic.PortType;
+import dev.silencebound.maxtech.lib.logic.SubRule;
 import dev.silencebound.maxtech.lib.logic.SubRules;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -26,8 +28,40 @@ public final class Palette {
     private Palette() {
     }
 
-    /** A palette row: a category heading ({@code type} empty) or a node type. */
-    public record Row(NodeCategory category, Optional<NodeType> type) {
+    /**
+     * A palette row: a category heading ({@code type} empty) or a node type. A sub-rule row (canvas batch 2) has the
+     * sub-rule node type, the sub-rule's id and its {@code name}; a heading with a {@code name} shows that lang key
+     * instead of the category's.
+     */
+    public record Row(NodeCategory category, Optional<NodeType> type, long subRule, String name) {
+        public Row(NodeCategory category, Optional<NodeType> type) {
+            this(category, type, 0, "");
+        }
+    }
+
+    /**
+     * The rows the palette adds for sub-rules: inside a sub-rule ({@code inside}) its input and output nodes under
+     * "This sub-rule", then the known sub-rules {@code rules} under "Sub-rules", leaving out the ones {@code entered}
+     * (a sub-rule cannot run itself). Empty when there is nothing to add.
+     */
+    public static List<Row> subRuleRows(boolean inside, List<? extends SubRule<?>> rules, Collection<Long> entered) {
+        List<Row> out = new ArrayList<>();
+        if (inside) {
+            out.add(new Row(NodeCategory.CHECK, Optional.empty(), 0, EditorLang.SUBRULE_PORTS));
+            out.add(new Row(NodeCategory.READ, Optional.of(NodeTypes.SUBRULE_INPUT)));
+            out.add(new Row(NodeCategory.ACT, Optional.of(NodeTypes.SUBRULE_OUTPUT)));
+        }
+        int heading = out.size();
+        for (SubRule<?> rule : rules) {
+            if (entered.contains(rule.id())) {
+                continue;
+            }
+            if (out.size() == heading) {
+                out.add(new Row(NodeCategory.CHECK, Optional.empty(), 0, EditorLang.SUBRULES));
+            }
+            out.add(new Row(NodeCategory.CHECK, Optional.of(NodeTypes.SUBRULE), rule.id(), rule.name()));
+        }
+        return out;
     }
 
     /** Every category with its node types under it, in registration order. */
