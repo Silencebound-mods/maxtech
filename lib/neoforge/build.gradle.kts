@@ -133,3 +133,22 @@ val checkTransferJar = tasks.register("checkTransferJar") {
     }
 }
 tasks.check { dependsOn(checkTransferJar) }
+
+// Lib's whole public api (common's and this project's api source sets) as one Javadoc site for the docs site
+// (scripts/wiki, /api/lib/). The vendored shim packages stay out; their types show as plain names.
+tasks.register<Javadoc>("apiJavadoc") {
+    group = "documentation"
+    description = "Javadoc of Lib's public api for the docs site."
+    val commonApi = common.the<SourceSetContainer>()["api"]
+    val neoforgeApi = sourceSets["api"]
+    source(commonApi.java, neoforgeApi.java)
+    exclude("**/shim/**")
+    classpath = files(commonApi.compileClasspath, commonApi.output, neoforgeApi.compileClasspath)
+    setDestinationDir(layout.buildDirectory.dir("docs/apiJavadoc").get().asFile)
+    title = "MaxTech Lib api"
+    (options as StandardJavadocDocletOptions).apply {
+        encoding = "UTF-8"
+        addStringOption("Xdoclint:none", "-quiet")
+        links("https://docs.oracle.com/en/java/javase/21/docs/api/")
+    }
+}
