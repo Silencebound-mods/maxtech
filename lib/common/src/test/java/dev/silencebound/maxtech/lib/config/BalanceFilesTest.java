@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
-import dev.silencebound.maxtech.lib.api.config.ConfigFile;
 import dev.silencebound.maxtech.lib.api.network.UnloadedChunkMode;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
@@ -19,7 +18,7 @@ import org.junit.jupiter.api.Test;
 
 /** Merge order and checks of datapack balance files ({@link BalanceFiles}). */
 class BalanceFilesTest {
-    private static final SpecFile FILE = new SpecFile();
+    private static final Spec FILE = new Spec();
 
     @Test
     void laterPackWinsWhateverTheFileNames() {
@@ -63,15 +62,41 @@ class BalanceFilesTest {
                 overlay.problems().toString());
     }
 
+    @Test
+    void valuesOutsideTheSpecsRangeAreReportedAndLeftOut() {
+        Map<String, JsonElement> values = new LinkedHashMap<>();
+        values.put("scheduler.ownerBudgetMicros", new JsonPrimitive(100_000_000));
+        values.put("networks.allowAnchors", new JsonPrimitive(false));
+
+        var overlay = BalanceFiles.overlay(List.of(source(0, "pack:range", values)), FILE, "preset");
+
+        assertEquals(Map.of("networks.allowAnchors", false), overlay.values());
+        assertEquals(1, overlay.problems().size(), overlay.problems().toString());
+        assertTrue(overlay.problems().get(0).contains("scheduler.ownerBudgetMicros")
+                && overlay.problems().get(0).contains("pack:range"), overlay.problems().toString());
+    }
+
+    @Test
+    void anOutOfRangeValueInALaterPackDoesNotHideAnEarlierValidOne() {
+        var overlay = BalanceFiles
+                .overlay(
+                        List.of(source(0, "a:a", Map.of("scheduler.ownerBudgetMicros", new JsonPrimitive(100))),
+                                source(1, "a:a", Map.of("scheduler.ownerBudgetMicros", new JsonPrimitive(0)))),
+                        FILE, "preset");
+
+        assertEquals(Map.of("scheduler.ownerBudgetMicros", 100), overlay.values());
+        assertEquals(1, overlay.problems().size());
+    }
+
     private static BalanceFiles.Source source(int pack, String name, Map<String, JsonElement> values) {
         return new BalanceFiles.Source(pack, name, "pack" + pack, values);
     }
 
     /** A spec with a few of Lib's paths; only paths() and defaultValue() are read. */
-    private static final class SpecFile implements ConfigFile {
+    static final class Spec implements ValidatedConfigFile {
         final Map<String, Object> defaults = new LinkedHashMap<>();
 
-        SpecFile() {
+        Spec() {
             defaults.put("preset", "standalone");
             defaults.put("networks.unloadedChunkMode", UnloadedChunkMode.TRUNCATE);
             defaults.put("networks.allowAnchors", true);
@@ -81,6 +106,11 @@ class BalanceFilesTest {
         @Override
         public Set<String> paths() {
             return defaults.keySet();
+        }
+
+        @Override
+        public boolean accepts(String path, Object value) {
+            return !path.equals("scheduler.ownerBudgetMicros") || ((Integer) value >= 1 && (Integer) value <= 10_000);
         }
 
         @Override

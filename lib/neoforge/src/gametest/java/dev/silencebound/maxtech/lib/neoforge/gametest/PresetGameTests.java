@@ -33,6 +33,7 @@ public final class PresetGameTests {
     private static final String NAME = "presets_complete";
     private static final String LANG = "config_lang_complete";
     private static final String BALANCE = "balance_datapack_overlay";
+    private static final String BALANCE_RANGE = "balance_datapack_range";
     private static final String BALANCE_KEY = "sync.listUpdatesPerSecond";
     private static final ResourceLocation STRUCTURE = MaxtechLib.id("empty_1x1x1");
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
@@ -42,6 +43,7 @@ public final class PresetGameTests {
         FUNCTIONS.register(NAME, () -> PresetGameTests::complete);
         FUNCTIONS.register(LANG, () -> PresetGameTests::langComplete);
         FUNCTIONS.register(BALANCE, () -> PresetGameTests::balanceOverlay);
+        FUNCTIONS.register(BALANCE_RANGE, () -> PresetGameTests::balanceRange);
     }
 
     private PresetGameTests() {
@@ -60,6 +62,42 @@ public final class PresetGameTests {
                 new FunctionGameTestInstance(
                         ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechLib.id(BALANCE)),
                         new TestData<>(environment, STRUCTURE, 20, 0, true)));
+        event.registerTest(MaxtechLib.id(BALANCE_RANGE),
+                new FunctionGameTestInstance(
+                        ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechLib.id(BALANCE_RANGE)),
+                        new TestData<>(environment, STRUCTURE, 20, 0, true)));
+    }
+
+    /**
+     * Datapack values the config spec rejects (out of range, wrong type) are ignored with one problem each and never go
+     * live; a valid datapack value survives a save as a datapack value, so a reload without the file hands it back to
+     * the preset instead of keeping it as an edit.
+     */
+    private static void balanceRange(GameTestHelper helper) {
+        ConfigFile file = ServerConfig.configFile();
+        if (file == null || !file.isLoaded()) {
+            throw new GameTestAssertException("Lib's server config is not loaded");
+        }
+        ResourceManager manager = helper.getLevel().getServer().getResourceManager();
+        Object before = file.get(BALANCE_KEY);
+        Object budget = file.get("scheduler.ownerBudgetMicros");
+        try {
+            List<String> problems = BalanceData.reload(manager, "balance_gametest_range");
+            helper.assertValueEqual(problems.size(), 3, "one problem per rejected value: " + problems);
+            helper.assertValueEqual(file.get(BALANCE_KEY), before, "the out-of-range value was ignored");
+            helper.assertValueEqual(file.get("scheduler.ownerBudgetMicros"), budget, "the huge value was ignored");
+            file.save();
+            helper.assertValueEqual(file.get(BALANCE_KEY), before, "unchanged after a save");
+
+            BalanceData.reload(manager, "balance_gametest");
+            helper.assertValueEqual(file.get(BALANCE_KEY), 9, "a valid datapack value applies");
+            file.save();
+            BalanceData.reload(manager, "balance_gametest_none");
+            helper.assertValueEqual(file.get(BALANCE_KEY), before, "no file: back on the preset, not kept as an edit");
+        } finally {
+            BalanceData.reload(manager, BalanceData.FOLDER);
+        }
+        helper.succeed();
     }
 
     /**

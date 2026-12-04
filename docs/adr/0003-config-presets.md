@@ -41,6 +41,6 @@ first: values edited in the server config, datapack balance files (later pack wi
 preset picked by `preset` (a file in `config/<modid>/presets/` replaces or adds one), the built-in presets. The
 datapack values join the preset's target values, so the state file still tells edits from untouched values; they are
 written to the config file on server start and `/reload`, and readers keep using the usual suppliers. `custom` ignores
-them, as it ignores presets. Unknown keys and wrong types are logged once per reload; an edited value that hides a
+them, as it ignores presets. Unknown keys, wrong types and values outside the config spec's range or validator (checked before anything is applied, so a rejected value never goes live or reads as an edit) are logged once per reload and ignored; an edited value that hides a
 datapack value is logged once per reload at info level. Clients get changed values on their next join, as with any
 server config change.

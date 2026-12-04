@@ -57,19 +57,31 @@ public final class BalanceData {
      * the problems found (each also logged once). The GameTests read a test folder through this.
      */
     public static List<String> reload(ResourceManager manager, String folder) {
-        return apply(read(manager, folder));
+        return apply(read(manager, folder, modIds()));
     }
 
-    private static Map<String, List<BalanceFiles.Source>> read(ResourceManager manager, String folder) {
+    private static List<String> modIds() {
+        List<String> ids = new ArrayList<>();
+        for (Entry entry : CONFIGS) {
+            ids.add(entry.modId());
+        }
+        return ids;
+    }
+
+    /**
+     * The balance files of each of {@code modIds} in {@code manager}, in no merge order yet; unreadable ones are logged
+     * and left out.
+     */
+    static Map<String, List<BalanceFiles.Source>> read(ResourceManager manager, String folder, List<String> modIds) {
         Map<String, Integer> packOrder = new HashMap<>();
         List<PackResources> packs = manager.listPacks().toList();
         for (int i = 0; i < packs.size(); i++) {
             packOrder.put(packs.get(i).packId(), i);
         }
         Map<String, List<BalanceFiles.Source>> sources = new LinkedHashMap<>();
-        for (Entry entry : CONFIGS) {
+        for (String modId : modIds) {
             List<BalanceFiles.Source> files = new ArrayList<>();
-            FileToIdConverter lister = FileToIdConverter.json(entry.modId() + "/" + folder);
+            FileToIdConverter lister = FileToIdConverter.json(modId + "/" + folder);
             for (Map.Entry<ResourceLocation, List<Resource>> stack : lister.listMatchingResourceStacks(manager)
                     .entrySet()) {
                 String name = lister.fileToId(stack.getKey()).toString();
@@ -82,7 +94,7 @@ public final class BalanceData {
                             values -> files.add(new BalanceFiles.Source(pack, name, resource.sourcePackId(), values)));
                 }
             }
-            sources.put(entry.modId(), files);
+            sources.put(modId, files);
         }
         return sources;
     }
@@ -131,7 +143,7 @@ public final class BalanceData {
 
         @Override
         protected Map<String, List<BalanceFiles.Source>> prepare(ResourceManager manager, ProfilerFiller profiler) {
-            return read(manager, folder);
+            return read(manager, folder, modIds());
         }
 
         @Override

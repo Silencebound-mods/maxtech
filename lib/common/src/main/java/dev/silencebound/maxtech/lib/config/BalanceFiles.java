@@ -44,7 +44,8 @@ final class BalanceFiles {
 
     /**
      * Merges {@code sources} into typed values for {@code file}. Keys that are no config value, the {@code presetPath}
-     * itself and values that do not fit the value's type are left out and reported.
+     * itself, values that do not fit the value's type and values the spec's range or validator rejects are left out and
+     * reported.
      */
     static Overlay overlay(List<Source> sources, ConfigFile file, String presetPath) {
         List<Source> ordered = new ArrayList<>(sources);
@@ -68,6 +69,11 @@ final class BalanceFiles {
                 if (value.isEmpty()) {
                     problems.add("Ignoring '" + path + "' in balance file " + source.name() + " (" + source.packId()
                             + "): " + entry.getValue() + " does not fit the value's type");
+                    continue;
+                }
+                if (file instanceof ValidatedConfigFile checked && !checked.accepts(path, value.get())) {
+                    problems.add("Ignoring '" + path + "' in balance file " + source.name() + " (" + source.packId()
+                            + "): " + entry.getValue() + " is outside the allowed values");
                     continue;
                 }
                 values.put(path, value.get());
