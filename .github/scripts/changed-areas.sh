@@ -50,7 +50,7 @@ case "$event" in
         lib/* | build-logic/* | gradle/* | *.gradle.kts | gradle.properties | settings.gradle.kts | .github/*) all=true ;;
         storage/*) storage=true ;;
         farms/*) farms=true ;;
-        *.md | docs/* | .claude/* | scripts/* | LICENSE* | README*) ;;
+        *.md | docs/* | wiki/* | .claude/* | scripts/* | LICENSE* | README*) ;; # wiki/: the docs site job checks it
         *) other=true ;; # unknown path (gradlew, .editorconfig, ...): be safe and run everything
       esac
       case "$path" in
