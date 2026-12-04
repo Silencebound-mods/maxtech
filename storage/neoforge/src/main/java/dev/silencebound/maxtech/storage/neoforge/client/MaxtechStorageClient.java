@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.api.client.gui.StatusPalette;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageClientConfig;
+import dev.silencebound.maxtech.storage.neoforge.guide.GuideSiteExport;
 import dev.silencebound.maxtech.lib.client.logic.EditorHost;
 import dev.silencebound.maxtech.storage.logic.controller.client.StorageEditorHost;
 import dev.silencebound.maxtech.storage.board.client.BoardScreen;
@@ -91,6 +92,8 @@ public final class MaxtechStorageClient {
         CraftingScreens.init();
         // Storage's guide (maxtech_storage:guide), drawn by Lib's GuideME; its pages load on the first resource reload.
         Guides.register(MaxtechStorage.MOD_ID);
+        // runExportGuide: exports the guide for its website and quits; nothing without its system property.
+        GuideSiteExport.startIfRequested();
         StockTab.init();
         NetworkLogScreen.registerTab();
         UniversalScreens.init();

@@ -7,6 +7,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Changed
+- Guide: the links within the logic node reference page (pools, lists, step sequences, text format, rule inputs) open their section instead of showing "Page does not exist". The guide can be built as a website again (`runExportGuide`, `createGuideWebsite`).
 - Guide tasks: the new Tasks page lists starter tasks (manual, controller, drive, cell, terminal) that tick off when you carry the item, shown by Lib's `<GuideTasks />` tag. Packs add or replace tasks as data files in `maxtech_storage/guide_tasks` (an item, tag or advancement goal; checked on load). Progress is saved per player.
 - Blueprints can be shared as text: `/mtblueprint export` copies the held blueprint to the clipboard, `/mtblueprint import` loads the clipboard onto it (at most 30000 characters; blocks a blueprint may not hold are refused).
 - The setup blueprint is now the blueprint (`maxtech_storage:blueprint`; old ones load as blueprints). It copies vanilla blocks too (containers empty; other mods' blocks only when a pack adds them to `#maxtech_storage:blueprint_allowed`, never `#maxtech_storage:blueprint_denied`) and names what it skipped; sneak-used on a cable it copies the whole network. Building a ghost takes plain items from your inventory first, then a carried wireless terminal's network (no terminal needed any more), and is free in creative. A blueprint holds up to 1024 blocks.

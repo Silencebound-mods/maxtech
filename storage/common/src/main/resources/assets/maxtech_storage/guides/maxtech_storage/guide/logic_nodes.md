@@ -40,7 +40,7 @@ Count and value events fire when a value **crosses** a limit; **switch-back** is
 | Player near projector | a player comes within a projector's range or leaves | came, left, players |
 | Run by another rule | another graph runs this one | run |
 | Stock rule short | a [stock keeper](stock_keeping.md) rule can't get made | went short, recovered |
-| Pool member turns idle | [pool](#machine-pools) members go idle | turned idle, count |
+| Pool member turns idle | [pool](logic_nodes.md#machine-pools) members go idle | turned idle, count |
 | Load shedding changes | [low power](energy.md#when-power-runs-low) pauses or resumes devices | changed, level |
 
 Player nearby looks every <Config key="logic.playerCheckTicks" unit="ticks" /> and up to
@@ -63,9 +63,9 @@ Player nearby looks every <Config key="logic.playerCheckTicks" unit="ticks" /> a
 | Task | a [display](displays.md) task's state |
 | Shared variable | a value shared by name |
 | Constant | number, yes/no, item or label |
-| Parameter | a [rule input](#rules-with-parameters) |
+| Parameter | a [rule input](logic_nodes.md#rules-with-parameters) |
 | Daytime, Weather | time of day, 0 clear / 1 rain / 2 thunder |
-| Make a list | a [list](#lists) of up to 8 items with amounts |
+| Make a list | a [list](logic_nodes.md#lists) of up to 8 items with amounts |
 
 Energy and Free storage are read at most every <Config key="condition.minIntervalTicks" unit="ticks" />.
 
@@ -79,7 +79,7 @@ Energy and Free storage are read at most every <Config key="condition.minInterva
 | If | passes an event by a condition |
 | Select | A or B |
 | Math | add, subtract, multiply, divide, min, max, remainder |
-| Step is | a [step sequence](#step-sequences) is at a step |
+| Step is | a [step sequence](logic_nodes.md#step-sequences) is at a step |
 | For each | runs the nodes after it once per item |
 | Band | on below one value, off above another, unchanged between |
 | Text format | a text from a template and its inputs |
@@ -150,7 +150,7 @@ Actions run together at the end of a run and change only devices the controller'
 | Switch stock rule, Set stock amount | a keeper rule on or off; keep, restart, batch |
 | Run another rule | runs a graph of this controller |
 
-A [Text format](#text-format) wired into the "text" input of Notify, Alert or Write to display replaces its message.
+A [Text format](logic_nodes.md#text-format) wired into the "text" input of Notify, Alert or Write to display replaces its message.
 An alert waits at least <Config key="logic.alertMinCooldownSeconds" unit="seconds" /> between two alerts.
 
 Limits: <Config key="logic.maxVariables" /> variables, rules calling rules <Config key="logic.maxRuleDepth" /> deep,

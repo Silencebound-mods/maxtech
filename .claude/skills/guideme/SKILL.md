@@ -77,9 +77,34 @@ than reading it whole. Add or correct facts here when you verify or disprove som
 - A page whose `parent` isn't loaded drops out of the navigation (logged), it doesn't show at the top.
 - `progress:` frontmatter was Lib's old guide; it does nothing in GuideME.
 
+- A same-page link `[x](#anchor)` is "Page does not exist" in GuideME 21.1.22 (game and website); write
+  `page.md#anchor` (`guide_pages` catches it).
+
+## Website export on 1.21.1 (GuideME 21.1.22 jar through `javap`, its v21.1.22 sources on GitHub, and a full local export and site build, 2026-12-04)
+
+- **Export:** 21.1.22 ships `guideme.internal.siteexport.SiteExporter` (pages, PNG item icons, recipes, scenes as
+  `.scene.gz` FlatBuffers, `index.json` + `guide.<hash>.json.gz`) but nothing starts it: no `guideme.exportOnStartupAndExit`
+  property, and `/guidemec <guide> export` is a `// TODO` that returns 0. AE2 for 1.21.1 starts it from its own client code
+  (`new AESiteExporter(...).exportOnNextTickAndExit()`); Storage does the same in `GuideSiteExport` (`runExportGuide`,
+  properties `maxtech.guideExport`, `maxtech.guideExportDir`). `SiteExporter.export(ExportFeedbackSink)` is public;
+  `getModVersion()` reads `appeng.version` unless overridden. No `ExportPostProcessor` hook on 21.1, so
+  `GuideWebExport` rewrites the written `guide.*.json.gz` afterwards (plain Gson on the JSON tree).
+  FFmpeg `6.0-1.5.9` (GuideME's and AE2's version) is added to the export run only.
+- **Generator:** none in 21.1.x (no `guideme.internal.web`, no web assets). The site comes from GuideME 26.1.17-beta's
+  `guideme.internal.web.StaticSiteGenerator` (Java 25 class files; same sources and bundle names as 26.1.15-beta), run
+  on JDK 25 with this mod's runtime classpath minus GuideME 21.1.22. It reads 21.1 exports (`index.json` format 1, navigation
+  icons as id strings). Besides 1.21.1's `StringRepresentable` it needs `net.minecraft.IdentifierException` (26.1's
+  name) to load, which a stub on the generator's classpath gives. GuideME 26.3's public `guideme.web.WebSiteGenerator`
+  (`--title`, `--base-path`, `--versions`) needs 26.x's `net.minecraft.resources.Identifier`, so not used.
+- 21.1's export writes scene texture paths from the site root (`/minecraft/textures/atlas/...`); the viewer prefixes
+  the page's `data-scene-asset-prefix`, so under a sub-path `createGuideWebsite` turns `""`/`"../"` into `"."`/`".."`.
+- 26.1.17-beta's annotation and `SubPages` records still have no constructors (dropped by `GuideWebExport`). Its
+  external links write a broken `href` (`compileLink` misplaces a quote); `createGuideWebsite` repairs them.
+- GuideME 21.1.22's `MdAstNodeAdapter` writes MD AST JSON but its `read` throws `UnsupportedEncodingException`; only
+  the generator jar can read an export back.
+
 Main is on 1.21.1 with GuideME 21.1.22 (`gradle/libs.versions.toml`, jar-in-jar in Lib). The facts below were verified on
-26.1.14-beta and 26.1.15-beta for 26.1.2 and are not re-verified on 21.1.22; the website export and its workflow are
-not in main (#152).
+26.1.14-beta and 26.1.15-beta for 26.1.2 and are not re-verified on 21.1.22 unless the section above says so.
 
 ## Verified facts: GuideME 26.1.14-beta and 26.1.15-beta (verified in its sources jar, by compiling, by `runData` and by the `guide_*` GameTests with GuideME loaded; the guide screen not yet seen in a running client)
 

@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
@@ -16,6 +18,7 @@ import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.dev.GuideScenes;
 import dev.silencebound.maxtech.storage.guide.GuideContent;
+import dev.silencebound.maxtech.storage.neoforge.guide.GuideWebExport;
 import guideme.compiler.MdAstNodeAdapter;
 import guideme.compiler.PageCompiler;
 import guideme.compiler.ParsedGuidePage;
@@ -76,7 +79,19 @@ import net.neoforged.neoforgespi.language.IModFileInfo;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class GuideMeGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_7x2x3");
-    private static final String[] NAMES = {"guide_guideme_tags"};
+    private static final String[] NAMES = {"guide_guideme_tags", "guide_guideme_web"};
+    /**
+     * The tags the guide website's generator (GuideME 26.1.17-beta, {@code WebPageCompiler.compileCustomElement})
+     * draws; any other tag is drawn as an error on the website unless {@link GuideWebExport} rewrites it at export. Not
+     * {@code SubPages}: its attribute record has no constructor in the published jar, so the generator fails on it.
+     */
+    private static final Set<String> WEB_TAGS = Set.of("BlockImage", "CategoryIndex", "Column", "ItemLink", "ItemImage",
+            "ItemIcon", "ItemGrid", "Recipe", "RecipeFor", "RecipesFor", "Row", "GameScene");
+    /**
+     * The scene children the generator accepts ({@code WebPageCompiler.compileGameScene}), without the annotations,
+     * which {@link GuideWebExport#DROPPED} leaves out.
+     */
+    private static final Set<String> WEB_SCENE_ELEMENTS = Set.of("ImportStructure", "Block", "IsometricCamera");
     /** The structure files a page may import: the scenes {@link GuideScenes} builds ({@code guide_scene_*}). */
     private static final Set<String> SCENE_FILES = sceneFiles();
     /** The facings whose front the default scene camera sees ({@code Page#facing}). */
@@ -86,6 +101,7 @@ public final class GuideMeGameTests {
 
     static {
         FUNCTIONS.register(NAMES[0], () -> GuideMeGameTests::tags);
+        FUNCTIONS.register(NAMES[1], () -> GuideMeGameTests::web);
     }
 
     private GuideMeGameTests() {
@@ -146,6 +162,96 @@ public final class GuideMeGameTests {
         helper.assertTrue(used.contains(SceneTagCompiler.TAG_NAME), "the pages show a <GameScene>");
         helper.assertValueEqual(List.of(), problems, "GuideME page problems");
         helper.succeed();
+    }
+
+    /**
+     * The guide website: every tag on a page is one the website's generator draws or one {@link GuideWebExport}
+     * rewrites, and the rewrite turns {@code <Config>} (inline and on its own line), {@code <KeyBind>} and
+     * {@code <GuideTasks>} into the nodes the generator reads ({@code text}, {@code strong}, {@code paragraph}) and a
+     * bare attribute into {@code "true"}. GuideME 21.1.22 writes the JSON ({@link MdAstNodeAdapter}) but cannot read it
+     * back; the generator's reader runs in the guide-site workflow.
+     */
+    private static void web(GameTestHelper helper) {
+        List<String> problems = new ArrayList<>();
+        Map<ResourceLocation, String> pages = readGuideFolder(new TreeMap<>(), problems);
+        for (Map.Entry<ResourceLocation, String> page : pages.entrySet()) {
+            webTags(page.getKey(),
+                    PageCompiler.parse(MaxtechStorage.MOD_ID, "en_us", page.getKey(), page.getValue()).getAstRoot(),
+                    false, problems);
+        }
+        helper.assertValueEqual(List.of(), problems, "tags the guide website cannot draw");
+
+        String key = "network.channels.tier1";
+        String expected = GuideWebExport.configText(key, "channels", MaxtechStorage.MOD_ID).orElseThrow();
+        String config = "<Config key=\"" + key + "\" unit=\"channels\" />";
+        // The bare "interactive" attribute: GuideME's export writes it without a value, which its reader rejects;
+        // the annotation is dropped.
+        String text = "Up to " + config + ", key <KeyBind id=\"key.guideme.guide\" />.\n\n" + config
+                + "\n\n<GuideTasks />\n\n<GameScene zoom=\"2\" interactive>\n<DiamondAnnotation pos=\"0 0 0\">\n"
+                + "marker\n</DiamondAnnotation>\n</GameScene>\n";
+        ResourceLocation pageId = MaxtechStorage.id("sub/web.md");
+        ParsedGuidePage parsed = PageCompiler.parse(MaxtechStorage.MOD_ID, "en_us", pageId, text);
+        Gson gson = new GsonBuilder().registerTypeHierarchyAdapter(MdAstNode.class, new MdAstNodeAdapter()).create();
+        JsonObject page = new JsonObject();
+        page.add("astRoot", gson.toJsonTree(parsed.getAstRoot(), MdAstNode.class));
+        JsonObject guidePages = new JsonObject();
+        guidePages.add(pageId.toString(), page);
+        JsonObject guide = new JsonObject();
+        guide.add("pages", guidePages);
+        new GuideWebExport(id -> id.equals("key.guideme.guide") ? Optional.of("G") : Optional.empty(), "No tasks.")
+                .rewriteGuide(guide);
+        withoutPositions(guide); // as GuideME's export writes it (PageExportPostProcessor)
+        String json = guide.toString();
+        for (String tag : List.of("Config", "KeyBind", "GuideTasks", "DiamondAnnotation")) {
+            helper.assertFalse(json.contains("\"" + tag + "\""), "<" + tag + "> left: " + json);
+        }
+        String inline = "{\"type\":\"text\",\"value\":\"Up to \"},{\"type\":\"strong\",\"children\":[{\"type\":\"text\","
+                + "\"value\":\"" + expected + "\"}]},{\"type\":\"text\",\"value\":\", key \"},{\"type\":\"strong\","
+                + "\"children\":[{\"type\":\"text\",\"value\":\"G\"}]}";
+        helper.assertTrue(json.contains(inline), "inline text in " + json);
+        helper.assertTrue(json.contains("{\"type\":\"paragraph\",\"children\":[{\"type\":\"strong\",\"children\":"
+                + "[{\"type\":\"text\",\"value\":\"" + expected + "\"}]}]}"), "a line of its own in " + json);
+        helper.assertTrue(
+                json.contains(
+                        "{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":" + "\"No tasks.\"}]}"),
+                "tasks text in " + json);
+        helper.assertTrue(json.contains("\"name\":\"interactive\",\"value\":\"true\""), "bare attribute in " + json);
+        helper.succeed();
+    }
+
+    private static void withoutPositions(JsonElement node) {
+        if (node instanceof JsonObject object) {
+            object.remove("position");
+            for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
+                withoutPositions(entry.getValue());
+            }
+        } else if (node instanceof JsonArray array) {
+            for (JsonElement child : array) {
+                withoutPositions(child);
+            }
+        }
+    }
+
+    private static void webTags(ResourceLocation page, Object node, boolean inScene, List<String> problems) {
+        boolean scene = false;
+        if (node instanceof MdxJsxElementFields el) {
+            String name = Objects.requireNonNullElse(el.name(), "");
+            boolean drawn = inScene
+                    ? WEB_SCENE_ELEMENTS.contains(name) || GuideWebExport.DROPPED.contains(name)
+                    : WEB_TAGS.contains(name) || GuideWebExport.TAGS.contains(name)
+                            || name.toLowerCase(Locale.ROOT).equals(name); // lower case: written out as HTML
+            if (!drawn) {
+                problems.add(page + ": <" + name + "> is not drawn on the guide website");
+            }
+            scene = name.equals(SceneTagCompiler.TAG_NAME);
+            for (Object child : el.children()) {
+                webTags(page, child, scene, problems);
+            }
+        } else if (node instanceof MdAstParent<?> parent) {
+            for (Object child : parent.children()) {
+                webTags(page, child, false, problems);
+            }
+        }
     }
 
     /** One page's walk: which tags it may use, the structure files beside the pages, and where problems go. */
