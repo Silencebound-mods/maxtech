@@ -5,23 +5,30 @@ import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.logic.LogicGraph;
 import dev.silencebound.maxtech.lib.logic.LogicNode;
+import dev.silencebound.maxtech.lib.logic.NodeSettings;
+import dev.silencebound.maxtech.lib.logic.NodeTypes;
+import dev.silencebound.maxtech.lib.logic.PortType;
 import dev.silencebound.maxtech.lib.logic.SubRule;
 import dev.silencebound.maxtech.lib.logic.SubRules;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.logic.controller.EditorPayloads;
 import dev.silencebound.maxtech.storage.logic.controller.EditorTexts;
 import dev.silencebound.maxtech.storage.logic.controller.GraphSharing;
+import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlock;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;
 import dev.silencebound.maxtech.storage.logic.controller.LogicEditing;
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.logic.controller.SharePayloads;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
+import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -30,6 +37,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 
@@ -53,6 +61,9 @@ public final class LogicSubRuleGameTests {
         register("logic_subrule_export_carries_it", LogicSubRuleGameTests::export);
         register("logic_subrule_bad_data_refused", LogicSubRuleGameTests::refused);
         register("logic_subrule_editor_offers_the_networks", LogicSubRuleGameTests::offered);
+        register("logic_subrule_other_owner_untouched", LogicSubRuleGameTests::otherOwner);
+        register("logic_subrule_open_rule_skipped", LogicSubRuleGameTests::openElsewhere);
+        register("logic_subrule_newest_wins_after_merge", LogicSubRuleGameTests::splitAndMerge);
     }
 
     private LogicSubRuleGameTests() {
@@ -74,8 +85,28 @@ public final class LogicSubRuleGameTests {
 
     /** A cobblestone crossing whose notice is a sub-rule (id {@link #ID}) saying {@code text}. */
     static LogicGraph<LogicKey> rule(String text) {
-        return SubRules.extract(LogicControllerGameTests.crossesNotify(COBBLE, 10, "full"), List.of(2), ID, "Alarm")
+        return rule(text, 10);
+    }
+
+    /** A crossing of {@code limit} cobblestone whose notice is a sub-rule (id {@link #ID}) saying {@code text}. */
+    static LogicGraph<LogicKey> rule(String text, long limit) {
+        return SubRules.extract(LogicControllerGameTests.crossesNotify(COBBLE, limit, "full"), List.of(2), ID, "Alarm")
                 .made().map(made -> withText(made.graph(), text)).orElseThrow();
+    }
+
+    /** {@code graph} with its sub-rule at revision {@code rev}. */
+    private static LogicGraph<LogicKey> withRev(LogicGraph<LogicKey> graph, long rev) {
+        return graph.withSubRules(List.of(graph.subRule(ID).orElseThrow().withRev(rev)));
+    }
+
+    /** The crossing limit of graph {@code index} on {@code entity}. */
+    private static long limit(LogicControllerBlockEntity entity, int index) {
+        for (LogicNode<LogicKey> node : entity.worker().graph(index).nodes()) {
+            if (node.type() == StorageNodes.COUNT_CROSSES) {
+                return node.settings().number("threshold").orElse(-1);
+            }
+        }
+        return -1;
     }
 
     /** {@code graph} with its sub-rule's notice saying {@code text}. */
@@ -130,12 +161,21 @@ public final class LogicSubRuleGameTests {
             helper.assertTrue(saved.saved(), "saved: " + saved.refusal());
             helper.assertValueEqual(text(second, 0), "cobble is full", "the other controller's rule follows");
             helper.assertTrue(second.worker().errors(0).isEmpty(), "and still compiles");
+            helper.assertValueEqual(saved.spread(), new EditorPayloads.Spread(1, 0, 0), "the saver hears of it");
+            SubRule<LogicKey> spread = second.worker().graph(0).subRule(ID).orElseThrow();
+            helper.assertValueEqual(spread, first.worker().graph(0).subRule(ID).orElseThrow(), "one version");
+            helper.assertValueEqual(spread.rev(), 1L, "one revision on");
         }).thenIdle(LogicEditing.SAVE_INTERVAL + 1).thenExecute(() -> {
+            // The editor still shows the version from before the change, and the player only changed the limit.
             EditorPayloads.Saved stale = LogicShareGameTests.present(helper,
-                    LogicEditing.save(owner, save(helper, 3, rule("full"), List.of())), "an answer");
+                    LogicEditing.save(owner, save(helper, 3, rule("full", 20), List.of())), "an answer");
             helper.assertTrue(stale.saved(), "saved: " + stale.refusal());
+            helper.assertValueEqual(limit(first, 0), 20L, "the rest of the save went through");
             helper.assertValueEqual(text(first, 0), "cobble is full", "an editor that did not change it keeps it");
+            helper.assertValueEqual(first.worker().graph(0).subRule(ID).orElseThrow().rev(), 1L, "at its revision");
             helper.assertValueEqual(text(second, 0), "cobble is full", "and so does the network");
+            helper.assertValueEqual(stale.spread(), EditorPayloads.Spread.NONE, "nothing to carry");
+            helper.assertValueEqual(limit(second, 0), 10L, "the other rule's own nodes are its own");
 
             LogicGraph<LogicKey> graph = first.worker().graph(0);
             Tag tag = LogicKey.GRAPH_CODEC
@@ -235,7 +275,169 @@ public final class LogicSubRuleGameTests {
                     LogicEditing.save(owner, new EditorPayloads.Save(3, 0, "x", tag)), "an answer");
             helper.assertValueEqual(zero.refusal(), EditorTexts.REFUSED_UNREADABLE, "id 0 does not decode");
             helper.assertValueEqual(entity.worker().size(), 0, "nothing saved");
+        }).thenIdle(LogicEditing.SAVE_INTERVAL + 1).thenExecute(() -> {
+            int max = StorageServerConfig.LOGIC_MAX_NODES.getAsInt();
+            refusedBody(helper, owner, entity, body -> {
+                for (int i = 0; i < max; i++) {
+                    body.add(new LogicNode<>(100 + i, NodeTypes.CONSTANT, 0, i, NodeSettings.empty()));
+                }
+            }, "a body over logic.maxNodes");
+        }).thenIdle(LogicEditing.SAVE_INTERVAL + 1).thenExecute(() -> refusedBody(helper, owner, entity, body -> {
+            for (int i = 0; i <= SubRules.MAX_PORTS; i++) {
+                body.add(new LogicNode<>(100 + i, NodeTypes.SUBRULE_INPUT, 0, i,
+                        SubRules.boundary("in " + i, PortType.NUMBER)));
+            }
+        }, "more than " + SubRules.MAX_PORTS + " inputs")).thenIdle(LogicEditing.SAVE_INTERVAL + 1)
+                .thenExecute(() -> refusedBody(helper, owner, entity,
+                        body -> body.add(new LogicNode<>(100, NodeTypes.SUBRULE, 0, 0,
+                                NodeSettings.<LogicKey>empty().withNumber(SubRules.ID, 999))),
+                        "a sub-rule node inside naming no sub-rule of the rule"))
+                .thenSucceed();
+    }
+
+    /** Saves rule("x") with {@code grow} adding nodes to its sub-rule's body; checks the server refuses it. */
+    private static void refusedBody(GameTestHelper helper, ServerPlayer owner, LogicControllerBlockEntity entity,
+            Consumer<List<LogicNode<LogicKey>>> grow, String what) {
+        LogicGraph<LogicKey> good = rule("x");
+        SubRule<LogicKey> rule = good.subRules().get(0);
+        List<LogicNode<LogicKey>> nodes = new ArrayList<>(rule.body().nodes());
+        grow.accept(nodes);
+        LogicGraph<LogicKey> bad = good
+                .withSubRules(List.of(rule.withBody(new LogicGraph<>(nodes, rule.body().wires()))));
+        EditorPayloads.Saved answer = LogicShareGameTests.present(helper,
+                LogicEditing.save(owner, save(helper, 3, bad, List.of(ID))), "an answer");
+        helper.assertValueEqual(answer.refusal(), EditorTexts.REFUSED_SUBRULES, what);
+        helper.assertValueEqual(entity.worker().size(), 0, "nothing saved after " + what);
+    }
+
+    /**
+     * Two controllers on one network, owned by two players who may not use each other's, both run sub-rule {@link #ID},
+     * the second at a higher revision. A save in the first never takes the second's version, a change there never
+     * reaches the second (and says it skipped one rule), and the second owner's save never takes the first's change.
+     */
+    private static void otherOwner(GameTestHelper helper) {
+        LogicControllerBlockEntity first = LogicControllerGameTests.setUp(helper, "sr_alice");
+        ServerPlayer alice = LogicShareGameTests.near(helper, "sr_alice");
+        first.setOwner(OwnerRecord.of(alice));
+        ServerPlayer bob = LogicShareGameTests.near(helper, "sr_bob");
+        LogicControllerBlockEntity second = LogicShareGameTests.second(helper, bob);
+        helper.startSequence().thenWaitUntil(() -> {
+            LogicControllerGameTests.network(helper, first);
+            LogicControllerGameTests.network(helper, second);
+        }).thenExecute(() -> {
+            helper.assertTrue(!LogicControllerBlock.canEdit(alice, second), "alice may not edit bob's controller");
+            first.worker().setGraph(0, "Alice", rule("alice"));
+            second.worker().setGraph(0, "Bob", withRev(rule("bob's secret"), 5));
+            LogicShareGameTests.menu(alice, 3, first);
+            LogicShareGameTests.present(helper, LogicEditing.open(alice, 3, 0), "alice's editor");
+            EditorPayloads.Saved plain = LogicShareGameTests.present(helper,
+                    LogicEditing.save(alice, save(helper, 3, rule("alice"), List.of())), "an answer");
+            helper.assertTrue(plain.saved(), "saved: " + plain.refusal());
+            helper.assertValueEqual(text(first, 0), "alice", "bob's newer version does not reach alice");
+        }).thenIdle(LogicEditing.SAVE_INTERVAL + 1).thenExecute(() -> {
+            EditorPayloads.Saved changed = LogicShareGameTests.present(helper,
+                    LogicEditing.save(alice, save(helper, 3, rule("alice changed"), List.of(ID))), "an answer");
+            helper.assertTrue(changed.saved(), "saved: " + changed.refusal());
+            helper.assertValueEqual(text(first, 0), "alice changed", "alice's rule changed");
+            helper.assertValueEqual(text(second, 0), "bob's secret", "bob's did not");
+            helper.assertValueEqual(changed.spread(), new EditorPayloads.Spread(0, 1, 0), "one rule skipped");
+
+            LogicShareGameTests.menu(bob, 4, second);
+            LogicShareGameTests.present(helper, LogicEditing.open(bob, 4, 0), "bob's editor");
+            EditorPayloads.Saved bobs = LogicShareGameTests.present(helper,
+                    LogicEditing.save(bob,
+                            new EditorPayloads.Save(4, 0, "Bob",
+                                    LogicEditing.encode(helper.getLevel().registryAccess(), rule("bob's secret")),
+                                    List.of(), List.of())),
+                    "an answer");
+            helper.assertTrue(bobs.saved(), "saved: " + bobs.refusal());
+            helper.assertValueEqual(text(second, 0), "bob's secret", "bob's save does not take alice's change");
+            helper.assertValueEqual(text(first, 0), "alice changed", "nor change alice's rule");
             helper.succeed();
         });
+    }
+
+    /**
+     * A change to sub-rule {@link #ID} skips a rule another player has open in the editor and says so; the rule takes
+     * it from the network on its next save.
+     */
+    private static void openElsewhere(GameTestHelper helper) {
+        LogicControllerBlockEntity first = LogicControllerGameTests.setUp(helper, "sr_lock_owner");
+        ServerPlayer owner = LogicShareGameTests.near(helper, "sr_lock_owner");
+        ServerPlayer friend = LogicShareGameTests.near(helper, "sr_lock_friend");
+        LogicControllerBlockEntity second = LogicShareGameTests.second(helper, owner);
+        // The friend may edit both controllers, so their own save sets their rule against the first's version too.
+        OwnerRecord shared = new OwnerRecord(owner.getUUID(), owner.getGameProfile().getName(),
+                List.of(friend.getUUID()), false);
+        first.setOwner(shared);
+        second.setOwner(shared);
+        helper.startSequence().thenWaitUntil(() -> {
+            LogicControllerGameTests.network(helper, first);
+            LogicControllerGameTests.network(helper, second);
+        }).thenExecute(() -> {
+            first.worker().setGraph(0, "Mine", rule("old"));
+            second.worker().setGraph(0, "Open", rule("old"));
+            LogicShareGameTests.menu(friend, 5, second);
+            LogicShareGameTests.present(helper, LogicEditing.open(friend, 5, 0), "the friend's editor");
+            helper.assertValueEqual(second.editors().editor(0).orElse(""), "sr_lock_friend", "held by the friend");
+            LogicShareGameTests.menu(owner, 3, first);
+            LogicShareGameTests.present(helper, LogicEditing.open(owner, 3, 0), "the owner's editor");
+            EditorPayloads.Saved saved = LogicShareGameTests.present(helper,
+                    LogicEditing.save(owner, save(helper, 3, rule("new"), List.of(ID))), "an answer");
+            helper.assertTrue(saved.saved(), "saved: " + saved.refusal());
+            helper.assertValueEqual(text(second, 0), "old", "the open rule is left alone");
+            helper.assertValueEqual(saved.spread(), new EditorPayloads.Spread(0, 1, 0), "and counted as skipped");
+            EditorPayloads.Saved friends = LogicShareGameTests.present(helper,
+                    LogicEditing.save(friend,
+                            new EditorPayloads.Save(5, 0, "Open",
+                                    LogicEditing.encode(helper.getLevel().registryAccess(), rule("old")), List.of(),
+                                    List.of())),
+                    "an answer");
+            helper.assertTrue(friends.saved(), "saved: " + friends.refusal());
+            helper.assertValueEqual(text(second, 0), "new", "its next save takes the network's newer version");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Two controllers sharing sub-rule {@link #ID} are cut apart: a change on one side stays there. The first side
+     * changes it more often; once joined again, a save on the first side from an editor that did not change it keeps
+     * the newer version and carries it to the second, though the second's controller comes first on the network.
+     */
+    private static void splitAndMerge(GameTestHelper helper) {
+        LogicControllerBlockEntity first = LogicControllerGameTests.setUp(helper, "sr_split");
+        ServerPlayer owner = LogicShareGameTests.near(helper, "sr_split");
+        first.setOwner(OwnerRecord.of(owner));
+        LogicControllerBlockEntity second = LogicShareGameTests.second(helper, owner);
+        BlockPos link = NetworkGameTests.at(2);
+        helper.startSequence().thenWaitUntil(() -> {
+            LogicControllerGameTests.network(helper, first);
+            LogicControllerGameTests.network(helper, second);
+        }).thenExecute(() -> {
+            first.worker().setGraph(0, "First", rule("base"));
+            second.worker().setGraph(0, "Second", rule("base"));
+            helper.setBlock(link, Blocks.AIR);
+        }).thenWaitUntil(() -> helper.assertTrue(first.network() != second.network(), "split")).thenExecute(() -> {
+            LogicShareGameTests.menu(owner, 3, first);
+            LogicShareGameTests.present(helper, LogicEditing.open(owner, 3, 0), "the editor");
+            EditorPayloads.Saved saved = LogicShareGameTests.present(helper,
+                    LogicEditing.save(owner, save(helper, 3, rule("first side"), List.of(ID))), "an answer");
+            helper.assertTrue(saved.saved(), "saved: " + saved.refusal());
+            helper.assertValueEqual(text(second, 0), "base", "the other side keeps its version");
+            // Changed twice more on this side, once on the other.
+            first.worker().setGraph(0, "First", withRev(rule("first side"), 3));
+            second.worker().setGraph(0, "Second", withRev(rule("second side"), 1));
+            NetworkGameTests.device(helper, link);
+        }).thenWaitUntil(
+                () -> helper.assertTrue(first.network() != null && first.network() == second.network(), "joined"))
+                .thenIdle(LogicEditing.SAVE_INTERVAL + 1).thenExecute(() -> {
+                    EditorPayloads.Saved stale = LogicShareGameTests.present(helper,
+                            LogicEditing.save(owner, save(helper, 3, rule("first side"), List.of())), "an answer");
+                    helper.assertTrue(stale.saved(), "saved: " + stale.refusal());
+                    helper.assertValueEqual(text(first, 0), "first side", "the newer version stays");
+                    helper.assertValueEqual(text(second, 0), "first side", "and reaches the other side");
+                    helper.assertValueEqual(stale.spread(), new EditorPayloads.Spread(1, 0, 0), "said so");
+                    helper.succeed();
+                });
     }
 }
