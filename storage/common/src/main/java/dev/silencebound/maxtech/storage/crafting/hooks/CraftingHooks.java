@@ -76,6 +76,11 @@ public final class CraftingHooks {
         return listener != null;
     }
 
+    /** The listener, or null; tests put it back after replacing it. */
+    public static @Nullable Listener listener() {
+        return listener;
+    }
+
     /** Whether job {@code job} of {@code network} may be queued; true without a listener. */
     public static boolean jobStarting(ServerLevel level, CraftingJob job, @Nullable NetworkState network) {
         Listener current = listener;

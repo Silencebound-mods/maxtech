@@ -45,6 +45,12 @@ same reviewer.
   session.
 - The bridge GameTests against the real AE2 and Refined Storage (`ae2_*` with `-PwithAe2=true`, `rs_*` with
   `-PwithRs=true`) and their CI steps are not in main on 1.21.1; they return with the compat.
+- KubeJS (owner 2026-12-04): the `gametests (kubejs)` job runs the `kubejs_*` GameTests with the real KubeJS
+  (`-PwithKubeJs=true`) and the scripts in `storage/neoforge/src/gametest/kubejs` on every PR, queue entry and nightly
+  that touches Storage or Lib. A new KubeJS event or hook gets a listener there and a `kubejs_*` test.
+- Local only, never CI (owner 2026-12-04): `scripts/soak.sh [minutes]` (a big base on the dev dedicated server, tick
+  time and heap against thresholds, before a release or after a hot-path change) and `scripts/modpack-smoke.sh`
+  (Lib, Storage, Farms and every supported optional mod on one dev server, after adding or bumping a compat mod).
 - A GameTest
   step whose summary is complete but whose Gradle run failed for another reason is never turned green by a retry.
 - Perf: every perf GameTest goes through `PerfBudget`. In CI a budget over twice only warns ("Perf budget over"),
@@ -118,6 +124,19 @@ Worlds must survive updates within a major version (PRD §8.2), and beta worlds 
   twice. Such data may lack the newer format's fields after an older build saved it; a step may only assume the data is
   no older than its stamp.
 - Removing content needs a major version and a deprecation release first.
+- **The save fixture** (`storage/neoforge/src/gametest/resources/fixtures/save_2026_12_04/`, owner decision
+  2026-12-04): a base saved by the build of 2026-12-04 (networks with cells, a Recipe Library with preferences, Logic
+  Controller rules, hologram pages, a blueprint and a settings card, research and guide task progress, a datapack
+  balance file). `save_fixture_2026_12_04_loads` loads it on every build and checks its content by value. When it
+  fails, the change broke old worlds: fix the change, or add a migration step so the old data loads again. Never edit
+  or rewrite the fixture to make the test pass.
+- **Refreshing the save fixture** is only for a deliberate breaking save change, and that change needs its migration
+  step (`StorageSaveFormats`) first, so the old fixture still loads through it. Keep the old fixture and its test,
+  then add a new one beside it: point the writer at a new dated folder (`writeSaveFixture` in
+  `storage/neoforge/build.gradle.kts`), extend `save_fixture_write` for what the change adds, run
+  `./gradlew :storage:neoforge:runGameTestServer -PwriteSaveFixture=true -Pgametest='maxtech_storage:save_fixture_write'`,
+  and add a `save_fixture_<date>_loads` test for the new folder. Check the written files in the diff (no player name
+  or machine path in them) and commit them with the PR.
 
 ## Decisions
 

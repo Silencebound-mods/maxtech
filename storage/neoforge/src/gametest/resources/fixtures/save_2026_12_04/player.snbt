@@ -1,0 +1,10 @@
+{
+    "neoforge:attachments": {
+        "maxtech_storage:guide_tasks": {
+            done: [
+                "maxtech_storage:controller",
+                "maxtech_storage:drive"
+            ]
+        }
+    }
+}

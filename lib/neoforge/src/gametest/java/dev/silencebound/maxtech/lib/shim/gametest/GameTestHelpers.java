@@ -58,9 +58,10 @@ public final class GameTestHelpers {
     /**
      * Mods whose every payload is allowed: Thaumaturge (1.1.1, {@code thaumaturge.network.TTPayloads}, more than twenty
      * clientbound payloads) sends its aspect index and more on login and datapack sync when it is loaded
-     * (-PwithThaumaturge).
+     * (-PwithThaumaturge). KubeJS (2101.7.2) sends {@code kubejs:sync_server_data} and more to every joining player
+     * (-PwithKubeJs).
      */
-    private static final Set<String> WHOLE_NAMESPACES = Set.of("thaumaturge");
+    private static final Set<String> WHOLE_NAMESPACES = Set.of("thaumaturge", "kubejs");
 
     private GameTestHelpers() {
     }

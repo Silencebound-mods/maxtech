@@ -7,6 +7,7 @@ import dev.silencebound.maxtech.lib.api.energy.EnergyNetworks;
 import dev.silencebound.maxtech.lib.api.guide.GuideConfigValues;
 import dev.silencebound.maxtech.lib.api.inventory.InventoryFactory;
 import dev.silencebound.maxtech.lib.api.logic.LogicRegistry;
+import dev.silencebound.maxtech.lib.logic.ScriptNodes;
 import dev.silencebound.maxtech.lib.logic.WatchKind;
 import dev.silencebound.maxtech.lib.api.machine.MachineProcessFactory;
 import dev.silencebound.maxtech.lib.api.multiblock.Multiblocks;
@@ -114,5 +115,7 @@ public final class MaxtechLib {
         WatchKind.registerAll();
         // Logic node types and sensor readings likewise; saved rules load with worlds, after this.
         Platform.get().lifecycle().onCommonSetup(MOD_ID, LogicRegistry::freeze);
+        // Script node types too: KubeJS runs its startup scripts while it is constructed, possibly before other mods.
+        Platform.get().lifecycle().onCommonSetup(MOD_ID, ScriptNodes::close);
     }
 }

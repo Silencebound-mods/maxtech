@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -230,8 +231,26 @@ record StorageTestEnvironment(String option, String value,
         return List.of(option.split(";", -1));
     }
 
+    /**
+     * The script listeners the mods installed while the game started (KubeJS's, when it is loaded), kept at the first
+     * batch's setup, before any test replaces them; teardown puts them back.
+     */
+    private static boolean startupKept;
+    private static LogicEvents.@Nullable Listener startupLogic;
+    private static CraftingHooks.@Nullable Listener startupCrafting;
+
+    /** Whether {@link LogicEvents} has the listener it started with (none without KubeJS). */
+    static boolean startupLogicListener() {
+        return Objects.equals(LogicEvents.listener(), startupLogic);
+    }
+
     @Override
     public Object setup(ServerLevel level) {
+        if (!startupKept) {
+            startupKept = true;
+            startupLogic = LogicEvents.listener();
+            startupCrafting = CraftingHooks.listener();
+        }
         if (profiling) {
             NetworkGraph.acquireProfiling();
             LevelTasks.acquireProfiling();
@@ -279,9 +298,9 @@ record StorageTestEnvironment(String option, String value,
             }
         }
         // A test's logic event listener never outlives its batch, also when the test failed: later batches (the perf
-        // budgets among them) run as without KubeJS.
-        LogicEvents.setListener(null);
-        CraftingHooks.setListener(null);
+        // budgets among them) run with the listeners the game started with (KubeJS's, or none).
+        LogicEvents.setListener(startupLogic);
+        CraftingHooks.setListener(startupCrafting);
         QuestProgress.setSink(null);
         QuestProgress.untrackAll();
         // Likewise a delivery test's requester lookup (CraftDeliveryGameTests).

@@ -56,6 +56,7 @@ import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
@@ -72,6 +73,8 @@ public final class RecipeLibraryGameTests {
             "recipe_library_shelf_break", "recipe_library_too_many_outputs"};
     /** Installs a listener for every book of the level, so it runs in a batch of its own. */
     private static final String HOOKS = "recipe_library_script_hooks";
+    /** Runs with KubeJS only (-PwithKubeJs=true): the scripts in {@code src/gametest/kubejs}. */
+    private static final String KUBEJS = "kubejs_recipe_book_changes";
     private static final int[] RECIPES = {2, 3, 5, 7};
     private static final BlockPos CORE = new BlockPos(2, 1, 2);
     private static final StoredKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
@@ -91,6 +94,9 @@ public final class RecipeLibraryGameTests {
         register(NAMES[5], RecipeLibraryGameTests::shelfBreak);
         register(NAMES[6], RecipeLibraryGameTests::tooManyOutputs);
         register(HOOKS, RecipeLibraryGameTests::scriptHooks);
+        if (ModList.get().isLoaded("kubejs")) {
+            register(KUBEJS, RecipeLibraryGameTests::kubeJsBookChanges);
+        }
     }
 
     private RecipeLibraryGameTests() {
@@ -118,6 +124,15 @@ public final class RecipeLibraryGameTests {
                                         + "crafting.recipeLibrary.tier3Recipes;crafting.recipeLibrary.tier4Recipes",
                                 "2;3;5;7", false)),
                 HOOKS, MaxtechStorage.id("empty_16x12x16"), 200);
+        if (ModList.get().isLoaded("kubejs")) {
+            StorageTests.test(event,
+                    event.registerEnvironment(MaxtechStorage.id(KUBEJS),
+                            new StorageTestEnvironment(
+                                    "crafting.recipeLibrary.tier1Recipes;crafting.recipeLibrary.tier2Recipes;"
+                                            + "crafting.recipeLibrary.tier3Recipes;crafting.recipeLibrary.tier4Recipes",
+                                    "2;3;5;7", false)),
+                    KUBEJS, MaxtechStorage.id("empty_16x12x16"), 200);
+        }
     }
 
     /** A stone-from-cobble machine recipe with a new id. */
@@ -241,6 +256,41 @@ public final class RecipeLibraryGameTests {
                     "a duplicate is answered before the hook");
             helper.assertValueEqual(recorder.calls.size(), 9, "refused changes heard, the duplicate not");
         }).thenSucceed();
+    }
+
+    /**
+     * {@link #scriptHooks} with the real KubeJS: the server script hears a book add and edit, and cancels every change
+     * to a recipe that makes dragon eggs, so its add answers {@code REFUSED}, and an edit and a removal of a recipe
+     * changed to make them are refused, leaving the book as it was.
+     */
+    private static void kubeJsBookChanges(GameTestHelper helper) {
+        List<BlockPos> shelves = library(helper, 1);
+        helper.startSequence().thenWaitUntil(() -> formed(helper, CORE)).thenExecute(() -> {
+            shelf(helper, shelves.get(0)).insert(memory(2));
+            LibraryCoreBlockEntity core = core(helper, CORE);
+            Recipe recipe = recipe();
+            helper.assertValueEqual(core.add(recipe), RecipeBook.AddResult.ADDED, "added");
+            helper.assertTrue(core.update(with(recipe, true, 5)), "edited");
+            helper.assertTrue(KubeJsProbe.lines().contains("book added:" + recipe.id() + ":false"), "heard the add");
+            helper.assertTrue(KubeJsProbe.lines().contains("book edited:" + recipe.id() + ":false"), "heard the edit");
+            Recipe egg = egg(recipe());
+            helper.assertValueEqual(core.add(egg), RecipeBook.AddResult.REFUSED,
+                    "the script refused the add: " + KubeJsProbe.lines());
+            helper.assertFalse(core.update(egg(recipe)), "the script refused the edit");
+            helper.assertTrue(KubeJsProbe.lines().contains("book added:" + egg.id() + ":true"),
+                    "heard the refused add");
+            helper.assertValueEqual(core.book().size(), 1, "book unchanged");
+            helper.assertValueEqual(core.book().get(recipe.id()), Optional.of(with(recipe, true, 5)),
+                    "recipe unchanged");
+        }).thenSucceed();
+    }
+
+    /** {@code base} making a dragon egg, which the KubeJS test script refuses. */
+    private static Recipe egg(Recipe base) {
+        return new Recipe(base.id(), base.mode(), base.inputs(), base.picked(),
+                List.of(new PatternOutput(StorageKeys.of(ItemKey.of(Items.DRAGON_EGG)), 1, 1f)), base.recipeType(),
+                base.recipe(), base.worker(), base.priority(), base.enabled(), base.source(), base.substitutes(),
+                base.overrides());
     }
 
     private static Recipe with(Recipe base, boolean enabled, int priority) {

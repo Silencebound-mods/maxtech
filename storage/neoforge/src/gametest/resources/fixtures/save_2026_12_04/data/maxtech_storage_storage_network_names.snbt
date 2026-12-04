@@ -1,0 +1,14 @@
+{
+    DataVersion: 3955,
+    data: {
+        data_version: 2,
+        names: [
+            {
+                dimension: "minecraft:overworld",
+                name: "Fixture Vault",
+                pos: -438030323871862843L
+            }
+        ],
+        next: 2
+    }
+}

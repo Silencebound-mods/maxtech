@@ -112,6 +112,11 @@ jobs:
                 add rs storage false "-PwithRs=true -Pgametest=maxtech_storage:rs_*,maxtech_storage:showcase_bridge_rs"
               fi
             fi
+            # KubeJS's events and script node types with the real KubeJS and the scripts in storage's src/gametest/kubejs
+            # (owner 2026-12-04): every PR, queue entry and nightly that touches Storage or Lib.
+            if [ "$STORAGE" = true ] || [ "$LIB" = true ]; then
+              add kubejs storage false "-PwithKubeJs=true -Pgametest=maxtech_storage:kubejs_*"
+            fi
             # CC: Tweaked (owner 2026-11-30), Create, Mekanism, Building Gadgets 2 and Construction Wands against the
             # real mods (dev-only runtime deps, never in the jar or datagen): nightly and manual runs only.
             if $nightly && [ "$STORAGE" = true ]; then

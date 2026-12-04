@@ -128,7 +128,8 @@ public final class LogicControllerPerfGameTests {
      * while an item none of them watches comes and goes.
      */
     private static void idle(GameTestHelper helper) {
-        helper.assertFalse(LogicEvents.listening(), "a LogicEvents listener is left from another test");
+        helper.assertTrue(StorageTestEnvironment.startupLogicListener(),
+                "a LogicEvents listener is left from another test");
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "lp_idle");
         long[] before = new long[2];
         int[] tick = new int[1];
@@ -294,8 +295,9 @@ public final class LogicControllerPerfGameTests {
      * the network's scheduler pass stays short.
      */
     private static void stress(GameTestHelper helper) {
-        // Measured as without a script listener: every batch's teardown removes one (StorageTestEnvironment).
-        helper.assertFalse(LogicEvents.listening(), "a LogicEvents listener is left from another test");
+        // Measured with the game's own listener (none without KubeJS): every batch's teardown puts it back.
+        helper.assertTrue(StorageTestEnvironment.startupLogicListener(),
+                "a LogicEvents listener is left from another test");
         BlockPos core = NetworkGameTests.controller(helper, 1);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         NetworkGameTests.power(helper, core, 100_000_000);
