@@ -1075,6 +1075,26 @@ public final class StorageServerConfig {
         builder.pop();
     }
 
+    /** MU per second each hologram projector of a lit group draws ({@code holograms.energyPerProjector}). */
+    public static final LongSupplier HOLOGRAM_ENERGY_PER_PROJECTOR;
+    /** MU per second a lit panel draws per block of its area ({@code holograms.energyPerPanelBlock}). */
+    public static final LongSupplier HOLOGRAM_ENERGY_PER_PANEL_BLOCK;
+
+    static {
+        ConfigBuilder builder = BUILDER;
+        builder.push("holograms");
+        HOLOGRAM_ENERGY_PER_PROJECTOR = builder
+                .comment("MU per second each hologram projector of a lit group draws from its network, paid every",
+                        "second. A network that cannot pay puts the panel out.")
+                .defineInRange("energyPerProjector", CONFIG.longDefault("holograms.energyPerProjector"), 0L,
+                        1_000_000L);
+        HOLOGRAM_ENERGY_PER_PANEL_BLOCK = builder
+                .comment("MU per second a lit hologram panel draws per block of its area (width x height).")
+                .defineInRange("energyPerPanelBlock", CONFIG.longDefault("holograms.energyPerPanelBlock"), 0L,
+                        1_000_000L);
+        builder.pop();
+    }
+
     /** The network's stored FE at or below this percent raises the low power alarm ({@code alarms.lowPowerPercent}). */
     public static final IntSupplier ALARM_LOW_POWER_PERCENT;
     /** Bytes used at or above this percent raise the storage alarm ({@code alarms.storageFullPercent}). */
@@ -1630,8 +1650,10 @@ public final class StorageServerConfig {
         builder.pop();
     }
 
-    /** Most devices one sneak-use of the blueprint card pastes onto along a row ({@code tools.blueprint.rowLength}). */
-    public static final IntSupplier BLUEPRINT_ROW_LENGTH;
+    /**
+     * Most devices one sneak-use of the settings card pastes onto along a row ({@code tools.settingsCard.rowLength}).
+     */
+    public static final IntSupplier SETTINGS_CARD_ROW_LENGTH;
     /** FE the network goggles hold ({@code tools.goggles.energyCapacity}). */
     public static final IntSupplier GOGGLES_ENERGY_CAPACITY;
     /** FE per transfer a charger puts into the goggles ({@code tools.goggles.maxInput}). */
@@ -1652,11 +1674,11 @@ public final class StorageServerConfig {
     static {
         ConfigBuilder builder = BUILDER;
         builder.push("tools");
-        builder.push("blueprint");
-        BLUEPRINT_ROW_LENGTH = builder
-                .comment("Most devices one sneak-use of the blueprint card pastes onto along a row, the clicked one",
+        builder.push("settingsCard");
+        SETTINGS_CARD_ROW_LENGTH = builder
+                .comment("Most devices one sneak-use of the settings card pastes onto along a row, the clicked one",
                         "included.")
-                .defineInRange("rowLength", CONFIG.intDefault("tools.blueprint.rowLength"), 1, 256);
+                .defineInRange("rowLength", CONFIG.intDefault("tools.settingsCard.rowLength"), 1, 256);
         builder.pop();
         builder.push("goggles");
         GOGGLES_ENERGY_CAPACITY = builder.comment("MU the network goggles hold. They charge in any FE charger.")

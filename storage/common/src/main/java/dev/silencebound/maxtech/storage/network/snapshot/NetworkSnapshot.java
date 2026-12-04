@@ -90,10 +90,10 @@ public record NetworkSnapshot(String name, ResourceKey<Level> dimension, BlockPo
      *            what the device is ({@link SnapshotDevices#kind}); a restore applies the settings only to a device of
      *            the same kind at the same place
      * @param settings
-     *            the settings as item components: the blueprint card's for devices that have them, the device label,
-     *            and the controller's (with the network name), logic controller's, smart label's, sensor's, stock
-     *            keeper's, P2P link's, generator provider's or alarm module's own; a missing component means its
-     *            default (see {@link NetworkSnapshot#format} for older snapshots)
+     *            the settings as item components: the settings card's for devices that have them, the device label, and
+     *            the controller's (with the network name), logic controller's, smart label's, sensor's, stock keeper's,
+     *            P2P link's, generator provider's or alarm module's own; a missing component means its default (see
+     *            {@link NetworkSnapshot#format} for older snapshots)
      * @param priority
      *            the storage priority of a device that has one
      * @param powerPriority

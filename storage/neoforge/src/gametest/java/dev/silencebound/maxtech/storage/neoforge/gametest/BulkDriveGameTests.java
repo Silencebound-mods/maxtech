@@ -21,8 +21,8 @@ import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.save.KeptValue;
-import dev.silencebound.maxtech.storage.tool.blueprint.Blueprint;
-import dev.silencebound.maxtech.storage.tool.blueprint.Blueprints;
+import dev.silencebound.maxtech.storage.tool.settings.CardSettings;
+import dev.silencebound.maxtech.storage.tool.settings.SettingsCards;
 import dev.silencebound.maxtech.storage.tool.wrench.StorageWrenchItem;
 import dev.silencebound.maxtech.storage.tool.wrench.WrenchContent;
 import java.io.ByteArrayOutputStream;
@@ -85,7 +85,7 @@ public final class BulkDriveGameTests {
         register(NAMES[4], BulkDriveGameTests::dropsOnce);
         register(NAMES[5], BulkDriveGameTests::saveSize);
         register(NAMES[6], BulkDriveGameTests::handAndAccess);
-        register(NAMES[7], BulkDriveGameTests::wrenchAndBlueprint);
+        register(NAMES[7], BulkDriveGameTests::wrenchAndSettingsCard);
         register(NAMES[8], BulkDriveGameTests::menuMax);
     }
 
@@ -375,17 +375,17 @@ public final class BulkDriveGameTests {
     }
 
     /**
-     * The blueprint card copies the priority only, never the lock or the items; the storage wrench picks the drive up
-     * as one item that carries its contents.
+     * The settings card copies the priority only, never the lock or the items; the storage wrench picks the drive up as
+     * one item that carries its contents.
      */
-    private static void wrenchAndBlueprint(GameTestHelper helper) {
+    private static void wrenchAndSettingsCard(GameTestHelper helper) {
         BlockPos first = NetworkGameTests.at(2);
         BulkDriveBlockEntity source = drive(helper, first);
         BulkDriveBlockEntity target = drive(helper, NetworkGameTests.at(4));
         insert(COBBLE, 50, source.store());
         source.setPriorities(9, -1, false);
-        Blueprint blueprint = Blueprints.copy(source);
-        helper.assertTrue(Blueprints.paste(target, blueprint), "the card refused a bulk drive");
+        CardSettings blueprint = SettingsCards.copy(source);
+        helper.assertTrue(SettingsCards.paste(target, blueprint), "the card refused a bulk drive");
         helper.assertValueEqual(target.priority(), 9, "pasted priority");
         helper.assertValueEqual(target.priorities().extract(), -1, "pasted extract priority");
         helper.assertFalse(target.priorities().linked(), "pasted split");

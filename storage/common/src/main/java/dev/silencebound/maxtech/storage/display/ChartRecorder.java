@@ -137,7 +137,7 @@ public final class ChartRecorder implements StorageTask, HistoryClaims.Claimant 
      * Drops the record from memory, for a panel that stopped being its wall's anchor: the new anchor records the wall
      * from now on, and a non-anchor saves no record, so the old ring would only hold memory.
      */
-    void clear() {
+    public void clear() {
         release();
         ring = null;
         ringValue = "";
@@ -190,7 +190,7 @@ public final class ChartRecorder implements StorageTask, HistoryClaims.Claimant 
     }
 
     /** Saves the ring with the reference it records; nothing without one. */
-    void save(ValueOutput output) {
+    public void save(ValueOutput output) {
         ValueRing current = ring;
         if (current != null && current.size() > 0) {
             output.store(SAVE_KEY, ValueRing.CODEC, current);
@@ -199,7 +199,7 @@ public final class ChartRecorder implements StorageTask, HistoryClaims.Claimant 
     }
 
     /** Loads the ring {@link #save} wrote; a ring for another value or interval is dropped on the next sample. */
-    void load(ValueInput input) {
+    public void load(ValueInput input) {
         ring = input.read(SAVE_KEY, ValueRing.CODEC).orElse(null);
         ringValue = Nbt.getStringOr(input, SAVE_VALUE_KEY, "");
         parsedFor = null;

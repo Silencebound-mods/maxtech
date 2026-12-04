@@ -30,7 +30,7 @@ import dev.silencebound.maxtech.storage.port.PortPart;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.research.StorageResearch;
 import dev.silencebound.maxtech.storage.signal.SignalContent;
-import dev.silencebound.maxtech.storage.tool.blueprint.Blueprints;
+import dev.silencebound.maxtech.storage.tool.settings.SettingsCards;
 import dev.silencebound.maxtech.storage.tool.setup.SetupBlueprint;
 import dev.silencebound.maxtech.storage.tool.setup.SetupBlueprintItem;
 import dev.silencebound.maxtech.storage.tool.setup.SetupBuild;
@@ -262,10 +262,10 @@ public final class SetupBuildGameTests {
         BlockState cableState = helper.getBlockState(NetworkGameTests.at(12));
         SetupBlueprint blueprint = new SetupBlueprint(new Vec3i(1, 1, 2),
                 List.of(new SetupBlueprint.Entry(BlockPos.ZERO, source.getBlockState(),
-                        Optional.of(Blueprints.copy(source)), List.of()),
+                        Optional.of(SettingsCards.copy(source)), List.of()),
                         new SetupBlueprint.Entry(new BlockPos(0, 0, 1), cableState, Optional.empty(),
                                 List.of(new SetupBlueprint.Part(Direction.EAST, sourcePart.type().id(),
-                                        Optional.of(Blueprints.copy(sourcePart)))))));
+                                        Optional.of(SettingsCards.copy(sourcePart)))))));
         Item cable = cableState.getBlock().asItem();
         Item part = PortContent.PORT_PART_ITEM.get();
         SetupGhosts ghosts = SetupGhosts.get(helper.getLevel().getServer());

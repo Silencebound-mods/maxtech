@@ -14,9 +14,9 @@ import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
-import dev.silencebound.maxtech.storage.tool.blueprint.Blueprint;
-import dev.silencebound.maxtech.storage.tool.blueprint.Blueprints;
-import dev.silencebound.maxtech.storage.tool.blueprint.SettingsCopyable;
+import dev.silencebound.maxtech.storage.tool.settings.CardSettings;
+import dev.silencebound.maxtech.storage.tool.settings.SettingsCards;
+import dev.silencebound.maxtech.storage.tool.settings.SettingsCopyable;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
@@ -137,7 +137,7 @@ public final class SetupGhosts extends CodecSavedData {
     }
 
     private record Pending(Player player, ResourceKey<Level> dimension, BlockPos pos, @Nullable Direction face,
-            Blueprint settings, long deadline) {
+            CardSettings settings, long deadline) {
     }
 
     /** Placed devices waiting for a network; not saved, a restart drops them. */
@@ -365,7 +365,7 @@ public final class SetupGhosts extends CodecSavedData {
     }
 
     private static Placed apply(Player player, ServerLevel level, BlockPos pos, @Nullable Direction face,
-            Blueprint settings) {
+            CardSettings settings) {
         SettingsCopyable device = device(level, pos, face);
         if (device == null) {
             return Placed.MATCHED;
@@ -378,12 +378,12 @@ public final class SetupGhosts extends CodecSavedData {
         return applyNow(player, device, settings);
     }
 
-    private static Placed applyNow(Player player, SettingsCopyable device, Blueprint settings) {
+    private static Placed applyNow(Player player, SettingsCopyable device, CardSettings settings) {
         if (!NetworkAccess.canConfigure(player, device)) {
             message(player, Component.translatable(SetupContent.DENIED_KEY));
             return Placed.DENIED;
         }
-        if (!Blueprints.paste(device, settings)) {
+        if (!SettingsCards.paste(device, settings)) {
             return Placed.MATCHED;
         }
         message(player, Component.translatable(SetupContent.APPLIED_KEY));

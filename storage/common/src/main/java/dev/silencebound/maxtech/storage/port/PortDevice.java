@@ -13,8 +13,8 @@ import dev.silencebound.maxtech.storage.priority.StoragePriority;
 import dev.silencebound.maxtech.storage.redstone.RedstoneControl;
 import dev.silencebound.maxtech.storage.redstone.RedstoneControlled;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import dev.silencebound.maxtech.storage.tool.blueprint.DeviceSettings;
-import dev.silencebound.maxtech.storage.tool.blueprint.SettingsCopyable;
+import dev.silencebound.maxtech.storage.tool.settings.DeviceSettings;
+import dev.silencebound.maxtech.storage.tool.settings.SettingsCopyable;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.component.DataComponentMap;
@@ -131,7 +131,7 @@ public interface PortDevice extends SettingsCopyable, LogicMover, StoragePriorit
     boolean stillValid(Player player);
 
     /**
-     * The filter, mode, storage access, priority and redstone mode for the blueprint card, as the item holds them; the
+     * The filter, mode, storage access, priority and redstone mode for the settings card, as the item holds them; the
      * speed cards are contents and stay.
      */
     @Override
