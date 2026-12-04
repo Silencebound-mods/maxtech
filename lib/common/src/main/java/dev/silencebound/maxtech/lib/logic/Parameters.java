@@ -221,6 +221,8 @@ public final class Parameters {
                 errors.add(GraphError.graph(LogicLang.PARAM_UNKNOWN, key));
             }
         }
-        return new Applied<>(new LogicGraph<>(nodes, template.wires(), template.groups(), template.subRules()), errors);
+        return new Applied<>(
+                new LogicGraph<>(nodes, template.wires(), template.groups(), template.subRules(), template.layout()),
+                errors);
     }
 }

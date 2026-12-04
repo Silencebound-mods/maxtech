@@ -3,6 +3,8 @@ package dev.silencebound.maxtech.storage.logic.controller;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.lib.logic.LogicGraph;
+import dev.silencebound.maxtech.lib.logic.RunRecorder;
 import dev.silencebound.maxtech.lib.logic.SettingSpec;
 import dev.silencebound.maxtech.lib.logic.SubRule;
 import dev.silencebound.maxtech.storage.logic.controller.client.LogicEditorClient;
@@ -210,23 +212,83 @@ public final class EditorPayloads {
      */
     public static final int LIVE_LOCK_FREE = 4;
 
+    /** {@link Live#flags} bit: the graph is paused for debugging ({@link Debug}); everyone in the editor sees it. */
+    public static final int LIVE_DEBUG_PAUSED = 8;
+
     /**
      * Server to client, only while an editor session is open: the graph's status ({@code LogicWorker.Status#id}), the
-     * last run's cost in checks and action points, the run count, the values on its wires, the last run's why trace and
-     * the {@code LIVE_*} flags. Sent when something changed, at most every {@link LogicEditing#LIVE_INTERVAL} ticks.
+     * last run's cost in checks and action points, the run count, the values on its wires, the last run's why trace,
+     * the {@code LIVE_*} flags and the ids of the runs kept for replay (oldest first). Sent when something changed, at
+     * most every {@link LogicEditing#LIVE_INTERVAL} ticks.
      */
     public record Live(int containerId, int status, int lastCost, int lastPoints, long runs, List<LiveValue> values,
-            List<Why> why, int flags) implements CustomPacketPayload {
+            List<Why> why, int flags, List<Long> replay) implements CustomPacketPayload {
         public static final Type<Live> TYPE = new Type<>(MaxtechStorage.id("logic_editor_live"));
         public static final StreamCodec<ByteBuf, Live> STREAM_CODEC = StreamCodecs.composite(ByteBufCodecs.VAR_INT,
                 Live::containerId, ByteBufCodecs.VAR_INT, Live::status, ByteBufCodecs.VAR_INT, Live::lastCost,
                 ByteBufCodecs.VAR_INT, Live::lastPoints, ByteBufCodecs.VAR_LONG, Live::runs,
                 LiveValue.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_LIVE)), Live::values,
                 Why.STREAM_CODEC.apply(ByteBufCodecs.list(16)), Live::why, ByteBufCodecs.VAR_INT, Live::flags,
-                Live::new);
+                ByteBufCodecs.VAR_LONG.apply(ByteBufCodecs.list(RunRecorder.HARD_MAX)), Live::replay, Live::new);
+
+        public Live {
+            replay = List.copyOf(replay);
+        }
 
         @Override
         public Type<Live> type() {
+            return TYPE;
+        }
+    }
+
+    /** {@link Debug#action}: pause the graph. */
+    public static final int DEBUG_PAUSE = 0;
+    /** {@link Debug#action}: resume the paused graph. */
+    public static final int DEBUG_RESUME = 1;
+    /** {@link Debug#action}: run the paused graph once. */
+    public static final int DEBUG_STEP = 2;
+    /** {@link Debug#action}: send run {@link Debug#run} as a {@link Replay}. */
+    public static final int DEBUG_REPLAY = 3;
+
+    /**
+     * Client to server (logic canvas batch 3): a debugging request for the graph the sender's open editor session
+     * shows, one of the {@code DEBUG_*} actions; {@code run} names the run to replay. Checked like every editor request
+     * (menu, reach, logic access, the session) and rate limited ({@link LogicEditing#DEBUG_INTERVAL}).
+     */
+    public record Debug(int containerId, int action, long run) implements CustomPacketPayload {
+        public static final Type<Debug> TYPE = new Type<>(MaxtechStorage.id("logic_editor_debug"));
+        public static final StreamCodec<ByteBuf, Debug> STREAM_CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT,
+                Debug::containerId, ByteBufCodecs.VAR_INT, Debug::action, ByteBufCodecs.VAR_LONG, Debug::run,
+                Debug::new);
+
+        @Override
+        public Type<Debug> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * Server to client, the answer to a {@link #DEBUG_REPLAY}: run {@code run} at {@code gameTime} as the graph kept
+     * it, with its cost, the values on its wires after it (as {@link Live#values}, without live line entries), the ids
+     * of the nodes it evaluated and its why trace; {@code run} is -1 when that run is no longer kept.
+     */
+    public record Replay(int containerId, long run, long gameTime, int cost, List<LiveValue> values,
+            List<Integer> evaluated, List<Why> why) implements CustomPacketPayload {
+        public static final Type<Replay> TYPE = new Type<>(MaxtechStorage.id("logic_editor_replay"));
+        public static final StreamCodec<ByteBuf, Replay> STREAM_CODEC = StreamCodecs.composite(ByteBufCodecs.VAR_INT,
+                Replay::containerId, ByteBufCodecs.VAR_LONG, Replay::run, ByteBufCodecs.VAR_LONG, Replay::gameTime,
+                ByteBufCodecs.VAR_INT, Replay::cost, LiveValue.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_LIVE)),
+                Replay::values, ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(LogicGraph.HARD_MAX_NODES)),
+                Replay::evaluated, Why.STREAM_CODEC.apply(ByteBufCodecs.list(16)), Replay::why, Replay::new);
+
+        public Replay {
+            values = List.copyOf(values);
+            evaluated = List.copyOf(evaluated);
+            why = List.copyOf(why);
+        }
+
+        @Override
+        public Type<Replay> type() {
             return TYPE;
         }
     }
@@ -253,11 +315,22 @@ public final class EditorPayloads {
                         }
                     }
                 });
+        Platform.get().network().registerToServer(MaxtechStorage.MOD_ID, Debug.TYPE, Debug.STREAM_CODEC,
+                (payload, player) -> {
+                    if (player instanceof ServerPlayer server) {
+                        Replay replay = LogicEditing.debug(server, payload);
+                        if (replay != null) {
+                            Platform.get().network().sendToPlayer(server, replay);
+                        }
+                    }
+                });
         Platform.get().network().registerToClient(MaxtechStorage.MOD_ID, Graph.TYPE, Graph.STREAM_CODEC,
                 (payload, player) -> LogicEditorClient.graph(payload));
         Platform.get().network().registerToClient(MaxtechStorage.MOD_ID, Saved.TYPE, Saved.STREAM_CODEC,
                 (payload, player) -> LogicEditorClient.saved(payload));
         Platform.get().network().registerToClient(MaxtechStorage.MOD_ID, Live.TYPE, Live.STREAM_CODEC,
                 (payload, player) -> LogicEditorClient.live(payload));
+        Platform.get().network().registerToClient(MaxtechStorage.MOD_ID, Replay.TYPE, Replay.STREAM_CODEC,
+                (payload, player) -> LogicEditorClient.replay(payload));
     }
 }

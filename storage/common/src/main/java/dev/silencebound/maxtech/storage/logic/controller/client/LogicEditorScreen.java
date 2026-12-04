@@ -200,6 +200,13 @@ public final class LogicEditorScreen extends ExtractScreen {
 
     // Live values from the server.
     private EditorPayloads.@Nullable Live live;
+    // Debugging (canvas batch 3): the run the player wants to see and has not asked the server for yet (-1: none),
+    // when the last replay request went out (each kind has its own rate limit), and whether a step's run should show
+    // once it arrives.
+    private long wantedRun = -1;
+    private long lastReplayAsk = Long.MIN_VALUE / 2;
+    private boolean followStep;
+    private long stepFrom;
 
     // The settings panel.
     private final List<Entry> entries = new ArrayList<>();
@@ -283,6 +290,20 @@ public final class LogicEditorScreen extends ExtractScreen {
         public EditorNote.Labels labels() {
             return clientLabels();
         }
+
+        @Override
+        public void pickRun(long run) {
+            followStep = false;
+            if (run < 0) {
+                wantedRun = -1;
+                EditorPayloads.Live current = live;
+                if (current != null) {
+                    showLive(current);
+                }
+            } else {
+                wantedRun = run;
+            }
+        }
     }
 
     @Override
@@ -308,7 +329,8 @@ public final class LogicEditorScreen extends ExtractScreen {
                 buttonWidth(EditorTexts.BACK)};
         int[] secondary = {buttonWidth(EditorTexts.HISTORY, EditorTexts.HISTORY_CLOSE),
                 buttonWidth(ControllerTexts.SIMULATE, ControllerTexts.SIMULATE_STOP),
-                buttonWidth(ControllerTexts.REVERT, ControllerTexts.REVERT_CONFIRM)};
+                buttonWidth(ControllerTexts.REVERT, ControllerTexts.REVERT_CONFIRM),
+                buttonWidth(EditorTexts.PAUSE, EditorTexts.RESUME), buttonWidth(EditorTexts.STEP)};
         int editNowWidth = buttonWidth(EditorTexts.EDIT_NOW);
         EditorTopBar.Layout layout = EditorTopBar.layout(w, GAP, NAME_MIN, NAME_MAX, STATUS_MIN, primary, secondary,
                 buttonWidth(EditorTexts.MORE), editNowWidth);
@@ -378,6 +400,21 @@ public final class LogicEditorScreen extends ExtractScreen {
                     moreOpen = Util.getMillis() < revertUntil;
                 });
         revert.setTooltip(Tooltip.create(Component.translatable(ControllerTexts.REVERT_TIP)));
+        AccentButton pause = secondary(layout, secondary, 3,
+                () -> Component.translatable(debugPaused() ? EditorTexts.RESUME : EditorTexts.PAUSE),
+                () -> live != null && index < menu.count(), () -> {
+                    debug(debugPaused() ? EditorPayloads.DEBUG_RESUME : EditorPayloads.DEBUG_PAUSE, 0);
+                    moreOpen = false;
+                });
+        pause.setTooltip(Tooltip.create(Component.translatable(EditorTexts.PAUSE_TIP)));
+        AccentButton step = secondary(layout, secondary, 4, () -> Component.translatable(EditorTexts.STEP),
+                this::debugPaused, () -> {
+                    EditorPayloads.Live current = live;
+                    stepFrom = current == null ? 0 : current.runs();
+                    followStep = true;
+                    debug(EditorPayloads.DEBUG_STEP, 0);
+                });
+        step.setTooltip(Tooltip.create(Component.translatable(EditorTexts.STEP_TIP)));
         // Offered to a read-only viewer once the editor left; placed at the status line's end.
         AccentButton now = addRenderableWidget(new AccentButton(layout.editNowX(), 2, editNowWidth, BUTTON_HEIGHT,
                 Component.translatable(EditorTexts.EDIT_NOW), this::lockFree, this::editNow));
@@ -525,6 +562,24 @@ public final class LogicEditorScreen extends ExtractScreen {
             return;
         }
         live = payload;
+        long[] kept = new long[payload.replay().size()];
+        for (int i = 0; i < kept.length; i++) {
+            kept[i] = payload.replay().get(i);
+        }
+        canvas.debugRuns(kept, (payload.flags() & EditorPayloads.LIVE_DEBUG_PAUSED) != 0);
+        if (followStep && kept.length > 0 && kept[kept.length - 1] > stepFrom) {
+            // The step's run arrived: show which nodes it evaluated.
+            followStep = false;
+            wantedRun = kept[kept.length - 1];
+            canvas.replay(wantedRun, List.of());
+        }
+        if (canvas.replaying() < 0) {
+            showLive(payload);
+        }
+    }
+
+    /** Hands {@code payload}'s values and why line to the canvas. */
+    private void showLive(EditorPayloads.Live payload) {
         List<Component> lines = new ArrayList<>();
         int[] nodes = new int[payload.why().size()];
         for (int i = 0; i < nodes.length; i++) {
@@ -546,6 +601,44 @@ public final class LogicEditorScreen extends ExtractScreen {
             whyLine = line;
         }
         canvas.live(payload.runs(), payload.values(), LIVE, whyLine, lines, nodes);
+    }
+
+    void receive(EditorPayloads.Replay payload) {
+        if (payload.containerId() != menu.containerId) {
+            return;
+        }
+        if (payload.run() < 0) {
+            if (canvas.replaying() >= 0 && wantedRun < 0) {
+                canvas.endReplay();
+                canvas.flash(Component.translatable(EditorTexts.REPLAY_GONE), StatusPalette.warn());
+                EditorPayloads.Live current = live;
+                if (current != null) {
+                    showLive(current);
+                }
+            }
+            return;
+        }
+        if (payload.run() != canvas.replaying()) {
+            // An answer to a run the player has moved on from.
+            return;
+        }
+        canvas.replay(payload.run(), payload.evaluated());
+        List<Component> lines = new ArrayList<>();
+        int[] nodes = new int[payload.why().size()];
+        for (int i = 0; i < nodes.length; i++) {
+            EditorPayloads.Why why = payload.why().get(i);
+            lines.add(whyText(why));
+            nodes[i] = why.node();
+        }
+        long now = Minecraft.getInstance().level == null
+                ? payload.gameTime()
+                : Minecraft.getInstance().level.getGameTime();
+        Component detail = lines.isEmpty()
+                ? Component.translatable(EditorTexts.WHY_OK, ControllerTexts.costParts(payload.cost(), 0))
+                : lines.get(0);
+        Component whyLine = Component.translatable(EditorTexts.REPLAY_LINE, payload.run(),
+                InfoFormat.seconds(Math.max(0, now - payload.gameTime())), detail);
+        canvas.live(payload.run(), payload.values(), LIVE, whyLine, lines, nodes);
     }
 
     private Component whyText(EditorPayloads.Why why) {
@@ -573,6 +666,23 @@ public final class LogicEditorScreen extends ExtractScreen {
                 .sendToServer(new EditorPayloads.Save(menu.containerId, index, EditorHost.get().cleanLabel(name),
                         LogicEditing.encode(Minecraft.getInstance().level.registryAccess(), whole), kept,
                         current.changedSubRules()));
+    }
+
+    /** Whether the graph is paused for debugging, as the server last said. */
+    private boolean debugPaused() {
+        EditorPayloads.Live current = live;
+        return current != null && (current.flags() & EditorPayloads.LIVE_DEBUG_PAUSED) != 0;
+    }
+
+    /** Sends a debugging request for the open graph; the server checks the session and the rate. */
+    private void debug(int action, long run) {
+        if (Minecraft.getInstance().level == null) {
+            return;
+        }
+        if (action == EditorPayloads.DEBUG_REPLAY) {
+            lastReplayAsk = Minecraft.getInstance().level.getGameTime();
+        }
+        Platform.get().network().sendToServer(new EditorPayloads.Debug(menu.containerId, action, run));
     }
 
     /** Whether the graph only simulates its actions, as the server last said. */
@@ -1324,6 +1434,9 @@ public final class LogicEditorScreen extends ExtractScreen {
         } else if (Boolean.TRUE.equals(savedPaused)) {
             status = Component.translatable(EditorTexts.SAVED_PAUSED);
             colour = StatusPalette.warn();
+        } else if (debugPaused()) {
+            status = Component.translatable(EditorTexts.DEBUG_PAUSED);
+            colour = StatusPalette.warn();
         } else if (simulating()) {
             status = Component.translatable(EditorTexts.SIMULATING);
             colour = AccentFrame.accent();
@@ -1591,6 +1704,13 @@ public final class LogicEditorScreen extends ExtractScreen {
             return;
         }
         canvas.tick();
+        long run = wantedRun;
+        if (run >= 0 && Minecraft.getInstance().level != null
+                && Minecraft.getInstance().level.getGameTime() - lastReplayAsk >= LogicEditing.DEBUG_INTERVAL) {
+            // At most one request per DEBUG_INTERVAL: a scrub asks only for the run it rests on.
+            wantedRun = -1;
+            debug(EditorPayloads.DEBUG_REPLAY, run);
+        }
         AccentButton now = editNow;
         if (now != null) {
             now.visible = lockFree();

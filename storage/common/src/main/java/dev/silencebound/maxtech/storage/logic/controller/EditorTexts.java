@@ -82,6 +82,17 @@ public final class EditorTexts {
     public static final String PINS_FULL = key("pins_full", "A rule pins at most %s values");
     public static final String PINNED_MARK = EditorLang.PINNED_MARK;
     public static final String SIMULATING = key("simulating", "Simulating: actions are only logged, nothing changes");
+    // Debugging on the canvas (canvas batch 3).
+    public static final String PAUSE = key("pause", "Pause");
+    public static final String RESUME = key("resume", "Resume");
+    public static final String PAUSE_TIP = key("pause_tip",
+            "Pause this rule while the editor is open: it takes no actions; everyone in the editor sees it. Closing the last editor resumes it.");
+    public static final String STEP = key("step", "Step");
+    public static final String STEP_TIP = key("step_tip",
+            "Run the paused rule once, for real, and show the values it left on the wires");
+    public static final String DEBUG_PAUSED = key("debug_paused", "Paused: no actions until resumed");
+    public static final String REPLAY_LINE = key("replay_line", "Run %s, %s s ago: %s");
+    public static final String REPLAY_GONE = key("replay_gone", "That run is no longer kept");
     public static final String REVERT_ASK = key("revert_ask",
             "Click Revert again to put back the last working version; unsaved changes are lost");
 

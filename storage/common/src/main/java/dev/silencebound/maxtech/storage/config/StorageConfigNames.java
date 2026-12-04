@@ -226,6 +226,7 @@ public final class StorageConfigNames {
         names.put("logic.playerRadiusMax", "Player radius (blocks)");
         names.put("logic.maxPins", "Pins per rule");
         names.put("logic.historyEntries", "History per rule");
+        names.put("logic.debugReplayRuns", "Runs kept for replay");
         names.put("logic.forEachMaxItems", "For each: most items");
         names.put("logic.listMaxItems", "Lists: most entries");
         names.put("logic.alertMinCooldownSeconds", "Alerts: shortest cooldown (s)");
