@@ -62,6 +62,9 @@ final class HologramProjectorRenderer implements BlockEntityRenderer<HologramPro
         /** The value under the spinning render, made again only when it changes. */
         long labelValue = Long.MIN_VALUE;
         FormattedCharSequence label = FormattedCharSequence.EMPTY;
+        long gameTime;
+        /** Game time the view last took a sample; once per tick at most. */
+        long sampledAt = Long.MIN_VALUE;
     }
 
     HologramProjectorRenderer(BlockEntityRendererProvider.Context context) {
@@ -80,10 +83,6 @@ final class HologramProjectorRenderer implements BlockEntityRenderer<HologramPro
         long gameTime = projector.getLevel().getGameTime();
         float time = gameTime + partialTicks;
         DisplayView view = projector.view();
-        if (settings.source() != DisplaySourceKind.HISTORY) {
-            // A history chart's points come from the server's record only.
-            view.sample(gameTime, Math.max(1, settings.windowSeconds() * 20 / DisplayView.SAMPLES));
-        }
         BlockPos pos = projector.getBlockPos();
         ProjectorGeometry geometry = GEOMETRY.set(pos, projector.facing(), projector.groupColumns(),
                 projector.groupRows(), placement);
@@ -97,6 +96,7 @@ final class HologramProjectorRenderer implements BlockEntityRenderer<HologramPro
         }
         projection.view = view;
         projection.settings = settings;
+        projection.gameTime = gameTime;
         projection.panel.anchor(x, y, z).size(w, h).angles(geometry.yaw(), placement.tilt())
                 .facePlayer(placement.facePlayer()).colour(settings.accentColour()).scanlines(placement.scanlines())
                 .power(projector.lit(), gameTime).highlighted(HologramClient.hovered(projector, geometry));
@@ -125,6 +125,8 @@ final class HologramProjectorRenderer implements BlockEntityRenderer<HologramPro
                         labelPainter);
             }
             case CHART -> {
+                // The chart's points may be the value's window; Lib draws it without a painter to sample in.
+                sample(projection, view);
                 ProjectionData.chart(view, projection.chart);
                 Holograms.drawChart(pose, buffers, projection.panel, projection.chart, cx, cy, cz, chunk, time);
             }
@@ -158,7 +160,21 @@ final class HologramProjectorRenderer implements BlockEntityRenderer<HologramPro
         SubmitNodeCollector target = collector;
         DisplayView view = projection == null ? null : projection.view;
         if (projection != null && target != null && view != null) {
+            // Sampled here, past the distance and per-chunk cut-offs.
+            sample(projection, view);
             ScreenPainter.submit(pose, target, font, projection.frame, view, projection.settings, time);
+        }
+    }
+
+    /**
+     * Records the value in the view's window once per tick, not once per frame. A history chart's points come from the
+     * server's record only.
+     */
+    private static void sample(Projection projection, DisplayView view) {
+        if (projection.sampledAt != projection.gameTime && projection.settings.source() != DisplaySourceKind.HISTORY) {
+            projection.sampledAt = projection.gameTime;
+            view.sample(projection.gameTime,
+                    Math.max(1, projection.settings.windowSeconds() * 20 / DisplayView.SAMPLES));
         }
     }
 

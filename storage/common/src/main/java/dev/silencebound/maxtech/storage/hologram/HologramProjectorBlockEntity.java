@@ -111,6 +111,7 @@ public final class HologramProjectorBlockEntity extends StorageDeviceBlockEntity
     @Override
     public void stoppedChanged(boolean stopped) {
         if (stopped) {
+            power.reset();
             setLit(false);
         } else {
             power.wake();
@@ -298,9 +299,14 @@ public final class HologramProjectorBlockEntity extends StorageDeviceBlockEntity
         int w = leads ? capWidth : ownMaxSize();
         int h = leads ? capHeight : ownMaxSize();
         if (offset.equals(leadOffset) && c == this.columns && r == this.rows && w == capWidth() && h == capHeight()) {
-            if (leads && level instanceof ServerLevel serverLevel) {
-                worker.start(serverLevel);
+            // Settings from a placed item or an earlier, larger group may still be too large for this group.
+            ProjectorSettings fitted = projector.fitted(w, h);
+            if (!fitted.equals(projector)) {
+                projector = fitted;
+                changed();
+                power.wake();
             }
+            syncWorker();
             return;
         }
         leadOffset = offset;
@@ -311,17 +317,29 @@ public final class HologramProjectorBlockEntity extends StorageDeviceBlockEntity
         projector = projector.fitted(w, h);
         if (!leads) {
             lit = false;
+            worker.chart().clear();
         }
         changed();
         power.wake();
-        if (level instanceof ServerLevel serverLevel) {
-            if (leads) {
+        syncWorker();
+        worker.settingsChanged();
+    }
+
+    /**
+     * Runs the screen's worker only on a lit lead: a dark or unresearched panel shows nothing, so it watches nothing
+     * and costs nothing. Server side.
+     */
+    private void syncWorker() {
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        if (isLead() && lit && !isRemoved()) {
+            if (!worker.isStarted()) {
                 worker.start(serverLevel);
                 worker.settingsChanged();
-            } else {
-                worker.stop();
-                worker.chart().clear();
             }
+        } else {
+            worker.stop();
         }
     }
 
@@ -332,6 +350,7 @@ public final class HologramProjectorBlockEntity extends StorageDeviceBlockEntity
             if (level != null && !level.isClientSide()) {
                 level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
             }
+            syncWorker();
         }
     }
 
@@ -351,10 +370,8 @@ public final class HologramProjectorBlockEntity extends StorageDeviceBlockEntity
     @Override
     public void onLoad() {
         super.onLoad();
-        if (level instanceof ServerLevel serverLevel) {
-            if (isLead()) {
-                worker.start(serverLevel);
-            }
+        if (level instanceof ServerLevel) {
+            // The worker starts once the panel lights.
             power.start();
         }
     }
@@ -378,6 +395,8 @@ public final class HologramProjectorBlockEntity extends StorageDeviceBlockEntity
         worker.networkChanged(network);
         terminal.networkChanged();
         if (network == null) {
+            // The time off a network costs nothing; the next network pays the first interval in advance.
+            power.reset();
             setLit(false);
         }
         power.wake();
@@ -416,7 +435,8 @@ public final class HologramProjectorBlockEntity extends StorageDeviceBlockEntity
         DisplaySettings read = DisplayItems.read(components);
         settings = read == null ? DisplaySettings.DEFAULT : read;
         ProjectorSettings placement = components.get(ProjectorContent.SETTINGS.get());
-        projector = placement == null ? ProjectorSettings.DEFAULT : placement;
+        // An item from a larger group or an advanced projector may carry more than this projector projects alone.
+        projector = (placement == null ? ProjectorSettings.DEFAULT : placement).fitted(capWidth, capHeight);
     }
 
     @Override
