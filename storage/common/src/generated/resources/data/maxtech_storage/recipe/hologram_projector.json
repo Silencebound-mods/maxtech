@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "D": {
+      "tag": "maxtech_storage:display_panel"
+    },
+    "G": {
+      "tag": "maxtech_storage:display_glass"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "Q": {
+      "tag": "c:gems/lumen_quartz"
+    },
+    "S": {
+      "tag": "maxtech_storage:advanced_signal_processor"
+    }
+  },
+  "pattern": [
+    "QGQ",
+    "PDP",
+    "PSP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:hologram_projector"
+  }
+}

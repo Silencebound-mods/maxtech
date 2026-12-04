@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.client;
 
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.crafting.book.BookContent;
 import dev.silencebound.maxtech.storage.crafting.book.client.RecipeBookScreen;
 import dev.silencebound.maxtech.storage.crafting.cpu.client.JobToasts;
 import dev.silencebound.maxtech.storage.crafting.order.OrderList;
@@ -10,6 +11,7 @@ import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
 import dev.silencebound.maxtech.storage.terminal.TerminalAction;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
+import dev.silencebound.maxtech.storage.terminal.client.EntryMenu;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalScreen;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalTab;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalTabs;
@@ -33,6 +35,17 @@ public final class CraftingScreens {
                 JobToasts::jobsBadge).inGroup(TerminalTabs.CRAFTING, 0));
         OrderScreen.registerTab();
         RecipeBookScreen.registerTab();
+        // An entry nothing can craft yet: the request screen offers the recipes the network's machines could add.
+        EntryMenu.register(new EntryMenu.Row(MaxtechStorage.id("find_recipe"), EntryMenu.ORDER_LOCATE + 50,
+                target -> target.networked() && !craftable(target.key()),
+                target -> Component.translatable(BookContent.ENTRY_FIND),
+                target -> openRequest(target.key(), 1, false)));
+    }
+
+    private static boolean craftable(StoredKey<?> key) {
+        Minecraft minecraft = Minecraft.getInstance();
+        return minecraft.player != null && minecraft.player.containerMenu instanceof TerminalMenu menu
+                && menu.craftingData().isCraftable(key);
     }
 
     /**

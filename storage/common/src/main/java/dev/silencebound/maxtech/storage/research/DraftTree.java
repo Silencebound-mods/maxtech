@@ -155,7 +155,7 @@ public final class DraftTree {
                     List.of("port_tier_2", "memory_3"),
                     List.of(TaskOption.of(TaskType.DRIVES_RUNNING, 4), TaskOption.of(TaskType.STORE_ITEMS, 65_536),
                             new PointsOption(600)),
-                    List.of(MaxtechStorage.id("holo_graphs"))),
+                    List.of(MaxtechStorage.id("holo_graphs"), ResearchGates.HOLOGRAM_PROJECTOR)),
             // The controller's built-in views (M7R item 3), a node each: telemetry first, then the ledger and the
             // redstone alarm rules.
             node("network_telemetry", "Network Telemetry", "network", 20, 2, "network_analyzer", List.of("logic_mask"),
