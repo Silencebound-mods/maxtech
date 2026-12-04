@@ -24,7 +24,7 @@ public final class DisplayItems {
     }
 
     /** The settings {@code components} carry, or null for a fresh item. */
-    static @Nullable DisplaySettings read(DataComponentHolder components) {
+    public static @Nullable DisplaySettings read(DataComponentHolder components) {
         return components.get(ModDataComponents.DISPLAY_SETTINGS.get());
     }
 

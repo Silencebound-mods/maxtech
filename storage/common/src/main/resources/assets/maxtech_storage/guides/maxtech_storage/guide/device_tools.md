@@ -5,7 +5,7 @@ navigation:
   position: 97
 item_ids:
   - maxtech_storage:storage_wrench
-  - maxtech_storage:blueprint_card
+  - maxtech_storage:settings_card
   - maxtech_storage:setup_blueprint
 ---
 
@@ -15,10 +15,11 @@ Sneak-use the <ItemLink id="maxtech_storage:storage_wrench" /> on a device to pi
 
 <RecipeFor id="maxtech_storage:storage_wrench" />
 
-The <ItemLink id="maxtech_storage:blueprint_card" /> copies a device's settings: use it to copy, use it on another device
-of the same kind to paste (sneak-use pastes along a row).
+The <ItemLink id="maxtech_storage:settings_card" /> copies a device's settings: use it to copy, use it on another device
+of the same kind to paste (sneak-use pastes along a row). It takes ports, interfaces, condition switches, displays,
+world devices, sensors, stock keepers and drive priorities; never contents.
 
-<RecipeFor id="maxtech_storage:blueprint_card" />
+<RecipeFor id="maxtech_storage:settings_card" />
 
 The <ItemLink id="maxtech_storage:setup_blueprint" /> copies a whole group between two corners and places a ghost of it.
 With a bound <ItemLink id="maxtech_storage:wireless_terminal" /> the network builds the ghost from its storage.
