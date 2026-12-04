@@ -21,6 +21,7 @@ import dev.silencebound.maxtech.storage.config.StorageClientConfig;
 import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 import dev.silencebound.maxtech.storage.terminal.AmountFormat;
+import dev.silencebound.maxtech.storage.terminal.client.CellAmount;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import dev.silencebound.maxtech.storage.terminal.TerminalView;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalTooltips;
@@ -363,11 +364,7 @@ public final class BoardScreen extends DeviceScreen<BoardMenu> {
         graphics.item(stack, x + 1, y + 1);
         String label = AmountFormat.compact(menu.clientList().count(id));
         OverItems.push(graphics);
-        graphics.pose().pushMatrix();
-        graphics.pose().translate(x + 17 - font.width(label) / 2.0F, y + 13);
-        graphics.pose().scale(0.5F, 0.5F);
-        TextScale.text(graphics, font, label, 0, 0, 0xFFFFFFFF, true);
-        graphics.pose().popMatrix();
+        CellAmount.draw(graphics, font, label, x, y, 0xFFFFFFFF);
         OverItems.pop(graphics);
         if (picked != null && item.equals(picked)) {
             graphics.fill(x + 1, y + 1, x + 17, y + 17, Accent.withAlpha(Accent.theme().barTop(), 0x60));

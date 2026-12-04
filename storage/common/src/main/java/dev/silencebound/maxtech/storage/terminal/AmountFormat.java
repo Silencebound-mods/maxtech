@@ -10,7 +10,7 @@ public final class AmountFormat {
     private AmountFormat() {
     }
 
-    /** {@code 999}, {@code 1.2k}, {@code 12k}, {@code 123k}, {@code 1.2M} ... */
+    /** {@code 999}, {@code 1k}, {@code 1.2k}, {@code 12k}, {@code 123k}, {@code 1.2M} ... */
     public static String compact(long amount) {
         if (amount < 1000) {
             return Long.toString(Math.max(0, amount));
@@ -25,7 +25,8 @@ public final class AmountFormat {
             unit++;
         }
         if (scaled < 10) {
-            return scaled + "." + tenths % 10 + UNITS[unit];
+            long tenth = tenths % 10;
+            return tenth == 0 ? scaled + String.valueOf(UNITS[unit]) : scaled + "." + tenth + UNITS[unit];
         }
         return scaled + String.valueOf(UNITS[unit]);
     }

@@ -7,6 +7,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Changed
+- Terminal grid counts (terminal, crafting, wireless, universal, encoding and board) are drawn in small text at the slot's bottom right, so neighbouring counts no longer run together; amounts from 1000 on read 1k, 1.2k, 45k, 1.2M (the tooltip keeps the exact count).
 - The terminal's Recipe Book tab is gone, on wireless and universal terminals too: the Encoding Terminal writes recipes and its Recipe Book button opens the book (list, editor, recordings and sharing). Saved recipes are unchanged. The showcase has an Encoding Terminal station, and the JEI, REI and EMI stations use it.
 - Guide: the links within the logic node reference page (pools, lists, step sequences, text format, rule inputs) open their section instead of showing "Page does not exist". The guide can be built as a website again (`runExportGuide`, `createGuideWebsite`).
 - Guide tasks: the new Tasks page lists starter tasks (manual, controller, drive, cell, terminal) that tick off when you carry the item, shown by Lib's `<GuideTasks />` tag. Packs add or replace tasks as data files in `maxtech_storage/guide_tasks` (an item, tag or advancement goal; checked on load). Progress is saved per player.
