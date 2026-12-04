@@ -127,4 +127,59 @@ class CanvasLayoutTest {
         LogicGraph<String> loaded = CODEC.parse(JsonOps.INSTANCE, encode(graph)).getOrThrow();
         assertEquals(body.layout(), loaded.subRule(7).orElseThrow().body().layout());
     }
+
+    @Test
+    void duplicateNoteIdsAreDroppedOnLoad() {
+        LogicGraph<String> graph = base().withLayout(new CanvasLayout(List.of(new CanvasLayout.Note(3, 0, 0, "first"),
+                new CanvasLayout.Note(3, 8, 8, "second"), new CanvasLayout.Note(4, 0, 0, "other")), List.of()));
+        LogicGraph<String> loaded = CODEC.parse(JsonOps.INSTANCE, encode(graph)).getOrThrow();
+        assertEquals(List.of(new CanvasLayout.Note(3, 0, 0, "first"), new CanvasLayout.Note(4, 0, 0, "other")),
+                loaded.layout().notes(), "the first note of an id stays");
+    }
+
+    @Test
+    void aSubRuleBodyIsPrunedOnLoad() {
+        LogicGraph<String> base = base();
+        Wire gone = new Wire(2, "result", 1, NodeTypes.VALUE);
+        LogicGraph<String> body = new LogicGraph<>(base.nodes(), base.wires(), List.of(), List.of(), new CanvasLayout(
+                List.of(new CanvasLayout.Note(1, 0, 0, "a"), new CanvasLayout.Note(1, 0, 0, "b")),
+                List.of(new CanvasLayout.Reroute(gone, List.of(0, 0)), new CanvasLayout.Reroute(WIRE, List.of(1, 2)))));
+        LogicGraph<String> graph = base().withSubRules(List.of(new SubRule<>(7, "Inner", body, 0)));
+        LogicGraph<String> loaded = CODEC.parse(JsonOps.INSTANCE, encode(graph)).getOrThrow();
+        assertEquals(
+                new CanvasLayout(List.of(new CanvasLayout.Note(1, 0, 0, "a")),
+                        List.of(new CanvasLayout.Reroute(WIRE, List.of(1, 2)))),
+                loaded.subRule(7).orElseThrow().body().layout());
+    }
+
+    @Test
+    void positionsAreClampedWhenDecoding() {
+        String text = "{\"version\":1,\"nodes\":[{\"id\":1,\"type\":\"not\"},{\"id\":2,\"type\":\"not\"}],"
+                + "\"wires\":[{\"from\":1,\"out\":\"result\",\"to\":2,\"in\":\"value\"}],"
+                + "\"notes\":[{\"id\":1,\"x\":2000000000,\"y\":-2000000000}],"
+                + "\"reroutes\":[{\"from\":1,\"out\":\"result\",\"to\":2,\"in\":\"value\","
+                + "\"points\":[2147483647,-2147483648]}]}";
+        LogicGraph<String> loaded = CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(text)).getOrThrow();
+        CanvasLayout.Note note = loaded.layout().notes().get(0);
+        assertEquals(CanvasLayout.MAX_COORD, note.x());
+        assertEquals(-CanvasLayout.MAX_COORD, note.y());
+        assertEquals(List.of(CanvasLayout.MAX_COORD, -CanvasLayout.MAX_COORD),
+                loaded.layout().reroutes().get(0).points());
+    }
+
+    @Test
+    void makingASubRuleCarriesTheBendsOfWiresMovedInside() {
+        LogicGraph<String> graph = new TestGraph()
+                .node(1, NodeTypes.SHARED_VARIABLE, s -> s.withText(NodeTypes.NAME, "on")).node(2, NodeTypes.NOT)
+                .node(3, NodeTypes.NOT).wire(1, "yes", 2, NodeTypes.VALUE).wire(2, "result", 3, NodeTypes.VALUE)
+                .build();
+        Wire outside = new Wire(2, "result", 3, NodeTypes.VALUE);
+        graph = graph.withLayout(new CanvasLayout(List.of(new CanvasLayout.Note(1, 0, 0, "outer")), List.of(
+                new CanvasLayout.Reroute(WIRE, List.of(16, 40)), new CanvasLayout.Reroute(outside, List.of(90, 40)))));
+        SubRules.Extracted<String> made = SubRules.extract(graph, List.of(1, 2), 9, "Inner").made().orElseThrow();
+        assertEquals(List.of(new CanvasLayout.Reroute(WIRE, List.of(16, 40))), made.rule().body().layout().reroutes(),
+                "the bend of the wire moved inside goes with it");
+        assertEquals(List.of(), made.rule().body().layout().notes(), "notes stay on the outer level");
+        assertEquals(List.of(new CanvasLayout.Note(1, 0, 0, "outer")), made.graph().layout().notes());
+    }
 }

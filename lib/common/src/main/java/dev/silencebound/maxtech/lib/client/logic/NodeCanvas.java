@@ -14,8 +14,8 @@ import dev.silencebound.maxtech.lib.api.text.TextFit;
 import dev.silencebound.maxtech.lib.client.gui.PanView;
 import dev.silencebound.maxtech.lib.client.gui.RightAngleWire;
 import dev.silencebound.maxtech.lib.client.gui.SidePanel;
-import dev.silencebound.maxtech.lib.logic.LogicCompiler;
 import dev.silencebound.maxtech.lib.logic.CanvasLayout;
+import dev.silencebound.maxtech.lib.logic.LogicCompiler;
 import dev.silencebound.maxtech.lib.logic.LogicGraph;
 import dev.silencebound.maxtech.lib.logic.LogicNode;
 import dev.silencebound.maxtech.lib.logic.NodeGroup;
@@ -236,6 +236,11 @@ public final class NodeCanvas<K> {
     private int selectedNote = -1;
     private int editingNote = -1;
     private String noteBuffer = "";
+    /**
+     * The graph before the note being typed into was added, while it is new: adding it and its first text are then one
+     * undo step, and a new note left empty leaves no step at all.
+     */
+    private @Nullable LogicGraph<K> noteAddedFrom;
     private final Int2ObjectOpenHashMap<List<String>> noteLines = new Int2ObjectOpenHashMap<>();
     private int dragNote = -1;
     // The reroute point being dragged: its wire and index.
@@ -594,6 +599,7 @@ public final class NodeCanvas<K> {
         }
         if (editingNote >= 0 && current.stickyNote(editingNote) == null) {
             editingNote = -1;
+            noteAddedFrom = null;
         }
         Wire chosen = selectedWire;
         if (chosen != null && !list.contains(chosen)) {
@@ -1786,8 +1792,8 @@ public final class NodeCanvas<K> {
         if (current == null) {
             return;
         }
-        int x = NodeLayout.snap((int) Math.round(view.canvasX(ux) - grabX));
-        int y = NodeLayout.snap((int) Math.round(view.canvasY(uy) - grabY));
+        int x = CanvasLayout.coord(NodeLayout.snap((int) Math.round(view.canvasX(ux) - grabX)));
+        int y = CanvasLayout.coord(NodeLayout.snap((int) Math.round(view.canvasY(uy) - grabY)));
         CanvasLayout.Note note = current.stickyNote(dragNote);
         if (note == null || (note.x() == x && note.y() == y)) {
             return;
@@ -1800,30 +1806,49 @@ public final class NodeCanvas<K> {
         current.moveNote(dragNote, x, y);
     }
 
-    /** Adds an empty note in the middle of the view and starts typing into it. */
+    /**
+     * Adds an empty note in the middle of the view and starts typing into it. The note goes into the undo history only
+     * with its text ({@link #commitNote}).
+     */
     private void addNote() {
-        int x = NodeLayout.snap(view.scrollX() + view.visibleWidth() / 2 - NOTE_WIDTH / 2);
-        int y = NodeLayout.snap(view.scrollY() + view.visibleHeight() / 2 - NOTE_LINE);
-        int[] added = {-1};
-        if (host.change(g -> {
-            added[0] = g.addNote(x, y, "");
-            return added[0] >= 0;
-        })) {
-            select(-1);
-            selectedWire = null;
-            selectedNote = added[0];
-            editingNote = added[0];
-            noteBuffer = "";
+        EditorGraph<K> current = graph;
+        if (current == null || !host.editable()) {
+            return;
         }
+        int x = CanvasLayout.coord(NodeLayout.snap(view.scrollX() + view.visibleWidth() / 2 - NOTE_WIDTH / 2));
+        int y = CanvasLayout.coord(NodeLayout.snap(view.scrollY() + view.visibleHeight() / 2 - NOTE_LINE));
+        LogicGraph<K> before = current.snapshot();
+        int added = current.addNote(x, y, "");
+        if (added < 0) {
+            return;
+        }
+        refresh();
+        select(-1);
+        selectedWire = null;
+        selectedNote = added;
+        editingNote = added;
+        noteBuffer = "";
+        noteAddedFrom = before;
     }
 
     /** Keeps the typed text; a note left empty is removed. */
     private void commitNote() {
         int id = editingNote;
         String text = noteBuffer.strip();
+        LogicGraph<K> addedFrom = noteAddedFrom;
+        EditorGraph<K> current = graph;
         editingNote = -1;
         noteBuffer = "";
-        if (text.isEmpty()) {
+        noteAddedFrom = null;
+        if (addedFrom != null && current != null) {
+            // A new note: it and its text are one undo step; left empty it goes without one.
+            if (text.isEmpty()) {
+                current.removeNote(id);
+            } else if (current.setNoteText(id, text)) {
+                host.moved(addedFrom);
+            }
+            refresh();
+        } else if (text.isEmpty()) {
             host.change(g -> g.removeNote(id));
         } else if (!host.change(g -> g.setNoteText(id, text))) {
             refresh();
@@ -1833,11 +1858,16 @@ public final class NodeCanvas<K> {
     /** Drops what was typed; a note that is still empty is removed. */
     private void cancelNote() {
         int id = editingNote;
+        LogicGraph<K> addedFrom = noteAddedFrom;
         editingNote = -1;
         noteBuffer = "";
+        noteAddedFrom = null;
         EditorGraph<K> current = graph;
         CanvasLayout.Note note = current == null ? null : current.stickyNote(id);
-        if (note != null && note.text().isEmpty()) {
+        if (addedFrom != null && current != null) {
+            current.removeNote(id);
+            refresh();
+        } else if (note != null && note.text().isEmpty()) {
             host.change(g -> g.removeNote(id));
         } else {
             refresh();
@@ -1882,8 +1912,8 @@ public final class NodeCanvas<K> {
         if (current == null || wire == null) {
             return;
         }
-        int x = NodeLayout.snap((int) Math.round(view.canvasX(ux)));
-        int y = NodeLayout.snap((int) Math.round(view.canvasY(uy)));
+        int x = CanvasLayout.coord(NodeLayout.snap((int) Math.round(view.canvasX(ux))));
+        int y = CanvasLayout.coord(NodeLayout.snap((int) Math.round(view.canvasY(uy))));
         List<Integer> points = current.points(wire);
         if (pointIndex * 2 + 1 >= points.size()
                 || (points.get(pointIndex * 2) == x && points.get(pointIndex * 2 + 1) == y)) {
@@ -1939,8 +1969,8 @@ public final class NodeCanvas<K> {
             ax = bx;
             ay = by;
         }
-        int x = NodeLayout.snap((int) Math.round(cx));
-        int y = NodeLayout.snap((int) Math.round(cy));
+        int x = CanvasLayout.coord(NodeLayout.snap((int) Math.round(cx)));
+        int y = CanvasLayout.coord(NodeLayout.snap((int) Math.round(cy)));
         int index = at;
         host.change(g -> g.addPoint(wire, index, x, y));
     }
@@ -1999,7 +2029,7 @@ public final class NodeCanvas<K> {
             } else if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
                 commitRuleRename();
             } else if (key == InputConstants.KEY_BACKSPACE && !renameBuffer.isEmpty()) {
-                renameBuffer = renameBuffer.substring(0, renameBuffer.length() - 1);
+                renameBuffer = renameBuffer.substring(0, renameBuffer.offsetByCodePoints(renameBuffer.length(), -1));
             }
             return true;
         }
@@ -2009,7 +2039,7 @@ public final class NodeCanvas<K> {
             } else if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
                 commitRename();
             } else if (key == InputConstants.KEY_BACKSPACE && !renameBuffer.isEmpty()) {
-                renameBuffer = renameBuffer.substring(0, renameBuffer.length() - 1);
+                renameBuffer = renameBuffer.substring(0, renameBuffer.offsetByCodePoints(renameBuffer.length(), -1));
             }
             return true;
         }
@@ -2019,7 +2049,8 @@ public final class NodeCanvas<K> {
             } else if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
                 commitNote();
             } else if (key == InputConstants.KEY_BACKSPACE && !noteBuffer.isEmpty()) {
-                noteBuffer = noteBuffer.substring(0, noteBuffer.length() - 1);
+                // One code point back, so an emoji's surrogate pair goes whole.
+                noteBuffer = noteBuffer.substring(0, noteBuffer.offsetByCodePoints(noteBuffer.length(), -1));
                 noteLines.put(editingNote, wrapNote(noteBuffer));
             }
             return true;

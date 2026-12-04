@@ -102,4 +102,12 @@ class CanvasNotesEditingTest {
                 .graph().orElseThrow();
         assertEquals(annotated.layout(), edited.layout());
     }
+
+    @Test
+    void cleaningNeverSplitsASurrogatePair() {
+        String text = "x".repeat(CanvasLayout.MAX_TEXT - 1) + "\uD83D\uDE00";
+        String clean = EditorGraph.cleanNoteText(text);
+        assertEquals("x".repeat(CanvasLayout.MAX_TEXT - 1), clean, "the emoji that does not fit goes whole");
+        assertEquals("a\uD83D\uDE00b", EditorGraph.cleanNoteText("a\uD83D\uDE00b"), "one that fits stays");
+    }
 }

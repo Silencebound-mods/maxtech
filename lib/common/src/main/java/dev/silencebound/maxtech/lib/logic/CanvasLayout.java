@@ -14,8 +14,8 @@ import java.util.Set;
  * and the reroute points that bend wires. Pure layout: the compiler never sees it and it changes nothing a rule does.
  * Saved inside the graph as {@code "notes"} and {@code "reroutes"}, each left out when empty, so a rule without them
  * saves byte for byte as before. The codec refuses more than {@link #MAX_NOTES} notes, a note text over
- * {@link #MAX_TEXT} characters or with control or format codes, and more than {@link #MAX_POINTS} points on a wire.
- * Immutable.
+ * {@link #MAX_TEXT} characters or with control or format codes, and more than {@link #MAX_POINTS} points on a wire;
+ * positions are clamped to {@link #MAX_COORD}. Immutable.
  *
  * @param notes
  *            the sticky notes
@@ -31,6 +31,11 @@ public record CanvasLayout(List<Note> notes, List<Reroute> reroutes) {
     public static final int MAX_TEXT = 256;
     /** Most reroute points on one wire. */
     public static final int MAX_POINTS = 4;
+    /**
+     * Farthest a note or point lies from the origin on either axis; positions past it are clamped, so a crafted save
+     * cannot put one where the canvas maths overflows.
+     */
+    public static final int MAX_COORD = 1_000_000;
     /** The graph's two optional fields. */
     public static final MapCodec<CanvasLayout> MAP_CODEC = RecordCodecBuilder.mapCodec(instance -> instance
             .group(Note.CODEC.listOf(0, MAX_NOTES).optionalFieldOf("notes", List.of()).forGetter(CanvasLayout::notes),
@@ -95,6 +100,11 @@ public record CanvasLayout(List<Note> notes, List<Reroute> reroutes) {
         return List.of();
     }
 
+    /** {@code value} clamped to {@link #MAX_COORD} either way. */
+    public static int coord(int value) {
+        return Math.clamp(value, -MAX_COORD, MAX_COORD);
+    }
+
     /**
      * Whether {@code text} may be a note's text: at most {@link #MAX_TEXT} characters, without control characters or
      * the section sign of formatting codes.
@@ -125,6 +135,11 @@ public record CanvasLayout(List<Note> notes, List<Reroute> reroutes) {
      *            what it says: one paragraph the editor wraps, up to {@link #MAX_TEXT} characters
      */
     public record Note(int id, int x, int y, String text) {
+        public Note {
+            x = coord(x);
+            y = coord(y);
+        }
+
         public static final Codec<Note> CODEC = RecordCodecBuilder
                 .create(instance -> instance.group(Codec.INT.fieldOf("id").forGetter(Note::id),
                         Codec.INT.optionalFieldOf("x", 0).forGetter(Note::x),
@@ -164,7 +179,11 @@ public record CanvasLayout(List<Note> notes, List<Reroute> reroutes) {
                         .apply(instance, Reroute::new));
 
         public Reroute {
-            points = List.copyOf(points);
+            List<Integer> clamped = new ArrayList<>(points.size());
+            for (int point : points) {
+                clamped.add(coord(point));
+            }
+            points = List.copyOf(clamped);
         }
 
         /** How many points the wire bends through. */

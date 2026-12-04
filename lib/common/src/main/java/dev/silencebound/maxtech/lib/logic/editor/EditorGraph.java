@@ -616,13 +616,22 @@ public final class EditorGraph<K> {
 
     /**
      * {@code text} as a note may hold it: control characters and formatting codes become spaces, cut to
-     * {@link CanvasLayout#MAX_TEXT} characters.
+     * {@link CanvasLayout#MAX_TEXT} characters without splitting a surrogate pair.
      */
     public static String cleanNoteText(String text) {
         StringBuilder out = new StringBuilder(Math.min(text.length(), CanvasLayout.MAX_TEXT));
-        for (int i = 0; i < text.length() && out.length() < CanvasLayout.MAX_TEXT; i++) {
-            char c = text.charAt(i);
-            out.append(c < ' ' || c == '\u007f' || c == '\u00a7' ? ' ' : c);
+        for (int i = 0; i < text.length();) {
+            int c = text.codePointAt(i);
+            int size = Character.charCount(c);
+            if (out.length() + size > CanvasLayout.MAX_TEXT) {
+                break;
+            }
+            if (c < ' ' || c == '\u007f' || c == '\u00a7') {
+                out.append(' ');
+            } else {
+                out.appendCodePoint(c);
+            }
+            i += size;
         }
         return out.toString();
     }
