@@ -35,14 +35,15 @@ jobs:
   #   changed-areas.sh);
   # - push to main: conflict markers and build (the build is skipped for docs-only commits);
   # - nightly and manual runs: everything, including datagen and the dedicated-server smoke.
-  # `compile` runs the checks and one `./gradlew build`; then the GameTest jobs (one per suite), datagen and the server
-  # smoke run side by side. Branch protection requires the `build` check: the last job, which fails when any job before
-  # it failed or was cancelled.
-  compile:
-    name: compile
+  # `areas` classifies the change in seconds; then `compile` (`./gradlew build`), one job per GameTest suite, datagen
+  # and the server smoke run side by side, each compiling what it needs with the Gradle build cache (main's, restored
+  # read-only). `checks` runs the quick checks next to them. Branch protection requires the `build` check: the last job,
+  # which fails when any job before it failed or was cancelled.
+  areas:
+    name: areas
     # GitHub-hosted runners only (owner 2026-11-25): nothing to maintain, and fork pull requests run like any other.
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 10
     outputs:
       docs_only: ${{ steps.areas.outputs.docs_only }}
       lib: ${{ steps.areas.outputs.lib }}
@@ -127,6 +128,28 @@ jobs:
           echo "$json"
           echo "gametests=$json" >> "$GITHUB_OUTPUT"
 
+
+  # The quick checks; nothing waits for them, but `build` fails with them.
+  checks:
+    name: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # The doc size guard diffs against the first parent; a merge-queue run against merge_group.base_sha.
+          fetch-depth: ${{ github.event_name == 'merge_group' && 50 || 2 }}
+
+      - name: Fetch the merge-queue base
+        if: github.event_name == 'merge_group'
+        env:
+          QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
+        run: |
+          if ! git cat-file -e "$QUEUE_BASE^{commit}" 2>/dev/null; then
+            git fetch -q --no-tags --deepen=500 origin "$GITHUB_SHA"
+          fi
+
       - name: No merge conflict markers
         # Nothing compiles docs or skill files, so a merge that commits markers there would otherwise pass.
         run: |
@@ -160,49 +183,33 @@ jobs:
           echo "::error::no working python found"
           exit 1
 
+
+  compile:
+    name: compile
+    needs: areas
+    if: needs.areas.outputs.docs_only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
       - name: Set up JDK 21
-        if: steps.areas.outputs.docs_only != 'true'
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
 
+      # The only job that saves the Gradle cache (on main); the others restore it read-only (.github/actions/gradle).
       - name: Set up Gradle
-        if: steps.areas.outputs.docs_only != 'true'
         uses: gradle/actions/setup-gradle@v6
 
       # --no-daemon: one Gradle call per step, so a daemon would only cost memory.
       # The build is cheap with the build cache and catches compile breaks in every module, so it always runs.
       - name: Build
-        if: steps.areas.outputs.docs_only != 'true'
-        run: |
-          touch "$RUNNER_TEMP/build-start"
-          ./gradlew build --no-daemon
-
-      # The build cache entries this build wrote (what main's cache lacks: this change's modules) go to the jobs below,
-      # which take their compile tasks from them (.github/actions/gradle). Only main saves the Gradle cache, so without
-      # this every job of a PR would compile the changed modules again.
-      - name: Collect this run's build cache entries
-        id: delta
-        if: steps.areas.outputs.docs_only != 'true' && env.PUSH != 'true'
-        run: |
-          cd ~/.gradle/caches/build-cache-1
-          find . -type f -newer "$RUNNER_TEMP/build-start" -print0 | tar -cf "$RUNNER_TEMP/build-cache.tar" --null -T -
-          echo "$(tar -tf "$RUNNER_TEMP/build-cache.tar" | wc -l) entries, $(du -h "$RUNNER_TEMP/build-cache.tar" | cut -f1)"
-
-      - name: Upload this run's build cache entries
-        if: steps.delta.outcome == 'success'
-        continue-on-error: true
-        uses: actions/upload-artifact@v7
-        with:
-          name: build-cache
-          path: ${{ runner.temp }}/build-cache.tar
-          # The entries are compressed already.
-          compression-level: 0
-          retention-days: 1
+        run: ./gradlew build --no-daemon
 
       - name: Upload jars
-        if: steps.areas.outputs.docs_only != 'true'
         # GitHub recounts artifact storage only every 6 to 12 hours, so a full quota must not fail the build.
         continue-on-error: true
         uses: actions/upload-artifact@v7
@@ -217,15 +224,15 @@ jobs:
 
   gametests:
     name: gametests (${{ matrix.name }})
-    needs: compile
-    if: needs.compile.outputs.gametests != '[]'
+    needs: areas
+    if: needs.areas.outputs.gametests != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       # Every suite reports, so one failure does not hide another or lose the perf and flake records.
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.compile.outputs.gametests) }}
+        include: ${{ fromJSON(needs.areas.outputs.gametests) }}
     env:
       # Perf budgets only warn in CI (PerfBudget.WARN_ENV): hosted runners vary too much to block on. They fail locally.
       MAXTECH_PERF_BUDGETS_WARN: 'true'
@@ -282,8 +289,8 @@ jobs:
   # Datagen skips files its hash cache says are unchanged; without the cache every file is written.
   datagen:
     name: datagen
-    needs: compile
-    if: needs.compile.outputs.docs_only != 'true' && github.event_name != 'push'
+    needs: areas
+    if: needs.areas.outputs.docs_only != 'true' && github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -295,19 +302,19 @@ jobs:
 
       - name: Datagen (lib)
         # Lib's datagen imports client classes (models, labels), so a client-only change still checks it.
-        if: needs.compile.outputs.lib == 'true' || needs.compile.outputs.lib_client == 'true'
+        if: needs.areas.outputs.lib == 'true' || needs.areas.outputs.lib_client == 'true'
         run: |
           rm -rf lib/common/src/generated/resources/.cache
           ./gradlew :lib:neoforge:runData --no-daemon
 
       - name: Datagen (storage)
-        if: needs.compile.outputs.storage == 'true'
+        if: needs.areas.outputs.storage == 'true'
         run: |
           rm -rf storage/common/src/generated/resources/.cache
           ./gradlew :storage:neoforge:runData --no-daemon
 
       - name: Datagen (farms)
-        if: needs.compile.outputs.farms == 'true'
+        if: needs.areas.outputs.farms == 'true'
         run: |
           rm -rf farms/common/src/generated/resources/.cache
           ./gradlew :farms:neoforge:runData --no-daemon
@@ -323,7 +330,7 @@ jobs:
   # Nightly and manual runs only.
   server-smoke:
     name: server smoke
-    needs: compile
+    needs: areas
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -335,7 +342,7 @@ jobs:
         uses: ./.github/actions/gradle
 
       - name: Dedicated server starts (storage)
-        if: needs.compile.outputs.storage == 'true'
+        if: needs.areas.outputs.storage == 'true'
         run: .github/scripts/server-smoke.sh storage
 
       # The release jars on a production NeoForge server from the official installer: Lib alone, then Lib + Storage
@@ -349,7 +356,7 @@ jobs:
   # jobs' perf and flaky results into the artifacts the perf-trends job and flaky-tests.py fetch read.
   build:
     name: build
-    needs: [compile, gametests, datagen, server-smoke]
+    needs: [areas, checks, compile, gametests, datagen, server-smoke]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10

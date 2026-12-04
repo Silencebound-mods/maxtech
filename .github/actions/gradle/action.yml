@@ -1,7 +1,7 @@
-name: Gradle with this run's build cache
+name: Gradle for a job next to compile
 description: >-
-  JDK 21 and Gradle for a job after `compile` (build.yml): restores the Gradle user home read-only, then adds the build
-  cache entries the compile job wrote in this run, so this job's compile tasks come from the cache instead of running.
+  JDK 21 and Gradle for the jobs that run next to `compile` (build.yml): the Gradle user home, with main's build cache,
+  is restored read-only, so a job compiles only what main's cache lacks (the modules a PR changed).
 runs:
   using: composite
   steps:
@@ -17,20 +17,3 @@ runs:
         # Only the compile job saves the Gradle user home; the others restore its entry (setup-gradle falls back to the
         # newest entry of any job on the runner OS) and would otherwise each store a copy of it.
         cache-read-only: true
-
-    # Without it (an upload that failed on a full artifact quota) the job compiles what main's cache does not have.
-    - name: Download this run's build cache entries
-      id: download
-      continue-on-error: true
-      uses: actions/download-artifact@v8
-      with:
-        name: build-cache
-        path: ${{ runner.temp }}/build-cache
-
-    - name: Add them to the local build cache
-      if: steps.download.outcome == 'success'
-      shell: bash
-      run: |
-        mkdir -p ~/.gradle/caches/build-cache-1
-        tar -xf "$RUNNER_TEMP/build-cache/build-cache.tar" -C ~/.gradle/caches/build-cache-1
-        echo "$(tar -tf "$RUNNER_TEMP/build-cache/build-cache.tar" | wc -l) build cache entries added"
