@@ -36,6 +36,7 @@ import dev.silencebound.maxtech.storage.crafting.book.client.RecipeBookScreen;
 import dev.silencebound.maxtech.storage.crafting.client.KeyDisplay;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.terminal.AmountFormat;
+import dev.silencebound.maxtech.storage.terminal.client.CellAmount;
 import dev.silencebound.maxtech.storage.terminal.ResourceTypeChoice;
 import dev.silencebound.maxtech.storage.terminal.TerminalAction;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
@@ -624,16 +625,8 @@ public final class EncodingTerminalScreen extends ExtractContainerScreen<Termina
         String label = item
                 ? AmountFormat.compact(amount)
                 : key.type().unit().perBucket() > 1 ? AmountFormat.fluid(amount) : AmountFormat.compact(amount);
-        if (item && label.length() <= 3) {
-            if (amount > 1) {
-                TextScale.text(graphics, font, label, x + 18 - font.width(label), y + 10, 0xFFFFFFFF, true);
-            }
-        } else {
-            graphics.pose().pushMatrix();
-            graphics.pose().translate(x + 17 - font.width(label) / 2.0F, y + 13);
-            graphics.pose().scale(0.5F, 0.5F);
-            TextScale.text(graphics, font, label, 0, 0, item ? 0xFFFFFFFF : AccentFrame.barTop(), true);
-            graphics.pose().popMatrix();
+        if (!item || amount > 1) {
+            CellAmount.draw(graphics, font, label, x, y, item ? 0xFFFFFFFF : AccentFrame.barTop());
         }
         OverItems.pop(graphics);
     }

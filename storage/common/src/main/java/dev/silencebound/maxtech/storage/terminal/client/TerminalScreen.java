@@ -701,18 +701,10 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         String label = fluid
                 ? icon.key().type().unit().perBucket() > 1 ? AmountFormat.fluid(amount) : AmountFormat.compact(amount)
                 : full ? AmountFormat.full(amount) : AmountFormat.compact(amount);
-        if (!fluid && label.length() <= 3) {
-            if (amount > 1) {
-                TextScale.text(graphics, font, label, x + 18 - font.width(label), y + 10, 0xFFFFFFFF, true);
-            }
+        if (!fluid && amount <= 1) {
             return;
         }
-        // Long labels in half-size text, so they stay inside the cell.
-        graphics.pose().pushMatrix();
-        graphics.pose().translate(x + 17 - font.width(label) / 2.0F, y + 13);
-        graphics.pose().scale(0.5F, 0.5F);
-        TextScale.text(graphics, font, label, 0, 0, fluid ? AccentFrame.barTop() : 0xFFFFFFFF, true);
-        graphics.pose().popMatrix();
+        CellAmount.draw(graphics, font, label, x, y, fluid ? AccentFrame.barTop() : 0xFFFFFFFF);
     }
 
     /** A small cyan "C" on a dark backing at the cell's top right: the entry can be crafted. */
