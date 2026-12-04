@@ -6,7 +6,6 @@ name: Guide site
 on:
   push:
     tags: ['v*']
-    branches: [feat/storage-guide-site]
   workflow_dispatch:
 
 concurrency:
