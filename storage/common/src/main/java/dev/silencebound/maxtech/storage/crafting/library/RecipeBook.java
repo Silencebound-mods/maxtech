@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.crafting.library;
 
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
+import dev.silencebound.maxtech.storage.crafting.book.BookPreferences;
 import dev.silencebound.maxtech.storage.crafting.book.RecipeChecks;
 import dev.silencebound.maxtech.storage.crafting.detect.DetectedRecipe;
 import dev.silencebound.maxtech.storage.crafting.detect.WorkerRecipeIndex;
@@ -53,13 +54,36 @@ public final class RecipeBook {
     private final ObjectOpenHashSet<UUID> missing = new ObjectOpenHashSet<>(0);
     /** The detection generation {@link #missing} and the detected recipes' bodies were last checked against. */
     private int detectGeneration;
+    /** The network's preferred machines (finding design, item 4); saved with the recipes. */
+    private BookPreferences preferences;
 
     RecipeBook(KeptList<Recipe> saved, Runnable changed) {
+        this(saved, BookPreferences.NONE, changed);
+    }
+
+    RecipeBook(KeptList<Recipe> saved, BookPreferences preferences, Runnable changed) {
         for (Recipe recipe : saved.known()) {
             recipes.put(recipe.id(), recipe);
         }
         this.kept = new ArrayList<>(saved.kept());
+        this.preferences = preferences;
         this.changed = changed;
+    }
+
+    /** The preferred machines; defaults for every list the player did not set. */
+    public BookPreferences preferences() {
+        return preferences;
+    }
+
+    /**
+     * Replaces the preferred machines and marks the book's file to be saved. Not a recipe change: the version stays.
+     * The caller checks access and what the lists name.
+     */
+    public void setPreferences(BookPreferences next) {
+        if (!next.equals(preferences)) {
+            preferences = next;
+            changed.run();
+        }
     }
 
     /** Recipes in the book, those kept unread included. */

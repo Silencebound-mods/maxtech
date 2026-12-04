@@ -7,6 +7,7 @@ import dev.silencebound.maxtech.lib.shim.saving.CodecSavedData;
 import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
+import dev.silencebound.maxtech.storage.crafting.book.BookPreferences;
 import dev.silencebound.maxtech.storage.crafting.recipe.RecipeCodecs;
 import dev.silencebound.maxtech.storage.save.KeptList;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
@@ -70,11 +71,14 @@ public final class RecipeBooks {
 
     /** One file of books. */
     public static final class Shard extends CodecSavedData {
-        private record Entry(UUID id, KeptList<Recipe> recipes) {
-            static final Codec<Entry> CODEC = RecordCodecBuilder.create(instance -> instance
-                    .group(UUIDUtil.CODEC.fieldOf("id").forGetter(Entry::id),
-                            KeptList.codec(RecipeCodecs.RECIPE).fieldOf("recipes").forGetter(Entry::recipes))
-                    .apply(instance, Entry::new));
+        /** One book; {@code preferences} is left out while nothing is set, and older saves have none. */
+        private record Entry(UUID id, KeptList<Recipe> recipes, BookPreferences preferences) {
+            static final Codec<Entry> CODEC = RecordCodecBuilder
+                    .create(instance -> instance.group(UUIDUtil.CODEC.fieldOf("id").forGetter(Entry::id),
+                            KeptList.codec(RecipeCodecs.RECIPE).fieldOf("recipes").forGetter(Entry::recipes),
+                            BookPreferences.CODEC.optionalFieldOf("preferences", BookPreferences.NONE)
+                                    .forGetter(Entry::preferences))
+                            .apply(instance, Entry::new));
         }
 
         static final Codec<Shard> CODEC = Entry.CODEC.listOf().xmap(Shard::new, Shard::entries);
@@ -86,15 +90,16 @@ public final class RecipeBooks {
 
         private Shard(List<Entry> entries) {
             for (Entry entry : entries) {
-                books.put(entry.id(), new RecipeBook(entry.recipes(), this::setDirty));
+                books.put(entry.id(), new RecipeBook(entry.recipes(), entry.preferences(), this::setDirty));
             }
         }
 
         private List<Entry> entries() {
             List<Entry> entries = new ArrayList<>(books.size());
             for (Map.Entry<UUID, RecipeBook> book : books.entrySet()) {
-                if (!book.getValue().isEmpty()) {
-                    entries.add(new Entry(book.getKey(), book.getValue().saved()));
+                RecipeBook kept = book.getValue();
+                if (!kept.isEmpty() || !kept.preferences().isEmpty()) {
+                    entries.add(new Entry(book.getKey(), kept.saved(), kept.preferences()));
                 }
             }
             return entries;
