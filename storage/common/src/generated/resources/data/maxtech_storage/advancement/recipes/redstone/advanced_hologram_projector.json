@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_hologram_projector": {
+      "conditions": {
+        "items": [
+          {
+            "items": "#maxtech_storage:hologram_projector"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "maxtech_storage:advanced_hologram_projector"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_hologram_projector"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "maxtech_storage:advanced_hologram_projector"
+    ]
+  }
+}

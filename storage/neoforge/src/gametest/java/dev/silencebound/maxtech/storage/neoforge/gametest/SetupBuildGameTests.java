@@ -64,7 +64,10 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
@@ -87,7 +90,8 @@ import org.jspecify.annotations.Nullable;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class SetupBuildGameTests {
     private static final String[] NAMES = {"setup_build_rotated", "setup_build_missing", "setup_build_refused",
-            "setup_build_denied", "setup_build_colour", "setup_build_dye_refused"};
+            "setup_build_denied", "setup_build_colour", "setup_build_dye_refused", "setup_build_vanilla",
+            "setup_build_untrusted"};
     private static final String RATE = "setup_build_rate";
     private static final String LOCATE = "setup_build_locate";
     private static final String RESUME = "setup_build_resume";
@@ -111,6 +115,8 @@ public final class SetupBuildGameTests {
         register(NAMES[3], SetupBuildGameTests::denied);
         register(NAMES[4], SetupBuildGameTests::colour);
         register(NAMES[5], SetupBuildGameTests::dyeRefused);
+        register(NAMES[6], SetupBuildGameTests::vanilla);
+        register(NAMES[7], SetupBuildGameTests::untrusted);
         register(RATE, SetupBuildGameTests::rate);
         register(LOCATE, SetupBuildGameTests::locate);
         register(RESUME, SetupBuildGameTests::resume);
@@ -423,6 +429,64 @@ public final class SetupBuildGameTests {
             helper.assertBlockNotPresent(PortContent.PORT.get(), ORIGIN.east(2));
             helper.assertValueEqual(player.getInventory().countItem(port()), 1, "ports left in the inventory");
             helper.assertTrue(player.getInventory().getItem(1).has(DataComponents.CUSTOM_NAME), "the named port");
+        }).thenSucceed();
+    }
+
+    /**
+     * A chest that held diamonds when it was copied is built from the inventory: exactly one chest item is used, the
+     * chest is placed empty, and no diamonds appear in the world or the inventory.
+     */
+    private static void vanilla(GameTestHelper helper) {
+        ServerPlayer player = builder(helper, "build_vanilla", false);
+        BlockPos template = new BlockPos(12, 1, 12);
+        helper.setBlock(template, Blocks.CHEST);
+        if (helper.getBlockEntity(template) instanceof ChestBlockEntity chest) {
+            chest.setItem(0, new ItemStack(Items.DIAMOND, 5));
+        }
+        SetupCopy.Result copy = SetupCopy.copy(player, helper.getLevel(), helper.absolutePos(template),
+                helper.absolutePos(template));
+        helper.assertValueEqual(copy.status(), SetupCopy.Status.COPIED, "the copy");
+        SetupBlueprint blueprint = copy.blueprint().orElseThrow();
+        helper.setBlock(template, Blocks.AIR);
+        player.getInventory().setItem(0, new ItemStack(Items.CHEST, 3));
+        SetupBuild.Job[] job = new SetupBuild.Job[1];
+        helper.startSequence().thenExecute(() -> {
+            SetupGhosts.Ghost ghost = paste(helper, player, Rotation.NONE, blueprint);
+            helper.assertValueEqual(SetupBuild.start(player, ghost), SetupBuild.Start.INVENTORY_ONLY, "started");
+            job[0] = job(player);
+        }).thenWaitUntil(() -> helper.assertTrue(job[0].ended(), "the job ended")).thenExecute(() -> {
+            helper.assertValueEqual(job[0].placed(), 1, "placed");
+            helper.assertBlockPresent(Blocks.CHEST, ORIGIN);
+            helper.assertValueEqual(player.getInventory().countItem(Items.CHEST), 2, "exactly one chest used");
+            helper.assertTrue(helper.getBlockEntity(ORIGIN) instanceof ChestBlockEntity chest && chest.isEmpty(),
+                    "the chest came back with items");
+            helper.assertValueEqual(player.getInventory().countItem(Items.DIAMOND), 0, "diamonds in the inventory");
+            AABB around = new AABB(helper.absolutePos(ORIGIN)).inflate(8);
+            helper.assertTrue(helper.getLevel().getEntitiesOfClass(ItemEntity.class, around).isEmpty(),
+                    "items appeared in the world");
+        }).thenSucceed();
+    }
+
+    /**
+     * A blueprint whose data holds a denied block (a command block) is not trusted at paste time: nothing is placed,
+     * the item is not taken, and the entry counts as blocked.
+     */
+    private static void untrusted(GameTestHelper helper) {
+        ServerPlayer player = builder(helper, "build_untrusted", false);
+        player.getInventory().setItem(0, new ItemStack(Items.COMMAND_BLOCK, 2));
+        SetupBlueprint blueprint = new SetupBlueprint(new Vec3i(1, 1, 1),
+                List.of(new SetupBlueprint.Entry(BlockPos.ZERO, Blocks.COMMAND_BLOCK.defaultBlockState(),
+                        Optional.empty(), List.of())));
+        SetupBuild.Job[] job = new SetupBuild.Job[1];
+        helper.startSequence().thenExecute(() -> {
+            SetupGhosts.Ghost ghost = paste(helper, player, Rotation.NONE, blueprint);
+            helper.assertValueEqual(SetupBuild.start(player, ghost), SetupBuild.Start.INVENTORY_ONLY, "started");
+            job[0] = job(player);
+        }).thenWaitUntil(() -> helper.assertTrue(job[0].ended(), "the job ended")).thenExecute(() -> {
+            helper.assertValueEqual(job[0].placed(), 0, "placed");
+            helper.assertValueEqual(job[0].blocked(), 1, "blocked");
+            helper.assertBlockNotPresent(Blocks.COMMAND_BLOCK, ORIGIN);
+            helper.assertValueEqual(player.getInventory().countItem(Items.COMMAND_BLOCK), 2, "items kept");
         }).thenSucceed();
     }
 

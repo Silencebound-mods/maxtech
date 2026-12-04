@@ -128,6 +128,15 @@ public final class BookContent {
     public static final String PREFS_DOWN_HINT = key("prefs.down");
     public static final String PREFS_REMOVE_HINT = key("prefs.remove");
     public static final String PREFS_ADD_HINT = key("prefs.add");
+    public static final String PICK_START = key("pick.start");
+    public static final String PICK_UNDO = key("pick.undo");
+    public static final String PICK_UNDO_HINT = key("pick.undo.hint");
+    public static final String PICK_ADDED = key("pick.added");
+    public static final String PICK_NONE = key("pick.none");
+    public static final String PICK_CANNOT = key("pick.cannot");
+    public static final String PICK_AUTO = key("pick.auto");
+    public static final String PICK_CHOOSE = key("pick.choose");
+    public static final String ENTRY_FIND = key("pick.entry");
 
     private BookContent() {
     }
@@ -151,6 +160,7 @@ public final class BookContent {
     public static void init() {
         EditorPayloads.init();
         PreferencePayloads.init();
+        RecipeFinder.init();
         RecipeSelection.init();
         ModContent.CONTENT.translation(SELECT_HINT, "Select to copy onto recipe data at the library core");
         ModContent.CONTENT.translation(SELECT_ALL_HINT,
@@ -282,6 +292,15 @@ public final class BookContent {
         ModContent.CONTENT.translation(PREFS_DOWN_HINT, "Move down");
         ModContent.CONTENT.translation(PREFS_REMOVE_HINT, "Take out of the list");
         ModContent.CONTENT.translation(PREFS_ADD_HINT, "Add at the end of the list");
+        ModContent.CONTENT.translation(PICK_START, "Add and start");
+        ModContent.CONTENT.translation(PICK_UNDO, "Undo");
+        ModContent.CONTENT.translation(PICK_UNDO_HINT, "Cancel the job and take the recipe out of the book again");
+        ModContent.CONTENT.translation(PICK_ADDED, "Recipe added to the book");
+        ModContent.CONTENT.translation(PICK_NONE, "No recipe in the book, and none of your machines makes it");
+        ModContent.CONTENT.translation(PICK_CANNOT, "No recipe in the book; you cannot add one here");
+        ModContent.CONTENT.translation(PICK_AUTO, "No recipe in the book: Start adds your preferred one");
+        ModContent.CONTENT.translation(PICK_CHOOSE, "No recipe in the book: pick one, then Start");
+        ModContent.CONTENT.translation(ENTRY_FIND, "Craft: find a recipe");
         ModContent.CONTENT.translation(problem(RecipeDraft.Problem.DETECTED),
                 "Detected recipe: copy it to a manual one to change it");
         ModContent.CONTENT.translation(problem(RecipeDraft.Problem.NO_INPUT), "Place at least one input");

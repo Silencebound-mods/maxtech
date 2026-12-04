@@ -518,7 +518,8 @@ public final class SetupBuild {
         ServerLevel level = (ServerLevel) player.level();
         BlockPos pos = job.ghost.posOf(entry);
         BlockState target = entry.state().rotate(job.ghost.rotation());
-        if (!level.isLoaded(pos)) {
+        // A blueprint's data is not trusted: the copy rules apply again at paste time.
+        if (!SetupCopy.allowed(target) || !level.isLoaded(pos)) {
             return Step.BLOCKED;
         }
         if (level.getBlockState(pos).is(target.getBlock())) {
