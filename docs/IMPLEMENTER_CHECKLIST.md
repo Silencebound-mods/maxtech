@@ -44,7 +44,7 @@ The mistakes that most often cost a fix round. Go through it before opening a PR
 ## Persistence
 
 - **Saved by fixed ids** (no ordinals, no registry indices); old saves load (`docs/workflow.md`, ids and formats).
-- **Blocks drop with their contents and settings,** creative breaking included; settings copy with the blueprint card (`SettingsCopyable`).
+- **Blocks drop with their contents and settings,** creative breaking included; settings copy with the settings card (`SettingsCopyable`).
 
 ## Code boundaries
 

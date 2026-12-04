@@ -1,34 +1,66 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.client.hologram.HologramChart;
 import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
+import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
+import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
+import dev.silencebound.maxtech.storage.crafting.cpu.CpuCoreBlockEntity;
+import dev.silencebound.maxtech.storage.crafting.cpu.CpuMenu;
+import dev.silencebound.maxtech.storage.display.ScreenRows;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
+import dev.silencebound.maxtech.storage.display.DisplayUpdate;
+import dev.silencebound.maxtech.storage.display.DisplayView;
+import dev.silencebound.maxtech.storage.display.top.TopItems;
 import dev.silencebound.maxtech.storage.hologram.HologramProjectorBlock;
 import dev.silencebound.maxtech.storage.hologram.HologramProjectorBlockEntity;
+import dev.silencebound.maxtech.storage.hologram.ProjectionStyle;
+import dev.silencebound.maxtech.storage.network.AccessLevel;
+import dev.silencebound.maxtech.storage.hologram.ProjectorClicks;
 import dev.silencebound.maxtech.storage.hologram.ProjectorContent;
 import dev.silencebound.maxtech.storage.hologram.ProjectorMenu;
 import dev.silencebound.maxtech.storage.hologram.ProjectorSettings;
+import dev.silencebound.maxtech.storage.hologram.client.ProjectionData;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.research.StorageResearch;
+import com.mojang.authlib.GameProfile;
+import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.List;
+import java.util.OptionalInt;
+import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.Connection;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import org.jspecify.annotations.Nullable;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -50,6 +82,10 @@ public final class HologramGameTests {
     private static final String MERGE = "holo_projectors_merge";
     private static final String MENU = "holo_projector_menu_validates";
     private static final String SAVE = "holo_projector_settings_save";
+    private static final String DATA = "holo_projection_data";
+    private static final String CLICK = "holo_click_needs_access";
+    private static final String CLICK_RULES = "holo_click_rules";
+    private static final String FAR_CPU = "holo_click_opens_far_cpu";
     private static final String FIRST = "holo_projector_pays_first_interval";
     private static final String DROP = "holo_projector_drop_keeps_settings";
     private static final String FIT = "holo_projector_drop_fits_tier";
@@ -62,6 +98,10 @@ public final class HologramGameTests {
         register(MERGE, HologramGameTests::merge);
         register(MENU, HologramGameTests::menu);
         register(SAVE, HologramGameTests::save);
+        register(DATA, HologramGameTests::data);
+        register(CLICK, HologramGameTests::click);
+        register(CLICK_RULES, HologramGameTests::clickRules);
+        register(FAR_CPU, HologramGameTests::farCpu);
         register(FIRST, HologramGameTests::firstInterval);
         register(DROP, HologramGameTests::drop);
         register(FIT, HologramGameTests::fit);
@@ -83,6 +123,10 @@ public final class HologramGameTests {
         StorageTests.test(event, plain, MERGE, STRUCTURE, 100);
         StorageTests.test(event, plain, MENU, STRUCTURE, 100);
         StorageTests.test(event, plain, SAVE, STRUCTURE, 100);
+        StorageTests.test(event, plain, DATA, STRUCTURE, 20);
+        StorageTests.test(event, plain, CLICK, STRUCTURE, 300);
+        StorageTests.test(event, plain, CLICK_RULES, STRUCTURE, 300);
+        StorageTests.test(event, plain, FAR_CPU, STRUCTURE, 300);
         StorageTests.test(event, plain, FIRST, STRUCTURE, 200);
         StorageTests.test(event, plain, DROP, STRUCTURE, 100);
         StorageTests.test(event, plain, FIT, STRUCTURE, 100);
@@ -205,7 +249,7 @@ public final class HologramGameTests {
                     "yaw click");
             helper.assertValueEqual(projector.projector().yaw(), -15, "a large yaw step");
             ProjectorSettings before = projector.projector();
-            helper.assertFalse(menu.clickMenuButton(owner, 31), "an id between the ranges");
+            helper.assertFalse(menu.clickMenuButton(owner, 99), "an unknown id");
             helper.assertFalse(menu.clickMenuButton(owner, 9999), "an id past the ranges");
             helper.assertFalse(menu.clickMenuButton(owner, -1), "a negative id");
             ServerPlayer stranger = NetworkGameTests.player(helper.getLevel(), "holo_menu_stranger");
@@ -215,6 +259,8 @@ public final class HologramGameTests {
             menu.clickMenuButton(owner, ProjectorMenu.TOGGLE_FACE);
             menu.clickMenuButton(owner, ProjectorMenu.TOGGLE_SCANLINES);
             menu.clickMenuButton(owner, ProjectorMenu.CYCLE_COLOUR);
+            menu.clickMenuButton(owner, ProjectorMenu.CYCLE_STYLE);
+            helper.assertValueEqual(projector.projector().style(), ProjectionStyle.ITEM, "the next style");
             helper.assertTrue(projector.projector().facePlayer(), "faces the player");
             helper.assertFalse(projector.projector().scanlines(), "scanlines off");
             helper.assertValueEqual(projector.settings().accent(), 1, "the next colour");
@@ -228,7 +274,8 @@ public final class HologramGameTests {
         HologramProjectorBlockEntity projector = projector(helper, new BlockPos(2, 1, 2), ProjectorContent.BASIC.get(),
                 Direction.EAST);
         helper.startSequence().thenExecute(() -> {
-            ProjectorSettings set = new ProjectorSettings(3, 2, -15, 20, 5, 30, -10, true, false, false);
+            ProjectorSettings set = new ProjectorSettings(3, 2, -15, 20, 5, 30, -10, true, false, false,
+                    ProjectionStyle.ITEM, 12, AccessLevel.CRAFT);
             projector.setProjector(set);
             projector.applySettings(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.POWER_IN).withAccent(2));
             CompoundTag saved = projector.saveWithoutMetadata(helper.getLevel().registryAccess());
@@ -250,6 +297,227 @@ public final class HologramGameTests {
             helper.assertValueEqual(cut.projector().height(), 3, "height cut to the saved group's height");
             helper.assertValueEqual(cut.groupColumns(), 8, "columns cut to a group's largest side");
         }).thenSucceed();
+    }
+
+    /**
+     * What the spinning render and the chart show: the top items' first item and count, and their counts against the
+     * largest; the counted item wins over the top list.
+     */
+    private static void data(GameTestHelper helper) {
+        DisplayView view = new DisplayView();
+        view.update(DisplayUpdate.ONLINE, 7, 0);
+        view.top(new TopItems(List.of(new TopItems.Entry(Items.DIAMOND, 40, 0),
+                new TopItems.Entry(Items.IRON_INGOT, 10, 0), new TopItems.Entry(Items.GOLD_INGOT, 20, 0))));
+        DisplaySettings top = DisplaySettings.DEFAULT;
+        helper.assertValueEqual(ProjectionData.item(top, view), Items.DIAMOND, "the top item spins");
+        helper.assertValueEqual(ProjectionData.itemValue(top, view), 40L, "with its count");
+        HologramChart chart = new HologramChart();
+        ProjectionData.chart(view, chart);
+        helper.assertValueEqual(chart.count(), 3, "a column per top item");
+        helper.assertValueEqual(chart.target(0), 1F, "the largest is full");
+        helper.assertValueEqual(chart.target(1), 0.25F, "a quarter of it");
+        DisplaySettings counted = DisplaySettings.DEFAULT.withSource(DisplaySourceKind.ITEM_COUNT)
+                .withItem(StorageKeys.of(ItemKey.of(Items.OAK_LOG)));
+        helper.assertValueEqual(ProjectionData.item(counted, view), Items.OAK_LOG, "the counted item");
+        helper.assertValueEqual(ProjectionData.itemValue(counted, view), 7L, "with the value of the screen");
+        DisplayView empty = new DisplayView();
+        helper.assertTrue(ProjectionData.item(top, empty) == null, "nothing spins on an empty screen");
+        ProjectionData.chart(empty, chart);
+        helper.assertValueEqual(chart.count(), 0, "no columns on an empty screen");
+        // Without top items the chart shows the newest points of the value's window against the maximum.
+        DisplayView window = new DisplayView();
+        for (int t = 0; t < 15; t++) {
+            window.update(DisplayUpdate.ONLINE, (t + 1) * 10L, 200);
+            window.sample(t, 1);
+        }
+        ProjectionData.chart(window, chart);
+        helper.assertValueEqual(chart.count(), 12, "the newest 12 points");
+        helper.assertValueEqual(chart.target(11), 0.75F, "the newest point, 150 of 200");
+        helper.assertValueEqual(chart.target(0), 0.2F, "the oldest shown point, 40 of 200");
+        helper.succeed();
+    }
+
+    /**
+     * A click on a lit item-count panel would open a terminal for the network's owner (GameTest players cannot open
+     * screens, so the click is only checked), is refused for a stranger, misses when the player looks away, and a
+     * crafting panel without CPUs does nothing. The server finds the spot from the player's own eye and look.
+     */
+    private static void click(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer owner = NetworkGameTests.player(level, "holo_click_owner_" + level.getRandom().nextInt(100_000));
+        ServerPlayer stranger = NetworkGameTests.player(level,
+                "holo_click_stranger_" + level.getRandom().nextInt(100_000));
+        helper.setBlock(CORE, ControllerContent.CONTROLLER.get());
+        BlockState controller = helper.getBlockState(CORE);
+        controller.getBlock().setPlacedBy(level, helper.absolutePos(CORE), controller, owner,
+                new ItemStack(ControllerContent.CONTROLLER.item().get()));
+        HologramProjectorBlockEntity projector = projector(helper, CORE.east(), ProjectorContent.BASIC.get(),
+                Direction.SOUTH);
+        projector.setOwner(OwnerRecord.of(owner));
+        Research.grant(StorageResearch.team(owner), MaxtechStorage.id("holo_displays"));
+        projector.applySettings(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.ITEM_COUNT)
+                .withItem(StorageKeys.of(ItemKey.of(Items.COBBLESTONE))));
+        BlockPos pos = helper.absolutePos(CORE.east());
+        helper.startSequence().thenExecute(() -> NetworkGameTests.power(helper, CORE, 100_000))
+                .thenWaitUntil(() -> helper.assertTrue(projector.lit(), "lit")).thenExecute(() -> {
+                    // The default 2 x 1 panel hangs half a block above the projector, facing south: look at it.
+                    lookAt(owner, pos);
+                    helper.assertValueEqual(ProjectorClicks.check(owner, pos), ProjectorClicks.Result.TERMINAL,
+                            "the owner opens a terminal");
+                    lookAt(stranger, pos);
+                    helper.assertValueEqual(ProjectorClicks.check(stranger, pos), ProjectorClicks.Result.DENIED,
+                            "a stranger is refused");
+                }).thenIdle(5).thenExecute(() -> {
+                    owner.setYRot(0);
+                    owner.setYHeadRot(0);
+                    helper.assertValueEqual(ProjectorClicks.check(owner, pos), ProjectorClicks.Result.MISSED,
+                            "looking away misses");
+                    projector.applySettings(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.CRAFTING_CPUS));
+                }).thenIdle(5).thenExecute(() -> {
+                    lookAt(owner, pos);
+                    helper.assertValueEqual(ProjectorClicks.check(owner, pos), ProjectorClicks.Result.NOTHING,
+                            "a crafting panel on a network without CPUs");
+                }).thenSucceed();
+    }
+
+    /**
+     * The checks on a click: a click on the CPU list's first row picks that CPU and one below the list does nothing; a
+     * second click within the rate limit does nothing; a position without a projector, a player too far away and a
+     * panel behind a block all miss; a list panel takes row clicks, but not as a spinning item.
+     */
+    private static void clickRules(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = NetworkGameTests.player(level, "holo_click_rules");
+        helper.setBlock(CORE, ControllerContent.CONTROLLER.get());
+        helper.setBlock(CORE.west(), CpuContent.CORE_1.get());
+        HologramProjectorBlockEntity projector = projector(helper, CORE.east(), ProjectorContent.BASIC.get(),
+                Direction.SOUTH);
+        projector.applySettings(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.CRAFTING_CPUS));
+        BlockPos pos = helper.absolutePos(CORE.east());
+        BlockPos wall = CORE.east().south(2).above(1);
+        // Just below the top of rows 0 and 1 of the default 2 x 1 panel.
+        double row0 = ScreenRows.rowTop(2, 1, 0, 0) - 0.02;
+        double row1 = ScreenRows.rowTop(2, 1, 0, 1) - 0.02;
+        helper.startSequence().thenExecute(() -> NetworkGameTests.power(helper, CORE, 100_000)).thenWaitUntil(() -> {
+            helper.assertTrue(projector.lit(), "lit");
+            helper.assertTrue(
+                    GameTestHelpers.getBlockEntity(helper, CORE.west(), CpuCoreBlockEntity.class).network() != null,
+                    "the CPU joined");
+        }).thenExecute(() -> {
+            lookAt(player, pos, row0, 3.0);
+            helper.assertValueEqual(ProjectorClicks.check(player, pos), ProjectorClicks.Result.CPU,
+                    "the first row opens the CPU");
+            helper.assertValueEqual(ProjectorClicks.check(player, pos), ProjectorClicks.Result.NOTHING,
+                    "a second click within the rate limit");
+        }).thenIdle(5).thenExecute(() -> {
+            lookAt(player, pos, row1, 3.0);
+            helper.assertValueEqual(ProjectorClicks.check(player, pos), ProjectorClicks.Result.NOTHING,
+                    "a click below the one CPU's row");
+        }).thenIdle(5).thenExecute(() -> {
+            lookAt(player, pos, row0, 3.0);
+            helper.assertValueEqual(ProjectorClicks.check(player, pos.below()), ProjectorClicks.Result.MISSED,
+                    "a position without a projector");
+        }).thenIdle(5).thenExecute(() -> {
+            lookAt(player, pos, row0, 12.0);
+            helper.assertValueEqual(ProjectorClicks.check(player, pos), ProjectorClicks.Result.MISSED, "too far away");
+            helper.setBlock(wall, Blocks.STONE);
+        }).thenIdle(5).thenExecute(() -> {
+            lookAt(player, pos, 0.4, 3.0);
+            helper.assertValueEqual(ProjectorClicks.check(player, pos), ProjectorClicks.Result.MISSED,
+                    "a panel behind a block");
+            helper.setBlock(wall, Blocks.AIR);
+            projector.applySettings(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.ALARMS));
+        }).thenIdle(5).thenExecute(() -> {
+            lookAt(player, pos, row0, 3.0);
+            helper.assertValueEqual(ProjectorClicks.check(player, pos), ProjectorClicks.Result.ROW,
+                    "a list panel takes the row click");
+            projector.setProjector(projector.projector().withStyle(ProjectionStyle.ITEM));
+        }).thenIdle(5).thenExecute(() -> {
+            helper.assertValueEqual(ProjectorClicks.check(player, pos), ProjectorClicks.Result.NOTHING,
+                    "a spinning item takes no row clicks");
+        }).thenSucceed();
+    }
+
+    /**
+     * A connected player whose menus open on the server only: the mock connection cannot carry NeoForge's open screen
+     * payload.
+     */
+    private static final class MenuPlayer extends ServerPlayer {
+        private MenuPlayer(ServerLevel level, String name) {
+            super(level.getServer(), level, new GameProfile(UUID.randomUUID(), name),
+                    ClientInformation.createDefault());
+        }
+
+        static MenuPlayer of(ServerLevel level, String name) {
+            MenuPlayer player = new MenuPlayer(level, name);
+            Connection connection = new Connection(PacketFlow.SERVERBOUND);
+            new EmbeddedChannel(connection);
+            GameTestHelpers.allowModPayloads(connection);
+            player.connection = new ServerGamePacketListenerImpl(level.getServer(), connection, player,
+                    CommonListenerCookie.createInitial(player.getGameProfile(), false));
+            return player;
+        }
+
+        @Override
+        public OptionalInt openMenu(@Nullable MenuProvider provider,
+                @Nullable Consumer<RegistryFriendlyByteBuf> extraData) {
+            AbstractContainerMenu menu = provider == null ? null : provider.createMenu(1, getInventory(), this);
+            if (menu == null) {
+                return OptionalInt.empty();
+            }
+            containerMenu = menu;
+            return OptionalInt.of(1);
+        }
+    }
+
+    /**
+     * A click opens the CPU view of a core 16 blocks away on the network: the view stays open while the player is near
+     * the projector, not the core.
+     */
+    private static void farCpu(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        MenuPlayer player = MenuPlayer.of(level, "holo_far_cpu");
+        helper.setBlock(CORE, ControllerContent.CONTROLLER.get());
+        for (int dz = 1; dz <= 15; dz++) {
+            ConduitBlock.placeConduit(level, helper.absolutePos(CORE.south(dz)),
+                    CableContent.STORAGE_CABLE_TIER_1.type().get(), null);
+        }
+        BlockPos corePos = CORE.south(16);
+        helper.setBlock(corePos, CpuContent.CORE_1.get());
+        HologramProjectorBlockEntity projector = projector(helper, CORE.east(), ProjectorContent.BASIC.get(),
+                Direction.SOUTH);
+        projector.applySettings(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.CRAFTING_STATUS));
+        BlockPos pos = helper.absolutePos(CORE.east());
+        helper.startSequence().thenExecute(() -> NetworkGameTests.power(helper, CORE, 100_000)).thenWaitUntil(() -> {
+            helper.assertTrue(projector.lit(), "lit");
+            helper.assertTrue(GameTestHelpers.getBlockEntity(helper, corePos, CpuCoreBlockEntity.class)
+                    .network() == projector.network(), "the far CPU is on the projector's network");
+        }).thenExecute(() -> {
+            lookAt(player, pos);
+            helper.assertValueEqual(ProjectorClicks.click(player, pos), ProjectorClicks.Result.CPU,
+                    "the click opens the CPU view");
+            helper.assertTrue(player.containerMenu instanceof CpuMenu, "a CPU view is open");
+            helper.assertTrue(player.containerMenu.stillValid(player),
+                    "the view stays open near the projector, far from the core");
+            player.closeContainer();
+        }).thenSucceed();
+    }
+
+    /** Puts {@code player} 2.5 blocks south of the default panel above the projector at {@code pos}, facing north. */
+    static void lookAt(ServerPlayer player, BlockPos pos) {
+        lookAt(player, pos, 0.5, 3.0);
+    }
+
+    /**
+     * Puts {@code player} south of the projector at {@code pos}, {@code away} blocks from its middle, facing north at
+     * {@code height} blocks above the bottom of a panel at the default height.
+     */
+    private static void lookAt(ServerPlayer player, BlockPos pos, double height, double away) {
+        double eyeY = pos.getY() + 1.5 + height;
+        player.setPos(pos.getX() + 0.5, eyeY - player.getEyeHeight(), pos.getZ() + 0.5 + away);
+        player.setYRot(180);
+        player.setYHeadRot(180);
+        player.setXRot(0);
     }
 
     /**
@@ -282,7 +550,8 @@ public final class HologramGameTests {
         BlockPos from = new BlockPos(2, 1, 2);
         BlockPos to = new BlockPos(20, 1, 20);
         HologramProjectorBlockEntity projector = projector(helper, from, ProjectorContent.BASIC.get(), Direction.EAST);
-        ProjectorSettings set = new ProjectorSettings(3, 2, -15, 20, 5, 30, -10, true, false, false);
+        ProjectorSettings set = new ProjectorSettings(3, 2, -15, 20, 5, 30, -10, true, false, false,
+                ProjectionStyle.PANEL, 12, AccessLevel.CRAFT);
         DisplaySettings shown = DisplaySettings.DEFAULT.withSource(DisplaySourceKind.POWER_IN).withAccent(2);
         helper.startSequence().thenIdle(2).thenExecute(() -> {
             projector.setProjector(set);

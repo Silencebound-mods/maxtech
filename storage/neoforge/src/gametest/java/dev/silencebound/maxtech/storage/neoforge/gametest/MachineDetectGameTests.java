@@ -1,0 +1,133 @@
+package dev.silencebound.maxtech.storage.neoforge.gametest;
+
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
+import dev.silencebound.maxtech.storage.crafting.detect.DetectedRecipe;
+import dev.silencebound.maxtech.storage.crafting.detect.WorkerRecipeIndex;
+import dev.silencebound.maxtech.storage.crafting.detect.WorkerRecipeTypes;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Items;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.common.EventBusSubscriber;
+
+/**
+ * Auto-detection's entries for machine-recipe mods. {@code machine_detect_absent_mods} runs always and checks that a
+ * mod which is not loaded adds no detected block. Each {@code <mod>_detect_machines} runs only with its mod
+ * ({@code -PwithFarmersDelight=true} and so on) and reads sample recipes of the mod's machines.
+ */
+@EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
+public final class MachineDetectGameTests {
+    private static final String ABSENT = "machine_detect_absent_mods";
+    /** One detected block of each compat mod, by mod id. */
+    private static final Map<String, String> BLOCKS = Map.of("farmersdelight", "cooking_pot", "industrialforegoing",
+            "dissolution_chamber");
+    private static final List<String> NAMES = new ArrayList<>();
+
+    static {
+        TestStorage.init();
+        StorageTestEnvironment.init();
+        register(ABSENT, MachineDetectGameTests::absent);
+        if (ModList.get().isLoaded("farmersdelight")) {
+            register("farmersdelight_detect_machines", MachineDetectGameTests::farmersDelight);
+        }
+        if (ModList.get().isLoaded("industrialforegoing")) {
+            register("industrialforegoing_detect_machines", MachineDetectGameTests::industrialForegoing);
+        }
+    }
+
+    private MachineDetectGameTests() {
+    }
+
+    private static void register(String name, Consumer<GameTestHelper> test) {
+        NAMES.add(name);
+        StorageTests.function(name, StorageTestEnvironment.clearing(test));
+    }
+
+    @SubscribeEvent
+    static void register(RegisterGameTestsEvent event) {
+        Holder<TestEnvironmentDefinition<?>> environment = event
+                .registerEnvironment(MaxtechStorage.id("machine_detect"), StorageTestEnvironment.plain());
+        for (String name : NAMES) {
+            StorageTests.test(event, environment, name, MaxtechStorage.id("empty_16x12x16"), 100);
+        }
+    }
+
+    private static ResourceLocation id(String namespace, String path) {
+        return ResourceLocation.fromNamespaceAndPath(namespace, path);
+    }
+
+    private static DetectedRecipe recipe(GameTestHelper helper, ResourceLocation type, ResourceLocation recipe) {
+        for (DetectedRecipe read : WorkerRecipeIndex.of(helper.getLevel().getServer()).type(type).recipes()) {
+            if (read.id().equals(recipe)) {
+                return read;
+            }
+        }
+        throw new GameTestAssertException("no detected recipe " + recipe + " of " + type);
+    }
+
+    private static boolean outputs(DetectedRecipe recipe, ResourceLocation item) {
+        for (PatternOutput output : recipe.outputs()) {
+            if (item(output.key()).equals(item)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The item id of {@code key}, or {@code minecraft:air} for a key of another type. */
+    private static ResourceLocation item(StoredKey<?> key) {
+        return BuiltInRegistries.ITEM.getKey(key.key() instanceof ItemKey item ? item.item() : Items.AIR);
+    }
+
+    private static void absent(GameTestHelper helper) {
+        for (Map.Entry<String, String> entry : BLOCKS.entrySet()) {
+            if (!ModList.get().isLoaded(entry.getKey())) {
+                helper.assertTrue(!WorkerRecipeTypes.known(id(entry.getKey(), entry.getValue())),
+                        "no entries without " + entry.getKey());
+            }
+        }
+        helper.succeed();
+    }
+
+    private static void farmersDelight(GameTestHelper helper) {
+        ResourceLocation cooking = id("farmersdelight", "cooking");
+        ResourceLocation cutting = id("farmersdelight", "cutting");
+        helper.assertTrue(WorkerRecipeTypes.runs(id("farmersdelight", "cooking_pot"), cooking), "the pot cooks");
+        helper.assertTrue(WorkerRecipeTypes.runs(id("farmersdelight", "cutting_board"), cutting), "the board cuts");
+        DetectedRecipe stew = recipe(helper, cooking, id("farmersdelight", "cooking/beef_stew"));
+        helper.assertValueEqual(stew.inputs().size(), 4, "three ingredients and the bowl");
+        helper.assertValueEqual(item(stew.picked().get(3)), BuiltInRegistries.ITEM.getKey(Items.BOWL), "the bowl");
+        helper.assertTrue(outputs(stew, id("farmersdelight", "beef_stew")), "makes the stew");
+        DetectedRecipe log = recipe(helper, cutting, id("farmersdelight", "cutting/acacia_log"));
+        helper.assertValueEqual(log.inputs().size(), 1, "the log only, no axe");
+        helper.assertValueEqual(log.outputs().size(), 2, "the stripped log and the bark");
+        helper.assertTrue(outputs(log, id("farmersdelight", "tree_bark")), "the bark as an extra output");
+        helper.succeed();
+    }
+
+    private static void industrialForegoing(GameTestHelper helper) {
+        ResourceLocation chamber = id("industrialforegoing", "dissolution_chamber");
+        helper.assertTrue(WorkerRecipeTypes.runs(chamber, chamber), "the chamber dissolves");
+        DetectedRecipe range = recipe(helper, chamber,
+                id("industrialforegoing", "dissolution_chamber/range_addon_tier_11"));
+        helper.assertValueEqual(range.inputs().size(), 9, "eight items and latex");
+        helper.assertTrue(range.picked().get(8).type() == ResourceTypes.FLUID, "latex as a fluid input");
+        helper.assertValueEqual(range.inputs().get(8).amount(), 1000L, "a bucket of latex");
+        helper.assertTrue(outputs(range, id("industrialforegoing", "range_addon_tier_11")), "makes the addon");
+        helper.succeed();
+    }
+}

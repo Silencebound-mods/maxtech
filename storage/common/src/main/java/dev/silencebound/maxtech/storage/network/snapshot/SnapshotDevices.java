@@ -31,8 +31,8 @@ import dev.silencebound.maxtech.storage.shim.ComponentPatches;
 import dev.silencebound.maxtech.storage.smartlabel.LabelSettings;
 import dev.silencebound.maxtech.storage.smartlabel.SmartLabelBlockEntity;
 import dev.silencebound.maxtech.storage.smartlabel.SmartLabelContent;
-import dev.silencebound.maxtech.storage.tool.blueprint.DeviceSettings;
-import dev.silencebound.maxtech.storage.tool.blueprint.SettingsCopyable;
+import dev.silencebound.maxtech.storage.tool.settings.DeviceSettings;
+import dev.silencebound.maxtech.storage.tool.settings.SettingsCopyable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -49,7 +49,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * Reads and writes the settings a {@link NetworkSnapshot} keeps (M7C item 27). What a device gives:
  * <ul>
- * <li>a device with blueprint card settings ({@link SettingsCopyable}: ports, interfaces, condition switches, displays,
+ * <li>a device with settings card settings ({@link SettingsCopyable}: ports, interfaces, condition switches, displays,
  * world devices, bulk drives; blocks and parts): those settings, written and applied the card's way;</li>
  * <li>every device: its label, its priority ({@link Prioritized}; a split extract priority in the settings) and, when
  * the network may pause it, its power priority;</li>
@@ -89,12 +89,12 @@ public final class SnapshotDevices {
     }
 
     /**
-     * What {@code device} is, as a restore matches it: the blueprint card's kind for devices with card settings (block
+     * What {@code device} is, as a restore matches it: the settings card's kind for devices with card settings (block
      * and part forms share it), else {@code part/<part type>} or {@code block/<block entity type>}; empty for devices
      * that are neither a block entity nor a cable part.
      */
     public static Optional<ResourceLocation> kind(NetworkDevice device) {
-        if (device instanceof SettingsCopyable copyable) {
+        if (device instanceof SettingsCopyable copyable && copyable.snapshotByCardKind()) {
             return Optional.of(copyable.copyableSettings().kind());
         }
         if (device instanceof CablePart part) {
@@ -140,7 +140,7 @@ public final class SnapshotDevices {
             return null;
         }
         DataComponentPatch.Builder settings = DataComponentPatch.builder();
-        if (device instanceof SettingsCopyable copyable) {
+        if (device instanceof SettingsCopyable copyable && copyable.snapshotByCardKind()) {
             ComponentPatches.set(settings, copyable.copyableSettings().copy().get());
         }
         DeviceLabel label = device.label();
@@ -258,7 +258,7 @@ public final class SnapshotDevices {
     /** Writes {@code entry}'s settings onto {@code device}, which is of the entry's kind. */
     static void apply(NetworkDevice device, NetworkSnapshot.Device entry) {
         DataComponentMap components = entry.settings().split().added();
-        if (device instanceof SettingsCopyable copyable) {
+        if (device instanceof SettingsCopyable copyable && copyable.snapshotByCardKind()) {
             DeviceSettings settings = copyable.copyableSettings();
             settings.paste().accept(() -> components);
         }

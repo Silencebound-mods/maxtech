@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
+import dev.silencebound.maxtech.lib.config.BalanceData;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.neoforge.platform.ConfigTranslations;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
@@ -17,6 +18,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 
@@ -28,6 +30,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class PresetGameTests {
     private static final String NAME = "presets_complete";
     private static final String LANG = "config_lang_complete";
+    private static final String BALANCE = "balance_datapack_storage_key";
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_7x2x3");
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
             GameTestRegistries.TEST_FUNCTION);
@@ -35,6 +38,7 @@ public final class PresetGameTests {
     static {
         FUNCTIONS.register(NAME, () -> PresetGameTests::complete);
         FUNCTIONS.register(LANG, () -> PresetGameTests::langComplete);
+        FUNCTIONS.register(BALANCE, () -> PresetGameTests::balanceStorageKey);
     }
 
     private PresetGameTests() {
@@ -51,6 +55,28 @@ public final class PresetGameTests {
                 new FunctionGameTestInstance(
                         ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(LANG)),
                         new TestData<>(environment, STRUCTURE, 20, 0, true)));
+        event.registerTest(MaxtechStorage.id(BALANCE),
+                new FunctionGameTestInstance(
+                        ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(BALANCE)),
+                        new TestData<>(environment, STRUCTURE, 20, 0, true)));
+    }
+
+    /**
+     * A Storage key in a datapack balance file ({@code balance_gametest/a.json} stands in for {@code balance/}) takes
+     * effect through the usual config supplier, and the real balance files are reapplied afterwards.
+     */
+    private static void balanceStorageKey(GameTestHelper helper) {
+        int before = StorageServerConfig.CABLE_CHANNELS_TIER_1.getAsInt();
+        ResourceManager manager = helper.getLevel().getServer().getResourceManager();
+        try {
+            BalanceData.reload(manager, "balance_gametest");
+            helper.assertValueEqual(StorageServerConfig.CABLE_CHANNELS_TIER_1.getAsInt(), 77,
+                    "the datapack's tier-1 channels");
+        } finally {
+            BalanceData.reload(manager, BalanceData.FOLDER);
+        }
+        helper.assertValueEqual(StorageServerConfig.CABLE_CHANNELS_TIER_1.getAsInt(), before, "back on the preset");
+        helper.succeed();
     }
 
     private static void complete(GameTestHelper helper) {

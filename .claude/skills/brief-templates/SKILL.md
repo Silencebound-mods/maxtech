@@ -29,9 +29,12 @@ ranges, never restate them (`docs/workflow.md`). The implementer already reads C
   context on every turn, which was most of our usage. Start a fresh one from the milestone page for the next item;
   continue the same one only for fixes on its own open PR. Run implementers in parallel only when their areas share no
   code.
-- **Split** an item expected to exceed ~1,500 changed lines into two PRs (for example backend, then screen and
-  display), each with its own fresh implementer: carried context grows with every turn, so long runs cost the most
-  (usage measurement, 2026-10-10). Point the brief at the area's context pack in `docs/context/` when one exists.
+- **One PR per feature** (owner, 2026-12-04): split the *work*, not the PR. An item expected to exceed ~1,500 changed
+  lines gets fresh implementers in sequence on the same branch, each adding a commit (for example backend, then
+  screen), because carried context grows with every turn (usage measurement, 2026-10-10). No stacked PRs: each PR
+  means a CI run, and every squash merge leaves the next stacked PR in conflict. Only a Lib api change that other work
+  builds on gets its own PR first, merged before the next part starts. Compat-only and other normal work goes in one
+  batch PR. Point the brief at the area's context pack in `docs/context/` when one exists.
 - **Fixes after review or a CI failure:** for a fix under ~50 lines, start a fresh Sonnet implementer with the PR
   number, the failure or reviewer points and the suspected cause, instead of resuming the original implementer. A
   resumed implementer re-sends its whole earlier context (~200k) on every turn; a fresh one starts at ~20k. Resume the
@@ -58,7 +61,7 @@ Report (at most 150 words): PR number, what changed, risks or guesses, what the 
 ## 2. Reviewer (first review)
 
 ```
-Review PR <#n> (stacked: <#n, #m>, one verdict per PR). Context: <issue, ADR, item file, implementer report>.
+Review PR <#n> (for a big PR: review commits <sha..sha>; one verdict on the head). Context: <issue, ADR, item file, implementer report>.
 Focus: <two or three points>.
 Root rules: no dupe or loss of items or fluids; no tickers on cables or idle devices; no allocation on hot paths;
 ADR-0002: `common` imports only NeoForge's transfer, fluids, capabilities and model.data; the rest goes through `Platform`.

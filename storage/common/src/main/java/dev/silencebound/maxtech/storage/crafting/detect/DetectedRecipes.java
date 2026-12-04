@@ -413,10 +413,10 @@ public final class DetectedRecipes {
                 return Toggle.REFUSED;
             }
             // Held but switched off: enabling here switches it on again.
-            core.update(new Recipe(held.id(), held.mode(), held.inputs(), held.picked(), held.outputs(),
-                    held.recipeType(), held.recipe(), held.worker(), held.priority(), true, held.source(),
-                    held.substitutes(), held.overrides()));
-            return Toggle.ENABLED;
+            boolean enabled = core.update(new Recipe(held.id(), held.mode(), held.inputs(), held.picked(),
+                    held.outputs(), held.recipeType(), held.recipe(), held.worker(), held.priority(), true,
+                    held.source(), held.substitutes(), held.overrides()));
+            return enabled ? Toggle.ENABLED : Toggle.REFUSED;
         }
         Base base = cache(network, index).byId().get(bookId);
         if (base == null) {
@@ -429,7 +429,7 @@ public final class DetectedRecipes {
         return switch (core.add(recipe.get())) {
             case ADDED, DUPLICATE -> Toggle.ENABLED;
             case FULL -> Toggle.FULL;
-            case TOO_LARGE -> Toggle.REFUSED;
+            case TOO_LARGE, REFUSED -> Toggle.REFUSED;
         };
     }
 }

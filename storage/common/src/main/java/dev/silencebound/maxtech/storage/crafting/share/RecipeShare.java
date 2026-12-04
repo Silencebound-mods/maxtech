@@ -166,7 +166,7 @@ public final class RecipeShare {
             }
             switch (core.add(recipe)) {
                 case ADDED -> added++;
-                case DUPLICATE, TOO_LARGE -> skipped++;
+                case DUPLICATE, TOO_LARGE, REFUSED -> skipped++;
                 case FULL -> {
                     return new Result(Outcome.FULL, added, skipped, data.size() - added - skipped);
                 }

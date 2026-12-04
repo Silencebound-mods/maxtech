@@ -11,10 +11,10 @@ import dev.silencebound.maxtech.storage.priority.StoragePrioritized;
 import dev.silencebound.maxtech.storage.priority.StoragePriority;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import dev.silencebound.maxtech.storage.shim.ComponentPatches;
-import dev.silencebound.maxtech.storage.tool.blueprint.Blueprint;
-import dev.silencebound.maxtech.storage.tool.blueprint.Blueprints;
-import dev.silencebound.maxtech.storage.tool.blueprint.DeviceSettings;
-import dev.silencebound.maxtech.storage.tool.blueprint.SettingsCopyable;
+import dev.silencebound.maxtech.storage.tool.settings.CardSettings;
+import dev.silencebound.maxtech.storage.tool.settings.SettingsCards;
+import dev.silencebound.maxtech.storage.tool.settings.DeviceSettings;
+import dev.silencebound.maxtech.storage.tool.settings.SettingsCopyable;
 import io.netty.buffer.ByteBuf;
 import java.util.List;
 import net.minecraft.core.component.DataComponentPatch;
@@ -27,8 +27,8 @@ import net.minecraft.world.entity.player.Player;
 
 /**
  * Copy settings to many devices (M7C item 8): the label page's "copy to all" button applies the open device's settings
- * to every other device on its network with the same label. Settings are what the blueprint card copies (a port's
- * filter and mode, an interface's, a bulk drive's priority and so on: {@link SettingsCopyable}) and, for blocks with a
+ * to every other device on its network with the same label. Settings are what the settings card copies (a port's filter
+ * and mode, an interface's, a bulk drive's priority and so on: {@link SettingsCopyable}) and, for blocks with a
  * priority ({@link Prioritized}: drives, bulk drives, subnet controllers), the priority, both of a storage device. A
  * device takes them only when it is the same kind (the card's kind, or the same block for a priority) and the player
  * may configure it; the player must be able to configure the open device too. Contents (cells, cards, stock) never
@@ -104,10 +104,10 @@ public final class LabelCopy {
             return Result.NONE;
         }
         // The card's settings without the label: every target carries the label already, in its own colour.
-        Blueprint blueprint = null;
+        CardSettings blueprint = null;
         if (source instanceof SettingsCopyable copyable) {
             DeviceSettings settings = copyable.copyableSettings();
-            blueprint = new Blueprint(settings.kind(),
+            blueprint = new CardSettings(settings.kind(),
                     ComponentPatches.set(DataComponentPatch.builder(), settings.copy().get()).build());
         }
         boolean hasPriority = source instanceof Prioritized;
@@ -125,7 +125,7 @@ public final class LabelCopy {
                 continue;
             }
             boolean settings = blueprint != null && target instanceof SettingsCopyable copyable
-                    && Blueprints.fits(copyable, blueprint);
+                    && SettingsCards.fits(copyable, blueprint);
             boolean prioritySame = hasPriority && target instanceof Prioritized
                     && target.getClass().equals(source.getClass());
             if (!settings && !prioritySame) {
@@ -137,7 +137,7 @@ public final class LabelCopy {
                 continue;
             }
             if (settings && blueprint != null && target instanceof SettingsCopyable copyable) {
-                Blueprints.paste(copyable, blueprint);
+                SettingsCards.paste(copyable, blueprint);
             }
             if (prioritySame && source instanceof StoragePrioritized from && target instanceof StoragePrioritized to) {
                 StoragePriority both = from.priorities();

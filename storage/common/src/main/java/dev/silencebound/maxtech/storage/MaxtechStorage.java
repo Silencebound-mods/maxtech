@@ -7,6 +7,8 @@ import dev.silencebound.maxtech.storage.config.StorageModules;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.guide.StorageGuideData;
 import dev.silencebound.maxtech.lib.logic.NodeTypes;
+import dev.silencebound.maxtech.storage.logic.nodes.HologramActions;
+import dev.silencebound.maxtech.storage.logic.nodes.HologramEvents;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
 import dev.silencebound.maxtech.storage.registry.ModContent;
@@ -32,6 +34,8 @@ public final class MaxtechStorage {
         NodeTypes.init();
         StorageNodes.init();
         StorageActions.init();
+        HologramActions.init();
+        HologramEvents.init();
         ModContent.init();
         StorageModules.init();
         // The guide pages are GuideME's (drawn through Lib); their <Config> values come from the server config here.

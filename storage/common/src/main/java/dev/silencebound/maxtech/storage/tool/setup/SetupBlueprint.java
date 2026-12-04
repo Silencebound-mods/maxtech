@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.tool.setup;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.silencebound.maxtech.storage.tool.blueprint.Blueprint;
+import dev.silencebound.maxtech.storage.tool.settings.CardSettings;
 import io.netty.buffer.Unpooled;
 import java.util.List;
 import java.util.Optional;
@@ -21,12 +21,12 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * A group of devices copied onto a setup blueprint (M7C item 21): the size of the copied box and one entry per device
- * block in it, each with its offset from the box's lowest corner, its block state, its settings (a {@link Blueprint},
- * the same as the single-device blueprint card holds), the parts on it when it is a storage cable and its colour when
- * it is a dyed conduit. Never holds contents. The saved form carries a {@code version}; a newer version than this code
- * knows fails to load instead of being misread, so MaxTech Rooms templates can reuse the format and extend it.
- * Immutable; any thread.
+ * A group of blocks copied onto a blueprint (M7C item 21): the size of the copied box and one entry per copied block in
+ * it, each with its offset from the box's lowest corner, its block state, its settings (a {@link CardSettings}, the
+ * same as the single-device settings card holds), the parts on it when it is a storage cable and its colour when it is
+ * a dyed conduit. Never holds contents. The saved form carries a {@code version}; a newer version than this code knows
+ * fails to load instead of being misread, so MaxTech Rooms templates can reuse the format and extend it. Immutable; any
+ * thread.
  *
  * @param size
  *            the box's size, each axis 1 to {@link #MAX_SIZE}
@@ -38,13 +38,13 @@ public record SetupBlueprint(Vec3i size, List<Entry> entries) {
     public static final int VERSION = 1;
     /** The longest side of a copied box. */
     public static final int MAX_SIZE = 32;
-    /** The most device blocks one blueprint holds. */
-    public static final int MAX_ENTRIES = 256;
+    /** The most blocks one blueprint holds. */
+    public static final int MAX_ENTRIES = 1024;
     /**
      * The most entries, parts and setting components together; bounds the saved form, which has no registry to measure
      * bytes with.
      */
-    public static final int MAX_WEIGHT = 2048;
+    public static final int MAX_WEIGHT = 4096;
     /** The most bytes of the network form, which is what the item syncs and saves; checked on copy and on decode. */
     public static final int MAX_BYTES = 128 * 1024;
 
@@ -58,16 +58,16 @@ public record SetupBlueprint(Vec3i size, List<Entry> entries) {
      * @param settings
      *            the part's settings; empty when it has none or the copier could not configure it
      */
-    public record Part(Direction face, ResourceLocation type, Optional<Blueprint> settings) {
+    public record Part(Direction face, ResourceLocation type, Optional<CardSettings> settings) {
         public static final Codec<Part> CODEC = RecordCodecBuilder
                 .create(i -> i
                         .group(Direction.CODEC.fieldOf("face").forGetter(Part::face),
                                 ResourceLocation.CODEC.fieldOf("type").forGetter(Part::type),
-                                Blueprint.CODEC.optionalFieldOf("settings").forGetter(Part::settings))
+                                CardSettings.CODEC.optionalFieldOf("settings").forGetter(Part::settings))
                         .apply(i, Part::new));
         public static final StreamCodec<RegistryFriendlyByteBuf, Part> STREAM_CODEC = StreamCodec.composite(
                 Direction.STREAM_CODEC, Part::face, ResourceLocation.STREAM_CODEC, Part::type,
-                ByteBufCodecs.optional(Blueprint.STREAM_CODEC), Part::settings, Part::new);
+                ByteBufCodecs.optional(CardSettings.STREAM_CODEC), Part::settings, Part::new);
     }
 
     /**
@@ -85,19 +85,19 @@ public record SetupBlueprint(Vec3i size, List<Entry> entries) {
      *            the conduit's dye colour; empty for an uncoloured conduit, any other block, and blueprints copied
      *            before colours were kept (the saved field is optional, so those load unchanged)
      */
-    public record Entry(BlockPos offset, BlockState state, Optional<Blueprint> settings, List<Part> parts,
+    public record Entry(BlockPos offset, BlockState state, Optional<CardSettings> settings, List<Part> parts,
             Optional<DyeColor> colour) {
         public static final Codec<Entry> CODEC = RecordCodecBuilder.create(i -> i
                 .group(BlockPos.CODEC.fieldOf("offset").forGetter(Entry::offset),
                         BlockState.CODEC.fieldOf("state").forGetter(Entry::state),
-                        Blueprint.CODEC.optionalFieldOf("settings").forGetter(Entry::settings),
+                        CardSettings.CODEC.optionalFieldOf("settings").forGetter(Entry::settings),
                         Part.CODEC.listOf(0, Direction.values().length).optionalFieldOf("parts", List.of()).forGetter(
                                 Entry::parts),
                         DyeColor.CODEC.optionalFieldOf("colour").forGetter(Entry::colour))
                 .apply(i, Entry::new));
         public static final StreamCodec<RegistryFriendlyByteBuf, Entry> STREAM_CODEC = StreamCodec.composite(
                 BlockPos.STREAM_CODEC, Entry::offset, ByteBufCodecs.idMapper(Block.BLOCK_STATE_REGISTRY), Entry::state,
-                ByteBufCodecs.optional(Blueprint.STREAM_CODEC), Entry::settings,
+                ByteBufCodecs.optional(CardSettings.STREAM_CODEC), Entry::settings,
                 Part.STREAM_CODEC.apply(ByteBufCodecs.list(Direction.values().length)), Entry::parts,
                 ByteBufCodecs.optional(DyeColor.STREAM_CODEC), Entry::colour, Entry::new);
 
@@ -106,7 +106,7 @@ public record SetupBlueprint(Vec3i size, List<Entry> entries) {
         }
 
         /** An entry with no colour. */
-        public Entry(BlockPos offset, BlockState state, Optional<Blueprint> settings, List<Part> parts) {
+        public Entry(BlockPos offset, BlockState state, Optional<CardSettings> settings, List<Part> parts) {
             this(offset, state, settings, parts, Optional.empty());
         }
 

@@ -1413,6 +1413,7 @@ Parts, by topic. A new section goes at the end of the part it fits:
 - Dev flag: `-PwithKubeJS=true` and `-PwithKubeJs=true` both add KubeJS to dev runs (build.gradle.kts reads either). Example script: `docs/compat/kubejs.md`. `ComponentCopyingRecipe` is a special shapeless recipe and has no schema.
 - KubeJS 2101.7.2-build.381 loads the startup scripts in its mod constructor (`javap -c` of `KubeJS.<init>`: `new StartupScriptManager()` then `ScriptManager.reload()`, skipped only behind a flag), so a plugin's `afterScriptsLoaded(STARTUP)` runs during mod construction, before any common setup: pack script logic nodes register in Lib's `LogicRegistry` before Lib freezes it (Lib 0.41.0).
 - KubeJS 2101.7.2 event groups (by `javap -c`, and a dev server with scripts, 2026-12-03): `EventGroups.register(group)` puts the group into a map by `group.name`, so registering the same name twice keeps the last object; `EventGroup.add/startup/server` put handlers into the group's own map. Two mods share one JS group by using one `EventGroup` object: Lib's `LogicKubeEvents.GROUP` holds `registerNodeTypes`, Storage adds `notice` and `ruleRan` to it and registers it again (Lib 0.45.0). On a dev server, startup scripts calling `MaxtechLogicEvents.registerNodeTypes` and server scripts listening to `ruleRan`/`notice` load with 0 errors. The dev server with `-PwithKubeJs=true` crashes in construction unless `LogicActionGameTests.Relay` is kept from registering (the gametest classes are on the dev run and KubeJS closed `ScriptNodes` first); not fixed yet.
+- KubeJS 2101.7.2 cancellable events (by `javap -c` of `EventHandler.postInternal`, `KubeEvent.cancel` and `BlockEvents`, 2026-12-04; not yet run with a script): a script's `event.cancel()` throws `EventExit`, which `post` catches and returns as its `EventResult` (`interruptFalse()` true); KubeJS's own cancellable events declare `.hasResult()` on the handler, so `MaxtechStorageEvents.craftingJobStarted` and `recipeBookChanged` do too. A script error comes back as an `ERROR` result, not a throw. The known dev crash with `-PwithKubeJs=true` (above) still keeps KubeJS out of GameTests; the job and book hooks are tested through `CraftingHooks` with a recorder instead.
 - On 1.21.1 with KubeJS 2101.7.2-build.381 (by `javap` on the jar, compiling, and a dev server run, 2026-11-30): the 8.0.6 plugin and event API above is unchanged (`KubeJSPlugin` hooks, `EventGroup.of/startup/server`, `EventHandler.hasListeners/post(ScriptTypeHolder, KubeEvent)`, `LangKubeEvent.add(ns, key, text)`, `ConsoleJS.warn/error(String[, Throwable])`); `RecipeSchemaRegistry.register` takes a `ResourceLocation`. Mod version `2101.7.2-build.381`, so the optional range is `[2101.7.2-build.381,)`. Its POM brings Better Advanced Tooltips `2101.1.0-build.1` transitively. On a dev server the docs' lithograph script adds its recipe, `event.remove` drops an assembler recipe, and `MaxtechLogicEvents.registerNodeTypes` runs. With KubeJS loaded, the GameTest server still crashes: mock players fail on `kubejs:sync_server_data`, and KubeJS's startup closes `ScriptNodes` before `LogicActionGameTests` registers its script node (`ExceptionInInitializerError`), so KubeJS stays out of GameTest runs.
 
 ## FTB Chunks in the dev runs (claim tests; verified with `:storage:neoforge:dependencies` and `runServer -PwithFtbChunks=true` on 2026-10-07)
@@ -1992,6 +1993,14 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 - Create: `ProcessingRecipe` gives `getIngredients()`, `getFluidIngredients()` (`SizedFluidIngredient`),
   `getRollableResults()` (`ProcessingOutput`: stack and chance) and `getFluidResults()`; recipe types are
   `create:pressing`, `mixing`, `compacting`, `milling`, `crushing`.
+- Farmer's Delight 1.21.1-1.3.4 (javap, `farmersdelight_detect_machines`): recipe types `farmersdelight:cooking` and
+  `cutting`; blocks `cooking_pot` and `cutting_board`, both with an item handler. `CookingPotRecipe.getOutputContainer()`
+  is the recipe's `container`, else the result's crafting remainder (the bowl), one per meal. `CuttingBoardRecipe`
+  gives `getIngredients()`, `getTool()` and `getRollableResults()` (`ChanceResult(stack, chance)`).
+- Industrial Foregoing 1.21-3.6.40 (javap, `industrialforegoing_detect_machines`): `DissolutionChamberRecipe` has public
+  fields `input` (`List<Ingredient>`), `inputFluid` (`SizedFluidIngredient`), `output` (`Optional<ItemStack>`) and
+  `outputFluid` (`Optional<FluidStack>`); the block and recipe type are both `industrialforegoing:dissolution_chamber`.
+  With Titanium (`1.21-4.0.57`) loaded, GameTests that join a mock player fail on its `titanium:reward_sync` payload.
 - Lib's shim `StacksResourceHandler` (1.21.1 transfer): `onContentsChanged(index, previous)` runs once per changed index
   when the root transaction commits (`onRootCommit`), and directly on `set`; a handler that turns its input into output
   there (the GameTest sawmill) sees only committed inserts. Verified in `lib.shim.transfer.StacksResourceHandler`.
@@ -2047,3 +2056,9 @@ The 26.1 sections below hold for 1.21.1 except for these points.
   `BiFunction<CompoundTag, HolderLookup.Provider, T>`, so a GameTest can load a saved data tag the way a file load does
   (`shardType(i).factory().deserializer().apply(tag, registries)`, compiled against 21.1.268, `book_find_old_save`).
   `DimensionDataStorage` hands back what `SavedDataType.set` put in (`book_find_old_save`).
+- `runGameTestServer` on 1.21.1: when a mod fails during construction (an `ExceptionInInitializerError` from a node
+  class, say), the server logs "Mod loading has failed" and stops, yet Gradle prints BUILD SUCCESSFUL and runs no test.
+  Check the log for "required tests passed" rather than the Gradle result (seen 2026-12-04, hologram logic nodes).
+  A failing test, or an exception in the server tick loop, does fail the Gradle task.
+- A logic choice setting's ids are shared lang keys too (`gui.maxtech_storage.logic.choice.<id>`): a new choice id that
+  another node already uses with other English ("own") fails the same way as a clashing setting name (seen 2026-12-04).

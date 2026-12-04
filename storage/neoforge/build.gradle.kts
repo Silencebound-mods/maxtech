@@ -2,6 +2,25 @@ plugins {
     id("maxtech.neoforge")
 }
 
+/**
+ * An optional machine-recipe mod: [mod] is compiled against (without its dependencies); with the Gradle property [flag]
+ * set to true it joins the dev client, server and GameTest runs with the [libraries] it requires. Never datagen or the
+ * jar.
+ */
+fun machineRecipeMod(flag: String, mod: String, vararg libraries: String) {
+    dependencies.add("compileOnly", dependencies.create(mod).apply { (this as ModuleDependency).isTransitive = false })
+    val enabled = providers.gradleProperty(flag).map { it.trim().toBoolean() }.getOrElse(false) &&
+        gradle.startParameter.taskNames.none { it.contains("runData") }
+    if (enabled) {
+        dependencies.add("runtimeOnly", dependencies.create(mod).apply { (this as ModuleDependency).isTransitive = false })
+        for (library in libraries) {
+            dependencies.add("runtimeOnly", dependencies.create(library).apply {
+                (this as ModuleDependency).isTransitive = false
+            })
+        }
+    }
+}
+
 dependencies {
     // GuideME (bundled in Lib's jar) draws Storage's guide through lib.neoforge.api.guide.Guides. The guide_guideme_*
     // GameTests parse the pages with GuideME's own parser; at runtime Lib's GuideME is there.
@@ -209,6 +228,18 @@ dependencies {
         // The backpack block is the third thing the bus tests need: it must stay out of the network.
         runtimeOnly("maven.modrinth:sophisticated-backpacks:8YikAvYD")
     }
+    // Machine-recipe mods for the Recipe Book's auto-detection (compat.<modid>.*Detect: which blocks run which recipe
+    // types and how those recipes read). Each is compiled against only, from Modrinth's maven by version id, never
+    // bundled, and joins the dev client, server and GameTest runs only with its with<Mod>=true flag (the
+    // <mod>_detect_* GameTests, with Storage's whole suite since -Pgametest picks a namespace only), bringing the
+    // libraries it requires; never datagen or the jar. With Titanium loaded (Industrial Foregoing) the GameTests that
+    // join a mock player fail on Titanium's titanium:reward_sync payload; only the detect tests count in such a run.
+    machineRecipeMod("withFarmersDelight", "maven.modrinth:farmers-delight:XTVZDOol") // 1.21.1-1.3.4, MIT
+    machineRecipeMod(
+        "withIndustrialForegoing",
+        "maven.modrinth:industrial-foregoing:6gPw1w5Z", // 1.21-3.6.40, MIT
+        "maven.modrinth:titanium:fsFYHbBa",
+    )
     // Unit tests run inside FML with both mods loaded; they compile against both.
     testImplementation(project(":storage:common"))
     testImplementation(project(":lib:neoforge"))

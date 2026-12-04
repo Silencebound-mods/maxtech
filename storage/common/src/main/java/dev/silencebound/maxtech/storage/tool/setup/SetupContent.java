@@ -16,8 +16,9 @@ import net.minecraft.world.level.block.Rotation;
 import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
 
 /**
- * The setup blueprint (M7C item 21): the item, its components and texts, and the ghost payload. The components live
- * here rather than in {@code ModDataComponents}, as the blueprint card's do.
+ * The blueprint (M7C item 21): the item, its components and texts, and the ghost payload. The components live here
+ * rather than in {@code ModDataComponents}, as the settings card's do. The item was
+ * {@code maxtech_storage:setup_blueprint} until 2026-12 ({@code RetiredIds}); its components keep their saved ids.
  */
 public final class SetupContent {
     private static final String PREFIX = MaxtechStorage.MOD_ID + ".setup_blueprint.";
@@ -38,8 +39,8 @@ public final class SetupContent {
                     .networkSynchronized(NeoForgeStreamCodecs.enumCodec(Rotation.class)).build());
 
     public static final RegistryEntry<Item, SetupBlueprintItem> ITEM = ModContent.CONTENT
-            .item("setup_blueprint", SetupBlueprintItem::new)
-            .model(ItemModel.flat(MaxtechStorage.id("item/setup_blueprint"))).lang("Setup Blueprint")
+            .item("blueprint", SetupBlueprintItem::new).model(ItemModel.flat(MaxtechStorage.id("item/setup_blueprint")))
+            .lang("Blueprint")
             .recipe((recipes, item) -> recipes.shaped(RecipeCategory.TOOLS, item).pattern("PMP").pattern(" L ")
                     .define('P', MaterialTags.SIGNAL_ALLOY_PLATE)
                     .define('M', MaterialTags.component("basic_memory_processor"))
@@ -65,8 +66,9 @@ public final class SetupContent {
     public static final String DENIED_KEY = "message." + PREFIX + "denied";
     public static final String FINISHED_KEY = "message." + PREFIX + "finished";
     public static final String BUILD_STARTED_KEY = "message." + PREFIX + "build_started";
-    public static final String BUILD_NO_TERMINAL_KEY = "message." + PREFIX + "build_no_terminal";
-    public static final String BUILD_DENIED_KEY = "message." + PREFIX + "build_denied";
+    public static final String BUILD_INVENTORY_KEY = "message." + PREFIX + "build_inventory";
+    public static final String COPY_DENIED_KEY = "message." + PREFIX + "copy_denied";
+    public static final String SKIPPED_KEY = "message." + PREFIX + "skipped";
     public static final String BUILD_OTHER_LEVEL_KEY = "message." + PREFIX + "build_other_level";
     public static final String BUILD_STOPPED_KEY = "message." + PREFIX + "build_stopped";
     public static final String BUILT_KEY = "message." + PREFIX + "built";
@@ -83,15 +85,17 @@ public final class SetupContent {
 
     static {
         ModContent.CONTENT.translation(CORNER_KEY, "First corner set; use on the opposite corner to copy");
-        ModContent.CONTENT.translation(COPIED_KEY, "Copied %s device blocks");
+        ModContent.CONTENT.translation(COPIED_KEY, "Copied %s blocks");
         ModContent.CONTENT.translation(COPIED_PARTLY_KEY,
-                "Copied %s device blocks; %s without settings, you lack access to them");
+                "Copied %s blocks; %s devices without settings, you lack access to them");
+        ModContent.CONTENT.translation(SKIPPED_KEY, "; skipped %s blocks a blueprint may not hold: %s");
+        ModContent.CONTENT.translation(COPY_DENIED_KEY, "You may not see that network");
         ModContent.CONTENT.translation(TOO_LARGE_KEY, "Too large: at most %s blocks along each side");
-        ModContent.CONTENT.translation(TOO_MANY_KEY, "Too many devices: at most %s");
+        ModContent.CONTENT.translation(TOO_MANY_KEY, "Too many blocks: at most %s");
         ModContent.CONTENT.translation(TOO_BIG_KEY,
                 "Too much setup data to copy (over %s KiB); copy a smaller area or fewer filters");
         ModContent.CONTENT.translation(UNLOADED_KEY, "Part of the area is not loaded");
-        ModContent.CONTENT.translation(EMPTY_KEY, "No MaxTech devices between the corners");
+        ModContent.CONTENT.translation(EMPTY_KEY, "Nothing a blueprint may hold there");
         ModContent.CONTENT.translation(CANCELLED_KEY, "Selection cancelled");
         ModContent.CONTENT.translation(PASTED_KEY, "Ghost placed; build into it to set the devices up");
         ModContent.CONTENT.translation(REMOVED_KEY, "Ghost removed");
@@ -99,28 +103,29 @@ public final class SetupContent {
         ModContent.CONTENT.translation(APPLIED_KEY, "Set up from the blueprint");
         ModContent.CONTENT.translation(DENIED_KEY, "Placed, but you lack access to set it up");
         ModContent.CONTENT.translation(FINISHED_KEY, "Blueprint finished");
-        ModContent.CONTENT.translation(BUILD_STARTED_KEY, "Building the ghost from the network");
-        ModContent.CONTENT.translation(BUILD_NO_TERMINAL_KEY,
-                "Carry a wireless terminal that reaches its network to build from it");
-        ModContent.CONTENT.translation(BUILD_DENIED_KEY, "You may not take items out of that network");
+        ModContent.CONTENT.translation(BUILD_STARTED_KEY, "Building the ghost from your inventory and the network");
+        ModContent.CONTENT.translation(BUILD_INVENTORY_KEY,
+                "Building the ghost from your inventory; carry a wireless terminal to use a network too");
         ModContent.CONTENT.translation(BUILD_OTHER_LEVEL_KEY, "The ghost is in another dimension");
         ModContent.CONTENT.translation(BUILD_STOPPED_KEY,
-                "Building stopped: the terminal no longer reaches its network");
+                "The terminal no longer reaches its network; building from your inventory only");
         ModContent.CONTENT.translation(BUILT_KEY, "Built %s blocks and parts.");
-        ModContent.CONTENT.translation(BUILD_MISSING_KEY, "Not in storage: %s.");
+        ModContent.CONTENT.translation(BUILD_MISSING_KEY, "Missing: %s.");
         ModContent.CONTENT.translation(BUILD_ITEM_KEY, "%s x %s");
         ModContent.CONTENT.translation(BUILD_MORE_KEY, " and %s more");
         ModContent.CONTENT.translation(BUILD_BLOCKED_KEY, "%s places refused (blocked or protected).");
-        ModContent.CONTENT.translation(TOOLTIP_EMPTY_KEY, "Use on two corners to copy the devices between them");
+        ModContent.CONTENT.translation(TOOLTIP_EMPTY_KEY,
+                "Use on two corners to copy the blocks between them, sneak-use on a cable to copy its network");
         ModContent.CONTENT.translation(TOOLTIP_CORNER_KEY, "First corner at %s %s %s");
-        ModContent.CONTENT.translation(TOOLTIP_HELD_KEY, "Holds %s device blocks, %s x %s x %s");
+        ModContent.CONTENT.translation(TOOLTIP_HELD_KEY, "Holds %s blocks, %s x %s x %s");
         ModContent.CONTENT.translation(TOOLTIP_TURNED_KEY, "Turned %s degrees");
         ModContent.CONTENT.translation(TOOLTIP_USE_KEY,
                 "Use on a block to place a ghost; sneak-use in the air to turn it, sneak-use on a ghost to remove it, "
                         + "sneak-use elsewhere to copy anew");
         ModContent.CONTENT.translation(TOOLTIP_BUILD_KEY,
-                "Use on a ghost to build it from the network of a carried wireless terminal");
+                "Use on a ghost to build it from your inventory and a carried wireless terminal's network");
         SetupGhosts.register();
+        BlueprintText.register();
     }
 
     private SetupContent() {

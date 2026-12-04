@@ -3,7 +3,9 @@ package dev.silencebound.maxtech.storage.hologram;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
+import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
+import dev.silencebound.maxtech.storage.network.AccessLevel;
 import org.junit.jupiter.api.Test;
 
 class ProjectorSettingsTest {
@@ -17,7 +19,12 @@ class ProjectorSettingsTest {
 
     @Test
     void outOfRangeValuesAreClamped() {
-        ProjectorSettings wild = new ProjectorSettings(500, -3, 9999, -9999, -500, 720, -400, true, false, true);
+        ProjectorSettings wild = new ProjectorSettings(500, -3, 9999, -9999, -500, 720, -400, true, false, true,
+                ProjectionStyle.PANEL, 99, AccessLevel.NONE);
+        assertEquals(AccessLevel.VIEW, wild.pressLevel());
+        assertEquals(ProjectorSettings.MAX_NEAR, wild.nearRange());
+        assertEquals(ProjectorSettings.MIN_NEAR,
+                ProjectorSettings.DEFAULT.with(ProjectorSettings.Field.NEAR_RANGE, 0).nearRange());
         assertEquals(ProjectorSettings.MAX_SIZE, wild.width());
         assertEquals(1, wild.height());
         assertEquals(ProjectorSettings.MAX_OFFSET, wild.offsetX());
@@ -51,11 +58,26 @@ class ProjectorSettingsTest {
 
     @Test
     void codecKeepsEveryValue() {
-        ProjectorSettings settings = new ProjectorSettings(5, 4, -12, 30, 7, -45, 15, true, false, true);
+        ProjectorSettings settings = new ProjectorSettings(5, 4, -12, 30, 7, -45, 15, true, false, true,
+                ProjectionStyle.CHART, 13, AccessLevel.LOGIC);
         ProjectorSettings read = ProjectorSettings.CODEC
                 .parse(JsonOps.INSTANCE, ProjectorSettings.CODEC.encodeStart(JsonOps.INSTANCE, settings).getOrThrow())
                 .getOrThrow();
         assertEquals(settings, read);
+    }
+
+    @Test
+    void savesWithoutAStyleLoadAsPanels() {
+        JsonObject old = new JsonObject();
+        old.addProperty("width", 3);
+        ProjectorSettings read = ProjectorSettings.CODEC.parse(JsonOps.INSTANCE, old).getOrThrow();
+        assertEquals(ProjectionStyle.PANEL, read.style());
+        assertEquals(3, read.width());
+        assertEquals(ProjectionStyle.ITEM, ProjectionStyle.PANEL.next());
+        assertEquals(ProjectionStyle.BUTTON, ProjectionStyle.CHART.next());
+        assertEquals(ProjectionStyle.PANEL, ProjectionStyle.BUTTON.next());
+        assertEquals(ProjectorSettings.DEFAULT_NEAR, read.nearRange(), "saves before the range load with the default");
+        assertEquals(ProjectionStyle.PANEL, ProjectionStyle.byId(99));
     }
 
     @Test

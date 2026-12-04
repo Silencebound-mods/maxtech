@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.display.DisplayMenu;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.label.LabelMenu;
+import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -19,10 +20,10 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * A projector group's projection screen (owner 2026-12-03: all setup here, as values, no in-world handles): size,
- * offsets and angles as steppers, the colour, face-player, scanlines and stand-alone switches, and a button to the
- * display settings for what the panel shows. Every button is a vanilla menu button click the server checks against full
- * access and applies through {@link ProjectorSettings#step}, so a client can only ask for one step within the ranges
- * and the group's size; values travel back as data slots. No slots, no payload of its own.
+ * offsets and angles as steppers, the colour, face-player, scanlines and stand-alone switches, the pages, and a button
+ * to the display settings for what the shown page shows. Every button is a vanilla menu button click the server checks
+ * against full access and applies through {@link ProjectorSettings#step}, so a client can only ask for one step within
+ * the ranges and the group's size; values travel back as data slots. No slots, no payload of its own.
  */
 public final class ProjectorMenu extends AbstractContainerMenu implements LabelMenu {
     public static final int WIDTH = 176;
@@ -34,17 +35,27 @@ public final class ProjectorMenu extends AbstractContainerMenu implements LabelM
     public static final int TOGGLE_STANDALONE = 34;
     public static final int CYCLE_COLOUR = 35;
     public static final int OPEN_CONTENT = 36;
+    public static final int CYCLE_STYLE = 37;
+    public static final int PAGE_PREVIOUS = 38;
+    public static final int PAGE_NEXT = 39;
+    public static final int PAGE_ADD = 40;
+    public static final int PAGE_REMOVE = 41;
+    public static final int CYCLE_PRESS = 42;
 
     private static final ProjectorSettings.Field[] FIELDS = ProjectorSettings.Field.values();
-    /** After the seven stepped fields. */
-    private static final int FLAGS = 7;
+    /** After the stepped fields. */
+    private static final int FLAGS = 8;
     private static final int ACCENT = FLAGS + 1;
     private static final int CAP_WIDTH = FLAGS + 2;
     private static final int CAP_HEIGHT = FLAGS + 3;
     private static final int COLUMNS = FLAGS + 4;
     private static final int ROWS = FLAGS + 5;
     private static final int DRAW = FLAGS + 6;
-    private static final int SLOTS = FLAGS + 7;
+    private static final int STYLE = FLAGS + 7;
+    private static final int PAGE = FLAGS + 8;
+    private static final int PAGE_COUNT = FLAGS + 9;
+    private static final int PRESS = FLAGS + 10;
+    private static final int SLOTS = FLAGS + 11;
     private static final int FACE_BIT = 1;
     private static final int SCANLINES_BIT = 2;
     private static final int STANDALONE_BIT = 4;
@@ -96,6 +107,10 @@ public final class ProjectorMenu extends AbstractContainerMenu implements LabelM
                     case CAP_HEIGHT -> projector.capHeight();
                     case COLUMNS -> projector.groupColumns();
                     case ROWS -> projector.groupRows();
+                    case STYLE -> settings.style().id();
+                    case PAGE -> projector.pages().page();
+                    case PRESS -> settings.pressLevel().id();
+                    case PAGE_COUNT -> projector.pages().count();
                     // Data slots carry a short.
                     default -> (int) Math.min(Short.MAX_VALUE, projector.drawPerSecond());
                 };
@@ -151,6 +166,26 @@ public final class ProjectorMenu extends AbstractContainerMenu implements LabelM
         return data[ROWS].get();
     }
 
+    /** Panel, spinning item or chart. */
+    public ProjectionStyle style() {
+        return ProjectionStyle.byId(data[STYLE].get());
+    }
+
+    /** The access a button press needs. */
+    public AccessLevel pressLevel() {
+        return AccessLevel.byId(data[PRESS].get());
+    }
+
+    /** The shown page, 0-based. */
+    public int page() {
+        return data[PAGE].get();
+    }
+
+    /** How many pages the group has. */
+    public int pageCount() {
+        return Math.max(1, data[PAGE_COUNT].get());
+    }
+
     public int drawPerSecond() {
         return data[DRAW].get();
     }
@@ -177,6 +212,12 @@ public final class ProjectorMenu extends AbstractContainerMenu implements LabelM
             case TOGGLE_FACE -> current.setProjector(settings.withFacePlayer(!settings.facePlayer()));
             case TOGGLE_SCANLINES -> current.setProjector(settings.withScanlines(!settings.scanlines()));
             case TOGGLE_STANDALONE -> current.setProjector(settings.withStandalone(!settings.standalone()));
+            case CYCLE_STYLE -> current.setProjector(settings.withStyle(settings.style().next()));
+            case CYCLE_PRESS -> current.setProjector(settings.withPressLevel(settings.nextPressLevel()));
+            case PAGE_PREVIOUS -> current.applyPages(current.pages().withPage(current.pages().page() - 1));
+            case PAGE_NEXT -> current.applyPages(current.pages().withPage(current.pages().page() + 1));
+            case PAGE_ADD -> current.applyPages(current.pages().added());
+            case PAGE_REMOVE -> current.applyPages(current.pages().removed());
             case CYCLE_COLOUR -> {
                 DisplaySettings display = current.settings();
                 current.applySettings(display.withAccent((display.accent() + 1) % DisplaySettings.ACCENTS.size()));

@@ -25,8 +25,15 @@ public final class RetiredIds {
     /** Storage's cable layer became Lib's ({@code maxtech_lib:conduit_layer}, Lib 0.32.0); items only. */
     public static final ResourceLocation CABLE_LAYER = id("cable_layer");
 
+    /** The blueprint card became the settings card (2026-12); its component keeps the id {@code blueprint}. */
+    public static final ResourceLocation BLUEPRINT_CARD = id("blueprint_card");
+
+    /** The setup blueprint became the blueprint (2026-12); its components keep their ids. */
+    public static final ResourceLocation SETUP_BLUEPRINT = id("setup_blueprint");
+
     /** Retired item ids that name an item only (no block), to their replacements. */
-    public static final Map<ResourceLocation, ResourceLocation> ITEMS = Map.of(CABLE_LAYER, lib("conduit_layer"));
+    public static final Map<ResourceLocation, ResourceLocation> ITEMS = Map.of(CABLE_LAYER, lib("conduit_layer"),
+            BLUEPRINT_CARD, id("settings_card"), SETUP_BLUEPRINT, id("blueprint"));
 
     /**
      * Retired data component ids to the components that replaced them, so an old cable layer keeps its picked cable,

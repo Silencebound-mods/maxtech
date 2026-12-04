@@ -494,7 +494,7 @@ public final class StorageActions {
     }
 
     /** The item the node's item input or setting names, as the graph holds it; null for none. */
-    private static @Nullable Object item(NodeContext context) {
+    static @Nullable Object item(NodeContext context) {
         return ((HostedNode) context).item(ITEM_NAME);
     }
 
@@ -585,7 +585,7 @@ public final class StorageActions {
 
     /** Makes a node's action for an item; non-capturing, so passing one allocates nothing. */
     @FunctionalInterface
-    private interface Maker {
+    interface Maker {
         StorageAction make(NodeContext context, @Nullable Object item);
     }
 
@@ -616,7 +616,7 @@ public final class StorageActions {
      * Asks for the node's action on {@code item} with {@code value} (and {@code second}): its reused action object,
      * made the first time. A setting asked again in the same run takes the later value; one-shot work keeps the first.
      */
-    private static StorageAction ask(NodeContext context, @Nullable Object item, long value, long second, Maker maker) {
+    static StorageAction ask(NodeContext context, @Nullable Object item, long value, long second, Maker maker) {
         HostedNode hosted = (HostedNode) context;
         Reused reused;
         if (hosted.kept() instanceof Reused kept) {
@@ -680,7 +680,7 @@ public final class StorageActions {
      */
     public abstract static sealed class StorageAction implements NodeAction
             permits SwitchDevice, SetPriority, SetPowerPriority, RequestCraft, MoveItems, Notify, Alert, CancelCraft,
-            WriteDisplay, SetFilter, SetTask, StockSwitch, StockSet, PoolSend {
+            WriteDisplay, SetFilter, SetTask, StockSwitch, StockSet, PoolSend, HologramActions.HologramChange {
         /** The item it is about; null for none. */
         final @Nullable Object item;
         /** The run it was last asked in; -1 before. */
