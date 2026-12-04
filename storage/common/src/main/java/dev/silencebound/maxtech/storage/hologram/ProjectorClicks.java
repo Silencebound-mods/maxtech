@@ -8,33 +8,42 @@ import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
 import dev.silencebound.maxtech.storage.display.ScreenRows;
 import dev.silencebound.maxtech.storage.display.crafting.CpuFeed;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
+import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * Clicking a projected panel (owner 2026-12-03: click to open what it shows or toggle a value, no typing). The client
  * names only the lead projector whose panel it clicked; the server finds the spot itself from the player's eye and look
- * ({@link ProjectorGeometry}), within reach, at most one click per player every {@link #MIN_TICKS} ticks, and only on a
- * lit panel. What the click does follows the display source: a storage source (item and tag counts, top items, bytes,
- * kinds) opens a terminal on the projector's network, a crafting source opens a CPU's view (the clicked one's for the
- * CPU list), and another list (tasks, alarms, materials) takes the row click as a display wall does. Every one of them
- * checks the player's access on the network; nothing is typed. Server thread.
+ * ({@link ProjectorGeometry}), within reach and in sight (no block between the eye and the spot), at most one click per
+ * player every {@link #MIN_TICKS} ticks, and only on a lit panel. What the click does follows the display source: a
+ * storage source (item and tag counts, top items, bytes, kinds) opens a terminal on the projector's network, a crafting
+ * source opens a CPU's view (the clicked one's for the CPU list), and another list (tasks, alarms, materials) takes the
+ * row click as a display wall does. Every one of them checks the player's access on the network; nothing is typed.
+ * Server thread.
  */
 public final class ProjectorClicks {
     /** Fewest ticks between two clicks of one player. */
     static final int MIN_TICKS = 4;
     /** Reach beyond the player's block reach, as for clicking a display wall's rows. */
     private static final double REACH_BUFFER = 1.0;
+    /** Players remembered for the rate limit before the stale ones are dropped. */
+    private static final int PRUNE_AT = 64;
 
     /** What a click did; for tests. */
     public enum Result {
@@ -102,6 +111,9 @@ public final class ProjectorClicks {
         if (last != Long.MIN_VALUE && now - last < MIN_TICKS && now >= last) {
             return Result.NOTHING;
         }
+        if (LAST_CLICK.size() >= PRUNE_AT) {
+            prune(now);
+        }
         LAST_CLICK.put(player.getUUID(), now);
         if (!level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof HologramProjectorBlockEntity projector)
                 || !projector.isLead() || !projector.lit()) {
@@ -112,7 +124,8 @@ public final class ProjectorClicks {
         Vec3 eye = player.getEyePosition();
         Vec3 look = player.getViewVector(1.0F);
         double distance = GEOMETRY.hit(eye.x, eye.y, eye.z, look.x, look.y, look.z, HIT);
-        if (distance < 0 || distance > player.blockInteractionRange() + REACH_BUFFER) {
+        if (distance < 0 || distance > player.blockInteractionRange() + REACH_BUFFER
+                || blocked(player, eye, eye.add(look.scale(distance)))) {
             return Result.MISSED;
         }
         DisplaySourceKind source = projector.settings().source();
@@ -120,7 +133,8 @@ public final class ProjectorClicks {
             return openCpu(player, level, projector, perform,
                     source == DisplaySourceKind.CRAFTING_CPUS && settings.style() == ProjectionStyle.PANEL
                             ? ScreenRows.rowAt(settings.width(), settings.height(), 0, HIT[1])
-                            : 0);
+                            : 0,
+                    pos);
         }
         if (source.rows()) {
             if (settings.style() != ProjectionStyle.PANEL) {
@@ -131,6 +145,9 @@ public final class ProjectorClicks {
         }
         if (storage(source)) {
             if (projector.network() == null || !projector.terminal().canAccess(player)) {
+                if (perform) {
+                    player.displayClientMessage(Component.translatable(TerminalContent.DENIED_KEY), true);
+                }
                 return Result.DENIED;
             }
             if (perform) {
@@ -156,8 +173,30 @@ public final class ProjectorClicks {
         };
     }
 
+    /** Whether a block stands between {@code eye} and the clicked spot {@code at} on the panel. */
+    private static boolean blocked(ServerPlayer player, Vec3 eye, Vec3 at) {
+        return player.serverLevel()
+                .clip(new ClipContext(eye, at, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player))
+                .getType() != HitResult.Type.MISS;
+    }
+
+    /** Drops the players whose last click no longer limits them. */
+    private static void prune(long now) {
+        ObjectIterator<Object2LongMap.Entry<UUID>> entries = LAST_CLICK.object2LongEntrySet().iterator();
+        while (entries.hasNext()) {
+            long last = entries.next().getLongValue();
+            if (now - last >= MIN_TICKS || now < last) {
+                entries.remove();
+            }
+        }
+    }
+
+    /**
+     * Opens the view of the network's CPU at {@code row} of the CPU list (0 for other crafting sources), kept open
+     * while the player stays near the projector at {@code opened}; a row past the list does nothing.
+     */
     private static Result openCpu(ServerPlayer player, ServerLevel level, HologramProjectorBlockEntity projector,
-            boolean perform, int row) {
+            boolean perform, int row, BlockPos opened) {
         NetworkState network = projector.network();
         if (network == null) {
             return Result.NOTHING;
@@ -166,13 +205,15 @@ public final class ProjectorClicks {
             return Result.DENIED;
         }
         List<CpuCoreBlockEntity> cores = CpuFeed.cores(level, network);
-        if (cores.isEmpty()) {
+        if (row < 0 || row >= cores.size()) {
             return Result.NOTHING;
         }
-        CpuCoreBlockEntity core = cores.get(Math.clamp(row, 0, cores.size() - 1));
+        CpuCoreBlockEntity core = cores.get(row);
         if (!perform) {
             return CpuMenu.mayOpen(player, core) ? Result.CPU : Result.DENIED;
         }
-        return CpuMenu.use(player, core, core.getBlockState().getBlock().getName()) ? Result.CPU : Result.DENIED;
+        return CpuMenu.use(player, core, core.getBlockState().getBlock().getName(), opened)
+                ? Result.CPU
+                : Result.DENIED;
     }
 }
