@@ -69,6 +69,8 @@
     "maxtech_storage:energy_cell_tier_3",
     "maxtech_storage:display_panel",
     "maxtech_storage:full_display",
+    "maxtech_storage:hologram_projector",
+    "maxtech_storage:advanced_hologram_projector",
     "maxtech_storage:p2p_item_link",
     "maxtech_storage:p2p_fluid_link",
     "maxtech_storage:p2p_energy_link",

@@ -26,6 +26,7 @@ import dev.silencebound.maxtech.storage.port.PortMenu;
 import dev.silencebound.maxtech.storage.research.client.ResearchScreen;
 import dev.silencebound.maxtech.storage.sensor.SensorMenu;
 import dev.silencebound.maxtech.storage.storageblock.StorageBlockMenu;
+import dev.silencebound.maxtech.storage.hologram.ProjectorMenu;
 import dev.silencebound.maxtech.storage.subnet.SubnetMenu;
 import dev.silencebound.maxtech.storage.terminal.client.NetworkLogScreen;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalScreen;
@@ -55,6 +56,7 @@ class PanelFitTest {
 
     private static final List<Panel> PANELS = List.of(new Panel("board", BoardMenu.WIDTH, BoardMenu.HEIGHT, true),
             new Panel("bulk drive", BulkDriveMenu.WIDTH, BulkDriveMenu.HEIGHT, true),
+            new Panel("hologram projector", ProjectorMenu.WIDTH, ProjectorMenu.HEIGHT, true),
             new Panel("storage block", StorageBlockMenu.WIDTH, StorageBlockMenu.HEIGHT, true),
             new Panel("condition switch", ConditionMenu.WIDTH, ConditionMenu.HEIGHT, true),
             new Panel("controller", ControllerMenu.WIDTH, ControllerMenu.HEIGHT, true),
