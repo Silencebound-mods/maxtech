@@ -21,6 +21,7 @@ import dev.silencebound.maxtech.storage.port.PortContent;
 import dev.silencebound.maxtech.storage.port.PortMode;
 import dev.silencebound.maxtech.storage.port.PortPart;
 import dev.silencebound.maxtech.storage.tool.settings.SettingsCards;
+import dev.silencebound.maxtech.storage.tool.setup.BlueprintText;
 import dev.silencebound.maxtech.storage.tool.setup.SetupBlueprint;
 import dev.silencebound.maxtech.storage.tool.setup.SetupContent;
 import dev.silencebound.maxtech.storage.tool.setup.SetupCopy;
@@ -32,7 +33,9 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.Vec3i;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -43,6 +46,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.RegistryOps;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
@@ -68,7 +72,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class SetupBlueprintGameTests {
     private static final String[] NAMES = {"setup_blueprint_codec", "setup_blueprint_build", "setup_blueprint_denied",
             "setup_blueprint_rotated", "setup_blueprint_pending", "setup_blueprint_saved", "setup_blueprint_caps",
-            "setup_blueprint_login", "setup_blueprint_vanilla", "setup_blueprint_network", "setup_blueprint_old_id"};
+            "setup_blueprint_login", "setup_blueprint_vanilla", "setup_blueprint_network", "setup_blueprint_old_id",
+            "setup_blueprint_text", "setup_blueprint_text_refused"};
 
     static {
         StorageTestEnvironment.init();
@@ -83,6 +88,8 @@ public final class SetupBlueprintGameTests {
         register(NAMES[8], SetupBlueprintGameTests::vanilla);
         register(NAMES[9], SetupBlueprintGameTests::network);
         register(NAMES[10], SetupBlueprintGameTests::oldId);
+        register(NAMES[11], SetupBlueprintGameTests::text);
+        register(NAMES[12], SetupBlueprintGameTests::textRefused);
     }
 
     private SetupBlueprintGameTests() {
@@ -459,6 +466,71 @@ public final class SetupBlueprintGameTests {
         ItemStack loaded = ItemStack.parse(helper.getLevel().registryAccess(), tag)
                 .orElseThrow(() -> new GameTestAssertException("the old blueprint did not load"));
         helper.assertTrue(loaded.is(SetupContent.ITEM.get()), "loads as the blueprint: " + loaded);
+        helper.succeed();
+    }
+
+    private static SetupBlueprint stoneAndPort() {
+        return new SetupBlueprint(new Vec3i(2, 1, 1),
+                List.of(new SetupBlueprint.Entry(BlockPos.ZERO, Blocks.STONE.defaultBlockState(), Optional.empty(),
+                        List.of()),
+                        new SetupBlueprint.Entry(new BlockPos(1, 0, 0), PortContent.PORT.get().defaultBlockState(),
+                                Optional.empty(), List.of())));
+    }
+
+    /**
+     * A blueprint written as text reads back the same, also with line breaks in it, and loading it puts it on the held
+     * blueprint, clearing a started selection.
+     */
+    private static void text(GameTestHelper helper) {
+        SetupBlueprint blueprint = stoneAndPort();
+        RegistryAccess access = helper.getLevel().registryAccess();
+        String text = BlueprintText.write(blueprint, access).orElseThrow();
+        helper.assertTrue(text.startsWith("mtblueprint1:"), "the prefix");
+        BlueprintText.Read read = BlueprintText.read(text.substring(0, 20) + "\n " + text.substring(20), access);
+        helper.assertValueEqual(read.blueprint(), Optional.of(blueprint), "read back");
+        ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "blueprint_text");
+        ItemStack item = new ItemStack(SetupContent.ITEM.get());
+        item.set(SetupContent.CORNER.get(), GlobalPos.of(helper.getLevel().dimension(), BlockPos.ZERO));
+        player.setItemInHand(InteractionHand.MAIN_HAND, item);
+        BlueprintText.forget(player.getUUID());
+        BlueprintText.load(player, text);
+        helper.assertValueEqual(item.get(SetupContent.BLUEPRINT.get()), blueprint, "loaded onto the item");
+        helper.assertFalse(item.has(SetupContent.CORNER.get()), "the selection kept");
+        BlueprintText.forget(player.getUUID());
+        helper.succeed();
+    }
+
+    /**
+     * Refused texts change nothing: too long, another prefix, damaged, a newer format, a spawner in it; and a load
+     * without a blueprint in the hand or right after another.
+     */
+    private static void textRefused(GameTestHelper helper) {
+        RegistryAccess access = helper.getLevel().registryAccess();
+        helper.assertValueEqual(BlueprintText.read("x".repeat(BlueprintText.MAX_LENGTH + 1), access).error(),
+                BlueprintText.TOO_LONG_KEY, "too long");
+        helper.assertValueEqual(BlueprintText.read("mtlogic1:abc", access).error(), BlueprintText.BAD_PREFIX_KEY,
+                "another prefix");
+        String good = BlueprintText.write(stoneAndPort(), access).orElseThrow();
+        helper.assertValueEqual(BlueprintText.read(good.substring(0, good.length() - 4), access).error(),
+                BlueprintText.CORRUPT_KEY, "cut off");
+        helper.assertValueEqual(BlueprintText.read("mtblueprint9:" + good.substring(13), access).error(),
+                BlueprintText.NEWER_KEY, "newer");
+        SetupBlueprint spawner = new SetupBlueprint(new Vec3i(1, 1, 1), List.of(new SetupBlueprint.Entry(BlockPos.ZERO,
+                Blocks.SPAWNER.defaultBlockState(), Optional.empty(), List.of())));
+        helper.assertValueEqual(BlueprintText.read(BlueprintText.write(spawner, access).orElseThrow(), access).error(),
+                BlueprintText.NOT_ALLOWED_KEY, "a spawner");
+        ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "blueprint_text_refused");
+        BlueprintText.forget(player.getUUID());
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
+        BlueprintText.load(player, good);
+        helper.assertFalse(player.getMainHandItem().has(SetupContent.BLUEPRINT.get()), "loaded onto a stick");
+        ItemStack item = new ItemStack(SetupContent.ITEM.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, item);
+        BlueprintText.load(player, BlueprintText.write(spawner, access).orElseThrow());
+        helper.assertFalse(item.has(SetupContent.BLUEPRINT.get()), "a refused text loaded");
+        BlueprintText.load(player, good);
+        helper.assertFalse(item.has(SetupContent.BLUEPRINT.get()), "loaded again within the interval");
+        BlueprintText.forget(player.getUUID());
         helper.succeed();
     }
 

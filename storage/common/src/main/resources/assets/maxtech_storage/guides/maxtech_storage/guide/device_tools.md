@@ -25,5 +25,6 @@ The <ItemLink id="maxtech_storage:blueprint" /> copies the blocks between two co
 sneak-used on a cable, and places a ghost of them. It takes MaxTech and vanilla blocks, never contents. Build into the
 ghost by hand, or use the blueprint on it to build it from your inventory and a carried
 <ItemLink id="maxtech_storage:wireless_terminal" />'s network; in creative it builds for free.
+`/mtblueprint export` copies the held blueprint as text; `/mtblueprint import` loads the clipboard onto it.
 
 <RecipeFor id="maxtech_storage:blueprint" />

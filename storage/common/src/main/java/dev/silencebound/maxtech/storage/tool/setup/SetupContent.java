@@ -125,6 +125,7 @@ public final class SetupContent {
         ModContent.CONTENT.translation(TOOLTIP_BUILD_KEY,
                 "Use on a ghost to build it from your inventory and a carried wireless terminal's network");
         SetupGhosts.register();
+        BlueprintText.register();
     }
 
     private SetupContent() {
