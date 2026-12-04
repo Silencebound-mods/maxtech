@@ -7,6 +7,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Changed
+- The setup blueprint is now the blueprint (`maxtech_storage:blueprint`; old ones load as blueprints). It copies vanilla blocks too (containers empty; other mods' blocks only when a pack adds them to `#maxtech_storage:blueprint_allowed`, never `#maxtech_storage:blueprint_denied`) and names what it skipped; sneak-used on a cable it copies the whole network. Building a ghost takes plain items from your inventory first, then a carried wireless terminal's network (no terminal needed any more), and is free in creative. A blueprint holds up to 1024 blocks.
 - Network goggles work held in a hand or in a Curios head slot as well as worn, and sneak-use switches their overlay between routes and a box on every device coloured by role (controller, storage, terminals, ports, other).
 - The blueprint card is now the settings card (`maxtech_storage:settings_card`; old cards in saves become settings cards with what they hold). It also copies sensors, stock keepers and drive priorities. Config `tools.blueprint.rowLength` is now `tools.settingsCard.rowLength`.
 - Logic sub-rules are shared per network: saving a rule whose sub-rule changed updates every rule on the network that uses it (where the player has logic access), a rule saved from an editor that did not change it keeps the network's version, and an imported, pasted or template rule keeps its own sub-rules under new ids when they clash. Exported rules carry their sub-rules; the server refuses damaged or oversized sub-rule data.

@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge.datagen;
 import dev.silencebound.maxtech.lib.neoforge.datagen.ContentBlockTagsProvider;
 import dev.silencebound.maxtech.storage.port.PortContent;
 import dev.silencebound.maxtech.storage.registry.ModContent;
+import dev.silencebound.maxtech.storage.tool.setup.SetupCopy;
 import dev.silencebound.maxtech.storage.world.WorldContent;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -29,6 +30,12 @@ final class StorageBlockTagsProvider extends ContentBlockTagsProvider {
                 Blocks.TRIAL_SPAWNER, Blocks.VAULT, Blocks.REINFORCED_DEEPSLATE);
         // Empty: written so packs can add to it.
         tag(WorldContent.PLACER_BLACKLIST);
+        // Blueprints: other mods' blocks packs allow (empty), and blocks never copied.
+        tag(SetupCopy.ALLOWED);
+        tag(SetupCopy.DENIED).add(Blocks.COMMAND_BLOCK, Blocks.CHAIN_COMMAND_BLOCK, Blocks.REPEATING_COMMAND_BLOCK,
+                Blocks.STRUCTURE_BLOCK, Blocks.STRUCTURE_VOID, Blocks.JIGSAW, Blocks.BARRIER, Blocks.LIGHT,
+                Blocks.BEDROCK, Blocks.SPAWNER, Blocks.TRIAL_SPAWNER, Blocks.VAULT, Blocks.END_PORTAL_FRAME,
+                Blocks.REINFORCED_DEEPSLATE, Blocks.BUDDING_AMETHYST);
         // Backpacks have an item handler but are a player's gear, not network storage (optional: Sophisticated
         // Backpacks, by block id).
         var busBlacklist = tag(PortContent.BUS_BLACKLIST);
