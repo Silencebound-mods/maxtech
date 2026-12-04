@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.detect;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
@@ -94,6 +95,8 @@ public final class DetectedRecipes {
      *            the worker type that runs it: the Crafter, or the block it was detected on
      * @param inputs
      *            inputs per craft
+     * @param picked
+     *            per input, the key placed in its slot
      * @param outputs
      *            outputs per craft, the main one first
      * @param enabled
@@ -104,8 +107,8 @@ public final class DetectedRecipes {
      *            what detection read, or null for a missing recipe (then only the book has it)
      */
     public record Row(UUID bookId, ResourceLocation recipe, ResourceLocation recipeType, WorkerType worker,
-            List<PatternInput> inputs, List<PatternOutput> outputs, boolean enabled, @Nullable DetectReason reason,
-            @Nullable DetectedRecipe detected) {
+            List<PatternInput> inputs, List<StoredKey<?>> picked, List<PatternOutput> outputs, boolean enabled,
+            @Nullable DetectReason reason, @Nullable DetectedRecipe detected) {
         /** Whether a player may enable it: not enabled yet and not blocked by what the recipe is. */
         public boolean canEnable() {
             return !enabled && detected != null && detected.blocked() == null;
@@ -156,6 +159,10 @@ public final class DetectedRecipes {
     /** Per network, the last detection read; weak, so a network that went away takes its entry along. */
     private static final Map<NetworkRecipes, Cache> CACHE = new WeakHashMap<>();
 
+    /** Every known block's detection, for the "all machines" view; one per server. */
+    private static @Nullable Cache allCache;
+    private static Map<ResourceLocation, List<ResourceLocation>> allTable = Map.of();
+
     /** How many times a network's detection was read into its cache; tests compare it. */
     private static int builds;
 
@@ -167,6 +174,61 @@ public final class DetectedRecipes {
     /** Forgets every network's read; the server stopped. */
     static void clearCache() {
         CACHE.clear();
+        allCache = null;
+        allTable = Map.of();
+    }
+
+    /** The detected recipes of every block detection knows and the game registers, read once per datapack load. */
+    @SuppressWarnings("ReferenceEquality") // the index and the immutable table are compared by identity
+    private static Cache all(WorkerRecipeIndex index) {
+        Map<ResourceLocation, List<ResourceLocation>> table = WorkerRecipeTypes.table();
+        Cache cache = allCache;
+        if (cache != null && cache.index() == index && cache.generation() == WorkerRecipeIndex.generation()
+                && allTable == table) {
+            return cache;
+        }
+        List<ResourceLocation> blocks = new ArrayList<>();
+        for (ResourceLocation id : table.keySet()) {
+            if (BuiltInRegistries.BLOCK.containsKey(id)) {
+                blocks.add(id);
+            }
+        }
+        blocks.sort(BY_ID);
+        cache = read(index, blocks, Set.of());
+        allCache = cache;
+        allTable = table;
+        return cache;
+    }
+
+    /**
+     * Reads the detected recipes of every block detection knows for the "all machines" view now, at a server start or
+     * datapack load, so that no player's request waits for it. Nothing before the index exists.
+     */
+    public static void warmAll() {
+        WorkerRecipeIndex index = WorkerRecipeIndex.current();
+        if (index != null) {
+            all(index);
+        }
+    }
+
+    /** Reads the detected recipes of {@code blocks}, sorted by id, into a cache. */
+    private static Cache read(WorkerRecipeIndex index, List<ResourceLocation> blocks, Set<Block> faced) {
+        List<Base> bases = new ArrayList<>();
+        Map<UUID, Base> byId = new HashMap<>();
+        for (ResourceLocation block : blocks) {
+            for (ResourceLocation type : WorkerRecipeTypes.types(block)) {
+                for (DetectedRecipe recipe : index.type(type).recipes()) {
+                    WorkerType worker = recipe.worker(block);
+                    UUID id = DetectedRecipe.bookId(recipe.id(), worker);
+                    if (!byId.containsKey(id)) {
+                        Base base = new Base(id, worker, recipe);
+                        bases.add(base);
+                        byId.put(id, base);
+                    }
+                }
+            }
+        }
+        return new Cache(index, WorkerRecipeIndex.generation(), faced, List.copyOf(bases), byId);
     }
 
     @SuppressWarnings("ReferenceEquality") // one index per server, compared by identity like the generation
@@ -186,23 +248,7 @@ public final class DetectedRecipes {
             }
         }
         blocks.sort(BY_ID);
-        List<Base> bases = new ArrayList<>();
-        Map<UUID, Base> byId = new HashMap<>();
-        for (ResourceLocation block : blocks) {
-            for (ResourceLocation type : WorkerRecipeTypes.types(block)) {
-                for (DetectedRecipe recipe : index.type(type).recipes()) {
-                    WorkerType worker = recipe.worker(block);
-                    UUID id = DetectedRecipe.bookId(recipe.id(), worker);
-                    if (!byId.containsKey(id)) {
-                        Base base = new Base(id, worker, recipe);
-                        bases.add(base);
-                        byId.put(id, base);
-                    }
-                }
-            }
-        }
-        cache = new Cache(index, WorkerRecipeIndex.generation(), new ReferenceOpenHashSet<>(facedNow),
-                List.copyOf(bases), byId);
+        cache = read(index, blocks, new ReferenceOpenHashSet<>(facedNow));
         CACHE.put(network.recipes(), cache);
         return cache;
     }
@@ -214,6 +260,23 @@ public final class DetectedRecipes {
      * until the faced blocks or the datapacks change; whether a row is enabled and has a worker is read each call.
      */
     public static List<Row> rows(NetworkState network) {
+        return rows(network, false);
+    }
+
+    /**
+     * What {@link #rows} reads detection from for {@code network} now: the same object until the faced blocks or the
+     * datapacks change. Compare by identity only.
+     */
+    public static Object stamp(NetworkState network) {
+        return cache(network, WorkerRecipeIndex.of(network.level().getServer()));
+    }
+
+    /**
+     * {@link #rows(NetworkState)}, and with {@code allMachines} also the detected recipes of every block detection
+     * knows that no interface of the network faces (greyed with {@link DetectReason#NO_WORKER} unless a linked network
+     * runs them). That read is kept per server until the datapacks or the block table change.
+     */
+    public static List<Row> rows(NetworkState network, boolean allMachines) {
         WorkerRecipeIndex index = WorkerRecipeIndex.of(network.level().getServer());
         RecipeBook book = RecipeLibraries.servedBook(network);
         if (book != null) {
@@ -230,19 +293,36 @@ public final class DetectedRecipes {
                 reason = DetectReason.NO_WORKER;
             }
             rows.add(new Row(base.bookId(), recipe.id(), recipe.recipeType(), base.worker(), recipe.inputs(),
-                    recipe.outputs(), held != null && held.enabled(), reason, recipe));
+                    recipe.picked(), recipe.outputs(), held != null && held.enabled(), reason, recipe));
+        }
+        if (allMachines) {
+            // Every other machine detection knows: what the network could run with more machines (design item 1).
+            for (Base base : all(index).bases()) {
+                if (cache.byId().containsKey(base.bookId())) {
+                    continue;
+                }
+                DetectedRecipe recipe = base.recipe();
+                Recipe held = book == null ? null : book.get(base.bookId()).orElse(null);
+                DetectReason reason = recipe.blocked();
+                if (reason == null && !runs(network, runnable, base.worker())) {
+                    reason = DetectReason.NO_WORKER;
+                }
+                rows.add(new Row(base.bookId(), recipe.id(), recipe.recipeType(), base.worker(), recipe.inputs(),
+                        recipe.picked(), recipe.outputs(), held != null && held.enabled(), reason, recipe));
+            }
         }
         if (book != null) {
             for (Recipe held : book.recipes()) {
                 if (held.source() != Recipe.Source.DETECTED || held.recipe().isEmpty()
-                        || cache.byId().containsKey(held.id())) {
+                        || cache.byId().containsKey(held.id())
+                        || (allMachines && all(index).byId().containsKey(held.id()))) {
                     continue;
                 }
                 DetectReason reason = book.missing(held.id())
                         ? DetectReason.MISSING
                         : runs(network, runnable, held.worker()) ? null : DetectReason.NO_WORKER;
                 rows.add(new Row(held.id(), held.recipe().get(), held.recipeType().orElse(held.recipe().get()),
-                        held.worker(), held.inputs(), held.outputs(), held.enabled(), reason,
+                        held.worker(), held.inputs(), held.picked(), held.outputs(), held.enabled(), reason,
                         reason == DetectReason.MISSING ? null : detected(index, held)));
             }
         }
@@ -339,6 +419,9 @@ public final class DetectedRecipes {
             return Toggle.ENABLED;
         }
         Base base = cache(network, index).byId().get(bookId);
+        if (base == null) {
+            base = all(index).byId().get(bookId);
+        }
         Optional<Recipe> recipe = base == null ? Optional.empty() : base.recipe().toRecipe(base.worker());
         if (recipe.isEmpty()) {
             return Toggle.REFUSED;

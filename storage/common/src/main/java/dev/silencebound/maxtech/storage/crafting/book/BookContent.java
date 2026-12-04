@@ -124,6 +124,7 @@ public final class BookContent {
     /** Called once during mod construction. */
     public static void init() {
         EditorPayloads.init();
+        PreferencePayloads.init();
         RecipeSelection.init();
         ModContent.CONTENT.translation(SELECT_HINT, "Select to copy onto recipe data at the library core");
         ModContent.CONTENT.translation(SELECT_ALL_HINT,
