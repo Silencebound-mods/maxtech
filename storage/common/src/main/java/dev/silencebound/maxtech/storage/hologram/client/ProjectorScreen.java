@@ -71,7 +71,11 @@ public final class ProjectorScreen extends DeviceScreen<ProjectorMenu> {
                 menu, ProjectorMenu.TOGGLE_STANDALONE));
         addRenderableWidget(MenuClick.button(leftPos + 12 + half, y + 18, half, BUTTON + 2,
                 () -> Component.translatable(ProjectorContent.COLOUR_KEY), menu, ProjectorMenu.CYCLE_COLOUR));
-        addRenderableWidget(MenuClick.button(leftPos + 8, y + 36, imageWidth - 16, BUTTON + 2,
+        addRenderableWidget(MenuClick
+                .button(leftPos + 8, y + 36, half, BUTTON + 2,
+                        () -> Component.translatable(menu.style().translationKey()), menu, ProjectorMenu.CYCLE_STYLE)
+                .tooltip(Component.translatable(ProjectorContent.STYLE_TIP_KEY)));
+        addRenderableWidget(MenuClick.button(leftPos + 12 + half, y + 36, half, BUTTON + 2,
                 () -> Component.translatable(ProjectorContent.CONTENT_KEY), menu, ProjectorMenu.OPEN_CONTENT));
     }
 

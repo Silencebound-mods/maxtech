@@ -113,8 +113,16 @@ public final class ProjectorContent {
     public static final String MAX_KEY = key("max");
     public static final String ENERGY_KEY = key("energy");
     public static final String STEP_TIP_KEY = key("step_tip");
+    public static final String STYLE_TIP_KEY = key("style_tip");
 
     static {
+        for (ProjectionStyle style : ProjectionStyle.values()) {
+            ModContent.CONTENT.translation(style.translationKey(), switch (style) {
+                case PANEL -> "Panel";
+                case ITEM -> "Spinning item";
+                case CHART -> "3D bar chart";
+            });
+        }
         ModContent.CONTENT.translation(LIT_KEY, "Projecting");
         ModContent.CONTENT.translation(DARK_KEY, "Dark: no network energy or research");
         ModContent.CONTENT.translation(SIZE_KEY, "Panel %s x %s blocks from %s projectors");
@@ -139,6 +147,8 @@ public final class ProjectorContent {
         ModContent.CONTENT.translation(MAX_KEY, "Largest panel: %s x %s");
         ModContent.CONTENT.translation(ENERGY_KEY, "Draws %s MU/s of network energy");
         ModContent.CONTENT.translation(STEP_TIP_KEY, "Sneak-click for larger steps");
+        ModContent.CONTENT.translation(STYLE_TIP_KEY,
+                "Panel: what a display shows. Spinning item: the item it shows, turning, with its value. 3D bar chart: its top items or its recent values as columns.");
     }
 
     private ProjectorContent() {
