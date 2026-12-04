@@ -17,6 +17,7 @@ import dev.silencebound.maxtech.storage.display.top.TopItems;
 import dev.silencebound.maxtech.storage.hologram.HologramProjectorBlock;
 import dev.silencebound.maxtech.storage.hologram.HologramProjectorBlockEntity;
 import dev.silencebound.maxtech.storage.hologram.ProjectionStyle;
+import dev.silencebound.maxtech.storage.hologram.ProjectorClicks;
 import dev.silencebound.maxtech.storage.hologram.ProjectorContent;
 import dev.silencebound.maxtech.storage.hologram.ProjectorMenu;
 import dev.silencebound.maxtech.storage.hologram.ProjectorSettings;
@@ -31,9 +32,12 @@ import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 
@@ -53,6 +57,7 @@ public final class HologramGameTests {
     private static final String MENU = "holo_projector_menu_validates";
     private static final String SAVE = "holo_projector_settings_save";
     private static final String DATA = "holo_projection_data";
+    private static final String CLICK = "holo_click_needs_access";
 
     static {
         TestStorage.init();
@@ -63,6 +68,7 @@ public final class HologramGameTests {
         register(MENU, HologramGameTests::menu);
         register(SAVE, HologramGameTests::save);
         register(DATA, HologramGameTests::data);
+        register(CLICK, HologramGameTests::click);
     }
 
     private HologramGameTests() {
@@ -82,6 +88,7 @@ public final class HologramGameTests {
         StorageTests.test(event, plain, MENU, STRUCTURE, 100);
         StorageTests.test(event, plain, SAVE, STRUCTURE, 100);
         StorageTests.test(event, plain, DATA, STRUCTURE, 20);
+        StorageTests.test(event, plain, CLICK, STRUCTURE, 300);
     }
 
     static HologramProjectorBlockEntity projector(GameTestHelper helper, BlockPos pos, Block block, Direction facing) {
@@ -268,5 +275,57 @@ public final class HologramGameTests {
         helper.assertValueEqual(ProjectionData.item(counted, view), Items.OAK_LOG, "the counted item");
         helper.assertValueEqual(ProjectionData.itemValue(counted, view), 7L, "with the value of the screen");
         helper.succeed();
+    }
+
+    /**
+     * A click on a lit item-count panel would open a terminal for the network's owner (GameTest players cannot open
+     * screens, so the click is only checked), is refused for a stranger, misses when the player looks away, and a
+     * crafting panel without CPUs does nothing. The server finds the spot from the player's own eye and look.
+     */
+    private static void click(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer owner = NetworkGameTests.player(level, "holo_click_owner_" + level.getRandom().nextInt(100_000));
+        ServerPlayer stranger = NetworkGameTests.player(level,
+                "holo_click_stranger_" + level.getRandom().nextInt(100_000));
+        helper.setBlock(CORE, ControllerContent.CONTROLLER.get());
+        BlockState controller = helper.getBlockState(CORE);
+        controller.getBlock().setPlacedBy(level, helper.absolutePos(CORE), controller, owner,
+                new ItemStack(ControllerContent.CONTROLLER.item().get()));
+        HologramProjectorBlockEntity projector = projector(helper, CORE.east(), ProjectorContent.BASIC.get(),
+                Direction.SOUTH);
+        projector.setOwner(OwnerRecord.of(owner));
+        Research.grant(StorageResearch.team(owner), MaxtechStorage.id("holo_displays"));
+        projector.applySettings(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.ITEM_COUNT)
+                .withItem(StorageKeys.of(ItemKey.of(Items.COBBLESTONE))));
+        BlockPos pos = helper.absolutePos(CORE.east());
+        helper.startSequence().thenExecute(() -> NetworkGameTests.power(helper, CORE, 100_000))
+                .thenWaitUntil(() -> helper.assertTrue(projector.lit(), "lit")).thenExecute(() -> {
+                    // The default 2 x 1 panel hangs half a block above the projector, facing south: look at it.
+                    lookAt(owner, pos);
+                    helper.assertValueEqual(ProjectorClicks.check(owner, pos), ProjectorClicks.Result.TERMINAL,
+                            "the owner opens a terminal");
+                    lookAt(stranger, pos);
+                    helper.assertValueEqual(ProjectorClicks.check(stranger, pos), ProjectorClicks.Result.DENIED,
+                            "a stranger is refused");
+                }).thenIdle(5).thenExecute(() -> {
+                    owner.setYRot(0);
+                    owner.setYHeadRot(0);
+                    helper.assertValueEqual(ProjectorClicks.check(owner, pos), ProjectorClicks.Result.MISSED,
+                            "looking away misses");
+                    projector.applySettings(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.CRAFTING_CPUS));
+                }).thenIdle(5).thenExecute(() -> {
+                    lookAt(owner, pos);
+                    helper.assertValueEqual(ProjectorClicks.check(owner, pos), ProjectorClicks.Result.NOTHING,
+                            "a crafting panel on a network without CPUs");
+                }).thenSucceed();
+    }
+
+    /** Puts {@code player} 2.5 blocks south of the default panel above the projector at {@code pos}, facing north. */
+    private static void lookAt(ServerPlayer player, BlockPos pos) {
+        double eyeY = pos.getY() + 1.5 + 0.5;
+        player.setPos(pos.getX() + 0.5, eyeY - player.getEyeHeight(), pos.getZ() + 3.0);
+        player.setYRot(180);
+        player.setYHeadRot(180);
+        player.setXRot(0);
     }
 }

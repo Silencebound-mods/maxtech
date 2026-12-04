@@ -24,6 +24,7 @@ public final class HologramPanel {
     private boolean facePlayer;
     private int colour = TEAL;
     private boolean scanlines = true;
+    private boolean highlighted;
     private boolean on;
     private long changedAt = Long.MIN_VALUE;
 
@@ -67,6 +68,12 @@ public final class HologramPanel {
     /** Whether the backdrop shows faint scanlines. */
     public HologramPanel scanlines(boolean scanlines) {
         this.scanlines = scanlines;
+        return this;
+    }
+
+    /** Whether the panel shows brighter, as under the cursor; set it each frame. */
+    public HologramPanel highlighted(boolean highlighted) {
+        this.highlighted = highlighted;
         return this;
     }
 
@@ -130,6 +137,11 @@ public final class HologramPanel {
     /** Whether the backdrop shows scanlines. */
     public boolean scanlines() {
         return scanlines;
+    }
+
+    /** Whether the panel shows brighter, as under the cursor. */
+    public boolean highlighted() {
+        return highlighted;
     }
 
     /** Whether the panel is switched on. */

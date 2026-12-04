@@ -24,6 +24,7 @@ import dev.silencebound.maxtech.storage.network.PowerPriority;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.sensor.MachineReader;
+import dev.silencebound.maxtech.storage.terminal.NetworkTerminal;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -64,6 +65,8 @@ public final class HologramProjectorBlockEntity extends StorageDeviceBlockEntity
     private static final String LIT = "lit";
     /** Extra reach for an open GUI, as vanilla containers allow. */
     private static final double REACH_BUFFER = 4.0;
+    /** How far from the projector a terminal opened from its panel stays usable, in blocks. */
+    private static final double TERMINAL_RANGE = 16.0;
 
     private DisplaySettings settings = DisplaySettings.DEFAULT;
     private ProjectorSettings projector = ProjectorSettings.DEFAULT;
@@ -76,6 +79,9 @@ public final class HologramProjectorBlockEntity extends StorageDeviceBlockEntity
     private boolean lit;
     private final ScreenWorker worker = new ScreenWorker(this);
     private final ProjectorPower power = new ProjectorPower(this);
+    /** What a click on a storage panel opens: a terminal on the projector's network, usable near the projector. */
+    private final NetworkTerminal terminal = new NetworkTerminal(this, player -> !isRemoved()
+            && player.distanceToSqr(worldPosition.getCenter()) <= TERMINAL_RANGE * TERMINAL_RANGE);
     private @Nullable DisplayView view;
     /** The client renderer's state for this projector's panel; client side. */
     private @Nullable Object renderData;
@@ -188,6 +194,11 @@ public final class HologramProjectorBlockEntity extends StorageDeviceBlockEntity
     /** MU this lead drew since it loaded; for tests. */
     public long drained() {
         return power.drained();
+    }
+
+    /** The terminal a click on a storage panel opens ({@link ProjectorClicks}). */
+    public NetworkTerminal terminal() {
+        return terminal;
     }
 
     /** The lead's worker, for diagnostics and tests; idle on other projectors. */
@@ -365,6 +376,7 @@ public final class HologramProjectorBlockEntity extends StorageDeviceBlockEntity
     @Override
     public void networkChanged(@Nullable StorageNetwork network) {
         worker.networkChanged(network);
+        terminal.networkChanged();
         if (network == null) {
             setLit(false);
         }
