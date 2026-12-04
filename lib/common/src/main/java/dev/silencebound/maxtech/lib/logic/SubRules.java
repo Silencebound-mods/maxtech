@@ -616,9 +616,9 @@ public final class SubRules {
      * Makes the nodes {@code selected} of {@code graph} into a sub-rule with id {@code id} called {@code name}, and
      * puts a node running it in their place. Each output outside the selection that feeds nodes inside becomes one
      * input, named after that output; each output inside that feeds nodes outside becomes one output. Wires inside stay
-     * in the body. Empty with a reason ({@link #BAD_SELECTION}, {@link #TOO_MANY_PORTS}, {@link #TOO_MANY}) when the
-     * selection is empty, holds a node that cannot be in a sub-rule or would need more than {@link #MAX_PORTS} ports a
-     * side.
+     * in the body with their bends; notes stay outside. Empty with a reason ({@link #BAD_SELECTION},
+     * {@link #TOO_MANY_PORTS}, {@link #TOO_MANY}) when the selection is empty, holds a node that cannot be in a
+     * sub-rule or would need more than {@link #MAX_PORTS} ports a side.
      */
     public static <K> Result<K> extract(LogicGraph<K> graph, Collection<Integer> selected, long id, String name) {
         Set<Integer> inside = new HashSet<>();
@@ -667,6 +667,9 @@ public final class SubRules {
         Map<String, Integer> outputs = new LinkedHashMap<>();
         Set<String> names = new HashSet<>();
         List<Wire> bodyWires = new ArrayList<>();
+        // The wires that move inside as they are, whose bends go with them (boundary wires are new and may share an
+        // id).
+        List<Wire> movedWires = new ArrayList<>();
         List<Wire> outerWires = new ArrayList<>();
         List<LogicNode<K>> boundaryNodes = new ArrayList<>();
         int call = maxId + 1;
@@ -677,6 +680,7 @@ public final class SubRules {
             boolean to = inside.contains(wire.to());
             if (from && to) {
                 bodyWires.add(wire);
+                movedWires.add(wire);
             } else if (!from && !to) {
                 outerWires.add(wire);
             } else {
@@ -720,13 +724,15 @@ public final class SubRules {
         body.addAll(boundaryNodes);
         SubRule<K> rule = new SubRule<>(id,
                 cleanName(name, SubRule.MAX_NAME).isEmpty() ? "Sub-rule" : cleanName(name, SubRule.MAX_NAME),
-                new LogicGraph<>(body, bodyWires));
+                new LogicGraph<>(body, bodyWires, List.of(), List.of(),
+                        new CanvasLayout(List.of(), graph.layout().reroutes()).pruned(movedWires)));
         int x = (int) (sumX / inside.size());
         int y = (int) (sumY / inside.size());
         outer.add(new LogicNode<>(call, NodeTypes.SUBRULE, x, y, callSettings(rule)));
         List<SubRule<K>> rules = new ArrayList<>(graph.subRules());
         rules.add(rule);
-        LogicGraph<K> made = new LogicGraph<>(outer, outerWires, NodeGroup.pruned(graph.groups(), outer), rules);
+        LogicGraph<K> made = new LogicGraph<>(outer, outerWires, NodeGroup.pruned(graph.groups(), outer), rules,
+                graph.layout().pruned(outerWires));
         return Result.made(new Extracted<>(made, call, rule));
     }
 
@@ -842,10 +848,12 @@ public final class SubRules {
             changed |= inner != null;
             rules.add(inner == null
                     ? rule
-                    : rule.withBody(new LogicGraph<>(inner, rule.body().wires(), rule.body().groups())));
+                    : rule.withBody(new LogicGraph<>(inner, rule.body().wires(), rule.body().groups(), List.of(),
+                            rule.body().layout())));
         }
         return changed
-                ? new LogicGraph<>(nodes != null ? nodes : graph.nodes(), graph.wires(), graph.groups(), rules)
+                ? new LogicGraph<>(nodes != null ? nodes : graph.nodes(), graph.wires(), graph.groups(), rules,
+                        graph.layout())
                 : graph;
     }
 
@@ -1072,11 +1080,12 @@ public final class SubRules {
         List<SubRule<K>> rules = new ArrayList<>(kept.subRules().size());
         for (SubRule<K> rule : kept.subRules()) {
             LogicGraph<K> body = rule.body();
-            SubRule<K> moved = rule
-                    .withBody(new LogicGraph<>(renamedCalls(body.nodes(), renamed), body.wires(), body.groups()));
+            SubRule<K> moved = rule.withBody(new LogicGraph<>(renamedCalls(body.nodes(), renamed), body.wires(),
+                    body.groups(), List.of(), body.layout()));
             rules.add(moved.withId(renamed.getOrDefault(rule.id(), rule.id())));
         }
-        return refreshCalls(new LogicGraph<>(renamedCalls(kept.nodes(), renamed), kept.wires(), kept.groups(), rules));
+        return refreshCalls(new LogicGraph<>(renamedCalls(kept.nodes(), renamed), kept.wires(), kept.groups(), rules,
+                kept.layout()));
     }
 
     private static <K> List<LogicNode<K>> renamedCalls(List<LogicNode<K>> nodes, Map<Long, Long> renamed) {

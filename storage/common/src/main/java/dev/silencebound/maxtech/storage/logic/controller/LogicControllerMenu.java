@@ -238,6 +238,7 @@ public final class LogicControllerMenu extends AbstractContainerMenu implements 
         session = null;
         if (current != null && entity != null) {
             entity.editors().release(current);
+            LogicEditing.ended(entity, current);
         }
     }
 

@@ -24,6 +24,10 @@ import java.util.Optional;
  * sub-rule nodes run, nested ones included, so the rule runs, travels in items and exports and loads on its own. The
  * field is left out when there are none, so rules without sub-rules save byte for byte as before.
  *
+ * <p>
+ * Sticky notes and wire reroute points ({@link CanvasLayout}) save as {@code "notes"} and {@code "reroutes"}, also only
+ * when there are any; the compiler ignores them. Reroutes of wires that are not in the graph are dropped on load.
+ *
  * @param <K>
  *            what item settings hold
  * @param nodes
@@ -35,9 +39,11 @@ import java.util.Optional;
  * @param subRules
  *            the sub-rules this rule's sub-rule nodes run, by id; empty for most rules and always for a sub-rule's own
  *            body
+ * @param layout
+ *            the canvas's sticky notes and wire reroute points; empty for most rules
  */
 public record LogicGraph<K>(List<LogicNode<K>> nodes, List<Wire> wires, List<NodeGroup> groups,
-        List<SubRule<K>> subRules) {
+        List<SubRule<K>> subRules, CanvasLayout layout) {
     /** The format version this code writes. */
     public static final int FORMAT_VERSION = 1;
     /** Most nodes the codec reads, whatever the config allows. */
@@ -50,6 +56,11 @@ public record LogicGraph<K>(List<LogicNode<K>> nodes, List<Wire> wires, List<Nod
         wires = List.copyOf(wires);
         groups = List.copyOf(groups);
         subRules = List.copyOf(subRules);
+    }
+
+    /** A graph without notes or reroutes. */
+    public LogicGraph(List<LogicNode<K>> nodes, List<Wire> wires, List<NodeGroup> groups, List<SubRule<K>> subRules) {
+        this(nodes, wires, groups, subRules, CanvasLayout.EMPTY);
     }
 
     /** A graph without groups or sub-rules. */
@@ -81,9 +92,10 @@ public record LogicGraph<K>(List<LogicNode<K>> nodes, List<Wire> wires, List<Nod
                         NodeGroup.CODEC.listOf(0, NodeGroup.HARD_MAX).optionalFieldOf("groups", List.of())
                                 .forGetter(LogicGraph::groups),
                         subRule.listOf(0, SubRule.HARD_MAX).optionalFieldOf("subrules", List.of())
-                                .forGetter(LogicGraph::subRules))
-                .apply(instance, (formatVersion, nodes, wires, groups, subRules) -> new LogicGraph<>(nodes, wires,
-                        NodeGroup.pruned(groups, nodes), subRules)));
+                                .forGetter(LogicGraph::subRules),
+                        CanvasLayout.MAP_CODEC.forGetter(LogicGraph::layout))
+                .apply(instance, (formatVersion, nodes, wires, groups, subRules, layout) -> new LogicGraph<>(nodes,
+                        wires, NodeGroup.pruned(groups, nodes), subRules, layout.pruned(wires))));
     }
 
     /** The codec of one node whose item settings use {@code itemCodec}. */
@@ -121,20 +133,25 @@ public record LogicGraph<K>(List<LogicNode<K>> nodes, List<Wire> wires, List<Nod
 
     /** A copy with {@code value} as its sub-rules. */
     public LogicGraph<K> withSubRules(List<SubRule<K>> value) {
-        return new LogicGraph<>(nodes, wires, groups, value);
+        return new LogicGraph<>(nodes, wires, groups, value, layout);
+    }
+
+    /** A copy with {@code value} as its notes and reroutes, without reroutes of wires it does not have. */
+    public LogicGraph<K> withLayout(CanvasLayout value) {
+        return new LogicGraph<>(nodes, wires, groups, subRules, value.pruned(wires));
     }
 
     /** A copy with {@code node} added. */
     public LogicGraph<K> with(LogicNode<K> node) {
         List<LogicNode<K>> copy = new ArrayList<>(nodes);
         copy.add(node);
-        return new LogicGraph<>(copy, wires, groups, subRules);
+        return new LogicGraph<>(copy, wires, groups, subRules, layout);
     }
 
     /** A copy with {@code wire} added. */
     public LogicGraph<K> with(Wire wire) {
         List<Wire> copy = new ArrayList<>(wires);
         copy.add(wire);
-        return new LogicGraph<>(nodes, copy, groups, subRules);
+        return new LogicGraph<>(nodes, copy, groups, subRules, layout);
     }
 }

@@ -43,6 +43,38 @@ public final class RightAngleWire {
         return 6;
     }
 
+    /**
+     * Writes the route from ({@code x1}, {@code y1}) through the {@code via.length / 2} points of {@code via}
+     * ({@code x, y} pairs) to ({@code x2}, {@code y2}) into {@code out}, which needs {@link #MAX_POINTS} * 2 entries
+     * per leg; returns the number of points. The first leg leaves its start and the last enters its end as
+     * {@link #route} does, with {@code stub}; legs between two via points turn at their middle without stubs.
+     */
+    public static int routeVia(int x1, int y1, int[] via, int x2, int y2, int stub, int[] out) {
+        int legs = via.length / 2;
+        if (legs == 0) {
+            return route(x1, y1, x2, y2, stub, out);
+        }
+        int count = 0;
+        int ax = x1;
+        int ay = y1;
+        for (int leg = 0; leg <= legs; leg++) {
+            int bx = leg < legs ? via[leg * 2] : x2;
+            int by = leg < legs ? via[leg * 2 + 1] : y2;
+            int legStub = leg == 0 || leg == legs ? stub : 0;
+            int written = route(ax, ay, bx, by, legStub, LEG);
+            // Each leg starts where the last ended: that point is written once.
+            int from = leg == 0 ? 0 : 1;
+            System.arraycopy(LEG, from * 2, out, count * 2, (written - from) * 2);
+            count += written - from;
+            ax = bx;
+            ay = by;
+        }
+        return count;
+    }
+
+    /** One leg's route while {@link #routeVia} joins them; client thread only. */
+    private static final int[] LEG = new int[MAX_POINTS * 2];
+
     private static void set(int[] out, int point, int x, int y) {
         out[point * 2] = x;
         out[point * 2 + 1] = y;

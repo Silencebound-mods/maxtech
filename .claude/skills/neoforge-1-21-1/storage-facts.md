@@ -2036,6 +2036,10 @@ The 26.1 sections below hold for 1.21.1 except for these points.
   `Inventory.placeItemBackInInventory`, or drops it when the player is dead or `ServerPlayer.hasDisconnected()`
   (`disconnect()` sets that flag). `ServerPlayer.tick` closes a menu whose `stillValid` fails with `closeContainer()`,
   which sends a packet and then calls `doCloseContainer()`; tests without a connection call `doCloseContainer()`.
+- Logout and dimension change leave the menu open (NeoForge 21.1.268 sources): `PlayerList.remove` fires
+  `PlayerLoggedOutEvent` and `ServerPlayer.disconnect()` only sets the flag, ejects passengers and wakes a sleeper;
+  neither calls `closeContainer` or the menu's `removed`. `ServerPlayer.changeDimension` doesn't close it either, and
+  `Player.canInteractWithBlock` checks only distance, so a block menu's `stillValid` must compare the level itself.
 - `ServerGamePacketListenerImpl.handleContainerButtonClick` calls `clickMenuButton` only when the packet's container
   id is the player's open menu, the player is no spectator and `stillValid` holds, then `broadcastChanges()` when it
   returned true; a menu button needs no own payload or container check, only the access check.
