@@ -1650,8 +1650,10 @@ public final class StorageServerConfig {
         builder.pop();
     }
 
-    /** Most devices one sneak-use of the blueprint card pastes onto along a row ({@code tools.blueprint.rowLength}). */
-    public static final IntSupplier BLUEPRINT_ROW_LENGTH;
+    /**
+     * Most devices one sneak-use of the settings card pastes onto along a row ({@code tools.settingsCard.rowLength}).
+     */
+    public static final IntSupplier SETTINGS_CARD_ROW_LENGTH;
     /** FE the network goggles hold ({@code tools.goggles.energyCapacity}). */
     public static final IntSupplier GOGGLES_ENERGY_CAPACITY;
     /** FE per transfer a charger puts into the goggles ({@code tools.goggles.maxInput}). */
@@ -1672,11 +1674,11 @@ public final class StorageServerConfig {
     static {
         ConfigBuilder builder = BUILDER;
         builder.push("tools");
-        builder.push("blueprint");
-        BLUEPRINT_ROW_LENGTH = builder
-                .comment("Most devices one sneak-use of the blueprint card pastes onto along a row, the clicked one",
+        builder.push("settingsCard");
+        SETTINGS_CARD_ROW_LENGTH = builder
+                .comment("Most devices one sneak-use of the settings card pastes onto along a row, the clicked one",
                         "included.")
-                .defineInRange("rowLength", CONFIG.intDefault("tools.blueprint.rowLength"), 1, 256);
+                .defineInRange("rowLength", CONFIG.intDefault("tools.settingsCard.rowLength"), 1, 256);
         builder.pop();
         builder.push("goggles");
         GOGGLES_ENERGY_CAPACITY = builder.comment("MU the network goggles hold. They charge in any FE charger.")

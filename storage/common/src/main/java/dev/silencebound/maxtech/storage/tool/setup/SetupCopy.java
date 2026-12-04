@@ -6,9 +6,9 @@ import dev.silencebound.maxtech.storage.cable.StorageCableBlock;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.part.CableParts;
-import dev.silencebound.maxtech.storage.tool.blueprint.Blueprint;
-import dev.silencebound.maxtech.storage.tool.blueprint.Blueprints;
-import dev.silencebound.maxtech.storage.tool.blueprint.SettingsCopyable;
+import dev.silencebound.maxtech.storage.tool.settings.CardSettings;
+import dev.silencebound.maxtech.storage.tool.settings.SettingsCards;
+import dev.silencebound.maxtech.storage.tool.settings.SettingsCopyable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -82,10 +82,10 @@ public final class SetupCopy {
         int withoutSettings = 0;
         List<SetupBlueprint.Entry> entries = new ArrayList<>(found.size());
         for (BlockPos pos : found) {
-            Optional<Blueprint> settings = Optional.empty();
+            Optional<CardSettings> settings = Optional.empty();
             if (level.getBlockEntity(pos) instanceof SettingsCopyable device) {
                 if (NetworkAccess.canConfigure(player, device)) {
-                    settings = Optional.of(Blueprints.copy(device));
+                    settings = Optional.of(SettingsCards.copy(device));
                 } else {
                     withoutSettings++;
                 }
@@ -94,10 +94,10 @@ public final class SetupCopy {
             CableParts cable = StorageCableBlock.parts(level, pos);
             if (cable != null) {
                 for (CablePart part : cable.all()) {
-                    Optional<Blueprint> partSettings = Optional.empty();
+                    Optional<CardSettings> partSettings = Optional.empty();
                     if (part instanceof SettingsCopyable device) {
                         if (NetworkAccess.canConfigure(player, device)) {
-                            partSettings = Optional.of(Blueprints.copy(device));
+                            partSettings = Optional.of(SettingsCards.copy(device));
                         } else {
                             withoutSettings++;
                         }

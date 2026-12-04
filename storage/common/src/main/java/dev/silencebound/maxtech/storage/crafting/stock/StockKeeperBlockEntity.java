@@ -11,6 +11,8 @@ import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
+import dev.silencebound.maxtech.storage.tool.settings.DeviceSettings;
+import dev.silencebound.maxtech.storage.tool.settings.SettingsCopyable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentHolder;
@@ -23,7 +25,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
 /** The stock keeper's block entity: holds the {@link StockKeeperWorker} and the redstone input. Never ticks. */
-public final class StockKeeperBlockEntity extends StorageDeviceBlockEntity implements StockKeeperWorker.Host {
+public final class StockKeeperBlockEntity extends StorageDeviceBlockEntity
+        implements
+            StockKeeperWorker.Host,
+            SettingsCopyable {
     static final double RANGE_BUFFER = 4.0;
     private static final String POWERED = "powered";
 
@@ -41,6 +46,22 @@ public final class StockKeeperBlockEntity extends StorageDeviceBlockEntity imple
 
     public StockKeeperWorker worker() {
         return worker;
+    }
+
+    /** The stock rules for the settings card, as the item holds them. */
+    @Override
+    public DeviceSettings copyableSettings() {
+        return new DeviceSettings(DeviceSettings.kind("stock_keeper"), () -> {
+            DataComponentMap.Builder components = DataComponentMap.builder();
+            StockTexts.write(components, worker.usedRules());
+            return components.build();
+        }, components -> worker.setRules(StockTexts.read(components)));
+    }
+
+    /** Snapshots keep matching stock keepers by block entity type, as before the card took them. */
+    @Override
+    public boolean snapshotByCardKind() {
+        return false;
     }
 
     /** Whether {@code player} may keep the GUI open: the keeper is still there and in reach. */

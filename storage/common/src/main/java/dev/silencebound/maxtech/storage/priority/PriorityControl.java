@@ -120,7 +120,7 @@ public final class PriorityControl {
     }
 
     /**
-     * Writes {@code priority} into an item's or the blueprint card's components: the insert priority in {@code insert}
+     * Writes {@code priority} into an item's or the settings card's components: the insert priority in {@code insert}
      * unless 0, the extract priority in {@link ModDataComponents#EXTRACT_PRIORITY} while split.
      */
     public static void write(StoragePriority priority, DataComponentMap.Builder components,

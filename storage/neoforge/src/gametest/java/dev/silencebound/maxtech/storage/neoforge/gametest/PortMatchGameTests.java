@@ -27,7 +27,7 @@ import dev.silencebound.maxtech.storage.port.PortMenu;
 import dev.silencebound.maxtech.storage.port.PortMode;
 import dev.silencebound.maxtech.storage.port.PortOrder;
 import dev.silencebound.maxtech.storage.port.PortPayloads;
-import dev.silencebound.maxtech.storage.tool.blueprint.DeviceSettings;
+import dev.silencebound.maxtech.storage.tool.settings.DeviceSettings;
 import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.List;
@@ -68,7 +68,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
  * Port filter entries beyond exact (B09 item 18): fuzzy, tag and mod entries on import, export and storage bus ports,
  * the round-robin export order, and the regulator (B09 item 22): an export entry keeps an amount in the inventory and
  * tops it up as it is drained. Persistence of the entries, the order and the keep amounts through saves, the item and
- * the blueprint card, and the menu's controls. Layout as in {@link PortGameTests}: the controller at x 1 with a test
+ * the settings card, and the menu's controls. Layout as in {@link PortGameTests}: the controller at x 1 with a test
  * drive behind it (z 2), a cable at x 2, the port at x 3 facing east into the chest at x 4.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
@@ -470,7 +470,7 @@ public final class PortMatchGameTests {
     }
 
     /**
-     * Entry modes, tags, keep amounts and the order survive saving, the dropped item and the blueprint card; a port
+     * Entry modes, tags, keep amounts and the order survive saving, the dropped item and the settings card; a port
      * saved before they existed loads its filter as exact, and a new item in a slot starts exact again.
      */
     private static void persistence(GameTestHelper helper) {
@@ -502,7 +502,7 @@ public final class PortMatchGameTests {
                 "placing the item");
         same(helper, GameTestHelpers.getBlockEntity(helper, PORT.south(4), PortBlockEntity.class), "placed");
 
-        // The blueprint card onto a fresh port.
+        // The settings card onto a fresh port.
         helper.setBlock(PORT.south(2), PortContent.PORT.get().defaultBlockState());
         PortBlockEntity pasted = GameTestHelpers.getBlockEntity(helper, PORT.south(2), PortBlockEntity.class);
         DeviceSettings copied = port.copyableSettings();
