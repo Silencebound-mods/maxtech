@@ -3,6 +3,8 @@ package dev.silencebound.maxtech.storage.guide;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.ItemModel;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.guide.task.GuideTasks;
+import dev.silencebound.maxtech.storage.guide.task.StarterTasks;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import net.minecraft.data.recipes.RecipeCategory;
@@ -38,5 +40,7 @@ public final class GuideContent {
 
     /** Loads the class during mod construction so the manual is queued. */
     public static void init() {
+        StarterTasks.init();
+        GuideTasks.register();
     }
 }

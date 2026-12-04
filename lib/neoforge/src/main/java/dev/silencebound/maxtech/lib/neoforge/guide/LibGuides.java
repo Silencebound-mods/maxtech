@@ -42,11 +42,11 @@ public final class LibGuides {
     }
 
     /**
-     * MaxTech's own tags on top of GuideME's: {@code <Config>}. A new list on each call, since GuideME refuses one
-     * instance twice in a guide; a mod's page check builds its own.
+     * MaxTech's own tags on top of GuideME's: {@code <Config>} and {@code <GuideTasks>}. A new list on each call, since
+     * GuideME refuses one instance twice in a guide; a mod's page check builds its own.
      */
     public static List<TagCompiler> tagCompilers() {
-        return List.of(new ConfigTagCompiler());
+        return List.of(new ConfigTagCompiler(), new TasksTagCompiler());
     }
 
     @SubscribeEvent

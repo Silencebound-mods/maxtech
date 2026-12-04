@@ -13,7 +13,7 @@ MaxTech Storage keeps items and fluids in one network. Cells sit in drives, cabl
 
 Hold <KeyBind id="key.guideme.guide" /> over an item to open its page. This book is <ItemLink id="maxtech_storage:storage_manual" />.
 
-- Start: [getting started](getting_started.md), [materials](materials.md), [machines](machines.md).
+- Start: [tasks](tasks.md), [getting started](getting_started.md), [materials](materials.md), [machines](machines.md).
 - Build: [cables](cables.md), [parts](parts.md), [hubs](hubs.md), [controller](controller.md), [energy](energy.md).
 - Store: [drives and cells](cells.md), [IO port](io_port.md), [terminals](terminals.md), [ports](ports.md), [interface](interface.md).
 - Craft: [Recipe Library](recipe_library.md), [recipe data](recipe_data.md), [record once](recipe_recorder.md),
