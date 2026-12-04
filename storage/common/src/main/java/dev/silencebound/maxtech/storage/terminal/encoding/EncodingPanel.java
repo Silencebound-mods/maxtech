@@ -37,6 +37,8 @@ public final class EncodingPanel {
     public static final int TOGGLE_ITEM_SUBSTITUTES = 2;
     public static final int TOGGLE_FLUID_SUBSTITUTES = 3;
     private static final int OP_BITS = 4;
+    /** The action the Recipe Book's New sends: every cell emptied, the mode kept. */
+    public static final int NEW_RECIPE = CLEAR;
 
     private final EncodingState state;
     private final List<Slot> slots = new ArrayList<>(EncodingState.SIZE + 1);

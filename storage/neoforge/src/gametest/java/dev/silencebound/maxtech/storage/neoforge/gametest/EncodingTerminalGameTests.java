@@ -29,6 +29,7 @@ import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.part.PartTypes;
+import dev.silencebound.maxtech.storage.crafting.detect.DetectPayloads;
 import dev.silencebound.maxtech.storage.terminal.TerminalAction;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import dev.silencebound.maxtech.storage.terminal.encoding.EncodingPanel;
@@ -76,7 +77,8 @@ public final class EncodingTerminalGameTests {
             "encoding_grid_take_and_store", "encoding_content", "encoding_pickup_all_skips_ghosts",
             "encoding_drag_skips_ghosts", "encoding_part_saves_with_cable", "encoding_save_refused_for_viewer",
             "encoding_processing_to_crafting", "encoding_drops_keep_recipe", "encoding_viewer_fill_moves_nothing",
-            "encoding_more_and_fluids", "encoding_fill_cuts_to_nine_and_three"};
+            "encoding_more_and_fluids", "encoding_fill_cuts_to_nine_and_three", "encoding_book_new_clears_grid",
+            "encoding_book_page_needs_encoding_menu"};
     private static final StoredKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
     private static final StoredKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
     private static final WorkerType GROUP = new WorkerType.Machine(new WorkerType.Target.Group("Infusers"));
@@ -100,6 +102,8 @@ public final class EncodingTerminalGameTests {
         register(NAMES[10], EncodingTerminalGameTests::viewerFillMovesNothing);
         register(NAMES[11], EncodingTerminalGameTests::moreAndFluids);
         register(NAMES[12], EncodingTerminalGameTests::fillCutsToNineAndThree);
+        register(NAMES[13], EncodingTerminalGameTests::bookNewClearsGrid);
+        register(NAMES[14], EncodingTerminalGameTests::bookPageNeedsEncodingMenu);
     }
 
     private EncodingTerminalGameTests() {
@@ -420,7 +424,47 @@ public final class EncodingTerminalGameTests {
             helper.assertValueEqual(count(player, Items.OAK_PLANKS), 0, "none left in the inventory");
             helper.assertValueEqual(terminal.encoding().amount(0), 7L, "the ghost stays");
             helper.assertItemEntityNotPresent(Items.OAK_PLANKS, terminalPos(), 3);
+            Slot ghost = menu.slots.get(ghost(menu, 0));
+            helper.assertFalse(ghost.mayPickup(player), "a ghost is never picked up");
+            helper.assertFalse(ghost.mayPlace(new ItemStack(Items.OAK_PLANKS)), "nothing is placed into a ghost");
+            helper.assertTrue(ghost.remove(3).isEmpty(), "a ghost gives nothing when removed from");
         }).thenSucceed();
+    }
+
+    /**
+     * The Recipe Book's New sends {@link EncodingPanel#NEW_RECIPE} and goes back to the encoding terminal: every cell
+     * is empty afterwards and the mode stays, with no editor in between (the screen opens none).
+     */
+    private static void bookNewClearsGrid(GameTestHelper helper) {
+        EncodingTerminalBlockEntity terminal = network(helper);
+        ServerPlayer player = player(helper, "book_new", NetworkGameTests.at(TERMINAL_X));
+        helper.startSequence().thenWaitUntil(() -> net(terminal)).thenExecute(() -> {
+            TerminalMenu menu = open(terminal, player, 1, new ArrayList<>());
+            encoding(menu, player, EncodingPanel.SET_MODE, EncodingState.MODES.indexOf(Recipe.Mode.PROCESSING));
+            click(menu, player, new ItemStack(Items.OAK_PLANKS, 7), ghost(menu, 0), 0, ClickType.PICKUP);
+            helper.assertFalse(terminal.encoding().isEmpty(), "a recipe in the grid");
+            menu.clickMenuButton(player,
+                    new TerminalAction(TerminalAction.Kind.ENCODING, EncodingPanel.NEW_RECIPE).buttonId());
+            helper.assertTrue(terminal.encoding().isEmpty(), "the grid is empty");
+            helper.assertValueEqual(panel(menu).mode(), Recipe.Mode.PROCESSING, "the mode stays");
+        }).thenSucceed();
+    }
+
+    /** The Recipe Book's pages are taken only for an encoding terminal's menu, not for a plain terminal's. */
+    private static void bookPageNeedsEncodingMenu(GameTestHelper helper) {
+        ServerPlayer[] players = BookTabGameTests.setUp(helper);
+        helper.setBlock(BOOK_TERMINAL, facing(Direction.NORTH));
+        helper.startSequence().thenWaitUntil(
+                () -> net(GameTestHelpers.getBlockEntity(helper, BOOK_TERMINAL, EncodingTerminalBlockEntity.class)))
+                .thenExecute(() -> {
+                    List<CustomPacketPayload> sent = new ArrayList<>();
+                    BookTabGameTests.open(helper, players[0], sent, 41);
+                    helper.assertFalse(DetectPayloads.open(players[0], 41), "a plain terminal's menu gets no page");
+                    open(GameTestHelpers.getBlockEntity(helper, BOOK_TERMINAL, EncodingTerminalBlockEntity.class),
+                            players[0], 42, sent);
+                    helper.assertTrue(DetectPayloads.open(players[0], 42), "the encoding terminal's menu does");
+                    helper.assertFalse(DetectPayloads.open(players[0], 41), "another container's id does not");
+                }).thenSucceed();
     }
 
     /**

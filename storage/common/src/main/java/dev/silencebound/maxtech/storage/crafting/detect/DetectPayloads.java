@@ -407,8 +407,10 @@ public final class DetectPayloads {
         });
     }
 
-    private static boolean open(Player player, int containerId) {
-        return player.containerMenu instanceof TerminalMenu menu && menu.containerId == containerId;
+    /** Whether {@code containerId} is the player's open encoding terminal menu, the only one with a Recipe Book. */
+    public static boolean open(Player player, int containerId) {
+        return player.containerMenu instanceof TerminalMenu menu && menu.containerId == containerId
+                && menu.encodingPanel() != null;
     }
 
     /** The last page the client received for menu {@code containerId}; null when none came for it. */

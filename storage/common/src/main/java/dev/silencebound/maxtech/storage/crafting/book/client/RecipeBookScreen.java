@@ -18,7 +18,9 @@ import dev.silencebound.maxtech.storage.crafting.book.EditorPayloads;
 import dev.silencebound.maxtech.storage.crafting.client.KeyDisplay;
 import dev.silencebound.maxtech.storage.crafting.detect.DetectPayloads;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
+import dev.silencebound.maxtech.storage.terminal.TerminalAction;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
+import dev.silencebound.maxtech.storage.terminal.encoding.EncodingPanel;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalScreen;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalSubScreen;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -179,8 +181,11 @@ public final class RecipeBookScreen extends TerminalSubScreen {
         addRenderableWidget(sort);
         addRenderableWidget(new AccentButton(tools.next(newWidth), top + 19, newWidth, AccentButton.HEIGHT, newLabel,
                 this::changes, () -> {
-                    if (minecraft != null) {
-                        minecraft.setScreen(RecipeEditorScreen.create(menu, parent(), terminalTitle(), view));
+                    if (minecraft != null && minecraft.gameMode != null) {
+                        // New starts in the encoding terminal: empty grid, same mode, no editor.
+                        minecraft.gameMode.handleInventoryButtonClick(menu.containerId,
+                                new TerminalAction(TerminalAction.Kind.ENCODING, EncodingPanel.NEW_RECIPE).buttonId());
+                        back();
                     }
                 }).tooltip(Component.translatable(BookContent.NEW_HINT)));
         // Second row: whose machines, one row per output or per recipe, and the preferred machines.

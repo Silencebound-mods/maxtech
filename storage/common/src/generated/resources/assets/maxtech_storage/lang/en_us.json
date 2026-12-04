@@ -2884,7 +2884,7 @@
   "gui.maxtech_storage.recipe_book.machines.hint": "Your machines: what your interfaces face and the book's recipes. All machines: every machine the game knows",
   "gui.maxtech_storage.recipe_book.machines.yours": "Your machines",
   "gui.maxtech_storage.recipe_book.new": "+ New",
-  "gui.maxtech_storage.recipe_book.new.hint": "Open an empty recipe editor",
+  "gui.maxtech_storage.recipe_book.new.hint": "Empty the encoding grid and go back to the encoding terminal",
   "gui.maxtech_storage.recipe_book.open.hint": "Click: open in the editor",
   "gui.maxtech_storage.recipe_book.outputs_cut": "Only the first 6 outputs were taken: a recipe holds 6",
   "gui.maxtech_storage.recipe_book.pick.added": "Recipe added to the book",

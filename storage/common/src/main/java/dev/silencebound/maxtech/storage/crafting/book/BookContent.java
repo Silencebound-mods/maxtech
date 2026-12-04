@@ -202,7 +202,7 @@ public final class BookContent {
         ModContent.CONTENT.translation(BANNER_OVER, "Over capacity: memory was taken out, nothing new fits");
         ModContent.CONTENT.translation(RESULT_REFUSED, "That recipe cannot be enabled");
         ModContent.CONTENT.translation(NEW, "+ New");
-        ModContent.CONTENT.translation(NEW_HINT, "Open an empty recipe editor");
+        ModContent.CONTENT.translation(NEW_HINT, "Empty the encoding grid and go back to the encoding terminal");
         ModContent.CONTENT.translation(OPEN_HINT, "Click: open in the editor");
         ModContent.CONTENT.translation(EDITOR_TITLE, "Recipe Editor");
         ModContent.CONTENT.translation(MODE_CRAFTING, "Crafting table");

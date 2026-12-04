@@ -143,13 +143,6 @@ public final class RecipeEditorScreen extends TerminalSubScreen {
         return new RecipeEditorScreen(menu, parent, terminalTitle, open != null ? open : RecipeDraft.empty(), null);
     }
 
-    /** A new, empty recipe; the list goes back to {@code view}. */
-    static RecipeEditorScreen create(TerminalMenu menu, @Nullable TerminalScreen parent, Component terminalTitle,
-            BookList.View view) {
-        returnView = view;
-        return new RecipeEditorScreen(menu, parent, terminalTitle, RecipeDraft.empty(), null);
-    }
-
     /** The player's kept recording as a new recorded recipe (batch D); the list goes back to {@code view}. */
     static RecipeEditorScreen recorded(TerminalMenu menu, @Nullable TerminalScreen parent, Component terminalTitle,
             BookList.View view, Recipe recorded) {
