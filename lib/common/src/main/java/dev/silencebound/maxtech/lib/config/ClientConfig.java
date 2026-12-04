@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.lib.config;
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.client.gui.GuiMotion;
 import dev.silencebound.maxtech.lib.api.client.gui.GuiTheme;
+import dev.silencebound.maxtech.lib.api.client.hologram.Holograms;
 import dev.silencebound.maxtech.lib.api.config.ConfigBuilder;
 import dev.silencebound.maxtech.lib.api.config.ConfigFile;
 import dev.silencebound.maxtech.lib.api.config.ConfigType;
@@ -30,6 +31,8 @@ public final class ClientConfig {
     private static final String GUI_MOTION_PATH = "gui.motion";
     private static final Supplier<String> GUI_THEME;
     private static final Supplier<String> GUI_MOTION;
+    private static final IntSupplier HOLOGRAM_VIEW_DISTANCE;
+    private static final IntSupplier HOLOGRAMS_PER_CHUNK;
 
     static {
         BUILDER.push("facades");
@@ -87,12 +90,32 @@ public final class ClientConfig {
                         "of vanilla's purple frame. Off keeps the frame of vanilla or of a resource pack.")
                 .define("accentFrame", true);
         BUILDER.pop();
+
+        BUILDER.push("holograms");
+        HOLOGRAM_VIEW_DISTANCE = BUILDER
+                .comment("Hologram panels farther away than this many blocks are not drawn. Block entities are not",
+                        "drawn beyond 64 blocks in any case.")
+                .defineInRange("viewDistance", Holograms.DEFAULT_VIEW_DISTANCE, 8, 64);
+        HOLOGRAMS_PER_CHUNK = BUILDER
+                .comment("At most this many hologram panels of one chunk are drawn each frame (a count of panels).")
+                .defineInRange("maxPerChunk", Holograms.DEFAULT_MAX_PER_CHUNK, 1, 256);
+        BUILDER.pop();
     }
 
     private static final ConfigFile FILE = Platform.get().config().register(MaxtechLib.MOD_ID, ConfigType.CLIENT,
             BUILDER);
 
     private ClientConfig() {
+    }
+
+    /** Hologram panels farther away than this many blocks are not drawn. Client thread. */
+    public static int hologramViewDistance() {
+        return FILE.isLoaded() ? HOLOGRAM_VIEW_DISTANCE.getAsInt() : Holograms.DEFAULT_VIEW_DISTANCE;
+    }
+
+    /** The most hologram panels of one chunk drawn per frame. Client thread. */
+    public static int hologramsPerChunk() {
+        return FILE.isLoaded() ? HOLOGRAMS_PER_CHUNK.getAsInt() : Holograms.DEFAULT_MAX_PER_CHUNK;
     }
 
     /** Whether cables show through facades while the player holds a wrench or a cable. Client thread. */
