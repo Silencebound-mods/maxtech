@@ -96,6 +96,37 @@ public final class CanvasOverlay {
         return out;
     }
 
+    /** A run's cell in the replay strip (canvas batch 3). */
+    public static final int RUN_CELL = 6;
+    /** The live cell after the runs, wide enough for its label. */
+    public static final int LIVE_WIDTH = 32;
+
+    /** Where the replay strip starts: after the tools in the bottom left corner of a view at {@code x}. */
+    public static int stripLeft(int x) {
+        return x + INSET + TOOLS * (TOOL_WIDTH + GAP) + GAP * 2;
+    }
+
+    /**
+     * How many of {@code runs} cells the replay strip shows in a view at {@code x} when it must end before
+     * {@code right}: as many as fit beside the live cell (the newest ones are shown).
+     */
+    public static int stripCells(int x, int right, int runs) {
+        int room = right - stripLeft(x) - LIVE_WIDTH - GAP;
+        return Math.clamp(Math.min(runs, room / (RUN_CELL + 1)), 0, runs);
+    }
+
+    /** Run cell {@code i} (oldest shown first) of the replay strip in a view at ({@code x}, {@code y}). */
+    public static LayoutCheck.Box runCell(int x, int y, int height, int i) {
+        return new LayoutCheck.Box("run " + i, stripLeft(x) + i * (RUN_CELL + 1), y + height - INSET - BUTTON, RUN_CELL,
+                BUTTON);
+    }
+
+    /** The live cell after {@code cells} run cells of the replay strip. */
+    public static LayoutCheck.Box liveCell(int x, int y, int height, int cells) {
+        return new LayoutCheck.Box("live", stripLeft(x) + cells * (RUN_CELL + 1) + (cells > 0 ? GAP : 0),
+                y + height - INSET - BUTTON, LIVE_WIDTH, BUTTON);
+    }
+
     /** Whether a view this size has room for the minimap. */
     public static boolean roomForMap(int width, int height) {
         return width >= MAP_MIN_WIDTH && height >= MAP_MIN_HEIGHT;

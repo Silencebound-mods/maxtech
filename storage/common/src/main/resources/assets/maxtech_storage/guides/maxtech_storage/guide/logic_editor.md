@@ -29,3 +29,11 @@ Select nodes and press the sub-rule tool at the bottom left to fold them into on
 selection become its inputs and outputs. Double-click the node to edit inside; the bar at the top leads back out, and
 a click on its last part renames the sub-rule. Every rule on the network can use it from the palette's **Sub-rules**,
 and a saved change inside reaches all of them. A sub-rule runs and costs exactly like the nodes it holds.
+
+## Debugging
+
+**Pause** in the top bar stops the rule: it takes no actions, and everyone in the editor sees it paused. **Step** runs
+it once and marks the nodes that ran. The strip next to the tools at the bottom left holds the last
+<Config key="logic.debugReplayRuns" /> runs; click or drag along it to see each run's values, and **Live** goes back.
+Runs are kept only while the editor is open, and closing the last editor resumes a paused rule. **Resume** goes on
+from the values as they are now; what happened while it was paused is not acted on.

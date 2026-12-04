@@ -18,6 +18,7 @@ import dev.silencebound.maxtech.lib.logic.Parameters;
 import dev.silencebound.maxtech.lib.logic.Port;
 import dev.silencebound.maxtech.lib.logic.PortType;
 import dev.silencebound.maxtech.lib.logic.RuleCard;
+import dev.silencebound.maxtech.lib.logic.RunRecorder;
 import dev.silencebound.maxtech.lib.logic.RunTrace;
 import dev.silencebound.maxtech.lib.logic.SettingValue;
 import dev.silencebound.maxtech.lib.logic.SubRules;
@@ -71,6 +72,10 @@ public final class LogicEditing {
     private static final int DUE = 2;
     /** Ticks between two open requests of one player at one controller; the client asks again if none is answered. */
     public static final int OPEN_INTERVAL = 2;
+    /** Ticks between two debugging requests (pause, resume, step, replay) of one player at one controller. */
+    public static final int DEBUG_INTERVAL = 2;
+    /** How many debugging action kinds there are ({@code EditorPayloads.DEBUG_*}), each with its own rate limit. */
+    private static final int DEBUG_ACTIONS = EditorPayloads.DEBUG_REPLAY + 1;
 
     private LogicEditing() {
     }
@@ -90,10 +95,48 @@ public final class LogicEditing {
         private final Int2ObjectOpenHashMap<Session> editors = new Int2ObjectOpenHashMap<>();
         private final Object2LongOpenHashMap<UUID> lastOpen = new Object2LongOpenHashMap<>();
         private final Object2LongOpenHashMap<UUID> lastSave = new Object2LongOpenHashMap<>();
+        /** Per debugging action kind ({@code EditorPayloads.DEBUG_*}), when each player last asked for it. */
+        private final List<Object2LongOpenHashMap<UUID>> lastDebug = new ArrayList<>();
+        /** Every open session, editing or looking, so a graph's debugging state lives while one of them is open. */
+        private final List<Session> watchers = new ArrayList<>();
 
         Locks() {
             lastOpen.defaultReturnValue(Long.MIN_VALUE / 2);
             lastSave.defaultReturnValue(Long.MIN_VALUE / 2);
+            for (int action = 0; action < DEBUG_ACTIONS; action++) {
+                Object2LongOpenHashMap<UUID> last = new Object2LongOpenHashMap<>();
+                last.defaultReturnValue(Long.MIN_VALUE / 2);
+                lastDebug.add(last);
+            }
+        }
+
+        /**
+         * Counts a debugging request of kind {@code action}; false when the player asked for the same kind less than
+         * {@link #DEBUG_INTERVAL} ticks ago, so a replay right after a step still goes through.
+         */
+        boolean allowDebug(Player player, int action, long now) {
+            return allow(lastDebug.get(action), player.getUUID(), now, DEBUG_INTERVAL);
+        }
+
+        void watch(Session session) {
+            if (!watchers.contains(session)) {
+                watchers.add(session);
+            }
+        }
+
+        void unwatch(Session session) {
+            watchers.remove(session);
+        }
+
+        /** Whether an open session shows graph {@code index}; sessions no longer open are forgotten. */
+        boolean watching(int index) {
+            watchers.removeIf(session -> !session.open());
+            for (Session session : watchers) {
+                if (session.index == index) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /** Counts an open request; false when the player asked less than {@link #OPEN_INTERVAL} ticks ago. */
@@ -176,6 +219,8 @@ public final class LogicEditing {
         int sentCost = -1;
         int sentPoints = -1;
         long sentRuns = -1;
+        int sentKept = -1;
+        long sentNewest = -1;
         int[] sentWhyNodes = new int[0];
         String[] sentWhyKeys = new String[0];
         long[] sentWhyValues = new long[0];
@@ -233,7 +278,94 @@ public final class LogicEditing {
             session = new Session(player, menu, controller, index, true);
         }
         menu.setSession(session);
+        controller.editors().watch(session);
+        controller.worker().watchDebug(index, true);
         return graph(session);
+    }
+
+    /**
+     * {@code session} ended (its menu closed or opened another graph): when no other open session shows its graph, the
+     * graph's debugging state ends too, which resumes it if it was paused and drops the runs kept for replay.
+     */
+    static void ended(LogicControllerBlockEntity controller, Session session) {
+        Locks locks = controller.editors();
+        locks.unwatch(session);
+        if (!locks.watching(session.index)) {
+            controller.worker().watchDebug(session.index, false);
+        }
+    }
+
+    /**
+     * A debugging request from {@code player}'s editor ({@link EditorPayloads.Debug}): only for the graph the player's
+     * open session on menu {@code containerId} shows, which needs the menu's reach and logic access; refused when asked
+     * again within {@link #DEBUG_INTERVAL} ticks. Pause, resume and step act on the graph and answer nothing (the live
+     * values show the change to everyone in the editor); a replay request is answered with the run kept, or with run -1
+     * when it is gone. Null when there is nothing to send.
+     */
+    public static EditorPayloads.@Nullable Replay debug(ServerPlayer player, EditorPayloads.Debug payload) {
+        LogicControllerMenu menu = menu(player, payload.containerId());
+        LogicControllerBlockEntity controller = menu == null ? null : menu.controller();
+        Session session = menu == null ? null : menu.session();
+        int action = payload.action();
+        if (menu == null || controller == null || session == null || !session.open() || action < 0
+                || action >= DEBUG_ACTIONS
+                || !controller.editors().allowDebug(player, action, player.level().getGameTime())) {
+            return null;
+        }
+        LogicWorker worker = controller.worker();
+        int index = session.index;
+        if (index >= worker.size()) {
+            return null;
+        }
+        switch (action) {
+            case EditorPayloads.DEBUG_PAUSE -> worker.setDebugPaused(index, true);
+            case EditorPayloads.DEBUG_RESUME -> worker.setDebugPaused(index, false);
+            case EditorPayloads.DEBUG_STEP -> worker.step(index);
+            case EditorPayloads.DEBUG_REPLAY -> {
+                return replay(session, worker, payload.run());
+            }
+            default -> {
+            }
+        }
+        return null;
+    }
+
+    /** Run {@code run} of {@code session}'s graph as kept for replay, in the terms of its live view. */
+    private static EditorPayloads.Replay replay(Session session, LogicWorker worker, long run) {
+        int containerId = session.menu.containerId;
+        EditorPayloads.Replay gone = new EditorPayloads.Replay(containerId, -1, 0, 0, List.of(), List.of(), List.of());
+        RunRecorder recorder = worker.recorder(session.index).orElse(null);
+        LogicEvaluator<LogicKey> evaluator = worker.evaluator(session.index).orElse(null);
+        int at = recorder == null ? -1 : recorder.find(run);
+        if (recorder == null || evaluator == null || at < 0) {
+            return gone;
+        }
+        if (evaluator != session.evaluator) {
+            session.evaluator = evaluator;
+            watch(session, evaluator);
+        }
+        List<EditorPayloads.LiveValue> values = new ArrayList<>();
+        for (int i = 0; i < session.slots.length; i++) {
+            if (session.sources[i] == SLOT) {
+                values.add(new EditorPayloads.LiveValue(session.nodes[i], session.outputs[i],
+                        recorder.value(at, session.slots[i])));
+            }
+        }
+        CompiledGraph<LogicKey> compiled = evaluator.graph();
+        List<Integer> evaluated = new ArrayList<>();
+        for (LogicNode<LogicKey> node : compiled.source().nodes()) {
+            int position = compiled.position(node.id());
+            if (position >= 0 && recorder.evaluated(at, position)) {
+                evaluated.add(node.id());
+            }
+        }
+        List<EditorPayloads.Why> why = new ArrayList<>();
+        for (int e = 0; e < recorder.whySize(at); e++) {
+            why.add(new EditorPayloads.Why(recorder.whyNode(at, e), recorder.whyKey(at, e), recorder.whyFirst(at, e),
+                    recorder.whySecond(at, e), recorder.whyText(at, e)));
+        }
+        return new EditorPayloads.Replay(containerId, recorder.run(at), recorder.gameTime(at), recorder.cost(at),
+                values, evaluated, why);
     }
 
     /** The graph payload for {@code session}: the graph as saved, its notes, labels and who edits it. */
@@ -262,6 +394,16 @@ public final class LogicEditing {
     /** Ends {@code player}'s editor session on menu {@code containerId}. */
     public static void close(Player player, int containerId) {
         if (player.containerMenu instanceof LogicControllerMenu menu && menu.containerId == containerId) {
+            menu.endSession();
+        }
+    }
+
+    /**
+     * {@code player} logged out: vanilla leaves their menu open and never calls its {@code removed}, so their editor
+     * session ends here, which resumes a graph only they paused and drops its kept runs.
+     */
+    public static void loggedOut(Player player) {
+        if (player.containerMenu instanceof LogicControllerMenu menu) {
             menu.endSession();
         }
     }
@@ -613,6 +755,10 @@ public final class LogicEditing {
         if (gameTime - session.lastLive < LIVE_INTERVAL) {
             return null;
         }
+        if (index < worker.size() && !worker.debugWatched(index)) {
+            // A graph saved new (or loaded again) after the session opened.
+            worker.watchDebug(index, true);
+        }
         EditorPayloads.Live live = live(session, worker);
         if (live != null) {
             session.lastLive = gameTime;
@@ -641,9 +787,14 @@ public final class LogicEditing {
                 | (worker.hasPrevious(index) ? EditorPayloads.LIVE_PREVIOUS : 0)
                 | (session.readOnly && session.controller.editors().holder(index) == null
                         ? EditorPayloads.LIVE_LOCK_FREE
-                        : 0);
+                        : 0)
+                | (worker.debugPaused(index) ? EditorPayloads.LIVE_DEBUG_PAUSED : 0);
+        RunRecorder recorder = worker.recorder(index).orElse(null);
+        int kept = recorder == null ? 0 : recorder.size();
+        long newest = recorder == null || kept == 0 ? -1 : recorder.run(kept - 1);
         boolean changed = status != session.sentStatus || cost != session.sentCost || points != session.sentPoints
-                || runs != session.sentRuns || flags != session.sentFlags;
+                || runs != session.sentRuns || flags != session.sentFlags || kept != session.sentKept
+                || newest != session.sentNewest;
         if (evaluator != null) {
             for (int i = 0; i < session.slots.length; i++) {
                 long value = switch (session.sources[i]) {
@@ -668,6 +819,12 @@ public final class LogicEditing {
         session.sentPoints = points;
         session.sentRuns = runs;
         session.sentFlags = flags;
+        session.sentKept = kept;
+        session.sentNewest = newest;
+        List<Long> replay = new ArrayList<>(kept);
+        for (int i = 0; recorder != null && i < kept; i++) {
+            replay.add(recorder.run(i));
+        }
         List<EditorPayloads.LiveValue> values = new ArrayList<>(session.slots.length);
         for (int i = 0; i < session.slots.length; i++) {
             if (session.sources[i] == SLOT || session.sent[i] != Long.MIN_VALUE) {
@@ -679,7 +836,8 @@ public final class LogicEditing {
             why.add(new EditorPayloads.Why(session.sentWhyNodes[i], session.sentWhyKeys[i],
                     session.sentWhyValues[i * 2], session.sentWhyValues[i * 2 + 1], session.sentWhyTexts[i]));
         }
-        return new EditorPayloads.Live(session.menu.containerId, status, cost, points, runs, values, why, flags);
+        return new EditorPayloads.Live(session.menu.containerId, status, cost, points, runs, values, why, flags,
+                replay);
     }
 
     /**
