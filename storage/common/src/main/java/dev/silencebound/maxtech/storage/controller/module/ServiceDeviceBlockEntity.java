@@ -140,8 +140,16 @@ public class ServiceDeviceBlockEntity extends StorageDeviceBlockEntity implement
         }
     }
 
-    /** Shows {@code active} at {@code pos} if a service device there shows the other; clients only, no neighbours. */
+    /**
+     * Shows {@code active} at {@code pos} if a service device there shows the other; clients only, no neighbours. Not
+     * in a chunk that is not loaded: a controller leaving as chunks unload lands here while this chunk may be unloading
+     * too, and reading or writing would load it again (at server stop, never letting it finish). The look is worked out
+     * again when the device joins its network on load.
+     */
     private static void showActive(Level level, BlockPos pos, boolean active) {
+        if (!level.isLoaded(pos)) {
+            return;
+        }
         BlockState state = level.getBlockState(pos);
         int band = active ? 1 : 0;
         if (state.getBlock() instanceof ServiceDeviceBlock && state.getValue(ExpansionBlock.LOAD) != band) {

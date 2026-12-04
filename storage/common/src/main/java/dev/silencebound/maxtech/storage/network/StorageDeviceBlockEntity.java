@@ -127,7 +127,9 @@ public abstract class StorageDeviceBlockEntity extends VersionedBlockEntity
     @Override
     public void linkLookChanged(LinkLook look) {
         Level current = level;
-        if (current == null || current.isClientSide() || isRemoved()) {
+        // Not in a chunk that is not loaded: a network going offline as chunks unload lands here, and reading or
+        // writing would load this chunk again. The look is pushed again when the device loads.
+        if (current == null || current.isClientSide() || isRemoved() || !current.isLoaded(worldPosition)) {
             return;
         }
         BlockState state = current.getBlockState(worldPosition);
