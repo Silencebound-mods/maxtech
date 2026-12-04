@@ -45,6 +45,9 @@ final class HologramProjectorRenderer implements BlockEntityRenderer<HologramPro
         @Nullable
         DisplayView view;
         DisplaySettings settings = DisplaySettings.DEFAULT;
+        long gameTime;
+        /** Game time the view last took a sample; once per tick at most. */
+        long sampledAt = Long.MIN_VALUE;
     }
 
     HologramProjectorRenderer(BlockEntityRendererProvider.Context context) {
@@ -63,10 +66,6 @@ final class HologramProjectorRenderer implements BlockEntityRenderer<HologramPro
         long gameTime = projector.getLevel().getGameTime();
         float time = gameTime + partialTicks;
         DisplayView view = projector.view();
-        if (settings.source() != DisplaySourceKind.HISTORY) {
-            // A history chart's points come from the server's record only.
-            view.sample(gameTime, Math.max(1, settings.windowSeconds() * 20 / DisplayView.SAMPLES));
-        }
         Direction facing = projector.facing();
         Direction right = DisplayWalls.right(facing);
         // From the group's top middle, along the panel's right, up and out of its front.
@@ -82,6 +81,7 @@ final class HologramProjectorRenderer implements BlockEntityRenderer<HologramPro
         }
         projection.view = view;
         projection.settings = settings;
+        projection.gameTime = gameTime;
         projection.panel.anchor(x, y, z).size(w, h).angles(-facing.toYRot() + placement.yaw(), placement.tilt())
                 .facePlayer(placement.facePlayer()).colour(settings.accentColour()).scanlines(placement.scanlines())
                 .power(projector.lit(), gameTime);
@@ -120,6 +120,14 @@ final class HologramProjectorRenderer implements BlockEntityRenderer<HologramPro
         SubmitNodeCollector target = collector;
         DisplayView view = projection == null ? null : projection.view;
         if (projection != null && target != null && view != null) {
+            // Sampled here, past the distance and per-chunk cut-offs, and once per tick, not once per frame. A history
+            // chart's points come from the server's record only.
+            if (projection.sampledAt != projection.gameTime
+                    && projection.settings.source() != DisplaySourceKind.HISTORY) {
+                projection.sampledAt = projection.gameTime;
+                view.sample(projection.gameTime,
+                        Math.max(1, projection.settings.windowSeconds() * 20 / DisplayView.SAMPLES));
+            }
             ScreenPainter.submit(pose, target, font, projection.frame, view, projection.settings, time);
         }
     }
