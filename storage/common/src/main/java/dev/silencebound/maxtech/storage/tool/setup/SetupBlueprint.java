@@ -21,12 +21,12 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * A group of devices copied onto a setup blueprint (M7C item 21): the size of the copied box and one entry per device
- * block in it, each with its offset from the box's lowest corner, its block state, its settings (a
- * {@link CardSettings}, the same as the single-device settings card holds), the parts on it when it is a storage cable
- * and its colour when it is a dyed conduit. Never holds contents. The saved form carries a {@code version}; a newer
- * version than this code knows fails to load instead of being misread, so MaxTech Rooms templates can reuse the format
- * and extend it. Immutable; any thread.
+ * A group of blocks copied onto a blueprint (M7C item 21): the size of the copied box and one entry per copied block in
+ * it, each with its offset from the box's lowest corner, its block state, its settings (a {@link CardSettings}, the
+ * same as the single-device settings card holds), the parts on it when it is a storage cable and its colour when it is
+ * a dyed conduit. Never holds contents. The saved form carries a {@code version}; a newer version than this code knows
+ * fails to load instead of being misread, so MaxTech Rooms templates can reuse the format and extend it. Immutable; any
+ * thread.
  *
  * @param size
  *            the box's size, each axis 1 to {@link #MAX_SIZE}
@@ -38,13 +38,13 @@ public record SetupBlueprint(Vec3i size, List<Entry> entries) {
     public static final int VERSION = 1;
     /** The longest side of a copied box. */
     public static final int MAX_SIZE = 32;
-    /** The most device blocks one blueprint holds. */
-    public static final int MAX_ENTRIES = 256;
+    /** The most blocks one blueprint holds. */
+    public static final int MAX_ENTRIES = 1024;
     /**
      * The most entries, parts and setting components together; bounds the saved form, which has no registry to measure
      * bytes with.
      */
-    public static final int MAX_WEIGHT = 2048;
+    public static final int MAX_WEIGHT = 4096;
     /** The most bytes of the network form, which is what the item syncs and saves; checked on copy and on decode. */
     public static final int MAX_BYTES = 128 * 1024;
 

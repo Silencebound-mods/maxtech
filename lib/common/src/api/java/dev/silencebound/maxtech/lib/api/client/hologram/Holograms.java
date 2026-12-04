@@ -269,9 +269,10 @@ public final class Holograms {
         int rgb = panel.colour();
         float edge = Math.min(0.03F, 0.02F * Math.min(w, h) + 0.01F);
         float halo = edge * 2.5F;
-        quad(matrix, buffer, 0, 0, w, h, argb(rgb, 0x1C, visible));
+        boolean bright = panel.highlighted();
+        quad(matrix, buffer, 0, 0, w, h, argb(rgb, bright ? 0x2C : 0x1C, visible));
         // The glow: a bright edge and a faint halo just outside it.
-        int glow = argb(rgb, 0x80, visible);
+        int glow = argb(rgb, bright ? 0xE0 : 0x80, visible);
         quad(matrix, buffer, 0, 0, w, edge, glow);
         quad(matrix, buffer, 0, h - edge, w, h, glow);
         quad(matrix, buffer, 0, edge, edge, h - edge, glow);

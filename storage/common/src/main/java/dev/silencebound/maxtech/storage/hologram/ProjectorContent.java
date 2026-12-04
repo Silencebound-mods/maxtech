@@ -151,6 +151,10 @@ public final class ProjectorContent {
                 "Panel: what a display shows. Spinning item: the item it shows, turning, with its value. 3D bar chart: its top items or its recent values as columns.");
     }
 
+    static {
+        ProjectorClicks.register();
+    }
+
     private ProjectorContent() {
     }
 

@@ -8,9 +8,9 @@ import dev.silencebound.maxtech.lib.api.client.hologram.Holograms;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
 import dev.silencebound.maxtech.storage.display.DisplayView;
-import dev.silencebound.maxtech.storage.display.DisplayWalls;
 import dev.silencebound.maxtech.storage.display.client.ScreenPainter;
 import dev.silencebound.maxtech.storage.hologram.HologramProjectorBlockEntity;
+import dev.silencebound.maxtech.storage.hologram.ProjectorGeometry;
 import dev.silencebound.maxtech.storage.hologram.ProjectorSettings;
 import dev.silencebound.maxtech.storage.hologram.client.ProjectionData;
 import dev.silencebound.maxtech.storage.terminal.AmountFormat;
@@ -40,6 +40,8 @@ import org.jspecify.annotations.Nullable;
  * allocates nothing. Client render thread; vanilla and Blaze3D only.
  */
 final class HologramProjectorRenderer implements BlockEntityRenderer<HologramProjectorBlockEntity>, HologramPainter {
+    /** Placement of the panel being drawn; render thread only. */
+    private static final ProjectorGeometry GEOMETRY = new ProjectorGeometry();
     private final Font font;
     private @Nullable MultiBufferSource collectorBuffers;
     private @Nullable SubmitNodeCollector collector;
@@ -81,14 +83,12 @@ final class HologramProjectorRenderer implements BlockEntityRenderer<HologramPro
         long gameTime = projector.getLevel().getGameTime();
         float time = gameTime + partialTicks;
         DisplayView view = projector.view();
-        Direction facing = projector.facing();
-        Direction right = DisplayWalls.right(facing);
-        // From the group's top middle, along the panel's right, up and out of its front.
-        float across = (projector.groupColumns() - 1) / 2F + placement.offsetX() / 10F;
-        float out = placement.distance() / 10F;
-        float x = 0.5F + right.getStepX() * across + facing.getStepX() * out;
-        float z = 0.5F + right.getStepZ() * across + facing.getStepZ() * out;
-        float y = projector.groupRows() + placement.offsetY() / 10F;
+        BlockPos pos = projector.getBlockPos();
+        ProjectorGeometry geometry = GEOMETRY.set(pos, projector.facing(), projector.groupColumns(),
+                projector.groupRows(), placement);
+        float x = (float) (geometry.anchorX() - pos.getX());
+        float y = (float) (geometry.anchorY() - pos.getY());
+        float z = (float) (geometry.anchorZ() - pos.getZ());
         int w = placement.width();
         int h = placement.height();
         if (projection.frame.width() != w || projection.frame.height() != h) {
@@ -97,10 +97,9 @@ final class HologramProjectorRenderer implements BlockEntityRenderer<HologramPro
         projection.view = view;
         projection.settings = settings;
         projection.gameTime = gameTime;
-        projection.panel.anchor(x, y, z).size(w, h).angles(-facing.toYRot() + placement.yaw(), placement.tilt())
+        projection.panel.anchor(x, y, z).size(w, h).angles(geometry.yaw(), placement.tilt())
                 .facePlayer(placement.facePlayer()).colour(settings.accentColour()).scanlines(placement.scanlines())
-                .power(projector.lit(), gameTime);
-        BlockPos pos = projector.getBlockPos();
+                .power(projector.lit(), gameTime).highlighted(HologramClient.hovered(projector, geometry));
         Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         current = projection;
         prepareCollector(buffers);
