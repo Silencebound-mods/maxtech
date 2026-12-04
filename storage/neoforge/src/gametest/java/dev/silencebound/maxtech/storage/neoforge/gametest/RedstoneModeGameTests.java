@@ -60,7 +60,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
  * The redstone mode of ports and interfaces (B09 item 9; the IO port's are in {@link IoPortGameTests}): with signal,
  * without signal and pulse on import and export ports, a storage bus that withdraws its view while inactive and shows
  * it again without dupes, an interface that neither stocks nor takes inserts while inactive, and the mode in the menu,
- * the item, a save and the blueprint card. The signal comes from a redstone block above the device. Layout as in
+ * the item, a save and the settings card. The signal comes from a redstone block above the device. Layout as in
  * {@link PortGameTests}: the controller at x 1 with a test drive behind it (z 2), a tier-1 cable at x 2, the device at
  * x 3 facing east into the chest at x 4.
  */
@@ -252,7 +252,7 @@ public final class RedstoneModeGameTests {
 
     /**
      * The menu steps the mode forward and back (pulse only on the port); the mode goes into the item and back into a
-     * placed port, survives a save and load, and the blueprint card copies it between ports and between interfaces.
+     * placed port, survives a save and load, and the settings card copies it between ports and between interfaces.
      */
     private static void settingsKept(GameTestHelper helper) {
         network(helper);
@@ -291,7 +291,7 @@ public final class RedstoneModeGameTests {
         helper.assertTrue(
                 loaded instanceof PortBlockEntity copy && copy.redstone().mode() == RedstoneMode.WITHOUT_SIGNAL,
                 "the mode did not survive a save");
-        // The blueprint card, port to port.
+        // The settings card, port to port.
         placed.copyableSettings().paste().accept(() -> port.copyableSettings().copy().get());
         helper.assertValueEqual(placed.redstone().mode(), RedstoneMode.WITHOUT_SIGNAL, "pasted onto the port");
         // Interfaces: no pulse; the card copies the mode.

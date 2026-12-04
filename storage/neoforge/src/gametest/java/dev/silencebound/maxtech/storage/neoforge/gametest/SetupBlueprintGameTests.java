@@ -20,7 +20,7 @@ import dev.silencebound.maxtech.storage.port.PortBlockEntity;
 import dev.silencebound.maxtech.storage.port.PortContent;
 import dev.silencebound.maxtech.storage.port.PortMode;
 import dev.silencebound.maxtech.storage.port.PortPart;
-import dev.silencebound.maxtech.storage.tool.blueprint.Blueprints;
+import dev.silencebound.maxtech.storage.tool.settings.SettingsCards;
 import dev.silencebound.maxtech.storage.tool.setup.SetupBlueprint;
 import dev.silencebound.maxtech.storage.tool.setup.SetupContent;
 import dev.silencebound.maxtech.storage.tool.setup.SetupGhosts;
@@ -227,7 +227,7 @@ public final class SetupBlueprintGameTests {
         template.filter().setItem(0, new ItemStack(Items.COBBLESTONE));
         SetupBlueprint blueprint = new SetupBlueprint(new Vec3i(1, 1, 1),
                 List.of(new SetupBlueprint.Entry(BlockPos.ZERO, template.getBlockState(),
-                        Optional.of(Blueprints.copy(template)), List.of())));
+                        Optional.of(SettingsCards.copy(template)), List.of())));
         BlockPos builtPos = NetworkGameTests.at(3).south();
         SetupGhosts ghosts = SetupGhosts.get(helper.getLevel().getServer());
         ghosts.paste(player, helper.getLevel(), helper.absolutePos(builtPos), Rotation.NONE, blueprint);
@@ -271,7 +271,7 @@ public final class SetupBlueprintGameTests {
         template.setMode(PortMode.EXPORT);
         template.filter().setItem(0, new ItemStack(Items.COBBLESTONE));
         return new SetupBlueprint.Part(Direction.NORTH, PortContent.PORT_PART.id(),
-                Optional.of(Blueprints.copy(template)));
+                Optional.of(SettingsCards.copy(template)));
     }
 
     /**
@@ -331,7 +331,7 @@ public final class SetupBlueprintGameTests {
         template.filter().setItem(0, new ItemStack(Items.COBBLESTONE));
         SetupBlueprint blueprint = new SetupBlueprint(new Vec3i(1, 1, 1),
                 List.of(new SetupBlueprint.Entry(BlockPos.ZERO, template.getBlockState(),
-                        Optional.of(Blueprints.copy(template)), List.of())));
+                        Optional.of(SettingsCards.copy(template)), List.of())));
         BlockPos spot = new BlockPos(12, 1, 12);
         SetupGhosts ghosts = SetupGhosts.get(helper.getLevel().getServer());
         ghosts.paste(player, helper.getLevel(), helper.absolutePos(spot), Rotation.NONE, blueprint);
@@ -362,7 +362,7 @@ public final class SetupBlueprintGameTests {
         template.setMode(PortMode.EXPORT);
         SetupBlueprint blueprint = new SetupBlueprint(new Vec3i(1, 1, 1),
                 List.of(new SetupBlueprint.Entry(BlockPos.ZERO, template.getBlockState(),
-                        Optional.of(Blueprints.copy(template)), List.of())));
+                        Optional.of(SettingsCards.copy(template)), List.of())));
         SetupGhosts store = new SetupGhosts();
         store.paste(one, helper.getLevel(), helper.absolutePos(new BlockPos(1, 1, 1)), Rotation.NONE, blueprint);
         store.paste(one, helper.getLevel(), helper.absolutePos(new BlockPos(3, 1, 1)), Rotation.CLOCKWISE_180,

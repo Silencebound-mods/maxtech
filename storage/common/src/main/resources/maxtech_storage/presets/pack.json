@@ -125,7 +125,7 @@
   "caps.devicesPerTeam": 5000,
   "caps.zonesPerTeam": 64,
   "caps.bytesPerTeam": 0,
-  "tools.blueprint.rowLength": 16,
+  "tools.settingsCard.rowLength": 16,
   "tools.goggles.energyCapacity": 50000,
   "tools.goggles.maxInput": 1000,
   "tools.goggles.energyPerSecond": 20,

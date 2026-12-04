@@ -44,7 +44,7 @@ import dev.silencebound.maxtech.storage.storagechest.StorageChestContent;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalContent;
 import dev.silencebound.maxtech.storage.tool.belt.BeltContent;
-import dev.silencebound.maxtech.storage.tool.blueprint.BlueprintContent;
+import dev.silencebound.maxtech.storage.tool.settings.SettingsCardContent;
 import dev.silencebound.maxtech.storage.tool.cartridge.CartridgeContent;
 import dev.silencebound.maxtech.storage.tool.goggles.GogglesContent;
 import dev.silencebound.maxtech.storage.tool.goggles.NetworkGogglesItem;
@@ -449,7 +449,7 @@ final class StorageStations {
         ItemStack goggles = new ItemStack(GogglesContent.NETWORK_GOGGLES.get());
         ItemEnergy.setInt(goggles, ModDataComponents.GOGGLES_ENERGY.get(), NetworkGogglesItem.capacity());
         kit.chest(PadZone.INPUTS, 1, 0, Kit.ROW - 1, new ItemStack(WrenchContent.WRENCH.get()),
-                new ItemStack(BlueprintContent.CARD.get()), goggles, new ItemStack(TracePenContent.TRACE_PEN.get()),
+                new ItemStack(SettingsCardContent.CARD.get()), goggles, new ItemStack(TracePenContent.TRACE_PEN.get()),
                 new ItemStack(ZonePainterContent.ZONE_PAINTER.get()), uplink, belt,
                 new ItemStack(ProbeContent.SIGNAL_PROBE.get()), new ItemStack(CartridgeContent.PUZZLE_CARTRIDGE.get()),
                 new ItemStack(UsageContent.USAGE_REPORT_BOOK.get()),

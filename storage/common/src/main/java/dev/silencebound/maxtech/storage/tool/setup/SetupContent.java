@@ -17,7 +17,7 @@ import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
 
 /**
  * The setup blueprint (M7C item 21): the item, its components and texts, and the ghost payload. The components live
- * here rather than in {@code ModDataComponents}, as the blueprint card's do.
+ * here rather than in {@code ModDataComponents}, as the settings card's do.
  */
 public final class SetupContent {
     private static final String PREFIX = MaxtechStorage.MOD_ID + ".setup_blueprint.";
@@ -39,7 +39,7 @@ public final class SetupContent {
 
     public static final RegistryEntry<Item, SetupBlueprintItem> ITEM = ModContent.CONTENT
             .item("setup_blueprint", SetupBlueprintItem::new)
-            .model(ItemModel.flat(MaxtechStorage.id("item/setup_blueprint"))).lang("Setup Blueprint")
+            .model(ItemModel.flat(MaxtechStorage.id("item/setup_blueprint"))).lang("Setup CardSettings")
             .recipe((recipes, item) -> recipes.shaped(RecipeCategory.TOOLS, item).pattern("PMP").pattern(" L ")
                     .define('P', MaterialTags.SIGNAL_ALLOY_PLATE)
                     .define('M', MaterialTags.component("basic_memory_processor"))

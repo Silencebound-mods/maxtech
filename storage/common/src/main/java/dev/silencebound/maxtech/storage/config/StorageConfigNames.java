@@ -349,8 +349,8 @@ public final class StorageConfigNames {
         names.put("tools.cartridge", "Puzzle cartridge");
         names.put("tools.cartridge.creditPercent", "Points (% of a token)");
         names.put("tools.cartridge.difficulty", "Difficulty (0-2)");
-        names.put("tools.blueprint", "Blueprint card");
-        names.put("tools.blueprint.rowLength", "Row paste length");
+        names.put("tools.settingsCard", "Settings card");
+        names.put("tools.settingsCard.rowLength", "Row paste length");
         names.put("tools.goggles", "Network goggles");
         names.put("tools.goggles.energyCapacity", "Battery (MU)");
         names.put("tools.goggles.maxInput", "Charge per transfer (MU)");

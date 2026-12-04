@@ -4,7 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import dev.silencebound.maxtech.storage.tool.blueprint.DeviceSettings;
+import dev.silencebound.maxtech.storage.tool.settings.DeviceSettings;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -139,7 +139,7 @@ public record WorldSettings(List<ItemStack> filter, List<String> tags, int mode,
     }
 
     /**
-     * {@code worker}'s filter, tags, mode and action for the blueprint card, as the item holds them; the tool is
+     * {@code worker}'s filter, tags, mode and action for the settings card, as the item holds them; the tool is
      * contents and stays in the device. A paste keeps the device's own tool and runs {@code saved}.
      */
     public static DeviceSettings copyable(WorldWorker worker, Runnable saved) {

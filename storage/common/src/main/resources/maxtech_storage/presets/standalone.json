@@ -177,7 +177,7 @@
   "tools.probe.sampleTicks": 20,
   "tools.cartridge.creditPercent": 50,
   "tools.cartridge.difficulty": 1,
-  "tools.blueprint.rowLength": 16,
+  "tools.settingsCard.rowLength": 16,
   "tools.goggles.energyCapacity": 50000,
   "tools.goggles.maxInput": 1000,
   "tools.goggles.energyPerSecond": 10,
