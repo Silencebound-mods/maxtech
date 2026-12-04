@@ -105,6 +105,21 @@ public final class BookGroups {
         return new Variant<>(shown, new ArrayList<>(sources), rank);
     }
 
+    /**
+     * How many of each group's {@code variants} a page sends with {@code budget} entries: each group one, then the
+     * first groups as many as they have, up to {@code most}, while the budget lasts.
+     */
+    public static int[] sent(int[] variants, int budget, int most) {
+        int[] sent = new int[variants.length];
+        int left = budget;
+        for (int g = 0; g < variants.length; g++) {
+            int after = variants.length - g - 1;
+            sent[g] = Math.max(1, Math.min(Math.min(variants[g], most), left - after));
+            left -= sent[g];
+        }
+        return sent;
+    }
+
     /** Reads with functions; for tests and simple callers. */
     public static <T> Reader<T> reader(Function<T, Object> output, Function<T, Object> signature,
             Function<T, @Nullable String> source, ToIntFunction<T> rank, Predicate<T> held) {

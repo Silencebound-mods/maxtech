@@ -2768,7 +2768,7 @@
   "gui.maxtech_storage.recipe_book.rail": "Recipes",
   "gui.maxtech_storage.recipe_book.result.refused": "That recipe cannot be enabled",
   "gui.maxtech_storage.recipe_book.search": "Search recipes",
-  "gui.maxtech_storage.recipe_book.search.help": "Search tags, all must match:\n@name  mod or machine\n#tag  item tag\n>item  output (out:)\n<item  input (in:)\nmachine:name  machine only\n\"two words\"  one term",
+  "gui.maxtech_storage.recipe_book.search.help": "Search tags, all must match:\n@name  mod or machine\n#tag  tag of an output or input\n>item  output (out:)\n<item  input (in:)\n>#tag <#tag  tag of an output, of an input\nmachine:name  machine only\n\"two words\"  one term",
   "gui.maxtech_storage.recipe_book.select.all_hint": "Select all shown manual and recorded recipes; click again to clear them",
   "gui.maxtech_storage.recipe_book.select.count": "%s selected: copy them at the library core",
   "gui.maxtech_storage.recipe_book.select.hint": "Select to copy onto recipe data at the library core",

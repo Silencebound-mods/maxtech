@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.book;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.Arrays;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -40,5 +41,16 @@ class BookGroupsTest {
         BookGroups.Group<Row> iron = BookGroups.group(List.of(furnace, other, blast), READER).getFirst();
         assertEquals(List.of(blast, furnace, other), iron.variants().stream().map(BookGroups.Variant::row).toList());
         assertEquals(0, iron.variants().getFirst().rank());
+    }
+
+    @Test
+    void aPageSendsEveryGroupOneVariantWithinItsBudget() {
+        int[] full = new int[20];
+        Arrays.fill(full, 16);
+        int[] sent = BookGroups.sent(full, 100, 16);
+        assertEquals(100, Arrays.stream(sent).sum());
+        assertEquals(16, sent[0]);
+        assertEquals(1, sent[19]);
+        assertEquals(List.of(2, 16, 1), Arrays.stream(BookGroups.sent(new int[]{2, 40, 1}, 100, 16)).boxed().toList());
     }
 }
