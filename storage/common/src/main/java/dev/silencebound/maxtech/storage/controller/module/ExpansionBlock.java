@@ -68,8 +68,13 @@ public final class ExpansionBlock extends StorageDeviceBlock implements ModuleBl
 
     /**
      * Sets the expansion at {@code pos} to {@code band} if it is one and shows another; clients only, no neighbours.
+     * Not in a chunk that is not loaded (a core leaving as chunks unload would load it again); the core lights its
+     * expansions when it loads.
      */
     public static void showLoad(Level level, BlockPos pos, int band) {
+        if (!level.isLoaded(pos)) {
+            return;
+        }
         BlockState state = level.getBlockState(pos);
         if (state.getBlock() instanceof ExpansionBlock && state.getValue(LOAD) != band) {
             level.setBlock(pos, state.setValue(LOAD, band), Block.UPDATE_CLIENTS);

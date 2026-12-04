@@ -6,6 +6,8 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.controller.ControllerBlock;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.controller.ControllerStatus;
+import dev.silencebound.maxtech.storage.controller.module.ExpansionBlock;
+import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.creative.CreativeEnergyContent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -34,6 +36,7 @@ import org.jspecify.annotations.Nullable;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class ControllerUnloadGameTests {
     private static final String NO_RELOAD = "controller_unload_does_not_reload_chunk";
+    private static final String DEVICE_NO_RELOAD = "service_device_unload_does_not_reload_chunk";
     private static final int CHUNK_X = 3_040;
     private static final int CHUNK_Z = 3_040;
     private static final int Y = 100;
@@ -44,13 +47,18 @@ public final class ControllerUnloadGameTests {
     private static @Nullable Watch watch;
 
     private static final class Watch {
-        final long west = ChunkPos.asLong(CHUNK_X, CHUNK_Z);
-        final long east = ChunkPos.asLong(CHUNK_X + 1, CHUNK_Z);
+        final long west;
+        final long east;
         boolean unforced;
         /** Set once a watched chunk unloaded; from then on neither may load again. */
         boolean unloading;
         @Nullable
         String reloaded;
+
+        Watch(int x) {
+            west = ChunkPos.asLong(x, CHUNK_Z);
+            east = ChunkPos.asLong(x + 1, CHUNK_Z);
+        }
 
         boolean watches(long pos) {
             return pos == west || pos == east;
@@ -59,6 +67,7 @@ public final class ControllerUnloadGameTests {
 
     static {
         StorageTests.function(NO_RELOAD, ControllerUnloadGameTests::noReload);
+        StorageTests.function(DEVICE_NO_RELOAD, ControllerUnloadGameTests::deviceNoReload);
     }
 
     private ControllerUnloadGameTests() {
@@ -69,6 +78,7 @@ public final class ControllerUnloadGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event
                 .registerEnvironment(MaxtechStorage.id("controller_unload"));
         StorageTests.test(event, environment, NO_RELOAD, StorageTests.SMALL, 600);
+        StorageTests.test(event, environment, DEVICE_NO_RELOAD, StorageTests.SMALL, 600);
     }
 
     @SubscribeEvent
@@ -98,32 +108,66 @@ public final class ControllerUnloadGameTests {
         return ChunkLevel.fullStatus(ticketLevel).isOrAfter(FullChunkStatus.FULL);
     }
 
+    /** One network placed across the border: where its source, controller and (optional) service device go. */
+    private record Layout(BlockPos source, BlockPos controller, @Nullable BlockPos device) {
+    }
+
     private static void noReload(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        Watch current = new Watch();
-        watch = current;
-        level.setChunkForced(CHUNK_X, CHUNK_Z, true);
-        level.setChunkForced(CHUNK_X + 1, CHUNK_Z, true);
         int border = (CHUNK_X + 1) * 16;
         int z = CHUNK_Z * 16 + 4;
         // West network: source in the west chunk, controller in the east one; east network the other way round.
-        BlockPos[] controllers = {new BlockPos(border, Y, z), new BlockPos(border - 1, Y, z + 6)};
-        place(level, new BlockPos(border - 1, Y, z), CreativeEnergyContent.CREATIVE_ENERGY_SOURCE.get());
-        place(level, controllers[0], ControllerContent.CONTROLLER.get());
-        place(level, new BlockPos(border, Y, z + 6), CreativeEnergyContent.CREATIVE_ENERGY_SOURCE.get());
-        place(level, controllers[1], ControllerContent.CONTROLLER.get());
+        run(helper, CHUNK_X, new Layout(new BlockPos(border - 1, Y, z), new BlockPos(border, Y, z), null),
+                new Layout(new BlockPos(border, Y, z + 6), new BlockPos(border - 1, Y, z + 6), null));
+    }
+
+    /**
+     * The controller and its source in one chunk, a service device next to them in the other: the controller leaving
+     * (its chunk unloading first, in one of the two networks) must not load the device's chunk again either.
+     */
+    private static void deviceNoReload(GameTestHelper helper) {
+        int border = (CHUNK_X + 3) * 16;
+        int z = CHUNK_Z * 16 + 4;
+        run(helper, CHUNK_X + 2,
+                new Layout(new BlockPos(border - 2, Y, z), new BlockPos(border - 1, Y, z), new BlockPos(border, Y, z)),
+                new Layout(new BlockPos(border + 1, Y, z + 6), new BlockPos(border, Y, z + 6),
+                        new BlockPos(border - 1, Y, z + 6)));
+    }
+
+    private static boolean shown(ServerLevel level, Layout layout) {
+        BlockPos device = layout.device();
+        if (device != null && level.getBlockState(device).getValue(ExpansionBlock.LOAD) != 1) {
+            return false;
+        }
+        return level.getBlockState(layout.controller()).getValue(ControllerBlock.STATUS) == ControllerStatus.ONLINE;
+    }
+
+    private static void run(GameTestHelper helper, int chunkX, Layout... layouts) {
+        ServerLevel level = helper.getLevel();
+        Watch current = new Watch(chunkX);
+        watch = current;
+        level.setChunkForced(chunkX, CHUNK_Z, true);
+        level.setChunkForced(chunkX + 1, CHUNK_Z, true);
+        for (Layout layout : layouts) {
+            place(level, layout.source(), CreativeEnergyContent.CREATIVE_ENERGY_SOURCE.get());
+            place(level, layout.controller(), ControllerContent.CONTROLLER.get());
+            BlockPos device = layout.device();
+            if (device != null) {
+                place(level, device, ExpansionContent.WIRELESS_ACCESS_MOUNT.get());
+            }
+        }
         int[] settled = {-1};
+        boolean[] reforced = {false};
         helper.onEachTick(() -> {
             if (!current.unforced) {
-                for (BlockPos controller : controllers) {
-                    if (level.getBlockState(controller).getValue(ControllerBlock.STATUS) != ControllerStatus.ONLINE) {
+                for (Layout layout : layouts) {
+                    if (!shown(level, layout)) {
                         return;
                     }
                 }
-                // Both online on their source: unloading the source's chunk turns them off.
+                // All online on their source: unloading the source's chunk turns them off.
                 current.unforced = true;
-                level.setChunkForced(CHUNK_X, CHUNK_Z, false);
-                level.setChunkForced(CHUNK_X + 1, CHUNK_Z, false);
+                level.setChunkForced(chunkX, CHUNK_Z, false);
+                level.setChunkForced(chunkX + 1, CHUNK_Z, false);
                 return;
             }
             String reloaded = current.reloaded;
@@ -132,12 +176,24 @@ public final class ControllerUnloadGameTests {
                 helper.fail("a chunk loaded again while it unloaded: " + reloaded);
                 return;
             }
-            boolean gone = !level.hasChunk(CHUNK_X, CHUNK_Z) && !level.hasChunk(CHUNK_X + 1, CHUNK_Z);
+            if (reforced[0]) {
+                // Back in memory: what the unloaded chunk could not show must have been worked out again.
+                for (Layout layout : layouts) {
+                    if (!shown(level, layout)) {
+                        return;
+                    }
+                }
+                helper.succeed();
+                return;
+            }
+            boolean gone = !level.hasChunk(chunkX, CHUNK_Z) && !level.hasChunk(chunkX + 1, CHUNK_Z);
             if (gone && settled[0] < 0) {
                 settled[0] = 0;
             } else if (settled[0] >= 0 && ++settled[0] >= SETTLE) {
                 watch = null;
-                helper.succeed();
+                reforced[0] = true;
+                level.setChunkForced(chunkX, CHUNK_Z, true);
+                level.setChunkForced(chunkX + 1, CHUNK_Z, true);
             }
         });
     }
