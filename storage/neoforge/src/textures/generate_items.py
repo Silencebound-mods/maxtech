@@ -1046,7 +1046,7 @@ def outputs():
     o["void_overflow_addon"] = card("tantalum", "void", "void")
     o["speed_card"] = card("steel", "speed", "lumen")
     o["crafting_card"] = card("steel", "crafting", "lumen")
-    o["blueprint_card"] = card("steel", "blueprint", "data")
+    o["settings_card"] = card("steel", "blueprint", "data")
     o["logic_card"] = logic_card()
     o["batch_amplifier_card"] = card("steel", "batch", "lumen")
     o["efficiency_core_card"] = card("steel", "bolt", "green")

@@ -1,4 +1,4 @@
-package dev.silencebound.maxtech.storage.tool.blueprint;
+package dev.silencebound.maxtech.storage.tool.settings;
 
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
@@ -19,13 +19,14 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 
 /**
- * The blueprint card (M6e): copies a device's settings and pastes them onto devices of the same kind. Used on a device
+ * The settings card (M6e): copies a device's settings and pastes them onto devices of the same kind. Used on a device
  * while empty, or on a device of another kind, it copies; used on a device of the card's kind it pastes, and sneak-used
- * it pastes along the row of such devices ({@link Blueprints#pasteRow}, at most {@code tools.blueprint.rowLength}).
- * Sneak-used in the air it forgets what it holds. Every copy and paste needs full access to the device.
+ * it pastes along the row of such devices ({@link SettingsCards#pasteRow}, at most
+ * {@code tools.settingsCard.rowLength}). Sneak-used in the air it forgets what it holds. Every copy and paste needs
+ * full access to the device.
  */
-public final class BlueprintCardItem extends Item {
-    public BlueprintCardItem(Properties properties) {
+public final class SettingsCardItem extends Item {
+    public SettingsCardItem(Properties properties) {
         super(properties.stacksTo(1));
     }
 
@@ -44,45 +45,46 @@ public final class BlueprintCardItem extends Item {
 
     /** The card used on the block at {@code pos}; see the class comment. Both sides; changes only on the server. */
     public static InteractionResult use(Level level, BlockPos pos, BlockHitResult hit, Player player, ItemStack stack) {
-        SettingsCopyable device = Blueprints.at(level, pos, hit);
+        SettingsCopyable device = SettingsCards.at(level, pos, hit);
         if (device == null) {
             return InteractionResult.PASS;
         }
         if (level.isClientSide()) {
             return InteractionResult.SUCCESS;
         }
-        Blueprint held = stack.get(BlueprintContent.BLUEPRINT.get());
-        boolean fits = held != null && Blueprints.fits(device, held);
+        CardSettings held = stack.get(SettingsCardContent.SETTINGS.get());
+        boolean fits = held != null && SettingsCards.fits(device, held);
         if (held != null && !fits && player.isSecondaryUseActive()) {
-            player.displayClientMessage(Component.translatable(BlueprintContent.WRONG_KIND_KEY, kindName(held),
+            player.displayClientMessage(Component.translatable(SettingsCardContent.WRONG_KIND_KEY, kindName(held),
                     Component.translatable(DeviceSettings.storedKey(device.copyableSettings().kind()))), true);
             return InteractionResult.SUCCESS;
         }
         if (held == null || !fits) {
             if (!NetworkAccess.canConfigure(player, device)) {
-                player.displayClientMessage(Component.translatable(BlueprintContent.DENIED_KEY), true);
+                player.displayClientMessage(Component.translatable(SettingsCardContent.DENIED_KEY), true);
                 return InteractionResult.SUCCESS;
             }
-            Blueprint copied = Blueprints.copy(device);
-            stack.set(BlueprintContent.BLUEPRINT.get(), copied);
-            player.displayClientMessage(Component.translatable(BlueprintContent.COPIED_KEY, kindName(copied)), true);
+            CardSettings copied = SettingsCards.copy(device);
+            stack.set(SettingsCardContent.SETTINGS.get(), copied);
+            player.displayClientMessage(Component.translatable(SettingsCardContent.COPIED_KEY, kindName(copied)), true);
             return InteractionResult.SUCCESS;
         }
         if (player.isSecondaryUseActive()) {
-            Blueprints.Result result = Blueprints.pasteRow(player, level, pos, hit.getDirection(), device, held,
-                    StorageServerConfig.BLUEPRINT_ROW_LENGTH.getAsInt());
+            SettingsCards.Result result = SettingsCards.pasteRow(player, level, pos, hit.getDirection(), device, held,
+                    StorageServerConfig.SETTINGS_CARD_ROW_LENGTH.getAsInt());
             player.displayClientMessage(result.denied() == 0
-                    ? Component.translatable(BlueprintContent.PASTED_ROW_KEY, result.pasted())
-                    : Component.translatable(BlueprintContent.PASTED_ROW_DENIED_KEY, result.pasted(), result.denied()),
+                    ? Component.translatable(SettingsCardContent.PASTED_ROW_KEY, result.pasted())
+                    : Component.translatable(SettingsCardContent.PASTED_ROW_DENIED_KEY, result.pasted(),
+                            result.denied()),
                     true);
             return InteractionResult.SUCCESS;
         }
         if (!NetworkAccess.canConfigure(player, device)) {
-            player.displayClientMessage(Component.translatable(BlueprintContent.DENIED_KEY), true);
+            player.displayClientMessage(Component.translatable(SettingsCardContent.DENIED_KEY), true);
             return InteractionResult.SUCCESS;
         }
-        Blueprints.paste(device, held);
-        player.displayClientMessage(Component.translatable(BlueprintContent.PASTED_KEY, kindName(held)), true);
+        SettingsCards.paste(device, held);
+        player.displayClientMessage(Component.translatable(SettingsCardContent.PASTED_KEY, kindName(held)), true);
         return InteractionResult.SUCCESS;
     }
 
@@ -94,12 +96,12 @@ public final class BlueprintCardItem extends Item {
 
     private InteractionResult portUse(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (!player.isSecondaryUseActive() || !stack.has(BlueprintContent.BLUEPRINT.get())) {
+        if (!player.isSecondaryUseActive() || !stack.has(SettingsCardContent.SETTINGS.get())) {
             return InteractionResult.PASS;
         }
         if (!level.isClientSide()) {
-            stack.remove(BlueprintContent.BLUEPRINT.get());
-            player.displayClientMessage(Component.translatable(BlueprintContent.CLEARED_KEY), true);
+            stack.remove(SettingsCardContent.SETTINGS.get());
+            player.displayClientMessage(Component.translatable(SettingsCardContent.CLEARED_KEY), true);
         }
         return InteractionResult.SUCCESS;
     }
@@ -107,16 +109,16 @@ public final class BlueprintCardItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> portLines, TooltipFlag flag) {
         Consumer<Component> lines = portLines::add;
-        Blueprint held = stack.get(BlueprintContent.BLUEPRINT.get());
+        CardSettings held = stack.get(SettingsCardContent.SETTINGS.get());
         if (held == null) {
-            lines.accept(Component.translatable(BlueprintContent.TOOLTIP_EMPTY_KEY).withStyle(ChatFormatting.GRAY));
+            lines.accept(Component.translatable(SettingsCardContent.TOOLTIP_EMPTY_KEY).withStyle(ChatFormatting.GRAY));
             return;
         }
-        lines.accept(Component.translatable(BlueprintContent.TOOLTIP_HELD_KEY, kindName(held)));
-        lines.accept(Component.translatable(BlueprintContent.TOOLTIP_USE_KEY).withStyle(ChatFormatting.GRAY));
+        lines.accept(Component.translatable(SettingsCardContent.TOOLTIP_HELD_KEY, kindName(held)));
+        lines.accept(Component.translatable(SettingsCardContent.TOOLTIP_USE_KEY).withStyle(ChatFormatting.GRAY));
     }
 
-    private static Component kindName(Blueprint blueprint) {
-        return Component.translatable(DeviceSettings.storedKey(blueprint.kind()));
+    private static Component kindName(CardSettings settings) {
+        return Component.translatable(DeviceSettings.storedKey(settings.kind()));
     }
 }

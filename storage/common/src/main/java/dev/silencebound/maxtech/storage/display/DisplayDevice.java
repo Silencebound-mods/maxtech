@@ -2,8 +2,8 @@ package dev.silencebound.maxtech.storage.display;
 
 import dev.silencebound.maxtech.storage.network.ChannelFree;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import dev.silencebound.maxtech.storage.tool.blueprint.DeviceSettings;
-import dev.silencebound.maxtech.storage.tool.blueprint.SettingsCopyable;
+import dev.silencebound.maxtech.storage.tool.settings.DeviceSettings;
+import dev.silencebound.maxtech.storage.tool.settings.SettingsCopyable;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.world.entity.player.Player;
 
@@ -28,7 +28,7 @@ public interface DisplayDevice extends SettingsCopyable, ChannelFree {
     /** Whether {@code player} may keep the GUI open: the screen is still there and in reach. */
     boolean stillValid(Player player);
 
-    /** The display settings for the blueprint card, as the item holds them; a panel's paste covers its whole wall. */
+    /** The display settings for the settings card, as the item holds them; a panel's paste covers its whole wall. */
     @Override
     default DeviceSettings copyableSettings() {
         return new DeviceSettings(DeviceSettings.kind("display"), () -> {

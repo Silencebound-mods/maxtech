@@ -17,7 +17,7 @@ import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
 
 /**
  * The setup blueprint (M7C item 21): the item, its components and texts, and the ghost payload. The components live
- * here rather than in {@code ModDataComponents}, as the blueprint card's do.
+ * here rather than in {@code ModDataComponents}, as the settings card's do.
  */
 public final class SetupContent {
     private static final String PREFIX = MaxtechStorage.MOD_ID + ".setup_blueprint.";

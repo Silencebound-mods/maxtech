@@ -63,7 +63,7 @@ import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterContent;
 import dev.silencebound.maxtech.storage.togglebus.ToggleBusContent;
 import dev.silencebound.maxtech.storage.tool.belt.BeltContent;
 import dev.silencebound.maxtech.storage.tool.canister.CanisterContent;
-import dev.silencebound.maxtech.storage.tool.blueprint.BlueprintContent;
+import dev.silencebound.maxtech.storage.tool.settings.SettingsCardContent;
 import dev.silencebound.maxtech.storage.tool.carried.CarriedContent;
 import dev.silencebound.maxtech.storage.tool.cartridge.CartridgeContent;
 import dev.silencebound.maxtech.storage.tool.copier.CopierContent;
@@ -147,7 +147,7 @@ public final class ModContent {
         UsageContent.init();
         WrenchContent.init();
         CopierContent.init();
-        BlueprintContent.init();
+        SettingsCardContent.init();
         SetupContent.init();
         QuarantineContent.init();
         GogglesContent.init();

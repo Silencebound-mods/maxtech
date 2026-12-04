@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "maxtech_storage:blueprint_card"
+        "recipe": "maxtech_storage:settings_card"
       },
       "trigger": "minecraft:recipe_unlocked"
     }
@@ -26,7 +26,7 @@
   ],
   "rewards": {
     "recipes": [
-      "maxtech_storage:blueprint_card"
+      "maxtech_storage:settings_card"
     ]
   }
 }
