@@ -22,6 +22,7 @@ import dev.silencebound.maxtech.storage.hologram.ProjectorMenu;
 import dev.silencebound.maxtech.storage.hologram.ProjectorSettings;
 import dev.silencebound.maxtech.storage.hologram.client.ProjectionData;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
+import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.research.StorageResearch;
 import java.util.List;
 import java.util.function.Consumer;
@@ -33,7 +34,12 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 
@@ -41,7 +47,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
  * Hologram projectors' server side: a lit projector draws network energy and goes dark when the network runs dry;
  * projection needs the Holographic Displays research; neighbours merge into one group whose lead projects; the
  * projection screen takes only steps within the group's size and only from players who may configure it; settings
- * survive a save and a saved size larger than the group is cut down. Rendering is not tested here.
+ * survive a save and a saved size larger than the group is cut down; a broken projector drops its settings, and placing
+ * them on a smaller projector fits them to its size. Rendering is not tested here.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class HologramGameTests {
@@ -53,6 +60,9 @@ public final class HologramGameTests {
     private static final String MENU = "holo_projector_menu_validates";
     private static final String SAVE = "holo_projector_settings_save";
     private static final String DATA = "holo_projection_data";
+    private static final String FIRST = "holo_projector_pays_first_interval";
+    private static final String DROP = "holo_projector_drop_keeps_settings";
+    private static final String FIT = "holo_projector_drop_fits_tier";
 
     static {
         TestStorage.init();
@@ -63,6 +73,9 @@ public final class HologramGameTests {
         register(MENU, HologramGameTests::menu);
         register(SAVE, HologramGameTests::save);
         register(DATA, HologramGameTests::data);
+        register(FIRST, HologramGameTests::firstInterval);
+        register(DROP, HologramGameTests::drop);
+        register(FIT, HologramGameTests::fit);
     }
 
     private HologramGameTests() {
@@ -82,6 +95,9 @@ public final class HologramGameTests {
         StorageTests.test(event, plain, MENU, STRUCTURE, 100);
         StorageTests.test(event, plain, SAVE, STRUCTURE, 100);
         StorageTests.test(event, plain, DATA, STRUCTURE, 20);
+        StorageTests.test(event, plain, FIRST, STRUCTURE, 200);
+        StorageTests.test(event, plain, DROP, STRUCTURE, 100);
+        StorageTests.test(event, plain, FIT, STRUCTURE, 100);
     }
 
     static HologramProjectorBlockEntity projector(GameTestHelper helper, BlockPos pos, Block block, Direction facing) {
@@ -104,6 +120,7 @@ public final class HologramGameTests {
         long[] start = new long[2];
         helper.startSequence().thenExecute(() -> NetworkGameTests.power(helper, CORE, 100_000))
                 .thenWaitUntil(() -> helper.assertTrue(projector.lit(), "lit on a powered network")).thenExecute(() -> {
+                    helper.assertTrue(projector.worker().isStarted(), "a lit panel's screen runs");
                     start[0] = projector.drained();
                     start[1] = NetworkGameTests.controllerEntity(helper, CORE).buffer().stored();
                 }).thenIdle(45).thenExecute(() -> {
@@ -118,6 +135,7 @@ public final class HologramGameTests {
                             "the default draw of one 2 x 1 panel");
                     NetworkGameTests.controllerEntity(helper, CORE).buffer().load(0);
                 }).thenWaitUntil(() -> helper.assertFalse(projector.lit(), "dark once the network cannot pay"))
+                .thenExecute(() -> helper.assertFalse(projector.worker().isStarted(), "a dark panel's screen stops"))
                 .thenSucceed();
     }
 
@@ -133,10 +151,13 @@ public final class HologramGameTests {
                 .thenExecute(() -> {
                     helper.assertFalse(projector.lit(), "dark without the research");
                     helper.assertValueEqual(projector.drained(), 0L, "nothing drawn while dark for research");
+                    helper.assertFalse(projector.worker().isStarted(), "no screen work while unresearched");
                     helper.assertValueEqual(
                             Research.grant(StorageResearch.team(owner), MaxtechStorage.id("holo_displays")),
                             Research.Result.DONE, "research granted");
-                }).thenWaitUntil(() -> helper.assertTrue(projector.lit(), "lit once researched")).thenSucceed();
+                }).thenWaitUntil(() -> helper.assertTrue(projector.lit(), "lit once researched"))
+                .thenExecute(() -> helper.assertTrue(projector.worker().isStarted(), "the screen runs once lit"))
+                .thenSucceed();
     }
 
     /**
@@ -267,6 +288,133 @@ public final class HologramGameTests {
                 .withItem(StorageKeys.of(ItemKey.of(Items.OAK_LOG)));
         helper.assertValueEqual(ProjectionData.item(counted, view), Items.OAK_LOG, "the counted item");
         helper.assertValueEqual(ProjectionData.itemValue(counted, view), 7L, "with the value of the screen");
+        DisplayView empty = new DisplayView();
+        helper.assertTrue(ProjectionData.item(top, empty) == null, "nothing spins on an empty screen");
+        ProjectionData.chart(empty, chart);
+        helper.assertValueEqual(chart.count(), 0, "no columns on an empty screen");
+        // Without top items the chart shows the newest points of the value's window against the maximum.
+        DisplayView window = new DisplayView();
+        for (int t = 0; t < 15; t++) {
+            window.update(DisplayUpdate.ONLINE, (t + 1) * 10L, 200);
+            window.sample(t, 1);
+        }
+        ProjectionData.chart(window, chart);
+        helper.assertValueEqual(chart.count(), 12, "the newest 12 points");
+        helper.assertValueEqual(chart.target(11), 0.75F, "the newest point, 150 of 200");
+        helper.assertValueEqual(chart.target(0), 0.2F, "the oldest shown point, 40 of 200");
         helper.succeed();
+    }
+
+    /**
+     * A network holding less than the first interval's draw keeps the panel dark and pays nothing; with enough stored
+     * it pays that interval in advance and lights.
+     */
+    private static void firstInterval(GameTestHelper helper) {
+        helper.setBlock(CORE, ControllerContent.CONTROLLER.get());
+        HologramProjectorBlockEntity projector = projector(helper, CORE.east(), ProjectorContent.BASIC.get(),
+                Direction.NORTH);
+        // A 3 x 3 panel draws more per second than the smallest operation costs, so the network counts as powered.
+        projector.setProjector(
+                projector.projector().with(ProjectorSettings.Field.WIDTH, 3).with(ProjectorSettings.Field.HEIGHT, 3));
+        long rate = projector.drawPerSecond();
+        helper.startSequence().thenExecute(() -> NetworkGameTests.power(helper, CORE, rate - 1))
+                .thenExecuteFor(45, () -> helper.assertFalse(projector.lit(), "dark below one interval's draw"))
+                .thenExecute(() -> {
+                    NetworkState network = projector.network();
+                    helper.assertTrue(network != null && network.isPowered(), "powered with " + (rate - 1) + " MU");
+                    helper.assertValueEqual(projector.drained(), 0L, "nothing paid while dark");
+                    NetworkGameTests.power(helper, CORE, 100_000);
+                }).thenWaitUntil(() -> helper.assertTrue(projector.lit(), "lit once the network can pay"))
+                .thenExecute(() -> helper.assertTrue(projector.drained() >= rate,
+                        "the first interval paid in advance: " + projector.drained() + " MU at " + rate + " MU/s"))
+                .thenSucceed();
+    }
+
+    /** A broken projector drops its placement and content; placed again, the new projector has both. */
+    private static void drop(GameTestHelper helper) {
+        BlockPos from = new BlockPos(2, 1, 2);
+        BlockPos to = new BlockPos(20, 1, 20);
+        HologramProjectorBlockEntity projector = projector(helper, from, ProjectorContent.BASIC.get(), Direction.EAST);
+        ProjectorSettings set = new ProjectorSettings(3, 2, -15, 20, 5, 30, -10, true, false, false,
+                ProjectionStyle.PANEL);
+        DisplaySettings shown = DisplaySettings.DEFAULT.withSource(DisplaySourceKind.POWER_IN).withAccent(2);
+        helper.startSequence().thenIdle(2).thenExecute(() -> {
+            projector.setProjector(set);
+            projector.applySettings(shown);
+            place(helper, breakForDrop(helper, from), to);
+        }).thenWaitUntil(() -> helper.assertValueEqual(at(helper, to).projector(), set, "placement after placing"))
+                .thenExecute(() -> helper.assertValueEqual(at(helper, to).settings(), shown, "content after placing"))
+                .thenSucceed();
+    }
+
+    /**
+     * The lead of a 16-projector group projecting 59 x 11 drops those settings; placed alone as a basic projector they
+     * fit its 3 x 3, as an advanced one its 8 x 8. The rest of the group re-forms within its new size.
+     */
+    private static void fit(GameTestHelper helper) {
+        // Facing north, the viewer's left is east: the lead is the east end of the bottom row.
+        BlockPos lead = new BlockPos(9, 1, 2);
+        projector(helper, lead, ProjectorContent.BASIC.get(), Direction.NORTH);
+        for (int dx = 0; dx < 8; dx++) {
+            if (dx > 0) {
+                projector(helper, lead.west(dx), ProjectorContent.ADVANCED.get(), Direction.NORTH);
+            }
+            projector(helper, lead.west(dx).above(), ProjectorContent.ADVANCED.get(), Direction.NORTH);
+        }
+        BlockPos basicAt = new BlockPos(20, 1, 20);
+        BlockPos advancedAt = new BlockPos(30, 1, 20);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(
+                        at(helper, lead).groupColumns() * at(helper, lead).groupRows(), 16, "one group of 16"))
+                .thenExecute(() -> {
+                    HologramProjectorBlockEntity first = at(helper, lead);
+                    helper.assertValueEqual(first.capWidth(), 3 + 7 * 8, "the row's width");
+                    helper.assertValueEqual(first.capHeight(), 3 + 8, "the left column's height");
+                    first.setProjector(first.projector().with(ProjectorSettings.Field.WIDTH, 59)
+                            .with(ProjectorSettings.Field.HEIGHT, 11));
+                    helper.assertValueEqual(first.projector().width(), 59, "the group's panel");
+                    ItemStack dropped = breakForDrop(helper, lead);
+                    ProjectorSettings carried = dropped.get(ProjectorContent.SETTINGS.get());
+                    helper.assertTrue(carried != null && carried.width() == 59 && carried.height() == 11,
+                            "the drop carries 59 x 11: " + carried);
+                    ItemStack advanced = new ItemStack(ProjectorContent.ADVANCED.get());
+                    advanced.applyComponents(dropped.getComponentsPatch());
+                    place(helper, dropped, basicAt);
+                    place(helper, advanced, advancedAt);
+                }).thenIdle(3).thenExecute(() -> {
+                    ProjectorSettings basic = at(helper, basicAt).projector();
+                    helper.assertTrue(basic.width() == 3 && basic.height() == 3,
+                            "a lone basic projects 3 x 3: " + basic);
+                    ProjectorSettings advanced = at(helper, advancedAt).projector();
+                    helper.assertTrue(advanced.width() == 8 && advanced.height() == 8,
+                            "a lone advanced projects 8 x 8: " + advanced);
+                    HologramProjectorBlockEntity next = at(helper, lead.west()).leadEntity();
+                    helper.assertTrue(next.capWidth() < 59, "the rest re-formed without the lead");
+                    helper.assertTrue(
+                            next.projector().width() <= next.capWidth()
+                                    && next.projector().height() <= next.capHeight(),
+                            "the new lead's panel fits its group");
+                }).thenSucceed();
+    }
+
+    /** What breaking the projector at {@code pos} drops (its one item), with the block then removed. */
+    private static ItemStack breakForDrop(GameTestHelper helper, BlockPos pos) {
+        BlockPos absolute = helper.absolutePos(pos);
+        List<ItemStack> drops = Block.getDrops(helper.getBlockState(pos), helper.getLevel(), absolute, at(helper, pos),
+                null, ItemStack.EMPTY);
+        helper.assertValueEqual(drops.size(), 1, "one drop");
+        helper.setBlock(pos, Blocks.AIR);
+        return drops.getFirst();
+    }
+
+    /** Places {@code stack} at {@code pos} as a player would. */
+    private static void place(GameTestHelper helper, ItemStack stack, BlockPos pos) {
+        ServerPlayer placer = NetworkGameTests.player(helper.getLevel(), "holo_placer");
+        BlockPos target = helper.absolutePos(pos);
+        placer.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        helper.assertTrue(
+                stack.useOn(new UseOnContext(helper.getLevel(), placer, InteractionHand.MAIN_HAND, stack,
+                        new BlockHitResult(target.getCenter(), Direction.UP, target, false))).consumesAction(),
+                "placing " + stack);
     }
 }

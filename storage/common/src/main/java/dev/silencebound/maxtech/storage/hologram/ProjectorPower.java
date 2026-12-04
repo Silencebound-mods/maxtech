@@ -10,12 +10,14 @@ import dev.silencebound.maxtech.storage.world.WorldGate;
 import net.minecraft.server.level.ServerLevel;
 
 /**
- * A group lead's energy draw: a task on its network's scheduler that, every {@link #INTERVAL_TICKS}, takes the MU owed
- * since the last payment from the network ({@link #drawPerSecond}: a flat amount per projector plus an amount per block
- * of panel area, {@code holograms.energyPerProjector} and {@code holograms.energyPerPanelBlock}). The panel is lit only
- * while the network pays in full and the owner's team has the {@code hologram_projector} unlock (Holographic Displays
- * research); otherwise it goes dark. Off a network the task waits until the network changes and owes nothing for the
- * time between; without the research it waits until research may have completed. Members other than the lead pay
+ * A group lead's energy draw: a task on its network's scheduler that runs once every {@link #INTERVAL_TICKS} per lead
+ * and takes the MU owed since the last payment from the network ({@link #drawPerSecond}: a flat amount per projector
+ * plus an amount per block of panel area, {@code holograms.energyPerProjector} and
+ * {@code holograms.energyPerPanelBlock}). A dark panel lights only once the powered network pays its first interval in
+ * advance, so there is no free first second; it stays lit while the network pays in full and the owner's team has the
+ * {@code hologram_projector} unlock (Holographic Displays research), and goes dark otherwise. A failed payment starts
+ * over with the advance. Off a network or stopped, the task waits and owes nothing for the time between
+ * ({@link #reset}); without the research it waits until research may have completed. Members other than the lead pay
  * nothing. Server thread.
  */
 final class ProjectorPower implements StorageTask {
@@ -59,6 +61,12 @@ final class ProjectorPower implements StorageTask {
         projector.wake(this);
     }
 
+    /** The network changed or the projector was stopped: the next run pays the first interval in advance again. */
+    void reset() {
+        paidUntil = -1;
+        carry = 0;
+    }
+
     /** The projector is gone: it no longer waits for research. */
     void removed() {
         gate.removed();
@@ -80,33 +88,46 @@ final class ProjectorPower implements StorageTask {
             projector.setLit(false);
             return WAIT;
         }
-        if (paidUntil < 0 || gameTime < paidUntil) {
-            // First run since joining a network: light up if the network has any energy, pay from the next run on.
-            paidUntil = gameTime;
+        NetworkState network = transfer.network();
+        if (paidUntil < 0) {
+            // Dark until the network pays the first interval in advance.
             carry = 0;
-            projector.setLit(hasEnergy(transfer.network()));
+            boolean paid = network.isPowered() && pay(network, owed(INTERVAL_TICKS));
+            paidUntil = paid ? gameTime + INTERVAL_TICKS : -1;
+            projector.setLit(paid);
             return INTERVAL_TICKS;
         }
-        long ticks = gameTime - paidUntil;
-        long rate = drawPerSecond();
-        long twentieths = rate > 0 && ticks > (Long.MAX_VALUE - carry) / rate ? Long.MAX_VALUE : ticks * rate + carry;
-        long owed = twentieths / 20;
-        carry = twentieths % 20;
-        paidUntil = gameTime;
-        boolean paid = owed <= 0;
+        if (gameTime < paidUntil) {
+            // Woken inside an interval already paid for.
+            return (int) Math.min(INTERVAL_TICKS, paidUntil - gameTime);
+        }
+        boolean paid = network.isPowered() && pay(network, owed(gameTime - paidUntil));
+        paidUntil = paid ? gameTime : -1;
         if (!paid) {
-            FeBuffer buffer = transfer.network().energyBuffer();
-            paid = buffer != null && buffer.tryConsume(owed);
-            if (paid) {
-                drained += owed;
-            }
+            carry = 0;
         }
         projector.setLit(paid);
         return INTERVAL_TICKS;
     }
 
-    private static boolean hasEnergy(NetworkState network) {
+    /** MU owed for {@code ticks} at the current rate, keeping the part below a whole unit in {@link #carry}. */
+    private long owed(long ticks) {
+        long rate = drawPerSecond();
+        long twentieths = rate > 0 && ticks > (Long.MAX_VALUE - carry) / rate ? Long.MAX_VALUE : ticks * rate + carry;
+        carry = twentieths % 20;
+        return twentieths / 20;
+    }
+
+    /** Takes {@code owed} MU from the network's buffer, all or nothing. */
+    private boolean pay(NetworkState network, long owed) {
+        if (owed <= 0) {
+            return true;
+        }
         FeBuffer buffer = network.energyBuffer();
-        return buffer != null && buffer.stored() > 0;
+        if (buffer == null || !buffer.tryConsume(owed)) {
+            return false;
+        }
+        drained += owed;
+        return true;
     }
 }
