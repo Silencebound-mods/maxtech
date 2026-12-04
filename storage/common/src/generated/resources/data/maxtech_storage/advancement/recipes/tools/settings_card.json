@@ -1,11 +1,11 @@
 {
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_basic_memory_processor": {
+    "has_basic_logic_processor": {
       "conditions": {
         "items": [
           {
-            "items": "#maxtech_storage:basic_memory_processor"
+            "items": "#maxtech_storage:basic_logic_processor"
           }
         ]
       },
@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "maxtech_storage:setup_blueprint"
+        "recipe": "maxtech_storage:settings_card"
       },
       "trigger": "minecraft:recipe_unlocked"
     }
@@ -21,12 +21,12 @@
   "requirements": [
     [
       "has_the_recipe",
-      "has_basic_memory_processor"
+      "has_basic_logic_processor"
     ]
   ],
   "rewards": {
     "recipes": [
-      "maxtech_storage:setup_blueprint"
+      "maxtech_storage:settings_card"
     ]
   }
 }

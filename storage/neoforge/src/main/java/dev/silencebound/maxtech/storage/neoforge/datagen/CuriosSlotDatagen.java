@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge.datagen;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.tool.goggles.GogglesContent;
 import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.logic.remote.RemoteContent;
 import dev.silencebound.maxtech.storage.neoforge.compat.curios.CuriosSlots;
@@ -23,8 +24,8 @@ import net.neoforged.neoforge.common.data.ExistingFileHelper;
 import net.neoforged.neoforge.common.data.JsonCodecProvider;
 
 /**
- * Storage's Curios data ({@link CuriosSlots}): its gadgets in Curios' preset item tags, and the belt and charm slots
- * given to players. Both are plain data that only Curios reads, so they ship whether or not Curios is installed.
+ * Storage's Curios data ({@link CuriosSlots}): its gadgets in Curios' preset item tags, and the belt, charm and head
+ * slots given to players. Both are plain data that only Curios reads, so they ship whether or not Curios is installed.
  */
 final class CuriosSlotDatagen {
     private CuriosSlotDatagen() {
@@ -40,7 +41,7 @@ final class CuriosSlotDatagen {
                 .apply(instance, EntitySlots::new));
     }
 
-    /** Gives players the belt and charm slots ({@code data/maxtech_storage/curios/entities/}). */
+    /** Gives players the belt, charm and head slots ({@code data/maxtech_storage/curios/entities/}). */
     static final class Entities extends JsonCodecProvider<EntitySlots> {
         Entities(PackOutput output, CompletableFuture<HolderLookup.Provider> registries,
                 ExistingFileHelper existingFileHelper) {
@@ -50,8 +51,8 @@ final class CuriosSlotDatagen {
 
         @Override
         protected void gather() {
-            unconditional(MaxtechStorage.id("storage_gadgets"),
-                    new EntitySlots(List.of("minecraft:player"), List.of(CuriosSlots.BELT, CuriosSlots.CHARM)));
+            unconditional(MaxtechStorage.id("storage_gadgets"), new EntitySlots(List.of("minecraft:player"),
+                    List.of(CuriosSlots.BELT, CuriosSlots.CHARM, CuriosSlots.HEAD)));
         }
 
         @Override
@@ -71,6 +72,7 @@ final class CuriosSlotDatagen {
         @Override
         protected void addTags(HolderLookup.Provider registries) {
             tag(CuriosSlots.BELT_TAG).add(BeltContent.RESTOCK_BELT.get());
+            tag(CuriosSlots.HEAD_TAG).add(GogglesContent.NETWORK_GOGGLES.get());
             tag(CuriosSlots.CHARM_TAG).add(SignalContent.WIRELESS_TERMINAL.get(), CraftingTabletContent.TABLET.get(),
                     RemoteContent.REMOTE.get(), UplinkContent.POCKET_UPLINK.get(),
                     CellContent.PORTABLE_STORAGE_CELL.get(), UniversalContent.UNIVERSAL_TERMINAL.get());

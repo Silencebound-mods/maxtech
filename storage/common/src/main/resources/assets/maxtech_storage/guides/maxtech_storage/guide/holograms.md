@@ -27,6 +27,18 @@ Use a projector to set the panel's size, offset, distance, rotation and tilt (sn
 colour, scanlines and whether it turns to face the player. **Content...** opens the display settings for what it shows.
 There are no handles in the world.
 
+**Style** picks how the content shows: a flat panel, a spinning render of the item it shows (the counted item or the
+top item) with its value below, or a 3D bar chart of its top items, or of its value over the last minutes, rising from
+the projector.
+
+## Clicking a panel
+
+A lit panel under the cursor glows brighter. Use it to open what it shows: a terminal for item counts, top items and
+storage use (searching for the item shown), a CPU's view for crafting panels. On a task board, alarm panel or material
+list a click works on the row as on a display wall. Each needs access to the network; nothing is typed on a panel.
+
+## Merging
+
 Projectors placed side by side or stacked, facing the same way, merge into one screen: its width is what the bottom row
 projects together, its height what the left column projects. Set one to **Stands alone** to keep it out.
 

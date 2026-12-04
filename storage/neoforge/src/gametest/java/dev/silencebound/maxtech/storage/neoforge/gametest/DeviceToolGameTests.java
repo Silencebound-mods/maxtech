@@ -11,11 +11,16 @@ import dev.silencebound.maxtech.lib.shim.gametest.TestData;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.storage.cell.CellContent;
+import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperBlockEntity;
+import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperContent;
+import dev.silencebound.maxtech.storage.crafting.stock.StockRule;
 import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
 import dev.silencebound.maxtech.storage.drive.DriveContent;
 import dev.silencebound.maxtech.storage.iface.InterfaceBlockEntity;
 import dev.silencebound.maxtech.storage.iface.InterfaceContent;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.port.PortBlock;
 import dev.silencebound.maxtech.storage.port.PortBlockEntity;
@@ -23,10 +28,15 @@ import dev.silencebound.maxtech.storage.port.PortContent;
 import dev.silencebound.maxtech.storage.port.PortMode;
 import dev.silencebound.maxtech.storage.port.PortPart;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import dev.silencebound.maxtech.storage.tool.blueprint.Blueprint;
-import dev.silencebound.maxtech.storage.tool.blueprint.BlueprintContent;
-import dev.silencebound.maxtech.storage.tool.blueprint.Blueprints;
-import dev.silencebound.maxtech.storage.tool.blueprint.DeviceSettings;
+import dev.silencebound.maxtech.storage.sensor.SensorBlock;
+import dev.silencebound.maxtech.storage.sensor.SensorBlockEntity;
+import dev.silencebound.maxtech.storage.sensor.SensorContent;
+import dev.silencebound.maxtech.storage.sensor.SensorPoll;
+import dev.silencebound.maxtech.storage.sensor.SensorSettings;
+import dev.silencebound.maxtech.storage.tool.settings.CardSettings;
+import dev.silencebound.maxtech.storage.tool.settings.SettingsCardContent;
+import dev.silencebound.maxtech.storage.tool.settings.SettingsCards;
+import dev.silencebound.maxtech.storage.tool.settings.DeviceSettings;
 import dev.silencebound.maxtech.storage.tool.wrench.WrenchContent;
 import dev.silencebound.maxtech.storage.world.WorldContent;
 import dev.silencebound.maxtech.storage.world.WorldDeviceBlock;
@@ -35,6 +45,7 @@ import dev.silencebound.maxtech.storage.world.WorldSettings;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -43,6 +54,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceKey;
@@ -67,7 +79,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The device tools (M6e area A): the wrench picks a device up with its settings and contents only for players with full
- * access, and takes parts off cables; the blueprint card copies settings without contents, refuses other kinds, and
+ * access, and takes parts off cables; the settings card copies settings without contents, refuses other kinds, and
  * pastes along a row of parts or blocks, skipping devices the player may not configure and stopping at the configured
  * length. Everything stands at y = 1; cables run along x at z = 1 ({@link NetworkGameTests#at}).
  */
@@ -84,9 +96,13 @@ public final class DeviceToolGameTests {
         register("device_tools_wrench_picks_up_port", DeviceToolGameTests::wrenchPicksUpPort);
         register("device_tools_wrench_keeps_drive_cells", DeviceToolGameTests::wrenchKeepsDriveCells);
         register("device_tools_wrench_takes_part", DeviceToolGameTests::wrenchTakesPart);
-        register("device_tools_blueprint_copy_paste", DeviceToolGameTests::blueprintCopyPaste);
-        register("device_tools_blueprint_row_of_parts", DeviceToolGameTests::blueprintRowOfParts);
-        register("device_tools_blueprint_world_keeps_tool", DeviceToolGameTests::blueprintWorldKeepsTool);
+        register("device_tools_settings_card_copy_paste", DeviceToolGameTests::cardCopyPaste);
+        register("device_tools_settings_card_row_of_parts", DeviceToolGameTests::cardRowOfParts);
+        register("device_tools_settings_card_world_keeps_tool", DeviceToolGameTests::cardWorldKeepsTool);
+        register("device_tools_settings_card_sensor", DeviceToolGameTests::cardSensor);
+        register("device_tools_settings_card_stock_keeper", DeviceToolGameTests::cardStockKeeper);
+        register("device_tools_settings_card_drive_priority", DeviceToolGameTests::cardDrivePriority);
+        register("device_tools_settings_card_old_id_loads", DeviceToolGameTests::cardOldIdLoads);
     }
 
     private DeviceToolGameTests() {
@@ -179,7 +195,7 @@ public final class DeviceToolGameTests {
      * The card copies a port's filter and mode but not its speed cards, pastes them onto another port only for a player
      * with access, refuses an interface while sneaking, and copies the interface on a plain use.
      */
-    private static void blueprintCopyPaste(GameTestHelper helper) {
+    private static void cardCopyPaste(GameTestHelper helper) {
         BlockPos sourcePos = new BlockPos(3, 1, 4);
         BlockPos targetPos = new BlockPos(3, 1, 8);
         BlockPos interfacePos = new BlockPos(3, 1, 12);
@@ -193,9 +209,9 @@ public final class DeviceToolGameTests {
         helper.setBlock(interfacePos, InterfaceContent.INTERFACE.get());
         InterfaceBlockEntity iface = GameTestHelpers.getBlockEntity(helper, interfacePos, InterfaceBlockEntity.class);
 
-        ItemStack card = new ItemStack(BlueprintContent.CARD.get());
+        ItemStack card = new ItemStack(SettingsCardContent.CARD.get());
         card(helper, stranger, card, sourcePos, false);
-        Blueprint held = card.get(BlueprintContent.BLUEPRINT.get());
+        CardSettings held = card.get(SettingsCardContent.SETTINGS.get());
         helper.assertTrue(held != null && held.kind().equals(DeviceSettings.kind("port")), "the card holds a port");
         helper.assertFalse(held != null && held.components().has(ModDataComponents.PORT_SPEED_CARDS.get()),
                 "the speed cards were copied");
@@ -208,11 +224,11 @@ public final class DeviceToolGameTests {
         helper.assertValueEqual(source.worker().cards().held(), 1, "speed cards on the source");
 
         card(helper, owner, card, interfacePos, true);
-        helper.assertTrue(Objects.equals(card.get(BlueprintContent.BLUEPRINT.get()), held),
+        helper.assertTrue(Objects.equals(card.get(SettingsCardContent.SETTINGS.get()), held),
                 "a sneaking use on an interface");
         helper.assertTrue(iface.worker().config().isEmpty(), "the interface changed");
         card(helper, owner, card, interfacePos, false);
-        Blueprint copied = card.get(BlueprintContent.BLUEPRINT.get());
+        CardSettings copied = card.get(SettingsCardContent.SETTINGS.get());
         helper.assertTrue(copied != null && copied.kind().equals(DeviceSettings.kind("interface")),
                 "a plain use on an interface copies it");
         helper.succeed();
@@ -222,7 +238,7 @@ public final class DeviceToolGameTests {
      * Port parts on the north faces of cables x 2 to 7, the one at x 5 a stranger's, then a cable without a part and a
      * port part at x 9: sneak-pasting at x 4 reaches x 2 to 7 but not x 5 or past the gap.
      */
-    private static void blueprintRowOfParts(GameTestHelper helper) {
+    private static void cardRowOfParts(GameTestHelper helper) {
         NetworkGameTests.cables(helper, 2, 9, CableContent.STORAGE_CABLE_TIER_1.type().get());
         Player owner = mockPlayer(helper);
         Player stranger = mockPlayer(helper);
@@ -235,7 +251,7 @@ public final class DeviceToolGameTests {
         PortPart source = parts[2];
         source.filter().setItem(0, new ItemStack(Items.COBBLESTONE));
         source.setMode(PortMode.EXPORT);
-        ItemStack card = new ItemStack(BlueprintContent.CARD.get());
+        ItemStack card = new ItemStack(SettingsCardContent.CARD.get());
         cardOnPart(helper, owner, card, 2, false);
         cardOnPart(helper, owner, card, 4, true);
         for (int x = 3; x <= 9; x++) {
@@ -255,7 +271,7 @@ public final class DeviceToolGameTests {
      * Three breaker ports in a row along x: the card copies the first one's filter and mode without its pickaxe, and a
      * row paste from the second, limited to two devices, keeps each target's own tool and stops after the third.
      */
-    private static void blueprintWorldKeepsTool(GameTestHelper helper) {
+    private static void cardWorldKeepsTool(GameTestHelper helper) {
         WorldDeviceBlockEntity first = breaker(helper, 3, new ItemStack(Items.DIAMOND_PICKAXE));
         WorldDeviceBlockEntity second = breaker(helper, 4, new ItemStack(Items.IRON_PICKAXE));
         WorldDeviceBlockEntity third = breaker(helper, 5, ItemStack.EMPTY);
@@ -263,16 +279,16 @@ public final class DeviceToolGameTests {
         first.worker().filter().setItem(0, new ItemStack(Items.STONE));
         first.worker().setMode(1);
         Player owner = mockPlayer(helper);
-        ItemStack card = new ItemStack(BlueprintContent.CARD.get());
+        ItemStack card = new ItemStack(SettingsCardContent.CARD.get());
         card(helper, owner, card, breakerPos(3), false);
-        Blueprint held = card.get(BlueprintContent.BLUEPRINT.get());
+        CardSettings held = card.get(SettingsCardContent.SETTINGS.get());
         WorldSettings copied = held == null ? null : WorldSettings.read(() -> held.components());
         helper.assertTrue(copied != null && copied.tool().isEmpty() && copied.mode() == 1, "the copied settings");
         if (held == null) {
             return;
         }
-        Blueprints.Result result = Blueprints.pasteRow(owner, helper.getLevel(), helper.absolutePos(breakerPos(4)),
-                Direction.NORTH, second, held, 2);
+        SettingsCards.Result result = SettingsCards.pasteRow(owner, helper.getLevel(),
+                helper.absolutePos(breakerPos(4)), Direction.NORTH, second, held, 2);
         helper.assertValueEqual(result.pasted(), 2, "devices pasted onto");
         helper.assertValueEqual(second.worker().mode(), 1, "the second's mode");
         helper.assertTrue(second.worker().filter().getItem(0).is(Items.STONE), "the second's filter");
@@ -282,6 +298,100 @@ public final class DeviceToolGameTests {
         helper.assertValueEqual(fourth.worker().mode(), 0, "past the row length");
         helper.assertTrue(tool(first).is(Items.DIAMOND_PICKAXE), "the source's tool");
         helper.succeed();
+    }
+
+    /**
+     * A sensor polling every five seconds: the card copies that; a stranger's paste onto the owner's sensor changes
+     * nothing, the owner's sets the same poll.
+     */
+    private static void cardSensor(GameTestHelper helper) {
+        SensorBlockEntity source = sensor(helper, 3);
+        SensorBlockEntity target = sensor(helper, 7);
+        source.sensor().setSettings(SensorSettings.DEFAULT.withPoll(SensorPoll.FIVE_SECONDS));
+        Player owner = mockPlayer(helper);
+        Player stranger = mockPlayer(helper);
+        target.setOwner(OwnerRecord.of(owner));
+        ItemStack card = new ItemStack(SettingsCardContent.CARD.get());
+        card(helper, owner, card, sensorPos(3), false);
+        CardSettings held = card.get(SettingsCardContent.SETTINGS.get());
+        helper.assertTrue(held != null && held.kind().equals(DeviceSettings.kind("sensor")), "the card holds a sensor");
+        card(helper, stranger, card, sensorPos(7), false);
+        helper.assertValueEqual(target.sensor().settings().poll(), SensorPoll.OFF, "a stranger pasted");
+        card(helper, owner, card, sensorPos(7), false);
+        helper.assertValueEqual(target.sensor().settings().poll(), SensorPoll.FIVE_SECONDS, "the pasted poll");
+        helper.succeed();
+    }
+
+    /** A stock keeper's rules go onto another keeper with the card; a stranger's paste leaves the target's own. */
+    private static void cardStockKeeper(GameTestHelper helper) {
+        BlockPos sourcePos = new BlockPos(3, 1, 4);
+        BlockPos targetPos = new BlockPos(7, 1, 4);
+        helper.setBlock(sourcePos, StockKeeperContent.KEEPER.get());
+        helper.setBlock(targetPos, StockKeeperContent.KEEPER.get());
+        StockKeeperBlockEntity source = GameTestHelpers.getBlockEntity(helper, sourcePos, StockKeeperBlockEntity.class);
+        StockKeeperBlockEntity target = GameTestHelpers.getBlockEntity(helper, targetPos, StockKeeperBlockEntity.class);
+        StockRule rule = StockRule.EMPTY.withKey(Optional.of(StorageKeys.of(ItemKey.of(Items.COBBLESTONE))))
+                .withKeep(64).withBatch(16);
+        source.worker().setRule(0, rule);
+        Player owner = mockPlayer(helper);
+        Player stranger = mockPlayer(helper);
+        target.setOwner(OwnerRecord.of(owner));
+        ItemStack card = new ItemStack(SettingsCardContent.CARD.get());
+        card(helper, owner, card, sourcePos, false);
+        card(helper, stranger, card, targetPos, false);
+        helper.assertTrue(target.worker().usedRules().isEmpty(), "a stranger pasted rules");
+        card(helper, owner, card, targetPos, false);
+        helper.assertValueEqual(target.worker().usedRules(), List.of(rule), "the pasted rules");
+        helper.succeed();
+    }
+
+    /** The card copies a drive's priority, never its cells: the target stays empty and the source keeps its cell. */
+    private static void cardDrivePriority(GameTestHelper helper) {
+        BlockPos sourcePos = new BlockPos(3, 1, 4);
+        BlockPos targetPos = new BlockPos(7, 1, 4);
+        helper.setBlock(sourcePos, DriveContent.DRIVE.get());
+        helper.setBlock(targetPos, DriveContent.DRIVE.get());
+        DriveBlockEntity source = GameTestHelpers.getBlockEntity(helper, sourcePos, DriveBlockEntity.class);
+        DriveBlockEntity target = GameTestHelpers.getBlockEntity(helper, targetPos, DriveBlockEntity.class);
+        helper.assertTrue(source.insertCell(CellGameTests.cell(CellContent.ITEM_TYPE.id(), 1)), "the cell went in");
+        source.setPriorities(7, 3, false);
+        Player owner = mockPlayer(helper);
+        ItemStack card = new ItemStack(SettingsCardContent.CARD.get());
+        card(helper, owner, card, sourcePos, false);
+        card(helper, owner, card, targetPos, false);
+        helper.assertValueEqual(target.priorities().insert(), 7, "the pasted insert priority");
+        helper.assertValueEqual(target.priorities().extract(), 3, "the pasted extract priority");
+        helper.assertValueEqual(target.cellCount(), 0, "cells in the target");
+        helper.assertValueEqual(source.cellCount(), 1, "cells in the source");
+        helper.succeed();
+    }
+
+    /** A blueprint card saved before the rename loads as a settings card with the settings it held. */
+    private static void cardOldIdLoads(GameTestHelper helper) {
+        CompoundTag settings = new CompoundTag();
+        settings.putString("kind", "maxtech_storage:port");
+        CompoundTag components = new CompoundTag();
+        components.put("maxtech_storage:blueprint", settings);
+        CompoundTag tag = new CompoundTag();
+        tag.putString("id", "maxtech_storage:blueprint_card");
+        tag.putInt("count", 1);
+        tag.put("components", components);
+        ItemStack loaded = ItemStack.parse(helper.getLevel().registryAccess(), tag)
+                .orElseThrow(() -> new GameTestAssertException("the old card did not load"));
+        helper.assertTrue(loaded.is(SettingsCardContent.CARD.get()), "loads as the settings card: " + loaded);
+        CardSettings held = loaded.get(SettingsCardContent.SETTINGS.get());
+        helper.assertTrue(held != null && held.kind().equals(DeviceSettings.kind("port")), "keeps what it held");
+        helper.succeed();
+    }
+
+    private static BlockPos sensorPos(int x) {
+        return new BlockPos(x, 1, 4);
+    }
+
+    private static SensorBlockEntity sensor(GameTestHelper helper, int x) {
+        helper.setBlock(sensorPos(x),
+                SensorContent.SENSOR.get().defaultBlockState().setValue(SensorBlock.FACING, Direction.EAST));
+        return GameTestHelpers.getBlockEntity(helper, sensorPos(x), SensorBlockEntity.class);
     }
 
     /** A survival player; a {@code ServerPlayer} without a connection fails on the first overlay message. */

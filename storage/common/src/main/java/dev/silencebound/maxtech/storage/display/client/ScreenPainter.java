@@ -1013,8 +1013,8 @@ public final class ScreenPainter {
      * {@code y}, shrunk to fit {@code maxWidth} blocks when that is positive; right-aligned at {@code x} with a
      * negative {@code maxWidth}.
      */
-    static void text(PoseStack pose, SubmitNodeCollector collector, Font font, FormattedCharSequence sequence, float x,
-            float y, float height, int colour, boolean centred, float maxWidth) {
+    public static void text(PoseStack pose, SubmitNodeCollector collector, Font font, FormattedCharSequence sequence,
+            float x, float y, float height, int colour, boolean centred, float maxWidth) {
         int pixels = Math.max(1, font.width(sequence));
         float scale = height / font.lineHeight;
         if (maxWidth > 0 && pixels * scale > maxWidth * 0.85F) {

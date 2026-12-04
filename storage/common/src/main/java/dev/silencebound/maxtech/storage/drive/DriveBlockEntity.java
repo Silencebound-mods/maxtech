@@ -25,9 +25,12 @@ import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import dev.silencebound.maxtech.storage.network.StorageNetworkLogic;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
+import dev.silencebound.maxtech.storage.priority.PriorityControl;
 import dev.silencebound.maxtech.storage.priority.StoragePrioritized;
 import dev.silencebound.maxtech.storage.priority.StoragePriority;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
+import dev.silencebound.maxtech.storage.tool.settings.DeviceSettings;
+import dev.silencebound.maxtech.storage.tool.settings.SettingsCopyable;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.Object2LongMaps;
@@ -37,6 +40,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -72,7 +76,7 @@ import org.jspecify.annotations.Nullable;
  * {@link CellBytes#BAND_LOW}, {@link CellBytes#BAND_HIGH}, {@link CellBytes#BAND_FULL} or {@link #BAND_INACTIVE}; it is
  * sent only when a band changes, and the drive model reads it from the model data. Never ticks.
  */
-public final class DriveBlockEntity extends StorageDeviceBlockEntity implements StoragePrioritized {
+public final class DriveBlockEntity extends StorageDeviceBlockEntity implements StoragePrioritized, SettingsCopyable {
     public static final int SLOTS = 8;
     /** Band of an empty slot. */
     public static final int BAND_EMPTY = 0;
@@ -154,6 +158,28 @@ public final class DriveBlockEntity extends StorageDeviceBlockEntity implements 
     /** The band of {@code slot}, unpacked from {@code bands}. */
     public static int band(int bands, int slot) {
         return (bands >>> (slot * BAND_BITS)) & BAND_MASK;
+    }
+
+    /**
+     * The priority for the settings card; the cells are contents and stay. The insert priority rides in the port's
+     * priority component, which only a drive's paste reads under this kind.
+     */
+    @Override
+    public DeviceSettings copyableSettings() {
+        return new DeviceSettings(DeviceSettings.kind("drive"), () -> {
+            DataComponentMap.Builder components = DataComponentMap.builder();
+            PriorityControl.write(priority, components, ModDataComponents.PORT_PRIORITY.get());
+            return components.build();
+        }, components -> {
+            StoragePriority read = PriorityControl.read(components, ModDataComponents.PORT_PRIORITY.get());
+            setPriorities(read.insert(), read.extract(), read.linked());
+        });
+    }
+
+    /** Snapshots keep matching drives by block entity type and restore their priority as before. */
+    @Override
+    public boolean snapshotByCardKind() {
+        return false;
     }
 
     /** The priorities of every cell in the drive (owner decision 2026-10-07: cells have none of their own). */

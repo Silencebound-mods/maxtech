@@ -30,7 +30,7 @@ import dev.silencebound.maxtech.storage.port.PortPart;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.research.StorageResearch;
 import dev.silencebound.maxtech.storage.signal.SignalContent;
-import dev.silencebound.maxtech.storage.tool.blueprint.Blueprints;
+import dev.silencebound.maxtech.storage.tool.settings.SettingsCards;
 import dev.silencebound.maxtech.storage.tool.setup.SetupBlueprint;
 import dev.silencebound.maxtech.storage.tool.setup.SetupBlueprintItem;
 import dev.silencebound.maxtech.storage.tool.setup.SetupBuild;
@@ -57,13 +57,17 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
@@ -86,10 +90,13 @@ import org.jspecify.annotations.Nullable;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class SetupBuildGameTests {
     private static final String[] NAMES = {"setup_build_rotated", "setup_build_missing", "setup_build_refused",
-            "setup_build_denied", "setup_build_colour", "setup_build_dye_refused"};
+            "setup_build_denied", "setup_build_colour", "setup_build_dye_refused", "setup_build_vanilla",
+            "setup_build_untrusted"};
     private static final String RATE = "setup_build_rate";
     private static final String LOCATE = "setup_build_locate";
     private static final String RESUME = "setup_build_resume";
+    private static final String[] INVENTORY = {"setup_build_inventory", "setup_build_creative",
+            "setup_build_inventory_protected"};
     /** Where the terminal sits in the builder's inventory. */
     private static final int TERMINAL_SLOT = 20;
     private static final BlockPos CORE = new BlockPos(5, 1, 2);
@@ -108,9 +115,14 @@ public final class SetupBuildGameTests {
         register(NAMES[3], SetupBuildGameTests::denied);
         register(NAMES[4], SetupBuildGameTests::colour);
         register(NAMES[5], SetupBuildGameTests::dyeRefused);
+        register(NAMES[6], SetupBuildGameTests::vanilla);
+        register(NAMES[7], SetupBuildGameTests::untrusted);
         register(RATE, SetupBuildGameTests::rate);
         register(LOCATE, SetupBuildGameTests::locate);
         register(RESUME, SetupBuildGameTests::resume);
+        register(INVENTORY[0], SetupBuildGameTests::inventory);
+        register(INVENTORY[1], SetupBuildGameTests::creative);
+        register(INVENTORY[2], SetupBuildGameTests::inventoryProtected);
     }
 
     private SetupBuildGameTests() {
@@ -125,6 +137,9 @@ public final class SetupBuildGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechStorage.id("setup_build"),
                 StorageTestEnvironment.plain());
         for (String name : NAMES) {
+            StorageTests.test(event, environment, name, MaxtechStorage.id("empty_16x12x16"), 200);
+        }
+        for (String name : INVENTORY) {
             StorageTests.test(event, environment, name, MaxtechStorage.id("empty_16x12x16"), 200);
         }
         Holder<TestEnvironmentDefinition<?>> slow = event.registerEnvironment(MaxtechStorage.id("setup_build_slow"),
@@ -262,10 +277,10 @@ public final class SetupBuildGameTests {
         BlockState cableState = helper.getBlockState(NetworkGameTests.at(12));
         SetupBlueprint blueprint = new SetupBlueprint(new Vec3i(1, 1, 2),
                 List.of(new SetupBlueprint.Entry(BlockPos.ZERO, source.getBlockState(),
-                        Optional.of(Blueprints.copy(source)), List.of()),
+                        Optional.of(SettingsCards.copy(source)), List.of()),
                         new SetupBlueprint.Entry(new BlockPos(0, 0, 1), cableState, Optional.empty(),
                                 List.of(new SetupBlueprint.Part(Direction.EAST, sourcePart.type().id(),
-                                        Optional.of(Blueprints.copy(sourcePart)))))));
+                                        Optional.of(SettingsCards.copy(sourcePart)))))));
         Item cable = cableState.getBlock().asItem();
         Item part = PortContent.PORT_PART_ITEM.get();
         SetupGhosts ghosts = SetupGhosts.get(helper.getLevel().getServer());
@@ -361,8 +376,8 @@ public final class SetupBuildGameTests {
     }
 
     /**
-     * On a network owned by someone else, a stranger with a bound terminal is refused before anything happens; a player
-     * without a terminal too. Nothing is built or taken.
+     * On a network owned by someone else, a stranger with a bound terminal builds from the inventory only; a player
+     * without a terminal too. With empty inventories nothing is built, and nothing leaves storage.
      */
     private static void denied(GameTestHelper helper) {
         TestStorage.TestDevice drive = network(helper);
@@ -375,18 +390,142 @@ public final class SetupBuildGameTests {
         }).thenWaitUntil(() -> helper.assertTrue(state(helper).owner().isOwner(owner.getUUID()), "owned"))
                 .thenExecute(() -> {
                     SetupGhosts.Ghost ghost = paste(helper, stranger, Rotation.NONE, row(2));
-                    helper.assertValueEqual(SetupBuild.start(stranger, ghost), SetupBuild.Start.DENIED, "stranger");
+                    helper.assertValueEqual(SetupBuild.start(stranger, ghost), SetupBuild.Start.INVENTORY_ONLY,
+                            "stranger");
                     SetupGhosts.Ghost bareGhost = paste(helper, bare, Rotation.NONE, row(2));
-                    helper.assertValueEqual(SetupBuild.start(bare, bareGhost), SetupBuild.Start.NO_TERMINAL,
+                    helper.assertValueEqual(SetupBuild.start(bare, bareGhost), SetupBuild.Start.INVENTORY_ONLY,
                             "no terminal");
                     // Per player: other tests of this batch run their own builds at the same time.
-                    helper.assertTrue(
-                            SetupBuild.job(stranger.getUUID()) == null && SetupBuild.job(bare.getUUID()) == null,
-                            "jobs running");
-                }).thenIdle(3).thenExecute(() -> {
+                })
+                .thenWaitUntil(() -> helper.assertTrue(
+                        SetupBuild.job(stranger.getUUID()) == null && SetupBuild.job(bare.getUUID()) == null,
+                        "jobs running"))
+                .thenExecute(() -> {
                     helper.assertBlockNotPresent(PortContent.PORT.get(), ORIGIN);
                     helper.assertValueEqual(stored(helper, port()), 5L, "ports left");
                 }).thenSucceed();
+    }
+
+    /**
+     * Without a terminal, a ghost of three ports is built from the inventory: two plain ports are used up exactly, a
+     * named port stays (only plain items are taken), and the third cell is missing.
+     */
+    private static void inventory(GameTestHelper helper) {
+        ServerPlayer player = builder(helper, "build_inventory", false);
+        player.getInventory().setItem(0, new ItemStack(port(), 2));
+        ItemStack named = new ItemStack(port());
+        named.set(DataComponents.CUSTOM_NAME, Component.literal("kept"));
+        player.getInventory().setItem(1, named);
+        SetupBuild.Job[] job = new SetupBuild.Job[1];
+        helper.startSequence().thenExecute(() -> {
+            SetupGhosts.Ghost ghost = paste(helper, player, Rotation.NONE, row(3));
+            helper.assertValueEqual(SetupBuild.start(player, ghost), SetupBuild.Start.INVENTORY_ONLY, "started");
+            job[0] = job(player);
+        }).thenWaitUntil(() -> helper.assertTrue(job[0].ended(), "the job ended")).thenExecute(() -> {
+            helper.assertValueEqual(job[0].placed(), 2, "placed");
+            helper.assertValueEqual(job[0].missing().getOrDefault(port(), 0), 1, "missing ports");
+            helper.assertBlockPresent(PortContent.PORT.get(), ORIGIN);
+            helper.assertBlockPresent(PortContent.PORT.get(), ORIGIN.east());
+            helper.assertBlockNotPresent(PortContent.PORT.get(), ORIGIN.east(2));
+            helper.assertValueEqual(player.getInventory().countItem(port()), 1, "ports left in the inventory");
+            helper.assertTrue(player.getInventory().getItem(1).has(DataComponents.CUSTOM_NAME), "the named port");
+        }).thenSucceed();
+    }
+
+    /**
+     * A chest that held diamonds when it was copied is built from the inventory: exactly one chest item is used, the
+     * chest is placed empty, and no diamonds appear in the world or the inventory.
+     */
+    private static void vanilla(GameTestHelper helper) {
+        ServerPlayer player = builder(helper, "build_vanilla", false);
+        BlockPos template = new BlockPos(12, 1, 12);
+        helper.setBlock(template, Blocks.CHEST);
+        if (helper.getBlockEntity(template) instanceof ChestBlockEntity chest) {
+            chest.setItem(0, new ItemStack(Items.DIAMOND, 5));
+        }
+        SetupCopy.Result copy = SetupCopy.copy(player, helper.getLevel(), helper.absolutePos(template),
+                helper.absolutePos(template));
+        helper.assertValueEqual(copy.status(), SetupCopy.Status.COPIED, "the copy");
+        SetupBlueprint blueprint = copy.blueprint().orElseThrow();
+        helper.setBlock(template, Blocks.AIR);
+        player.getInventory().setItem(0, new ItemStack(Items.CHEST, 3));
+        SetupBuild.Job[] job = new SetupBuild.Job[1];
+        helper.startSequence().thenExecute(() -> {
+            SetupGhosts.Ghost ghost = paste(helper, player, Rotation.NONE, blueprint);
+            helper.assertValueEqual(SetupBuild.start(player, ghost), SetupBuild.Start.INVENTORY_ONLY, "started");
+            job[0] = job(player);
+        }).thenWaitUntil(() -> helper.assertTrue(job[0].ended(), "the job ended")).thenExecute(() -> {
+            helper.assertValueEqual(job[0].placed(), 1, "placed");
+            helper.assertBlockPresent(Blocks.CHEST, ORIGIN);
+            helper.assertValueEqual(player.getInventory().countItem(Items.CHEST), 2, "exactly one chest used");
+            helper.assertTrue(helper.getBlockEntity(ORIGIN) instanceof ChestBlockEntity chest && chest.isEmpty(),
+                    "the chest came back with items");
+            helper.assertValueEqual(player.getInventory().countItem(Items.DIAMOND), 0, "diamonds in the inventory");
+            AABB around = new AABB(helper.absolutePos(ORIGIN)).inflate(8);
+            helper.assertTrue(helper.getLevel().getEntitiesOfClass(ItemEntity.class, around).isEmpty(),
+                    "items appeared in the world");
+        }).thenSucceed();
+    }
+
+    /**
+     * A blueprint whose data holds a denied block (a command block) is not trusted at paste time: nothing is placed,
+     * the item is not taken, and the entry counts as blocked.
+     */
+    private static void untrusted(GameTestHelper helper) {
+        ServerPlayer player = builder(helper, "build_untrusted", false);
+        player.getInventory().setItem(0, new ItemStack(Items.COMMAND_BLOCK, 2));
+        SetupBlueprint blueprint = new SetupBlueprint(new Vec3i(1, 1, 1),
+                List.of(new SetupBlueprint.Entry(BlockPos.ZERO, Blocks.COMMAND_BLOCK.defaultBlockState(),
+                        Optional.empty(), List.of())));
+        SetupBuild.Job[] job = new SetupBuild.Job[1];
+        helper.startSequence().thenExecute(() -> {
+            SetupGhosts.Ghost ghost = paste(helper, player, Rotation.NONE, blueprint);
+            helper.assertValueEqual(SetupBuild.start(player, ghost), SetupBuild.Start.INVENTORY_ONLY, "started");
+            job[0] = job(player);
+        }).thenWaitUntil(() -> helper.assertTrue(job[0].ended(), "the job ended")).thenExecute(() -> {
+            helper.assertValueEqual(job[0].placed(), 0, "placed");
+            helper.assertValueEqual(job[0].blocked(), 1, "blocked");
+            helper.assertBlockNotPresent(Blocks.COMMAND_BLOCK, ORIGIN);
+            helper.assertValueEqual(player.getInventory().countItem(Items.COMMAND_BLOCK), 2, "items kept");
+        }).thenSucceed();
+    }
+
+    /** In creative mode a ghost is built without items, and none are given to the player. */
+    private static void creative(GameTestHelper helper) {
+        ServerPlayer player = builder(helper, "build_creative", false);
+        player.getAbilities().instabuild = true;
+        SetupBuild.Job[] job = new SetupBuild.Job[1];
+        helper.startSequence().thenExecute(() -> {
+            SetupGhosts.Ghost ghost = paste(helper, player, Rotation.NONE, row(2));
+            SetupBuild.start(player, ghost);
+            job[0] = job(player);
+        }).thenWaitUntil(() -> helper.assertTrue(job[0].ended(), "the job ended")).thenExecute(() -> {
+            helper.assertValueEqual(job[0].placed(), 2, "placed");
+            helper.assertBlockPresent(PortContent.PORT.get(), ORIGIN.east());
+            helper.assertValueEqual(player.getInventory().countItem(port()), 0, "ports given to the player");
+        }).thenSucceed();
+    }
+
+    /** A protected cell refuses the inventory's port, which stays in the inventory. */
+    @SuppressWarnings("removal") // NeoForge answers a refused placement with a packet: the player needs a connection
+    private static void inventoryProtected(GameTestHelper helper) {
+        ServerPlayer player = builder(helper, GameTestHelpers.makeMockServerPlayerInLevel(helper), false);
+        player.setGameMode(GameType.SURVIVAL);
+        player.getInventory().setItem(0, new ItemStack(port()));
+        BlockPos claimed = helper.absolutePos(ORIGIN).immutable();
+        PROTECTED.add(claimed);
+        SetupBuild.Job[] job = new SetupBuild.Job[1];
+        helper.startSequence().thenExecute(() -> {
+            SetupGhosts.Ghost ghost = paste(helper, player, Rotation.NONE, row(1));
+            SetupBuild.start(player, ghost);
+            job[0] = job(player);
+        }).thenWaitUntil(() -> helper.assertTrue(job[0].ended(), "the job ended")).thenExecute(() -> {
+            PROTECTED.remove(claimed);
+            helper.assertValueEqual(job[0].placed(), 0, "placed");
+            helper.assertValueEqual(job[0].blocked(), 1, "refused");
+            helper.assertBlockNotPresent(PortContent.PORT.get(), ORIGIN);
+            helper.assertValueEqual(player.getInventory().countItem(port()), 1, "the port stays");
+        }).thenSucceed();
     }
 
     /**
