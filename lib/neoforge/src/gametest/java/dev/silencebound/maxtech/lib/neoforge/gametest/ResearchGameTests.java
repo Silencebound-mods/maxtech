@@ -38,6 +38,7 @@ import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestData;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.research.ResearchEvents;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -126,7 +127,8 @@ public final class ResearchGameTests {
     private static final String[] NAMES = {"research_gate_owner_and_player", "research_register_after_close_throws",
             "research_menu_sync_sends_on_change", "research_commands_grant_revoke_reset",
             "research_advancement_points_once", "research_items_notes_and_token", "research_loot_modifier_chests",
-            "research_snapshots_sent_on_events", "research_view_reaches_open_menu", "research_menu_refresh_limited"};
+            "research_snapshots_sent_on_events", "research_view_reaches_open_menu", "research_menu_refresh_limited",
+            "research_events_forward_completion"};
     private static final String MODE = "research_off_wakes_waiters";
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
             .registrar(MaxtechLib.MOD_ID, GameTestRegistries.TEST_FUNCTION);
@@ -143,6 +145,7 @@ public final class ResearchGameTests {
         FUNCTIONS.register(NAMES[7], () -> ResearchGameTests::snapshotsSent);
         FUNCTIONS.register(NAMES[8], () -> ResearchGameTests::viewReachesMenu);
         FUNCTIONS.register(NAMES[9], () -> ResearchGameTests::refreshLimited);
+        FUNCTIONS.register(NAMES[10], () -> ResearchGameTests::eventsForwardCompletion);
         FUNCTIONS.register(MODE, () -> ResearchGameTests::offWakesWaiters);
     }
 
@@ -365,6 +368,30 @@ public final class ResearchGameTests {
         } finally {
             level.getServer().getPlayerList().remove(player);
         }
+        helper.succeed();
+    }
+
+    /**
+     * {@link ResearchEvents} (KubeJS's {@code researchCompleted}, FTB Quests tasks) hears a completion once, with the
+     * tree, the entry and the team, and nothing for an entry already complete.
+     */
+    private static void eventsForwardCompletion(GameTestHelper helper) {
+        ResearchState team = Research.team(helper.getLevel().getServer(), TREE, UUID.randomUUID());
+        List<String> heard = new ArrayList<>();
+        // Other tests of the batch complete entries too; only this test's team counts.
+        ResearchEvents.Listener listener = (tree, entry, id) -> {
+            if (id.equals(team.team())) {
+                heard.add(tree + " " + entry + " " + id);
+            }
+        };
+        ResearchEvents.addListener(listener);
+        try {
+            Research.grant(team, BETA_ENTRY);
+            Research.grant(team, BETA_ENTRY);
+        } finally {
+            ResearchEvents.removeListener(listener);
+        }
+        helper.assertValueEqual(heard, List.of(TREE.id() + " " + BETA_ENTRY + " " + team.team()), "heard once");
         helper.succeed();
     }
 

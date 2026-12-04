@@ -10,18 +10,27 @@ import dev.latvian.mods.kubejs.script.ScriptType;
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeType;
 import dev.silencebound.maxtech.lib.logic.ScriptNodes;
+import dev.silencebound.maxtech.lib.research.ResearchEvents;
 import java.util.Map;
 
 /**
  * Registers Lib's recipe components with KubeJS, so JSON schemas and typing tools can name them, and a
  * {@link MachineRecipeSchemas#machine() schema} for every {@link MachineRecipeType} any mod defined. Logic: the
  * {@code MaxtechLogicEvents} group ({@link LogicKubeEvents}) with the script node types every logic host runs. Listed
- * in Lib's {@code kubejs.plugins.txt}; KubeJS instantiates it, nothing else does.
+ * in Lib's {@code kubejs.plugins.txt}; KubeJS instantiates it, nothing else does. Research: the
+ * {@code MaxtechLibEvents} group ({@link LibKubeEvents}, {@code researchCompleted}).
  */
 public final class LibKubeJSPlugin implements KubeJSPlugin {
+    /** Hands research completions to {@code MaxtechLibEvents}; runs on both sides as KubeJS loads. */
+    @Override
+    public void init() {
+        ResearchEvents.addListener(LibKubeEvents::researchCompleted);
+    }
+
     @Override
     public void registerEvents(EventGroupRegistry registry) {
         registry.register(LogicKubeEvents.GROUP);
+        registry.register(LibKubeEvents.GROUP);
     }
 
     /** Once the startup scripts ran, their logic node types are registered ({@code registerNodeTypes}). */
