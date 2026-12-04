@@ -5,6 +5,8 @@ import com.mojang.serialization.JsonOps;
 import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.showcase.PadZone;
+import dev.silencebound.maxtech.lib.api.showcase.StepCheck;
+import dev.silencebound.maxtech.lib.api.showcase.StepResult;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.bridge.BridgeContent;
@@ -97,16 +99,29 @@ final class CompatStations {
     /** Machinery dx of the bridge on the platform row; the foreign network takes dx - 1 to dx + 1 behind it. */
     private static final int BRIDGE_DX = 2;
 
+    /** Online, and the foreign network's boot task finished (or out of patience, which the next step reports). */
+    private static StepCheck booted() {
+        return (pad, ticks) -> {
+            StepResult online = Checks.online().check(pad, ticks);
+            if (!online.passed()) {
+                return online;
+            }
+            boolean booting = Later.taskPending(pad.level(), pad.pos(PadZone.MACHINERY, BRIDGE_DX, 0, Kit.MACHINE_DZ));
+            return booting && ticks < Checks.PATIENCE ? StepResult.waiting() : StepResult.pass();
+        };
+    }
+
     private static void bridge(Bridges.Foreign foreign, String id, String title, String line, String terminal) {
         StoredKey<?> marker = StorageKeys.of(foreign.marker());
         Def def = Def.of(id, StorageShowcase.COMPAT, title, line);
         Def.Reason noBridge = def.reason("no_bridge",
                 "Expected the bridge on the platform once the " + foreign.english() + " network was up");
-        def.requires(foreign.mod()).step("Walk up to the pad", "the controller is online and powered", Checks.online())
-                .step("Look at the platform", "the " + foreign.english() + " network boots; then the bridge joins it",
-                        Checks.when(pad -> pad.level()
-                                .getBlockState(pad.pos(PadZone.MACHINERY, BRIDGE_DX, 0, Kit.MACHINE_DZ))
-                                .is(BridgeContent.BRIDGE_TIER_3.get()), pad -> noBridge.of()))
+        // The foreign network boots over later ticks (Later's task places the bridge once it is up); the first step
+        // waits for that too, so a slow machine's boot does not eat the second step's patience.
+        def.requires(foreign.mod()).step("Walk up to the pad", "the controller is online and powered", booted()).step(
+                "Look at the platform", "the " + foreign.english() + " network boots; then the bridge joins it",
+                Checks.when(pad -> pad.level().getBlockState(pad.pos(PadZone.MACHINERY, BRIDGE_DX, 0, Kit.MACHINE_DZ))
+                        .is(BridgeContent.BRIDGE_TIER_3.get()), pad -> noBridge.of()))
                 .step("Open the terminal", foreign.english() + "'s "
                         + (foreign == Bridges.Foreign.AE2 ? "amethyst shards" : "prismarine shards") + " are listed",
                         Checks.atLeast(marker, 1))
