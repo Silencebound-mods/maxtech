@@ -142,6 +142,7 @@ Actions run together at the end of a run and change only devices the controller'
 | Notify | log, toast, chat or display |
 | Alert | sound and toast for the team nearby, team chat; at most once per cooldown |
 | Write to display | text with {a} and {b} |
+| Show/Hide hologram, Set page, Set tone, Set text/value, Set highlighted item, Set chart values | what a [hologram projector](holograms.md) shows |
 | Set task | ticks or opens a display task |
 | Set shared variable | number or yes/no |
 | Switch stock rule, Set stock amount | a keeper rule on or off; keep, restart, batch |

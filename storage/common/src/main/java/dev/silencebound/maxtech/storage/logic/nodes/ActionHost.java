@@ -131,6 +131,29 @@ public interface ActionHost<K> {
      */
     void writeDisplay(String label, String text, long a, long b);
 
+    /** {@link #setHologram} kind: show the panel (value 1) or hide it (0). */
+    int HOLO_SHOW = 0;
+    /** {@link #setHologram} kind: show page {@code value} (0-based). */
+    int HOLO_PAGE = 1;
+    /** {@link #setHologram} kind: tone {@code value} ({@code ProjectorRules.TONE_*}). */
+    int HOLO_TONE = 2;
+    /** {@link #setHologram} kind: show {@code text} with {@code {value}} replaced by {@code value}. */
+    int HOLO_TEXT = 3;
+    /** {@link #setHologram} kind: highlight {@code item}, or the screen's own item with null. */
+    int HOLO_ITEM = 4;
+    /** {@link #setHologram} kind: chart the first {@code count} of {@code bars}. */
+    int HOLO_CHART = 5;
+
+    /**
+     * Change what the hologram projectors labelled {@code label} show, by kind {@code what} ({@code HOLO_*}), on the
+     * controller's own network only and only for an owner allowed to change each projector. Content only, never size or
+     * place; each projector group takes at most {@code holograms.logicUpdatesPerSecond} changes a second, the newest
+     * winning. {@code bars} is the caller's and read during the call only. Does nothing by default.
+     */
+    default void setHologram(String label, int what, long value, @Nullable K item, String text, long[] bars,
+            int count) {
+    }
+
     /** {@code text} with every {@code {a}} and {@code {b}} replaced by the numbers; other braces stay as they are. */
     static String fillValues(String text, long a, long b) {
         if (text.indexOf('{') < 0) {

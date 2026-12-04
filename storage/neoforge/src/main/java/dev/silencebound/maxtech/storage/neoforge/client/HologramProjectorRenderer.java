@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.silencebound.maxtech.lib.api.client.gui.StatusPalette;
 import dev.silencebound.maxtech.lib.api.client.hologram.HologramChart;
 import dev.silencebound.maxtech.lib.api.client.hologram.HologramPainter;
 import dev.silencebound.maxtech.lib.api.client.hologram.HologramPanel;
@@ -11,6 +12,7 @@ import dev.silencebound.maxtech.storage.display.DisplayView;
 import dev.silencebound.maxtech.storage.display.client.ScreenPainter;
 import dev.silencebound.maxtech.storage.hologram.HologramProjectorBlockEntity;
 import dev.silencebound.maxtech.storage.hologram.ProjectorGeometry;
+import dev.silencebound.maxtech.storage.hologram.ProjectorRules;
 import dev.silencebound.maxtech.storage.hologram.ProjectorSettings;
 import dev.silencebound.maxtech.storage.hologram.client.ProjectionData;
 import dev.silencebound.maxtech.storage.terminal.AmountFormat;
@@ -35,9 +37,10 @@ import org.jspecify.annotations.Nullable;
  * Draws a projector group's projection through Lib's hologram renderer ({@link Holograms}): only the lead draws, above
  * the group's top middle, at the offsets and angles of its settings, in its style: a panel with what a display of the
  * same settings shows ({@link ScreenPainter}), a spinning render of the item it shows with the value below, or 3D bar
- * columns of its values ({@link ProjectionData}). Each projector keeps its {@link HologramPanel} and screen frame in
- * its render data, made again only when the size changes, and the collector is made once per buffer source, so a frame
- * allocates nothing. Client render thread; vanilla and Blaze3D only.
+ * columns of its values ({@link ProjectionData}); a logic rule may hide it, tone it, or set its item or columns
+ * ({@link ProjectorRules}). Each projector keeps its {@link HologramPanel} and screen frame in its render data, made
+ * again only when the size changes, and the collector is made once per buffer source, so a frame allocates nothing.
+ * Client render thread; vanilla and Blaze3D only.
  */
 final class HologramProjectorRenderer implements BlockEntityRenderer<HologramProjectorBlockEntity>, HologramPainter {
     /** Placement of the panel being drawn; render thread only. */
@@ -97,9 +100,11 @@ final class HologramProjectorRenderer implements BlockEntityRenderer<HologramPro
         projection.view = view;
         projection.settings = settings;
         projection.gameTime = gameTime;
+        ProjectorRules.Content rules = projector.rules().content();
         projection.panel.anchor(x, y, z).size(w, h).angles(geometry.yaw(), placement.tilt())
-                .facePlayer(placement.facePlayer()).colour(settings.accentColour()).scanlines(placement.scanlines())
-                .power(projector.lit(), gameTime).highlighted(HologramClient.hovered(projector, geometry));
+                .facePlayer(placement.facePlayer()).colour(colour(rules.tone(), settings))
+                .scanlines(placement.scanlines()).power(projector.shown(), gameTime)
+                .highlighted(HologramClient.hovered(projector, geometry));
         Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         current = projection;
         prepareCollector(buffers);
@@ -110,7 +115,7 @@ final class HologramProjectorRenderer implements BlockEntityRenderer<HologramPro
         switch (placement.style()) {
             case PANEL -> Holograms.draw(pose, buffers, projection.panel, cx, cy, cz, chunk, time, this);
             case ITEM -> {
-                Item item = ProjectionData.item(settings, view);
+                Item item = rules.item().isPresent() ? rules.item().get() : ProjectionData.item(settings, view);
                 if (item == null) {
                     projection.stack = ItemStack.EMPTY;
                 } else if (!projection.stack.is(item)) {
@@ -127,11 +132,25 @@ final class HologramProjectorRenderer implements BlockEntityRenderer<HologramPro
             case CHART -> {
                 // The chart's points may be the value's window; Lib draws it without a painter to sample in.
                 sample(projection, view);
-                ProjectionData.chart(view, projection.chart);
+                if (rules.bars().isEmpty()) {
+                    ProjectionData.chart(view, projection.chart);
+                } else {
+                    ProjectionData.chart(rules.bars(), projection.chart);
+                }
                 Holograms.drawChart(pose, buffers, projection.panel, projection.chart, cx, cy, cz, chunk, time);
             }
         }
         current = null;
+    }
+
+    /** The panel's colour: the display accent, or the tone a rule set (amber and red from the status palette). */
+    private static int colour(int tone, DisplaySettings settings) {
+        return switch (tone) {
+            case ProjectorRules.TONE_TEAL -> ProjectorRules.TEAL;
+            case ProjectorRules.TONE_AMBER -> StatusPalette.warn();
+            case ProjectorRules.TONE_RED -> StatusPalette.bad();
+            default -> settings.accentColour();
+        };
     }
 
     private static Projection projection(HologramProjectorBlockEntity projector) {

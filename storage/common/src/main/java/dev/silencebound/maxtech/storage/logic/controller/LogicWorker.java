@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
 import dev.silencebound.maxtech.storage.logic.nodes.ActionHost;
+import dev.silencebound.maxtech.storage.logic.nodes.HologramActions;
 import dev.silencebound.maxtech.storage.logic.nodes.AlertLimits;
 import dev.silencebound.maxtech.storage.logic.nodes.CraftLookup;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageActions;
@@ -34,6 +35,9 @@ import dev.silencebound.maxtech.storage.display.DisplayDevice;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
 import dev.silencebound.maxtech.storage.display.DisplayText;
+import dev.silencebound.maxtech.storage.hologram.HologramProjectorBlockEntity;
+import dev.silencebound.maxtech.storage.hologram.ProjectorPages;
+import dev.silencebound.maxtech.storage.hologram.ProjectorRules;
 import dev.silencebound.maxtech.storage.display.task.TaskBoards;
 import dev.silencebound.maxtech.storage.display.task.TaskNames;
 import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
@@ -120,6 +124,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jspecify.annotations.Nullable;
@@ -3848,6 +3853,12 @@ public final class LogicWorker
         public void writeDisplay(String label, String text, long a, long b) {
             worker.writeDisplay(label, text, a, b);
         }
+
+        @Override
+        public void setHologram(String label, int what, long value, @Nullable LogicKey item, String text, long[] bars,
+                int count) {
+            worker.setHologram(label, what, value, item, text, bars, count);
+        }
     }
 
     /** {@link #craftRunning(LogicKey, String)} on the own network; tests read it. */
@@ -5133,6 +5144,74 @@ public final class LogicWorker
             why(LogicLang.WHY_NO_TARGET, 0, 0);
         } else if (waitLeft > 0) {
             why(LogicLang.WHY_DISPLAY_WAIT, waitLeft, 0);
+        }
+    }
+
+    /**
+     * Changes what the hologram projectors labelled {@code label} on the controller's own network show (hologram logic
+     * nodes): content only, through each group's lead and its rate cap ({@code ProjectorRules}). A label naming another
+     * network is refused before anything else; each projector (and its group's lead) needs the owner's access as at its
+     * screen.
+     */
+    @Override
+    public void setHologram(String label, int what, long value, @Nullable LogicKey item, String text, long[] bars,
+            int count) {
+        if (remoteLabel(label)) {
+            why(HologramActions.WHY_OTHER_NETWORK, 0, 0);
+            return;
+        }
+        String markup = what == ActionHost.HOLO_TEXT ? HologramActions.fillValue(text, value) : "";
+        String kind = switch (what) {
+            case ActionHost.HOLO_SHOW -> value != 0 ? "show" : "hide";
+            case ActionHost.HOLO_PAGE -> "page";
+            case ActionHost.HOLO_TONE -> "tone";
+            case ActionHost.HOLO_ITEM -> "item";
+            case ActionHost.HOLO_CHART -> "chart";
+            default -> "text";
+        };
+        long shown = what == ActionHost.HOLO_PAGE ? value + 1 : what == ActionHost.HOLO_CHART ? count : value;
+        if (!collect(new LogicAction(running, LogicAction.Kind.HOLOGRAM, label, Optional.ofNullable(item), kind, shown,
+                markup, 0))) {
+            return;
+        }
+        Item highlighted = null;
+        if (what == ActionHost.HOLO_ITEM && item != null) {
+            if (!(item instanceof LogicKey.Stack(StoredKey<?> key) && key.key() instanceof ItemKey single)) {
+                why(HologramActions.WHY_NOT_AN_ITEM, 0, 0);
+                return;
+            }
+            highlighted = single.item();
+        }
+        if (what == ActionHost.HOLO_TEXT && DisplayText.problem(markup).isPresent()) {
+            why(LogicLang.WHY_DISPLAY_TEXT, 0, 0);
+            return;
+        }
+        boolean any = false;
+        int denied = 0;
+        for (NetworkDevice target : labelled(label)) {
+            if (!(target instanceof HologramProjectorBlockEntity projector)) {
+                continue;
+            }
+            HologramProjectorBlockEntity lead = projector.leadEntity();
+            if (!mayConfigure(target, now) || (lead != projector && !mayConfigure(lead, now))) {
+                denied++;
+                continue;
+            }
+            any = true;
+            ProjectorRules rules = lead.rules();
+            switch (what) {
+                case ActionHost.HOLO_SHOW -> rules.show(value != 0);
+                case ActionHost.HOLO_PAGE -> rules.page((int) Math.clamp(value, 0, ProjectorPages.MAX_PAGES - 1));
+                case ActionHost.HOLO_TONE -> rules.tone((int) Math.clamp(value, 0, ProjectorRules.TONE_RED));
+                case ActionHost.HOLO_ITEM -> rules.item(highlighted);
+                case ActionHost.HOLO_CHART -> rules.chart(bars, count);
+                default -> rules.text(markup);
+            }
+        }
+        if (denied > 0) {
+            why(LogicLang.WHY_DENIED, denied, 0);
+        } else if (!any) {
+            why(LogicLang.WHY_NO_TARGET, 0, 0);
         }
     }
 

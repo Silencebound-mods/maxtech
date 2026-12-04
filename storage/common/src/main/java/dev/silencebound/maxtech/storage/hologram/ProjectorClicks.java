@@ -31,11 +31,11 @@ import net.minecraft.world.phys.Vec3;
  * Clicking a projected panel (owner 2026-12-03: click to open what it shows or toggle a value, no typing). The client
  * names only the lead projector whose panel it clicked; the server finds the spot itself from the player's eye and look
  * ({@link ProjectorGeometry}), within reach and in sight (no block between the eye and the spot), at most one click per
- * player every {@link #MIN_TICKS} ticks, and only on a lit panel. What the click does follows the display source: a
- * storage source (item and tag counts, top items, bytes, kinds) opens a terminal on the projector's network, a crafting
- * source opens a CPU's view (the clicked one's for the CPU list), and another list (tasks, alarms, materials) takes the
- * row click as a display wall does. Every one of them checks the player's access on the network; nothing is typed.
- * Server thread.
+ * player every {@link #MIN_TICKS} ticks, and only on a lit panel no rule hid. What the click does follows the display
+ * source: a storage source (item and tag counts, top items, bytes, kinds) opens a terminal on the projector's network,
+ * a crafting source opens a CPU's view (the clicked one's for the CPU list), and another list (tasks, alarms,
+ * materials) takes the row click as a display wall does. Every one of them checks the player's access on the network;
+ * nothing is typed. Server thread.
  */
 public final class ProjectorClicks {
     /** Fewest ticks between two clicks of one player. */
@@ -116,7 +116,7 @@ public final class ProjectorClicks {
         }
         LAST_CLICK.put(player.getUUID(), now);
         if (!level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof HologramProjectorBlockEntity projector)
-                || !projector.isLead() || !projector.lit()) {
+                || !projector.isLead() || !projector.shown()) {
             return Result.MISSED;
         }
         ProjectorSettings settings = projector.projector();
