@@ -74,6 +74,11 @@ public final class WorkerRecipeTypes {
         return Map.copyOf(result);
     }
 
+    /** Every block detection knows, with its recipe types; immutable, a new map after every change. */
+    public static Map<ResourceLocation, List<ResourceLocation>> table() {
+        return merged;
+    }
+
     /** The recipe types block {@code block} runs, in registration order; empty for a block detection does not know. */
     public static List<ResourceLocation> types(@Nullable ResourceLocation block) {
         if (block == null) {

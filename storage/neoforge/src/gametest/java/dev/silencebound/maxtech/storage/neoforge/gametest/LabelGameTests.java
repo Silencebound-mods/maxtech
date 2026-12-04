@@ -34,8 +34,8 @@ import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.subnet.SubnetBlockEntity;
 import dev.silencebound.maxtech.storage.terminal.TerminalBlockEntity;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
-import dev.silencebound.maxtech.storage.tool.blueprint.Blueprint;
-import dev.silencebound.maxtech.storage.tool.blueprint.Blueprints;
+import dev.silencebound.maxtech.storage.tool.settings.CardSettings;
+import dev.silencebound.maxtech.storage.tool.settings.SettingsCards;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -63,7 +63,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * Device labels (M7L area C): the network's label index follows labels as devices join, leave and are relabelled;
- * subnets keep their own; labels survive saving, breaking, the part's item and the blueprint card; the label packet
+ * subnets keep their own; labels survive saving, breaking, the part's item and the settings card; the label packet
  * changes a label only for a player who may configure the device; Jade and the controller's Network tab show them.
  */
 // Devices are compared by identity.
@@ -81,7 +81,7 @@ public final class LabelGameTests {
         register("label_index_follows_devices", LabelGameTests::index);
         register("label_subnets_keep_their_own", LabelGameTests::subnets);
         register("label_saved_and_dropped", LabelGameTests::saved);
-        register("label_part_item_and_blueprint", LabelGameTests::partAndBlueprint);
+        register("label_part_item_and_blueprint", LabelGameTests::partAndSettingsCard);
         register("label_packet_needs_access", LabelGameTests::packet);
         register("label_kept_by_drives_and_subnets", LabelGameTests::drives);
     }
@@ -224,10 +224,10 @@ public final class LabelGameTests {
 
     /**
      * A condition switch part placed from an item with a label carries it, joins the network's index with it and gives
-     * it back in its item; the blueprint card copies the label from one switch to another along with the settings, and
-     * a card without a label leaves a label alone.
+     * it back in its item; the settings card copies the label from one switch to another along with the settings, and a
+     * card without a label leaves a label alone.
      */
-    private static void partAndBlueprint(GameTestHelper helper) {
+    private static void partAndSettingsCard(GameTestHelper helper) {
         BlockPos controller = NetworkGameTests.controller(helper, 1);
         NetworkGameTests.power(helper, controller, 1_000_000);
         NetworkGameTests.cables(helper, 2, 3, CableContent.STORAGE_CABLE_TIER_1.type().get());
@@ -257,17 +257,17 @@ public final class LabelGameTests {
             if (!(part instanceof ConditionSwitchPart source)) {
                 throw new GameTestAssertException("not a switch part");
             }
-            Blueprint card = Blueprints.copy(source);
-            helper.assertTrue(Blueprints.paste(target, card), "pasted");
+            CardSettings card = SettingsCards.copy(source);
+            helper.assertTrue(SettingsCards.paste(target, card), "pasted");
             helper.assertValueEqual(target.label(), SMELTERS, "label from the card");
             target.setLabel(DeviceLabel.of("Kept", null));
-            Blueprint blank = Blueprints.copy(target);
+            CardSettings blank = SettingsCards.copy(target);
             target.setLabel(DeviceLabel.NONE);
-            helper.assertTrue(Blueprints.paste(target, blank), "pasted again");
+            helper.assertTrue(SettingsCards.paste(target, blank), "pasted again");
             helper.assertValueEqual(target.label().text(), "Kept", "label from the second card");
             source.setLabel(DeviceLabel.NONE);
-            Blueprint none = Blueprints.copy(source);
-            helper.assertTrue(Blueprints.paste(target, none), "pasted a card without a label");
+            CardSettings none = SettingsCards.copy(source);
+            helper.assertTrue(SettingsCards.paste(target, none), "pasted a card without a label");
             helper.assertValueEqual(target.label().text(), "Kept", "a card without a label keeps the label");
         }).thenSucceed();
     }

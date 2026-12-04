@@ -7,8 +7,8 @@ import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.redstone.RedstoneControl;
 import dev.silencebound.maxtech.storage.redstone.RedstoneControlled;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import dev.silencebound.maxtech.storage.tool.blueprint.DeviceSettings;
-import dev.silencebound.maxtech.storage.tool.blueprint.SettingsCopyable;
+import dev.silencebound.maxtech.storage.tool.settings.DeviceSettings;
+import dev.silencebound.maxtech.storage.tool.settings.SettingsCopyable;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.world.Container;
@@ -45,7 +45,7 @@ public interface InterfaceDevice extends SettingsCopyable, LogicMover, RedstoneC
     boolean stillValid(Player player);
 
     /**
-     * The ghost slots, the redstone mode and the craft role's blocking mode for the blueprint card, as the item holds
+     * The ghost slots, the redstone mode and the craft role's blocking mode for the settings card, as the item holds
      * them; the stock stays. A paste sets each slot through the config container, as the GUI does, so the targets are
      * read again.
      */

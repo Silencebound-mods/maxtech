@@ -2084,3 +2084,7 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 - `ServerGamePacketListenerImpl.handleContainerButtonClick` calls `clickMenuButton` only when the packet's container
   id is the player's open menu, the player is no spectator and `stillValid` holds, then `broadcastChanges()` when it
   returned true; a menu button needs no own payload or container check, only the access check.
+- 1.21.1 `SavedData.Factory` is a record `(constructor, deserializer, type)`; `deserializer()` is a
+  `BiFunction<CompoundTag, HolderLookup.Provider, T>`, so a GameTest can load a saved data tag the way a file load does
+  (`shardType(i).factory().deserializer().apply(tag, registries)`, compiled against 21.1.268, `book_find_old_save`).
+  `DimensionDataStorage` hands back what `SavedDataType.set` put in (`book_find_old_save`).

@@ -309,6 +309,19 @@ public final class NetworkRecipes {
         return workerGeneration;
     }
 
+    /**
+     * Moves when a worker of this network or of a linked one joins, leaves or changes, or the links change; views of
+     * which recipes have a worker compare it. Compare for equality only.
+     */
+    public long workerStamp() {
+        long total = workerGeneration + generatorGeneration;
+        List<NetworkRecipes> linked = links.get();
+        for (int i = 0; i < linked.size(); i++) {
+            total += linked.get(i).workerGeneration + 1;
+        }
+        return total;
+    }
+
     /** Adds {@code listener} for status changes of this network's workers; adding one twice adds it once. */
     public void listen(StatusListener listener) {
         if (!listeners.contains(listener)) {

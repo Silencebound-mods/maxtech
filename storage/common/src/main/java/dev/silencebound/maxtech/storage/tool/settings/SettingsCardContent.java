@@ -1,4 +1,4 @@
-package dev.silencebound.maxtech.storage.tool.blueprint;
+package dev.silencebound.maxtech.storage.tool.settings;
 
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
@@ -12,22 +12,23 @@ import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.world.item.Item;
 
 /**
- * The blueprint card (M6e area A): the item, its {@code maxtech_storage:blueprint} component, the names of the device
+ * The settings card (M6e area A; the blueprint card until 2026-12): the item, its component, the names of the device
  * kinds it copies, and its texts. The component is registered here rather than in {@code ModDataComponents}, so this
- * area adds no line to that shared class.
+ * area adds no line to that shared class. The item was {@code maxtech_storage:blueprint_card} ({@code RetiredIds}); the
+ * component keeps its saved id {@code maxtech_storage:blueprint}.
  */
-public final class BlueprintContent {
-    private static final String PREFIX = MaxtechStorage.MOD_ID + ".blueprint.";
+public final class SettingsCardContent {
+    private static final String PREFIX = MaxtechStorage.MOD_ID + ".settings_card.";
 
     /** What a card holds. Synced for the tooltip. */
-    public static final RegistryEntry<DataComponentType<?>, DataComponentType<Blueprint>> BLUEPRINT = Registrars
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<CardSettings>> SETTINGS = Registrars
             .create(MaxtechStorage.MOD_ID, Registries.DATA_COMPONENT_TYPE)
-            .register("blueprint", () -> DataComponentType.<Blueprint>builder().persistent(Blueprint.CODEC)
-                    .networkSynchronized(Blueprint.STREAM_CODEC).build());
+            .register("blueprint", () -> DataComponentType.<CardSettings>builder().persistent(CardSettings.CODEC)
+                    .networkSynchronized(CardSettings.STREAM_CODEC).build());
 
-    public static final RegistryEntry<Item, BlueprintCardItem> CARD = ModContent.CONTENT
-            .item("blueprint_card", BlueprintCardItem::new)
-            .model(ItemModel.flat(MaxtechStorage.id("item/blueprint_card"))).lang("Blueprint Card")
+    public static final RegistryEntry<Item, SettingsCardItem> CARD = ModContent.CONTENT
+            .item("settings_card", SettingsCardItem::new).model(ItemModel.flat(MaxtechStorage.id("item/settings_card")))
+            .lang("Settings Card")
             .recipe((recipes, item) -> recipes.shaped(RecipeCategory.TOOLS, item).pattern("PLP")
                     .define('P', MaterialTags.SIGNAL_ALLOY_PLATE)
                     .define('L', MaterialTags.component("basic_logic_processor"))
@@ -50,7 +51,8 @@ public final class BlueprintContent {
     /** Device kinds with settings to copy, by path, and their names. */
     private static final String[][] KINDS = {{"port", "Port"}, {"interface", "Interface"},
             {"condition_switch", "Condition Switch"}, {"display", "Display"}, {"collector", "Collector"},
-            {"placer_port", "Placer Port"}, {"breaker_port", "Breaker Port"}};
+            {"placer_port", "Placer Port"}, {"breaker_port", "Breaker Port"}, {"sensor", "Sensor"},
+            {"stock_keeper", "Stock Keeper"}, {"drive", "Drive"}};
 
     static {
         ModContent.CONTENT.translation(COPIED_KEY, "Copied the %s settings");
@@ -70,7 +72,7 @@ public final class BlueprintContent {
         }
     }
 
-    private BlueprintContent() {
+    private SettingsCardContent() {
     }
 
     /** Loads the class, which registers everything above. */

@@ -24,9 +24,16 @@ import dev.silencebound.maxtech.storage.terminal.client.TerminalSubScreen;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalTab;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalTabs;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.storage.crafting.crafter.CrafterContent;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -45,19 +52,24 @@ import org.lwjgl.glfw.GLFW;
  * it. A banner names a missing, conflicting, full or overfull library. The server filters, sorts and pages; the list
  * scrolls over all rows and asks for the pages it shows, one request at a time. Changes need craft access; with less
  * the list is view only. A box left of each manual or recorded recipe selects it to copy onto recipe data at the
- * library core; the box in the column head selects every such recipe the view shows, or clears them (batch D). Client
- * only.
+ * library core; the box in the column head selects every such recipe the view shows, or clears them (batch D). Finding
+ * design: the second toolbar row switches between your machines and all machines, and between one row per output (a
+ * strip of machine icons, one per way to make it, preferred first; a click shows that way in the row) and one row per
+ * recipe, and opens the preferred machines; "?" lists the search tags; a row's tooltip lists its inputs and outputs.
+ * Client only.
  */
 public final class RecipeBookScreen extends TerminalSubScreen {
     private static final ResourceLocation TAB = MaxtechStorage.id("recipe_book");
     public static final int WIDTH = 320;
     public static final int HEIGHT = 222;
     private static final int MARGIN = 8;
-    private static final int LIST_TOP = 52;
+    /** The second toolbar row: machines, grouping and the preferred machines. */
+    private static final int TOOLS_TWO = 37;
+    private static final int LIST_TOP = 68;
     /** Two lines a row: the output's name and where the recipe came from. */
     private static final int ROW = Accent.ROW_TWO;
     /** The rows that fit above the footer line. */
-    private static final int ROWS = 6;
+    private static final int ROWS = 5;
     /**
      * Where a row's one-line pieces (worker, priority, switch, mark) sit: centred in the row, which starts 1 px above
      * y.
@@ -76,6 +88,12 @@ public final class RecipeBookScreen extends TerminalSubScreen {
     private static final int CHECK = 8;
     private static final int ICON_X = 12;
     private static final int NAME_X = ICON_X + 21;
+    /** A grouped row's strip of machine icons, one per way to make the output (finding design, item 2). */
+    private static final int STRIP_X = 158;
+    private static final int STRIP_STEP = 18;
+    private static final int STRIP_ICONS = 4;
+    private static final Machines[] MACHINES = Machines.values();
+    private static final Layout[] LAYOUTS = Layout.values();
     /** Ticks before a request with no answer is sent again. */
     private static final int RESEND_TICKS = 40;
     private static final int MESSAGE_TICKS = 60;
@@ -104,6 +122,18 @@ public final class RecipeBookScreen extends TerminalSubScreen {
     /** The priority being edited and its row's book id, or null. */
     private @Nullable EditBox priorityBox;
     private DetectPayloads.@Nullable Entry priorityRow;
+    /** Per grouped output, the variant the player picked from its strip; the best one when none. */
+    private final Map<StoredKey<?>, UUID> picked = new HashMap<>();
+
+    /** Which machines' recipes the list shows (design item 1). */
+    private enum Machines {
+        YOURS, ALL
+    }
+
+    /** One row per output or per recipe (design item 2). */
+    private enum Layout {
+        GROUPED, FLAT
+    }
 
     public RecipeBookScreen(TerminalMenu menu, @Nullable TerminalScreen parent, Component terminalTitle,
             BookList.View view) {
@@ -117,7 +147,7 @@ public final class RecipeBookScreen extends TerminalSubScreen {
                 Component.translatable(BookContent.TITLE), TerminalMenu::networked,
                 (parent, menu) -> RecipeDrafts.open(menu.containerId)
                         ? RecipeEditorScreen.forDraft(menu, parent, parent.getTitle())
-                        : new RecipeBookScreen(menu, parent, parent.getTitle(), BookList.View.ALL))
+                        : new RecipeBookScreen(menu, parent, parent.getTitle(), BookList.View.START))
                 .inGroup(TerminalTabs.CRAFTING, 3));
     }
 
@@ -131,12 +161,14 @@ public final class RecipeBookScreen extends TerminalSubScreen {
         super.init();
         // The toolbar from measured widths: filter, sort and New as wide as their texts, the search box takes the rest.
         Component newLabel = Component.translatable(BookContent.NEW);
+        Component helpLabel = Component.literal("?");
         int filterWidth = AccentDropdown.width(font, Component.empty(), FILTERS.length,
                 i -> Component.translatable(filterKey(FILTERS[i])));
         int sortWidth = AccentDropdown.width(font, Component.empty(), SORTS.length,
                 i -> Component.translatable(sortKey(SORTS[i])));
         int newWidth = AccentButton.width(font, newLabel);
-        int searchWidth = WIDTH - 2 * MARGIN - filterWidth - sortWidth - newWidth - 3 * TOOL_GAP;
+        int helpWidth = AccentButton.width(font, helpLabel);
+        int searchWidth = WIDTH - 2 * MARGIN - helpWidth - filterWidth - sortWidth - newWidth - 4 * TOOL_GAP;
         RowLayout tools = new RowLayout(left + MARGIN, TOOL_GAP);
         EditBox box = new EditBox(font, tools.next(searchWidth), top + 20, searchWidth, 14,
                 Component.translatable(BookContent.SEARCH));
@@ -144,18 +176,22 @@ public final class RecipeBookScreen extends TerminalSubScreen {
         box.setMaxLength(BookList.MAX_QUERY);
         box.setValue(view.query());
         box.setTextColor(AccentFrame.text());
-        box.setResponder(text -> setView(new BookList.View(text, view.filter(), view.sort(), view.worker())));
+        box.setResponder(text -> setView(view.withQuery(text)));
         addRenderableWidget(box);
+        // The search syntax (design item 5) as the help button's tooltip; a click does nothing else.
+        AccentButton help = new AccentButton(tools.next(helpWidth), top + 19, helpWidth, AccentButton.HEIGHT, helpLabel,
+                () -> {
+                });
+        help.setTooltip(Tooltip.create(Component.translatable(BookContent.SEARCH_HELP)));
+        addRenderableWidget(help);
         AccentDropdown filter = new AccentDropdown(tools.next(filterWidth), top + 19, filterWidth, AccentButton.HEIGHT,
                 Component.empty(), () -> FILTERS.length, () -> AccentDropdown.indexOf(FILTERS, view.filter()),
-                i -> Component.translatable(filterKey(FILTERS[i])),
-                i -> setView(new BookList.View(view.query(), FILTERS[i], view.sort(), view.worker())));
+                i -> Component.translatable(filterKey(FILTERS[i])), i -> setView(view.withFilter(FILTERS[i])));
         filter.setTooltip(Tooltip.create(Component.translatable(BookContent.FILTER_HINT)));
         addRenderableWidget(filter);
         AccentDropdown sort = new AccentDropdown(tools.next(sortWidth), top + 19, sortWidth, AccentButton.HEIGHT,
                 Component.empty(), () -> SORTS.length, () -> AccentDropdown.indexOf(SORTS, view.sort()),
-                i -> Component.translatable(sortKey(SORTS[i])),
-                i -> setView(new BookList.View(view.query(), view.filter(), SORTS[i], view.worker())));
+                i -> Component.translatable(sortKey(SORTS[i])), i -> setView(view.withSort(SORTS[i])));
         sort.setTooltip(Tooltip.create(Component.translatable(BookContent.SORT_HINT)));
         addRenderableWidget(sort);
         addRenderableWidget(new AccentButton(tools.next(newWidth), top + 19, newWidth, AccentButton.HEIGHT, newLabel,
@@ -164,6 +200,34 @@ public final class RecipeBookScreen extends TerminalSubScreen {
                         minecraft.setScreen(RecipeEditorScreen.create(menu, parent(), terminalTitle(), view));
                     }
                 }).tooltip(Component.translatable(BookContent.NEW_HINT)));
+        // Second row: whose machines, one row per output or per recipe, and the preferred machines.
+        Component prefsLabel = Component.translatable(BookContent.PREFS_OPEN);
+        int machinesWidth = AccentDropdown.width(font, Component.empty(), MACHINES.length,
+                i -> Component.translatable(machinesKey(MACHINES[i])));
+        int layoutWidth = AccentDropdown.width(font, Component.empty(), LAYOUTS.length,
+                i -> Component.translatable(layoutKey(LAYOUTS[i])));
+        int prefsWidth = AccentButton.width(font, prefsLabel);
+        RowLayout second = new RowLayout(left + MARGIN, TOOL_GAP);
+        AccentDropdown machines = new AccentDropdown(second.next(machinesWidth), top + TOOLS_TWO, machinesWidth,
+                AccentButton.HEIGHT, Component.empty(), () -> MACHINES.length,
+                () -> AccentDropdown.indexOf(MACHINES, view.allMachines() ? Machines.ALL : Machines.YOURS),
+                i -> Component.translatable(machinesKey(MACHINES[i])),
+                i -> setView(view.withAllMachines(MACHINES[i] == Machines.ALL)));
+        machines.setTooltip(Tooltip.create(Component.translatable(BookContent.MACHINES_HINT)));
+        addRenderableWidget(machines);
+        AccentDropdown layout = new AccentDropdown(second.next(layoutWidth), top + TOOLS_TWO, layoutWidth,
+                AccentButton.HEIGHT, Component.empty(), () -> LAYOUTS.length,
+                () -> AccentDropdown.indexOf(LAYOUTS, view.grouped() ? Layout.GROUPED : Layout.FLAT),
+                i -> Component.translatable(layoutKey(LAYOUTS[i])),
+                i -> setView(view.withGrouped(LAYOUTS[i] == Layout.GROUPED)));
+        layout.setTooltip(Tooltip.create(Component.translatable(BookContent.LAYOUT_HINT)));
+        addRenderableWidget(layout);
+        addRenderableWidget(new AccentButton(second.next(prefsWidth), top + TOOLS_TWO, prefsWidth, AccentButton.HEIGHT,
+                prefsLabel, () -> {
+                    if (minecraft != null) {
+                        minecraft.setScreen(new MachinePreferencesScreen(menu, parent(), terminalTitle(), view));
+                    }
+                }).tooltip(Component.translatable(BookContent.PREFS_OPEN_HINT)));
         addRenderableWidget(
                 new ScrollBar(left + MARGIN + LIST_WIDTH + 2, top + LIST_TOP, ROWS * ROW, new ScrollBar.Model() {
                     @Override
@@ -197,6 +261,14 @@ public final class RecipeBookScreen extends TerminalSubScreen {
             case ENABLED -> BookContent.FILTER_ENABLED;
             case DETECTED -> BookContent.FILTER_DETECTED;
         };
+    }
+
+    private static String machinesKey(Machines machines) {
+        return machines == Machines.ALL ? BookContent.MACHINES_ALL : BookContent.MACHINES_YOURS;
+    }
+
+    private static String layoutKey(Layout layout) {
+        return layout == Layout.GROUPED ? BookContent.LAYOUT_GROUPED : BookContent.LAYOUT_FLAT;
     }
 
     private static String sortKey(BookList.Sort sort) {
@@ -294,10 +366,11 @@ public final class RecipeBookScreen extends TerminalSubScreen {
         if (asked >= 0 && ticks - askedAt < RESEND_TICKS) {
             return;
         }
-        int first = scroll / BookList.PAGE_SIZE;
-        int last = (scroll + ROWS - 1) / BookList.PAGE_SIZE;
+        int size = pageSize();
+        int first = scroll / size;
+        int last = (scroll + ROWS - 1) / size;
         for (int page = first; page <= last; page++) {
-            if (!pages.containsKey(page) && (total < 0 || page * BookList.PAGE_SIZE < Math.max(total, 1))) {
+            if (!pages.containsKey(page) && (total < 0 || page * size < Math.max(total, 1))) {
                 send(new DetectPayloads.Ask(menu.containerId, page, view), page);
                 return;
             }
@@ -310,11 +383,42 @@ public final class RecipeBookScreen extends TerminalSubScreen {
         Platform.get().network().sendToServer(payload);
     }
 
-    /** Row {@code index} of the whole list, or null while its page has not come. */
+    /** Rows (or groups, in a grouped view) per page the server sends. */
+    private int pageSize() {
+        return view.grouped() ? BookList.GROUP_PAGE_SIZE : BookList.PAGE_SIZE;
+    }
+
+    /**
+     * Row {@code index} of the whole list, or null while its page has not come; in a grouped view the variant of group
+     * {@code index} the player picked from its strip, else its best one.
+     */
     private DetectPayloads.@Nullable Entry entry(int index) {
-        DetectPayloads.Page page = pages.get(index / BookList.PAGE_SIZE);
-        int at = index % BookList.PAGE_SIZE;
-        return page == null || at >= page.entries().size() ? null : page.entries().get(at);
+        List<DetectPayloads.Entry> variants = variants(index);
+        if (variants.isEmpty()) {
+            return null;
+        }
+        UUID chosen = picked.get(variants.getFirst().mainOutput().key());
+        if (chosen != null) {
+            for (DetectPayloads.Entry variant : variants) {
+                if (variant.bookId().equals(chosen)) {
+                    return variant;
+                }
+            }
+        }
+        return variants.getFirst();
+    }
+
+    /** The entries of row {@code index}: its group's variants, best first, or the one row of a flat view. */
+    private List<DetectPayloads.Entry> variants(int index) {
+        DetectPayloads.Page page = pages.get(index / pageSize());
+        return page == null ? List.of() : page.row(index % pageSize());
+    }
+
+    /** How many ways group {@code index} has in all, sent or not; 1 in a flat view. */
+    private int ways(int index) {
+        DetectPayloads.Page page = pages.get(index / pageSize());
+        int at = index % pageSize();
+        return page == null || at >= page.groups().size() ? 1 : page.groups().get(at).total();
     }
 
     private boolean changes() {
@@ -334,20 +438,20 @@ public final class RecipeBookScreen extends TerminalSubScreen {
 
     private void toggle(DetectPayloads.Entry entry) {
         dropOnNext = true;
-        int page = scroll / BookList.PAGE_SIZE;
+        int page = scroll / pageSize();
         send(new DetectPayloads.Toggle(menu.containerId, entry.bookId(), !entry.enabled(), page, view), page);
     }
 
     private void select(DetectPayloads.Entry entry) {
         dropOnNext = true;
-        int page = scroll / BookList.PAGE_SIZE;
+        int page = scroll / pageSize();
         send(new DetectPayloads.Select(menu.containerId, Optional.of(entry.bookId()), !entry.selected(), page, view),
                 page);
     }
 
     private void selectAll() {
         dropOnNext = true;
-        int page = scroll / BookList.PAGE_SIZE;
+        int page = scroll / pageSize();
         send(new DetectPayloads.Select(menu.containerId, Optional.empty(), !allSelected, page, view), page);
     }
 
@@ -379,7 +483,7 @@ public final class RecipeBookScreen extends TerminalSubScreen {
                 int value = Integer.parseInt(box.getValue());
                 if (value >= BookList.MIN_PRIORITY && value <= BookList.MAX_PRIORITY && value != row.priority()) {
                     dropOnNext = true;
-                    int page = scroll / BookList.PAGE_SIZE;
+                    int page = scroll / pageSize();
                     send(new DetectPayloads.Priority(menu.containerId, row.bookId(), value, page, view), page);
                 }
             } catch (NumberFormatException e) {
@@ -426,7 +530,7 @@ public final class RecipeBookScreen extends TerminalSubScreen {
         }
         if (event.button() == 0 && y >= LIST_TOP - 12 && y < LIST_TOP - 2 && x >= WORKER_X - MARGIN
                 && x < PRIO_X - MARGIN - 4 && view.worker().isPresent()) {
-            setView(new BookList.View(view.query(), view.filter(), view.sort(), Optional.empty()));
+            setView(view.withWorker(Optional.empty()));
             return true;
         }
         if (event.button() == 0 && x >= 0 && x < LIST_WIDTH && y >= LIST_TOP && y < LIST_TOP + ROWS * ROW) {
@@ -452,11 +556,20 @@ public final class RecipeBookScreen extends TerminalSubScreen {
                     }
                     return true;
                 }
-                if (x >= WORKER_X - MARGIN && x < PRIO_X - MARGIN - 6) {
-                    setView(new BookList.View(view.query(), view.filter(), view.sort(), Optional.of(entry.worker())));
+                if (view.grouped() && x >= STRIP_X - MARGIN && x < PRIO_X - MARGIN - 6) {
+                    // A strip icon shows that way to make the output in the row.
+                    int icon = (x - (STRIP_X - MARGIN)) / STRIP_STEP;
+                    List<DetectPayloads.Entry> variants = variants(index);
+                    if (icon < Math.min(STRIP_ICONS, variants.size())) {
+                        picked.put(entry.mainOutput().key(), variants.get(icon).bookId());
+                    }
                     return true;
                 }
-                if (x < WORKER_X - MARGIN - 4 && minecraft != null) {
+                if (!view.grouped() && x >= WORKER_X - MARGIN && x < PRIO_X - MARGIN - 6) {
+                    setView(view.withWorker(Optional.of(entry.worker())));
+                    return true;
+                }
+                if (x < nameEnd() - MARGIN && minecraft != null) {
                     minecraft.setScreen(RecipeEditorScreen.open(menu, parent(), terminalTitle(), view, entry.bookId()));
                     return true;
                 }
@@ -480,12 +593,15 @@ public final class RecipeBookScreen extends TerminalSubScreen {
         AccentFrame.text(graphics, font, Component.translatable(BookContent.COLUMN_OUTPUT), x + NAME_X, head, 90,
                 AccentFrame.label(), mouseX, mouseY);
         Optional<WorkerType> only = view.worker();
-        Component workerHead = only.isPresent()
-                ? Component.translatable(BookContent.COLUMN_WORKER_ONLY, workerName(only.get()))
-                : Component.translatable(BookContent.COLUMN_WORKER);
-        AccentFrame.text(graphics, font, workerHead, left + WORKER_X, head, PRIO_X - WORKER_X - 10,
+        Component workerHead = view.grouped()
+                ? Component.translatable(BookContent.COLUMN_MACHINES)
+                : only.isPresent()
+                        ? Component.translatable(BookContent.COLUMN_WORKER_ONLY, workerName(only.get()))
+                        : Component.translatable(BookContent.COLUMN_WORKER);
+        int workerX = view.grouped() ? STRIP_X : WORKER_X;
+        AccentFrame.text(graphics, font, workerHead, left + workerX, head, PRIO_X - workerX - 10,
                 only.isPresent() ? Accent.palette().gold() : AccentFrame.label(), mouseX, mouseY);
-        if (only.isPresent() && within(mouseX, mouseY, left + WORKER_X, head, PRIO_X - WORKER_X - 10, 10)) {
+        if (only.isPresent() && within(mouseX, mouseY, left + workerX, head, PRIO_X - workerX - 10, 10)) {
             graphics.setTooltipForNextFrame(font, Component.translatable(BookContent.WORKER_CLEAR_HINT), mouseX,
                     mouseY);
         }
@@ -510,8 +626,67 @@ public final class RecipeBookScreen extends TerminalSubScreen {
                 continue;
             }
             row(graphics, entry, x, y, mouseX, mouseY);
+            if (view.grouped()) {
+                strip(graphics, index, entry, y, mouseX, mouseY);
+            }
         }
         footer(graphics, mouseX, mouseY);
+    }
+
+    /** Where a row's name area ends: before the strip in a grouped view, before the worker column otherwise. */
+    private int nameEnd() {
+        return view.grouped() ? STRIP_X : WORKER_X;
+    }
+
+    /** A grouped row's machine icons, one per way to make its output; the one shown in the row is framed. */
+    private void strip(GuiGraphicsExtractor graphics, int index, DetectPayloads.Entry shown, int y, int mouseX,
+            int mouseY) {
+        List<DetectPayloads.Entry> variants = variants(index);
+        int icons = Math.min(STRIP_ICONS, variants.size());
+        int iconY = y + (ROW - 18) / 2;
+        for (int i = 0; i < icons; i++) {
+            DetectPayloads.Entry variant = variants.get(i);
+            int iconX = left + STRIP_X + i * STRIP_STEP;
+            if (variant.bookId().equals(shown.bookId())) {
+                graphics.fill(iconX - 1, iconY - 1, iconX + 17, iconY + 17, AccentFrame.accent());
+            }
+            graphics.fill(iconX, iconY, iconX + 16, iconY + 16, AccentFrame.slot());
+            drawWorker(graphics, variant.worker(), iconX, iconY);
+            if (within(mouseX, mouseY, iconX - 1, iconY - 1, STRIP_STEP, 18)) {
+                List<Component> tip = new ArrayList<>(4);
+                tip.add(workerName(variant.worker()));
+                if (!variant.sources().isEmpty()) {
+                    tip.add(Component.literal(String.join(", ", variant.sources())).withStyle(ChatFormatting.GRAY));
+                }
+                if (variant.rank() >= 0) {
+                    tip.add(Component.translatable(BookContent.PREFERRED, variant.rank() + 1)
+                            .withColor(AccentFrame.accent()));
+                }
+                tip.add(Component.translatable(BookContent.STRIP_HINT).withStyle(ChatFormatting.GRAY));
+                graphics.setComponentTooltipForNextFrame(font, tip, mouseX, mouseY);
+            }
+        }
+        int more = ways(index) - icons;
+        if (more > 0) {
+            graphics.text(font, "+" + more, left + STRIP_X + icons * STRIP_STEP, y + MID, AccentFrame.label(), false);
+        }
+    }
+
+    /** Draws worker {@code worker}'s block as a 16 px icon: a machine's block item, the Crafter's for the Crafter. */
+    public static void drawWorker(GuiGraphicsExtractor graphics, WorkerType worker, int x, int y) {
+        ItemStack icon = switch (worker) {
+            case WorkerType.Crafter crafter -> new ItemStack(CrafterContent.CRAFTER.get());
+            case WorkerType.Machine machine -> blockIcon(machine.target());
+            case WorkerType.Generator generator -> blockIcon(generator.target());
+        };
+        graphics.item(icon, x, y);
+    }
+
+    private static ItemStack blockIcon(WorkerType.Target target) {
+        if (target instanceof WorkerType.Target.Block block && BuiltInRegistries.BLOCK.containsKey(block.id())) {
+            return new ItemStack(BuiltInRegistries.BLOCK.get(block.id()).asItem());
+        }
+        return ItemStack.EMPTY;
     }
 
     private void row(GuiGraphicsExtractor graphics, DetectPayloads.Entry entry, int x, int y, int mouseX, int mouseY) {
@@ -540,32 +715,26 @@ public final class RecipeBookScreen extends TerminalSubScreen {
             name = Component.literal(KeyDisplay.amount(entry.mainOutput().key(), entry.mainOutput().amount()) + " ")
                     .append(name);
         }
-        int nameWidth = WORKER_X - MARGIN - 4 - NAME_X;
+        int nameWidth = nameEnd() - MARGIN - 4 - NAME_X;
         AccentFrame.text(graphics, font, name, x + NAME_X, y + 1, nameWidth, main, mouseX, mouseY);
-        if (within(mouseX, mouseY, x + CHECK + 2, y, WORKER_X - MARGIN - 6 - CHECK, ROW - 2)) {
-            // Every output when it makes several, then what a click does.
-            List<Component> tip = new ArrayList<>(entry.outputs().size() + 1);
-            if (entry.outputs().size() > 1) {
-                for (PatternOutput output : entry.outputs()) {
-                    tip.add(Component.literal(KeyDisplay.amount(output.key(), output.amount()) + " x ")
-                            .append(KeyDisplay.name(output.key())));
-                }
-            }
-            tip.add(Component.translatable(BookContent.OPEN_HINT).withStyle(ChatFormatting.GRAY));
-            graphics.setComponentTooltipForNextFrame(font, tip, mouseX, mouseY);
+        if (within(mouseX, mouseY, x + CHECK + 2, y, nameEnd() - MARGIN - 6 - CHECK, ROW - 2)) {
+            graphics.setComponentTooltipForNextFrame(font, recipeTooltip(entry), mouseX, mouseY);
         }
         // A recipe with a reason (it cannot run) gets an amber tint and the reason in place of its source.
         if (entry.reason().isPresent()) {
             AccentFrame.text(graphics, font, Component.translatable(entry.reason().get().key()), x + NAME_X, y + 11,
                     nameWidth, Accent.palette().amber(), mouseX, mouseY);
         } else {
-            AccentFrame.text(graphics, font, Component.translatable(BookContent.source(entry.source())), x + NAME_X,
-                    y + 11, nameWidth, greyed ? Accent.palette().dim() : AccentFrame.label(), mouseX, mouseY);
+            AccentFrame.text(graphics, font, sourceLine(entry), x + NAME_X, y + 11, nameWidth,
+                    greyed ? Accent.palette().dim() : AccentFrame.label(), mouseX, mouseY);
         }
-        AccentFrame.text(graphics, font, workerName(entry.worker()), left + WORKER_X, y + MID, PRIO_X - WORKER_X - 10,
-                main, mouseX, mouseY);
-        if (within(mouseX, mouseY, left + WORKER_X, y, PRIO_X - WORKER_X - 10, ROW - 2) && view.worker().isEmpty()) {
-            graphics.setTooltipForNextFrame(font, Component.translatable(BookContent.WORKER_HINT), mouseX, mouseY);
+        if (!view.grouped()) {
+            AccentFrame.text(graphics, font, workerName(entry.worker()), left + WORKER_X, y + MID,
+                    PRIO_X - WORKER_X - 10, main, mouseX, mouseY);
+            if (within(mouseX, mouseY, left + WORKER_X, y, PRIO_X - WORKER_X - 10, ROW - 2)
+                    && view.worker().isEmpty()) {
+                graphics.setTooltipForNextFrame(font, Component.translatable(BookContent.WORKER_HINT), mouseX, mouseY);
+            }
         }
         if (priorityRow == null || !priorityRow.bookId().equals(entry.bookId())) {
             String prio = Integer.toString(entry.priority());
@@ -576,6 +745,45 @@ public final class RecipeBookScreen extends TerminalSubScreen {
             }
         }
         drawSwitch(graphics, entry, left + ON_X, y + MID, mouseX, mouseY);
+    }
+
+    /** Where the recipe came from and its mods: "Detected · minecraft, moda". */
+    private static Component sourceLine(DetectPayloads.Entry entry) {
+        MutableComponent line = Component.translatable(BookContent.source(entry.source()));
+        if (!entry.sources().isEmpty()) {
+            line.append(" · " + String.join(", ", entry.sources()));
+        }
+        return line;
+    }
+
+    /**
+     * The row's tooltip (design item 6): the worker, what goes in and what comes out (by-products with their chance),
+     * the preferred place, then what a click does.
+     */
+    private static List<Component> recipeTooltip(DetectPayloads.Entry entry) {
+        List<Component> tip = new ArrayList<>(entry.inputs().size() + entry.outputs().size() + 5);
+        tip.add(workerName(entry.worker()).copy().withColor(AccentFrame.accent()));
+        if (!entry.inputs().isEmpty()) {
+            tip.add(Component.translatable(BookContent.TIP_IN).withStyle(ChatFormatting.GRAY));
+            for (PatternOutput input : entry.inputs()) {
+                tip.add(Component.literal(" " + KeyDisplay.amount(input.key(), input.amount()) + " x ")
+                        .append(KeyDisplay.name(input.key())));
+            }
+        }
+        tip.add(Component.translatable(BookContent.TIP_OUT).withStyle(ChatFormatting.GRAY));
+        for (PatternOutput output : entry.outputs()) {
+            MutableComponent line = Component.literal(" " + KeyDisplay.amount(output.key(), output.amount()) + " x ")
+                    .append(KeyDisplay.name(output.key()));
+            if (!output.guaranteed()) {
+                line.append(" (" + Math.round(output.chance() * 100) + "%)");
+            }
+            tip.add(line);
+        }
+        if (entry.rank() >= 0) {
+            tip.add(Component.translatable(BookContent.PREFERRED, entry.rank() + 1).withColor(AccentFrame.accent()));
+        }
+        tip.add(Component.translatable(BookContent.OPEN_HINT).withStyle(ChatFormatting.GRAY));
+        return tip;
     }
 
     /** A select box: an outlined square, filled while {@code on}. */

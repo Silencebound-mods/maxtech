@@ -14,7 +14,7 @@ import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
 import dev.silencebound.maxtech.storage.save.KeptValue;
-import dev.silencebound.maxtech.storage.tool.blueprint.DeviceSettings;
+import dev.silencebound.maxtech.storage.tool.settings.DeviceSettings;
 import java.util.Set;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
