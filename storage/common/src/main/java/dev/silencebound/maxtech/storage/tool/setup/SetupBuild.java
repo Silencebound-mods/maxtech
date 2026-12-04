@@ -58,34 +58,38 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 // PLATFORM-LEAK: the items leave the network in NeoForge transactions, like every Storage transfer (PRD 7.2).
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.PlayerInventoryWrapper;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Auto-build of a setup blueprint ghost (M7C item 21 part B): places the ghost's missing blocks, then its missing cable
- * parts, with items from the network of the wireless terminal the player carries (found as pick block from the network
- * finds it: research, coverage, charge, dimension bridge), and only with the network's take-out right. Every placement
- * goes through {@link ItemStack#useOn} as the player, so placement events, claim and protection mods apply, and before
- * an item leaves storage the position is checked as the cable layer checks it ({@code mayBuild}, {@code mayInteract},
- * replaceable, unobstructed). One item leaves the network per placement, in its own transaction; whatever the world did
- * not take goes back to the network, or to the player when the network takes it no more, also when the placement
- * throws. In creative the stack is not consumed, so the item goes back and the placement costs nothing. The player is
- * turned for the placement so the block gets the facing of {@code entry.state().rotate(rotation)}, the copied block
- * turned with the ghost. The placed devices take their settings through the ghost's placement hook
- * ({@link SetupGhosts#blockPlaced}, {@link SetupGhosts#partPlaced}). A conduit copied with a colour is dyed with one
- * dye of that colour from the network right after this job placed it, through the same right-click path as dyeing by
- * hand. Items the network lacks and positions that refuse stay as ghost cells and are reported when the job ends.
+ * Auto-build of a blueprint ghost (M7C item 21 part B): places the ghost's missing blocks, then its missing cable
+ * parts, with items from the player's own inventory first, then from the network of the wireless terminal the player
+ * carries (found as pick block from the network finds it: research, coverage, charge, dimension bridge), and only with
+ * the network's take-out right. Only plain items are used: an item carrying components (a configured port, a named
+ * block) is never taken. A player in creative mode builds for free: nothing is taken and nothing given back. Every
+ * placement goes through {@link ItemStack#useOn} as the player, so placement events, claim and protection mods apply,
+ * and before an item leaves the inventory or storage the position is checked as the cable layer checks it
+ * ({@code mayBuild}, {@code mayInteract}, replaceable, unobstructed). One item leaves the inventory or the network per
+ * placement, in its own transaction; whatever the world did not take goes back where it came from (to the player when
+ * the network takes it no more), also when the placement throws. The player is turned for the placement so the block
+ * gets the facing of {@code entry.state().rotate(rotation)}, the copied block turned with the ghost. The placed devices
+ * take their settings through the ghost's placement hook ({@link SetupGhosts#blockPlaced},
+ * {@link SetupGhosts#partPlaced}). A conduit copied with a colour is dyed with one dye of that colour from the network
+ * right after this job placed it, through the same right-click path as dyeing by hand. Items the network lacks and
+ * positions that refuse stay as ghost cells and are reported when the job ends.
  *
  * <p>
  * One job per player; jobs run on the server tick, together at most {@code setup.buildPerTick} placements per tick, and
  * the tick returns at once while no job runs. The carried terminal is looked up once when the job starts and kept; it
- * is looked up again only once the kept one is no longer valid (moved, dropped, out of coverage), so a running job does
- * not walk the inventory each tick (PRD 8.1). A job ends when it passed every cell, its ghost is gone, the player died
- * or changed dimension, or the terminal no longer reaches the network. A player who logs out keeps their job: it waits
- * in {@link Store} (saved with the world, as running jobs are) and resumes from the same cell when they log in again,
- * also after a restart. No item is ever between storage and the world while the world saves, since each placement
- * takes, places and gives back within one call, so a resumed job neither repeats a placement (built cells are passed as
- * present) nor loses an item. Server thread.
+ * is looked up again only once the kept one is no longer valid (moved, dropped, out of coverage); when that finds none,
+ * the job goes on from the inventory alone and stops looking, so a running job does not walk the inventory each tick
+ * (PRD 8.1). A job ends when it passed every cell, its ghost is gone, or the player died or changed dimension. A player
+ * who logs out keeps their job: it waits in {@link Store} (saved with the world, as running jobs are) and resumes from
+ * the same cell when they log in again, also after a restart. No item is ever between storage and the world while the
+ * world saves, since each placement takes, places and gives back within one call, so a resumed job neither repeats a
+ * placement (built cells are passed as present) nor loses an item. Server thread.
  */
 public final class SetupBuild {
     /** Most cells one tick looks at, over all jobs, so already built cells cost a bounded amount too. */
@@ -97,13 +101,17 @@ public final class SetupBuild {
 
     /** Why a build did not start, or that it did. */
     public enum Start {
+        /** Building from the inventory and, when one reaches and allows it, a carried terminal's network. */
         STARTED,
-        /** No carried wireless terminal reaches its network. */
-        NO_TERMINAL,
-        /** The network's security does not let the player take items out. */
-        DENIED,
+        /** As {@link #STARTED}, from the inventory only: no carried terminal reaches a network that allows taking. */
+        INVENTORY_ONLY,
         /** The ghost is in another dimension than the player. */
         OTHER_LEVEL
+    }
+
+    /** Where the item of the current placement came from, so what is left goes back there. */
+    private enum From {
+        FREE, INVENTORY, NETWORK
     }
 
     /** What one placement attempt did. */
@@ -118,6 +126,9 @@ public final class SetupBuild {
         private final Map<Item, Integer> missing = new LinkedHashMap<>();
         /** The terminal found when the job started or last lost it; null until looked up. */
         private @Nullable WirelessTerminalSource source;
+        /** Whether to look for a terminal when the kept one is gone; false once a look found none. */
+        private boolean lookForTerminal = true;
+        private From from = From.INVENTORY;
         private int locates;
         private int entry;
         private int part;
@@ -260,17 +271,12 @@ public final class SetupBuild {
             return Start.OTHER_LEVEL;
         }
         WirelessTerminalSource source = source(player);
-        if (source == null) {
-            return Start.NO_TERMINAL;
-        }
-        if (!source.canAccess(player) || !source.canTake(player)) {
-            return Start.DENIED;
-        }
         Job job = new Job(player, ghost);
         job.source = source;
+        job.lookForTerminal = source != null;
         job.locates = 1;
         add(Objects.requireNonNull(player.level().getServer()), job);
-        return Start.STARTED;
+        return usable(source, player) == null ? Start.INVENTORY_ONLY : Start.STARTED;
     }
 
     /** Adds {@code job}, ending a job its player still runs or has waiting. */
@@ -399,19 +405,15 @@ public final class SetupBuild {
         for (int i = 0; i < count && budget > 0 && looks > 0; i++) {
             Job job = JOBS.get((first + i) % count);
             job.ticks++;
-            boolean live = live(job, ghosts);
-            WirelessTerminalSource source = live ? source(job) : null;
-            if (source == null || !source.canAccess(job.player) || !source.canTake(job.player)) {
+            if (!live(job, ghosts)) {
                 // A ghost the placements finished, or one the player removed, ends the job with its report.
-                if (live) {
-                    tell(job.player, Component.translatable(SetupContent.BUILD_STOPPED_KEY));
-                }
                 if (!job.player.isRemoved()) {
                     report(job);
                 }
                 DONE.add(job);
                 continue;
             }
+            WirelessTerminalSource source = usable(source(job), job.player);
             while (budget > 0 && looks > 0) {
                 looks--;
                 Step step = step(job, source);
@@ -458,9 +460,22 @@ public final class SetupBuild {
                 && ResearchUnlocks.isUnlocked(job.player, ResearchGates.WIRELESS_TERMINAL)) {
             return kept;
         }
+        if (!job.lookForTerminal) {
+            return null;
+        }
         job.locates++;
         job.source = source(job.player);
+        if (job.source == null) {
+            job.lookForTerminal = false;
+            tell(job.player, Component.translatable(SetupContent.BUILD_STOPPED_KEY));
+        }
         return job.source;
+    }
+
+    /** {@code source} when {@code player} may take items out through it, else null. */
+    private static @Nullable WirelessTerminalSource usable(@Nullable WirelessTerminalSource source,
+            ServerPlayer player) {
+        return source != null && source.canAccess(player) && source.canTake(player) ? source : null;
     }
 
     private static @Nullable WirelessTerminalSource source(ServerPlayer player) {
@@ -469,7 +484,7 @@ public final class SetupBuild {
     }
 
     /** The job's next cell: blocks first, then parts; null once every cell was passed. */
-    private static @Nullable Step step(Job job, WirelessTerminalSource source) {
+    private static @Nullable Step step(Job job, @Nullable WirelessTerminalSource source) {
         List<SetupBlueprint.Entry> entries = job.ghost.blueprint().entries();
         if (!job.parts) {
             if (job.entry < entries.size()) {
@@ -498,7 +513,7 @@ public final class SetupBuild {
         return step;
     }
 
-    private static Step block(Job job, WirelessTerminalSource source, SetupBlueprint.Entry entry) {
+    private static Step block(Job job, @Nullable WirelessTerminalSource source, SetupBlueprint.Entry entry) {
         ServerPlayer player = job.player;
         ServerLevel level = (ServerLevel) player.level();
         BlockPos pos = job.ghost.posOf(entry);
@@ -515,7 +530,7 @@ public final class SetupBuild {
                 || !level.isUnobstructed(target, pos, CollisionContext.of(player))) {
             return Step.BLOCKED;
         }
-        ItemStack one = take(player, source, item);
+        ItemStack one = take(job, source, item);
         if (one.isEmpty()) {
             job.missing.merge(item, 1, Integer::sum);
             return Step.MISSING;
@@ -538,7 +553,7 @@ public final class SetupBuild {
             player.setYRot(yRot);
             player.setYHeadRot(headRot);
             player.setXRot(xRot);
-            giveBack(player, source, one);
+            giveBack(job, source, one);
         }
         if (!built) {
             return Step.BLOCKED;
@@ -562,7 +577,8 @@ public final class SetupBuild {
      * creative too) goes back to the network, then to the player; the held stack is put back. A conduit copied
      * uncoloured is never washed.
      */
-    private static Step dye(Job job, WirelessTerminalSource source, SetupBlueprint.Entry entry, BlockPos pos) {
+    private static Step dye(Job job, @Nullable WirelessTerminalSource source, SetupBlueprint.Entry entry,
+            BlockPos pos) {
         DyeColor colour = entry.colour().orElse(null);
         ServerPlayer player = job.player;
         ServerLevel level = (ServerLevel) player.level();
@@ -571,7 +587,7 @@ public final class SetupBuild {
             return Step.PRESENT;
         }
         Item dye = dyeItem(colour);
-        ItemStack one = take(player, source, dye);
+        ItemStack one = take(job, source, dye);
         if (one.isEmpty()) {
             job.missing.merge(dye, 1, Integer::sum);
             return Step.MISSING;
@@ -590,7 +606,7 @@ public final class SetupBuild {
             player.setShiftKeyDown(sneaking);
             ItemStack left = inventory.getItem(slot);
             inventory.setItem(slot, held);
-            giveBack(player, source, left);
+            giveBack(job, source, left);
         }
         return conduit.conduit().colour() == colour ? Step.PLACED : Step.BLOCKED;
     }
@@ -600,7 +616,7 @@ public final class SetupBuild {
         return BuiltInRegistries.ITEM.get(ResourceLocation.withDefaultNamespace(colour.getSerializedName() + "_dye"));
     }
 
-    private static Step part(Job job, WirelessTerminalSource source, SetupBlueprint.Entry entry,
+    private static Step part(Job job, @Nullable WirelessTerminalSource source, SetupBlueprint.Entry entry,
             SetupBlueprint.Part copied) {
         ServerPlayer player = job.player;
         ServerLevel level = (ServerLevel) player.level();
@@ -624,7 +640,7 @@ public final class SetupBuild {
                 || !player.mayUseItemAt(pos, face, probe)) {
             return Step.BLOCKED;
         }
-        ItemStack one = take(player, source, item);
+        ItemStack one = take(job, source, item);
         if (one.isEmpty()) {
             job.missing.merge(item, 1, Integer::sum);
             return Step.MISSING;
@@ -636,7 +652,7 @@ public final class SetupBuild {
             CablePart placed = after == null ? null : after.part(face);
             built = placed != null && placed.type().id().equals(copied.type());
         } finally {
-            giveBack(player, source, one);
+            giveBack(job, source, one);
         }
         return built ? Step.PLACED : Step.BLOCKED;
     }
@@ -706,9 +722,30 @@ public final class SetupBuild {
     }
 
     /**
-     * One {@code item} out of the network in its own transaction; empty when there is none or the terminal can't pay.
+     * One plain {@code item} for a placement, noting in the job where it came from: made up in creative mode, else out
+     * of the player's main inventory, else out of the network (when {@code source} is given), each in its own
+     * transaction; empty when none has one or the terminal can't pay.
      */
-    private static ItemStack take(ServerPlayer player, WirelessTerminalSource source, Item item) {
+    private static ItemStack take(Job job, @Nullable WirelessTerminalSource source, Item item) {
+        ServerPlayer player = job.player;
+        if (player.getAbilities().instabuild) {
+            job.from = From.FREE;
+            return new ItemStack(item);
+        }
+        int fromInventory;
+        try (Transaction transaction = Transaction.openRoot()) {
+            fromInventory = PlayerInventoryWrapper.of(player).getMainSlots().extract(ItemResource.of(item), 1,
+                    transaction);
+            transaction.commit();
+        }
+        if (fromInventory > 0) {
+            job.from = From.INVENTORY;
+            return new ItemStack(item, fromInventory);
+        }
+        if (source == null) {
+            return ItemStack.EMPTY;
+        }
+        job.from = From.NETWORK;
         ItemKey key = ItemKey.of(item);
         long taken;
         UUID previous = NetworkActor.begin(player);
@@ -721,9 +758,17 @@ public final class SetupBuild {
         return taken > 0 ? key.toStack((int) taken) : ItemStack.EMPTY;
     }
 
-    /** Returns what is left of {@code stack} to the network, the rest to the player. */
-    private static void giveBack(ServerPlayer player, WirelessTerminalSource source, ItemStack stack) {
-        if (stack.isEmpty()) {
+    /**
+     * Returns what is left of {@code stack} where {@link #take} got it: nothing for a creative item, the player's
+     * inventory for theirs, the network for its own and the player for what the network takes no more.
+     */
+    private static void giveBack(Job job, @Nullable WirelessTerminalSource source, ItemStack stack) {
+        ServerPlayer player = job.player;
+        if (stack.isEmpty() || job.from == From.FREE) {
+            return;
+        }
+        if (job.from == From.INVENTORY || source == null) {
+            player.getInventory().placeItemBackInInventory(stack);
             return;
         }
         ItemKey key = ItemKey.of(stack);
