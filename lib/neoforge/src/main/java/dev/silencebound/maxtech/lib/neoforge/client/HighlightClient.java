@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.config.ClientConfig;
 import dev.silencebound.maxtech.lib.highlight.HighlightRequest;
+import dev.silencebound.maxtech.lib.guide.GuideTaskBoard;
 import dev.silencebound.maxtech.lib.highlight.HighlightStore;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -41,6 +42,7 @@ final class HighlightClient {
     @SubscribeEvent
     static void loggedOut(ClientPlayerNetworkEvent.LoggingOut event) {
         HighlightStore.client().clearAll();
+        GuideTaskBoard.clear();
     }
 
     @SubscribeEvent

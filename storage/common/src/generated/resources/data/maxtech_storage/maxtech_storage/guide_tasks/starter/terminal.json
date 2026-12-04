@@ -1,0 +1,12 @@
+{
+  "goal": {
+    "item": "maxtech_storage:storage_terminal"
+  },
+  "order": 50,
+  "text": {
+    "translate": "guide_task.maxtech_storage.terminal.text"
+  },
+  "title": {
+    "translate": "guide_task.maxtech_storage.terminal"
+  }
+}
