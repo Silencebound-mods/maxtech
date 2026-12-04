@@ -101,7 +101,8 @@ public final class Holograms {
 
     /**
      * Counts one panel drawn in chunk {@code chunk} ({@code ChunkPos.toLong}) this frame and says whether it is within
-     * the cap.
+     * the cap. The key must be the chunk of the block the panel belongs to, not of where the panel floats, so one
+     * chunk's projectors share one cap however far their panels reach.
      */
     public static boolean claim(long chunk) {
         int count = DRAWN.addTo(chunk, 1) + 1;
