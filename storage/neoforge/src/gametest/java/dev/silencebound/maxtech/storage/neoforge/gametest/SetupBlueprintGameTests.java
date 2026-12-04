@@ -14,6 +14,7 @@ import dev.silencebound.maxtech.storage.controller.module.SecuritySettings;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
+import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.port.PortBlock;
 import dev.silencebound.maxtech.storage.port.PortBlockEntity;
@@ -23,6 +24,7 @@ import dev.silencebound.maxtech.storage.port.PortPart;
 import dev.silencebound.maxtech.storage.tool.settings.SettingsCards;
 import dev.silencebound.maxtech.storage.tool.setup.SetupBlueprint;
 import dev.silencebound.maxtech.storage.tool.setup.SetupContent;
+import dev.silencebound.maxtech.storage.tool.setup.SetupCopy;
 import dev.silencebound.maxtech.storage.tool.setup.SetupGhosts;
 import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
@@ -51,6 +53,7 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -66,7 +69,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class SetupBlueprintGameTests {
     private static final String[] NAMES = {"setup_blueprint_codec", "setup_blueprint_build", "setup_blueprint_denied",
             "setup_blueprint_rotated", "setup_blueprint_pending", "setup_blueprint_saved", "setup_blueprint_caps",
-            "setup_blueprint_login"};
+            "setup_blueprint_login", "setup_blueprint_vanilla", "setup_blueprint_network", "setup_blueprint_old_id",
+            "setup_blueprint_network_denied", "setup_blueprint_sync"};
+    private static final String LARGE = "setup_blueprint_network_large";
 
     static {
         StorageTestEnvironment.init();
@@ -78,6 +83,12 @@ public final class SetupBlueprintGameTests {
         register(NAMES[5], SetupBlueprintGameTests::saved);
         register(NAMES[6], SetupBlueprintGameTests::caps);
         register(NAMES[7], SetupBlueprintGameTests::login);
+        register(NAMES[8], SetupBlueprintGameTests::vanilla);
+        register(NAMES[9], SetupBlueprintGameTests::network);
+        register(NAMES[10], SetupBlueprintGameTests::oldId);
+        register(NAMES[11], SetupBlueprintGameTests::networkDenied);
+        register(NAMES[12], SetupBlueprintGameTests::sync);
+        register(LARGE, SetupBlueprintGameTests::networkLarge);
     }
 
     private SetupBlueprintGameTests() {
@@ -94,6 +105,7 @@ public final class SetupBlueprintGameTests {
         for (String name : NAMES) {
             StorageTests.test(event, environment, name, MaxtechStorage.id("empty_16x12x16"), 200);
         }
+        StorageTests.test(event, environment, LARGE, MaxtechStorage.id("empty_42x4x27"), 200);
     }
 
     /**
@@ -396,6 +408,145 @@ public final class SetupBlueprintGameTests {
         helper.succeed();
     }
 
+    /**
+     * A box with a furnace holding coal, stone, a spawner and a port: the furnace, the stone and the port are copied,
+     * the spawner is skipped and named. That containers come back empty is checked where they are built
+     * ({@code SetupBuildGameTests}).
+     */
+    private static void vanilla(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        BlockPos furnace = new BlockPos(2, 1, 6);
+        helper.setBlock(furnace, Blocks.FURNACE);
+        if (helper.getBlockEntity(furnace) instanceof AbstractFurnaceBlockEntity entity) {
+            entity.setItem(1, new ItemStack(Items.COAL, 8));
+        }
+        helper.setBlock(new BlockPos(3, 1, 6), Blocks.STONE);
+        helper.setBlock(new BlockPos(4, 1, 6), Blocks.SPAWNER);
+        port(helper, new BlockPos(5, 1, 6));
+        SetupCopy.Result result = SetupCopy.copy(player, helper.getLevel(), helper.absolutePos(furnace),
+                helper.absolutePos(new BlockPos(5, 1, 6)));
+        helper.assertValueEqual(result.status(), SetupCopy.Status.COPIED, "the copy");
+        SetupBlueprint blueprint = result.blueprint().orElseThrow();
+        helper.assertValueEqual(blueprint.entries().size(), 3, "blocks copied");
+        helper.assertTrue(blueprint.entries().stream().anyMatch(entry -> entry.state().is(Blocks.FURNACE)),
+                "the furnace");
+        helper.assertTrue(blueprint.entries().stream().noneMatch(entry -> entry.state().is(Blocks.SPAWNER)),
+                "the spawner was copied");
+        helper.assertValueEqual(result.skipped().getOrDefault(Blocks.SPAWNER, 0), 1, "the skipped spawner");
+        helper.assertTrue(SetupCopy.allowed(Blocks.STONE.defaultBlockState()), "stone allowed");
+        helper.assertFalse(SetupCopy.allowed(Blocks.COMMAND_BLOCK.defaultBlockState()), "command block allowed");
+        helper.succeed();
+    }
+
+    /**
+     * Sneak-using a blank blueprint on a cable copies that cable's network (three cables), not the stone beside it nor
+     * a cable of another network.
+     */
+    private static void network(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        NetworkGameTests.cables(helper, 2, 4, CableContent.STORAGE_CABLE_TIER_1.type().get());
+        NetworkGameTests.cables(helper, 8, 8, CableContent.STORAGE_CABLE_TIER_1.type().get());
+        helper.setBlock(NetworkGameTests.at(3).north(), Blocks.STONE);
+        ItemStack item = new ItemStack(SetupContent.ITEM.get());
+        helper.startSequence().thenIdle(2).thenExecute(() -> {
+            use(helper, player, item, NetworkGameTests.at(3), Direction.UP, true);
+            SetupBlueprint held = item.get(SetupContent.BLUEPRINT.get());
+            helper.assertTrue(held != null, "the network was copied");
+            if (held != null) {
+                helper.assertValueEqual(held.entries().size(), 3, "blocks copied");
+                helper.assertValueEqual(held.size(), new Vec3i(3, 1, 1), "the copied box");
+            }
+        }).thenSucceed();
+    }
+
+    /** A network the player may not see is not copied; its owner may copy it. */
+    private static void networkDenied(GameTestHelper helper) {
+        Player owner = NetworkGameTests.player(helper.getLevel(), "copy_owner");
+        Player stranger = NetworkGameTests.player(helper.getLevel(), "copy_stranger");
+        BlockPos controller = NetworkGameTests.controller(helper, 2);
+        NetworkGameTests.cables(helper, 3, 4, CableContent.STORAGE_CABLE_TIER_1.type().get());
+        helper.startSequence().thenIdle(2).thenExecute(() -> {
+            NetworkGameTests.controllerEntity(helper, controller).setOwner(OwnerRecord.of(owner));
+        }).thenWaitUntil(() -> helper.assertTrue(
+                NetworkGameTests.state(helper, NetworkGameTests.at(3)).owner().isOwner(owner.getUUID()), "owned"))
+                .thenExecute(() -> {
+                    NetworkState state = NetworkGameTests.state(helper, NetworkGameTests.at(3));
+                    helper.assertValueEqual(SetupCopy.copyNetwork(stranger, helper.getLevel(), state).status(),
+                            SetupCopy.Status.DENIED, "stranger");
+                    helper.assertValueEqual(SetupCopy.copyNetwork(owner, helper.getLevel(), state).status(),
+                            SetupCopy.Status.COPIED, "owner");
+                }).thenSucceed();
+    }
+
+    /** A network wider than {@link SetupBlueprint#MAX_SIZE} is refused as too large. */
+    private static void networkLarge(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        NetworkGameTests.cables(helper, 0, SetupBlueprint.MAX_SIZE, CableContent.STORAGE_CABLE_TIER_1.type().get());
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(
+                        NetworkGameTests.state(helper, NetworkGameTests.at(3)).nodes().size(),
+                        SetupBlueprint.MAX_SIZE + 1, "cables joined"))
+                .thenExecute(() -> {
+                    NetworkState state = NetworkGameTests.state(helper, NetworkGameTests.at(3));
+                    helper.assertValueEqual(SetupCopy.copyNetwork(player, helper.getLevel(), state).status(),
+                            SetupCopy.Status.TOO_LARGE, "a long network");
+                }).thenSucceed();
+    }
+
+    /**
+     * The blueprint cap is 1024 blocks but the item syncs at most {@link SetupBlueprint#MAX_BYTES} bytes: a copy of
+     * 1024 plain blocks fits and survives the network codec, and a copy of 1024 ports either fits or is refused as too
+     * big, never sent over the limit.
+     */
+    private static void sync(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        for (int x = 0; x < 16; x++) {
+            for (int y = 0; y < 4; y++) {
+                for (int z = 0; z < 16; z++) {
+                    helper.setBlock(new BlockPos(x, 1 + y, z), Blocks.STONE);
+                }
+            }
+        }
+        SetupCopy.Result stone = SetupCopy.copy(player, helper.getLevel(), helper.absolutePos(new BlockPos(0, 1, 0)),
+                helper.absolutePos(new BlockPos(15, 4, 15)));
+        helper.assertValueEqual(stone.status(), SetupCopy.Status.COPIED, "1024 plain blocks");
+        SetupBlueprint blueprint = stone.blueprint().orElseThrow();
+        helper.assertValueEqual(blueprint.entries().size(), SetupBlueprint.MAX_ENTRIES, "blocks copied");
+        int bytes = blueprint.encodedSize(helper.getLevel().registryAccess());
+        helper.assertTrue(bytes <= SetupBlueprint.MAX_BYTES, "1024 blocks take " + bytes + " bytes");
+        RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(),
+                helper.getLevel().registryAccess());
+        SetupBlueprint.STREAM_CODEC.encode(buf, blueprint);
+        helper.assertValueEqual(SetupBlueprint.STREAM_CODEC.decode(buf), blueprint, "network form");
+        for (int x = 0; x < 16; x++) {
+            for (int y = 0; y < 4; y++) {
+                for (int z = 0; z < 16; z++) {
+                    port(helper, new BlockPos(x, 1 + y, z));
+                }
+            }
+        }
+        SetupCopy.Result ports = SetupCopy.copy(player, helper.getLevel(), helper.absolutePos(new BlockPos(0, 1, 0)),
+                helper.absolutePos(new BlockPos(15, 4, 15)));
+        if (ports.status() == SetupCopy.Status.COPIED) {
+            int size = ports.blueprint().orElseThrow().encodedSize(helper.getLevel().registryAccess());
+            helper.assertTrue(size <= SetupBlueprint.MAX_BYTES, "1024 ports take " + size + " bytes");
+        } else {
+            helper.assertValueEqual(ports.status(), SetupCopy.Status.TOO_BIG, "1024 ports");
+        }
+        helper.succeed();
+    }
+
+    /** A setup blueprint saved before the rename loads as the blueprint with the group it held. */
+    private static void oldId(GameTestHelper helper) {
+        CompoundTag tag = new CompoundTag();
+        tag.putString("id", "maxtech_storage:setup_blueprint");
+        tag.putInt("count", 1);
+        ItemStack loaded = ItemStack.parse(helper.getLevel().registryAccess(), tag)
+                .orElseThrow(() -> new GameTestAssertException("the old blueprint did not load"));
+        helper.assertTrue(loaded.is(SetupContent.ITEM.get()), "loads as the blueprint: " + loaded);
+        helper.succeed();
+    }
+
     /** A blueprint with more settings than {@link SetupBlueprint#MAX_WEIGHT} neither saves nor decodes. */
     private static void caps(GameTestHelper helper) {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
@@ -407,9 +558,9 @@ public final class SetupBlueprintGameTests {
         }
         List<SetupBlueprint.Entry> entries = new ArrayList<>();
         for (int i = 0; i < SetupBlueprint.MAX_ENTRIES; i++) {
-            entries.add(new SetupBlueprint.Entry(new BlockPos(i % 16, 0, i / 16), state, Optional.empty(), parts));
+            entries.add(new SetupBlueprint.Entry(new BlockPos(i % 32, 0, i / 32), state, Optional.empty(), parts));
         }
-        SetupBlueprint big = new SetupBlueprint(new Vec3i(16, 1, 16), entries);
+        SetupBlueprint big = new SetupBlueprint(new Vec3i(32, 1, 32), entries);
         helper.assertTrue(big.weight() > SetupBlueprint.MAX_WEIGHT, "test blueprint is not heavy enough");
         helper.assertTrue(!big.valid(), "a heavy blueprint is valid");
         RegistryOps<Tag> ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);

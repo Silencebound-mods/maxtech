@@ -117,6 +117,11 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
      * defaults on the first opening.
      */
     private static String lastSearch = "";
+
+    /** Opens the next terminal with {@code text} in its search box (a click on a hologram of an item). */
+    public static void searchNext(String text) {
+        lastSearch = text;
+    }
     /** Set while the arrow keys put a remembered search into the box, so the box's responder keeps the walk going. */
     private boolean walkingHistory;
     private static @Nullable ListSort lastSort;
