@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.api.client.gui.StatusPalette;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageClientConfig;
+import dev.silencebound.maxtech.storage.neoforge.compat.ftblibrary.FtbLibrarySidebar;
 import dev.silencebound.maxtech.storage.neoforge.guide.GuideSiteExport;
 import dev.silencebound.maxtech.lib.client.logic.EditorHost;
 import dev.silencebound.maxtech.storage.logic.controller.client.StorageEditorHost;
@@ -69,6 +70,7 @@ import dev.silencebound.maxtech.storage.world.client.WorldScreen;
 import java.util.List;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 
 /**
@@ -86,6 +88,9 @@ public final class MaxtechStorageClient {
 
     public MaxtechStorageClient(ModContainer container) {
         ConfigScreens.register(container, CONFIG_ORDER);
+        if (ModList.get().isLoaded(FtbLibrarySidebar.MOD_ID)) {
+            FtbLibrarySidebar.install();
+        }
         StatusPalette.usePalette(StorageClientConfig::palette);
         EditorHost.install(new StorageEditorHost());
         Platform.get().menus().registerScreen(MaxtechStorage.MOD_ID, ModMenus.MACHINE, StorageMachineScreen::new);

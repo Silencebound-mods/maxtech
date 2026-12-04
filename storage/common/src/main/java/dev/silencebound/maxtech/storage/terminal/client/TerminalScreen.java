@@ -351,6 +351,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
                             }
                         }
                     }, this::remake)));
+            rail.setY(RailAvoidance.railY(railX, topPos, rail.getWidth(), rail.railHeight(), height));
         }
         filterPanel = new FilterPanel(leftPos + TerminalLayout.FILTER_STRIP_X, topPos + TerminalLayout.FILTER_STRIP_Y);
         searchPopup = new SearchPopup(kindsX(), rail == null ? topPos : rail.searchesRowY());
