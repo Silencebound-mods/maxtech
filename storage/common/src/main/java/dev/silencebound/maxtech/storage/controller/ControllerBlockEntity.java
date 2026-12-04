@@ -640,7 +640,10 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
         }
         BlockState state = getBlockState();
         ControllerStatus desired = desiredStatus();
-        if (state.getValue(ControllerBlock.STATUS) != desired) {
+        // A device leaving as its chunk unloads lands here while this block's chunk may be unloading too: writing then
+        // would load that chunk again at once (and at server stop, never let it finish unloading). The status is
+        // worked out again when the chunk loads.
+        if (state.getValue(ControllerBlock.STATUS) != desired && current.isLoaded(worldPosition)) {
             current.setBlock(worldPosition, state.setValue(ControllerBlock.STATUS, desired), Block.UPDATE_CLIENTS);
             showMemberStatus(desired);
         }

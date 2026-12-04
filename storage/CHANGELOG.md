@@ -219,6 +219,7 @@ Api changes are marked **Api**.
   same in words.
 
 ### Fixed
+- A dedicated server could hang forever while stopping: a power source unloading beside its controller's chunk loaded that chunk again to switch the controller off.
 - A crafting job whose origin block ended up cut off from its network (a broken cable or device between them) now moves to the part with its CPU, else the part with the controller, instead of stalling for good; with neither, it pauses until the network is joined again.
 - A job saved while pattern providers ran it, with a step that has no Recipe Book recipe, now ends cancelled and returns its CPU's buffer instead of waiting forever.
 - A job step whose inputs storage no longer has (after a lost batch) shows "missing inputs" in the job view.
