@@ -51,4 +51,22 @@ class HologramsTest {
         Holograms.beginFrame();
         assertTrue(Holograms.claim(1L), "a new frame starts again");
     }
+
+    @Test
+    void chartColumnsGrowInAndEaseToNewValues() {
+        HologramChart chart = new HologramChart().count(2).set(0, 0.8F).set(1, 2F);
+        assertEquals(1F, chart.target(1), "shares are clamped to 1");
+        chart.ease(0F);
+        assertEquals(0F, chart.shown(0), "a new column starts at nothing");
+        chart.ease(5F);
+        float early = chart.shown(0);
+        assertTrue(early > 0F && early < 0.8F, "grows in: " + early);
+        chart.ease(200F);
+        chart.ease(400F);
+        assertEquals(0.8F, chart.shown(0), 0.002F);
+        chart.set(0, 0.2F).ease(405F);
+        assertTrue(chart.shown(0) < 0.8F && chart.shown(0) > 0.2F, "eases down");
+        assertEquals(0F, chart.shown(5), "outside the count");
+        assertEquals(HologramChart.MAX_BARS, new HologramChart().count(99).count());
+    }
 }

@@ -4,16 +4,23 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.function.IntSupplier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.ApiStatus;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * Draws floating panels ({@link HologramPanel}): a translucent backdrop in the panel's colour with an edge glow, faint
- * scanlines and a slow sweep, then the content through a {@link HologramPainter}. A panel switched on flickers in over
+ * Draws floating panels ({@link HologramPanel}), spinning item renders ({@link #drawItem}) and 3D bar charts
+ * ({@link #drawChart}). A panel is a translucent backdrop in the panel's colour with an edge glow, faint scanlines and
+ * a slow sweep, then the content through a {@link HologramPainter}. A panel switched on flickers in over
  * {@link #FLICKER_TICKS} ticks and flickers out when switched off. Panels farther from the camera than the client's
  * {@code holograms.viewDistance} are skipped, and at most {@code holograms.maxPerChunk} panels of one chunk are drawn
  * per frame (Lib resets the count at the start of each frame). Quads use vanilla's position-colour {@code debug_quads}
@@ -33,6 +40,10 @@ public final class Holograms {
     /** Lift of the content off the backdrop, in blocks, so the two never fight for depth. */
     private static final float CONTENT_LIFT = 0.004F;
     private static final float SCANLINE_STEP = 1F / 16F;
+    /** Share of an item render's height its label strip takes. */
+    private static final float LABEL_SHARE = 0.2F;
+    /** A spinning render turns once every six seconds. */
+    private static final float SPIN_DEGREES_PER_TICK = 3F;
 
     private static volatile IntSupplier viewDistance = () -> DEFAULT_VIEW_DISTANCE;
     private static volatile IntSupplier maxPerChunk = () -> DEFAULT_MAX_PER_CHUNK;
@@ -110,23 +121,14 @@ public final class Holograms {
      */
     public static boolean draw(PoseStack pose, MultiBufferSource buffers, HologramPanel panel, double cameraX,
             double cameraY, double cameraZ, long chunk, float time, HologramPainter painter) {
-        double dx = cameraX - panel.anchorX();
-        double dy = cameraY - (panel.anchorY() + panel.height() / 2);
-        double dz = cameraZ - panel.anchorZ();
-        double range = viewDistance();
-        if (dx * dx + dy * dy + dz * dz > range * range) {
+        float visible = visible(panel, cameraX, cameraY, cameraZ, chunk, time);
+        if (visible <= 0F) {
             return false;
         }
-        float visible = visibility(panel.on(), panel.changedAt(), time);
-        if (visible <= 0F || !claim(chunk)) {
-            return false;
-        }
-        float yaw = panel.facePlayer() ? (float) Math.atan2(dx, dz) : (float) Math.toRadians(panel.yaw());
         float w = panel.width();
         float h = panel.height();
         pose.pushPose();
-        pose.translate(panel.anchorX(), panel.anchorY(), panel.anchorZ());
-        pose.mulPose(ROTATION.rotationYXZ(yaw, (float) Math.toRadians(-panel.tilt()), 0F));
+        place(pose, panel, cameraX, cameraZ);
         pose.translate(-w / 2, 0F, 0F);
         backdrop(pose.last().pose(), buffers.getBuffer(RenderType.debugQuads()), panel, w, h, visible, time);
         if (visible >= 0.5F) {
@@ -135,6 +137,130 @@ public final class Holograms {
         }
         pose.popPose();
         return true;
+    }
+
+    /**
+     * Draws {@code stack} as a slowly spinning, gently bobbing render filling the upper part of {@code panel}'s area
+     * (no backdrop), lit full bright, and {@code label}'s content in a strip along the bottom fifth, turned like a
+     * panel. The same view distance, cap and flicker apply as for {@link #draw}; an empty stack draws only the label.
+     */
+    public static boolean drawItem(PoseStack pose, MultiBufferSource buffers, HologramPanel panel, ItemStack stack,
+            double cameraX, double cameraY, double cameraZ, long chunk, float time, HologramPainter label) {
+        float visible = visible(panel, cameraX, cameraY, cameraZ, chunk, time);
+        if (visible < 0.5F) {
+            return visible > 0F;
+        }
+        float w = panel.width();
+        float h = panel.height();
+        float strip = h * LABEL_SHARE;
+        float size = Math.min(w, h - strip) * 0.9F;
+        Level level = Minecraft.getInstance().level;
+        if (!stack.isEmpty()) {
+            pose.pushPose();
+            pose.translate(panel.anchorX(),
+                    panel.anchorY() + strip + (h - strip) / 2 + (float) Math.sin(time / 12F) * 0.04F * size,
+                    panel.anchorZ());
+            pose.mulPose(ROTATION.rotationY((float) Math.toRadians((time * SPIN_DEGREES_PER_TICK) % 360F)));
+            pose.scale(size, size, size);
+            Minecraft.getInstance().getItemRenderer().renderStatic(stack, ItemDisplayContext.FIXED,
+                    LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, pose, buffers, level, 0);
+            pose.popPose();
+        }
+        pose.pushPose();
+        place(pose, panel, cameraX, cameraZ);
+        pose.translate(-w / 2, 0F, 0F);
+        label.paint(pose, buffers, w, strip, time);
+        pose.popPose();
+        return true;
+    }
+
+    /**
+     * Draws {@code chart} as translucent columns rising from {@code panel}'s anchor, side by side across its width and
+     * as tall as its height at a share of 1, turned like a panel, with a faint base plate. Eases the chart's columns
+     * first ({@link HologramChart#ease}). The same view distance, cap and flicker apply as for {@link #draw}.
+     */
+    public static boolean drawChart(PoseStack pose, MultiBufferSource buffers, HologramPanel panel, HologramChart chart,
+            double cameraX, double cameraY, double cameraZ, long chunk, float time) {
+        chart.ease(time);
+        float visible = visible(panel, cameraX, cameraY, cameraZ, chunk, time);
+        if (visible <= 0F) {
+            return false;
+        }
+        float w = panel.width();
+        float h = panel.height();
+        int count = Math.max(1, chart.count());
+        float slot = w / count;
+        float depth = Math.min(slot * 0.7F, 0.6F);
+        int rgb = panel.colour();
+        pose.pushPose();
+        place(pose, panel, cameraX, cameraZ);
+        pose.translate(-w / 2, 0F, 0F);
+        Matrix4f matrix = pose.last().pose();
+        VertexConsumer buffer = buffers.getBuffer(RenderType.debugQuads());
+        flat(matrix, buffer, 0, -depth / 2 - 0.05F, w, depth / 2 + 0.05F, 0.002F, argb(rgb, 0x20, visible));
+        int side = argb(rgb, 0x48, visible);
+        int top = argb(rgb, 0xA0, visible);
+        for (int i = 0; i < chart.count(); i++) {
+            float height = h * chart.shown(i);
+            if (height <= 0.001F) {
+                continue;
+            }
+            float x0 = i * slot + slot * 0.15F;
+            float x1 = x0 + slot * 0.7F;
+            column(matrix, buffer, x0, x1, -depth / 2, depth / 2, height, side, top);
+        }
+        pose.popPose();
+        return true;
+    }
+
+    /**
+     * How visible {@code panel} is this frame, after the view distance, the flicker and its chunk's cap; 0 when it is
+     * not drawn.
+     */
+    private static float visible(HologramPanel panel, double cameraX, double cameraY, double cameraZ, long chunk,
+            float time) {
+        double dx = cameraX - panel.anchorX();
+        double dy = cameraY - (panel.anchorY() + panel.height() / 2);
+        double dz = cameraZ - panel.anchorZ();
+        double range = viewDistance();
+        if (dx * dx + dy * dy + dz * dz > range * range) {
+            return 0F;
+        }
+        float visible = visibility(panel.on(), panel.changedAt(), time);
+        return visible <= 0F || !claim(chunk) ? 0F : visible;
+    }
+
+    /** Moves the pose to the anchor and turns it as the panel turns: x to its right, y up, z out of its front. */
+    private static void place(PoseStack pose, HologramPanel panel, double cameraX, double cameraZ) {
+        float yaw = panel.facePlayer()
+                ? (float) Math.atan2(cameraX - panel.anchorX(), cameraZ - panel.anchorZ())
+                : (float) Math.toRadians(panel.yaw());
+        pose.translate(panel.anchorX(), panel.anchorY(), panel.anchorZ());
+        pose.mulPose(ROTATION.rotationYXZ(yaw, (float) Math.toRadians(-panel.tilt()), 0F));
+    }
+
+    /** A column's four sides and top; no bottom, it stands on the base plate. */
+    private static void column(Matrix4f matrix, VertexConsumer buffer, float x0, float x1, float z0, float z1,
+            float height, int side, int top) {
+        face(matrix, buffer, x0, 0, z1, x1, 0, z1, x1, height, z1, x0, height, z1, side);
+        face(matrix, buffer, x1, 0, z0, x0, 0, z0, x0, height, z0, x1, height, z0, side);
+        face(matrix, buffer, x0, 0, z0, x0, 0, z1, x0, height, z1, x0, height, z0, side);
+        face(matrix, buffer, x1, 0, z1, x1, 0, z0, x1, height, z0, x1, height, z1, side);
+        flat(matrix, buffer, x0, z0, x1, z1, height, top);
+    }
+
+    /** A horizontal quad at height {@code y}. */
+    private static void flat(Matrix4f matrix, VertexConsumer buffer, float x0, float z0, float x1, float z1, float y,
+            int argb) {
+        face(matrix, buffer, x0, y, z1, x1, y, z1, x1, y, z0, x0, y, z0, argb);
+    }
+
+    private static void face(Matrix4f matrix, VertexConsumer buffer, float ax, float ay, float az, float bx, float by,
+            float bz, float cx, float cy, float cz, float dx, float dy, float dz, int argb) {
+        vertex(matrix, buffer, ax, ay, az, argb);
+        vertex(matrix, buffer, bx, by, bz, argb);
+        vertex(matrix, buffer, cx, cy, cz, argb);
+        vertex(matrix, buffer, dx, dy, dz, argb);
     }
 
     private static void backdrop(Matrix4f matrix, VertexConsumer buffer, HologramPanel panel, float w, float h,
@@ -181,7 +307,11 @@ public final class Holograms {
 
     /** Transforms into a reused vector: {@code addVertex(Matrix4f, ...)} would allocate one per vertex. */
     private static void vertex(Matrix4f matrix, VertexConsumer buffer, float x, float y, int argb) {
-        matrix.transformPosition(x, y, 0F, CORNER);
+        vertex(matrix, buffer, x, y, 0F, argb);
+    }
+
+    private static void vertex(Matrix4f matrix, VertexConsumer buffer, float x, float y, float z, int argb) {
+        matrix.transformPosition(x, y, z, CORNER);
         buffer.addVertex(CORNER.x(), CORNER.y(), CORNER.z()).setColor(argb);
     }
 }

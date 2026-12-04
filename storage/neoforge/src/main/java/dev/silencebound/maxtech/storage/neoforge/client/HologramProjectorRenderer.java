@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.silencebound.maxtech.lib.api.client.hologram.HologramChart;
 import dev.silencebound.maxtech.lib.api.client.hologram.HologramPainter;
 import dev.silencebound.maxtech.lib.api.client.hologram.HologramPanel;
 import dev.silencebound.maxtech.lib.api.client.hologram.Holograms;
@@ -11,6 +12,8 @@ import dev.silencebound.maxtech.storage.display.DisplayWalls;
 import dev.silencebound.maxtech.storage.display.client.ScreenPainter;
 import dev.silencebound.maxtech.storage.hologram.HologramProjectorBlockEntity;
 import dev.silencebound.maxtech.storage.hologram.ProjectorSettings;
+import dev.silencebound.maxtech.storage.hologram.client.ProjectionData;
+import dev.silencebound.maxtech.storage.terminal.AmountFormat;
 import dev.silencebound.maxtech.storage.shim.render.SubmitNodeCollector;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -19,17 +22,22 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Draws a projector group's panel through Lib's hologram renderer ({@link Holograms}): only the lead draws, above the
- * group's top middle, at the offsets and angles of its settings, with what a display of the same settings shows
- * ({@link ScreenPainter}) as the content. Each projector keeps its {@link HologramPanel} and screen frame in its render
- * data, made again only when the size changes, and the collector is made once per buffer source, so a frame allocates
- * nothing. Client render thread; vanilla and Blaze3D only.
+ * Draws a projector group's projection through Lib's hologram renderer ({@link Holograms}): only the lead draws, above
+ * the group's top middle, at the offsets and angles of its settings, in its style: a panel with what a display of the
+ * same settings shows ({@link ScreenPainter}), a spinning render of the item it shows with the value below, or 3D bar
+ * columns of its values ({@link ProjectionData}). Each projector keeps its {@link HologramPanel} and screen frame in
+ * its render data, made again only when the size changes, and the collector is made once per buffer source, so a frame
+ * allocates nothing. Client render thread; vanilla and Blaze3D only.
  */
 final class HologramProjectorRenderer implements BlockEntityRenderer<HologramProjectorBlockEntity>, HologramPainter {
     private final Font font;
@@ -37,6 +45,7 @@ final class HologramProjectorRenderer implements BlockEntityRenderer<HologramPro
     private @Nullable SubmitNodeCollector collector;
     /** What {@link #paint} draws, set just before {@link Holograms#draw}. */
     private @Nullable Projection current;
+    private final HologramPainter labelPainter = this::paintLabel;
 
     /** One projector's panel and the frame its content is laid out in. */
     private static final class Projection {
@@ -45,6 +54,12 @@ final class HologramProjectorRenderer implements BlockEntityRenderer<HologramPro
         @Nullable
         DisplayView view;
         DisplaySettings settings = DisplaySettings.DEFAULT;
+        final HologramChart chart = new HologramChart();
+        /** The spinning render's stack, made again only when the item changes. */
+        ItemStack stack = ItemStack.EMPTY;
+        /** The value under the spinning render, made again only when it changes. */
+        long labelValue = Long.MIN_VALUE;
+        FormattedCharSequence label = FormattedCharSequence.EMPTY;
     }
 
     HologramProjectorRenderer(BlockEntityRendererProvider.Context context) {
@@ -89,8 +104,32 @@ final class HologramProjectorRenderer implements BlockEntityRenderer<HologramPro
         Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         current = projection;
         prepareCollector(buffers);
-        Holograms.draw(pose, buffers, projection.panel, camera.x - pos.getX(), camera.y - pos.getY(),
-                camera.z - pos.getZ(), ChunkPos.asLong(pos), time, this);
+        double cx = camera.x - pos.getX();
+        double cy = camera.y - pos.getY();
+        double cz = camera.z - pos.getZ();
+        long chunk = ChunkPos.asLong(pos);
+        switch (placement.style()) {
+            case PANEL -> Holograms.draw(pose, buffers, projection.panel, cx, cy, cz, chunk, time, this);
+            case ITEM -> {
+                Item item = ProjectionData.item(settings, view);
+                if (item == null) {
+                    projection.stack = ItemStack.EMPTY;
+                } else if (!projection.stack.is(item)) {
+                    projection.stack = new ItemStack(item);
+                }
+                long value = ProjectionData.itemValue(settings, view);
+                if (value != projection.labelValue) {
+                    projection.labelValue = value;
+                    projection.label = Component.literal(AmountFormat.compact(value)).getVisualOrderText();
+                }
+                Holograms.drawItem(pose, buffers, projection.panel, projection.stack, cx, cy, cz, chunk, time,
+                        labelPainter);
+            }
+            case CHART -> {
+                ProjectionData.chart(view, projection.chart);
+                Holograms.drawChart(pose, buffers, projection.panel, projection.chart, cx, cy, cz, chunk, time);
+            }
+        }
         current = null;
     }
 
@@ -121,6 +160,16 @@ final class HologramProjectorRenderer implements BlockEntityRenderer<HologramPro
         DisplayView view = projection == null ? null : projection.view;
         if (projection != null && target != null && view != null) {
             ScreenPainter.submit(pose, target, font, projection.frame, view, projection.settings, time);
+        }
+    }
+
+    /** The value under a spinning render, centred in its strip. */
+    private void paintLabel(PoseStack pose, MultiBufferSource buffers, float width, float height, float time) {
+        Projection projection = current;
+        SubmitNodeCollector target = collector;
+        if (projection != null && target != null && projection.labelValue != Long.MIN_VALUE) {
+            ScreenPainter.text(pose, target, font, projection.label, width / 2, height * 0.15F, height * 0.7F,
+                    0xFF000000 | projection.panel.colour(), true, width);
         }
     }
 

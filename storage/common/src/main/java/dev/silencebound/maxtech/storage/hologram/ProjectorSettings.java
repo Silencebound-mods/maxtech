@@ -9,17 +9,19 @@ import net.minecraft.util.Mth;
  * Only a group's lead projector's settings count. Sizes are in blocks; offsets in tenths of a block from the top middle
  * of the group, along the panel's right ({@code offsetX}), up ({@code offsetY}) and out of its front
  * ({@code distance}); angles in degrees. Every constructor clamps to the absolute ranges; {@link #fitted} clamps the
- * size to what a group can project. Data that logic rules may change later, like a display's settings. Immutable.
+ * size to what a group can project. {@code style} says whether the projection is a panel, a spinning item or a chart
+ * ({@link ProjectionStyle}). Data that logic rules may change later, like a display's settings. Immutable.
  */
 public record ProjectorSettings(int width, int height, int offsetX, int offsetY, int distance, int yaw, int tilt,
-        boolean facePlayer, boolean scanlines, boolean standalone) {
+        boolean facePlayer, boolean scanlines, boolean standalone, ProjectionStyle style) {
     /** The largest panel side any group projects: eight advanced projectors in a row. */
     public static final int MAX_SIZE = 64;
     public static final int MAX_OFFSET = 80;
     public static final int MIN_OFFSET_Y = -20;
     public static final int MAX_ANGLE = 180;
     public static final int MAX_TILT = 90;
-    public static final ProjectorSettings DEFAULT = new ProjectorSettings(2, 1, 0, 5, 0, 0, 0, false, true, false);
+    public static final ProjectorSettings DEFAULT = new ProjectorSettings(2, 1, 0, 5, 0, 0, 0, false, true, false,
+            ProjectionStyle.PANEL);
 
     /** The settings the screen steps through, by {@link #id}; the menu's button ids are built on them. */
     public enum Field {
@@ -47,20 +49,19 @@ public record ProjectorSettings(int width, int height, int offsetX, int offsetY,
         }
     }
 
-    public static final Codec<ProjectorSettings> CODEC = RecordCodecBuilder
-            .create(instance -> instance
-                    .group(Codec.INT.optionalFieldOf("width", DEFAULT.width()).forGetter(ProjectorSettings::width),
-                            Codec.INT.optionalFieldOf("height", DEFAULT.height()).forGetter(ProjectorSettings::height),
-                            Codec.INT.optionalFieldOf("offset_x", 0).forGetter(ProjectorSettings::offsetX),
-                            Codec.INT.optionalFieldOf("offset_y", DEFAULT.offsetY())
-                                    .forGetter(ProjectorSettings::offsetY),
-                            Codec.INT.optionalFieldOf("distance", 0).forGetter(ProjectorSettings::distance),
-                            Codec.INT.optionalFieldOf("yaw", 0).forGetter(ProjectorSettings::yaw),
-                            Codec.INT.optionalFieldOf("tilt", 0).forGetter(ProjectorSettings::tilt),
-                            Codec.BOOL.optionalFieldOf("face_player", false).forGetter(ProjectorSettings::facePlayer),
-                            Codec.BOOL.optionalFieldOf("scanlines", true).forGetter(ProjectorSettings::scanlines),
-                            Codec.BOOL.optionalFieldOf("standalone", false).forGetter(ProjectorSettings::standalone))
-                    .apply(instance, ProjectorSettings::new));
+    public static final Codec<ProjectorSettings> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.INT.optionalFieldOf("width", DEFAULT.width()).forGetter(ProjectorSettings::width),
+            Codec.INT.optionalFieldOf("height", DEFAULT.height()).forGetter(ProjectorSettings::height),
+            Codec.INT.optionalFieldOf("offset_x", 0).forGetter(ProjectorSettings::offsetX),
+            Codec.INT.optionalFieldOf("offset_y", DEFAULT.offsetY()).forGetter(ProjectorSettings::offsetY),
+            Codec.INT.optionalFieldOf("distance", 0).forGetter(ProjectorSettings::distance),
+            Codec.INT.optionalFieldOf("yaw", 0).forGetter(ProjectorSettings::yaw),
+            Codec.INT.optionalFieldOf("tilt", 0).forGetter(ProjectorSettings::tilt),
+            Codec.BOOL.optionalFieldOf("face_player", false).forGetter(ProjectorSettings::facePlayer),
+            Codec.BOOL.optionalFieldOf("scanlines", true).forGetter(ProjectorSettings::scanlines),
+            Codec.BOOL.optionalFieldOf("standalone", false).forGetter(ProjectorSettings::standalone),
+            ProjectionStyle.CODEC.optionalFieldOf("style", ProjectionStyle.PANEL).forGetter(ProjectorSettings::style))
+            .apply(instance, ProjectorSettings::new));
 
     public ProjectorSettings {
         width = Mth.clamp(width, 1, MAX_SIZE);
@@ -78,7 +79,8 @@ public record ProjectorSettings(int width, int height, int offsetX, int offsetY,
         int h = Math.min(height, Math.max(1, maxHeight));
         return w == width && h == height
                 ? this
-                : new ProjectorSettings(w, h, offsetX, offsetY, distance, yaw, tilt, facePlayer, scanlines, standalone);
+                : new ProjectorSettings(w, h, offsetX, offsetY, distance, yaw, tilt, facePlayer, scanlines, standalone,
+                        style);
     }
 
     /** The value of {@code field}. */
@@ -99,7 +101,7 @@ public record ProjectorSettings(int width, int height, int offsetX, int offsetY,
         return new ProjectorSettings(field == Field.WIDTH ? value : width, field == Field.HEIGHT ? value : height,
                 field == Field.OFFSET_X ? value : offsetX, field == Field.OFFSET_Y ? value : offsetY,
                 field == Field.DISTANCE ? value : distance, field == Field.YAW ? value : yaw,
-                field == Field.TILT ? value : tilt, facePlayer, scanlines, standalone);
+                field == Field.TILT ? value : tilt, facePlayer, scanlines, standalone, style);
     }
 
     /**
@@ -112,18 +114,23 @@ public record ProjectorSettings(int width, int height, int offsetX, int offsetY,
     }
 
     public ProjectorSettings withFacePlayer(boolean value) {
-        return new ProjectorSettings(width, height, offsetX, offsetY, distance, yaw, tilt, value, scanlines,
-                standalone);
+        return new ProjectorSettings(width, height, offsetX, offsetY, distance, yaw, tilt, value, scanlines, standalone,
+                style);
     }
 
     public ProjectorSettings withScanlines(boolean value) {
         return new ProjectorSettings(width, height, offsetX, offsetY, distance, yaw, tilt, facePlayer, value,
-                standalone);
+                standalone, style);
     }
 
     public ProjectorSettings withStandalone(boolean value) {
+        return new ProjectorSettings(width, height, offsetX, offsetY, distance, yaw, tilt, facePlayer, scanlines, value,
+                style);
+    }
+
+    public ProjectorSettings withStyle(ProjectionStyle value) {
         return new ProjectorSettings(width, height, offsetX, offsetY, distance, yaw, tilt, facePlayer, scanlines,
-                value);
+                standalone, value);
     }
 
     /** The panel's area in blocks, which its energy draw scales with. */

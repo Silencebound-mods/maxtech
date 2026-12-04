@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.client.hologram.HologramChart;
 import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -9,12 +11,19 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
+import dev.silencebound.maxtech.storage.display.DisplayUpdate;
+import dev.silencebound.maxtech.storage.display.DisplayView;
+import dev.silencebound.maxtech.storage.display.top.TopItems;
 import dev.silencebound.maxtech.storage.hologram.HologramProjectorBlock;
 import dev.silencebound.maxtech.storage.hologram.HologramProjectorBlockEntity;
+import dev.silencebound.maxtech.storage.hologram.ProjectionStyle;
 import dev.silencebound.maxtech.storage.hologram.ProjectorContent;
 import dev.silencebound.maxtech.storage.hologram.ProjectorMenu;
 import dev.silencebound.maxtech.storage.hologram.ProjectorSettings;
+import dev.silencebound.maxtech.storage.hologram.client.ProjectionData;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.research.StorageResearch;
+import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -23,6 +32,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -42,6 +52,7 @@ public final class HologramGameTests {
     private static final String MERGE = "holo_projectors_merge";
     private static final String MENU = "holo_projector_menu_validates";
     private static final String SAVE = "holo_projector_settings_save";
+    private static final String DATA = "holo_projection_data";
 
     static {
         TestStorage.init();
@@ -51,6 +62,7 @@ public final class HologramGameTests {
         register(MERGE, HologramGameTests::merge);
         register(MENU, HologramGameTests::menu);
         register(SAVE, HologramGameTests::save);
+        register(DATA, HologramGameTests::data);
     }
 
     private HologramGameTests() {
@@ -69,6 +81,7 @@ public final class HologramGameTests {
         StorageTests.test(event, plain, MERGE, STRUCTURE, 100);
         StorageTests.test(event, plain, MENU, STRUCTURE, 100);
         StorageTests.test(event, plain, SAVE, STRUCTURE, 100);
+        StorageTests.test(event, plain, DATA, STRUCTURE, 20);
     }
 
     static HologramProjectorBlockEntity projector(GameTestHelper helper, BlockPos pos, Block block, Direction facing) {
@@ -193,6 +206,8 @@ public final class HologramGameTests {
             menu.clickMenuButton(owner, ProjectorMenu.TOGGLE_FACE);
             menu.clickMenuButton(owner, ProjectorMenu.TOGGLE_SCANLINES);
             menu.clickMenuButton(owner, ProjectorMenu.CYCLE_COLOUR);
+            menu.clickMenuButton(owner, ProjectorMenu.CYCLE_STYLE);
+            helper.assertValueEqual(projector.projector().style(), ProjectionStyle.ITEM, "the next style");
             helper.assertTrue(projector.projector().facePlayer(), "faces the player");
             helper.assertFalse(projector.projector().scanlines(), "scanlines off");
             helper.assertValueEqual(projector.settings().accent(), 1, "the next colour");
@@ -206,7 +221,8 @@ public final class HologramGameTests {
         HologramProjectorBlockEntity projector = projector(helper, new BlockPos(2, 1, 2), ProjectorContent.BASIC.get(),
                 Direction.EAST);
         helper.startSequence().thenExecute(() -> {
-            ProjectorSettings set = new ProjectorSettings(3, 2, -15, 20, 5, 30, -10, true, false, false);
+            ProjectorSettings set = new ProjectorSettings(3, 2, -15, 20, 5, 30, -10, true, false, false,
+                    ProjectionStyle.ITEM);
             projector.setProjector(set);
             projector.applySettings(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.POWER_IN).withAccent(2));
             CompoundTag saved = projector.saveWithoutMetadata(helper.getLevel().registryAccess());
@@ -228,5 +244,29 @@ public final class HologramGameTests {
             helper.assertValueEqual(cut.projector().height(), 3, "height cut to the saved group's height");
             helper.assertValueEqual(cut.groupColumns(), 8, "columns cut to a group's largest side");
         }).thenSucceed();
+    }
+
+    /**
+     * What the spinning render and the chart show: the top items' first item and count, and their counts against the
+     * largest; the counted item wins over the top list.
+     */
+    private static void data(GameTestHelper helper) {
+        DisplayView view = new DisplayView();
+        view.update(DisplayUpdate.ONLINE, 7, 0);
+        view.top(new TopItems(List.of(new TopItems.Entry(Items.DIAMOND, 40, 0),
+                new TopItems.Entry(Items.IRON_INGOT, 10, 0), new TopItems.Entry(Items.GOLD_INGOT, 20, 0))));
+        DisplaySettings top = DisplaySettings.DEFAULT;
+        helper.assertValueEqual(ProjectionData.item(top, view), Items.DIAMOND, "the top item spins");
+        helper.assertValueEqual(ProjectionData.itemValue(top, view), 40L, "with its count");
+        HologramChart chart = new HologramChart();
+        ProjectionData.chart(view, chart);
+        helper.assertValueEqual(chart.count(), 3, "a column per top item");
+        helper.assertValueEqual(chart.target(0), 1F, "the largest is full");
+        helper.assertValueEqual(chart.target(1), 0.25F, "a quarter of it");
+        DisplaySettings counted = DisplaySettings.DEFAULT.withSource(DisplaySourceKind.ITEM_COUNT)
+                .withItem(StorageKeys.of(ItemKey.of(Items.OAK_LOG)));
+        helper.assertValueEqual(ProjectionData.item(counted, view), Items.OAK_LOG, "the counted item");
+        helper.assertValueEqual(ProjectionData.itemValue(counted, view), 7L, "with the value of the screen");
+        helper.succeed();
     }
 }

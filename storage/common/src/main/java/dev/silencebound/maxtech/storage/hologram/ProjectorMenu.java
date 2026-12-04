@@ -34,6 +34,7 @@ public final class ProjectorMenu extends AbstractContainerMenu implements LabelM
     public static final int TOGGLE_STANDALONE = 34;
     public static final int CYCLE_COLOUR = 35;
     public static final int OPEN_CONTENT = 36;
+    public static final int CYCLE_STYLE = 37;
 
     private static final ProjectorSettings.Field[] FIELDS = ProjectorSettings.Field.values();
     /** After the seven stepped fields. */
@@ -44,7 +45,8 @@ public final class ProjectorMenu extends AbstractContainerMenu implements LabelM
     private static final int COLUMNS = FLAGS + 4;
     private static final int ROWS = FLAGS + 5;
     private static final int DRAW = FLAGS + 6;
-    private static final int SLOTS = FLAGS + 7;
+    private static final int STYLE = FLAGS + 7;
+    private static final int SLOTS = FLAGS + 8;
     private static final int FACE_BIT = 1;
     private static final int SCANLINES_BIT = 2;
     private static final int STANDALONE_BIT = 4;
@@ -96,6 +98,7 @@ public final class ProjectorMenu extends AbstractContainerMenu implements LabelM
                     case CAP_HEIGHT -> projector.capHeight();
                     case COLUMNS -> projector.groupColumns();
                     case ROWS -> projector.groupRows();
+                    case STYLE -> settings.style().id();
                     // Data slots carry a short.
                     default -> (int) Math.min(Short.MAX_VALUE, projector.drawPerSecond());
                 };
@@ -151,6 +154,11 @@ public final class ProjectorMenu extends AbstractContainerMenu implements LabelM
         return data[ROWS].get();
     }
 
+    /** Panel, spinning item or chart. */
+    public ProjectionStyle style() {
+        return ProjectionStyle.byId(data[STYLE].get());
+    }
+
     public int drawPerSecond() {
         return data[DRAW].get();
     }
@@ -177,6 +185,7 @@ public final class ProjectorMenu extends AbstractContainerMenu implements LabelM
             case TOGGLE_FACE -> current.setProjector(settings.withFacePlayer(!settings.facePlayer()));
             case TOGGLE_SCANLINES -> current.setProjector(settings.withScanlines(!settings.scanlines()));
             case TOGGLE_STANDALONE -> current.setProjector(settings.withStandalone(!settings.standalone()));
+            case CYCLE_STYLE -> current.setProjector(settings.withStyle(settings.style().next()));
             case CYCLE_COLOUR -> {
                 DisplaySettings display = current.settings();
                 current.applySettings(display.withAccent((display.accent() + 1) % DisplaySettings.ACCENTS.size()));
