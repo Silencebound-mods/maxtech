@@ -8,10 +8,10 @@ import org.jspecify.annotations.Nullable;
 /**
  * The Recipe Book's search text (finding design, item 5): words and tags like JEI's, every one of them must match.
  * {@code @x} names a mod or a machine, {@code #x} a tag of an output or input, {@code >x} an output and {@code <x} an
- * input; {@code machine:x}, {@code out:x} and {@code in:x} are the long forms of a machine, an output and an input. A
- * plain word matches an output's name or id or the recipe's id. Double quotes keep spaces in one term
- * ({@code >"iron ingot"}). Everything is compared without case; a tag with nothing after it is left out. Pure; any
- * thread.
+ * input; {@code machine:x}, {@code out:x} and {@code in:x} are the long forms of a machine, an output and an input.
+ * {@code >#x} and {@code <#x} name a tag of an output or of an input only. A plain word matches an output's name or id
+ * or the recipe's id. Double quotes keep spaces in one term ({@code >"iron ingot"}). Everything is compared without
+ * case; a tag with nothing after it is left out. Pure; any thread.
  */
 public final class BookSearch {
     /** What a term is matched against. */
@@ -27,7 +27,11 @@ public final class BookSearch {
         /** An output's name or id. */
         OUTPUT,
         /** An input's name or id, or its tag. */
-        INPUT
+        INPUT,
+        /** A tag of an output. */
+        OUTPUT_TAG,
+        /** A tag of an input: the tag it takes or a tag of the key placed in it. */
+        INPUT_TAG
     }
 
     /** One part of the search, lower case and never empty. */
@@ -95,6 +99,9 @@ public final class BookSearch {
 
     private static @Nullable Term of(Kind kind, String text) {
         String stripped = text.strip();
+        if (stripped.startsWith("#") && (kind == Kind.OUTPUT || kind == Kind.INPUT)) {
+            return of(kind == Kind.OUTPUT ? Kind.OUTPUT_TAG : Kind.INPUT_TAG, stripped.substring(1));
+        }
         return stripped.isEmpty() ? null : new Term(kind, stripped);
     }
 

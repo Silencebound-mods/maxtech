@@ -200,6 +200,17 @@ public final class DetectedRecipes {
         return cache;
     }
 
+    /**
+     * Reads the detected recipes of every block detection knows for the "all machines" view now, at a server start or
+     * datapack load, so that no player's request waits for it. Nothing before the index exists.
+     */
+    public static void warmAll() {
+        WorkerRecipeIndex index = WorkerRecipeIndex.current();
+        if (index != null) {
+            all(index);
+        }
+    }
+
     /** Reads the detected recipes of {@code blocks}, sorted by id, into a cache. */
     private static Cache read(WorkerRecipeIndex index, List<ResourceLocation> blocks, Set<Block> faced) {
         List<Base> bases = new ArrayList<>();
@@ -250,6 +261,14 @@ public final class DetectedRecipes {
      */
     public static List<Row> rows(NetworkState network) {
         return rows(network, false);
+    }
+
+    /**
+     * What {@link #rows} reads detection from for {@code network} now: the same object until the faced blocks or the
+     * datapacks change. Compare by identity only.
+     */
+    public static Object stamp(NetworkState network) {
+        return cache(network, WorkerRecipeIndex.of(network.level().getServer()));
     }
 
     /**

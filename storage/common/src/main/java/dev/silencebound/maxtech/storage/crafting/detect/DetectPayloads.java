@@ -23,6 +23,7 @@ import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -56,9 +57,18 @@ public final class DetectPayloads {
     public static final int MAX_SHOWN_INPUTS = 12;
     /** Most source mods a row names. */
     public static final int MAX_SOURCES = 8;
-    /** Most entries a page carries: a flat page, or a grouped one with every group's variants. */
-    public static final int MAX_ENTRIES = Math.max(BookList.PAGE_SIZE,
-            BookList.GROUP_PAGE_SIZE * BookList.MAX_VARIANTS);
+    /**
+     * Most entries a grouped page carries, over all its groups: each group gets one, the first ones up to
+     * {@link BookList#MAX_VARIANTS}, until this runs out.
+     */
+    public static final int MAX_GROUPED_ENTRIES = 100;
+    /** Most entries a page carries: a flat page, or a grouped one. */
+    public static final int MAX_ENTRIES = Math.max(BookList.PAGE_SIZE, MAX_GROUPED_ENTRIES);
+    /**
+     * Most bytes a page may take, well under the 1 MiB a clientbound custom payload may have; a page over it is sent
+     * with one variant per group, then without the inputs for the tooltips.
+     */
+    public static final int MAX_PAGE_BYTES = 512 * 1024;
     private static final StreamCodec<ByteBuf, List<String>> SOURCES = ByteBufCodecs.stringUtf8(64)
             .apply(ByteBufCodecs.list(MAX_SOURCES));
 
@@ -157,6 +167,12 @@ public final class DetectPayloads {
                     reason == 0 ? Optional.empty() : Optional.of(DetectReason.byId(reason - 1)), canEnable, selected,
                     sources, rank);
         });
+
+        /** This entry without its inputs, for a page that would be too large. */
+        public Entry withoutInputs() {
+            return new Entry(bookId, mode, recipe, recipeType, worker, List.of(), outputs, source, inBook, enabled,
+                    priority, reason, canEnable, selected, sources, rank);
+        }
 
         public Entry {
             inputs = List.copyOf(inputs);
@@ -464,20 +480,13 @@ public final class DetectPayloads {
         int shownPage;
         int pages;
         int total;
+        BookList.GroupPage grouped = null;
         if (view.grouped()) {
-            BookList.GroupPage found = BookList.groupPage(BookList.groups(shown, preferences), page);
-            for (BookGroups.Group<BookList.Row> group : found.groups()) {
-                int sent = Math.min(group.variants().size(), BookList.MAX_VARIANTS);
-                sizes.add(new GroupSize(sent, group.variants().size()));
-                for (int i = 0; i < sent; i++) {
-                    BookGroups.Variant<BookList.Row> variant = group.variants().get(i);
-                    entries.add(Entry.of(variant.row(), selected(player, library, variant.row()), variant.sources(),
-                            variant.rank()));
-                }
-            }
-            shownPage = found.page();
-            pages = found.pages();
-            total = found.total();
+            grouped = BookList.groupPage(BookList.grouped(network, view), page);
+            groupEntries(grouped, MAX_GROUPED_ENTRIES, player, library, entries, sizes);
+            shownPage = grouped.page();
+            pages = grouped.pages();
+            total = grouped.total();
         } else {
             BookList.Page found = BookList.page(shown, page);
             for (BookList.Row row : found.rows()) {
@@ -502,8 +511,56 @@ public final class DetectPayloads {
         }
         Page answer = new Page(session.containerId(), shownPage, pages, total, view, entries,
                 access.atLeast(AccessLevel.CRAFT), BookList.library(network), selected, any && all, sizes);
+        RegistryFriendlyByteBuf scratch = new RegistryFriendlyByteBuf(Unpooled.buffer(),
+                session.player().registryAccess());
+        if (grouped != null && bytes(answer, scratch) > MAX_PAGE_BYTES) {
+            entries.clear();
+            sizes.clear();
+            groupEntries(grouped, grouped.groups().size(), player, library, entries, sizes);
+            answer = new Page(answer.containerId(), shownPage, pages, total, view, entries, answer.canEdit(),
+                    answer.library(), selected, answer.allSelected(), sizes);
+        }
+        if (bytes(answer, scratch) > MAX_PAGE_BYTES) {
+            List<Entry> slim = new ArrayList<>(entries.size());
+            for (Entry entry : entries) {
+                slim.add(entry.withoutInputs());
+            }
+            answer = new Page(answer.containerId(), shownPage, pages, total, view, slim, answer.canEdit(),
+                    answer.library(), selected, answer.allSelected(), sizes);
+        }
         session.send(answer);
         return answer;
+    }
+
+    /**
+     * Adds the entries of {@code page}'s groups: each group one, the first ones up to {@link BookList#MAX_VARIANTS},
+     * {@code budget} in all; {@code sizes} says how they split.
+     */
+    private static void groupEntries(BookList.GroupPage page, int budget, UUID player, @Nullable UUID library,
+            List<Entry> entries, List<GroupSize> sizes) {
+        List<BookGroups.Group<BookList.Row>> groups = page.groups();
+        int[] variants = new int[groups.size()];
+        for (int g = 0; g < groups.size(); g++) {
+            variants[g] = groups.get(g).variants().size();
+        }
+        int[] split = BookGroups.sent(variants, budget, BookList.MAX_VARIANTS);
+        for (int g = 0; g < groups.size(); g++) {
+            BookGroups.Group<BookList.Row> group = groups.get(g);
+            int sent = split[g];
+            sizes.add(new GroupSize(sent, group.variants().size()));
+            for (int i = 0; i < sent; i++) {
+                BookGroups.Variant<BookList.Row> variant = group.variants().get(i);
+                entries.add(Entry.of(variant.row(), selected(player, library, variant.row()), variant.sources(),
+                        variant.rank()));
+            }
+        }
+    }
+
+    /** {@code page}'s size as sent. */
+    static int bytes(Page page, RegistryFriendlyByteBuf scratch) {
+        scratch.clear();
+        Page.CODEC.encode(scratch, page);
+        return scratch.writerIndex();
     }
 
     private static boolean selected(UUID player, @Nullable UUID library, BookList.Row row) {
