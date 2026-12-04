@@ -15,6 +15,7 @@ import dev.silencebound.maxtech.storage.crafting.book.BookContent;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.crafting.book.BookList;
 import dev.silencebound.maxtech.storage.crafting.book.EditorPayloads;
+import dev.silencebound.maxtech.storage.crafting.book.WorkerNames;
 import dev.silencebound.maxtech.storage.crafting.client.KeyDisplay;
 import dev.silencebound.maxtech.storage.crafting.detect.DetectPayloads;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
@@ -867,20 +868,6 @@ public final class RecipeBookScreen extends TerminalSubScreen {
 
     /** The name a worker type shows: the Crafter, a machine block's name, a group's label. */
     public static Component workerName(WorkerType worker) {
-        return switch (worker) {
-            case WorkerType.Crafter crafter -> Component.translatable(BookContent.WORKER_CRAFTER);
-            case WorkerType.Machine machine -> targetName(machine.target());
-            case WorkerType.Generator generator -> targetName(generator.target());
-        };
-    }
-
-    private static Component targetName(WorkerType.Target target) {
-        return switch (target) {
-            case WorkerType.Target.Block block -> BuiltInRegistries.BLOCK.containsKey(block.id())
-                    ? BuiltInRegistries.BLOCK.get(block.id()).getName()
-                    : Component.literal(block.id().toString());
-            case WorkerType.Target.Group group -> Component.literal(group.label());
-            case WorkerType.Target.RecipeType type -> Component.literal(type.id().toString());
-        };
+        return WorkerNames.of(worker);
     }
 }

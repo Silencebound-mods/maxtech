@@ -30,6 +30,7 @@ import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
 import dev.silencebound.maxtech.storage.crafting.book.BookContent;
 import dev.silencebound.maxtech.storage.crafting.book.BookList;
 import dev.silencebound.maxtech.storage.crafting.book.EditorPayloads;
+import dev.silencebound.maxtech.storage.crafting.book.WorkerNames;
 import dev.silencebound.maxtech.storage.crafting.book.RecipeDraft;
 import dev.silencebound.maxtech.storage.crafting.book.client.RecipeBookScreen;
 import dev.silencebound.maxtech.storage.crafting.client.KeyDisplay;
@@ -445,6 +446,23 @@ public final class EncodingTerminalScreen extends ExtractContainerScreen<Termina
         return Optional.empty();
     }
 
+    /** The full name the tag shows: the worker's player-facing name, or "No machine". */
+    private String workerTagName() {
+        return worker().map(type -> RecipeBookScreen.workerName(type).getString())
+                .orElse(Component.translatable(EncodingTerminalContent.NO_WORKER_KEY).getString());
+    }
+
+    /** Whether the mouse is over the tag. */
+    private boolean overTag(int mouseX, int mouseY) {
+        if (panel.mode() != Recipe.Mode.PROCESSING) {
+            return false;
+        }
+        int x = leftPos + EncodingLayout.SAVE_X;
+        int y = topPos + layout.toolsY() + 22;
+        return mouseX >= x && mouseX < x + EncodingLayout.TAG_WIDTH && mouseY >= y
+                && mouseY < y + AccentTag.height(font);
+    }
+
     /** The worker Save uses: the one picked, else the fallback. */
     private Optional<WorkerType> worker() {
         Optional<WorkerType> picked = recipe().worker();
@@ -742,10 +760,12 @@ public final class EncodingTerminalScreen extends ExtractContainerScreen<Termina
         drawArrow(graphics, leftPos + ARROW_X, topPos + layout.resultY() + 4, lit);
         if (panel.mode() == Recipe.Mode.PROCESSING) {
             Optional<WorkerType> worker = worker();
-            String name = worker.map(type -> RecipeBookScreen.workerName(type).getString())
-                    .orElse(Component.translatable(EncodingTerminalContent.NO_WORKER_KEY).getString());
-            AccentTag.draw(graphics, font, leftPos + EncodingLayout.SAVE_X, topPos + layout.toolsY() + 22, name,
-                    worker.isPresent() ? Accent.palette().green() : Accent.palette().amber());
+            String full = workerTagName();
+            int room = EncodingLayout.TAG_WIDTH - AccentTag.width(0);
+            String name = WorkerNames.clip(full, room, text -> TextScale.width(font, text));
+            int tagWidth = AccentTag.width(TextScale.width(font, name));
+            AccentTag.draw(graphics, font, leftPos + EncodingLayout.SAVE_X, topPos + layout.toolsY() + 22, tagWidth,
+                    name, worker.isPresent() ? Accent.palette().green() : Accent.palette().amber());
         }
         VirtualGrid current = grid;
         if (current != null) {
@@ -850,6 +870,10 @@ public final class EncodingTerminalScreen extends ExtractContainerScreen<Termina
             return;
         }
         super.renderTooltip(portGraphics, mouseX, mouseY);
+        if (slot == null && overTag(mouseX, mouseY)) {
+            ScreenComponents.tooltip(graphics, font, List.of(Component.literal(workerTagName())), mouseX, mouseY);
+            return;
+        }
         if (slot != null || !menu.getCarried().isEmpty() || minecraft == null) {
             return;
         }
