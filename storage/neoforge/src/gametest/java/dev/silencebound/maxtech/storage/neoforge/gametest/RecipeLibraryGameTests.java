@@ -15,6 +15,7 @@ import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.crafting.detect.DetectBuilder;
+import dev.silencebound.maxtech.storage.crafting.hooks.CraftingHooks;
 import dev.silencebound.maxtech.storage.crafting.detect.DetectReason;
 import dev.silencebound.maxtech.storage.crafting.detect.DetectedRecipe;
 import dev.silencebound.maxtech.storage.crafting.library.LibraryContent;
@@ -69,6 +70,8 @@ public final class RecipeLibraryGameTests {
     private static final String[] NAMES = {"recipe_library_capacity_sums", "recipe_library_add_refused",
             "recipe_library_take_refused", "recipe_library_second_core", "recipe_library_book_saved",
             "recipe_library_shelf_break", "recipe_library_too_many_outputs"};
+    /** Installs a listener for every book of the level, so it runs in a batch of its own. */
+    private static final String HOOKS = "recipe_library_script_hooks";
     private static final int[] RECIPES = {2, 3, 5, 7};
     private static final BlockPos CORE = new BlockPos(2, 1, 2);
     private static final StoredKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
@@ -87,6 +90,7 @@ public final class RecipeLibraryGameTests {
         register(NAMES[4], RecipeLibraryGameTests::bookSaved);
         register(NAMES[5], RecipeLibraryGameTests::shelfBreak);
         register(NAMES[6], RecipeLibraryGameTests::tooManyOutputs);
+        register(HOOKS, RecipeLibraryGameTests::scriptHooks);
     }
 
     private RecipeLibraryGameTests() {
@@ -107,6 +111,13 @@ public final class RecipeLibraryGameTests {
         for (String name : NAMES) {
             StorageTests.test(event, environment, name, MaxtechStorage.id("empty_16x12x16"), 200);
         }
+        StorageTests.test(event,
+                event.registerEnvironment(MaxtechStorage.id(HOOKS),
+                        new StorageTestEnvironment(
+                                "crafting.recipeLibrary.tier1Recipes;crafting.recipeLibrary.tier2Recipes;"
+                                        + "crafting.recipeLibrary.tier3Recipes;crafting.recipeLibrary.tier4Recipes",
+                                "2;3;5;7", false)),
+                HOOKS, MaxtechStorage.id("empty_16x12x16"), 200);
     }
 
     /** A stone-from-cobble machine recipe with a new id. */
@@ -193,6 +204,48 @@ public final class RecipeLibraryGameTests {
             helper.assertTrue(core.remove(added.get(0).id()), "removed one");
             helper.assertValueEqual(core.add(recipe()), RecipeBook.AddResult.ADDED, "room again");
         }).thenSucceed();
+    }
+
+    /**
+     * The script hooks ({@link CraftingHooks}, KubeJS's {@code recipeBookChanged}) hear each kind of book change once,
+     * before it is made: added, disabled, enabled, edited, removed. A listener that refuses leaves the book as it was:
+     * an add answers {@code REFUSED}, an update or a removal false.
+     */
+    private static void scriptHooks(GameTestHelper helper) {
+        List<BlockPos> shelves = library(helper, 1);
+        helper.startSequence().thenWaitUntil(() -> formed(helper, CORE)).thenExecute(() -> {
+            shelf(helper, shelves.get(0)).insert(memory(2));
+            LibraryCoreBlockEntity core = core(helper, CORE);
+            HookRecorder recorder = HookRecorder.install();
+            Recipe recipe = recipe();
+            helper.assertValueEqual(core.add(recipe), RecipeBook.AddResult.ADDED, "added");
+            Recipe off = with(recipe, false, 0);
+            helper.assertTrue(core.update(off), "disabled");
+            helper.assertTrue(core.update(recipe), "enabled");
+            helper.assertTrue(core.update(with(recipe, true, 5)), "edited");
+            helper.assertTrue(core.remove(recipe.id()), "removed");
+            UUID id = recipe.id();
+            helper.assertValueEqual(recorder.calls,
+                    List.of("added " + id, "disabled " + id, "enabled " + id, "edited " + id, "removed " + id),
+                    "one call per change, in order");
+
+            Recipe kept = recipe();
+            helper.assertValueEqual(core.add(kept), RecipeBook.AddResult.ADDED, "added before refusing");
+            recorder.refuseBook = true;
+            helper.assertValueEqual(core.add(recipe()), RecipeBook.AddResult.REFUSED, "add refused");
+            helper.assertFalse(core.update(with(kept, false, 0)), "update refused");
+            helper.assertFalse(core.remove(kept.id()), "removal refused");
+            helper.assertValueEqual(core.book().size(), 1, "book unchanged");
+            helper.assertValueEqual(core.book().get(kept.id()), Optional.of(kept), "recipe unchanged");
+            helper.assertValueEqual(core.add(kept), RecipeBook.AddResult.DUPLICATE,
+                    "a duplicate is answered before the hook");
+            helper.assertValueEqual(recorder.calls.size(), 9, "refused changes heard, the duplicate not");
+        }).thenSucceed();
+    }
+
+    private static Recipe with(Recipe base, boolean enabled, int priority) {
+        return new Recipe(base.id(), base.mode(), base.inputs(), base.picked(), base.outputs(), base.recipeType(),
+                base.recipe(), base.worker(), priority, enabled, base.source(), base.substitutes(), base.overrides());
     }
 
     /**

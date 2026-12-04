@@ -430,7 +430,7 @@ public final class EditorPayloads {
                 }
                 case DUPLICATE -> Result.DUPLICATE;
                 case FULL -> Result.FULL;
-                case TOO_LARGE -> Result.INVALID;
+                case TOO_LARGE, REFUSED -> Result.INVALID;
             };
         }
         Recipe held = core.book().get(recipe.id()).orElse(null);
@@ -443,7 +443,8 @@ public final class EditorPayloads {
         if (held.source() != recipe.source()) {
             return Result.INVALID;
         }
-        return held.equals(recipe) || core.update(recipe) ? Result.SAVED : Result.MISSING;
+        // Held and checked above, so a false update means the book or a script refused it.
+        return held.equals(recipe) || core.update(recipe) ? Result.SAVED : Result.INVALID;
     }
 
     /**
@@ -503,7 +504,7 @@ public final class EditorPayloads {
             } else if (held.source() == Recipe.Source.DETECTED) {
                 result = Result.NOT_EDITABLE;
             } else {
-                result = core.remove(held.id()) ? Result.DELETED : Result.MISSING;
+                result = core.remove(held.id()) ? Result.DELETED : Result.INVALID;
             }
         }
         session.send(new Saved(session.containerId(), payload.bookId(), result));

@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.storage.network.StorageKeys;
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.api.team.Teams;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitType;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
@@ -29,6 +30,7 @@ import dev.silencebound.maxtech.storage.crafting.cpu.CpuCoreBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuPart;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuStats;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuTier;
+import dev.silencebound.maxtech.storage.crafting.hooks.CraftingHooks;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
@@ -81,6 +83,8 @@ public final class CraftingCpuGameTests {
             "cpu_background_job", "cpu_cancel_while_unloaded", "cpu_outputs_reserved",
             "cpu_job_through_controller_join", "cpu_cluster_changes_keep_job", "cpu_reload_keeps_job",
             "cpu_split_origin_to_controller", "cpu_split_origin_pauses", "cpu_split_counts_left_outputs"};
+    /** The script hook tests install a listener for every job of the level, so each runs in a batch of its own. */
+    private static final String[] HOOKS = {"cpu_script_hooks_job_events", "cpu_script_hooks_refuse_start"};
     /** One run of a CPU working a job, mean. */
     private static final long RUN_BUDGET_NANOS = 200_000;
     private static final StoredKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
@@ -111,6 +115,8 @@ public final class CraftingCpuGameTests {
         register(NAMES[13], CraftingCpuGameTests::splitToController);
         register(NAMES[14], CraftingCpuGameTests::splitPauses);
         register(NAMES[15], CraftingCpuGameTests::splitCountsLeftOutputs);
+        register(HOOKS[0], CraftingCpuGameTests::scriptHooksJobEvents);
+        register(HOOKS[1], CraftingCpuGameTests::scriptHooksRefuseStart);
         register(CLASSIC, CraftingCpuGameTests::classicRefuses);
         register(FURNACE, CraftingCpuGameTests::furnaceEndToEnd);
         register(PERF, CraftingCpuGameTests::perf);
@@ -129,6 +135,10 @@ public final class CraftingCpuGameTests {
                 StorageTestEnvironment.plain());
         for (String name : NAMES) {
             StorageTests.test(event, environment, name, MaxtechStorage.id("empty_16x12x16"), 400);
+        }
+        for (String name : HOOKS) {
+            StorageTests.test(event, event.registerEnvironment(MaxtechStorage.id(name), StorageTestEnvironment.plain()),
+                    name, MaxtechStorage.id("empty_16x12x16"), 400);
         }
         StorageTests.test(event,
                 event.registerEnvironment(MaxtechStorage.id(CLASSIC),
@@ -384,6 +394,68 @@ public final class CraftingCpuGameTests {
             helper.assertValueEqual(offer(network, STICK, 4, true), 0L, "nothing expected any more");
         }).thenWaitUntil(() -> helper.assertTrue(alarm(helper, alarm).output(), "alarm pulse"))
                 .thenWaitUntil(() -> helper.assertTrue(!alarm(helper, alarm).output(), "pulse over")).thenSucceed();
+    }
+
+    /**
+     * The script hooks ({@link CraftingHooks}, KubeJS's {@code MaxtechStorageEvents}) hear a job start, then finish
+     * done, each once and in that order, and a second job start, then be cancelled by its player; the team is the
+     * requester's Lib team. With the listener removed, a third job is heard by nobody.
+     */
+    private static void scriptHooksJobEvents(GameTestHelper helper) {
+        Setup setup = setUp(helper, 1_000_000, List.of(STICKS));
+        HookRecorder recorder = HookRecorder.install();
+        UUID player = UUID.randomUUID();
+        UUID[] id = new UUID[2];
+        helper.startSequence().thenWaitUntil(() -> network(setup)).thenExecute(() -> {
+            NetworkState network = network(setup);
+            NetworkGameTests.insert(network, PLANKS, 4);
+            id[0] = submit(network, STICK, 8, JobQueue.Request.player(player)).id();
+            helper.assertValueEqual(recorder.calls, List.of("start " + id[0]), "heard the start");
+        }).thenWaitUntil(() -> helper.assertValueEqual(setup.host().pushed, 2, "both crafts sent"))
+                .thenExecute(() -> offer(network(setup), STICK, 8, true))
+                .thenWaitUntil(() -> helper.assertValueEqual(state(helper, id[0]), JobState.DONE, "done"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(recorder.calls, List.of("start " + id[0], "done " + id[0]),
+                            "start, then done, once each");
+                    NetworkState network = network(setup);
+                    NetworkGameTests.insert(network, PLANKS, 4);
+                    id[1] = submit(network, STICK, 8, JobQueue.Request.player(player)).id();
+                    helper.assertTrue(JobQueue.cancel(helper.getLevel(), id[1], player), "cancelled");
+                    helper.assertValueEqual(recorder.calls, List.of("start " + id[0], "done " + id[0], "start " + id[1],
+                            "cancelled " + id[1] + " by " + player), "second job: start, then cancelled");
+                    for (UUID team : recorder.teams) {
+                        helper.assertValueEqual(team, Teams.teamOf(player), "the requester's team");
+                    }
+                    CraftingHooks.setListener(null);
+                    UUID third = submit(network, STICK, 4, JobQueue.Request.player(player)).id();
+                    helper.assertValueEqual(recorder.calls.size(), 4, "nobody hears a job without a listener");
+                    JobQueue.cancel(helper.getLevel(), third);
+                }).thenSucceed();
+    }
+
+    /**
+     * A listener that refuses the start (a script's {@code event.cancel()}) stops the job before anything happens: the
+     * submission is refused, no job is saved, the planks stay in storage and the CPU never sends a craft.
+     */
+    private static void scriptHooksRefuseStart(GameTestHelper helper) {
+        Setup setup = setUp(helper, 1_000_000, List.of(STICKS));
+        HookRecorder recorder = HookRecorder.install();
+        recorder.refuseJobs = true;
+        helper.startSequence().thenWaitUntil(() -> network(setup)).thenExecute(() -> {
+            NetworkState network = network(setup);
+            int jobs = CraftingJobs.get(helper.getLevel()).all().size();
+            NetworkGameTests.insert(network, PLANKS, 4);
+            CraftingPlanner.Result plan = CraftingPlanner.planNow(network, STICK, 8);
+            JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
+                    JobQueue.Request.player(UUID.randomUUID()));
+            helper.assertValueEqual(submission.refusal(), Optional.of(JobQueue.Refusal.CANCELLED), "refused");
+            helper.assertValueEqual(CraftingJobs.get(helper.getLevel()).all().size(), jobs, "no job saved");
+            helper.assertValueEqual(recorder.calls.size(), 1, "only the start heard");
+        }).thenIdle(10).thenExecute(() -> {
+            helper.assertValueEqual(network(setup).contents().amount(PLANKS), 4L, "planks untouched");
+            helper.assertValueEqual(setup.host().pushed, 0, "no craft sent");
+            helper.assertTrue(cpu(helper, setup.cpu()).job() == null, "CPU idle");
+        }).thenSucceed();
     }
 
     /**

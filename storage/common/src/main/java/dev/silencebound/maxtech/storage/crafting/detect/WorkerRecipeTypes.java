@@ -10,10 +10,13 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Which recipe types each block runs, for auto-detection (recipe book design, "Auto-detect"), and how each type's
- * recipes are read. Three sources: the table in code (vanilla's furnaces, campfires, stonecutter, smithing table and
- * brewing stand; Storage's machines), entries compat code registers for other mods, and the datapack map
- * ({@code data/<ns>/maxtech_storage/worker_recipe_types/*.json}). The pack wins over the other two for the same block:
- * its list replaces theirs. A type without a registered reader is read from the game recipe's ingredients and result.
+ * recipes are read. Four sources: the table in code (vanilla's furnaces, campfires, stonecutter, smithing table and
+ * brewing stand; Storage's machines), entries compat code registers for other mods, the datapack map
+ * ({@code data/<ns>/maxtech_storage/worker_recipe_types/*.json}) and startup scripts (KubeJS
+ * {@code MaxtechStorageEvents.registerRecipeMappings}). The pack wins over code and compat for the same block: its list
+ * replaces theirs. Script entries add to whatever list the block ends up with, the pack's included, so a script and a
+ * pack file naming one block merge. A type without a registered reader is read from the game recipe's ingredients and
+ * result.
  *
  * <p>
  * Registration runs during mod construction and setup; the pack map is applied on the server thread at each datapack
@@ -22,6 +25,7 @@ import org.jspecify.annotations.Nullable;
 public final class WorkerRecipeTypes {
     private static final Map<ResourceLocation, List<ResourceLocation>> REGISTERED = new LinkedHashMap<>();
     private static final Map<ResourceLocation, RecipeReader> READERS = new HashMap<>();
+    private static final Map<ResourceLocation, List<ResourceLocation>> SCRIPTED = new LinkedHashMap<>();
     private static Map<ResourceLocation, List<ResourceLocation>> pack = Map.of();
     private static volatile Map<ResourceLocation, List<ResourceLocation>> merged = Map.of();
 
@@ -33,11 +37,25 @@ public final class WorkerRecipeTypes {
      * already is not added twice.
      */
     public static synchronized void register(ResourceLocation block, ResourceLocation type) {
-        List<ResourceLocation> types = REGISTERED.computeIfAbsent(block, key -> new ArrayList<>(2));
+        add(REGISTERED, block, type);
+        merged = merge(REGISTERED, pack, SCRIPTED);
+    }
+
+    /**
+     * Adds recipe type {@code type} to block {@code block}'s list from a startup script; merged with the datapack's
+     * list for the block rather than replaced by it.
+     */
+    public static synchronized void registerScripted(ResourceLocation block, ResourceLocation type) {
+        add(SCRIPTED, block, type);
+        merged = merge(REGISTERED, pack, SCRIPTED);
+    }
+
+    private static void add(Map<ResourceLocation, List<ResourceLocation>> map, ResourceLocation block,
+            ResourceLocation type) {
+        List<ResourceLocation> types = map.computeIfAbsent(block, key -> new ArrayList<>(2));
         if (!types.contains(type)) {
             types.add(type);
         }
-        merged = merge(REGISTERED, pack);
     }
 
     /** Reads recipe type {@code type} with {@code reader} instead of the ingredient-and-result fallback. */
@@ -54,24 +72,36 @@ public final class WorkerRecipeTypes {
     /** Replaces the datapack map (block to recipe types); the server thread calls it at each datapack load. */
     public static synchronized void applyPack(Map<ResourceLocation, List<ResourceLocation>> byBlock) {
         pack = Map.copyOf(byBlock);
-        merged = merge(REGISTERED, pack);
+        merged = merge(REGISTERED, pack, SCRIPTED);
     }
 
     /**
      * The registered lists with {@code pack}'s lists put over them: a block in the pack takes the pack's list (an empty
-     * one switches detection for the block off). Pure.
+     * one switches detection for the block off). Then {@code scripted}'s types are added to each block's list, each
+     * once. Pure.
      */
     static Map<ResourceLocation, List<ResourceLocation>> merge(Map<ResourceLocation, List<ResourceLocation>> registered,
-            Map<ResourceLocation, List<ResourceLocation>> pack) {
+            Map<ResourceLocation, List<ResourceLocation>> pack,
+            Map<ResourceLocation, List<ResourceLocation>> scripted) {
         Map<ResourceLocation, List<ResourceLocation>> result = new HashMap<>(registered.size() + pack.size());
         for (Map.Entry<ResourceLocation, List<ResourceLocation>> entry : registered.entrySet()) {
-            result.put(entry.getKey(), List.copyOf(entry.getValue()));
+            result.put(entry.getKey(), new ArrayList<>(entry.getValue()));
         }
         for (Map.Entry<ResourceLocation, List<ResourceLocation>> entry : pack.entrySet()) {
-            result.put(entry.getKey(), List.copyOf(entry.getValue()));
+            result.put(entry.getKey(), new ArrayList<>(entry.getValue()));
         }
-        result.values().removeIf(List::isEmpty);
-        return Map.copyOf(result);
+        for (Map.Entry<ResourceLocation, List<ResourceLocation>> entry : scripted.entrySet()) {
+            for (ResourceLocation type : entry.getValue()) {
+                add(result, entry.getKey(), type);
+            }
+        }
+        Map<ResourceLocation, List<ResourceLocation>> frozen = new HashMap<>(result.size());
+        for (Map.Entry<ResourceLocation, List<ResourceLocation>> entry : result.entrySet()) {
+            if (!entry.getValue().isEmpty()) {
+                frozen.put(entry.getKey(), List.copyOf(entry.getValue()));
+            }
+        }
+        return Map.copyOf(frozen);
     }
 
     /** Every block detection knows, with its recipe types; immutable, a new map after every change. */

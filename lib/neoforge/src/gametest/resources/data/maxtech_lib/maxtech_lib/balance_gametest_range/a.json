@@ -1,0 +1,5 @@
+{
+  "sync.listUpdatesPerSecond": 0,
+  "scheduler.ownerBudgetMicros": 100000000,
+  "workers.threads": "many"
+}
