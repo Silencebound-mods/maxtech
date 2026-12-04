@@ -30,7 +30,7 @@ import net.neoforged.neoforge.items.IItemHandler;
  * A storage bus on Functional Storage's drawers, with the mod loaded; registered only then, so these run only with
  * {@code -PwithFunctionalStorage=true} (with Storage's whole suite, never in CI). The drawers' handler is the old
  * item-handler interface with stacks beyond the stack size, so every count is checked on both sides: a store, a take, a
- * drawer with upgrades far past a stack, one that voids what does not fit, and one with several slots.
+ * drawer with upgrades far past a stack, one that voids what does not fit, one with several slots and a locked one.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class FunctionalStorageGameTests {
@@ -46,6 +46,7 @@ public final class FunctionalStorageGameTests {
             register("functional_bus_huge_slot", helper -> WithFs.hugeSlot(helper));
             register("functional_bus_void_upgrade", helper -> WithFs.voidUpgrade(helper));
             register("functional_bus_several_slots", helper -> WithFs.severalSlots(helper));
+            register("functional_bus_locked_drawer", helper -> WithFs.lockedDrawer(helper));
         }
     }
 
@@ -190,6 +191,40 @@ public final class FunctionalStorageGameTests {
                 helper.assertValueEqual(ForeignBus.count(handler, Items.COBBLESTONE), 30L, "cobblestone kept");
                 helper.assertValueEqual(ForeignBus.count(handler, Items.SAND), 5L, "sand kept");
             }).thenSucceed();
+        }
+        /**
+         * A locked drawer keeps its item when emptied: the network then counts none of it (no phantom item from the
+         * lock), another item it refuses goes to the drive, and its own item goes back in; nothing is lost.
+         */
+        static void lockedDrawer(GameTestHelper helper) {
+            DrawerTile tile = drawer(helper, "oak_1");
+            IItemHandler handler = ForeignBus.handler(helper);
+            handler.insertItem(0, new ItemStack(Items.COBBLESTONE, 10), false);
+            tile.setLocked(true);
+            helper.assertTrue(tile.isLocked(), "the drawer is locked");
+            StoredKey<ItemKey> dirt = StorageKeys.of(ItemKey.of(Items.DIRT));
+            helper.startSequence()
+                    .thenWaitUntil(
+                            () -> helper.assertValueEqual(state(helper).contents().amount(COBBLE), 10L, "indexed"))
+                    .thenExecute(() -> {
+                        helper.assertValueEqual(ForeignBus.extract(state(helper), COBBLE, 10), 10L, "all taken");
+                        helper.assertValueEqual(ForeignBus.count(handler, Items.COBBLESTONE), 0L,
+                                "the drawer is empty");
+                    }).thenWaitUntil(() -> helper.assertValueEqual(state(helper).contents().amount(COBBLE), 0L,
+                            "no cobblestone counted for the lock"))
+                    .thenExecute(() -> {
+                        NetworkState network = state(helper);
+                        helper.assertValueEqual(NetworkGameTests.insert(network, dirt, 5), 5L, "dirt stored");
+                        helper.assertValueEqual(ForeignBus.count(handler, Items.DIRT), 0L, "not in the locked drawer");
+                        helper.assertValueEqual(ForeignBus.drive(helper, dirt), 5L, "in the drive");
+                        helper.assertValueEqual(NetworkGameTests.insert(network, COBBLE, 7), 7L, "cobblestone stored");
+                        helper.assertValueEqual(
+                                ForeignBus.count(handler, Items.COBBLESTONE) + ForeignBus.drive(helper, COBBLE), 7L,
+                                "all of it in the drawer or the drive");
+                    }).thenWaitUntil(() -> {
+                        helper.assertValueEqual(state(helper).contents().amount(COBBLE), 7L, "cobblestone indexed");
+                        helper.assertValueEqual(state(helper).contents().amount(dirt), 5L, "dirt indexed");
+                    }).thenSucceed();
         }
     }
 }

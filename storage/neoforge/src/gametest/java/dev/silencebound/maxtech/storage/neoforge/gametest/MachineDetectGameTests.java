@@ -49,6 +49,7 @@ public final class MachineDetectGameTests {
         mod("actuallyadditions", "crusher", MachineDetectGameTests::actuallyAdditions);
         mod("immersiveengineering", "metal_press", MachineDetectGameTests::immersiveEngineering);
         mod("mysticalagriculture", "seed_reprocessor", MachineDetectGameTests::mysticalAgriculture);
+        mod("modern_industrialization", "electric_macerator", MachineDetectGameTests::modernIndustrialization);
     }
 
     private MachineDetectGameTests() {
@@ -238,6 +239,29 @@ public final class MachineDetectGameTests {
         helper.assertTrue(!read.isEmpty(), "reprocessor recipes are read");
         DetectedRecipe first = read.getFirst();
         helper.assertTrue(first.inputs().size() == 1 && first.outputs().size() == 1, "a seed to essence");
+        helper.succeed();
+    }
+
+    private static void modernIndustrialization(GameTestHelper helper) {
+        String mi = "modern_industrialization";
+        ResourceLocation macerator = id(mi, "macerator");
+        ResourceLocation centrifuge = id(mi, "centrifuge");
+        helper.assertTrue(WorkerRecipeTypes.runs(id(mi, "bronze_macerator"), macerator), "the steam macerator");
+        helper.assertTrue(
+                WorkerRecipeTypes.runs(id(mi, "electric_furnace"), ResourceLocation.withDefaultNamespace("smelting")),
+                "the furnace smelts");
+        DetectedRecipe dust = recipe(helper, macerator, id(mi, "materials/iron/macerator/ingot"));
+        helper.assertTrue(outputs(dust, id(mi, "iron_dust")), "an ingot to dust");
+        DetectedRecipe solution = recipe(helper, centrifuge,
+                id(mi, "materials/centrifuge/purified_platinum_sulfuric_solution"));
+        helper.assertTrue(solution.picked().getFirst().type() == ResourceTypes.FLUID, "a fluid input");
+        helper.assertValueEqual(solution.inputs().getFirst().amount(), 1000L, "a bucket of it");
+        helper.assertValueEqual(solution.outputs().size(), 2, "the purified fluid and the iridium");
+        boolean chance = false;
+        for (PatternOutput output : solution.outputs()) {
+            chance |= Math.abs(output.chance() - 0.05f) < 1e-4f;
+        }
+        helper.assertTrue(chance, "iridium at 5%");
         helper.succeed();
     }
 }

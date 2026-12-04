@@ -2033,6 +2033,17 @@ The 26.1 sections below hold for 1.21.1 except for these points.
   `mysticalagriculture:seed_reprocessor` (type `mysticalagriculture:reprocessor`, generated recipes the generic reader
   reads) and `furnace` (vanilla smelting). With it loaded, mock players fail on its
   `mysticalagriculture:sync_essence_vessel_colors` payload.
+- Modern Industrialization 2.5.14 (javap, `modern_industrialization_detect_machines`): every machine recipe is
+  `aztech.modern_industrialization.machines.recipe.MachineRecipe` with public lists `itemInputs` (`ingredient()`,
+  `amount()`, `probability()`; 0 means not used up), `fluidInputs` (NeoForge `FluidIngredient`, long amount),
+  `itemOutputs` (`getStack()`, `probability()`) and `fluidOutputs` (`fluid()`, `amount()`, `probability()`). Single-block
+  machines are `bronze_`/`steel_`/`electric_<type>` (bronze: compressor, cutting_machine, furnace, macerator, mixer;
+  steel and electric add packer, unpacker, wiremill) plus untiered electric assembler, centrifuge, chemical_reactor,
+  distillery, electrolyzer, polarizer; furnaces proxy vanilla smelting. It needs GuideME 21.1.19+ (Lib's).
+- Functional Storage (the `functional_*` GameTests, `-PwithFunctionalStorage=true`): a locked drawer emptied through
+  the storage bus reports nothing for its locked item, refuses other items (they go to the drive) and takes its own
+  back; with the big-stack, void and multi-slot tests the generic item-handler path counts drawers right, so Storage
+  has no Functional Storage compat code.
 - Lib's shim `StacksResourceHandler` (1.21.1 transfer): `onContentsChanged(index, previous)` runs once per changed index
   when the root transaction commits (`onRootCommit`), and directly on `set`; a handler that turns its input into output
   there (the GameTest sawmill) sees only committed inserts. Verified in `lib.shim.transfer.StacksResourceHandler`.
