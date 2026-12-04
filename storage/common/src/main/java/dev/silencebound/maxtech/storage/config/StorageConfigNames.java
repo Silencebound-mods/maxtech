@@ -288,6 +288,10 @@ public final class StorageConfigNames {
         names.put("display.templateLines", "Template lines");
         names.put("display.templatePlaceholders", "Template placeholders");
 
+        names.put("holograms", "Holograms");
+        names.put("holograms.energyPerProjector", "Energy per projector (MU/s)");
+        names.put("holograms.energyPerPanelBlock", "Energy per panel block (MU/s)");
+
         names.put("alarms", "Alarm panel");
         names.put("alarms.lowPowerPercent", "Low power (%)");
         names.put("alarms.storageFullPercent", "Storage nearly full (%)");

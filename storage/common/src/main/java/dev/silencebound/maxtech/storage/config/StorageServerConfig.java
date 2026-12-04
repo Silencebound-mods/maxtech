@@ -1075,6 +1075,26 @@ public final class StorageServerConfig {
         builder.pop();
     }
 
+    /** MU per second each hologram projector of a lit group draws ({@code holograms.energyPerProjector}). */
+    public static final LongSupplier HOLOGRAM_ENERGY_PER_PROJECTOR;
+    /** MU per second a lit panel draws per block of its area ({@code holograms.energyPerPanelBlock}). */
+    public static final LongSupplier HOLOGRAM_ENERGY_PER_PANEL_BLOCK;
+
+    static {
+        ConfigBuilder builder = BUILDER;
+        builder.push("holograms");
+        HOLOGRAM_ENERGY_PER_PROJECTOR = builder
+                .comment("MU per second each hologram projector of a lit group draws from its network, paid every",
+                        "second. A network that cannot pay puts the panel out.")
+                .defineInRange("energyPerProjector", CONFIG.longDefault("holograms.energyPerProjector"), 0L,
+                        1_000_000L);
+        HOLOGRAM_ENERGY_PER_PANEL_BLOCK = builder
+                .comment("MU per second a lit hologram panel draws per block of its area (width x height).")
+                .defineInRange("energyPerPanelBlock", CONFIG.longDefault("holograms.energyPerPanelBlock"), 0L,
+                        1_000_000L);
+        builder.pop();
+    }
+
     /** The network's stored FE at or below this percent raises the low power alarm ({@code alarms.lowPowerPercent}). */
     public static final IntSupplier ALARM_LOW_POWER_PERCENT;
     /** Bytes used at or above this percent raise the storage alarm ({@code alarms.storageFullPercent}). */
