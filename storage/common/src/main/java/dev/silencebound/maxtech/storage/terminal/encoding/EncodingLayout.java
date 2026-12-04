@@ -45,6 +45,8 @@ public record EncodingLayout(int rows) {
     public static final int SAVE_WIDTH = 40;
     public static final int GEAR_X = SAVE_X + 43;
     public static final int TOOL = 14;
+    /** The widest the "runs on" tag gets: from Save's left edge to the gear's right edge. */
+    public static final int TAG_WIDTH = GEAR_X + TOOL - SAVE_X;
     /** The "More" popup's size and left; it opens right under Save. */
     public static final int MORE_WIDTH = 132;
     public static final int MORE_HEIGHT = 112;

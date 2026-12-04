@@ -23,6 +23,7 @@ import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.crafting.book.EditorPayloads;
 import dev.silencebound.maxtech.storage.crafting.book.RecipeDraft;
+import dev.silencebound.maxtech.storage.crafting.book.WorkerNames;
 import dev.silencebound.maxtech.storage.crafting.library.LibraryContent;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
@@ -78,7 +79,7 @@ public final class EncodingTerminalGameTests {
             "encoding_drag_skips_ghosts", "encoding_part_saves_with_cable", "encoding_save_refused_for_viewer",
             "encoding_processing_to_crafting", "encoding_drops_keep_recipe", "encoding_viewer_fill_moves_nothing",
             "encoding_more_and_fluids", "encoding_fill_cuts_to_nine_and_three", "encoding_book_new_clears_grid",
-            "encoding_book_page_needs_encoding_menu"};
+            "encoding_book_page_needs_encoding_menu", "encoding_worker_tag_name"};
     private static final StoredKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
     private static final StoredKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
     private static final WorkerType GROUP = new WorkerType.Machine(new WorkerType.Target.Group("Infusers"));
@@ -104,6 +105,7 @@ public final class EncodingTerminalGameTests {
         register(NAMES[12], EncodingTerminalGameTests::fillCutsToNineAndThree);
         register(NAMES[13], EncodingTerminalGameTests::bookNewClearsGrid);
         register(NAMES[14], EncodingTerminalGameTests::bookPageNeedsEncodingMenu);
+        register(NAMES[15], EncodingTerminalGameTests::workerTagName);
     }
 
     private EncodingTerminalGameTests() {
@@ -389,6 +391,17 @@ public final class EncodingTerminalGameTests {
         for (String key : keys) {
             helper.assertTrue(Language.getInstance().has(key), "lang for " + key);
         }
+        helper.succeed();
+    }
+
+    /** A JEI smelting recipe's worker shows as the furnace's name, not the recipe type id. */
+    private static void workerTagName(GameTestHelper helper) {
+        WorkerType smelting = new WorkerType.Machine(
+                new WorkerType.Target.RecipeType(ResourceLocation.withDefaultNamespace("smelting")));
+        String name = WorkerNames.of(smelting).getString();
+        helper.assertTrue(name.equals(Language.getInstance().getOrDefault("block.minecraft.furnace")),
+                "smelting is named for the furnace, was " + name);
+        helper.assertTrue(!name.contains("minecraft:"), "no raw id: " + name);
         helper.succeed();
     }
 
