@@ -14,8 +14,8 @@ import java.util.List;
  *
  * <p>
  * Saved inside the rule as {@code {"id": 123, "name": "...", "nodes": [...], "wires": [...]}} (plus {@code "groups"}
- * when the body has frames); the codec caps the body at {@link #HARD_MAX_NODES} nodes and {@link #HARD_MAX_WIRES}
- * wires.
+ * when the body has frames and {@code "rev"} once it was changed); the codec caps the body at {@link #HARD_MAX_NODES}
+ * nodes and {@link #HARD_MAX_WIRES} wires.
  *
  * @param <K>
  *            what item settings hold
@@ -25,8 +25,11 @@ import java.util.List;
  *            the name shown on its nodes and in the palette, 1 to {@link #MAX_NAME} characters
  * @param body
  *            the nodes inside; its own sub-rules are always empty (nested sub-rules sit beside it in the rule)
+ * @param rev
+ *            how often it was changed and saved, 0 or more; where two rules hold different versions of one id, the
+ *            higher one is the newer ({@link SubRules#reconcile})
  */
-public record SubRule<K>(long id, String name, LogicGraph<K> body) {
+public record SubRule<K>(long id, String name, LogicGraph<K> body, long rev) {
     /** Most sub-rules one rule carries. */
     public static final int HARD_MAX = 16;
     /** The longest name kept. */
@@ -40,16 +43,32 @@ public record SubRule<K>(long id, String name, LogicGraph<K> body) {
         if (!body.subRules().isEmpty()) {
             body = body.withSubRules(List.of());
         }
+        rev = Math.max(0, rev);
+    }
+
+    /** A sub-rule never changed since it was made. */
+    public SubRule(long id, String name, LogicGraph<K> body) {
+        this(id, name, body, 0);
     }
 
     /** A copy with {@code value} as its body. */
     public SubRule<K> withBody(LogicGraph<K> value) {
-        return new SubRule<>(id, name, value);
+        return new SubRule<>(id, name, value, rev);
     }
 
     /** A copy with {@code value} as its id. */
     public SubRule<K> withId(long value) {
-        return new SubRule<>(value, name, body);
+        return new SubRule<>(value, name, body, rev);
+    }
+
+    /** A copy with {@code value} as its revision. */
+    public SubRule<K> withRev(long value) {
+        return new SubRule<>(id, name, body, value);
+    }
+
+    /** Whether {@code other} has the same name and body, whatever its id and revision. */
+    public boolean sameContent(SubRule<K> other) {
+        return name.equals(other.name) && body.equals(other.body);
     }
 
     static <K> Codec<SubRule<K>> codec(Codec<LogicNode<K>> node) {
@@ -63,8 +82,13 @@ public record SubRule<K>(long id, String name, LogicGraph<K> body) {
                         Wire.CODEC.listOf(0, HARD_MAX_WIRES).optionalFieldOf("wires", List.of())
                                 .forGetter(rule -> rule.body().wires()),
                         NodeGroup.CODEC.listOf(0, NodeGroup.HARD_MAX).optionalFieldOf("groups", List.of())
-                                .forGetter(rule -> rule.body().groups()))
-                .apply(instance, (ruleId, name, nodes, wires, groups) -> new SubRule<>(ruleId, name,
-                        new LogicGraph<>(nodes, wires, NodeGroup.pruned(groups, nodes)))));
+                                .forGetter(rule -> rule.body().groups()),
+                        Codec.LONG
+                                .validate(value -> value >= 0
+                                        ? DataResult.success(value)
+                                        : DataResult.error(() -> "Sub-rule rev below 0"))
+                                .optionalFieldOf("rev", 0L).forGetter(SubRule::rev))
+                .apply(instance, (ruleId, name, nodes, wires, groups, rev) -> new SubRule<>(ruleId, name,
+                        new LogicGraph<>(nodes, wires, NodeGroup.pruned(groups, nodes)), rev)));
     }
 }

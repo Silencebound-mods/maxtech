@@ -320,7 +320,8 @@ public final class LogicEditing {
                     EditorNote.of(worker.result(index), labels(controller)));
         }
         // Sub-rules the player did not change here follow the network; changed ones go to its other rules.
-        SubRules.Saved<LogicKey> reconciled = SubRules.reconcile(graph.get(), SubRuleLibrary.of(controller, index),
+        // Only rules on controllers the player may edit count (and change): nothing reaches or leaves the others.
+        SubRules.Saved<LogicKey> reconciled = SubRules.reconcile(graph.get(), SubRuleLibrary.of(controller, player),
                 Set.copyOf(payload.edited()));
         Optional<CompileResult<LogicKey>> result = worker.setGraph(index, name, reconciled.graph(), payload.pins());
         if (result.isEmpty()) {
@@ -328,11 +329,12 @@ public final class LogicEditing {
         }
         RuleHistory.record(worker, index, player,
                 RuleHistory.saved(created, oldName, before, oldPins, name, reconciled.graph(), worker.pins(index)));
-        SubRuleLibrary.spread(controller, index, reconciled.changed(), player);
+        EditorPayloads.Spread spread = SubRuleLibrary.spread(controller, index, reconciled.graph(),
+                reconciled.changed().keySet(), player);
         session.shown = result.get();
         session.shownEdit = worker.edit(index);
         return new EditorPayloads.Saved(payload.containerId(), index, true, "",
-                EditorNote.of(result.get(), labels(controller)));
+                EditorNote.of(result.get(), labels(controller)), spread);
     }
 
     private static EditorPayloads.Saved refused(EditorPayloads.Save payload, String reason) {

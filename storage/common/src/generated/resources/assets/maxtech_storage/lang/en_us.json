@@ -2346,6 +2346,7 @@
   "gui.maxtech_storage.logic_editor.save": "Save",
   "gui.maxtech_storage.logic_editor.saved": "Saved and running",
   "gui.maxtech_storage.logic_editor.saved_paused": "Saved but paused: fix the red notes to run it",
+  "gui.maxtech_storage.logic_editor.saved_spread": "Sub-rule: %s other rules updated, %s skipped (no access, open elsewhere or would break), %s paused",
   "gui.maxtech_storage.logic_editor.search_fluid_hint": "Search fluids, or #tag",
   "gui.maxtech_storage.logic_editor.search_hint": "Search items, or #tag",
   "gui.maxtech_storage.logic_editor.search_tag_hint": "Search item tags",

@@ -11,8 +11,11 @@ import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.UnaryOperator;
@@ -102,17 +105,43 @@ class SubRulesTest {
         assertEquals(0, right.value(sub.slot(5, "result")), "120 is above 100, so not is no");
     }
 
+    /** Per inlined copy, the type and settings of the body node it copies. */
+    private static Map<Integer, String> copies(SubRules.Expanded<CoreNodesTest.Key> expanded) {
+        Map<Integer, String> out = new HashMap<>();
+        for (int id : expanded.origin().keySet()) {
+            LogicNode<CoreNodesTest.Key> node = Objects.requireNonNull(expanded.graph().node(id));
+            out.put(id, node.type().id() + " " + node.settings() + " from " + expanded.origin().get(id));
+        }
+        return out;
+    }
+
     @Test
     void inlinedIdsStayTheSameWhenTheRuleChangesElsewhere() {
         SubRules.Extracted<CoreNodesTest.Key> made = extractStock();
         SubRules.Expanded<CoreNodesTest.Key> first = SubRules.expand(made.graph(), 64);
-        SubRules.Expanded<CoreNodesTest.Key> again = SubRules.expand(made.graph().with(node(40, NodeTypes.NOT, s -> s)),
-                64);
-        assertEquals(first.origin().keySet(), Set.copyOf(again.origin().keySet()),
-                "memory of nodes inside stays with them");
-        for (int id : first.origin().keySet()) {
+        Map<Integer, String> before = copies(first);
+        assertEquals(2, before.size(), "the compare and the counter are copied");
+        for (int id : before.keySet()) {
             assertTrue(id < 0 && id != GraphError.GRAPH, "copies have negative ids");
         }
+        LogicNode<CoreNodesTest.Key> call = Objects.requireNonNull(made.graph().node(made.node()));
+        List<LogicNode<CoreNodesTest.Key>> nodes = new ArrayList<>();
+        for (LogicNode<CoreNodesTest.Key> each : made.graph().nodes()) {
+            nodes.add(each.id() == call.id()
+                    ? new LogicNode<>(call.id(), call.type(), call.x() + 300, call.y() - 50, call.settings())
+                    : each);
+        }
+        LogicGraph<CoreNodesTest.Key> moved = new LogicGraph<>(nodes, made.graph().wires(), List.of(),
+                made.graph().subRules()).with(node(40, NodeTypes.NOT, s -> s));
+        assertEquals(before, copies(SubRules.expand(moved, 64)),
+                "another node and a moved sub-rule node keep each copy's id, node and settings");
+
+        LogicGraph<CoreNodesTest.Key> twice = made.graph()
+                .with(new LogicNode<>(60, call.type(), 0, 0, call.settings()));
+        Map<Integer, String> both = copies(SubRules.expand(twice, 64));
+        assertEquals(4, both.size(), "a second sub-rule node gets its own copies");
+        assertTrue(both.entrySet().containsAll(before.entrySet()), "and the first keeps its ids");
+        assertEquals(both, copies(SubRules.expand(twice, 64)), "the same ids on every compile");
     }
 
     /** A sub-rule with id {@code id} whose body runs the sub-rule {@code calls} (0: none) once. */
@@ -247,6 +276,9 @@ class SubRulesTest {
         assertEquals(List.of(SubRules.DAMAGED),
                 SubRules.check(rule.withSubRules(List.of(first, first)), 64).orElseThrow(), "one id twice");
         assertEquals(LogicLang.TOO_MANY_NODES, SubRules.check(rule, 2).orElseThrow().get(0), "body over the limit");
+        assertEquals(List.of(SubRules.DAMAGED), SubRules
+                .check(rule.withSubRules(List.of(new SubRule<>(first.id(), "100%s", first.body()))), 64).orElseThrow(),
+                "a name with a format sign");
         List<LogicNode<String>> wide = new ArrayList<>();
         for (int i = 1; i <= SubRules.MAX_PORTS + 1; i++) {
             wide.add(new LogicNode<>(i, NodeTypes.SUBRULE_INPUT, 0, i, SubRules.boundary("in " + i, PortType.NUMBER)));
@@ -276,13 +308,120 @@ class SubRulesTest {
                 "the node follows the sub-rule");
 
         SubRules.Saved<CoreNodesTest.Key> edited = SubRules.reconcile(graph, library, Set.of(1L));
-        assertEquals(List.of(mine), edited.graph().subRules(), "edited here: kept");
-        assertEquals(Map.of(1L, mine), edited.changed(), "and carried to the network");
+        assertEquals(List.of(mine.withRev(1)), edited.graph().subRules(), "edited here: kept, one revision on");
+        assertEquals(Map.of(1L, mine.withRev(1)), edited.changed(), "and carried to the network");
 
         LogicGraph<CoreNodesTest.Key> imported = SubRules.adopt(graph, library, () -> 99);
         assertEquals(List.of(99L), imported.subRules().stream().map(SubRule::id).toList(), "a clash gets a new id");
         assertEquals(99L, SubRules.id(Objects.requireNonNull(imported.node(1)).settings()));
         assertEquals(graph, SubRules.adopt(graph, Map.of(1L, mine), () -> 99), "the same sub-rule stays");
         assertNotEquals(0, SubRules.adopt(graph, library, () -> 99).subRules().get(0).id());
+    }
+
+    @Test
+    void theNewerVersionWinsWhateverTheOrder() {
+        SubRule<CoreNodesTest.Key> old = nested(1, 0);
+        SubRule<CoreNodesTest.Key> newer = new SubRule<>(1, "Newer", old.body(), 3);
+        LogicGraph<CoreNodesTest.Key> graph = calling(1, List.of(old.withRev(2)));
+
+        assertEquals(List.of(newer), SubRules.reconcile(graph, Map.of(1L, newer), Set.of()).graph().subRules(),
+                "the library's is newer: taken");
+        SubRules.Saved<CoreNodesTest.Key> mineNewer = SubRules.reconcile(calling(1, List.of(old.withRev(5))),
+                Map.of(1L, newer), Set.of());
+        assertEquals(List.of(old.withRev(5)), mineNewer.graph().subRules(), "the rule's own is newer: kept");
+        assertEquals(Map.of(1L, old.withRev(5)), mineNewer.changed(), "and carried to the others");
+        assertEquals(List.of(newer.withRev(2)),
+                SubRules.reconcile(graph, Map.of(1L, newer.withRev(2)), Set.of()).graph().subRules(),
+                "a tie: the library's");
+
+        SubRules.Saved<CoreNodesTest.Key> edited = SubRules.reconcile(graph, Map.of(1L, newer), Set.of(1L));
+        assertEquals(List.of(old.withRev(4)), edited.graph().subRules(), "edited here: above both");
+
+        for (List<SubRule<CoreNodesTest.Key>> order : List.of(List.of(old, newer, old.withRev(1)),
+                List.of(old.withRev(1), newer, old), List.of(newer, old, old.withRev(1)))) {
+            Map<Long, SubRule<CoreNodesTest.Key>> library = new LinkedHashMap<>();
+            for (SubRule<CoreNodesTest.Key> rule : order) {
+                SubRules.collect(calling(1, List.of(rule)), library);
+            }
+            assertEquals(newer, library.get(1L), "the highest revision in any order: " + order);
+        }
+    }
+
+    @Test
+    void aChangeCarriesTheNestedSubRulesItRuns() {
+        LogicGraph<CoreNodesTest.Key> target = calling(1, List.of(nested(1, 0)));
+        SubRule<CoreNodesTest.Key> one = nested(1, 2).withRev(1);
+        SubRule<CoreNodesTest.Key> two = nested(2, 0);
+        Map<Long, SubRule<CoreNodesTest.Key>> source = Map.of(1L, one, 2L, two);
+        LogicGraph<CoreNodesTest.Key> carried = SubRules.carry(target, Map.of(1L, one), source, 64).orElseThrow();
+        assertEquals(List.of(one, two), carried.subRules(), "the sub-rule it now runs came along");
+        assertTrue(LogicCompiler.compile(carried, 64).errors().isEmpty(),
+                () -> "and it compiles: " + LogicCompiler.compile(carried, 64).errors());
+
+        assertEquals(Optional.empty(), SubRules.carry(calling(3, List.of(nested(3, 0))), Map.of(1L, one), source, 64),
+                "a rule not using it is left alone");
+        SubRule<CoreNodesTest.Key> loop = nested(2, 1);
+        assertEquals(Optional.empty(),
+                SubRules.carry(calling(2, List.of(nested(1, 0), loop)), Map.of(1L, one), source, 64),
+                "its own 2 runs 1, which would now run 2: refused");
+        assertEquals(Optional.empty(), SubRules.carry(target, Map.of(1L, one), Map.of(1L, one), 64),
+                "the nested one not to be found: refused");
+        List<SubRule<CoreNodesTest.Key>> chain = new ArrayList<>();
+        Map<Long, SubRule<CoreNodesTest.Key>> deep = new HashMap<>();
+        for (int i = 1; i <= SubRules.MAX_DEPTH + 1; i++) {
+            SubRule<CoreNodesTest.Key> rule = nested(i, i <= SubRules.MAX_DEPTH ? i + 1 : 0).withRev(1);
+            chain.add(rule);
+            deep.put((long) i, rule);
+        }
+        assertEquals(Optional.empty(), SubRules.carry(target, Map.of(1L, chain.get(0)), deep, 64),
+                "nesting past the cap: refused");
+        assertTrue(SubRules.carry(target, Map.of(1L, chain.get(1).withId(1)), deep, 64).isPresent(),
+                "one level less is fine");
+    }
+
+    @Test
+    void subRuleOutputsFeedOtherSubRules() {
+        LogicGraph<String> rule = stringRule();
+        SubRule<String> inner = rule.subRules().get(0);
+        LogicGraph<String> chained = new TestGraph()
+                .node(1, NodeTypes.SHARED_VARIABLE, s -> s.withText(NodeTypes.NAME, "on"))
+                .node(2, NodeTypes.SUBRULE, s -> SubRules.callSettings(inner))
+                .node(3, NodeTypes.SUBRULE, s -> SubRules.callSettings(inner)).node(4, NodeTypes.NOT)
+                .wire(1, "yes", 2, "in1").wire(2, "out3", 3, "in1").wire(3, "out3", 4, "value").build()
+                .withSubRules(List.of(inner));
+        assertEquals(List.of(), LogicCompiler.compile(chained, 64).errors(), "one sub-rule into another");
+
+        SubRule<String> outer = new SubRule<>(7, "Outer",
+                new TestGraph().node(1, NodeTypes.SUBRULE_INPUT, s -> SubRules.boundary("in", PortType.YES_NO))
+                        .node(2, NodeTypes.SUBRULE, s -> SubRules.callSettings(inner))
+                        .node(3, NodeTypes.SUBRULE_OUTPUT, s -> SubRules.boundary("out", PortType.YES_NO))
+                        .wire(1, "value", 2, "in1").wire(2, "out3", 3, "value").build());
+        LogicGraph<String> nestedRule = new TestGraph()
+                .node(1, NodeTypes.SHARED_VARIABLE, s -> s.withText(NodeTypes.NAME, "on"))
+                .node(2, NodeTypes.SUBRULE, s -> SubRules.callSettings(outer))
+                .node(3, NodeTypes.SUBRULE, s -> SubRules.callSettings(outer)).node(4, NodeTypes.NOT)
+                .wire(1, "yes", 2, "in1").wire(2, "out3", 3, "in1").wire(3, "out3", 4, "value").build()
+                .withSubRules(List.of(outer, inner));
+        assertEquals(List.of(), LogicCompiler.compile(nestedRule, 64).errors(),
+                "an input passed straight on to a nested sub-rule, and its output on to the next");
+
+        LogicGraph<String> wrong = new TestGraph().node(1, NodeTypes.COUNTER)
+                .node(2, NodeTypes.SUBRULE, s -> SubRules.callSettings(inner)).wire(1, "count", 2, "in1").build()
+                .withSubRules(List.of(inner));
+        assertEquals(List.of(GraphError.port(2, "in1", PortType.YES_NO.wrongTypeKey())),
+                LogicCompiler.compile(wrong, 64).errors(), "a number into a yes/no input is still refused");
+    }
+
+    @Test
+    void aRevisionSavesAndLoads() {
+        LogicGraph<String> rule = stringRule();
+        LogicGraph<String> revised = rule.withSubRules(List.of(rule.subRules().get(0).withRev(7)));
+        JsonElement json = CODEC.encodeStart(JsonOps.INSTANCE, revised).getOrThrow();
+        assertEquals(7,
+                json.getAsJsonObject().getAsJsonArray("subrules").get(0).getAsJsonObject().get("rev").getAsLong());
+        assertEquals(revised, CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
+        JsonElement plain = CODEC.encodeStart(JsonOps.INSTANCE, rule).getOrThrow();
+        assertFalse(plain.getAsJsonObject().getAsJsonArray("subrules").get(0).getAsJsonObject().has("rev"),
+                "left out while 0");
     }
 }

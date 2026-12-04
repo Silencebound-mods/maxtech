@@ -419,6 +419,7 @@ public final class SubRules {
         }
         Map<String, Wire> feeders = new HashMap<>();
         Map<String, List<Wire>> fed = new HashMap<>();
+        Set<String> rejected = new HashSet<>();
         boolean bad = false;
         for (int w = wires.size() - 1; w >= 0; w--) {
             Wire wire = wires.get(w);
@@ -437,6 +438,8 @@ public final class SubRules {
                     errors.add(level == 0
                             ? GraphError.port(call.id(), wire.input(), port.type().wrongTypeKey())
                             : GraphError.node(top, BROKEN));
+                    // Wired, if wrongly: as in the compiler, the input does not also say it needs a wire.
+                    rejected.add(wire.input());
                     bad = true;
                     continue;
                 }
@@ -455,7 +458,8 @@ public final class SubRules {
             }
         }
         for (Boundary port : ports.values()) {
-            if (port.input() && port.required() && !feeders.containsKey(port.port())) {
+            if (port.input() && port.required() && !feeders.containsKey(port.port())
+                    && !rejected.contains(port.port())) {
                 errors.add(level == 0
                         ? GraphError.port(call.id(), port.port(), port.type().connectKey())
                         : GraphError.node(top, BROKEN));
@@ -794,12 +798,12 @@ public final class SubRules {
      * Why the host should refuse {@code graph}'s sub-rules from a client, as a lang key with its arguments; empty when
      * they are fine. Checks what the codec does not: two sub-rules with one id, a body over {@code maxNodes} nodes,
      * more than {@link #MAX_PORTS} inputs or outputs, a sub-rule node or boundary node inside a body naming no sub-rule
-     * of the rule.
+     * of the rule, a name {@link #cleanName} would change (the editor only sends clean ones).
      */
     public static <K> Optional<List<String>> check(LogicGraph<K> graph, int maxNodes) {
         Set<Long> ids = new HashSet<>();
         for (SubRule<K> rule : graph.subRules()) {
-            if (!ids.add(rule.id())) {
+            if (!ids.add(rule.id()) || !cleanName(rule.name(), SubRule.MAX_NAME).equals(rule.name())) {
                 return Optional.of(List.of(DAMAGED));
             }
         }
@@ -869,9 +873,9 @@ public final class SubRules {
     }
 
     /**
-     * {@code graph} with each of its sub-rules that {@code updates} has (by id) replaced by that version, and its
-     * sub-rule nodes following them ({@link #refreshCalls}); the same graph when nothing changes. The host uses it to
-     * carry a changed sub-rule to every rule of the network that uses it.
+     * {@code graph} with each of its sub-rules that {@code updates} has (by id) replaced by that version unless the
+     * graph's own is newer ({@link SubRule#rev}), and its sub-rule nodes following them ({@link #refreshCalls}); the
+     * same graph when nothing changes.
      */
     public static <K> LogicGraph<K> withVersions(LogicGraph<K> graph, Map<Long, SubRule<K>> updates) {
         if (graph.subRules().isEmpty() || updates.isEmpty()) {
@@ -881,7 +885,7 @@ public final class SubRules {
         boolean changed = false;
         for (SubRule<K> rule : graph.subRules()) {
             SubRule<K> update = updates.get(rule.id());
-            if (update != null && !update.equals(rule)) {
+            if (update != null && !update.equals(rule) && update.rev() >= rule.rev()) {
                 rules.add(update);
                 changed = true;
             } else {
@@ -892,32 +896,115 @@ public final class SubRules {
     }
 
     /**
-     * A rule saved from the editor, set against the sub-rules of its network ({@code library}, by id): each sub-rule
-     * the player changed in this edit ({@code edited}) is kept as it is and returned in {@link Saved#changed} when the
-     * library's version differs, so the host carries it to the network's other rules; every other one takes the
-     * library's version, so a rule saved from an editor opened before someone else changed a sub-rule does not undo
-     * that change. Sub-rules the library does not have are new and kept. Unused sub-rules are dropped first
+     * A rule saved from the editor, set against the sub-rules of its network ({@code library}, by id; only what the
+     * saving player may see). Per sub-rule whose name or body differs from the library's version: one the player
+     * changed in this edit ({@code edited}) is kept with a revision above both and returned in {@link Saved#changed},
+     * so the host carries it to the network's other rules; one the player did not change keeps whichever version has
+     * the higher revision, the library's on a tie, so a rule saved from an editor opened before someone else changed a
+     * sub-rule does not undo that change, and the newer of two versions that met when networks joined wins (and is
+     * returned in {@link Saved#changed} too when it is the rule's own). The outcome depends on revisions only, never on
+     * the order of the network's devices. Sub-rules the library does not have are new and kept; sub-rules a version
+     * taken from the library runs that the rule lacks are brought along. Unused sub-rules are dropped first
      * ({@link #pruned}).
      */
     public static <K> Saved<K> reconcile(LogicGraph<K> graph, Map<Long, SubRule<K>> library, Set<Long> edited) {
         LogicGraph<K> kept = pruned(graph);
         Map<Long, SubRule<K>> changed = new LinkedHashMap<>();
         Map<Long, SubRule<K>> take = new HashMap<>();
+        List<SubRule<K>> rules = new ArrayList<>(kept.subRules().size());
+        boolean bumped = false;
         for (SubRule<K> rule : kept.subRules()) {
             SubRule<K> known = library.get(rule.id());
-            if (known == null || known.equals(rule)) {
+            if (known == null || known.sameContent(rule)) {
+                rules.add(known != null && known.rev() > rule.rev() ? known : rule);
+                bumped |= known != null && known.rev() > rule.rev();
                 continue;
             }
             if (edited.contains(rule.id())) {
+                SubRule<K> next = rule.withRev(Math.max(known.rev(), rule.rev()) + 1);
+                changed.put(rule.id(), next);
+                rules.add(next);
+                bumped = true;
+            } else if (rule.rev() > known.rev()) {
                 changed.put(rule.id(), rule);
+                rules.add(rule);
             } else {
                 take.put(rule.id(), known);
+                rules.add(rule);
             }
         }
-        LogicGraph<K> result = refreshCalls(withVersions(kept, take));
+        LogicGraph<K> result = bumped ? kept.withSubRules(rules) : kept;
+        result = refreshCalls(withVersions(result, take));
         // A library version may use sub-rules this rule did not have yet: bring them along.
         result = withMissing(result, library);
         return new Saved<>(result, changed);
+    }
+
+    /**
+     * {@code graph}, another rule on the network, with the sub-rules a save changed ({@code updates}, by id) in place
+     * of its own older versions, plus the sub-rules those run that it lacks, taken from {@code source} (the saved
+     * rule's sub-rules). Empty when the graph uses none of {@code updates} or would end up broken: a sub-rule it runs
+     * missing, sub-rules running each other, nesting deeper than {@link #MAX_DEPTH}, more than {@link SubRule#HARD_MAX}
+     * sub-rules, or anything {@link #check} refuses.
+     */
+    public static <K> Optional<LogicGraph<K>> carry(LogicGraph<K> graph, Map<Long, SubRule<K>> updates,
+            Map<Long, SubRule<K>> source, int maxNodes) {
+        LogicGraph<K> after = withVersions(graph, updates);
+        if (after.equals(graph)) {
+            return Optional.empty();
+        }
+        after = withMissing(after, source);
+        if (!whole(after) || check(after, maxNodes).isPresent()) {
+            return Optional.empty();
+        }
+        return Optional.of(after);
+    }
+
+    /**
+     * Whether every sub-rule {@code graph} runs (directly or through others) is there, none runs itself and none nests
+     * deeper than {@link #MAX_DEPTH}.
+     */
+    static <K> boolean whole(LogicGraph<K> graph) {
+        List<SubRule<K>> rules = graph.subRules();
+        if (rules.size() > SubRule.HARD_MAX) {
+            return false;
+        }
+        for (int loop : loops(rules)) {
+            if (loop >= 0) {
+                return false;
+            }
+        }
+        Map<Long, Integer> heights = new HashMap<>();
+        for (LogicNode<K> node : graph.nodes()) {
+            if (node.type().op() == Op.SUBRULE && height(graph, id(node.settings()), heights) > MAX_DEPTH) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * How many sub-rules deep a node running {@code id} goes, itself counted; {@link Integer#MAX_VALUE} when it or a
+     * sub-rule it runs is missing. Needs a graph without loops.
+     */
+    private static <K> int height(LogicGraph<K> graph, long id, Map<Long, Integer> heights) {
+        Integer known = heights.get(id);
+        if (known != null) {
+            return known;
+        }
+        Optional<SubRule<K>> rule = graph.subRule(id);
+        int height = Integer.MAX_VALUE;
+        if (rule.isPresent()) {
+            int inner = 0;
+            for (LogicNode<K> node : rule.get().body().nodes()) {
+                if (node.type().op() == Op.SUBRULE) {
+                    inner = Math.max(inner, height(graph, id(node.settings()), heights));
+                }
+            }
+            height = inner == Integer.MAX_VALUE ? inner : inner + 1;
+        }
+        heights.put(id, height);
+        return height;
     }
 
     /** {@code graph} with the sub-rules its sub-rules run that it lacks taken from {@code library}. */
@@ -949,7 +1036,7 @@ public final class SubRules {
      * @param graph
      *            the rule to save
      * @param changed
-     *            the sub-rules this save changed, to carry to the network's other rules
+     *            the sub-rules to carry to the network's other rules (changed in this save, or newer than theirs)
      */
     public record Saved<K>(LogicGraph<K> graph, Map<Long, SubRule<K>> changed) {
         public Saved {
@@ -1002,12 +1089,16 @@ public final class SubRules {
     }
 
     /**
-     * Adds the sub-rules of {@code graph} to {@code library} (by id, the first version found staying), for the host's
-     * list of a network's sub-rules.
+     * Adds the sub-rules of {@code graph} to {@code library} (by id), for the host's list of a network's sub-rules:
+     * where two versions of one id differ, the one with the higher {@link SubRule#rev} stays, on a tie the one found
+     * first (the host walks its controllers in a fixed order).
      */
     public static <K> void collect(LogicGraph<K> graph, Map<Long, SubRule<K>> library) {
         for (SubRule<K> rule : graph.subRules()) {
-            library.putIfAbsent(rule.id(), rule);
+            SubRule<K> known = library.get(rule.id());
+            if (known == null || rule.rev() > known.rev()) {
+                library.put(rule.id(), rule);
+            }
         }
     }
 }
