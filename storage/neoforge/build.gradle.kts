@@ -54,6 +54,19 @@ dependencies {
     // FTB Teams is compiled against only, as Lib's optional compat; Storage's own compat package for it is not on
     // 1.21.1 yet, so it does not join its dev runs.
     compileOnly(libs.ftb.teams.neoforge) { isTransitive = false }
+    // FTB Quests is optional (compat.ftbquests: network and research tasks, a research reward); compiled against only
+    // with FTB Library, never bundled (All Rights Reserved). It joins the dev client and server only with
+    // withFtbQuests=true, with what its POM brings (FTB Library, FTB Teams, Architectury), for trying the tasks by hand;
+    // never GameTest, datagen or the jar. The tasks' logic is tested through QuestProgress's sink instead.
+    compileOnly(libs.ftb.quests.neoforge) { isTransitive = false }
+    compileOnly(libs.ftb.library.neoforge) { isTransitive = false }
+    val withFtbQuests = providers.gradleProperty("withFtbQuests").map { it.trim().toBoolean() }.getOrElse(false) &&
+        gradle.startParameter.taskNames.none { it.contains("GameTest", ignoreCase = true) || it.contains("runData") }
+    if (withFtbQuests) {
+        runtimeOnly(libs.ftb.quests.neoforge)
+        // FTB Quests' POM asks for an older FTB Teams than Lib's optional range; the one Lib compiles against wins.
+        runtimeOnly(libs.ftb.teams.neoforge)
+    }
     // Curios is optional (compat.curios: gadgets in accessory slots); compiled against only, never bundled. It joins the
     // dev runs only with withCurios=true, for trying the gadgets in its slots by hand and for the curios_* GameTests
     // (-PwithCurios=true; on 1.21.1 -Pgametest picks a namespace only, so that run is Storage's whole suite with Curios

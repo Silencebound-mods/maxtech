@@ -13,6 +13,8 @@ import dev.silencebound.maxtech.storage.neoforge.compat.create.StockLinkContent;
 import dev.silencebound.maxtech.storage.neoforge.compat.curios.CuriosCarriedSource;
 import dev.silencebound.maxtech.storage.neoforge.compat.curios.CuriosGoggles;
 import dev.silencebound.maxtech.storage.neoforge.compat.curios.CuriosSlots;
+import dev.silencebound.maxtech.storage.neoforge.compat.ftbquests.FtbQuestsCompat;
+import dev.silencebound.maxtech.storage.neoforge.compat.ftbquests.FtbQuestsLang;
 import dev.silencebound.maxtech.storage.neoforge.compat.enderio.EnderIoDetect;
 import dev.silencebound.maxtech.storage.neoforge.compat.farmersdelight.FarmersDelightDetect;
 import dev.silencebound.maxtech.storage.neoforge.compat.immersiveengineering.ImmersiveEngineeringDetect;
@@ -56,6 +58,9 @@ public final class MaxtechStorageNeoForge {
         }
         if (ModList.get().isLoaded(ChemicalCellContent.MEKANISM)) {
             MekanismDetect.register();
+        }
+        if (ModList.get().isLoaded(FtbQuestsLang.MOD_ID)) {
+            FtbQuestsCompat.install();
         }
         if (ModList.get().isLoaded(FarmersDelightDetect.MOD_ID)) {
             FarmersDelightDetect.register();
