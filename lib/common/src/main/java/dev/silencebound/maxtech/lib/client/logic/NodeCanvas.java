@@ -14,6 +14,7 @@ import dev.silencebound.maxtech.lib.api.text.TextFit;
 import dev.silencebound.maxtech.lib.client.gui.PanView;
 import dev.silencebound.maxtech.lib.client.gui.RightAngleWire;
 import dev.silencebound.maxtech.lib.client.gui.SidePanel;
+import dev.silencebound.maxtech.lib.logic.CanvasLayout;
 import dev.silencebound.maxtech.lib.logic.LogicCompiler;
 import dev.silencebound.maxtech.lib.logic.LogicGraph;
 import dev.silencebound.maxtech.lib.logic.LogicNode;
@@ -119,7 +120,7 @@ public final class NodeCanvas<K> {
     }
 
     private enum Drag {
-        NONE, PAN, NODE, WIRE, PALETTE, MAP, BOX, SCRUB
+        NONE, PAN, NODE, WIRE, PALETTE, MAP, BOX, SCRUB, NOTE, POINT
     }
 
     /** The palette row's text starts this far into the body (after the category mark). */
@@ -139,6 +140,16 @@ public final class NodeCanvas<K> {
     private static final int GROUP_PAD = 6;
     private static final int GROUP_BAR = Accent.ROW;
     private static final int GLIDE_MILLIS = Motion.SLIDE_MS;
+    // Sticky notes and reroute points (canvas batch 3).
+    private static final int NOTE_WIDTH = 96;
+    private static final int NOTE_PAD = 3;
+    private static final int NOTE_LINE = 9;
+    private static final int NOTE_BACK = 0xF03B3522;
+    private static final int NOTE_EDGE = 0xFFE8C45A;
+    private static final int NOTE_TEXT = 0xFFF2E8C9;
+    /** Half the size of a reroute point's square, and how near a click must be to take it. */
+    private static final int POINT_HALF = 2;
+    private static final int[] NO_POINTS = new int[0];
 
     // Colours: Accent Frame for the frame, the concept page's port colours for wires and ports.
     /** The canvas's background. */
@@ -218,6 +229,23 @@ public final class NodeCanvas<K> {
     private LogicPortType[] wireTypes = new LogicPortType[0];
     private @Nullable String[] wireLabels = new String[0];
     private boolean[] wireLit = new boolean[0];
+    /** Per wire, its reroute points as {@code x, y} pairs. */
+    private int[][] wirePoints = new int[0][];
+
+    // Sticky notes: the selected one, the one being typed into and its text so far, each note's wrapped lines.
+    private int selectedNote = -1;
+    private int editingNote = -1;
+    private String noteBuffer = "";
+    /**
+     * The graph before the note being typed into was added, while it is new: adding it and its first text are then one
+     * undo step, and a new note left empty leaves no step at all.
+     */
+    private @Nullable LogicGraph<K> noteAddedFrom;
+    private final Int2ObjectOpenHashMap<List<String>> noteLines = new Int2ObjectOpenHashMap<>();
+    private int dragNote = -1;
+    // The reroute point being dragged: its wire and index.
+    private @Nullable Wire pointWire;
+    private int pointIndex = -1;
 
     // Live values from the host.
     private boolean live;
@@ -279,7 +307,7 @@ public final class NodeCanvas<K> {
     private @Nullable Component flash;
     private int flashColour = StatusPalette.bad();
     private long flashUntil;
-    private final int[] route = new int[RightAngleWire.MAX_POINTS * 2];
+    private final int[] route = new int[RightAngleWire.MAX_POINTS * 2 * (CanvasLayout.MAX_POINTS + 1)];
     private final int[] labelAt = new int[2];
     private @Nullable List<Component> tooltip;
 
@@ -452,7 +480,11 @@ public final class NodeCanvas<K> {
     /** Deletes the selected wire, group frame (its nodes stay) or nodes. */
     public void deleteSelection() {
         Wire wire = selectedWire;
-        if (wire != null) {
+        if (selectedNote >= 0) {
+            int id = selectedNote;
+            host.change(g -> g.removeNote(id));
+            selectedNote = -1;
+        } else if (wire != null) {
             host.change(g -> g.remove(wire));
             selectedWire = null;
         } else if (selectedGroup >= 0) {
@@ -557,6 +589,18 @@ public final class NodeCanvas<K> {
             wireIn[i] = to == null ? -1 : NodeLook.index(to, wire.input());
             wireTypes[i] = from == null || wireOut[i] < 0 ? LogicPortType.EVENT : from.get(wireOut[i]).type();
         }
+        refreshPoints(current);
+        noteLines.clear();
+        for (CanvasLayout.Note note : current.stickyNotes()) {
+            noteLines.put(note.id(), wrapNote(note.text()));
+        }
+        if (selectedNote >= 0 && current.stickyNote(selectedNote) == null) {
+            selectedNote = -1;
+        }
+        if (editingNote >= 0 && current.stickyNote(editingNote) == null) {
+            editingNote = -1;
+            noteAddedFrom = null;
+        }
         Wire chosen = selectedWire;
         if (chosen != null && !list.contains(chosen)) {
             selectedWire = null;
@@ -583,6 +627,12 @@ public final class NodeCanvas<K> {
                 boundsMinY = Math.min(boundsMinY, node.y());
                 boundsMaxX = Math.max(boundsMaxX, node.x() + width(node));
                 boundsMaxY = Math.max(boundsMaxY, node.y() + height(node));
+            }
+            for (CanvasLayout.Note note : current.stickyNotes()) {
+                boundsMinX = Math.min(boundsMinX, note.x());
+                boundsMinY = Math.min(boundsMinY, note.y());
+                boundsMaxX = Math.max(boundsMaxX, note.x() + NOTE_WIDTH);
+                boundsMaxY = Math.max(boundsMaxY, note.y() + noteHeight(note.id()));
             }
         }
         int padX = view.visibleWidth() / 2;
@@ -1006,6 +1056,9 @@ public final class NodeCanvas<K> {
         for (NodeGroup group : current.groups()) {
             drawGroup(graphics, group, cx, cy);
         }
+        for (CanvasLayout.Note note : current.stickyNotes()) {
+            drawNote(graphics, note);
+        }
         for (int i = 0; i < wires.length; i++) {
             drawWire(graphics, i);
         }
@@ -1063,7 +1116,7 @@ public final class NodeCanvas<K> {
         if (from == null || to == null || wireOut[i] < 0 || wireIn[i] < 0) {
             return;
         }
-        int count = route(from, wireOut[i], to, wireIn[i]);
+        int count = route(from, wireOut[i], to, wireIn[i], wirePoints[i]);
         if (count == 0) {
             return;
         }
@@ -1073,6 +1126,16 @@ public final class NodeCanvas<K> {
             RightAngleWire.draw(graphics, route, count, NodeArt.thickness(type) + 2, SELECTED);
         }
         RightAngleWire.draw(graphics, route, count, NodeArt.thickness(type), colour);
+        int[] points = wirePoints[i];
+        for (int p = 0; p + 1 < points.length; p += 2) {
+            int px = points[p];
+            int py = points[p + 1];
+            graphics.fill(px - POINT_HALF, py - POINT_HALF, px + POINT_HALF, py + POINT_HALF, colour);
+            if (wire.equals(selectedWire)) {
+                graphics.outline(px - POINT_HALF - 1, py - POINT_HALF - 1, POINT_HALF * 2 + 2, POINT_HALF * 2 + 2,
+                        SELECTED);
+            }
+        }
         String label = wireLabels[i];
         if (label != null) {
             RightAngleWire.labelPoint(route, count, labelAt);
@@ -1088,7 +1151,7 @@ public final class NodeCanvas<K> {
      * Routes the wire from {@code from}'s output {@code out} to {@code to}'s input {@code in} into {@link #route}; a
      * node inside a collapsed group is reached at the group's title bar. 0 when both ends are in one collapsed group.
      */
-    private int route(LogicNode<K> from, int out, LogicNode<K> to, int in) {
+    private int route(LogicNode<K> from, int out, LogicNode<K> to, int in, int[] via) {
         int sx = gx(from) + width(from) + 3;
         int sy = gy(from) + NodeLayout.portY(out);
         int ex = gx(to) - 3;
@@ -1108,7 +1171,7 @@ public final class NodeCanvas<K> {
             ex = rect[0] - 3;
             ey = rect[1] + GROUP_BAR / 2;
         }
-        return RightAngleWire.route(sx, sy, ex, ey, STUB, route);
+        return RightAngleWire.routeVia(sx, sy, via, ex, ey, STUB, route);
     }
 
     private void drawNode(GuiGraphicsExtractor graphics, LogicNode<K> node, boolean hovered, double cx, double cy,
@@ -1353,7 +1416,7 @@ public final class NodeCanvas<K> {
             if (from == null || to == null || wireOut[i] < 0 || wireIn[i] < 0) {
                 continue;
             }
-            int count = route(from, wireOut[i], to, wireIn[i]);
+            int count = route(from, wireOut[i], to, wireIn[i], wirePoints[i]);
             if (RightAngleWire.near(route, count, cx, cy, 2 / view.zoom())) {
                 return wires[i];
             }
@@ -1429,6 +1492,10 @@ public final class NodeCanvas<K> {
             commitRuleRename();
             return true;
         }
+        if (editingNote >= 0) {
+            commitNote();
+            return true;
+        }
         if (quick.isOpen()) {
             NodeType picked = button == 0 ? quick.click(ux, uy) : null;
             if (picked != null) {
@@ -1478,6 +1545,7 @@ public final class NodeCanvas<K> {
             return true;
         }
         pending = false;
+        selectedNote = -1;
         List<LogicNode<K>> nodes = current.nodes();
         for (int i = nodes.size() - 1; i >= 0; i--) {
             LogicNode<K> node = nodes.get(i);
@@ -1515,6 +1583,14 @@ public final class NodeCanvas<K> {
             }
             return true;
         }
+        if (clickPoint(current, cx, cy, doubleClick)) {
+            return true;
+        }
+        int note = noteAt(cx, cy);
+        if (note >= 0) {
+            clickNote(current, note, cx, cy, doubleClick);
+            return true;
+        }
         int bar = groupBarAt(cx, cy);
         if (bar >= 0) {
             clickGroupBar(current, bar, cx, cy, doubleClick);
@@ -1524,6 +1600,9 @@ public final class NodeCanvas<K> {
         if (wire != null) {
             select(-1);
             selectedWire = wire;
+            if (doubleClick && host.editable()) {
+                addPoint(wire, cx, cy);
+            }
             return true;
         }
         if (!shift) {
@@ -1597,6 +1676,305 @@ public final class NodeCanvas<K> {
         host.change(g -> g.renameGroup(id, title));
     }
 
+    // ---- sticky notes and reroute points (canvas batch 3)
+
+    /** Refreshes {@link #wirePoints} from the graph. */
+    private void refreshPoints(EditorGraph<K> current) {
+        if (wirePoints.length != wires.length) {
+            wirePoints = new int[wires.length][];
+        }
+        for (int i = 0; i < wires.length; i++) {
+            List<Integer> points = current.points(wires[i]);
+            int[] flat = points.isEmpty() ? NO_POINTS : new int[points.size()];
+            for (int p = 0; p < flat.length; p++) {
+                flat[p] = points.get(p);
+            }
+            wirePoints[i] = flat;
+        }
+    }
+
+    /** {@code text} broken into lines that fit a note, at spaces where it can; one empty line for no text. */
+    private List<String> wrapNote(String text) {
+        int room = NOTE_WIDTH - 2 * NOTE_PAD;
+        List<String> lines = new ArrayList<>();
+        String rest = text;
+        while (!rest.isEmpty()) {
+            String line = font.plainSubstrByWidth(rest, room);
+            if (line.isEmpty()) {
+                line = rest.substring(0, 1);
+            }
+            int space = line.lastIndexOf(' ');
+            if (line.length() < rest.length() && space > 0) {
+                line = line.substring(0, space);
+            }
+            lines.add(line);
+            rest = rest.substring(line.length()).stripLeading();
+        }
+        if (lines.isEmpty()) {
+            lines.add("");
+        }
+        return lines;
+    }
+
+    private int noteHeight(int id) {
+        List<String> lines = noteLines.get(id);
+        return NOTE_PAD * 2 + (lines == null ? 1 : lines.size()) * NOTE_LINE;
+    }
+
+    private void drawNote(GuiGraphicsExtractor graphics, CanvasLayout.Note note) {
+        int x = note.x();
+        int y = note.y();
+        int h = noteHeight(note.id());
+        graphics.fill(x, y, x + NOTE_WIDTH, y + h, NOTE_BACK);
+        graphics.fill(x, y, x + 2, y + h, NOTE_EDGE);
+        if (note.id() == selectedNote || note.id() == editingNote) {
+            graphics.outline(x - 1, y - 1, NOTE_WIDTH + 2, h + 2, SELECTED);
+        }
+        List<String> lines = noteLines.get(note.id());
+        if (lines == null) {
+            return;
+        }
+        int lineY = y + NOTE_PAD + 1;
+        for (String line : lines) {
+            TextScale.text(graphics, font, line, x + NOTE_PAD + 1, lineY, NOTE_TEXT, false);
+            lineY += NOTE_LINE;
+        }
+        if (note.id() == editingNote && (!Motion.level().transitions() || Motion.now() / 500 % 2 == 0)) {
+            int caret = x + NOTE_PAD + 1 + font.width(lines.get(lines.size() - 1));
+            int caretY = lineY - NOTE_LINE;
+            graphics.fill(caret, caretY - 1, caret + 1, caretY + 8, NOTE_TEXT);
+        }
+    }
+
+    /** The topmost note at canvas point ({@code cx}, {@code cy}), or -1. */
+    private int noteAt(double cx, double cy) {
+        EditorGraph<K> current = graph;
+        if (current == null) {
+            return -1;
+        }
+        List<CanvasLayout.Note> notes = current.stickyNotes();
+        for (int i = notes.size() - 1; i >= 0; i--) {
+            CanvasLayout.Note note = notes.get(i);
+            if (cx >= note.x() && cx < note.x() + NOTE_WIDTH && cy >= note.y()
+                    && cy < note.y() + noteHeight(note.id())) {
+                return note.id();
+            }
+        }
+        return -1;
+    }
+
+    /** A click on note {@code id}: selects it and drags it, or opens its text on a double click. */
+    private void clickNote(EditorGraph<K> current, int id, double cx, double cy, boolean doubleClick) {
+        CanvasLayout.Note note = current.stickyNote(id);
+        if (note == null) {
+            return;
+        }
+        select(-1);
+        selectedWire = null;
+        selectedNote = id;
+        if (!host.editable()) {
+            return;
+        }
+        if (doubleClick) {
+            editingNote = id;
+            noteBuffer = note.text();
+            return;
+        }
+        drag = Drag.NOTE;
+        dragNote = id;
+        grabX = cx - note.x();
+        grabY = cy - note.y();
+        dragBefore = current.snapshot();
+    }
+
+    private void moveNote(double ux, double uy) {
+        EditorGraph<K> current = graph;
+        if (current == null) {
+            return;
+        }
+        int x = CanvasLayout.coord(NodeLayout.snap((int) Math.round(view.canvasX(ux) - grabX)));
+        int y = CanvasLayout.coord(NodeLayout.snap((int) Math.round(view.canvasY(uy) - grabY)));
+        CanvasLayout.Note note = current.stickyNote(dragNote);
+        if (note == null || (note.x() == x && note.y() == y)) {
+            return;
+        }
+        LogicGraph<K> before = dragBefore;
+        if (before != null) {
+            host.moved(before);
+            dragBefore = null;
+        }
+        current.moveNote(dragNote, x, y);
+    }
+
+    /**
+     * Adds an empty note in the middle of the view and starts typing into it. The note goes into the undo history only
+     * with its text ({@link #commitNote}).
+     */
+    private void addNote() {
+        EditorGraph<K> current = graph;
+        if (current == null || !host.editable()) {
+            return;
+        }
+        int x = CanvasLayout.coord(NodeLayout.snap(view.scrollX() + view.visibleWidth() / 2 - NOTE_WIDTH / 2));
+        int y = CanvasLayout.coord(NodeLayout.snap(view.scrollY() + view.visibleHeight() / 2 - NOTE_LINE));
+        LogicGraph<K> before = current.snapshot();
+        int added = current.addNote(x, y, "");
+        if (added < 0) {
+            return;
+        }
+        refresh();
+        select(-1);
+        selectedWire = null;
+        selectedNote = added;
+        editingNote = added;
+        noteBuffer = "";
+        noteAddedFrom = before;
+    }
+
+    /** Keeps the typed text; a note left empty is removed. */
+    private void commitNote() {
+        int id = editingNote;
+        String text = noteBuffer.strip();
+        LogicGraph<K> addedFrom = noteAddedFrom;
+        EditorGraph<K> current = graph;
+        editingNote = -1;
+        noteBuffer = "";
+        noteAddedFrom = null;
+        if (addedFrom != null && current != null) {
+            // A new note: it and its text are one undo step; left empty it goes without one.
+            if (text.isEmpty()) {
+                current.removeNote(id);
+            } else if (current.setNoteText(id, text)) {
+                host.moved(addedFrom);
+            }
+            refresh();
+        } else if (text.isEmpty()) {
+            host.change(g -> g.removeNote(id));
+        } else if (!host.change(g -> g.setNoteText(id, text))) {
+            refresh();
+        }
+    }
+
+    /** Drops what was typed; a note that is still empty is removed. */
+    private void cancelNote() {
+        int id = editingNote;
+        LogicGraph<K> addedFrom = noteAddedFrom;
+        editingNote = -1;
+        noteBuffer = "";
+        noteAddedFrom = null;
+        EditorGraph<K> current = graph;
+        CanvasLayout.Note note = current == null ? null : current.stickyNote(id);
+        if (addedFrom != null && current != null) {
+            current.removeNote(id);
+            refresh();
+        } else if (note != null && note.text().isEmpty()) {
+            host.change(g -> g.removeNote(id));
+        } else {
+            refresh();
+        }
+    }
+
+    /**
+     * A click on a reroute point at canvas point ({@code cx}, {@code cy}): selects its wire and drags the point, or
+     * removes it on a double click. False when no point is there.
+     */
+    private boolean clickPoint(EditorGraph<K> current, double cx, double cy, boolean doubleClick) {
+        double near = POINT_HALF + 1 + 1 / view.zoom();
+        for (int i = wires.length - 1; i >= 0; i--) {
+            int[] points = wirePoints[i];
+            for (int p = 0; p + 1 < points.length; p += 2) {
+                if (Math.abs(cx - points[p]) <= near && Math.abs(cy - points[p + 1]) <= near) {
+                    Wire wire = wires[i];
+                    select(-1);
+                    selectedWire = wire;
+                    if (!host.editable()) {
+                        return true;
+                    }
+                    int index = p / 2;
+                    if (doubleClick) {
+                        host.change(g -> g.removePoint(wire, index));
+                    } else {
+                        drag = Drag.POINT;
+                        pointWire = wire;
+                        pointIndex = index;
+                        dragBefore = current.snapshot();
+                    }
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private void movePoint(double ux, double uy) {
+        EditorGraph<K> current = graph;
+        Wire wire = pointWire;
+        if (current == null || wire == null) {
+            return;
+        }
+        int x = CanvasLayout.coord(NodeLayout.snap((int) Math.round(view.canvasX(ux))));
+        int y = CanvasLayout.coord(NodeLayout.snap((int) Math.round(view.canvasY(uy))));
+        List<Integer> points = current.points(wire);
+        if (pointIndex * 2 + 1 >= points.size()
+                || (points.get(pointIndex * 2) == x && points.get(pointIndex * 2 + 1) == y)) {
+            return;
+        }
+        LogicGraph<K> before = dragBefore;
+        if (before != null) {
+            host.moved(before);
+            dragBefore = null;
+        }
+        current.movePoint(wire, pointIndex, x, y);
+        refreshPoints(current);
+    }
+
+    /**
+     * Bends {@code wire} at canvas point ({@code cx}, {@code cy}): the new point goes between the points (or ends) of
+     * the leg the click was on.
+     */
+    private void addPoint(Wire wire, double cx, double cy) {
+        EditorGraph<K> current = graph;
+        int i = -1;
+        for (int k = 0; k < wires.length; k++) {
+            if (wires[k].equals(wire)) {
+                i = k;
+            }
+        }
+        LogicNode<K> from = i < 0 ? null : byId.get(wire.from());
+        LogicNode<K> to = i < 0 ? null : byId.get(wire.to());
+        if (current == null || i < 0 || from == null || to == null) {
+            return;
+        }
+        // The wire's ends, from its route without points.
+        int count = route(from, wireOut[i], to, wireIn[i], NO_POINTS);
+        if (count == 0) {
+            return;
+        }
+        int[] points = wirePoints[i];
+        int legs = points.length / 2 + 1;
+        int ax = route[0];
+        int ay = route[1];
+        int endX = route[count * 2 - 2];
+        int endY = route[count * 2 - 1];
+        int[] leg = new int[RightAngleWire.MAX_POINTS * 2];
+        int at = legs - 1;
+        for (int k = 0; k < legs; k++) {
+            int bx = k < legs - 1 ? points[k * 2] : endX;
+            int by = k < legs - 1 ? points[k * 2 + 1] : endY;
+            int written = RightAngleWire.route(ax, ay, bx, by, k == 0 || k == legs - 1 ? STUB : 0, leg);
+            if (RightAngleWire.near(leg, written, cx, cy, 2 / view.zoom())) {
+                at = k;
+                break;
+            }
+            ax = bx;
+            ay = by;
+        }
+        int x = CanvasLayout.coord(NodeLayout.snap((int) Math.round(cx)));
+        int y = CanvasLayout.coord(NodeLayout.snap((int) Math.round(cy)));
+        int index = at;
+        host.change(g -> g.addPoint(wire, index, x, y));
+    }
+
     // ---- quick-add
 
     private void openQuick(List<NodeType> types, boolean wire, int mark, double dropX, double dropY, double ux,
@@ -1610,7 +1988,7 @@ public final class NodeCanvas<K> {
      * to the canvas first.
      */
     public boolean modalOpen() {
-        return quick.isOpen() || renaming >= 0 || renamingRule != 0;
+        return quick.isOpen() || renaming >= 0 || renamingRule != 0 || editingNote >= 0;
     }
 
     /** A typed character for the quick-add search or a group title; whether it took it. */
@@ -1630,6 +2008,15 @@ public final class NodeCanvas<K> {
             }
             return true;
         }
+        if (editingNote >= 0) {
+            String typed = Character.toString(codepoint);
+            if (codepoint >= ' ' && codepoint != 127 && codepoint != 167
+                    && noteBuffer.length() + typed.length() <= CanvasLayout.MAX_TEXT) {
+                noteBuffer += typed;
+                noteLines.put(editingNote, wrapNote(noteBuffer));
+            }
+            return true;
+        }
         return quick.charTyped(codepoint);
     }
 
@@ -1642,7 +2029,7 @@ public final class NodeCanvas<K> {
             } else if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
                 commitRuleRename();
             } else if (key == InputConstants.KEY_BACKSPACE && !renameBuffer.isEmpty()) {
-                renameBuffer = renameBuffer.substring(0, renameBuffer.length() - 1);
+                renameBuffer = renameBuffer.substring(0, renameBuffer.offsetByCodePoints(renameBuffer.length(), -1));
             }
             return true;
         }
@@ -1652,7 +2039,19 @@ public final class NodeCanvas<K> {
             } else if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
                 commitRename();
             } else if (key == InputConstants.KEY_BACKSPACE && !renameBuffer.isEmpty()) {
-                renameBuffer = renameBuffer.substring(0, renameBuffer.length() - 1);
+                renameBuffer = renameBuffer.substring(0, renameBuffer.offsetByCodePoints(renameBuffer.length(), -1));
+            }
+            return true;
+        }
+        if (editingNote >= 0) {
+            if (key == InputConstants.KEY_ESCAPE) {
+                cancelNote();
+            } else if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
+                commitNote();
+            } else if (key == InputConstants.KEY_BACKSPACE && !noteBuffer.isEmpty()) {
+                // One code point back, so an emoji's surrogate pair goes whole.
+                noteBuffer = noteBuffer.substring(0, noteBuffer.offsetByCodePoints(noteBuffer.length(), -1));
+                noteLines.put(editingNote, wrapNote(noteBuffer));
             }
             return true;
         }
@@ -2012,6 +2411,7 @@ public final class NodeCanvas<K> {
             case CanvasOverlay.TOOL_GROUP, CanvasOverlay.TOOL_SUBRULE -> !selection.isEmpty();
             case CanvasOverlay.TOOL_LEFT, CanvasOverlay.TOOL_TOP -> selection.size() >= 2;
             case CanvasOverlay.TOOL_SPREAD_H, CanvasOverlay.TOOL_SPREAD_V -> selection.size() >= 3;
+            case CanvasOverlay.TOOL_NOTE -> current.stickyNotes().size() < CanvasLayout.MAX_NOTES;
             default -> current.size() >= 2;
         };
     }
@@ -2091,6 +2491,10 @@ public final class NodeCanvas<K> {
             makeSubRule(current);
             return;
         }
+        if (part == CanvasOverlay.TOOL_NOTE) {
+            addNote();
+            return;
+        }
         if (part == CanvasOverlay.TOOL_GROUP) {
             int[] added = {-1};
             Set<Integer> ids = new HashSet<>(selection);
@@ -2152,7 +2556,7 @@ public final class NodeCanvas<K> {
             }
         }
         String[] toolTips = {EditorLang.TOOL_GROUP, EditorLang.TOOL_LEFT, EditorLang.TOOL_TOP, EditorLang.TOOL_SPREAD_H,
-                EditorLang.TOOL_SPREAD_V, EditorLang.TOOL_TIDY, EditorLang.TOOL_SUBRULE};
+                EditorLang.TOOL_SPREAD_V, EditorLang.TOOL_TIDY, EditorLang.TOOL_SUBRULE, EditorLang.TOOL_NOTE};
         for (int part = 0; part < CanvasOverlay.TOOLS; part++) {
             LayoutCheck.Box box = tool(part);
             boolean enabled = toolEnabled(part);
@@ -2197,6 +2601,14 @@ public final class NodeCanvas<K> {
                 g.fill(x + 2, y + 2, x + 12, y + 3, c);
                 g.fill(x + 2, y + 9, x + 12, y + 10, c);
                 g.fill(x + 3, y + 5, x + 11, y + 7, c);
+            }
+            case CanvasOverlay.TOOL_NOTE -> {
+                // A note with a folded corner and two lines of text.
+                g.outline(x + 3, y + 1, 8, 10, c);
+                g.fill(x + 9, y + 1, x + 11, y + 3, CANVAS);
+                g.fill(x + 9, y + 2, x + 10, y + 3, c);
+                g.fill(x + 5, y + 4, x + 9, y + 5, c);
+                g.fill(x + 5, y + 7, x + 9, y + 8, c);
             }
             case CanvasOverlay.TOOL_SUBRULE -> {
                 // Three small nodes folding into one box.
@@ -2288,6 +2700,8 @@ public final class NodeCanvas<K> {
                     pickRun(run);
                 }
             }
+            case NOTE -> moveNote(ux, uy);
+            case POINT -> movePoint(ux, uy);
             case BOX -> {
                 boxX1 = view.canvasX(ux);
                 boxY1 = view.canvasY(uy);
@@ -2330,10 +2744,11 @@ public final class NodeCanvas<K> {
         Drag ended = drag;
         drag = Drag.NONE;
         switch (ended) {
-            case NODE -> {
+            case NODE, NOTE -> {
                 dragBefore = null;
                 updateBounds();
             }
+            case POINT -> dragBefore = null;
             case WIRE -> dropWire(ux, uy);
             case PALETTE -> dropPalette(ux, uy);
             case BOX -> finishBox();

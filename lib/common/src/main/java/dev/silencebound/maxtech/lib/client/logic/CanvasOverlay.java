@@ -37,7 +37,9 @@ public final class CanvasOverlay {
     public static final int TOOL_TIDY = 5;
     /** Makes the selection a sub-rule (canvas batch 2). */
     public static final int TOOL_SUBRULE = 6;
-    public static final int TOOLS = 7;
+    /** Adds a sticky note (canvas batch 3). */
+    public static final int TOOL_NOTE = 7;
+    public static final int TOOLS = 8;
     public static final int TOOL_WIDTH = 14;
     /** The widest breadcrumb label shown, and the narrowest a breadcrumb part gets when the row is short of room. */
     public static final int CRUMB_TEXT = 96;

@@ -2379,6 +2379,7 @@
   "gui.maxtech_storage.logic_editor.title": "Logic Editor",
   "gui.maxtech_storage.logic_editor.tool_group": "Group the selected nodes in a titled frame",
   "gui.maxtech_storage.logic_editor.tool_left": "Align the selected nodes to the left",
+  "gui.maxtech_storage.logic_editor.tool_note": "Add a sticky note. Double-click a note to edit it, drag to move it, Del removes it. Double-click a wire to bend it; drag the point, double-click it to remove.",
   "gui.maxtech_storage.logic_editor.tool_spread_h": "Space the selected nodes evenly across",
   "gui.maxtech_storage.logic_editor.tool_spread_v": "Space the selected nodes evenly down",
   "gui.maxtech_storage.logic_editor.tool_subrule": "Make the selected nodes a sub-rule: one node whose ports are the wires crossing the selection",

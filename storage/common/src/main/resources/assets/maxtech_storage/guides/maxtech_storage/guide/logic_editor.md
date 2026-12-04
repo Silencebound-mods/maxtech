@@ -37,3 +37,9 @@ it once and marks the nodes that ran. The strip next to the tools at the bottom 
 <Config key="logic.debugReplayRuns" /> runs; click or drag along it to see each run's values, and **Live** goes back.
 Runs are kept only while the editor is open, and closing the last editor resumes a paused rule. **Resume** goes on
 from the values as they are now; what happened while it was paused is not acted on.
+
+## Notes and bends
+
+The note tool at the bottom left adds a sticky note; double-click it to type, drag to move it, Del removes it.
+Double-click a wire to bend it at that spot, drag the point to move it, and double-click the point to remove it. Notes
+and bends are saved and exported with the rule and change nothing it does.

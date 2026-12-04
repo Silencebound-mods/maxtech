@@ -74,21 +74,24 @@ public record SubRule<K>(long id, String name, LogicGraph<K> body, long rev) {
     static <K> Codec<SubRule<K>> codec(Codec<LogicNode<K>> node) {
         Codec<Long> id = Codec.LONG
                 .validate(value -> value != 0 ? DataResult.success(value) : DataResult.error(() -> "Sub-rule id 0"));
-        return RecordCodecBuilder.create(instance -> instance
-                .group(id.fieldOf("id").forGetter(SubRule::id),
-                        Codec.string(1, MAX_NAME).fieldOf("name").forGetter(SubRule::name),
-                        node.listOf(0, HARD_MAX_NODES).optionalFieldOf("nodes", List.of())
-                                .forGetter(rule -> rule.body().nodes()),
-                        Wire.CODEC.listOf(0, HARD_MAX_WIRES).optionalFieldOf("wires", List.of())
-                                .forGetter(rule -> rule.body().wires()),
-                        NodeGroup.CODEC.listOf(0, NodeGroup.HARD_MAX).optionalFieldOf("groups", List.of())
-                                .forGetter(rule -> rule.body().groups()),
-                        Codec.LONG
-                                .validate(value -> value >= 0
-                                        ? DataResult.success(value)
-                                        : DataResult.error(() -> "Sub-rule rev below 0"))
-                                .optionalFieldOf("rev", 0L).forGetter(SubRule::rev))
-                .apply(instance, (ruleId, name, nodes, wires, groups, rev) -> new SubRule<>(ruleId, name,
-                        new LogicGraph<>(nodes, wires, NodeGroup.pruned(groups, nodes)), rev)));
+        return RecordCodecBuilder.create(instance -> instance.group(id.fieldOf("id").forGetter(SubRule::id),
+                Codec.string(1, MAX_NAME).fieldOf("name").forGetter(SubRule::name),
+                node.listOf(0, HARD_MAX_NODES).optionalFieldOf("nodes", List.of())
+                        .forGetter(rule -> rule.body().nodes()),
+                Wire.CODEC.listOf(0, HARD_MAX_WIRES).optionalFieldOf("wires", List.of())
+                        .forGetter(rule -> rule.body().wires()),
+                NodeGroup.CODEC.listOf(0, NodeGroup.HARD_MAX).optionalFieldOf("groups", List.of())
+                        .forGetter(rule -> rule.body().groups()),
+                Codec.LONG
+                        .validate(value -> value >= 0
+                                ? DataResult.success(value)
+                                : DataResult.error(() -> "Sub-rule rev below 0"))
+                        .optionalFieldOf("rev", 0L).forGetter(SubRule::rev),
+                CanvasLayout.MAP_CODEC.forGetter(rule -> rule.body().layout()))
+                .apply(instance,
+                        (ruleId, name, nodes, wires, groups, rev, layout) -> new SubRule<>(ruleId, name,
+                                new LogicGraph<>(nodes, wires, NodeGroup.pruned(groups, nodes), List.of(),
+                                        layout.pruned(wires)),
+                                rev)));
     }
 }
