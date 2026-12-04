@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternTransfer;
 import dev.silencebound.maxtech.storage.terminal.encoding.EncodingPayloads;
 import dev.silencebound.maxtech.storage.terminal.encoding.EncodingRecipe;
+import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.material.Fluids;
@@ -75,7 +76,7 @@ public final class EncodingTerminalGameTests {
             "encoding_grid_take_and_store", "encoding_content", "encoding_pickup_all_skips_ghosts",
             "encoding_drag_skips_ghosts", "encoding_part_saves_with_cable", "encoding_save_refused_for_viewer",
             "encoding_processing_to_crafting", "encoding_drops_keep_recipe", "encoding_viewer_fill_moves_nothing",
-            "encoding_more_and_fluids"};
+            "encoding_more_and_fluids", "encoding_fill_cuts_to_nine_and_three"};
     private static final StoredKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
     private static final StoredKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
     private static final WorkerType GROUP = new WorkerType.Machine(new WorkerType.Target.Group("Infusers"));
@@ -98,6 +99,7 @@ public final class EncodingTerminalGameTests {
         register(NAMES[9], EncodingTerminalGameTests::dropsKeepRecipe);
         register(NAMES[10], EncodingTerminalGameTests::viewerFillMovesNothing);
         register(NAMES[11], EncodingTerminalGameTests::moreAndFluids);
+        register(NAMES[12], EncodingTerminalGameTests::fillCutsToNineAndThree);
     }
 
     private EncodingTerminalGameTests() {
@@ -635,16 +637,76 @@ public final class EncodingTerminalGameTests {
         }).thenSucceed();
     }
 
+    private static final List<Item> CUT_ITEMS = List.of(Items.OAK_PLANKS, Items.STICK, Items.COBBLESTONE,
+            Items.IRON_INGOT, Items.GOLD_INGOT, Items.COPPER_INGOT, Items.REDSTONE, Items.COAL, Items.DIAMOND,
+            Items.EMERALD);
+
+    private static List<PatternTransfer.Entry> entries(int count) {
+        List<PatternTransfer.Entry> entries = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            entries.add(
+                    new PatternTransfer.Entry(StorageKeys.of(ItemKey.of(CUT_ITEMS.get(i))), 1, Optional.empty(), 1f));
+        }
+        return entries;
+    }
+
+    /**
+     * A machine recipe of nine inputs and three outputs fits whole; one of ten and four keeps the first nine inputs and
+     * the first three outputs and says both were cut.
+     */
+    private static void fillCutsToNineAndThree(GameTestHelper helper) {
+        EncodingTerminalBlockEntity terminal = network(helper);
+        ServerPlayer player = player(helper, "cut", NetworkGameTests.at(TERMINAL_X));
+        Optional<ResourceLocation> type = Optional.of(ResourceLocation.withDefaultNamespace("smelting"));
+        helper.startSequence().thenWaitUntil(() -> net(terminal)).thenExecute(() -> {
+            open(terminal, player, 8, new ArrayList<>());
+            EncodingRecipe.Fitted whole = EncodingPayloads.fillTransfer(
+                    new EncodingPayloads.FillTransfer(8, type, Optional.empty(), entries(9), entries(3)), player);
+            helper.assertTrue(whole != null && !whole.inputsCut() && !whole.outputsCut(), "nine and three fit");
+        }).thenIdle(1).thenExecute(() -> {
+            EncodingRecipe.Fitted cut = EncodingPayloads.fillTransfer(
+                    new EncodingPayloads.FillTransfer(8, type, Optional.empty(), entries(10), entries(4)), player);
+            helper.assertTrue(cut != null && cut.inputsCut() && cut.outputsCut(), "ten and four are cut");
+            EncodingRecipe recipe = terminal.encoding().recipe();
+            for (int cell = 0; cell < EncodingRecipe.INPUTS; cell++) {
+                helper.assertValueEqual(recipe.input(cell).map(RecipeDraft.Slot::key),
+                        Optional.<StoredKey<?>>of(StorageKeys.of(ItemKey.of(CUT_ITEMS.get(cell)))), "input " + cell);
+            }
+            for (int cell = 0; cell < EncodingRecipe.OUTPUTS; cell++) {
+                helper.assertValueEqual(recipe.output(cell).map(PatternOutput::key),
+                        Optional.<StoredKey<?>>of(StorageKeys.of(ItemKey.of(CUT_ITEMS.get(cell)))), "output " + cell);
+            }
+        }).thenSucceed();
+    }
+
     /**
      * The "More" popup's settings, a cell's amount and a fluid: a dropped fluid sets a processing cell to a bucket and
      * is refused in crafting, an amount edit changes the cell, and Save's draft carries the worker, priority and
-     * enabled state picked; a player who may not use the terminal changes nothing.
+     * enabled state picked; a player the network's owner did not let in changes nothing through their own open menu.
      */
     private static void moreAndFluids(GameTestHelper helper) {
         EncodingTerminalBlockEntity terminal = network(helper);
         ServerPlayer player = player(helper, "more", NetworkGameTests.at(TERMINAL_X));
+        ServerPlayer stranger = player(helper, "stranger", NetworkGameTests.at(TERMINAL_X));
+        NetworkGameTests.controllerEntity(helper, NetworkGameTests.at(1)).setOwner(OwnerRecord.of(player));
         StoredKey<FluidKey> water = StorageKeys.of(FluidKey.of(Fluids.WATER));
         helper.startSequence().thenWaitUntil(() -> net(terminal)).thenExecute(() -> {
+            helper.assertFalse(net(terminal).canAccess(stranger), "the stranger has no access");
+            open(terminal, stranger, 7, new ArrayList<>());
+            helper.assertFalse(
+                    EncodingPayloads.ghost(new EncodingPayloads.Ghost(7, 0, Optional.of(STICK), 1), stranger),
+                    "no access: no ghost");
+            helper.assertFalse(
+                    EncodingPayloads.settings(new EncodingPayloads.Settings(7, Optional.of(GROUP), 3, false), stranger),
+                    "no access: no settings");
+            List<List<ItemStack>> cells = new ArrayList<>();
+            for (int cell = 0; cell < 9; cell++) {
+                cells.add(cell == 0 ? List.of(new ItemStack(Items.OAK_PLANKS)) : List.of());
+            }
+            helper.assertTrue(
+                    EncodingPayloads.fillCrafting(new EncodingPayloads.FillCrafting(7, cells), stranger) == null,
+                    "no access: no fill");
+            helper.assertValueEqual(terminal.encoding().recipe(), EncodingRecipe.EMPTY, "the stranger changed nothing");
             TerminalMenu menu = open(terminal, player, 5, new ArrayList<>());
             helper.assertFalse(
                     EncodingPayloads.ghost(new EncodingPayloads.Ghost(5, 0, Optional.of(water), 1000), player),

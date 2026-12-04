@@ -63,7 +63,6 @@ import org.lwjgl.glfw.GLFW;
  * checks both. Detected recipes are read only with Copy to manual; without craft access everything is. Client only.
  */
 public final class RecipeEditorScreen extends TerminalSubScreen {
-    private static final ResourceLocation TAB = MaxtechStorage.id("recipe_book");
     public static final int WIDTH = 320;
     /** With its 12 px title tab it fits the smallest GUI, 320 x 240 (audit X8). */
     public static final int HEIGHT = 228;
@@ -167,11 +166,6 @@ public final class RecipeEditorScreen extends TerminalSubScreen {
         RecipeDrafts.close();
         Platform.get().network().sendToServer(new EditorPayloads.Open(menu.containerId, bookId));
         return new RecipeEditorScreen(menu, parent, terminalTitle, null, bookId);
-    }
-
-    @Override
-    protected ResourceLocation railTab() {
-        return TAB;
     }
 
     private @Nullable Level level() {

@@ -871,18 +871,15 @@ public final class TerminalMenu extends AbstractContainerMenu
         return ItemStack.EMPTY;
     }
 
-    /** A double click never collects from the result slot or a ghost slot. */
+    /**
+     * A double click never collects from the result slot. Ghost slots need no check here: vanilla's pick-all and drag
+     * ask {@code mayPickup} and {@code mayPlace} first, and ghosts refuse both.
+     */
     @Override
     public boolean canTakeItemForPickAll(ItemStack carried, Slot target) {
         CraftingPanel gridPanel = panel;
-        return (gridPanel == null || !gridPanel.isResults(target.container)) && !EncodingPanel.isGhost(target)
+        return (gridPanel == null || !gridPanel.isResults(target.container))
                 && super.canTakeItemForPickAll(carried, target);
-    }
-
-    /** A drag never spreads items over ghost slots. */
-    @Override
-    public boolean canDragTo(Slot target) {
-        return !EncodingPanel.isGhost(target) && super.canDragTo(target);
     }
 
     /**

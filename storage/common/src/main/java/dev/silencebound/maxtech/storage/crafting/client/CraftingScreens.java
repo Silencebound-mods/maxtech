@@ -3,7 +3,6 @@ package dev.silencebound.maxtech.storage.crafting.client;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.book.BookContent;
-import dev.silencebound.maxtech.storage.crafting.book.client.RecipeBookScreen;
 import dev.silencebound.maxtech.storage.crafting.cpu.client.JobToasts;
 import dev.silencebound.maxtech.storage.crafting.order.OrderList;
 import dev.silencebound.maxtech.storage.crafting.order.client.OrderScreen;
@@ -26,7 +25,8 @@ public final class CraftingScreens {
     }
 
     /**
-     * Registers the crafting jobs, pattern overview, order list and Recipe Book tabs; called once from client setup.
+     * Registers the crafting jobs and order list tabs; called once from client setup. The Recipe Book has no tab: the
+     * encoding terminal's Recipe Book button opens it.
      */
     public static void init() {
         TerminalTabs.register(new TerminalTab(MaxtechStorage.id("crafting_jobs"), TerminalTab.sprite("tab_jobs"),
@@ -34,7 +34,6 @@ public final class CraftingScreens {
                 (parent, menu) -> new CraftingJobsScreen(menu, parent, parent.getTitle()).focus(JobToasts.badgeJob()),
                 JobToasts::jobsBadge).inGroup(TerminalTabs.CRAFTING, 0));
         OrderScreen.registerTab();
-        RecipeBookScreen.registerTab();
         // An entry nothing can craft yet: the request screen offers the recipes the network's machines could add.
         EntryMenu.register(new EntryMenu.Row(MaxtechStorage.id("find_recipe"), EntryMenu.ORDER_LOCATE + 50,
                 target -> target.networked() && !craftable(target.key()),

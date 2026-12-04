@@ -82,7 +82,8 @@ public final class ShareContent {
         ModContent.CONTENT.translation(IMPORTED_KEY, "Imported %s recipes, skipped %s");
         ModContent.CONTENT.translation(FULL_KEY, "Book full: imported %s, skipped %s, %s not imported");
         ModContent.CONTENT.translation(NO_ITEM_KEY, "Put recipe data in the slot");
-        ModContent.CONTENT.translation(NOTHING_SELECTED_KEY, "Select recipes in a terminal's Recipe Book first");
+        ModContent.CONTENT.translation(NOTHING_SELECTED_KEY,
+                "Select recipes in the Recipe Book of an Encoding Terminal first");
         ModContent.CONTENT.translation(TOO_MANY_KEY, "%s selected: recipe data holds at most 2,048");
         ModContent.CONTENT.translation(EMPTY_ITEM_KEY, "The item holds no recipes");
         ModContent.CONTENT.translation(DENIED_KEY, "Copying and importing need craft access");

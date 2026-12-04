@@ -33,9 +33,9 @@ import org.jspecify.annotations.Nullable;
  * The storage terminal's two JEI "+" handlers, both over {@link TerminalTransfer}: one for crafting recipes (it pulls
  * ingredients or requests crafting; on a crafting terminal it fills the grid) and a universal one for every other
  * recipe type (it requests crafting of a missing input). JEI asks the crafting one first for crafting recipes. The
- * plain terminal's menu type and the crafting terminal's each get the pair. While the Recipe Book's editor has an open
- * draft ({@link RecipeDrafts}), both fill the draft instead and switch to the editor (batch C, commit 2). The encoding
- * terminal's menu type gets a pair that fills its cells ({@link #fillEncoding}).
+ * plain terminal's menu type and the crafting terminal's each get the pair. The encoding terminal's menu type gets a
+ * pair that fills its cells, or the Recipe Book editor's open draft ({@link RecipeDrafts}) when the editor is open over
+ * it ({@link #fillEncoding}).
  */
 final class TerminalTransferHandlers {
     private TerminalTransferHandlers() {
@@ -152,13 +152,6 @@ final class TerminalTransferHandlers {
         @Override
         public @Nullable IRecipeTransferError transferRecipe(
                 IRecipeTransferContext<RecipeHolder<CraftingRecipe>, TerminalMenu> context, boolean doTransfer) {
-            if (RecipeDrafts.open(context.getContainer().containerId)) {
-                if (doTransfer && RecipeDrafts.fillCrafting(context.getContainer(),
-                        CraftingGridTransferHandler.cells(context.getRecipeSlots()))) {
-                    context.completeRecipeTransfer(RecipeTransferResult.SUCCESS);
-                }
-                return null;
-            }
             IRecipeTransferError error = transfer.transfer(context.getContainer(), context.getRecipeSlots(),
                     context.getPlayer(), true, context.isMaxTransfer(), doTransfer);
             if (doTransfer && error == null) {
@@ -173,12 +166,6 @@ final class TerminalTransferHandlers {
         public @Nullable IRecipeTransferError transferRecipe(TerminalMenu container,
                 RecipeHolder<CraftingRecipe> recipe, IRecipeSlotsView recipeSlots, Player player, boolean maxTransfer,
                 boolean doTransfer) {
-            if (RecipeDrafts.open(container.containerId)) {
-                if (doTransfer) {
-                    RecipeDrafts.fillCrafting(container, CraftingGridTransferHandler.cells(recipeSlots));
-                }
-                return null;
-            }
             return transfer.transfer(container, recipeSlots, player, true, maxTransfer, doTransfer);
         }
     }
@@ -198,17 +185,6 @@ final class TerminalTransferHandlers {
         @Override
         public @Nullable IRecipeTransferError transferRecipe(TerminalMenu container, Object recipe,
                 IRecipeSlotsView recipeSlots, Player player, boolean maxTransfer, boolean doTransfer) {
-            if (RecipeDrafts.open(container.containerId)) {
-                if (doTransfer) {
-                    RecipeDrafts.fill(container, PatternTransferHandler.recipeType(recipe),
-                            PatternTransferHandler.recipeId(recipe),
-                            PatternTransferHandler.entries(recipeSlots.getSlotViews(RecipeIngredientRole.INPUT),
-                                    PatternTransfer.MAX_INPUTS),
-                            PatternTransferHandler.entries(recipeSlots.getSlotViews(RecipeIngredientRole.OUTPUT),
-                                    PatternTransfer.MAX_ENTRIES));
-                }
-                return null;
-            }
             return transfer.transfer(container, recipeSlots, player, false, maxTransfer, doTransfer);
         }
     }

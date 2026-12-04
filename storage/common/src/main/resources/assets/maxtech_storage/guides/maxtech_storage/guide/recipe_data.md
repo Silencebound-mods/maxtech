@@ -11,7 +11,7 @@ item_ids:
 
 <ItemLink id="maxtech_storage:recipe_data" /> carries recipes from one [Recipe Library](recipe_library.md) to another.
 
-- In a terminal's Recipe Book tab, tick the box of each manual or recorded recipe to copy. The box above the list
+- In the Recipe Book ([Encoding Terminal](encoding_terminal.md)), tick the box of each manual or recorded recipe to copy. The box above the list
   selects every such recipe the search and filter show, or clears them.
 - Open the library core, put the recipe data in the Share slot and press **Copy selected**. It holds up to 2,048
   recipes and replaces what it held before.

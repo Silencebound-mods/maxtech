@@ -50,14 +50,16 @@ Library core and shelf
 
 <RecipeFor id="maxtech_storage:recipe_memory_1" />
 
-## Recipe Book tab
+## Recipe Book
 
-A terminal's **Recipes** tab (Crafting group) lists the book. Changes need craft access ([security](security.md)).
+The [Encoding Terminal](encoding_terminal.md)'s book button lists the book. Changes need craft access
+([security](security.md)).
 
 - Recipes the workers' machines can run are detected and listed greyed; click one to add it to the book. A greyed line
   says why it cannot run.
-- **+ New** opens the editor: crafting table, stonecutter, smithing table or processing (up to 81 inputs and 6
-  outputs, with amounts and chances). With JEI, REI or EMI, + fills the editor. Pick the worker, then Save.
+- The Encoding Terminal's panel writes new recipes. **+ New** and a click on a recipe open the editor for larger ones:
+  crafting table, stonecutter, smithing table or processing (up to 81 inputs and 6 outputs, with amounts and chances).
+  With JEI, REI or EMI, + fills the open editor. Pick the worker, then Save.
 - A machine nothing detects: [record one craft](recipe_recorder.md). Storage's machines add their recipe with
   **Export to Recipe Book**.
 - Several recipes for one item: the highest priority (-999 to 999) goes first, falling back when materials run out; at

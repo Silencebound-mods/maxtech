@@ -65,8 +65,9 @@ final class ReiTransferHandler implements TransferHandler {
         if (menu == null) {
             return Result.createNotApplicable();
         }
-        if (menu instanceof TerminalMenu terminal && RecipeDrafts.open(terminal.containerId)) {
-            // The Recipe Book editor has an open draft: the recipe fills it (batch C, commit 2).
+        if (menu instanceof TerminalMenu terminal && terminal.encodingPanel() != null
+                && RecipeDrafts.open(terminal.containerId)) {
+            // The Recipe Book editor is open over the encoding terminal with a draft: the recipe fills it.
             if (context.isActuallyCrafting()) {
                 if (display instanceof DefaultCraftingDisplay<?> crafting) {
                     RecipeDrafts.fillCrafting(terminal,

@@ -5,10 +5,9 @@ import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import java.util.Locale;
 
-/** The Recipe Book tab's texts. */
+/** The Recipe Book screen's and editor's texts. */
 public final class BookContent {
     public static final String TITLE = key("title");
-    public static final String RAIL_LABEL = key("rail");
     public static final String SEARCH = key("search");
     public static final String FILTER_ALL = key("filter.all");
     public static final String FILTER_ENABLED = key("filter.enabled");
@@ -168,7 +167,6 @@ public final class BookContent {
         ModContent.CONTENT.translation(SELECTED, "%s selected: copy them at the library core");
         ModContent.CONTENT.translation(TITLE, "Recipe Book");
         ModContent.CONTENT.translation(OUTPUTS_CUT, "Only the first 6 outputs were taken: a recipe holds 6");
-        ModContent.CONTENT.translation(RAIL_LABEL, "Recipes");
         ModContent.CONTENT.translation(SEARCH, "Search recipes");
         ModContent.CONTENT.translation(FILTER_ALL, "All");
         ModContent.CONTENT.translation(FILTER_ENABLED, "Enabled");

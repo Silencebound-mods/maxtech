@@ -135,6 +135,7 @@ public final class EncodingTerminalScreen extends ExtractContainerScreen<Termina
     private final List<AbstractWidget> moreWidgets = new ArrayList<>();
     private @Nullable EditBox priorityBox;
     private @Nullable EditBox amountBox;
+    private List<Rect2i> extraAreas = List.of();
 
     public EncodingTerminalScreen(TerminalMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, WIDTH, EncodingLayout.DEFAULT.height());
@@ -156,6 +157,11 @@ public final class EncodingTerminalScreen extends ExtractContainerScreen<Termina
         super.init();
         // The toolbar and the tabs stick out on both sides; the whole row stays centred.
         leftPos = EncodingLayout.left(width);
+        extraAreas = List.of(
+                new Rect2i(leftPos - EncodingLayout.TOOLBAR - EncodingLayout.TOOLBAR_GAP, topPos + 8,
+                        EncodingLayout.TOOLBAR, EncodingLayout.TOOLBAR_HEIGHT),
+                new Rect2i(leftPos + WIDTH - 1, topPos + layout.panelY() + 2, EncodingLayout.TAB_WIDTH,
+                        EncodingState.MODES.size() * 18));
         EditBox box = new EditBox(font, leftPos + 78, topPos + 6, 100, 10,
                 Component.translatable(TerminalContent.SEARCH_KEY));
         box.setBordered(false);
@@ -546,14 +552,12 @@ public final class EncodingTerminalScreen extends ExtractContainerScreen<Termina
         selected = cell;
     }
 
-    /** The areas outside the window the screen draws on: the toolbar, the mode tabs and the open popup. */
+    /**
+     * The areas outside the window the screen draws on: the toolbar and the mode tabs. Built in {@link #init}, since
+     * recipe viewers ask every frame; read-only.
+     */
     public List<Rect2i> extraAreas() {
-        List<Rect2i> areas = new ArrayList<>(3);
-        areas.add(new Rect2i(leftPos - EncodingLayout.TOOLBAR - EncodingLayout.TOOLBAR_GAP, topPos + 8,
-                EncodingLayout.TOOLBAR, EncodingLayout.TOOLBAR_HEIGHT));
-        areas.add(new Rect2i(leftPos + WIDTH - 1, topPos + layout.panelY() + 2, EncodingLayout.TAB_WIDTH,
-                EncodingState.MODES.size() * 18));
-        return areas;
+        return extraAreas;
     }
 
     // ---- network grid

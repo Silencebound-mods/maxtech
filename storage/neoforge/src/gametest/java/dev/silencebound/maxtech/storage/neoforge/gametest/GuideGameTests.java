@@ -107,22 +107,23 @@ public final class GuideGameTests {
             List.of("cable_layer.md", "cables.md"), List.of("hubs.md", "cables.md"),
             List.of("server_tools.md", "security.md"), List.of("logic_editor.md", "logic_controller.md"),
             List.of("logic_nodes.md", "logic_controller.md"), List.of("labels.md", "logic_controller.md"),
-            List.of("logic_budget.md", "logic_controller.md"), List.of("logic_remote.md", "logic_controller.md"));
+            List.of("logic_budget.md", "logic_controller.md"), List.of("logic_remote.md", "logic_controller.md"),
+            List.of("encoding_terminal.md", "terminals.md"));
     /**
      * Items a player is sent to the manual for: each must open a page with the hold key. A new device or machine added
      * without a page fails here. Storage's items by path, Lib's by full id.
      */
     private static final List<String> ITEM_PAGES = List.of("storage_cable_tier_1", "storage_cable_tier_2",
-            "storage_controller", "storage_drive", "storage_terminal", "storage_terminal_part", "storage_chest",
-            "storage_port_tier_1", "small_storage_cell", "portable_storage_cell", "cell_workbench", "memory_module_2",
-            "partition_addon", "fuel_generator", "lithograph", "fabricator", "assembler", "precision_module",
-            "research_terminal", "research_skip_token", "lumen_quartz", "deepslate_tantalite_ore", "condition_switch",
-            "condition_switch_part", "energy_cell_tier_1", "energy_cell_tier_3", "controller_bandwidth_array",
-            "controller_batch_amplifier", "controller_device_bus", "storage_hub_tier_1", "antenna_tier_1",
-            "wireless_terminal", "controller_antenna_mount", "controller_wireless_access_mount", "network_goggles",
-            "trace_pen", "zone_painter", "pocket_uplink", "restock_belt", "maxtech_lib:conduit_layer",
-            "controller_dimension_bridge", "usage_report_book", "quarantine_tag", "sensor", "sensor_part",
-            "logic_controller", "logic_remote", "storage_block_tier_1");
+            "storage_controller", "storage_drive", "storage_terminal", "storage_terminal_part", "encoding_terminal",
+            "storage_chest", "storage_port_tier_1", "small_storage_cell", "portable_storage_cell", "cell_workbench",
+            "memory_module_2", "partition_addon", "fuel_generator", "lithograph", "fabricator", "assembler",
+            "precision_module", "research_terminal", "research_skip_token", "lumen_quartz", "deepslate_tantalite_ore",
+            "condition_switch", "condition_switch_part", "energy_cell_tier_1", "energy_cell_tier_3",
+            "controller_bandwidth_array", "controller_batch_amplifier", "controller_device_bus", "storage_hub_tier_1",
+            "antenna_tier_1", "wireless_terminal", "controller_antenna_mount", "controller_wireless_access_mount",
+            "network_goggles", "trace_pen", "zone_painter", "pocket_uplink", "restock_belt",
+            "maxtech_lib:conduit_layer", "controller_dimension_bridge", "usage_report_book", "quarantine_tag", "sensor",
+            "sensor_part", "logic_controller", "logic_remote", "storage_block_tier_1");
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
             GameTestRegistries.TEST_FUNCTION);
 

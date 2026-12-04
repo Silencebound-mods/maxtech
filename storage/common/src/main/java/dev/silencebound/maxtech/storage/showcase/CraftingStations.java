@@ -31,6 +31,9 @@ import dev.silencebound.maxtech.storage.port.PortBlockEntity;
 import dev.silencebound.maxtech.storage.port.PortContent;
 import dev.silencebound.maxtech.storage.port.PortMode;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
+import dev.silencebound.maxtech.storage.terminal.encoding.EncodingTerminalContent;
+import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
+import dev.silencebound.maxtech.storage.crafting.book.EditorPayloads;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -45,8 +48,9 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The crafting stations: the Recipe Book with a Crafter, the stock keeper, the crafting card with an interface working
- * a furnace, crafting progress, CPU clusters and Storage's machines. Server thread for the builds and checks.
+ * The crafting stations: the Recipe Book with a Crafter, the encoding terminal, the stock keeper, the crafting card
+ * with an interface working a furnace, crafting progress, CPU clusters and Storage's machines. Server thread for the
+ * builds and checks.
  */
 final class CraftingStations {
     static final StoredKey<?> STICK = StorageStations.item(Items.STICK);
@@ -57,6 +61,7 @@ final class CraftingStations {
 
     static void register() {
         crafting();
+        encoding();
         keeper();
         card();
         progress();
@@ -115,6 +120,11 @@ final class CraftingStations {
         return controller;
     }
 
+    /** An encoding terminal beside the base's terminal, to open the Recipe Book from. */
+    private static void encodingTerminal(Kit kit) {
+        kit.place(PadZone.CONTROLS, 3, 0, Kit.ROW, EncodingTerminalContent.TERMINAL.get(), Direction.NORTH);
+    }
+
     // Recipe Book and Crafter.
 
     private static void crafting() {
@@ -126,7 +136,8 @@ final class CraftingStations {
         @Nullable
         UUID[] job = {null};
         def.step("Walk up to the pad", "the controller is online and powered", Checks.online())
-                .step("Open the terminal's Recipe Book tab", "planks to sticks, from the Recipe Library, enabled",
+                .step("Open the Recipe Book from the Encoding Terminal",
+                        "planks to sticks, from the Recipe Library, enabled",
                         Checks.when(pad -> inBook(pad, STICK), pad -> noRecipe.of()))
                 .step("Request sticks in the terminal", "the planner shows the steps; the CPU runs them on the Crafter",
                         (pad, ticks) -> {
@@ -143,7 +154,7 @@ final class CraftingStations {
                         })
                 .step("Open the Crafter", "idle, busy or stuck, and why; the item it crafts turns behind its glass")
                 .step("Open the CPU core", "tier, parts and the running job")
-                .step("Tick the recipe in the Recipe Book tab, then Copy selected at the library core",
+                .step("Tick the recipe in the Recipe Book, then Copy selected at the library core",
                         "the recipe data holds the recipe; Import adds it to another library")
                 .items(() -> List.of(new ItemStack(ShareContent.RECIPE_DATA.get()),
                         new ItemStack(CrafterContent.CRAFTER.get()), new ItemStack(LibraryContent.CORE.get()),
@@ -156,12 +167,72 @@ final class CraftingStations {
                             Direction.NORTH);
                     kit.library(PadZone.MACHINERY, LIBRARY_DX, 0, Kit.MACHINE_DZ, Direction.SOUTH,
                             () -> List.of(Site.STICKS));
+                    encodingTerminal(kit);
                     limitJobs(kit, controller);
                     kit.stock(controller, StorageStations.item(Items.OAK_PLANKS), 256);
-                    kit.marker(2, PadZone.CONTROLS, 2, 0);
+                    kit.marker(2, PadZone.CONTROLS, 3, 0);
                     kit.marker(4, PadZone.MACHINERY, WORKER_DX, 1);
                     kit.marker(5, PadZone.MACHINERY, CPU_DX, 0);
                     kit.marker(6, PadZone.MACHINERY, LIBRARY_DX, 1);
+                });
+    }
+
+    // Encoding terminal: writes recipes into the book; a Crafter and an interface on a furnace to run them.
+
+    private static final int ENCODING_DX = 2;
+    private static final int ENCODING_CRAFTER_DX = 5;
+    private static final Checks.At ENCODING = new Checks.At(PadZone.CONTROLS, ENCODING_DX, 0, Kit.ROW);
+
+    /** Whether the network offers a Crafter and a machine worker, as the encoding terminal's "runs on" lists them. */
+    private static boolean offersBoth(StationPad pad) {
+        NetworkState network = Checks.network(pad, Checks.HUB);
+        if (network == null) {
+            return false;
+        }
+        boolean crafter = false;
+        boolean machine = false;
+        for (WorkerType type : EditorPayloads.workers(network)) {
+            crafter |= type instanceof WorkerType.Crafter;
+            machine |= type instanceof WorkerType.Machine;
+        }
+        return crafter && machine;
+    }
+
+    private static void encoding() {
+        Def def = Def.of("encoding", StorageShowcase.CRAFTING, "Encoding Terminal", "Write recipes");
+        Def.Reason noWorkers = def.reason("no_workers",
+                "Expected the network to offer the Crafter and the furnace's interface as workers");
+        def.step("Walk up to the pad", "the controller is online and powered", Checks.online())
+                .step("Open the Encoding Terminal", "the network's items on top, the encoding panel under them",
+                        Checks.online(ENCODING))
+                .step("Take planks from the grid, click two input cells one above the other",
+                        "the cells show planks and the output 4 sticks; the planks stay on the cursor")
+                .step("With JEI, REI or EMI, press + on a recipe", "the cells, mode and worker fill; nothing is saved")
+                .step("Pick the processing tab, put raw iron in a cell and an iron ingot in an output",
+                        "the chip under Save says it runs on the furnace",
+                        Checks.when(CraftingStations::offersBoth, pad -> noWorkers.of()))
+                .step("Press the gear beside Save", "More: runs on, priority, amount of the selected cell, enabled")
+                .step("Press Save", "the recipe goes into the Recipe Book; the cells stay")
+                .step("Press the Recipe Book button in the left toolbar",
+                        "the book lists the sticks recipe and yours; Escape goes back")
+                .items(() -> List.of(new ItemStack(EncodingTerminalContent.TERMINAL.get()),
+                        new ItemStack(EncodingTerminalContent.TERMINAL_PART_ITEM.get())))
+                .build(pad -> {
+                    Kit kit = new Kit(pad);
+                    BlockPos controller = kit.network();
+                    kit.drive(PadZone.MACHINERY, DRIVE_DX, StorageStations.itemCell(CellCasing.LARGE));
+                    kit.place(PadZone.MACHINERY, ENCODING_CRAFTER_DX, 0, Kit.MACHINE_DZ, CrafterContent.CRAFTER.get(),
+                            Direction.NORTH);
+                    furnace(kit);
+                    kit.library(PadZone.MACHINERY, LIBRARY_DX, 0, Kit.MACHINE_DZ, Direction.SOUTH,
+                            () -> List.of(Site.STICKS));
+                    kit.place(PadZone.CONTROLS, ENCODING_DX, 0, Kit.ROW, EncodingTerminalContent.TERMINAL.get(),
+                            Direction.NORTH);
+                    kit.stock(controller, StorageStations.item(Items.OAK_PLANKS), 256);
+                    kit.stock(controller, StorageStations.item(Items.RAW_IRON), 64);
+                    kit.stock(controller, StorageStations.COBBLE, 256);
+                    kit.marker(2, PadZone.CONTROLS, ENCODING_DX, 0);
+                    kit.marker(5, PadZone.MACHINERY, WORKER_DX, 1);
                 });
     }
 
@@ -226,7 +297,7 @@ final class CraftingStations {
         Def.Reason noRecipe = def.reason("no_recipe", "Expected the furnace's detected smelting recipe in the book");
         Def.Reason noIron = def.reason("no_iron", "Expected the interface to put raw iron into the furnace");
         def.step("Walk up to the pad", "the controller is online and powered", Checks.online())
-                .step("Open the terminal's Recipe Book tab",
+                .step("Open the Recipe Book from the Encoding Terminal",
                         "the furnace's smelting recipe, detected through the interface, enabled",
                         Checks.when(pad -> inBook(pad, IRON_INGOT), pad -> noRecipe.of()))
                 .step("Watch the furnace", "the interface puts raw iron in for the export port's card",
@@ -237,7 +308,7 @@ final class CraftingStations {
                 .step("Wait a little", "iron ingots arrive in the export port's chest (left)")
                 .step("Open the export port", "the crafting card in its card slot")
                 .step("Press Record once in the interface's mode tab, smelt one raw iron by hand",
-                        "the recording opens in the Recipe Book tab's editor")
+                        "the recording opens in the editor when you open the Recipe Book")
                 .items(() -> List.of(new ItemStack(RecordContent.RECORDER.get()),
                         new ItemStack(PortContent.CRAFTING_CARD.get()), new ItemStack(Items.RAW_IRON, 8),
                         new ItemStack(Items.COAL, 8)))
@@ -247,6 +318,7 @@ final class CraftingStations {
                     furnace(kit);
                     kit.library(PadZone.MACHINERY, LIBRARY_DX, 0, Kit.MACHINE_DZ, Direction.SOUTH,
                             () -> kit.site.smelting());
+                    encodingTerminal(kit);
                     PortBlockEntity export = kit.entity(kit.port(PadZone.INPUTS, 1), PortBlockEntity.class);
                     if (export != null) {
                         export.setMode(PortMode.EXPORT);
@@ -259,7 +331,7 @@ final class CraftingStations {
                     limitJobs(kit, controller);
                     kit.stock(controller, StorageStations.item(Items.RAW_IRON), 256);
                     kit.stock(controller, StorageStations.item(Items.COAL), 64);
-                    kit.marker(2, PadZone.CONTROLS, 2, 0);
+                    kit.marker(2, PadZone.CONTROLS, 3, 0);
                     kit.marker(3, PadZone.MACHINERY, WORKER_DX - 1, 1);
                     kit.marker(4, PadZone.INPUTS, 0, Kit.ROW - 1);
                     kit.marker(6, PadZone.MACHINERY, WORKER_DX + 1, 1);
