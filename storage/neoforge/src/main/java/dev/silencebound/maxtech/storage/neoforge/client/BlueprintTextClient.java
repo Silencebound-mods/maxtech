@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.tool.setup.BlueprintText;
 import dev.silencebound.maxtech.storage.tool.setup.SetupBlueprint;
 import dev.silencebound.maxtech.storage.tool.setup.SetupContent;
+import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -66,6 +67,12 @@ final class BlueprintTextClient {
         if (text.length() > BlueprintText.MAX_LENGTH) {
             player.displayClientMessage(
                     Component.translatable(BlueprintText.TOO_LONG_KEY, text.length(), BlueprintText.MAX_LENGTH), false);
+            return 0;
+        }
+        int bytes = text.getBytes(StandardCharsets.UTF_8).length;
+        if (bytes > BlueprintText.MAX_BYTES) {
+            player.displayClientMessage(
+                    Component.translatable(BlueprintText.TOO_MANY_BYTES_KEY, bytes, BlueprintText.MAX_BYTES), false);
             return 0;
         }
         Platform.get().network().sendToServer(new BlueprintText.Import(text));

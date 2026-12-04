@@ -10,6 +10,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
@@ -40,20 +41,29 @@ import net.minecraft.world.item.ItemStack;
  * damaged text) and base64url-encoded. Holds block states, settings and parts only, never contents or owners.
  *
  * <p>
- * {@link #read} takes untrusted text and is bounded at every step: at most {@link #MAX_LENGTH} characters, at most
- * {@link #MAX_DATA} bytes after decompression, the NBT reader's quota and depth, the codec's size and weight checks,
- * every block a blueprint may hold ({@link SetupCopy#allowed}), every part type known, and the synced size
- * ({@link SetupBlueprint#MAX_BYTES}). Problems come back as lang keys, never as exceptions. The import packet carries
- * the text to the server, which reads it there and puts the blueprint on the blueprint item in the player's main hand,
- * at most once a second per player. Reading and writing: any thread; the import handler: server thread.
+ * {@link #read} takes untrusted text and is bounded at every step: at most {@link #MAX_LENGTH} characters and
+ * {@link #MAX_BYTES} UTF-8 bytes, at most {@link #MAX_DATA} bytes after decompression, the NBT reader's quota and
+ * depth, the codec's size and weight checks, every block a blueprint may hold ({@link SetupCopy#allowed}), every part
+ * type known, and the synced size ({@link SetupBlueprint#MAX_BYTES}). Problems come back as lang keys, never as
+ * exceptions. The import packet carries the text to the server, which reads it there and puts the blueprint on the
+ * blueprint item in the player's main hand, at most once a second per player. Reading and writing: any thread; the
+ * import handler: server thread.
  */
 public final class BlueprintText {
     /** What every text starts with, before the format version and a colon. */
     public static final String PREFIX = "mtblueprint";
     /** The text format this code writes and reads. */
     public static final int VERSION = 1;
-    /** The longest text written or read; below the client-to-server packet limit. */
+    /** The most characters written or read. */
     public static final int MAX_LENGTH = 30_000;
+    /**
+     * The most UTF-8 bytes of a text sent to the server; below the 32767 bytes a client-to-server payload may hold
+     * (vanilla kicks the player for more), with room for the string's length prefix. A character takes up to three
+     * bytes, so a text within {@link #MAX_LENGTH} characters can still be over this.
+     */
+    public static final int MAX_BYTES = 32_000;
+    /** The most characters the import packet decodes, so an over-long text reaches {@link #read} to be refused. */
+    private static final int PACKET_CHARS = 32_767;
     /** Most bytes the decompressed data may hold. */
     public static final int MAX_DATA = 1 << 20;
     /** Ticks between two imports of one player. */
@@ -62,6 +72,7 @@ public final class BlueprintText {
     private static final String KEY = "message." + MaxtechStorage.MOD_ID + ".blueprint_text.";
 
     public static final String TOO_LONG_KEY = KEY + "too_long";
+    public static final String TOO_MANY_BYTES_KEY = KEY + "too_many_bytes";
     public static final String EMPTY_KEY = KEY + "empty";
     public static final String BAD_PREFIX_KEY = KEY + "bad_prefix";
     public static final String NEWER_KEY = KEY + "newer";
@@ -76,6 +87,8 @@ public final class BlueprintText {
 
     static {
         ModContent.CONTENT.translation(TOO_LONG_KEY, "The text is too long: %s characters, at most %s");
+        ModContent.CONTENT.translation(TOO_MANY_BYTES_KEY,
+                "The text is too long to send: %s bytes, at most %s (some characters take several bytes)");
         ModContent.CONTENT.translation(EMPTY_KEY, "The clipboard holds no text");
         ModContent.CONTENT.translation(BAD_PREFIX_KEY, "This is not a blueprint: the text should start with " + PREFIX);
         ModContent.CONTENT.translation(NEWER_KEY, "This blueprint comes from a newer version (format %s)");
@@ -115,7 +128,7 @@ public final class BlueprintText {
     public record Import(String text) implements CustomPacketPayload {
         public static final Type<Import> TYPE = new Type<>(MaxtechStorage.id("blueprint_import"));
         public static final StreamCodec<ByteBuf, Import> STREAM_CODEC = StreamCodec
-                .composite(ByteBufCodecs.stringUtf8(MAX_LENGTH), Import::text, Import::new);
+                .composite(ByteBufCodecs.stringUtf8(PACKET_CHARS), Import::text, Import::new);
 
         @Override
         public Type<Import> type() {
@@ -195,6 +208,10 @@ public final class BlueprintText {
     public static Read read(String text, RegistryAccess registries) {
         if (text.length() > MAX_LENGTH) {
             return Read.failed(TOO_LONG_KEY, text.length(), MAX_LENGTH);
+        }
+        int bytes = text.getBytes(StandardCharsets.UTF_8).length;
+        if (bytes > MAX_BYTES) {
+            return Read.failed(TOO_MANY_BYTES_KEY, bytes, MAX_BYTES);
         }
         String compact = withoutWhitespace(text);
         if (compact.isEmpty()) {

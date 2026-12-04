@@ -28,6 +28,14 @@ import dev.silencebound.maxtech.storage.tool.setup.SetupContent;
 import dev.silencebound.maxtech.storage.tool.setup.SetupCopy;
 import dev.silencebound.maxtech.storage.tool.setup.SetupGhosts;
 import io.netty.buffer.Unpooled;
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.Base64;
+import java.util.zip.Deflater;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.network.FriendlyByteBuf;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -75,7 +83,7 @@ public final class SetupBlueprintGameTests {
             "setup_blueprint_rotated", "setup_blueprint_pending", "setup_blueprint_saved", "setup_blueprint_caps",
             "setup_blueprint_login", "setup_blueprint_vanilla", "setup_blueprint_network", "setup_blueprint_old_id",
             "setup_blueprint_network_denied", "setup_blueprint_sync", "setup_blueprint_text",
-            "setup_blueprint_text_refused"};
+            "setup_blueprint_text_refused", "setup_blueprint_text_hostile", "setup_blueprint_text_bytes"};
     private static final String LARGE = "setup_blueprint_network_large";
 
     static {
@@ -95,6 +103,8 @@ public final class SetupBlueprintGameTests {
         register(NAMES[12], SetupBlueprintGameTests::sync);
         register(NAMES[13], SetupBlueprintGameTests::text);
         register(NAMES[14], SetupBlueprintGameTests::textRefused);
+        register(NAMES[15], SetupBlueprintGameTests::textHostile);
+        register(NAMES[16], SetupBlueprintGameTests::textBytes);
         register(LARGE, SetupBlueprintGameTests::networkLarge);
     }
 
@@ -616,6 +626,82 @@ public final class SetupBlueprintGameTests {
         BlueprintText.load(player, good);
         helper.assertFalse(item.has(SetupContent.BLUEPRINT.get()), "loaded again within the interval");
         BlueprintText.forget(player.getUUID());
+        helper.succeed();
+    }
+
+    /** The text form of {@code root}, as {@link BlueprintText#write} would make it. */
+    private static String wrap(CompoundTag root) {
+        ByteArrayOutputStream raw = new ByteArrayOutputStream();
+        try (DataOutputStream out = new DataOutputStream(raw)) {
+            NbtIo.write(root, out);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return wrap(raw.toByteArray());
+    }
+
+    private static String wrap(byte[] data) {
+        Deflater deflater = new Deflater(Deflater.BEST_COMPRESSION);
+        deflater.setInput(data);
+        deflater.finish();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buffer = new byte[4096];
+        while (!deflater.finished()) {
+            out.write(buffer, 0, deflater.deflate(buffer));
+        }
+        deflater.end();
+        return BlueprintText.PREFIX + BlueprintText.VERSION + ":"
+                + Base64.getUrlEncoder().withoutPadding().encodeToString(out.toByteArray());
+    }
+
+    /**
+     * Hostile texts are refused with a message and nothing thrown: a decompression bomb (a few kilobytes that inflate
+     * past the data limit), a block no registry knows, and a part type no part registry knows.
+     */
+    private static void textHostile(GameTestHelper helper) {
+        RegistryAccess access = helper.getLevel().registryAccess();
+        String bomb = wrap(new byte[BlueprintText.MAX_DATA * 8]);
+        helper.assertTrue(bomb.length() < BlueprintText.MAX_LENGTH, "the bomb is small: " + bomb.length());
+        helper.assertValueEqual(BlueprintText.read(bomb, access).error(), BlueprintText.CORRUPT_KEY, "bomb");
+        RegistryOps<Tag> ops = access.createSerializationContext(NbtOps.INSTANCE);
+        CompoundTag root = (CompoundTag) SetupBlueprint.CODEC.encodeStart(ops, stoneAndPort()).getOrThrow();
+        root.getList("entries", Tag.TAG_COMPOUND).getCompound(0).getCompound("state").putString("Name",
+                "no_such_mod:block");
+        helper.assertValueEqual(BlueprintText.read(wrap(root), access).error(), BlueprintText.UNREADABLE_KEY,
+                "unknown block");
+        SetupBlueprint unknownPart = new SetupBlueprint(new Vec3i(1, 1, 1), List.of(new SetupBlueprint.Entry(
+                BlockPos.ZERO, Blocks.STONE.defaultBlockState(), Optional.empty(),
+                List.of(new SetupBlueprint.Part(Direction.UP, MaxtechStorage.id("no_such_part"), Optional.empty())))));
+        helper.assertValueEqual(
+                BlueprintText.read(BlueprintText.write(unknownPart, access).orElseThrow(), access).error(),
+                BlueprintText.UNREADABLE_KEY, "unknown part type");
+        ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "blueprint_text_hostile");
+        BlueprintText.forget(player.getUUID());
+        ItemStack item = new ItemStack(SetupContent.ITEM.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, item);
+        BlueprintText.load(player, bomb);
+        helper.assertFalse(item.has(SetupContent.BLUEPRINT.get()), "a bomb loaded");
+        BlueprintText.forget(player.getUUID());
+        helper.succeed();
+    }
+
+    /**
+     * The import packet carries at most {@link BlueprintText#MAX_BYTES} bytes, below the 32767 a payload may hold: a
+     * text of two-byte characters within the character limit but over the byte limit is refused by the reader, and an
+     * over-long text still decodes in the packet codec (to be refused by the reader) instead of throwing, which would
+     * kick the player.
+     */
+    private static void textBytes(GameTestHelper helper) {
+        RegistryAccess access = helper.getLevel().registryAccess();
+        String wide = "\u00e9".repeat(BlueprintText.MAX_BYTES / 2 + 1);
+        helper.assertTrue(wide.length() <= BlueprintText.MAX_LENGTH, "within the character limit");
+        helper.assertValueEqual(BlueprintText.read(wide, access).error(), BlueprintText.TOO_MANY_BYTES_KEY,
+                "non-ASCII over the byte limit");
+        for (String text : List.of("x".repeat(BlueprintText.MAX_LENGTH + 1500), wide)) {
+            FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+            BlueprintText.Import.STREAM_CODEC.encode(buf, new BlueprintText.Import(text));
+            helper.assertValueEqual(BlueprintText.Import.STREAM_CODEC.decode(buf).text(), text, "the packet decoded");
+        }
         helper.succeed();
     }
 

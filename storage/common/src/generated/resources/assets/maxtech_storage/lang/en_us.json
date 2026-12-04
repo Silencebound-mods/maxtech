@@ -4437,6 +4437,7 @@
   "message.maxtech_storage.blueprint_text.not_held": "Hold a blueprint in your main hand to load the text onto it",
   "message.maxtech_storage.blueprint_text.nothing": "Hold a blueprint that holds a group",
   "message.maxtech_storage.blueprint_text.too_long": "The text is too long: %s characters, at most %s",
+  "message.maxtech_storage.blueprint_text.too_many_bytes": "The text is too long to send: %s bytes, at most %s (some characters take several bytes)",
   "message.maxtech_storage.blueprint_text.too_soon": "Wait a moment before loading another blueprint",
   "message.maxtech_storage.blueprint_text.unreadable": "The blueprint could not be read; it may name a block from a mod this game does not have",
   "message.maxtech_storage.board.denied": "You need full access to this network to fulfil requests from it",
