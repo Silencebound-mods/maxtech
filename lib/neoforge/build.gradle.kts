@@ -76,6 +76,8 @@ dependencies {
     }
     // main sees common only as compileOnly (it loads through fml.modFolders); unit tests need it on their classpath.
     testImplementation(project(common.path))
+    // The GameTest selector parsing (PortGameTests) is pure logic with unit tests.
+    testImplementation(sourceSets["gametestShim"].output)
 }
 
 // Common's tests that need the game's registries (the legacy transfer bridge's, the saving shims') skip themselves in
@@ -90,7 +92,7 @@ sourceSets.test {
 tasks.test {
     testClassesDirs += commonTest.output.classesDirs
     include("dev/silencebound/maxtech/lib/neoforge/**", "dev/silencebound/maxtech/lib/shim/transfer/bridge/legacy/**",
-        "dev/silencebound/maxtech/lib/shim/saving/**")
+        "dev/silencebound/maxtech/lib/shim/saving/**", "dev/silencebound/maxtech/lib/shim/gametest/**")
 }
 
 // The vendored transfer api is common's transferJar, nested; only Lib's legacy bridge stays in Lib's own jar.

@@ -33,8 +33,9 @@ import org.slf4j.Logger;
  * 26.1's GameTest server picks tests with {@code --tests <selector>}; 1.21.1's runs every test of the enabled
  * namespaces. The {@value #SELECTOR} system property (build-logic sets it from {@code -Pgametest}) stands in for
  * {@code --tests}: a comma list of {@code <namespace>[:<glob>]}, where {@code *} matches any run of characters and
- * {@code ?} one; a bare namespace selects all its tests. A selector that matches no test fails the run, so a typo in a
- * CI step cannot pass with nothing run.
+ * {@code ?} one; a bare namespace selects all its tests. Nothing else is a wildcard ({@code [} and {@code ]} are
+ * literal, as in flaky-tests.py). An entry that matches no test fails the run, so a typo anywhere in the list cannot
+ * pass with fewer tests run.
  */
 @EventBusSubscriber(modid = "maxtech_lib")
 public final class PortGameTests {
@@ -108,26 +109,37 @@ public final class PortGameTests {
             }
         });
         if (!selected.isEmpty()) {
-            if (functions.isEmpty()) {
-                throw new IllegalStateException("GameTest selector '" + selector + "' matches none of the "
-                        + TESTS.size() + " registered tests");
+            List<String> ids = new ArrayList<>(TESTS.size());
+            TESTS.keySet().forEach(id -> ids.add(id.toString()));
+            List<String> unmatched = unmatched(selector, ids);
+            if (!unmatched.isEmpty()) {
+                throw new IllegalStateException("GameTest selector entry '" + unmatched.get(0) + "' of '" + selector
+                        + "' matches none of the " + TESTS.size() + " registered tests");
             }
             LOGGER.info("GameTest selector '{}' picked {} of {} tests", selector, functions.size(), TESTS.size());
         }
         return functions;
     }
 
-    /** One pattern per comma-separated entry; an entry without a colon is a whole namespace. */
-    static List<Pattern> patterns(String selector) {
-        List<Pattern> patterns = new ArrayList<>();
+    /** The comma-separated entries, trimmed, blanks dropped; an entry without a colon is a whole namespace. */
+    static List<String> entries(String selector) {
+        List<String> entries = new ArrayList<>();
         for (String entry : selector.split(",")) {
             String glob = entry.trim();
-            if (glob.isEmpty()) {
-                continue;
+            if (!glob.isEmpty()) {
+                entries.add(glob.indexOf(':') < 0 ? glob + ":*" : glob);
             }
-            if (glob.indexOf(':') < 0) {
-                glob += ":*";
-            }
+        }
+        return entries;
+    }
+
+    /**
+     * One pattern per entry. Only {@code *} and {@code ?} are wildcards; every other character, {@code [} and {@code ]}
+     * included, matches itself (flaky-tests.py reads the selector the same way).
+     */
+    static List<Pattern> patterns(String selector) {
+        List<Pattern> patterns = new ArrayList<>();
+        for (String glob : entries(selector)) {
             StringBuilder regex = new StringBuilder();
             int literal = 0;
             for (int i = 0; i < glob.length(); i++) {
@@ -141,6 +153,26 @@ public final class PortGameTests {
             patterns.add(Pattern.compile(regex.toString()));
         }
         return patterns;
+    }
+
+    /** The entries of the selector (a bare namespace as {@code ns:*}) that match none of the ids. */
+    static List<String> unmatched(String selector, Collection<String> ids) {
+        List<String> unmatched = new ArrayList<>();
+        List<Pattern> patterns = patterns(selector);
+        List<String> entries = entries(selector);
+        for (int i = 0; i < patterns.size(); i++) {
+            boolean found = false;
+            for (String id : ids) {
+                if (patterns.get(i).matcher(id).matches()) {
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                unmatched.add(entries.get(i));
+            }
+        }
+        return unmatched;
     }
 
     static boolean matches(List<Pattern> patterns, String id) {

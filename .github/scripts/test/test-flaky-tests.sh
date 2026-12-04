@@ -186,6 +186,11 @@ extra=("-Pgametest=maxtech_lib:other_*, maxtech_lib:flaky_t*")
 run_case list lib "$(passed)" 0
 [ "$(outcome list maxtech_lib:flaky_two)" = pass ] || fail "list: second entry not matched"
 [ "$(outcome list maxtech_lib:flaky_one)" = absent ] || fail "list: unmatched test recorded"
+# Only * and ? are wildcards, like PortGameTests: [o] is the literal text, not a character set.
+extra=("-Pgametest=maxtech_lib:flaky_[o]ne,maxtech_lib:flaky_t?o")
+run_case brackets lib "$(passed)" 0
+[ "$(outcome brackets maxtech_lib:flaky_one)" = absent ] || fail "brackets: [o] read as a set"
+[ "$(outcome brackets maxtech_lib:flaky_two)" = pass ] || fail "brackets: ? not a wildcard"
 extra=("-Pgametest=maxtech_lib")
 run_case bare lib "$(passed)" 0
 [ "$(outcome bare maxtech_lib:flaky_one)" = pass ] || fail "bare: namespace selects nothing"
