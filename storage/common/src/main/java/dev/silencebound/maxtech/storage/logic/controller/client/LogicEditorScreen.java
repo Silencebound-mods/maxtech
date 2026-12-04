@@ -201,9 +201,10 @@ public final class LogicEditorScreen extends ExtractScreen {
     // Live values from the server.
     private EditorPayloads.@Nullable Live live;
     // Debugging (canvas batch 3): the run the player wants to see and has not asked the server for yet (-1: none),
-    // when the last debugging request went out, and whether a step's run should show once it arrives.
+    // when the last replay request went out (each kind has its own rate limit), and whether a step's run should show
+    // once it arrives.
     private long wantedRun = -1;
-    private long lastDebugAsk = Long.MIN_VALUE / 2;
+    private long lastReplayAsk = Long.MIN_VALUE / 2;
     private boolean followStep;
     private long stepFrom;
 
@@ -678,7 +679,9 @@ public final class LogicEditorScreen extends ExtractScreen {
         if (Minecraft.getInstance().level == null) {
             return;
         }
-        lastDebugAsk = Minecraft.getInstance().level.getGameTime();
+        if (action == EditorPayloads.DEBUG_REPLAY) {
+            lastReplayAsk = Minecraft.getInstance().level.getGameTime();
+        }
         Platform.get().network().sendToServer(new EditorPayloads.Debug(menu.containerId, action, run));
     }
 
@@ -1703,7 +1706,7 @@ public final class LogicEditorScreen extends ExtractScreen {
         canvas.tick();
         long run = wantedRun;
         if (run >= 0 && Minecraft.getInstance().level != null
-                && Minecraft.getInstance().level.getGameTime() - lastDebugAsk >= LogicEditing.DEBUG_INTERVAL) {
+                && Minecraft.getInstance().level.getGameTime() - lastReplayAsk >= LogicEditing.DEBUG_INTERVAL) {
             // At most one request per DEBUG_INTERVAL: a scrub asks only for the run it rests on.
             wantedRun = -1;
             debug(EditorPayloads.DEBUG_REPLAY, run);

@@ -27,10 +27,14 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -51,6 +55,9 @@ public final class LogicCanvasDebugGameTests {
         register("logic_canvas_debug_step_runs_once", LogicCanvasDebugGameTests::stepRunsOnce);
         register("logic_canvas_debug_replay_bounded", LogicCanvasDebugGameTests::replayBounded);
         register("logic_canvas_debug_needs_access", LogicCanvasDebugGameTests::needsAccess);
+        register("logic_canvas_debug_resume_reads_now", LogicCanvasDebugGameTests::resumeReadsNow);
+        register("logic_canvas_debug_logout_resumes", LogicCanvasDebugGameTests::logoutResumes);
+        register("logic_canvas_debug_gone_editor_swept", LogicCanvasDebugGameTests::goneEditorSwept);
     }
 
     private LogicCanvasDebugGameTests() {
@@ -233,9 +240,10 @@ public final class LogicCanvasDebugGameTests {
     }
 
     /**
-     * Craft access gets no session and so no debugging; a logic player's request without an open editor does nothing; a
-     * request sooner than {@link LogicEditing#DEBUG_INTERVAL} after the last is dropped. Pausing is seen by every open
-     * editor.
+     * Craft access gets no session and so no debugging, and a player lowered to craft access cannot debug from the
+     * editor they still have open; a logic player's request without an open editor does nothing; a request of the same
+     * kind sooner than {@link LogicEditing#DEBUG_INTERVAL} after the last is dropped, another kind is not. Pausing is
+     * seen by every open editor.
      */
     private static void needsAccess(GameTestHelper helper) {
         ServerPlayer owner = near(helper, "ld_owner");
@@ -254,7 +262,10 @@ public final class LogicCanvasDebugGameTests {
                 NetworkGameTests.controllerEntity(helper, NetworkGameTests.at(1)).secured(), "module active"))
                 .thenExecute(() -> {
                     entity.worker().setGraph(0, "Cobble", LogicControllerGameTests.crossesNotify(COBBLE, 100, "full"));
-                    menu(crafter, 25, entity);
+                    LogicControllerMenu crafterMenu = menu(crafter, 25, entity);
+                    // In reach, so only the access level can refuse the crafter below.
+                    helper.assertTrue(entity.stillValid(crafter), "the crafter is in reach");
+                    helper.assertTrue(!crafterMenu.stillValid(crafter), "craft access fails the menu's check");
                     helper.assertTrue(LogicEditing.open(crafter, 25, 0) == null, "craft access opens no editor");
                     helper.assertTrue(LogicEditing.debug(crafter,
                             new EditorPayloads.Debug(25, EditorPayloads.DEBUG_PAUSE, 0)) == null
@@ -267,21 +278,103 @@ public final class LogicCanvasDebugGameTests {
                     present(LogicEditing.open(logician, 26, 0), "the editor");
                     present(LogicEditing.debug(logician, new EditorPayloads.Debug(26, EditorPayloads.DEBUG_REPLAY, 1)),
                             "replay with a session");
+                    helper.assertTrue(
+                            LogicEditing.debug(logician,
+                                    new EditorPayloads.Debug(26, EditorPayloads.DEBUG_REPLAY, 1)) == null,
+                            "the same kind again too soon is dropped");
                     LogicEditing.debug(logician, new EditorPayloads.Debug(26, EditorPayloads.DEBUG_PAUSE, 0));
-                    helper.assertTrue(!entity.worker().debugPaused(0), "a request too soon is dropped");
-                }).thenIdle(LogicEditing.DEBUG_INTERVAL + 1).thenExecute(() -> {
-                    LogicEditing.debug(logician, new EditorPayloads.Debug(26, EditorPayloads.DEBUG_PAUSE, 0));
-                    helper.assertTrue(entity.worker().debugPaused(0), "logic access pauses from the editor");
+                    helper.assertTrue(entity.worker().debugPaused(0), "another kind right after goes through");
                     LogicControllerMenu ownerMenu = menu(owner, 27, entity);
                     present(LogicEditing.open(owner, 27, 0), "a second editor, read-only");
                     if (!(ownerMenu.editorUpdate(1_000_000) instanceof EditorPayloads.Live live)
                             || (live.flags() & EditorPayloads.LIVE_DEBUG_PAUSED) == 0) {
                         throw new GameTestAssertException("the other editor sees the pause");
                     }
+                    NetworkGameTests.controllerEntity(helper, NetworkGameTests.at(1))
+                            .setSecurity(SecuritySettings.DEFAULT.withPlayer(crafter.getUUID(),
+                                    crafter.getGameProfile().getName(), AccessLevel.CRAFT)
+                                    .withPlayer(logician.getUUID(), logician.getGameProfile().getName(),
+                                            AccessLevel.CRAFT));
+                }).thenIdle(LogicEditing.DEBUG_INTERVAL + 1).thenExecute(() -> {
+                    LogicEditing.debug(logician, new EditorPayloads.Debug(26, EditorPayloads.DEBUG_RESUME, 0));
+                    helper.assertTrue(entity.worker().debugPaused(0),
+                            "lowered to craft access, the open editor cannot resume");
                     LogicEditing.close(logician, 26);
                     helper.assertTrue(entity.worker().debugPaused(0), "still paused while the owner looks");
                     LogicEditing.close(owner, 27);
                     helper.assertTrue(!entity.worker().debugPaused(0), "resumed when the last editor closed");
                 }).thenSucceed();
+    }
+
+    /**
+     * A crossing that happened during the pause and still holds at resume fires once after it; one that held already
+     * before the pause does not fire again.
+     */
+    private static void resumeReadsNow(GameTestHelper helper) {
+        ServerPlayer owner = near(helper, "ld_resumer");
+        LogicControllerBlockEntity entity = opened(helper, owner);
+        int[] actions = new int[1];
+        helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity)).thenExecute(() -> {
+            entity.worker().setGraph(0, "Cobble", LogicControllerGameTests.crossesNotify(COBBLE, 100, "full"));
+            menu(owner, 28, entity);
+            present(LogicEditing.open(owner, 28, 0), "the editor");
+        }).thenWaitUntil(() -> helper.assertTrue(entity.worker().runs() > 0, "the rule ran once")).thenExecute(() -> {
+            LogicEditing.debug(owner, new EditorPayloads.Debug(28, EditorPayloads.DEBUG_PAUSE, 0));
+            actions[0] = entity.worker().actions().size();
+            NetworkGameTests.insert(LogicControllerGameTests.network(helper, entity), COBBLE, 200);
+        }).thenIdle(10).thenExecute(() -> {
+            helper.assertValueEqual(entity.worker().actions().size(), actions[0], "paused: no action");
+            LogicEditing.debug(owner, new EditorPayloads.Debug(28, EditorPayloads.DEBUG_RESUME, 0));
+        }).thenWaitUntil(() -> helper.assertValueEqual(entity.worker().actions().size(), actions[0] + 1,
+                "the crossing that still holds fires once after the resume")).thenExecute(() -> {
+                    LogicEditing.debug(owner, new EditorPayloads.Debug(28, EditorPayloads.DEBUG_PAUSE, 0));
+                }).thenIdle(LogicEditing.DEBUG_INTERVAL + 1).thenExecute(() -> {
+                    LogicEditing.debug(owner, new EditorPayloads.Debug(28, EditorPayloads.DEBUG_RESUME, 0));
+                }).thenIdle(10).thenExecute(() -> helper.assertValueEqual(entity.worker().actions().size(),
+                        actions[0] + 1, "a crossing that held before the pause does not fire again"))
+                .thenSucceed();
+    }
+
+    /** The pausing player logs out with the editor open: the rule resumes and its kept runs are dropped at once. */
+    private static void logoutResumes(GameTestHelper helper) {
+        ServerPlayer owner = near(helper, "ld_leaver");
+        LogicControllerBlockEntity entity = opened(helper, owner);
+        helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity)).thenExecute(() -> {
+            entity.worker().setGraph(0, "Cobble", LogicControllerGameTests.crossesNotify(COBBLE, 100, "full"));
+            menu(owner, 29, entity);
+            present(LogicEditing.open(owner, 29, 0), "the editor");
+            LogicEditing.debug(owner, new EditorPayloads.Debug(29, EditorPayloads.DEBUG_PAUSE, 0));
+            helper.assertTrue(entity.worker().debugPaused(0), "paused");
+            owner.disconnect();
+            NeoForge.EVENT_BUS.post(new PlayerEvent.PlayerLoggedOutEvent(owner));
+            helper.assertTrue(!entity.worker().debugPaused(0), "the rule resumes when its pauser logs out");
+            helper.assertTrue(!entity.worker().debugWatched(0), "its kept runs are dropped");
+            // A dimension change leaves a menu open; reach alone would let it stay at the same coordinates.
+            ServerLevel nether = present(helper.getLevel().getServer().getLevel(Level.NETHER), "the nether");
+            ServerPlayer away = NetworkGameTests.player(nether, "ld_traveller");
+            away.setPos(owner.position());
+            helper.assertTrue(entity.stillValid(owner), "in reach here");
+            helper.assertTrue(!entity.stillValid(away), "out of reach in another dimension at the same spot");
+        }).thenSucceed();
+    }
+
+    /**
+     * The backstop: an editor that went away without its menu closing or a logout event (here a player only marked
+     * disconnected) ends the rule's debugging state within a second.
+     */
+    private static void goneEditorSwept(GameTestHelper helper) {
+        ServerPlayer owner = near(helper, "ld_vanisher");
+        LogicControllerBlockEntity entity = opened(helper, owner);
+        helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity)).thenExecute(() -> {
+            entity.worker().setGraph(0, "Cobble", LogicControllerGameTests.crossesNotify(COBBLE, 100, "full"));
+            menu(owner, 30, entity);
+            present(LogicEditing.open(owner, 30, 0), "the editor");
+            LogicEditing.debug(owner, new EditorPayloads.Debug(30, EditorPayloads.DEBUG_PAUSE, 0));
+            helper.assertTrue(entity.worker().debugPaused(0), "paused");
+            owner.disconnect();
+        }).thenWaitUntil(() -> {
+            helper.assertTrue(!entity.worker().debugPaused(0), "the rule resumes once its editor is gone");
+            helper.assertTrue(!entity.worker().debugWatched(0), "its kept runs are dropped");
+        }).thenSucceed();
     }
 }

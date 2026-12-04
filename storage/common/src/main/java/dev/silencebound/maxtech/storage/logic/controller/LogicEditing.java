@@ -74,6 +74,8 @@ public final class LogicEditing {
     public static final int OPEN_INTERVAL = 2;
     /** Ticks between two debugging requests (pause, resume, step, replay) of one player at one controller. */
     public static final int DEBUG_INTERVAL = 2;
+    /** How many debugging action kinds there are ({@code EditorPayloads.DEBUG_*}), each with its own rate limit. */
+    private static final int DEBUG_ACTIONS = EditorPayloads.DEBUG_REPLAY + 1;
 
     private LogicEditing() {
     }
@@ -93,19 +95,27 @@ public final class LogicEditing {
         private final Int2ObjectOpenHashMap<Session> editors = new Int2ObjectOpenHashMap<>();
         private final Object2LongOpenHashMap<UUID> lastOpen = new Object2LongOpenHashMap<>();
         private final Object2LongOpenHashMap<UUID> lastSave = new Object2LongOpenHashMap<>();
-        private final Object2LongOpenHashMap<UUID> lastDebug = new Object2LongOpenHashMap<>();
+        /** Per debugging action kind ({@code EditorPayloads.DEBUG_*}), when each player last asked for it. */
+        private final List<Object2LongOpenHashMap<UUID>> lastDebug = new ArrayList<>();
         /** Every open session, editing or looking, so a graph's debugging state lives while one of them is open. */
         private final List<Session> watchers = new ArrayList<>();
 
         Locks() {
             lastOpen.defaultReturnValue(Long.MIN_VALUE / 2);
             lastSave.defaultReturnValue(Long.MIN_VALUE / 2);
-            lastDebug.defaultReturnValue(Long.MIN_VALUE / 2);
+            for (int action = 0; action < DEBUG_ACTIONS; action++) {
+                Object2LongOpenHashMap<UUID> last = new Object2LongOpenHashMap<>();
+                last.defaultReturnValue(Long.MIN_VALUE / 2);
+                lastDebug.add(last);
+            }
         }
 
-        /** Counts a debugging request; false when the last was less than {@link #DEBUG_INTERVAL} ticks ago. */
-        boolean allowDebug(Player player, long now) {
-            return allow(lastDebug, player.getUUID(), now, DEBUG_INTERVAL);
+        /**
+         * Counts a debugging request of kind {@code action}; false when the player asked for the same kind less than
+         * {@link #DEBUG_INTERVAL} ticks ago, so a replay right after a step still goes through.
+         */
+        boolean allowDebug(Player player, int action, long now) {
+            return allow(lastDebug.get(action), player.getUUID(), now, DEBUG_INTERVAL);
         }
 
         void watch(Session session) {
@@ -296,8 +306,10 @@ public final class LogicEditing {
         LogicControllerMenu menu = menu(player, payload.containerId());
         LogicControllerBlockEntity controller = menu == null ? null : menu.controller();
         Session session = menu == null ? null : menu.session();
-        if (menu == null || controller == null || session == null || !session.open()
-                || !controller.editors().allowDebug(player, player.level().getGameTime())) {
+        int action = payload.action();
+        if (menu == null || controller == null || session == null || !session.open() || action < 0
+                || action >= DEBUG_ACTIONS
+                || !controller.editors().allowDebug(player, action, player.level().getGameTime())) {
             return null;
         }
         LogicWorker worker = controller.worker();
@@ -305,7 +317,7 @@ public final class LogicEditing {
         if (index >= worker.size()) {
             return null;
         }
-        switch (payload.action()) {
+        switch (action) {
             case EditorPayloads.DEBUG_PAUSE -> worker.setDebugPaused(index, true);
             case EditorPayloads.DEBUG_RESUME -> worker.setDebugPaused(index, false);
             case EditorPayloads.DEBUG_STEP -> worker.step(index);
@@ -382,6 +394,16 @@ public final class LogicEditing {
     /** Ends {@code player}'s editor session on menu {@code containerId}. */
     public static void close(Player player, int containerId) {
         if (player.containerMenu instanceof LogicControllerMenu menu && menu.containerId == containerId) {
+            menu.endSession();
+        }
+    }
+
+    /**
+     * {@code player} logged out: vanilla leaves their menu open and never calls its {@code removed}, so their editor
+     * session ends here, which resumes a graph only they paused and drops its kept runs.
+     */
+    public static void loggedOut(Player player) {
+        if (player.containerMenu instanceof LogicControllerMenu menu) {
             menu.endSession();
         }
     }
