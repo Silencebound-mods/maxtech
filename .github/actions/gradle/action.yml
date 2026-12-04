@@ -1,0 +1,19 @@
+name: Gradle for a job next to compile
+description: >-
+  JDK 21 and Gradle for the jobs that run next to `compile` (build.yml): the Gradle user home, with main's build cache,
+  is restored read-only, so a job compiles only what main's cache lacks (the modules a PR changed).
+runs:
+  using: composite
+  steps:
+    - name: Set up JDK 21
+      uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: '21'
+
+    - name: Set up Gradle
+      uses: gradle/actions/setup-gradle@v6
+      with:
+        # Only the compile job saves the Gradle user home; the others restore its entry (setup-gradle falls back to the
+        # newest entry of any job on the runner OS) and would otherwise each store a copy of it.
+        cache-read-only: true

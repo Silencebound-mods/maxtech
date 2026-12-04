@@ -23,6 +23,12 @@ Versions (`gradle/libs.versions.toml`, `gradle/wrapper`): Minecraft 1.21.1, NeoF
 
 - Registry lookups by id on 1.21.1 (`javap -c` of `DefaultedMappedRegistry` in the 21.1.268 merged jar; logic list filter): `BuiltInRegistries.ITEM.get(ResourceLocation)` and `FLUID.get(...)` return the registry's default (air, empty fluid) for an unknown id, never null, and allocate nothing; `item.builtInRegistryHolder().is(TagKey)` then matches tags without allocating (`logic_list_filter_by_item_tag`).
 
+## GameTest selection on 1.21.1 (verified in the NeoForge 21.1.268 sources and patched `GameTestRegistry`, `GameTestServer`, `server.Main`; `-Pgametest` runs)
+
+- 1.21.1's GameTest server has no per-test filter (26.1's `--tests` does not exist). `GameTestHooks.registerGametests` reads `neoforge.enabledGameTestNamespaces` (comma list; unset = every namespace) and hands it to `GameTestRegistry.register(Method, Set<String>)`, which keeps an `@GameTest` method by its template namespace and drops a `@GameTestGenerator`'s functions whose **structure** namespace is not enabled. The server then runs every registered function.
+- `-Pgametest=<ns>[:<glob>][,...]` (build-logic) sets that property to the listed namespaces and `maxtech_lib.gametestSelector` to the whole value; Lib's `PortGameTests` (the 26.1 shim's generator, through which every MaxTech test registers) keeps only the test ids matching an entry (`*` any run, `?` one character, bare namespace = all its tests) and throws when nothing matches. It stands in for 26.1's `--tests`, so it lives in the shim and goes away with it.
+- `GameTestServer.create` throws on an empty test list, and an exception while the server starts (a generator that throws included) is caught by `net.minecraft.server.Main` ("Failed to start the minecraft server") and the JVM exits **0**: `runGameTestServer` passes. CI's `gametests.sh` therefore fails a run whose log lacks `All N required tests passed`. A finished run exits with the number of failed required tests.
+
 ## Saved data files on 1.21.1 (verified in the NeoForge 21.1.268 sources jar)
 
 - `SavedData.save(File, Provider)` (NeoForge-patched) encodes on the calling (server) thread, copies the tag and queues
@@ -1167,6 +1173,16 @@ Facts found while working on the guide that are not about GuideME:
   time limit for work on another thread (worker pool jobs, entity loading of a forced chunk). Such a wait sleeps a few
   ms per `thenWaitUntil` poll and gets a generous tick limit (`worker_pool_commits_on_server_thread`,
   `pipe_showcase_builds_and_clears`); both left `.github/flaky-tests.txt` with this.
+- The same holds for a chunk becoming ticking (verified 2026-12-04, 1.21.1 sources and AE2 19.2.20 bytecode):
+  `ServerChunkCache.isPositionTicking` needs `shouldTickBlocksAt` and the holder's ticking future done, which the
+  chunk system finishes on its threads; a fresh showroom pad in the End took up to about 230 unthrottled ticks under
+  load. AE2 inits a block entity's grid node only once its chunk ticks (`TickHandler.readyBlockEntities` ->
+  `Platform.areBlockEntitiesTicking` -> `isPositionTicking`), so a grid placed in a chunk that does not tick yet stays
+  down. The showcase station tests wait in real time for the pad's chunks to tick before the smoke test starts.
+- The Recipe Book pick plans on the worker pool, so a test that picks again after an undo waits for the session's
+  `planning()` to clear: a pick while the undone pick's plan is still out is refused as busy, as designed.
+- Removing a chest with `setBlock(AIR)` spills its contents as item entities (`Containers.dropContentsOnDestroy`),
+  which drift; empty it first (`Clearable.tryClear`) when a test later looks for item entities nearby.
 - `NeoForge.EVENT_BUS.post(new PlayerEvent.PlayerLoggedOutEvent(player))` in a GameTest runs the mods' logout
   subscribers (used by `crafting_terminal_viewer_transfer` for `CraftingGridMenus.forget`).
 

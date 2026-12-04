@@ -64,6 +64,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -447,6 +448,8 @@ public final class SetupBuildGameTests {
                 helper.absolutePos(template));
         helper.assertValueEqual(copy.status(), SetupCopy.Status.COPIED, "the copy");
         SetupBlueprint blueprint = copy.blueprint().orElseThrow();
+        // Emptied first: a chest removed with its diamonds drops them, and they can drift into the box checked below.
+        Clearable.tryClear(helper.getBlockEntity(template));
         helper.setBlock(template, Blocks.AIR);
         player.getInventory().setItem(0, new ItemStack(Items.CHEST, 3));
         SetupBuild.Job[] job = new SetupBuild.Job[1];

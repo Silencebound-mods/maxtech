@@ -14,7 +14,6 @@ when the log names every failed required test and each is on the list; any other
 {"commit", "run_id", "ref", "kind": "main"|"pr", "results": {test: "pass"|"failed_then_passed"|"failed"}} with only
 listed tests, also when none ran.
 """
-import fnmatch
 import io
 import json
 import os
@@ -94,12 +93,27 @@ def save(path, doc):
         f.write("\n")
 
 
+def glob_match(test, glob):
+    """Only * and ? are wildcards; [ and ] match themselves, as in PortGameTests (fnmatch would read [..] as a set)."""
+    regex = "".join(".*" if c == "*" else "." if c == "?" else re.escape(c) for c in glob)
+    return re.fullmatch(regex, test, re.DOTALL) is not None
+
+
+def selected(test, pattern):
+    """Whether -Pgametest's selector picks the test: a comma list of <namespace>[:<glob>], as PortGameTests reads it."""
+    for entry in pattern.split(","):
+        entry = entry.strip()
+        if entry and glob_match(test, entry if ":" in entry else entry + ":*"):
+            return True
+    return False
+
+
 def first(results_path, list_path, log_path, mod_id, pattern, status):
     """Records the first run of a mod's GameTests and prints the listed tests to retry."""
     listed = read_list(list_path)
     doc = load(results_path)
     lines = read_log(log_path)
-    ran = [t for t in sorted(listed) if t.startswith(mod_id + ":") and fnmatch.fnmatchcase(t, pattern)]
+    ran = [t for t in sorted(listed) if t.startswith(mod_id + ":") and selected(t, pattern)]
     retry = []
     if status == 0:
         for test in ran:
