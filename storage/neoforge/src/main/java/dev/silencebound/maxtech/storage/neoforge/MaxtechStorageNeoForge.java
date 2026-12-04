@@ -14,10 +14,13 @@ import dev.silencebound.maxtech.storage.neoforge.compat.curios.CuriosGoggles;
 import dev.silencebound.maxtech.storage.neoforge.compat.curios.CuriosSlots;
 import dev.silencebound.maxtech.storage.neoforge.compat.ftbquests.FtbQuestsCompat;
 import dev.silencebound.maxtech.storage.neoforge.compat.ftbquests.FtbQuestsLang;
+import dev.silencebound.maxtech.storage.neoforge.compat.enderio.EnderIoDetect;
 import dev.silencebound.maxtech.storage.neoforge.compat.farmersdelight.FarmersDelightDetect;
 import dev.silencebound.maxtech.storage.neoforge.compat.industrialforegoing.IndustrialForegoingDetect;
 import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.ChemicalCellContent;
 import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.MekanismDetect;
+import dev.silencebound.maxtech.storage.neoforge.compat.oritech.OritechDetect;
+import dev.silencebound.maxtech.storage.neoforge.compat.pneumaticcraft.PneumaticCraftDetect;
 import dev.silencebound.maxtech.storage.neoforge.compat.polymorph.PolymorphCompat;
 import dev.silencebound.maxtech.storage.neoforge.compat.refinedstorage.RefinedStorageCompat;
 import dev.silencebound.maxtech.storage.neoforge.compat.thaumaturge.EssentiaCellContent;
@@ -60,6 +63,15 @@ public final class MaxtechStorageNeoForge {
         }
         if (ModList.get().isLoaded(IndustrialForegoingDetect.MOD_ID)) {
             IndustrialForegoingDetect.register();
+        }
+        if (ModList.get().isLoaded(PneumaticCraftDetect.MOD_ID)) {
+            PneumaticCraftDetect.register();
+        }
+        if (ModList.get().isLoaded(EnderIoDetect.MOD_ID)) {
+            EnderIoDetect.register();
+        }
+        if (ModList.get().isLoaded(OritechDetect.MOD_ID)) {
+            OritechDetect.register();
         }
         RefinedStorageCompat.init();
         PolymorphCompat.install(ModList.get().isLoaded(PolymorphCompat.MOD_ID));

@@ -9,6 +9,11 @@ plugins {
  */
 fun machineRecipeMod(flag: String, mod: String, vararg libraries: String) {
     dependencies.add("compileOnly", dependencies.create(mod).apply { (this as ModuleDependency).isTransitive = false })
+    // Some mods' recipe classes extend types of libraries nested in their jar (Ender IO's EnderCore); javac needs them.
+    val jar = configurations.detachedConfiguration(dependencies.create(mod)).apply { isTransitive = false }
+    dependencies.add("compileOnly", files(provider {
+        zipTree(jar.singleFile).matching { include("META-INF/jarjar/*.jar") }.files
+    }))
     val enabled = providers.gradleProperty(flag).map { it.trim().toBoolean() }.getOrElse(false) &&
         gradle.startParameter.taskNames.none { it.contains("runData") }
     if (enabled) {
@@ -246,12 +251,25 @@ dependencies {
     // bundled, and joins the dev client, server and GameTest runs only with its with<Mod>=true flag (the
     // <mod>_detect_* GameTests, with Storage's whole suite since -Pgametest picks a namespace only), bringing the
     // libraries it requires; never datagen or the jar. With Titanium loaded (Industrial Foregoing) the GameTests that
-    // join a mock player fail on Titanium's titanium:reward_sync payload; only the detect tests count in such a run.
+    // join a mock player fail on Titanium's titanium:reward_sync payload, and with Ender IO a mock player changing
+    // dimension crashes the server (enderio:sync_travel_data); only the detect tests count in such runs.
     machineRecipeMod("withFarmersDelight", "maven.modrinth:farmers-delight:XTVZDOol") // 1.21.1-1.3.4, MIT
     machineRecipeMod(
         "withIndustrialForegoing",
         "maven.modrinth:industrial-foregoing:6gPw1w5Z", // 1.21-3.6.40, MIT
         "maven.modrinth:titanium:fsFYHbBa",
+    )
+    // PneumaticCraft: Repressurized is GPL-3.0: compiled against only, nothing copied.
+    machineRecipeMod("withPneumaticCraft", "maven.modrinth:pneumaticcraft-repressurized:C6xCLJPt") // 8.2.24, GPL-3.0
+    machineRecipeMod("withEnderIo", "maven.modrinth:enderio:dwJgjnxp") // 8.2.14-beta, Unlicense; EnderCore nested
+    // Oritech's recipes hold Architectury fluid stacks, so Architectury is compiled against too. Athena is client only.
+    compileOnly(libs.architectury.neoforge) { isTransitive = false }
+    machineRecipeMod(
+        "withOritech",
+        "maven.modrinth:oritech:tFKESmg1", // 1.2.14, CC0
+        "dev.architectury:architectury-neoforge:13.0.6",
+        "maven.modrinth:geckolib:k7D9pAsm",
+        "maven.modrinth:athena-ctm:dJgL278E",
     )
     // Unit tests run inside FML with both mods loaded; they compile against both.
     testImplementation(project(":storage:common"))

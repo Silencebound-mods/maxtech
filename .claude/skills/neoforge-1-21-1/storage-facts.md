@@ -2001,6 +2001,24 @@ The 26.1 sections below hold for 1.21.1 except for these points.
   fields `input` (`List<Ingredient>`), `inputFluid` (`SizedFluidIngredient`), `output` (`Optional<ItemStack>`) and
   `outputFluid` (`Optional<FluidStack>`); the block and recipe type are both `industrialforegoing:dissolution_chamber`.
   With Titanium (`1.21-4.0.57`) loaded, GameTests that join a mock player fail on its `titanium:reward_sync` payload.
+- PneumaticCraft 8.2.24 (javap of its api, `pneumaticcraft_detect_machines`): `PressureChamberRecipe.getInputs()`
+  (`SizedIngredient`) and `getOutputs()`; `ThermoPlantRecipe.getInputItem()`/`getInputFluid()` (Optional),
+  `getOutputItem()`/`getOutputFluid()`; `RefineryRecipe.getInput()` and `getOutputs()` (one recipe per output count:
+  `refinery/oil_2`..`oil_4`); `FluidMixerRecipe.getInput1()`/`getInput2()`. Types `pneumaticcraft:pressure_chamber`,
+  `thermo_plant`, `refinery`, `fluid_mixer`; blocks `pressure_chamber_interface`, `thermopneumatic_processing_plant`,
+  `refinery`, `fluid_mixer`.
+- Ender IO 8.2.14-beta (its sources jar, `enderio_detect_machines`): recipe classes live in the main jar
+  (`content.machines.alloy.AlloySmeltingRecipe` with `inputs()` as `SizedIngredient`, `sag_mill.SagMillingRecipe` with
+  `outputs()` of `OutputItem(output, chance, isOptional)` whose `getItemStack()` is empty for a tag naming no item,
+  `slicer.SlicingRecipe(output, inputs, energy)`) and implement EnderCore types, which ship nested in its jar, so the
+  compile classpath takes the nested jars. Types `enderio:alloy_smelting`, `sag_milling`, `slicing`; the vat's output
+  amount depends on the reagents. With Ender IO loaded a mock player changing dimension crashes the GameTest server
+  (`enderio:sync_travel_data` may not be sent).
+- Oritech 1.2.14 (javap, `oritech_detect_machines`): every machine recipe is `rearth.oritech.init.recipes.OritechRecipe`
+  (`getInputs()`, `getResults()`, `getFluidInput()` (`@Nullable`), `getFluidOutputs()` as Architectury `FluidStack`s
+  in mB on NeoForge). A recipe without a fluid has a `FluidIngredient` of `minecraft:empty` with amount 0 whose
+  `isEmpty()` is false; `SizedFluidIngredient.of(Fluids.EMPTY, n)` throws. Types `oritech:<name>` (`grinder` runs in
+  the `fragment_forge_block`); machine blocks end in `_block`.
 - Lib's shim `StacksResourceHandler` (1.21.1 transfer): `onContentsChanged(index, previous)` runs once per changed index
   when the root transaction commits (`onRootCommit`), and directly on `set`; a handler that turns its input into output
   there (the GameTest sawmill) sees only committed inserts. Verified in `lib.shim.transfer.StacksResourceHandler`.
