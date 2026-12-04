@@ -46,6 +46,9 @@ public final class MachineDetectGameTests {
         mod("pneumaticcraft", "pressure_chamber_interface", MachineDetectGameTests::pneumaticCraft);
         mod("enderio", "sag_mill", MachineDetectGameTests::enderIo);
         mod("oritech", "foundry_block", MachineDetectGameTests::oritech);
+        mod("actuallyadditions", "crusher", MachineDetectGameTests::actuallyAdditions);
+        mod("immersiveengineering", "metal_press", MachineDetectGameTests::immersiveEngineering);
+        mod("mysticalagriculture", "seed_reprocessor", MachineDetectGameTests::mysticalAgriculture);
     }
 
     private MachineDetectGameTests() {
@@ -186,6 +189,55 @@ public final class MachineDetectGameTests {
         helper.assertTrue(biodiesel.picked().get(1).type() == ResourceTypes.FLUID, "biofuel as a fluid");
         helper.assertValueEqual(biodiesel.outputs().getFirst().amount(), 500L, "500 mB of diesel");
         helper.assertValueEqual(biodiesel.outputs().size(), 2, "diesel and naphtha");
+        helper.succeed();
+    }
+
+    private static void actuallyAdditions(GameTestHelper helper) {
+        ResourceLocation crushing = id("actuallyadditions", "crushing");
+        helper.assertTrue(WorkerRecipeTypes.runs(id("actuallyadditions", "crusher_double"), crushing),
+                "the double crusher");
+        DetectedRecipe copper = recipe(helper, crushing, id("actuallyadditions", "crushing/copper_ore"));
+        helper.assertValueEqual(copper.outputs().size(), 2, "raw copper and a chance of gold");
+        helper.assertTrue(Math.abs(copper.outputs().get(1).chance() - 0.05f) < 1e-4f, "gold at 5%");
+        DetectedRecipe canola = recipe(helper, id("actuallyadditions", "pressing"),
+                id("actuallyadditions", "pressing/canola"));
+        helper.assertTrue(canola.outputs().getFirst().key().type() == ResourceTypes.FLUID, "presses oil");
+        helper.assertValueEqual(canola.outputs().getFirst().amount(), 80L, "80 mB of oil");
+        DetectedRecipe refined = recipe(helper, id("actuallyadditions", "fermenting"),
+                id("actuallyadditions", "fermenting/refined_canola"));
+        helper.assertTrue(refined.picked().getFirst().type() == ResourceTypes.FLUID, "ferments a fluid");
+        helper.succeed();
+    }
+
+    private static void immersiveEngineering(GameTestHelper helper) {
+        ResourceLocation press = id("immersiveengineering", "metal_press");
+        ResourceLocation coke = id("immersiveengineering", "coke_oven");
+        helper.assertTrue(WorkerRecipeTypes.runs(press, press), "the metal press");
+        helper.assertTrue(WorkerRecipeTypes.runs(id("immersiveengineering", "alloy_smelter"),
+                id("immersiveengineering", "alloy")), "the kiln alloys");
+        DetectedRecipe rod = recipe(helper, press, id("immersiveengineering", "metalpress/blaze_rod"));
+        helper.assertValueEqual(rod.inputs().getFirst().amount(), 5L, "five blaze powder");
+        helper.assertTrue(rod.inputs().get(1).returned(), "the mold comes back");
+        DetectedRecipe cokeRecipe = recipe(helper, coke, id("immersiveengineering", "cokeoven/coke"));
+        helper.assertValueEqual(cokeRecipe.inputs().getFirst().amount(), 16L, "sixteen coal");
+        helper.assertTrue(cokeRecipe.outputs().get(1).key().type() == ResourceTypes.FLUID, "creosote");
+        helper.assertValueEqual(cokeRecipe.outputs().get(1).amount(), 500L, "500 mB of creosote");
+        DetectedRecipe glow = recipe(helper, id("immersiveengineering", "crusher"),
+                id("immersiveengineering", "crusher/glowstone"));
+        helper.assertValueEqual(glow.outputs().getFirst().amount(), 4L, "four glowstone dust");
+        helper.succeed();
+    }
+
+    private static void mysticalAgriculture(GameTestHelper helper) {
+        ResourceLocation reprocessor = id("mysticalagriculture", "reprocessor");
+        helper.assertTrue(WorkerRecipeTypes.runs(id("mysticalagriculture", "seed_reprocessor"), reprocessor),
+                "the reprocessor");
+        helper.assertTrue(WorkerRecipeTypes.runs(id("mysticalagriculture", "furnace"),
+                ResourceLocation.withDefaultNamespace("smelting")), "the essence furnace smelts");
+        List<DetectedRecipe> read = WorkerRecipeIndex.of(helper.getLevel().getServer()).type(reprocessor).recipes();
+        helper.assertTrue(!read.isEmpty(), "reprocessor recipes are read");
+        DetectedRecipe first = read.getFirst();
+        helper.assertTrue(first.inputs().size() == 1 && first.outputs().size() == 1, "a seed to essence");
         helper.succeed();
     }
 }

@@ -2019,6 +2019,21 @@ The 26.1 sections below hold for 1.21.1 except for these points.
   in mB on NeoForge). A recipe without a fluid has a `FluidIngredient` of `minecraft:empty` with amount 0 whose
   `isEmpty()` is false; `SizedFluidIngredient.of(Fluids.EMPTY, n)` throws. Types `oritech:<name>` (`grinder` runs in
   the `fragment_forge_block`); machine blocks end in `_block`.
+- Actually Additions 1.3.26 (javap, `actuallyadditions_detect_machines`): types `actuallyadditions:crushing`
+  (`CrushingRecipe.getInput()`, `getOutputOne()`/`getFirstChance()`, `getOutputTwo()`/`getSecondChance()`), `pressing`
+  (`getInput()` item, `getOutput()` `FluidStack`) and `fermenting` (`getInput()`/`getOutput()` `FluidStack`); blocks
+  `crusher`, `crusher_double`, `canola_press`, `fermenting_barrel`.
+- Immersive Engineering 12.4.2-194 (javap of `blusunrize.immersiveengineering.api.crafting`,
+  `immersiveengineering_detect_machines`): recipes have public final fields (`IngredientWithSize` with
+  `getBaseIngredient()`/`getCount()`, `TagOutput.get()`, `TagOutputList.get()`, `StackWithChance(stack, chance)`);
+  `CokeOvenRecipe.creosoteOutput` is mB of `immersiveengineering:creosote`; `MetalPressRecipe.mold` is an `Item`. Types
+  `immersiveengineering:<crusher|metal_press|arc_furnace|alloy|blast_furnace|coke_oven|squeezer|fermenter|refinery|
+  mixer|bottling_machine|sawmill>`; every block of a multiblock has the multiblock's id (`alloy_smelter` is the kiln).
+  Recipe files sit in folders without underscores (`metalpress/`, `cokeoven/`).
+- Mystical Agriculture 8.0.29 (`mysticalagriculture_detect_machines`): machines are single blocks with upgrade items,
+  `mysticalagriculture:seed_reprocessor` (type `mysticalagriculture:reprocessor`, generated recipes the generic reader
+  reads) and `furnace` (vanilla smelting). With it loaded, mock players fail on its
+  `mysticalagriculture:sync_essence_vessel_colors` payload.
 - Lib's shim `StacksResourceHandler` (1.21.1 transfer): `onContentsChanged(index, previous)` runs once per changed index
   when the root transaction commits (`onRootCommit`), and directly on `set`; a handler that turns its input into output
   there (the GameTest sawmill) sees only committed inserts. Verified in `lib.shim.transfer.StacksResourceHandler`.
