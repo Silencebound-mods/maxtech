@@ -54,6 +54,12 @@ public final class RunRecorder {
         return size;
     }
 
+    /** Whether the runs kept are {@code evaluator}'s, so their slots and positions are its own. */
+    @SuppressWarnings("ReferenceEquality") // one recorder follows one evaluator object
+    public boolean follows(LogicEvaluator<?> evaluator) {
+        return evaluator == this.evaluator;
+    }
+
     /** Forgets every run. */
     public void clear() {
         size = 0;

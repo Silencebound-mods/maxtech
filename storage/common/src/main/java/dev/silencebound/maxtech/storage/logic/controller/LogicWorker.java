@@ -1162,13 +1162,20 @@ public final class LogicWorker
         return true;
     }
 
-    /** The runs graph {@code index} kept for an open editor; empty while nobody watches it. */
+    /**
+     * The runs graph {@code index} kept for an open editor; empty while nobody watches it, and after a save or revert
+     * until the new version first runs (runs of the old version name its slots and nodes, not the new one's).
+     */
     public Optional<RunRecorder> recorder(int index) {
         if (index < 0 || index >= graphs.size()) {
             return Optional.empty();
         }
-        Debug debug = graphs.get(index).debug;
-        return debug == null ? Optional.empty() : Optional.of(debug.recorder);
+        Graph graph = graphs.get(index);
+        Debug debug = graph.debug;
+        LogicEvaluator<LogicKey> evaluator = graph.evaluator;
+        return debug == null || evaluator == null || !debug.recorder.follows(evaluator)
+                ? Optional.empty()
+                : Optional.of(debug.recorder);
     }
 
     /** Switches graph {@code index} on or off; a graph switched on reads everything once. */

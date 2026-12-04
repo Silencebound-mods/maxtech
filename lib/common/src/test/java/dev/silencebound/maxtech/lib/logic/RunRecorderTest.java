@@ -88,6 +88,7 @@ class RunRecorderTest {
         second.run(host, 2);
         recorder.record(second, 2, 0);
         assertEquals(1, recorder.size(), "runs of the old version are gone");
+        assertTrue(recorder.follows(second) && !recorder.follows(first), "it follows the new evaluator");
         assertEquals(2, recorder.gameTime(0));
     }
 }
