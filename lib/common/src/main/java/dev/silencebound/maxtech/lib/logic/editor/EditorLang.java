@@ -48,6 +48,9 @@ public final class EditorLang {
     // Sub-rules (canvas batch 2).
     public static final String TOOL_SUBRULE = key("tool_subrule",
             "Make the selected nodes a sub-rule: one node whose ports are the wires crossing the selection");
+    // Sticky notes and reroute points (canvas batch 3).
+    public static final String TOOL_NOTE = key("tool_note",
+            "Add a sticky note. Double-click a note to edit it, drag to move it, Del removes it. Double-click a wire to bend it; drag the point, double-click it to remove.");
     public static final String SUBRULE_DEFAULT = key("subrule_default", "Sub-rule %s");
     public static final String SUBRULE_MADE = key("subrule_made", "Made a sub-rule; double-click it to see inside");
     public static final String SUBRULES = key("subrules", "Sub-rules");

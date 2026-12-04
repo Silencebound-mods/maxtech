@@ -114,10 +114,21 @@ class SavingShimsTest {
                 .getInt("count");
     }
 
+    /**
+     * Loads and lets NeoForge's temp file cleanup, queued by the read, finish: it lists the folder on another thread
+     * and fails when a file there goes meanwhile (the save below writes and renames temp files), and a failure stops
+     * the whole IO worker chain.
+     */
+    private static Counter loadCounter(DimensionDataStorage storage) {
+        Counter loaded = SavedDataType.computeIfAbsent(storage, COUNTER);
+        IOUtilities.waitUntilIOWorkerComplete();
+        return loaded;
+    }
+
     private static Counter startAndSave(Path folder) {
         // no data fixer: the shim's factory has no fix type, so the storage never uses one
         var storage = new DimensionDataStorage(folder.toFile(), null, REGISTRIES);
-        Counter loaded = SavedDataType.computeIfAbsent(storage, COUNTER);
+        Counter loaded = loadCounter(storage);
         loaded.setDirty();
         storage.save();
         IOUtilities.waitUntilIOWorkerComplete();
@@ -138,7 +149,7 @@ class SavingShimsTest {
         data.putInt("count", 5);
         Path file = writeFile(folder, data);
         var storage = new DimensionDataStorage(folder.toFile(), null, REGISTRIES);
-        Counter loaded = SavedDataType.computeIfAbsent(storage, COUNTER);
+        Counter loaded = loadCounter(storage);
         assertEquals(5, loaded.count);
         assertTrue(!loaded.keepsUnreadableFile());
         loaded.setDirty();
@@ -153,7 +164,7 @@ class SavingShimsTest {
         broken.putString("count", "not a number");
         Path file = writeFile(folder, broken);
         var storage = new DimensionDataStorage(folder.toFile(), null, REGISTRIES);
-        Counter fresh = SavedDataType.computeIfAbsent(storage, COUNTER);
+        Counter fresh = loadCounter(storage);
         assertEquals(0, fresh.count);
         assertTrue(fresh.keepsUnreadableFile());
         fresh.setDirty();
