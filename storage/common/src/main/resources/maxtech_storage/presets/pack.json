@@ -290,5 +290,6 @@
   "crafting.recipeLibrary.recipeDataEntries": 64,
   "crafting.recordTimeoutSeconds": 300,
   "holograms.energyPerProjector": 10,
-  "holograms.energyPerPanelBlock": 4
+  "holograms.energyPerPanelBlock": 4,
+  "holograms.logicUpdatesPerSecond": 4
 }
