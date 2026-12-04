@@ -322,7 +322,11 @@ public final class BookPickGameTests {
             helper.assertTrue(undo(player, 61), "undo");
             Recipe held = core(helper).book().get(picked[0]).orElse(null);
             helper.assertTrue(held != null && !held.enabled(), "still in the book, switched off again");
-        }).thenIdle(1).thenExecute(() -> {
+        }).thenWaitUntil(() -> {
+            // The undone pick's plan runs on the worker pool until it comes back; a pick meanwhile is refused as busy.
+            CraftingSession session = RequestContent.session(player, 61);
+            helper.assertTrue(session != null && !session.planning(), "the undone pick's plan came back");
+        }).thenExecute(() -> {
             helper.assertTrue(pick(player, 61, picked[0]), "picked again");
             helper.assertTrue(BookList.setPriority(network(helper), picked[0], 5), "someone changes it");
         }).thenIdle(1).thenExecute(() -> {

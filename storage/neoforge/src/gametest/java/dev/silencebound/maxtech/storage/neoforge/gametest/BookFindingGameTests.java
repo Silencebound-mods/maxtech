@@ -35,6 +35,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -103,6 +104,17 @@ public final class BookFindingGameTests {
         return BookList.View.ALL.withQuery(text);
     }
 
+    /** Whether one of {@code row}'s inputs is an item whose id contains {@code text}. */
+    private static boolean takes(BookList.Row row, String text) {
+        for (StoredKey<?> input : row.picked()) {
+            if (input.key() instanceof ItemKey item
+                    && BuiltInRegistries.ITEM.getKey(item.item()).getPath().contains(text)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Search tags pick outputs, inputs, machines, mods and tags; without "all machines" only the furnace the interface
      * faces lists recipes, with it the blast furnace too, greyed; grouped, the iron ingot is one entry whose preferred
@@ -116,9 +128,9 @@ public final class BookFindingGameTests {
                     NetworkState network = BookTabGameTests.network(helper);
                     List<BookList.Row> raw = BookList.shown(network, query(">iron_ingot <raw_iron"));
                     helper.assertTrue(!raw.isEmpty(), "smelting raw iron found");
+                    // An input term matches part of an id, as in JEI: Create's crushed raw iron counts too.
                     for (BookList.Row row : raw) {
-                        helper.assertTrue(row.recipe().map(id -> id.getPath().contains("raw_iron")).orElse(false),
-                                "every row takes raw iron: " + row.recipe());
+                        helper.assertTrue(takes(row, "raw_iron"), "every row takes raw iron: " + row.recipe());
                     }
                     helper.assertTrue(BookList.shown(network, query("<iron_ingot >raw_iron")).isEmpty(),
                             "nothing smelts an ingot into raw iron");
@@ -144,7 +156,10 @@ public final class BookFindingGameTests {
                     var first = groups.getFirst().variants().getFirst();
                     helper.assertValueEqual(first.row().worker(), BLAST, "the blast furnace is preferred");
                     helper.assertValueEqual(first.rank(), 0, "first in the smelting list");
-                    helper.assertValueEqual(first.sources(), List.of("minecraft"), "its source mod");
+                    // With Create its crushed raw iron's blasting can come first: the variants of one machine keep
+                    // the order they came in.
+                    helper.assertValueEqual(first.sources(), List.of(first.row().recipe().orElseThrow().getNamespace()),
+                            "its source mod");
 
                     helper.assertTrue(!BookList.shown(network, query("<#iron_ores >iron_ingot")).isEmpty(),
                             "<#: a tag of an input");
