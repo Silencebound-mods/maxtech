@@ -94,12 +94,21 @@ def save(path, doc):
         f.write("\n")
 
 
+def selected(test, pattern):
+    """Whether -Pgametest's selector picks the test: a comma list of <namespace>[:<glob>], as PortGameTests reads it."""
+    for entry in pattern.split(","):
+        entry = entry.strip()
+        if entry and fnmatch.fnmatchcase(test, entry if ":" in entry else entry + ":*"):
+            return True
+    return False
+
+
 def first(results_path, list_path, log_path, mod_id, pattern, status):
     """Records the first run of a mod's GameTests and prints the listed tests to retry."""
     listed = read_list(list_path)
     doc = load(results_path)
     lines = read_log(log_path)
-    ran = [t for t in sorted(listed) if t.startswith(mod_id + ":") and fnmatch.fnmatchcase(t, pattern)]
+    ran = [t for t in sorted(listed) if t.startswith(mod_id + ":") and selected(t, pattern)]
     retry = []
     if status == 0:
         for test in ran:

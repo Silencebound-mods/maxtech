@@ -4,7 +4,9 @@
 # on .github/flaky-tests.txt, each is run once more on its own; green on all retries
 # passes with a "Flaky test retried" warning. Anything else exits with the run's status. The listed tests' outcomes go
 # to $RUNNER_TEMP/flaky-results.json (flaky-tests.py). More than FLAKY_MAX_RETRIES (default 3) listed failures in one
-# step is no flake but a broken run: no retries. GRADLEW and FLAKY_LIST override the defaults for the tests.
+# step is no flake but a broken run: no retries. A run that ends without the GameTest server's result line fails:
+# 1.21.1's server Main logs a startup crash (a test registration error, a -Pgametest that selects nothing) and exits 0.
+# GRADLEW and FLAKY_LIST override the defaults for the tests.
 set -euo pipefail
 mod="$1"
 shift
@@ -35,6 +37,10 @@ done
 
 status=0
 run "$tmp/gametests-$mod.log" ${args[@]+"${args[@]}"} || status=$?
+if [ "$status" -eq 0 ] && ! grep -qE 'GameTestServer\]: All [0-9]+ required tests passed' "$tmp/gametests-$mod.log"; then
+    echo "::error title=GameTests::the GameTest server ended without a result: it failed to start or selected no test"
+    exit 1
+fi
 # A broken list or script never changes Gradle's result; it only costs the retry (the script tests check the list).
 if ! retry=$(flaky first "$results" "$list" "$tmp/gametests-$mod.log" "maxtech_$mod" "$pattern" "$status"); then
     echo "::warning title=Flaky test list::flaky-tests.py failed; no retry, Gradle's status stands"
@@ -51,8 +57,7 @@ if [ "$count" -gt "$max" ]; then
     exit "$status"
 fi
 
-# The retry keeps every argument but the test pattern. On 1.21.1 -Pgametest selects a namespace only, so a retry runs
-# the mod's whole suite again and reads the retried test's result from it.
+# The retry keeps every argument but the test pattern and runs the one test (-Pgametest=<namespace:test>).
 others=()
 for arg in ${args[@]+"${args[@]}"}; do
     case "$arg" in

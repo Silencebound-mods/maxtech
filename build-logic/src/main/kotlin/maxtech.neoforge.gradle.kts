@@ -141,11 +141,16 @@ neoForge {
         }
         register("gameTestServer") {
             type = "gameTestServer"
-            // 1.21.1's GameTest server has no per-test filter. -Pgametest=<namespace> sets NeoForge's
-            // neoforge.enabledGameTestNamespaces (GameTestHooks); the default is this mod's namespace, so a mod's run
-            // has its own tests only. A `<namespace>:<pattern>` is cut to the namespace. CI passes nothing.
-            systemProperty("neoforge.enabledGameTestNamespaces",
-                providers.gradleProperty("gametest").map { it.substringBefore(':') }.orElse(modId).get())
+            // -Pgametest=<selector> picks tests like 26.1's `--tests`: a comma list of `<namespace>[:<glob>]`
+            // (`maxtech_storage:ae2_*,maxtech_storage:showcase_bridge_ae2`). 1.21.1's GameTest server has no test
+            // filter of its own, so the namespaces go to NeoForge's neoforge.enabledGameTestNamespaces (GameTestHooks)
+            // and the whole selector to Lib's GameTest shim (PortGameTests), which registers only the matching tests.
+            // Without it a mod's run has its own namespace's tests only.
+            val selector = providers.gradleProperty("gametest").orNull
+            systemProperty("neoforge.enabledGameTestNamespaces", selector
+                ?.split(',')?.map { it.trim().substringBefore(':') }?.filter { it.isNotEmpty() }?.distinct()
+                ?.joinToString(",") ?: modId)
+            selector?.let { systemProperty("maxtech_lib.gametestSelector", it) }
             // -Pgametest.jfr=<file.jfr> records a Java Flight Recording of the run for profiling (the perf skill).
             jvmArguments.addAll(providers.gradleProperty("gametest.jfr")
                 .map { listOf("-XX:StartFlightRecording=settings=profile,filename=$it") }

@@ -182,7 +182,19 @@ extra=("-Pgametest=maxtech_lib:flaky_o*")
 run_case pattern lib "$(passed)" 0
 [ "$(outcome pattern maxtech_lib:flaky_one)" = pass ] || fail "pattern: matched test not recorded"
 [ "$(outcome pattern maxtech_lib:flaky_two)" = absent ] || fail "pattern: unmatched test recorded"
+extra=("-Pgametest=maxtech_lib:other_*, maxtech_lib:flaky_t*")
+run_case list lib "$(passed)" 0
+[ "$(outcome list maxtech_lib:flaky_two)" = pass ] || fail "list: second entry not matched"
+[ "$(outcome list maxtech_lib:flaky_one)" = absent ] || fail "list: unmatched test recorded"
+extra=("-Pgametest=maxtech_lib")
+run_case bare lib "$(passed)" 0
+[ "$(outcome bare maxtech_lib:flaky_one)" = pass ] || fail "bare: namespace selects nothing"
 extra=()
+
+# A run without the server's result line (a startup crash, a selector that matches nothing) fails though Gradle passed.
+run_case noresult lib "[12:00:00] [main/ERROR] [minecraft/Main]: Failed to start the minecraft server" 0
+[ "$status" = 1 ] || fail "noresult: status $status"
+[ "$calls" = 1 ] || fail "noresult: retried"
 
 # Stats JSON shape.
 python3 - "$tmp/retry/temp/flaky-results.json" <<'EOF' || fail "stats JSON shape"

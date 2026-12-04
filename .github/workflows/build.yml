@@ -28,24 +28,30 @@ defaults:
     shell: bash
 
 jobs:
-  build:
-    name: build
+  # What runs when (see .claude/skills/pr-flow/SKILL.md):
+  # - docs-only PR or push: conflict markers (and the doc size guard on PRs) only;
+  # - other PR or merge-queue entry: build always; GameTests and datagen for the flagged mods (a lib change flags
+  #   storage and farms too, except a client-only lib change: build and Lib datagen, no GameTests; see
+  #   changed-areas.sh);
+  # - push to main: conflict markers and build (the build is skipped for docs-only commits);
+  # - nightly and manual runs: everything, including datagen and the dedicated-server smoke.
+  # `compile` runs the checks and one `./gradlew build`; then the GameTest jobs (one per suite), datagen and the server
+  # smoke run side by side. Branch protection requires the `build` check: the last job, which fails when any job before
+  # it failed or was cancelled.
+  compile:
+    name: compile
     # GitHub-hosted runners only (owner 2026-11-25): nothing to maintain, and fork pull requests run like any other.
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
     outputs:
-      perf: ${{ steps.perf.outputs.found }}
+      docs_only: ${{ steps.areas.outputs.docs_only }}
+      lib: ${{ steps.areas.outputs.lib }}
+      lib_client: ${{ steps.areas.outputs.lib_client }}
+      storage: ${{ steps.areas.outputs.storage }}
+      farms: ${{ steps.areas.outputs.farms }}
+      gametests: ${{ steps.plan.outputs.gametests }}
     env:
-      # What runs when (see .claude/skills/pr-flow/SKILL.md):
-      # - docs-only PR or push: conflict markers (and the doc size guard on PRs) only;
-      # - other PR or merge-queue entry: build always; GameTests and datagen for the flagged mods (a lib change flags
-      #   storage and farms too, except a client-only lib change: build and Lib datagen, no GameTests; see
-      #   changed-areas.sh);
-      # - push to main: conflict markers and build (the build is skipped for docs-only commits);
-      # - nightly and manual runs: everything, including datagen and the dedicated-server smoke.
       PUSH: ${{ github.event_name == 'push' }}
-      # Perf budgets only warn in CI (PerfBudget.WARN_ENV): hosted runners vary too much to block on. They fail locally.
-      MAXTECH_PERF_BUDGETS_WARN: 'true'
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -69,6 +75,57 @@ jobs:
           else
             .github/scripts/changed-areas.sh
           fi
+
+      # One entry per GameTest job: the mod, its Gradle arguments, and whether its results feed perf trends and flake
+      # rates (the plain suites, as before the split). On a PR or queue entry the AE2 and RS jobs run only the tests
+      # that need the mod (-Pgametest selects by name); nightly and manual runs keep Storage's whole suite with each mod
+      # loaded, which also catches a mod that breaks an unrelated test.
+      - name: Plan GameTest jobs
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          LIB: ${{ steps.areas.outputs.lib }}
+          STORAGE: ${{ steps.areas.outputs.storage }}
+          FARMS: ${{ steps.areas.outputs.farms }}
+          AE2: ${{ steps.areas.outputs.ae2 }}
+          RS: ${{ steps.areas.outputs.rs }}
+        run: |
+          entries=()
+          add() { # <name> <mod> <stats> <gradle args>
+            entries+=("{\"name\":\"$1\",\"mod\":\"$2\",\"stats\":$3,\"args\":\"$4\"}")
+          }
+          nightly=false
+          if [ "$EVENT" = schedule ] || [ "$EVENT" = workflow_dispatch ]; then nightly=true; fi
+          if [ "$PUSH" != true ]; then
+            if [ "$LIB" = true ]; then add lib lib true ""; fi
+            if [ "$STORAGE" = true ]; then add storage storage true ""; fi
+            if [ "$FARMS" = true ]; then add farms farms true ""; fi
+            # The network bridge against the real AE2 and Refined Storage (dev-only runtime deps from Maven Central and
+            # Modrinth's maven, never in the jar or datagen): nightly, manual, and PRs that touch the bridge.
+            if [ "$AE2" = true ]; then
+              if $nightly; then add ae2 storage false "-PwithAe2=true"; else
+                add ae2 storage false "-PwithAe2=true -Pgametest=maxtech_storage:ae2_*,maxtech_storage:showcase_bridge_ae2"
+              fi
+            fi
+            if [ "$RS" = true ]; then
+              if $nightly; then add rs storage false "-PwithRs=true"; else
+                add rs storage false "-PwithRs=true -Pgametest=maxtech_storage:rs_*,maxtech_storage:showcase_bridge_rs"
+              fi
+            fi
+            # CC: Tweaked (owner 2026-11-30), Create, Mekanism, Building Gadgets 2 and Construction Wands against the
+            # real mods (dev-only runtime deps, never in the jar or datagen): nightly and manual runs only.
+            if $nightly && [ "$STORAGE" = true ]; then
+              add cc storage false "-PwithCc=true"
+              add create storage false "-PwithCreate=true"
+              add mekanism storage false "-PwithMekanism=true"
+              add builder-tools storage false "-PwithBuildingGadgets=true -PwithConstructionWand=true"
+            fi
+            # Lib's chemical bridge against a real Mekanism tank (kind_conformance_mekanism_chemicals).
+            if $nightly && [ "$LIB" = true ]; then add lib-mekanism lib false "-PwithMekanism=true"; fi
+          fi
+          json="[$(IFS=,; echo "${entries[*]-}")]"
+          echo "$json"
+          echo "gametests=$json" >> "$GITHUB_OUTPUT"
 
       - name: No merge conflict markers
         # Nothing compiles docs or skill files, so a merge that commits markers there would otherwise pass.
@@ -118,131 +175,31 @@ jobs:
       # The build is cheap with the build cache and catches compile breaks in every module, so it always runs.
       - name: Build
         if: steps.areas.outputs.docs_only != 'true'
-        run: ./gradlew build --no-daemon
-
-      # gametests.sh tees the log to $RUNNER_TEMP/gametests.log and retries a failure once only when every failed test
-      # is on .github/flaky-tests.txt; anything else fails with Gradle's status.
-      - name: GameTests (lib)
-        if: env.PUSH != 'true' && steps.areas.outputs.lib == 'true'
-        run: .github/scripts/gametests.sh lib
-
-      - name: GameTests (storage)
-        if: env.PUSH != 'true' && steps.areas.outputs.storage == 'true'
-        run: .github/scripts/gametests.sh storage
-
-      - name: GameTests (farms)
-        if: env.PUSH != 'true' && steps.areas.outputs.farms == 'true'
-        run: .github/scripts/gametests.sh farms
-
-      # The network bridge against the real AE2 and Refined Storage (dev-only runtime deps from Maven Central and
-      # Modrinth's maven, never in the jar or datagen): nightly, manual, and PRs that touch the bridge. On 1.21.1
-      # -Pgametest selects the namespace only, so each step runs Storage's whole suite with that mod loaded.
-      - name: GameTests (storage, AE2 bridge)
-        if: env.PUSH != 'true' && steps.areas.outputs.ae2 == 'true'
-        run: ./gradlew :storage:neoforge:runGameTestServer -PwithAe2=true "-Pgametest=maxtech_storage:ae2_*" --no-daemon
-
-      - name: GameTests (storage, RS bridge)
-        if: env.PUSH != 'true' && steps.areas.outputs.rs == 'true'
-        run: ./gradlew :storage:neoforge:runGameTestServer -PwithRs=true "-Pgametest=maxtech_storage:rs_*" --no-daemon
-
-      # The CC: Tweaked peripheral against the real mod (dev-only runtime dep, never in the jar or datagen): nightly and
-      # manual runs only (owner 2026-11-30), with Storage's whole suite loaded alongside it.
-      - name: GameTests (storage, CC:Tweaked)
-        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.areas.outputs.storage == 'true'
-        run: ./gradlew :storage:neoforge:runGameTestServer -PwithCc=true "-Pgametest=maxtech_storage:cc_*" --no-daemon
-
-      # The network stock link against Create (dev-only runtime dep, never in the jar or datagen): nightly and manual
-      # runs only, like CC: Tweaked, with Storage's whole suite loaded alongside it.
-      - name: GameTests (storage, Create)
-        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.areas.outputs.storage == 'true'
-        run: ./gradlew :storage:neoforge:runGameTestServer -PwithCreate=true "-Pgametest=maxtech_storage:create_*" --no-daemon
-      # Chemical cells against Mekanism (dev-only runtime dep, never in the jar or datagen): nightly and manual runs
-      # only, like Create, with Storage's whole suite loaded alongside it.
-      - name: GameTests (storage, Mekanism)
-        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.areas.outputs.storage == 'true'
-        run: ./gradlew :storage:neoforge:runGameTestServer -PwithMekanism=true "-Pgametest=maxtech_storage:mekanism_*" --no-daemon
-      # Lib's chemical bridge against a real Mekanism tank (kind_conformance_mekanism_chemicals), with Lib's whole suite.
-      - name: GameTests (lib, Mekanism)
-        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.areas.outputs.lib == 'true'
-        run: ./gradlew :lib:neoforge:runGameTestServer -PwithMekanism=true --no-daemon
-      # Building Gadgets 2 and Construction Wands against the real mods (dev-only runtime deps, never in the jar or
-      # datagen): nightly and manual runs only (owner 2026-11-30), with Storage's whole suite loaded alongside them.
-      - name: GameTests (storage, builder tools)
-        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.areas.outputs.storage == 'true'
-        run: ./gradlew :storage:neoforge:runGameTestServer -PwithBuildingGadgets=true -PwithConstructionWand=true "-Pgametest=maxtech_storage:builder_*" --no-daemon
-
-      # Perf trends (perf skill): every perf_* result of the GameTest steps above as JSON. Nightly and manual runs on
-      # main store it as perf-results-main, the baseline; a PR stores perf-results for the perf-trends job.
-      - name: Collect perf results
-        id: perf
-        if: ${{ !cancelled() && env.PUSH != 'true' && (steps.areas.outputs.lib == 'true' || steps.areas.outputs.storage == 'true' || steps.areas.outputs.farms == 'true') }}
-        continue-on-error: true
         run: |
-          python3 .github/scripts/perf-trends.py extract "$RUNNER_TEMP/perf-results.json" "$RUNNER_TEMP/gametests.log"
-          if grep -q '"measured_ns"' "$RUNNER_TEMP/perf-results.json"; then echo "found=true" >> "$GITHUB_OUTPUT"; fi
+          touch "$RUNNER_TEMP/build-start"
+          ./gradlew build --no-daemon
 
-      - name: Upload perf results
-        if: ${{ !cancelled() && steps.perf.outputs.found == 'true' }}
+      # The build cache entries this build wrote (what main's cache lacks: this change's modules) go to the jobs below,
+      # which take their compile tasks from them (.github/actions/gradle). Only main saves the Gradle cache, so without
+      # this every job of a PR would compile the changed modules again.
+      - name: Collect this run's build cache entries
+        id: delta
+        if: steps.areas.outputs.docs_only != 'true' && env.PUSH != 'true'
+        run: |
+          cd ~/.gradle/caches/build-cache-1
+          find . -type f -newer "$RUNNER_TEMP/build-start" -print0 | tar -cf "$RUNNER_TEMP/build-cache.tar" --null -T -
+          echo "$(tar -tf "$RUNNER_TEMP/build-cache.tar" | wc -l) entries, $(du -h "$RUNNER_TEMP/build-cache.tar" | cut -f1)"
+
+      - name: Upload this run's build cache entries
+        if: steps.delta.outcome == 'success'
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ github.ref == 'refs/heads/main' && 'perf-results-main' || 'perf-results' }}
-          path: ${{ runner.temp }}/perf-results.json
-          # The baseline has to outlive a few failed nightlies; a PR's results are only read by this run.
-          retention-days: ${{ github.ref == 'refs/heads/main' && 30 || 3 }}
-
-      # The listed flaky tests' outcomes (pass, failed_then_passed, failed) for flaky-tests.py fetch. Main keeps them
-      # longer, like the perf baseline; PR runs a while for flake rates across PRs.
-      - name: Upload flaky test results
-        if: ${{ !cancelled() && env.PUSH != 'true' }}
-        continue-on-error: true
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ github.ref == 'refs/heads/main' && 'flaky-results-main' || 'flaky-results' }}
-          path: ${{ runner.temp }}/flaky-results.json
-          if-no-files-found: ignore
-          retention-days: ${{ github.ref == 'refs/heads/main' && 30 || 14 }}
-
-      - name: Dedicated server starts (storage)
-        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.areas.outputs.storage == 'true'
-        run: .github/scripts/server-smoke.sh storage
-
-      # The release jars on a production NeoForge server from the official installer: Lib alone, then Lib + Storage
-      # (with its bundled GuideME). Fails on any warning or error the allow-list does not name (scripts/smoke-server.sh).
-      # No step timeout: the script bounds each scenario and kills a hung server itself.
-      - name: Release jars on a NeoForge server
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-        run: scripts/smoke-server.sh
-
-      # Generated resources are committed; fail if a generator change was not re-run, or datagen itself broke.
-      # Datagen skips files its hash cache says are unchanged; without the cache every file is written.
-      - name: Datagen (lib)
-        # Lib's datagen imports client classes (models, labels), so a client-only change still checks it.
-        if: env.PUSH != 'true' && (steps.areas.outputs.lib == 'true' || steps.areas.outputs.lib_client == 'true')
-        run: |
-          rm -rf lib/common/src/generated/resources/.cache
-          ./gradlew :lib:neoforge:runData --no-daemon
-
-      - name: Datagen (storage)
-        if: env.PUSH != 'true' && steps.areas.outputs.storage == 'true'
-        run: |
-          rm -rf storage/common/src/generated/resources/.cache
-          ./gradlew :storage:neoforge:runData --no-daemon
-
-      - name: Datagen (farms)
-        if: env.PUSH != 'true' && steps.areas.outputs.farms == 'true'
-        run: |
-          rm -rf farms/common/src/generated/resources/.cache
-          ./gradlew :farms:neoforge:runData --no-daemon
-
-      - name: Datagen up to date
-        # A mod whose datagen did not run has an unchanged tree, so checking both paths is harmless.
-        if: env.PUSH != 'true' && steps.areas.outputs.docs_only != 'true'
-        run: |
-          # A mod may have no generated data yet; keep the pathspecs valid.
-          mkdir -p lib/common/src/generated storage/common/src/generated farms/common/src/generated
-          git add -N lib/common/src/generated storage/common/src/generated farms/common/src/generated
-          git diff --exit-code -- lib/common/src/generated storage/common/src/generated farms/common/src/generated
+          name: build-cache
+          path: ${{ runner.temp }}/build-cache.tar
+          # The entries are compressed already.
+          compression-level: 0
+          retention-days: 1
 
       - name: Upload jars
         if: steps.areas.outputs.docs_only != 'true'
@@ -257,6 +214,228 @@ jobs:
           if-no-files-found: error
           # Old jars filled the artifact storage quota; three days covers checking a PR's build.
           retention-days: 3
+
+  gametests:
+    name: gametests (${{ matrix.name }})
+    needs: compile
+    if: needs.compile.outputs.gametests != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      # Every suite reports, so one failure does not hide another or lose the perf and flake records.
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.compile.outputs.gametests) }}
+    env:
+      # Perf budgets only warn in CI (PerfBudget.WARN_ENV): hosted runners vary too much to block on. They fail locally.
+      MAXTECH_PERF_BUDGETS_WARN: 'true'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Gradle
+        uses: ./.github/actions/gradle
+
+      # gametests.sh tees the log to $RUNNER_TEMP/gametests.log and retries a failure once only when every failed test
+      # is on .github/flaky-tests.txt; anything else fails with Gradle's status.
+      - name: GameTests
+        env:
+          MOD: ${{ matrix.mod }}
+          ARGS: ${{ matrix.args }}
+        run: |
+          set -f # the -Pgametest globs are for the game, not the shell
+          read -ra args <<< "$ARGS"
+          .github/scripts/gametests.sh "$MOD" ${args[@]+"${args[@]}"}
+
+      # Perf trends (perf skill) and flake rates: this suite's share; the `build` job merges them.
+      - name: Collect perf and flaky results
+        if: ${{ !cancelled() && matrix.stats }}
+        env:
+          NAME: ${{ matrix.name }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/parts"
+          grep -h 'perf-result ' "$RUNNER_TEMP/gametests.log" > "$RUNNER_TEMP/parts/perf-$NAME.log" || true
+          if [ -f "$RUNNER_TEMP/flaky-results.json" ]; then
+            cp "$RUNNER_TEMP/flaky-results.json" "$RUNNER_TEMP/parts/flaky-$NAME.json"
+          fi
+
+      - name: Upload perf and flaky results
+        if: ${{ !cancelled() && matrix.stats }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: results-part-${{ matrix.name }}
+          path: ${{ runner.temp }}/parts
+          if-no-files-found: ignore
+          retention-days: 1
+
+      - name: Upload the GameTest log
+        if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: gametests-log-${{ matrix.name }}
+          path: ${{ runner.temp }}/gametests*.log
+          retention-days: 3
+
+  # Generated resources are committed; fail if a generator change was not re-run, or datagen itself broke.
+  # Datagen skips files its hash cache says are unchanged; without the cache every file is written.
+  datagen:
+    name: datagen
+    needs: compile
+    if: needs.compile.outputs.docs_only != 'true' && github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Gradle
+        uses: ./.github/actions/gradle
+
+      - name: Datagen (lib)
+        # Lib's datagen imports client classes (models, labels), so a client-only change still checks it.
+        if: needs.compile.outputs.lib == 'true' || needs.compile.outputs.lib_client == 'true'
+        run: |
+          rm -rf lib/common/src/generated/resources/.cache
+          ./gradlew :lib:neoforge:runData --no-daemon
+
+      - name: Datagen (storage)
+        if: needs.compile.outputs.storage == 'true'
+        run: |
+          rm -rf storage/common/src/generated/resources/.cache
+          ./gradlew :storage:neoforge:runData --no-daemon
+
+      - name: Datagen (farms)
+        if: needs.compile.outputs.farms == 'true'
+        run: |
+          rm -rf farms/common/src/generated/resources/.cache
+          ./gradlew :farms:neoforge:runData --no-daemon
+
+      - name: Datagen up to date
+        # A mod whose datagen did not run has an unchanged tree, so checking every path is harmless.
+        run: |
+          # A mod may have no generated data yet; keep the pathspecs valid.
+          mkdir -p lib/common/src/generated storage/common/src/generated farms/common/src/generated
+          git add -N lib/common/src/generated storage/common/src/generated farms/common/src/generated
+          git diff --exit-code -- lib/common/src/generated storage/common/src/generated farms/common/src/generated
+
+  # Nightly and manual runs only.
+  server-smoke:
+    name: server smoke
+    needs: compile
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Gradle
+        uses: ./.github/actions/gradle
+
+      - name: Dedicated server starts (storage)
+        if: needs.compile.outputs.storage == 'true'
+        run: .github/scripts/server-smoke.sh storage
+
+      # The release jars on a production NeoForge server from the official installer: Lib alone, then Lib + Storage
+      # (with its bundled GuideME). Fails on any warning or error the allow-list does not name (scripts/smoke-server.sh).
+      # No step timeout: the script bounds each scenario and kills a hung server itself.
+      - name: Release jars on a NeoForge server
+        run: scripts/smoke-server.sh
+
+  # The required check. It always runs, so a failed or cancelled job above fails it instead of leaving it skipped (a
+  # skipped required check counts as passed); jobs skipped by their area flags are fine. It also merges the GameTest
+  # jobs' perf and flaky results into the artifacts the perf-trends job and flaky-tests.py fetch read.
+  build:
+    name: build
+    needs: [compile, gametests, datagen, server-smoke]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      perf: ${{ steps.perf.outputs.found }}
+    steps:
+      - name: Checkout the perf script
+        if: ${{ !cancelled() && needs.gametests.result != 'skipped' }}
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts/perf-trends.py
+          sparse-checkout-cone-mode: false
+
+      - name: Download perf and flaky results
+        id: parts
+        if: ${{ !cancelled() && needs.gametests.result != 'skipped' }}
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          pattern: results-part-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/parts
+
+      # Perf trends (perf skill): every perf_* result of the plain suites as JSON. Nightly and manual runs on main store
+      # it as perf-results-main, the baseline; a PR stores perf-results for the perf-trends job.
+      - name: Merge perf results
+        id: perf
+        if: ${{ !cancelled() && steps.parts.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          shopt -s nullglob
+          python3 .github/scripts/perf-trends.py extract "$RUNNER_TEMP/perf-results.json" "$RUNNER_TEMP"/parts/perf-*.log
+          if grep -q '"measured_ns"' "$RUNNER_TEMP/perf-results.json"; then echo "found=true" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Upload perf results
+        if: ${{ !cancelled() && steps.perf.outputs.found == 'true' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ github.ref == 'refs/heads/main' && 'perf-results-main' || 'perf-results' }}
+          path: ${{ runner.temp }}/perf-results.json
+          # The baseline has to outlive a few failed nightlies; a PR's results are only read by this run.
+          retention-days: ${{ github.ref == 'refs/heads/main' && 30 || 3 }}
+
+      # The listed flaky tests' outcomes (pass, failed_then_passed, failed) for flaky-tests.py fetch, one document per
+      # run. Each listed test belongs to one plain suite, so the suites' results never overlap. Main keeps them
+      # longer, like the perf baseline; PR runs a while for flake rates across PRs.
+      - name: Merge flaky test results
+        id: flaky
+        if: ${{ !cancelled() && steps.parts.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          shopt -s nullglob
+          parts=("$RUNNER_TEMP"/parts/flaky-*.json)
+          if [ ${#parts[@]} -eq 0 ]; then exit 0; fi
+          python3 - "$RUNNER_TEMP/flaky-results.json" "${parts[@]}" <<'EOF'
+          import json, sys
+          docs = [json.load(open(path, encoding="utf-8")) for path in sys.argv[2:]]
+          merged = dict(docs[0], results={})
+          for doc in docs:
+              merged["results"].update(doc["results"])
+          with open(sys.argv[1], "w", encoding="utf-8") as out:
+              json.dump(merged, out, indent=1, sort_keys=True)
+              out.write("\n")
+          EOF
+
+      - name: Upload flaky test results
+        if: ${{ !cancelled() && steps.flaky.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ github.ref == 'refs/heads/main' && 'flaky-results-main' || 'flaky-results' }}
+          path: ${{ runner.temp }}/flaky-results.json
+          if-no-files-found: ignore
+          retention-days: ${{ github.ref == 'refs/heads/main' && 30 || 14 }}
+
+      - name: Every job passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          bad=$(echo "$NEEDS" | jq -r '[to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | .key] | join(", ")')
+          if [ -n "$bad" ]; then
+            echo "::error::Failed or cancelled: $bad"
+            exit 1
+          fi
 
       - name: Report nightly failure
         if: failure() && github.event_name == 'schedule'
