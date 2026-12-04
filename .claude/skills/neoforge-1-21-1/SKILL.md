@@ -23,6 +23,12 @@ Versions (`gradle/libs.versions.toml`, `gradle/wrapper`): Minecraft 1.21.1, NeoF
 
 - Registry lookups by id on 1.21.1 (`javap -c` of `DefaultedMappedRegistry` in the 21.1.268 merged jar; logic list filter): `BuiltInRegistries.ITEM.get(ResourceLocation)` and `FLUID.get(...)` return the registry's default (air, empty fluid) for an unknown id, never null, and allocate nothing; `item.builtInRegistryHolder().is(TagKey)` then matches tags without allocating (`logic_list_filter_by_item_tag`).
 
+## GameTest selection on 1.21.1 (verified in the NeoForge 21.1.268 sources and patched `GameTestRegistry`, `GameTestServer`, `server.Main`; `-Pgametest` runs)
+
+- 1.21.1's GameTest server has no per-test filter (26.1's `--tests` does not exist). `GameTestHooks.registerGametests` reads `neoforge.enabledGameTestNamespaces` (comma list; unset = every namespace) and hands it to `GameTestRegistry.register(Method, Set<String>)`, which keeps an `@GameTest` method by its template namespace and drops a `@GameTestGenerator`'s functions whose **structure** namespace is not enabled. The server then runs every registered function.
+- `-Pgametest=<ns>[:<glob>][,...]` (build-logic) sets that property to the listed namespaces and `maxtech_lib.gametestSelector` to the whole value; Lib's `PortGameTests` (the 26.1 shim's generator, through which every MaxTech test registers) keeps only the test ids matching an entry (`*` any run, `?` one character, bare namespace = all its tests) and throws when nothing matches. It stands in for 26.1's `--tests`, so it lives in the shim and goes away with it.
+- `GameTestServer.create` throws on an empty test list, and an exception while the server starts (a generator that throws included) is caught by `net.minecraft.server.Main` ("Failed to start the minecraft server") and the JVM exits **0**: `runGameTestServer` passes. CI's `gametests.sh` therefore fails a run whose log lacks `All N required tests passed`. A finished run exits with the number of failed required tests.
+
 ## Saved data files on 1.21.1 (verified in the NeoForge 21.1.268 sources jar)
 
 - `SavedData.save(File, Provider)` (NeoForge-patched) encodes on the calling (server) thread, copies the tag and queues

@@ -69,8 +69,7 @@ dependencies {
     }
     // Curios is optional (compat.curios: gadgets in accessory slots); compiled against only, never bundled. It joins the
     // dev runs only with withCurios=true, for trying the gadgets in its slots by hand and for the curios_* GameTests
-    // (-PwithCurios=true; on 1.21.1 -Pgametest picks a namespace only, so that run is Storage's whole suite with Curios
-    // loaded); never the jar, datagen or CI.
+    // (-PwithCurios=true; -Pgametest=maxtech_storage:curios_* runs only those); never the jar, datagen or CI.
     compileOnly(libs.curios)
     val withCurios = providers.gradleProperty("withCurios").map { it.trim().toBoolean() }.getOrElse(false) &&
         gradle.startParameter.taskNames.none { it.contains("runData") }
@@ -127,8 +126,7 @@ dependencies {
     // Applied Energistics 2 (LGPL-3.0) is optional (compat.ae2, the network bridge's AE2 side); compiled against only,
     // never bundled. From Maven Central, where AE2 publishes. The full jar, not the api classifier: the ae2_* GameTests
     // build an AE2 grid from its block entities. With withAe2=true it joins the dev client, server and GameTest runs
-    // (-PwithAe2=true); its POM's GuideME (21.1.1) resolves to Lib's newer one. Never datagen or the jar. On 1.21.1
-    // -Pgametest picks a namespace only, so such a GameTest run is Storage's whole suite with AE2 loaded.
+    // (-PwithAe2=true); its POM's GuideME (21.1.1) resolves to Lib's newer one. Never datagen or the jar.
     val ae2 = "org.appliedenergistics:appliedenergistics2:19.2.20"
     compileOnly(ae2) { isTransitive = false }
     val withAe2 = providers.gradleProperty("withAe2").map { it.trim().toBoolean() }.getOrElse(false) &&
@@ -155,7 +153,7 @@ dependencies {
     }
     // CC: Tweaked is optional (compat.computercraft, the computer peripheral); its API is compiled against only, never
     // bundled. The mod itself joins the dev client, server and GameTest runs only with withCc=true (-PwithCc=true runs
-    // the cc_* GameTests, with Storage's whole suite since -Pgametest picks a namespace only); never the jar or datagen.
+    // the cc_* GameTests, with Storage's whole suite unless -Pgametest selects them); never the jar or datagen.
     compileOnly(libs.cc.tweaked.api)
     val withCc = providers.gradleProperty("withCc").map { it.trim().toBoolean() }.getOrElse(false) &&
         gradle.startParameter.taskNames.none { it.contains("runData") }
@@ -166,7 +164,7 @@ dependencies {
     // (compat.mekanism) find it by id; only their radioactivity check compiles against Mekanism's api jar, never
     // bundled. The mod joins the dev client,
     // server and GameTest runs only with withMekanism=true (-PwithMekanism=true runs the mekanism_* GameTests, with
-    // Storage's whole suite since -Pgametest picks a namespace only); never the jar or datagen.
+    // Storage's whole suite unless -Pgametest selects them); never the jar or datagen.
     val withMekanism = providers.gradleProperty("withMekanism").map { it.trim().toBoolean() }.getOrElse(false) &&
         gradle.startParameter.taskNames.none { it.contains("runData") }
     compileOnly(variantOf(libs.mekanism) { classifier("api") })
@@ -198,7 +196,7 @@ dependencies {
     // Create is optional (compat.create, the network stock link; Create Mod License): its NeoForge jar from Modrinth's
     // maven, compiled against only, never bundled. The jar carries Flywheel, Ponder and Registrate as jar-in-jar. It
     // joins the dev client, server and GameTest runs only with withCreate=true (-PwithCreate=true runs the create_*
-    // GameTests, with Storage's whole suite since -Pgametest picks a namespace only); never the jar or datagen.
+    // GameTests, with Storage's whole suite unless -Pgametest selects them); never the jar or datagen.
     // Create's API names Ponder's catnip types (BlockFace), which ship only nested in its jar, so the compile classpath
     // takes the nested jars from the resolved Create jar.
     val create = "maven.modrinth:create:6.0.10+mc1.21.1"
@@ -228,8 +226,8 @@ dependencies {
     // against by the storage-bus GameTests (functional_*, sophisticated_*). Functional Storage's classes are compiled
     // against for the tests only; Sophisticated's never are (its tests reach it through registries, capabilities and
     // reflection). With withFunctionalStorage=true or withSophisticated=true (each brings its library) the mods join the
-    // dev client, server and GameTest runs; -Pgametest picks a namespace only, so such a run is Storage's whole suite
-    // with the mod loaded. Never datagen or the jar.
+    // dev client, server and GameTest runs; without -Pgametest such a run is Storage's whole suite with the mod
+    // loaded. Never datagen or the jar.
     "gametestCompileOnly"("maven.modrinth:functional-storage:FWnouoF2")
     "gametestCompileOnly"("maven.modrinth:titanium:fsFYHbBa")
     val withFunctionalStorage = providers.gradleProperty("withFunctionalStorage").map { it.trim().toBoolean() }
@@ -249,7 +247,7 @@ dependencies {
     // Machine-recipe mods for the Recipe Book's auto-detection (compat.<modid>.*Detect: which blocks run which recipe
     // types and how those recipes read). Each is compiled against only, from Modrinth's maven by version id, never
     // bundled, and joins the dev client, server and GameTest runs only with its with<Mod>=true flag (the
-    // <mod>_detect_* GameTests, with Storage's whole suite since -Pgametest picks a namespace only), bringing the
+    // <mod>_detect_* GameTests, with Storage's whole suite unless -Pgametest selects them), bringing the
     // libraries it requires; never datagen or the jar. Some send their own payloads to joining players (Titanium for
     // Industrial Foregoing, Mystical Agriculture), which fails the 19 GameTests that join a mock player, and with Ender
     // IO a mock player changing dimension crashes the server (enderio:sync_travel_data); only the detect tests count in
