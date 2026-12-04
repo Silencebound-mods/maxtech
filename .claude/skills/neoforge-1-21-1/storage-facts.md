@@ -2167,3 +2167,5 @@ The 26.1 sections below hold for 1.21.1 except for these points.
   the stack would lose items (encoding terminal GameTests, 2026-12-04).
 - `BlockEntity.applyComponentsFromItemStack(stack)` runs `applyImplicitComponents` on a placed block entity, as
   `BlockItem` placement does; GameTests use it to place a dropped item's data back (2026-12-04).
+
+- FTB Library 2101.1.40 adds `sidebar.SidebarGroupGuiButton` to every screen: anchored at the window corner set by `FTBLibraryClientConfig.SIDEBAR_POSITION` (top-left by default), sized (columns x rows) x 17 px by its enabled buttons and capped by the window; no exclusion api for other mods (only a static `lastDrawnArea` Rect2i for recipe viewers). Read from the jar with javap, not seen running.

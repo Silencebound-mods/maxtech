@@ -110,7 +110,7 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
         // Storage's branches in their screen order, then any a data pack added, as the tree lists them.
         List<String> branches = new ArrayList<>(DraftTree.BRANCHES);
         for (String branch : tree.branches()) {
-            if (!branches.contains(branch)) {
+            if (!branches.contains(branch) && !branch.equals(StorageResearch.TEST_BRANCH)) {
                 branches.add(branch);
             }
         }

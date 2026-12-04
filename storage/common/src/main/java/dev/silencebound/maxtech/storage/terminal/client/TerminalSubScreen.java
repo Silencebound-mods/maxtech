@@ -42,6 +42,10 @@ public abstract class TerminalSubScreen extends ExtractScreen {
     protected int left;
     protected int top;
     private boolean railShown;
+    /**
+     * Whether the rail was placed before another mod's overlay told where it is, so it is placed again once it does.
+     */
+    private boolean railWaitsForSidebar;
     /** The name of the tab group this screen belongs to, shown on the title tab; null for a screen of its own. */
     private @Nullable Component groupTitle;
     /** What {@link #railTab} answers for a screen that is no tab. */
@@ -79,10 +83,12 @@ public abstract class TerminalSubScreen extends ExtractScreen {
                 : new RailLayout.Placement((width - panelWidth) / 2, 0, 0, false);
         left = placed.contentLeft();
         railShown = placed.visible();
+        railWaitsForSidebar = railShown && RailAvoidance.waiting();
         if (railShown && minecraft != null && minecraft.player != null) {
-            addRenderableWidget(new TerminalRail(placed.railX(), top, placed.expanded(), height - top, menu,
-                    TerminalPrefsFile.get(minecraft.player.registryAccess()), railTab(), null,
+            TerminalRail subRail = addRenderableWidget(new TerminalRail(placed.railX(), top, placed.expanded(),
+                    height - top, menu, TerminalPrefsFile.get(minecraft.player.registryAccess()), railTab(), null,
                     new TerminalRail.Actions(this::back, this::openTab, this::rebuildWidgets)));
+            subRail.setY(RailAvoidance.railY(placed.railX(), top, subRail.getWidth(), subRail.railHeight(), height));
         }
         groupTitle = null;
         TerminalTab self = showsRail() ? tabById(railTab()) : null;
@@ -255,6 +261,11 @@ public abstract class TerminalSubScreen extends ExtractScreen {
     @Override
     public void tick() {
         super.tick();
+        if (railWaitsForSidebar && !RailAvoidance.waiting()) {
+            railWaitsForSidebar = false;
+            rebuildWidgets();
+            return;
+        }
         if (minecraft != null && (minecraft.player == null || minecraft.player.containerMenu != menu)) {
             minecraft.setScreen(null);
         }

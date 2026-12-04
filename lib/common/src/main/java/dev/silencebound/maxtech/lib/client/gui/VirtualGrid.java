@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.client.gui;
 
+import dev.silencebound.maxtech.lib.api.client.gui.ScrollBar;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractWidget;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
@@ -20,10 +21,7 @@ import net.minecraft.network.chat.Component;
 public class VirtualGrid extends ExtractWidget {
     public static final int SCROLLBAR_WIDTH = 6;
     private static final int SCROLLBAR_GAP = 2;
-    private static final int MIN_THUMB = 8;
-    private static final int TRACK_COLOUR = 0xFF373737;
-    private static final int THUMB_COLOUR = 0xFFC6C6C6;
-    private static final int THUMB_HOVER_COLOUR = 0xFFFFFFFF;
+    private static final int MIN_THUMB = ScrollBar.MIN_THUMB;
     private static final int HOVER_COLOUR = 0x80FFFFFF;
 
     private final int columns;
@@ -111,13 +109,12 @@ public class VirtualGrid extends ExtractWidget {
             }
         }
         int trackX = trackX();
-        graphics.fill(trackX, getY(), trackX + SCROLLBAR_WIDTH, getBottom(), TRACK_COLOUR);
         int thumb = thumbHeight();
         int thumbY = getY() + GridScroll.thumbOffset(scroll, maxScroll(), getHeight(), thumb);
         boolean overThumb = mouseX >= trackX && mouseX < trackX + SCROLLBAR_WIDTH && mouseY >= thumbY
                 && mouseY < thumbY + thumb;
-        graphics.fill(trackX, thumbY, trackX + SCROLLBAR_WIDTH, thumbY + thumb,
-                overThumb || draggingThumb ? THUMB_HOVER_COLOUR : THUMB_COLOUR);
+        ScrollBar.draw(graphics, trackX, getY(), SCROLLBAR_WIDTH, getHeight(),
+                GridScroll.totalRows(entries.size(), columns), rows, scroll, overThumb || draggingThumb);
     }
 
     @Override
