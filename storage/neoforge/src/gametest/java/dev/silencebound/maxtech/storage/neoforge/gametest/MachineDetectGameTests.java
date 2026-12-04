@@ -11,6 +11,7 @@ import dev.silencebound.maxtech.storage.crafting.detect.DetectedRecipe;
 import dev.silencebound.maxtech.storage.crafting.detect.WorkerRecipeIndex;
 import dev.silencebound.maxtech.storage.crafting.detect.WorkerRecipeTypes;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -33,23 +34,29 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class MachineDetectGameTests {
     private static final String ABSENT = "machine_detect_absent_mods";
     /** One detected block of each compat mod, by mod id. */
-    private static final Map<String, String> BLOCKS = Map.of("farmersdelight", "cooking_pot", "industrialforegoing",
-            "dissolution_chamber");
+    private static final Map<String, String> BLOCKS = new LinkedHashMap<>();
     private static final List<String> NAMES = new ArrayList<>();
 
     static {
         TestStorage.init();
         StorageTestEnvironment.init();
         register(ABSENT, MachineDetectGameTests::absent);
-        if (ModList.get().isLoaded("farmersdelight")) {
-            register("farmersdelight_detect_machines", MachineDetectGameTests::farmersDelight);
-        }
-        if (ModList.get().isLoaded("industrialforegoing")) {
-            register("industrialforegoing_detect_machines", MachineDetectGameTests::industrialForegoing);
-        }
+        mod("farmersdelight", "cooking_pot", MachineDetectGameTests::farmersDelight);
+        mod("industrialforegoing", "dissolution_chamber", MachineDetectGameTests::industrialForegoing);
+        mod("pneumaticcraft", "pressure_chamber_interface", MachineDetectGameTests::pneumaticCraft);
+        mod("enderio", "sag_mill", MachineDetectGameTests::enderIo);
+        mod("oritech", "foundry_block", MachineDetectGameTests::oritech);
     }
 
     private MachineDetectGameTests() {
+    }
+
+    /** Notes {@code block} of mod {@code mod} for the absent test, and registers {@code <mod>_detect_machines}. */
+    private static void mod(String mod, String block, Consumer<GameTestHelper> test) {
+        BLOCKS.put(mod, block);
+        if (ModList.get().isLoaded(mod)) {
+            register(mod + "_detect_machines", test);
+        }
     }
 
     private static void register(String name, Consumer<GameTestHelper> test) {
@@ -71,12 +78,13 @@ public final class MachineDetectGameTests {
     }
 
     private static DetectedRecipe recipe(GameTestHelper helper, ResourceLocation type, ResourceLocation recipe) {
-        for (DetectedRecipe read : WorkerRecipeIndex.of(helper.getLevel().getServer()).type(type).recipes()) {
-            if (read.id().equals(recipe)) {
-                return read;
+        List<DetectedRecipe> read = WorkerRecipeIndex.of(helper.getLevel().getServer()).type(type).recipes();
+        for (DetectedRecipe each : read) {
+            if (each.id().equals(recipe)) {
+                return each;
             }
         }
-        throw new GameTestAssertException("no detected recipe " + recipe + " of " + type);
+        throw new GameTestAssertException("no detected recipe " + recipe + " among the " + read.size() + " of " + type);
     }
 
     private static boolean outputs(DetectedRecipe recipe, ResourceLocation item) {
@@ -128,6 +136,56 @@ public final class MachineDetectGameTests {
         helper.assertTrue(range.picked().get(8).type() == ResourceTypes.FLUID, "latex as a fluid input");
         helper.assertValueEqual(range.inputs().get(8).amount(), 1000L, "a bucket of latex");
         helper.assertTrue(outputs(range, id("industrialforegoing", "range_addon_tier_11")), "makes the addon");
+        helper.succeed();
+    }
+
+    private static void pneumaticCraft(GameTestHelper helper) {
+        ResourceLocation chamber = id("pneumaticcraft", "pressure_chamber");
+        ResourceLocation refinery = id("pneumaticcraft", "refinery");
+        helper.assertTrue(WorkerRecipeTypes.runs(id("pneumaticcraft", "pressure_chamber_interface"), chamber),
+                "the chamber's interface");
+        helper.assertTrue(WorkerRecipeTypes.runs(refinery, refinery), "the refinery");
+        DetectedRecipe ingot = recipe(helper, chamber, id("pneumaticcraft", "pressure_chamber/compressed_iron_ingot"));
+        helper.assertValueEqual(ingot.inputs().size(), 1, "one iron ingot");
+        helper.assertTrue(outputs(ingot, id("pneumaticcraft", "ingot_iron_compressed")), "makes compressed iron");
+        DetectedRecipe oil = recipe(helper, refinery, id("pneumaticcraft", "refinery/oil_2"));
+        helper.assertTrue(oil.picked().getFirst().type() == ResourceTypes.FLUID, "crude oil as a fluid");
+        helper.assertValueEqual(oil.inputs().getFirst().amount(), 10L, "10 mB of oil");
+        helper.assertValueEqual(oil.outputs().size(), 2, "diesel and LPG");
+        helper.assertTrue(oil.outputs().get(1).key().type() == ResourceTypes.FLUID, "fluid outputs");
+        recipe(helper, id("pneumaticcraft", "thermo_plant"), id("pneumaticcraft", "thermo_plant/lpg"));
+        helper.succeed();
+    }
+
+    private static void enderIo(GameTestHelper helper) {
+        ResourceLocation sag = id("enderio", "sag_milling");
+        ResourceLocation alloying = id("enderio", "alloy_smelting");
+        helper.assertTrue(WorkerRecipeTypes.runs(id("enderio", "sag_mill"), sag), "the SAG mill");
+        helper.assertTrue(WorkerRecipeTypes.runs(id("enderio", "alloy_smelter"),
+                ResourceLocation.withDefaultNamespace("smelting")), "the alloy smelter smelts");
+        DetectedRecipe ore = recipe(helper, sag, id("enderio", "sag_milling/iron_ore"));
+        helper.assertValueEqual(ore.outputs().size(), 3, "raw iron, a chance of more and of cobblestone");
+        helper.assertTrue(ore.outputs().get(0).guaranteed(), "the first raw iron always");
+        helper.assertTrue(Math.abs(ore.outputs().get(2).chance() - 0.15f) < 1e-4f, "cobblestone at 15%");
+        DetectedRecipe steel = recipe(helper, alloying, id("enderio", "alloy_smelting/dark_steel_ingot"));
+        helper.assertValueEqual(steel.inputs().size(), 3, "iron, coal dust and obsidian");
+        helper.assertValueEqual(steel.outputs().getFirst().amount(), 2L, "two ingots");
+        helper.succeed();
+    }
+
+    private static void oritech(GameTestHelper helper) {
+        ResourceLocation refinery = id("oritech", "refinery");
+        helper.assertTrue(WorkerRecipeTypes.runs(id("oritech", "refinery_block"), refinery), "the refinery");
+        helper.assertTrue(WorkerRecipeTypes.runs(id("oritech", "centrifuge_block"), id("oritech", "centrifuge_fluid")),
+                "the centrifuge with its fluid addon");
+        DetectedRecipe crystal = recipe(helper, id("oritech", "grinder"), id("oritech", "grinder/uraniumcrystal"));
+        helper.assertValueEqual(crystal.outputs().size(), 2, "raw uranium and the plutonium byproduct");
+        helper.assertValueEqual(crystal.outputs().getFirst().amount(), 5L, "five raw uranium");
+        DetectedRecipe biodiesel = recipe(helper, refinery, id("oritech", "refinery/biodiesel"));
+        helper.assertValueEqual(biodiesel.inputs().size(), 2, "the catalyst beads and biofuel");
+        helper.assertTrue(biodiesel.picked().get(1).type() == ResourceTypes.FLUID, "biofuel as a fluid");
+        helper.assertValueEqual(biodiesel.outputs().getFirst().amount(), 500L, "500 mB of diesel");
+        helper.assertValueEqual(biodiesel.outputs().size(), 2, "diesel and naphtha");
         helper.succeed();
     }
 }
