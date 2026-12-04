@@ -36,6 +36,8 @@ Count and value events fire when a value **crosses** a limit; **switch-back** is
 | Alarm raised or cleared | a [controller alarm](controller.md#alarms) of one kind, or any | raised, cleared, active alarms |
 | Player nearby | a player comes or leaves | came, left, players |
 | Player opens a terminal | a terminal opens | opened |
+| Hologram clicked | a player clicks a [hologram](holograms.md) button | clicked |
+| Player near projector | a player comes within a projector's range or leaves | came, left, players |
 | Run by another rule | another graph runs this one | run |
 | Stock rule short | a [stock keeper](stock_keeping.md) rule can't get made | went short, recovered |
 | Pool member turns idle | [pool](#machine-pools) members go idle | turned idle, count |

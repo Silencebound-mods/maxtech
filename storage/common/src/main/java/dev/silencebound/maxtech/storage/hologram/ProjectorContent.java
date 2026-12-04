@@ -105,6 +105,7 @@ public final class ProjectorContent {
     public static final String DISTANCE_KEY = key("distance");
     public static final String YAW_KEY = key("yaw");
     public static final String TILT_KEY = key("tilt");
+    public static final String NEAR_RANGE_KEY = key("near_range");
     public static final String DEGREES_KEY = key("degrees");
     public static final String FACE_PLAYER_KEY = key("face_player");
     public static final String FIXED_KEY = key("fixed");
@@ -128,6 +129,7 @@ public final class ProjectorContent {
                 case PANEL -> "Panel";
                 case ITEM -> "Spinning item";
                 case CHART -> "3D bar chart";
+                case BUTTON -> "Button";
             });
         }
         ModContent.CONTENT.translation(LIT_KEY, "Projecting");
@@ -141,6 +143,7 @@ public final class ProjectorContent {
         ModContent.CONTENT.translation(DISTANCE_KEY, "Distance");
         ModContent.CONTENT.translation(YAW_KEY, "Rotation");
         ModContent.CONTENT.translation(TILT_KEY, "Tilt");
+        ModContent.CONTENT.translation(NEAR_RANGE_KEY, "Player near");
         ModContent.CONTENT.translation(DEGREES_KEY, "%s°");
         ModContent.CONTENT.translation(FACE_PLAYER_KEY, "Faces the player");
         ModContent.CONTENT.translation(FIXED_KEY, "Fixed angle");
@@ -158,7 +161,7 @@ public final class ProjectorContent {
                 "Adds a page after the last, a copy of this one. Logic's Set page picks the page shown.");
         ModContent.CONTENT.translation(PAGE_REMOVE_TIP_KEY, "Removes this page");
         ModContent.CONTENT.translation(STYLE_TIP_KEY,
-                "Panel: what a display shows. Spinning item: the item it shows, turning, with its value. 3D bar chart: its top items or its recent values as columns.");
+                "Panel: what a display shows. Spinning item: the item it shows, turning, with its value. 3D bar chart: its top items or its recent values as columns. Button: a panel whose click starts logic rules.");
     }
 
     static {

@@ -248,7 +248,7 @@ public final class HologramGameTests {
                     "yaw click");
             helper.assertValueEqual(projector.projector().yaw(), -15, "a large yaw step");
             ProjectorSettings before = projector.projector();
-            helper.assertFalse(menu.clickMenuButton(owner, 31), "an id between the ranges");
+            helper.assertFalse(menu.clickMenuButton(owner, 99), "an unknown id");
             helper.assertFalse(menu.clickMenuButton(owner, 9999), "an id past the ranges");
             helper.assertFalse(menu.clickMenuButton(owner, -1), "a negative id");
             ServerPlayer stranger = NetworkGameTests.player(helper.getLevel(), "holo_menu_stranger");
@@ -274,7 +274,7 @@ public final class HologramGameTests {
                 Direction.EAST);
         helper.startSequence().thenExecute(() -> {
             ProjectorSettings set = new ProjectorSettings(3, 2, -15, 20, 5, 30, -10, true, false, false,
-                    ProjectionStyle.ITEM);
+                    ProjectionStyle.ITEM, 12);
             projector.setProjector(set);
             projector.applySettings(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.POWER_IN).withAccent(2));
             CompoundTag saved = projector.saveWithoutMetadata(helper.getLevel().registryAccess());
@@ -503,7 +503,7 @@ public final class HologramGameTests {
     }
 
     /** Puts {@code player} 2.5 blocks south of the default panel above the projector at {@code pos}, facing north. */
-    private static void lookAt(ServerPlayer player, BlockPos pos) {
+    static void lookAt(ServerPlayer player, BlockPos pos) {
         lookAt(player, pos, 0.5, 3.0);
     }
 
@@ -550,7 +550,7 @@ public final class HologramGameTests {
         BlockPos to = new BlockPos(20, 1, 20);
         HologramProjectorBlockEntity projector = projector(helper, from, ProjectorContent.BASIC.get(), Direction.EAST);
         ProjectorSettings set = new ProjectorSettings(3, 2, -15, 20, 5, 30, -10, true, false, false,
-                ProjectionStyle.PANEL);
+                ProjectionStyle.PANEL, 12);
         DisplaySettings shown = DisplaySettings.DEFAULT.withSource(DisplaySourceKind.POWER_IN).withAccent(2);
         helper.startSequence().thenIdle(2).thenExecute(() -> {
             projector.setProjector(set);

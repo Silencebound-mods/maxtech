@@ -2047,3 +2047,9 @@ The 26.1 sections below hold for 1.21.1 except for these points.
   `BiFunction<CompoundTag, HolderLookup.Provider, T>`, so a GameTest can load a saved data tag the way a file load does
   (`shardType(i).factory().deserializer().apply(tag, registries)`, compiled against 21.1.268, `book_find_old_save`).
   `DimensionDataStorage` hands back what `SavedDataType.set` put in (`book_find_old_save`).
+- `runGameTestServer` on 1.21.1: when a mod fails during construction (an `ExceptionInInitializerError` from a node
+  class, say), the server logs "Mod loading has failed" and stops, yet Gradle prints BUILD SUCCESSFUL and runs no test.
+  Check the log for "required tests passed" rather than the Gradle result (seen 2026-12-04, hologram logic nodes).
+  A failing test, or an exception in the server tick loop, does fail the Gradle task.
+- A logic choice setting's ids are shared lang keys too (`gui.maxtech_storage.logic.choice.<id>`): a new choice id that
+  another node already uses with other English ("own") fails the same way as a clashing setting name (seen 2026-12-04).

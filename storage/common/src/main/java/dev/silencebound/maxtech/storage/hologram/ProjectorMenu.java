@@ -26,7 +26,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class ProjectorMenu extends AbstractContainerMenu implements LabelMenu {
     public static final int WIDTH = 176;
-    public static final int HEIGHT = 210;
+    public static final int HEIGHT = 216;
     /** Steppers: {@code field.id() * 4}, plus 1 for up and 2 for a large (sneaking) step. */
     public static final int STEP_BASE = 0;
     public static final int TOGGLE_FACE = 32;
@@ -41,8 +41,8 @@ public final class ProjectorMenu extends AbstractContainerMenu implements LabelM
     public static final int PAGE_REMOVE = 41;
 
     private static final ProjectorSettings.Field[] FIELDS = ProjectorSettings.Field.values();
-    /** After the seven stepped fields. */
-    private static final int FLAGS = 7;
+    /** After the stepped fields. */
+    private static final int FLAGS = 8;
     private static final int ACCENT = FLAGS + 1;
     private static final int CAP_WIDTH = FLAGS + 2;
     private static final int CAP_HEIGHT = FLAGS + 3;

@@ -28,8 +28,8 @@ colour, scanlines and whether it turns to face the player. **Content...** opens 
 There are no handles in the world.
 
 **Style** picks how the content shows: a flat panel, a spinning render of the item it shows (the counted item or the
-top item) with its value below, or a 3D bar chart of its top items, or of its value over the last minutes, rising from
-the projector.
+top item) with its value below, a 3D bar chart of its top items, or of its value over the last minutes, rising from
+the projector, or a **Button**: a panel whose click starts logic rules instead of opening anything.
 
 **Pages** keeps up to 8 content setups: **+** adds a copy of the shown page, **x** removes it, the arrows switch between
 them. **Content...** sets up the shown page.
@@ -41,6 +41,10 @@ them. **Content...** sets up the shown page.
 highlighted item** (the spinning item) and **Set chart values** (a list or number inputs, up to 16 columns). They name
 projectors by label, on the controller's own network only. A panel takes at most
 <Config key="holograms.logicUpdatesPerSecond" /> changes a second; a faster rule shows its newest change.
+
+Two events start rules: **Hologram clicked** fires when a player with access to the network clicks a labelled button
+panel, and **Player near projector** fires when the first player comes within the projector's **Player near** range (2
+to 16 blocks, set in its screen) and when the last one leaves.
 
 ## Clicking a panel
 

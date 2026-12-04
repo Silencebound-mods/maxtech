@@ -21,14 +21,16 @@ import net.minecraft.world.entity.player.Inventory;
  */
 public final class ProjectorScreen extends DeviceScreen<ProjectorMenu> {
     private static final int TOP = 18;
-    private static final int ROW = 13;
+    private static final int ROW = 12;
     private static final int BUTTON = 12;
+    /** Stepper buttons are a pixel lower than a row, so neighbouring rows' buttons do not touch. */
+    private static final int STEP = ROW - 1;
     private static final int VALUE_X = 92;
     private static final int VALUE_WIDTH = 44;
     private static final ProjectorSettings.Field[] FIELDS = ProjectorSettings.Field.values();
     private static final String[] LABELS = {ProjectorContent.WIDTH_KEY, ProjectorContent.HEIGHT_KEY,
             ProjectorContent.OFFSET_X_KEY, ProjectorContent.OFFSET_Y_KEY, ProjectorContent.DISTANCE_KEY,
-            ProjectorContent.YAW_KEY, ProjectorContent.TILT_KEY};
+            ProjectorContent.YAW_KEY, ProjectorContent.TILT_KEY, ProjectorContent.NEAR_RANGE_KEY};
 
     public ProjectorScreen(ProjectorMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, ProjectorMenu.WIDTH, ProjectorMenu.HEIGHT);
@@ -52,11 +54,11 @@ public final class ProjectorScreen extends DeviceScreen<ProjectorMenu> {
             ProjectorSettings.Field field = FIELDS[i];
             int y = topPos + TOP + i * ROW;
             addRenderableWidget(
-                    new AccentButton(leftPos + VALUE_X - BUTTON - 2, y, BUTTON, BUTTON, Component.literal("-"),
+                    new AccentButton(leftPos + VALUE_X - BUTTON - 2, y, BUTTON, STEP, Component.literal("-"),
                             () -> MenuClick.send(menu, ProjectorMenu.stepId(field, false, Screen.hasShiftDown())))
                             .tooltip(Component.translatable(ProjectorContent.STEP_TIP_KEY)));
             addRenderableWidget(
-                    new AccentButton(leftPos + VALUE_X + VALUE_WIDTH + 2, y, BUTTON, BUTTON, Component.literal("+"),
+                    new AccentButton(leftPos + VALUE_X + VALUE_WIDTH + 2, y, BUTTON, STEP, Component.literal("+"),
                             () -> MenuClick.send(menu, ProjectorMenu.stepId(field, true, Screen.hasShiftDown())))
                             .tooltip(Component.translatable(ProjectorContent.STEP_TIP_KEY)));
         }
@@ -84,15 +86,15 @@ public final class ProjectorScreen extends DeviceScreen<ProjectorMenu> {
                 () -> Component.translatable(ProjectorContent.CONTENT_KEY), menu, ProjectorMenu.OPEN_CONTENT));
         // The page row: remove and add beside the label, previous and next as a stepper.
         int pageY = topPos + pageTop();
-        addRenderableWidget(new AccentButton(leftPos + VALUE_X - 2 * BUTTON - 6, pageY, BUTTON, BUTTON,
+        addRenderableWidget(new AccentButton(leftPos + VALUE_X - 2 * BUTTON - 6, pageY, BUTTON, STEP,
                 Component.literal("x"), () -> MenuClick.send(menu, ProjectorMenu.PAGE_REMOVE))
                 .tooltip(Component.translatable(ProjectorContent.PAGE_REMOVE_TIP_KEY)));
-        addRenderableWidget(new AccentButton(leftPos + VALUE_X + VALUE_WIDTH + BUTTON + 6, pageY, BUTTON, BUTTON,
+        addRenderableWidget(new AccentButton(leftPos + VALUE_X + VALUE_WIDTH + BUTTON + 6, pageY, BUTTON, STEP,
                 Component.literal("+"), () -> MenuClick.send(menu, ProjectorMenu.PAGE_ADD))
                 .tooltip(Component.translatable(ProjectorContent.PAGE_ADD_TIP_KEY)));
-        addRenderableWidget(new AccentButton(leftPos + VALUE_X - BUTTON - 2, pageY, BUTTON, BUTTON,
+        addRenderableWidget(new AccentButton(leftPos + VALUE_X - BUTTON - 2, pageY, BUTTON, STEP,
                 Component.literal("<"), () -> MenuClick.send(menu, ProjectorMenu.PAGE_PREVIOUS)));
-        addRenderableWidget(new AccentButton(leftPos + VALUE_X + VALUE_WIDTH + 2, pageY, BUTTON, BUTTON,
+        addRenderableWidget(new AccentButton(leftPos + VALUE_X + VALUE_WIDTH + 2, pageY, BUTTON, STEP,
                 Component.literal(">"), () -> MenuClick.send(menu, ProjectorMenu.PAGE_NEXT)));
     }
 
@@ -139,6 +141,7 @@ public final class ProjectorScreen extends DeviceScreen<ProjectorMenu> {
             case OFFSET_X, OFFSET_Y, DISTANCE ->
                 Component.literal((value < 0 ? "-" : "") + Math.abs(value) / 10 + "." + Math.abs(value) % 10);
             case YAW, TILT -> Component.translatable(ProjectorContent.DEGREES_KEY, value);
+            case NEAR_RANGE -> Component.literal(Integer.toString(value));
         };
     }
 }
