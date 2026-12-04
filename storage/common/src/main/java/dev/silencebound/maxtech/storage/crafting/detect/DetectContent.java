@@ -11,9 +11,16 @@ public final class DetectContent {
     /** Called once during mod construction. */
     public static void init() {
         GameRecipeReaders.register();
-        Platform.get().lifecycle().onServerStarting(WorkerRecipeIndex::of);
+        // The "all machines" read is taken at start and after each datapack load, not on a player's request.
+        Platform.get().lifecycle().onServerStarting(server -> {
+            WorkerRecipeIndex.of(server);
+            DetectedRecipes.warmAll();
+        });
         // Recipes and tags are bound anew together; the index reads its types again then.
-        Platform.get().lifecycle().onServerTagsReloaded(WorkerRecipeIndex::reloaded);
+        Platform.get().lifecycle().onServerTagsReloaded(() -> {
+            WorkerRecipeIndex.reloaded();
+            DetectedRecipes.warmAll();
+        });
         Platform.get().lifecycle().onServerStopped(server -> {
             WorkerRecipeIndex.stopped();
             DetectedRecipes.clearCache();

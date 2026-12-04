@@ -18,23 +18,29 @@ import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.terminal.KeyDescriber;
 import it.unimi.dsi.fastutil.objects.Object2BooleanOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import dev.silencebound.maxtech.storage.crafting.recipe.NetworkRecipes;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.block.Block;
+import net.minecraft.tags.TagKey;
 import org.jspecify.annotations.Nullable;
 
 /**
  * The Recipe Book tab's one list (batch C decisions 1 and 2): every recipe of the network's book and every detected
  * recipe of the blocks its interfaces face, searched, filtered (all, enabled, detected), limited to one worker type and
  * sorted (name, worker, priority) here on the server, then paged. A detected recipe not enabled yet is greyed; a recipe
- * that cannot run names why. Toggles and priority edits change the book of the library in charge. Built per request
- * from {@link DetectedRecipes}' kept read; never ticked.
+ * that cannot run names why. Toggles and priority edits change the book of the library in charge. The rows and their
+ * search texts are kept per network until something they show changes, with the last view's list and groups, so paging
+ * and repeated requests neither rebuild nor search again; never ticked.
  *
  * <p>
  * Server thread.
@@ -50,7 +56,14 @@ public final class BookList {
     /** Output names kept for sorting and search; cleared when it grows past this or the server stops. */
     private static final int MAX_NAMES = 16_384;
     private static final Object2ObjectOpenHashMap<StoredKey<?>, String> NAMES = new Object2ObjectOpenHashMap<>();
-    private static final Object2ObjectOpenHashMap<Block, String> BLOCK_NAMES = new Object2ObjectOpenHashMap<>();
+    private static final Object2ObjectOpenHashMap<StoredKey<?>, String> TAGS = new Object2ObjectOpenHashMap<>();
+    /** Between the texts of one search field, so no term matches across two. */
+    private static final char SEP = '\u0001';
+    /** Ticks an index is kept at most, for what its stamp does not see. */
+    private static final int MAX_INDEX_AGE = 100;
+    /** Per network, the indexed rows of its own machines [0] and of all machines [1]; weak like detection's. */
+    private static final Map<NetworkRecipes, Index[]> INDEXES = new WeakHashMap<>();
+    private static int builds;
     /** Groups per page in a grouped view; fewer than rows, since each carries its variants. */
     public static final int GROUP_PAGE_SIZE = 20;
     /** Most variants a group sends; more are counted, not sent. */
@@ -268,7 +281,8 @@ public final class BookList {
     /** Forgets the kept output names; the server stopped. */
     public static void clear() {
         NAMES.clear();
-        BLOCK_NAMES.clear();
+        TAGS.clear();
+        INDEXES.clear();
     }
 
     /** The library serving {@code network} and whether its book takes changes. */
@@ -336,17 +350,180 @@ public final class BookList {
         return page(shown(network, view), page);
     }
 
-    /** Every row of {@code network} that {@code view} shows, searched, filtered and sorted. */
+    /**
+     * Every row of {@code network} that {@code view} shows, searched, filtered and sorted. Reads the network's kept
+     * {@link Index}; the same view asked again before anything changed gets the same list back.
+     */
     public static List<Row> shown(NetworkState network, View view) {
+        Index index = index(network, view.allMachines());
+        if (view.equals(index.view)) {
+            return index.shown;
+        }
         List<BookSearch.Term> terms = BookSearch.parse(view.query());
-        List<Row> found = new ArrayList<>();
-        for (Row row : rows(network, view.allMachines())) {
+        List<Indexed> found = new ArrayList<>();
+        for (int i = 0; i < index.rows.size(); i++) {
+            Indexed row = index.rows.get(i);
             if (shows(row, view, terms)) {
                 found.add(row);
             }
         }
         found.sort(order(view.sort()));
-        return found;
+        List<Row> rows = new ArrayList<>(found.size());
+        for (int i = 0; i < found.size(); i++) {
+            rows.add(found.get(i).row());
+        }
+        index.view = view;
+        index.shown = List.copyOf(rows);
+        index.groups = null;
+        return index.shown;
+    }
+
+    /**
+     * {@link #shown} grouped by output with {@code network}'s preferences ({@link #groups}); kept with the shown list,
+     * so paging through one view groups once.
+     */
+    public static List<BookGroups.Group<Row>> grouped(NetworkState network, View view) {
+        List<Row> shown = shown(network, view);
+        Index index = index(network, view.allMachines());
+        BookPreferences preferences = preferences(network);
+        List<BookGroups.Group<Row>> groups = index.groups;
+        if (groups == null || !preferences.equals(index.preferences)) {
+            groups = groups(shown, preferences);
+            index.groups = groups;
+            index.preferences = preferences;
+        }
+        return groups;
+    }
+
+    /**
+     * A network's rows with what the search and the sorts read of them, and the last view asked of them. Built again
+     * when the book or its version, the detection read or the workers (linked ones too) changed, and after
+     * {@link #MAX_INDEX_AGE} ticks for anything else.
+     */
+    private static final class Index {
+        final @Nullable RecipeBook book;
+        final long version;
+        final Object detection;
+        final long workers;
+        final long built;
+        final List<Indexed> rows;
+        @Nullable
+        View view;
+        List<Row> shown = List.of();
+        @Nullable
+        BookPreferences preferences;
+        @Nullable
+        List<BookGroups.Group<Row>> groups;
+
+        Index(@Nullable RecipeBook book, long version, Object detection, long workers, long built, List<Indexed> rows) {
+            this.book = book;
+            this.version = version;
+            this.detection = detection;
+            this.workers = workers;
+            this.built = built;
+            this.rows = rows;
+        }
+    }
+
+    /**
+     * One row as the search and the sorts read it: per {@link BookSearch.Kind} the texts it is matched against, lower
+     * case and joined by {@link #SEP}, and the names it sorts by.
+     */
+    private record Indexed(Row row, String text, String modOrMachine, String machine, String tag, String output,
+            String input, String outputTag, String inputTag, String name, String recipeId, String workerName) {
+        String field(BookSearch.Kind kind) {
+            return switch (kind) {
+                case TEXT -> text;
+                case MOD_OR_MACHINE -> modOrMachine;
+                case MACHINE -> machine;
+                case TAG -> tag;
+                case OUTPUT -> output;
+                case INPUT -> input;
+                case OUTPUT_TAG -> outputTag;
+                case INPUT_TAG -> inputTag;
+            };
+        }
+    }
+
+    @SuppressWarnings("ReferenceEquality") // the book and the detection read are compared by identity
+    private static Index index(NetworkState network, boolean allMachines) {
+        Object detection = DetectedRecipes.stamp(network);
+        long workers = network.recipes().workerStamp();
+        RecipeBook book = RecipeLibraries.servedBook(network);
+        long now = network.level().getGameTime();
+        Index[] kept = INDEXES.get(network.recipes());
+        if (kept == null) {
+            kept = new Index[2];
+            INDEXES.put(network.recipes(), kept);
+        }
+        int slot = allMachines ? 1 : 0;
+        Index index = kept[slot];
+        if (index != null && index.book == book && index.version == (book == null ? 0 : book.version())
+                && index.detection == detection && index.workers == workers && now >= index.built
+                && now - index.built < MAX_INDEX_AGE) {
+            return index;
+        }
+        List<Row> rows = rows(network, allMachines);
+        List<Indexed> indexed = new ArrayList<>(rows.size());
+        for (int i = 0; i < rows.size(); i++) {
+            indexed.add(indexed(rows.get(i)));
+        }
+        // The version is read after the rows: reading them may refresh the book's detected recipes.
+        index = new Index(book, book == null ? 0 : book.version(), detection, workers, now, List.copyOf(indexed));
+        kept[slot] = index;
+        builds++;
+        return index;
+    }
+
+    /** How many times a network's list was indexed; tests compare it. */
+    public static int indexBuilds() {
+        return builds;
+    }
+
+    private static Indexed indexed(Row row) {
+        String recipeId = row.recipe().map(ResourceLocation::toString).orElse("");
+        StringBuilder outputs = new StringBuilder();
+        StringBuilder outputMods = new StringBuilder();
+        StringBuilder outputTags = new StringBuilder();
+        for (PatternOutput output : row.outputs()) {
+            keyText(output.key(), outputs);
+            ResourceLocation id = id(output.key());
+            if (id != null) {
+                outputMods.append(id.getNamespace()).append(SEP);
+            }
+            outputTags.append(tags(output.key()));
+        }
+        StringBuilder inputs = new StringBuilder();
+        StringBuilder pickedTags = new StringBuilder();
+        for (int i = 0; i < row.picked().size(); i++) {
+            keyText(row.picked().get(i), inputs);
+            pickedTags.append(tags(row.picked().get(i)));
+        }
+        StringBuilder ingredientTags = new StringBuilder();
+        for (PatternInput input : row.inputs()) {
+            switch (input.ingredient()) {
+                case PatternIngredient.ItemTag item -> ingredientTags.append(item.tag().location()).append(SEP);
+                case PatternIngredient.FluidTag fluid -> ingredientTags.append(fluid.tag().location()).append(SEP);
+                case PatternIngredient.Exact exact -> {
+                }
+            }
+        }
+        String machine = machineText(row.worker());
+        String mod = row.recipe().map(ResourceLocation::getNamespace).orElse("");
+        return new Indexed(row, recipeId + SEP + outputs, mod + SEP + machine + SEP + outputMods, machine,
+                outputTags.toString() + SEP + ingredientTags, outputs.toString(),
+                inputs.toString() + SEP + ingredientTags, outputTags.toString(),
+                ingredientTags.toString() + SEP + pickedTags, name(row.mainOutput().key()), recipeId,
+                workerName(row.worker()));
+    }
+
+    /** Adds the key's name and id, lower case, to {@code into}. */
+    private static void keyText(StoredKey<?> key, StringBuilder into) {
+        into.append(name(key).toLowerCase(Locale.ROOT)).append(SEP);
+        ResourceLocation id = id(key);
+        if (id != null) {
+            into.append(id).append(SEP);
+        }
     }
 
     /** The preferences of {@code network}'s book; none without a library. */
@@ -428,90 +605,26 @@ public final class BookList {
         return row.inBook() && (row.source() == Recipe.Source.MANUAL || row.source() == Recipe.Source.RECORDED);
     }
 
-    private static boolean shows(Row row, View view, List<BookSearch.Term> terms) {
+    private static boolean shows(Indexed indexed, View view, List<BookSearch.Term> terms) {
+        Row row = indexed.row();
         if (view.worker().isPresent() && !view.worker().get().equals(row.worker())) {
             return false;
         }
-
         boolean filtered = switch (view.filter()) {
             case ALL -> true;
             case ENABLED -> row.enabled();
             case DETECTED -> row.source() == Recipe.Source.DETECTED;
         };
-        return filtered && BookSearch.matches(terms, (kind, text) -> contains(row, kind, text));
-    }
-
-    /** Whether {@code text} is found in {@code row} where {@code kind} looks ({@link BookSearch}). */
-    static boolean contains(Row row, BookSearch.Kind kind, String text) {
-        return switch (kind) {
-            case TEXT -> (row.recipe().isPresent() && row.recipe().get().toString().contains(text))
-                    || anyKey(row.outputs(), text);
-            case MOD_OR_MACHINE -> (row.recipe().isPresent() && row.recipe().get().getNamespace().contains(text))
-                    || machine(row.worker(), text) || anyMod(row.outputs(), text);
-            case MACHINE -> machine(row.worker(), text);
-            case TAG -> anyTag(row.outputs(), text) || inputTag(row, text);
-            case OUTPUT -> anyKey(row.outputs(), text);
-            case INPUT -> inputKey(row, text);
-        };
-    }
-
-    private static boolean anyKey(List<PatternOutput> outputs, String text) {
-        for (PatternOutput output : outputs) {
-            if (keyMatches(output.key(), text)) {
-                return true;
+        if (!filtered) {
+            return false;
+        }
+        for (int i = 0; i < terms.size(); i++) {
+            BookSearch.Term term = terms.get(i);
+            if (!indexed.field(term.kind()).contains(term.text())) {
+                return false;
             }
         }
-        return false;
-    }
-
-    private static boolean anyMod(List<PatternOutput> outputs, String text) {
-        for (PatternOutput output : outputs) {
-            ResourceLocation id = id(output.key());
-            if (id != null && id.getNamespace().contains(text)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean anyTag(List<PatternOutput> outputs, String text) {
-        for (PatternOutput output : outputs) {
-            if (tagged(output.key(), text)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean inputKey(Row row, String text) {
-        for (int i = 0; i < row.picked().size(); i++) {
-            if (keyMatches(row.picked().get(i), text)) {
-                return true;
-            }
-        }
-        return inputTag(row, text);
-    }
-
-    private static boolean inputTag(Row row, String text) {
-        for (PatternInput input : row.inputs()) {
-            String tag = switch (input.ingredient()) {
-                case PatternIngredient.ItemTag item -> item.tag().location().toString();
-                case PatternIngredient.FluidTag fluid -> fluid.tag().location().toString();
-                case PatternIngredient.Exact exact -> "";
-            };
-            if (!tag.isEmpty() && tag.contains(text)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean keyMatches(StoredKey<?> key, String text) {
-        if (name(key).toLowerCase(Locale.ROOT).contains(text)) {
-            return true;
-        }
-        ResourceLocation id = id(key);
-        return id != null && id.toString().contains(text);
+        return true;
     }
 
     private static @Nullable ResourceLocation id(StoredKey<?> key) {
@@ -521,53 +634,59 @@ public final class BookList {
                 : inner instanceof FluidKey fluid ? BuiltInRegistries.FLUID.getKey(fluid.fluid()) : null;
     }
 
-    private static boolean tagged(StoredKey<?> key, String text) {
-        Object inner = key.key();
-        if (inner instanceof ItemKey item) {
-            return item.item().builtInRegistryHolder().tags().anyMatch(tag -> tag.location().toString().contains(text));
+    /** The key's tags, each followed by {@link #SEP}; kept like the names. */
+    private static String tags(StoredKey<?> key) {
+        String tags = TAGS.get(key);
+        if (tags == null) {
+            if (TAGS.size() >= MAX_NAMES) {
+                TAGS.clear();
+            }
+            StringBuilder joined = new StringBuilder();
+            Object inner = key.key();
+            Iterator<? extends TagKey<?>> found = inner instanceof ItemKey item
+                    ? item.item().builtInRegistryHolder().tags().iterator()
+                    : inner instanceof FluidKey fluid
+                            ? fluid.fluid().builtInRegistryHolder().tags().iterator()
+                            : Collections.emptyIterator();
+            while (found.hasNext()) {
+                joined.append(found.next().location()).append(SEP);
+            }
+            tags = joined.toString();
+            TAGS.put(key, tags);
         }
-        if (inner instanceof FluidKey fluid) {
-            return fluid.fluid().builtInRegistryHolder().tags()
-                    .anyMatch(tag -> tag.location().toString().contains(text));
-        }
-        return false;
+        return tags;
     }
 
-    private static boolean machine(WorkerType worker, String text) {
+    /**
+     * What {@code @x} and {@code machine:x} match for a worker: the Crafter, a block's id and its path with spaces (so
+     * "blast furnace" finds it), a group's label or a recipe type's id. Ids only: a dedicated server has no names for
+     * other mods' blocks.
+     */
+    private static String machineText(WorkerType worker) {
         return switch (worker) {
-            case WorkerType.Crafter crafter -> "crafter".contains(text);
-            case WorkerType.Machine machine -> targetMatches(machine.target(), text);
-            case WorkerType.Generator generator -> targetMatches(generator.target(), text);
+            case WorkerType.Crafter crafter -> "crafter";
+            case WorkerType.Machine machine -> targetText(machine.target());
+            case WorkerType.Generator generator -> targetText(generator.target());
         };
     }
 
-    private static boolean targetMatches(WorkerType.Target target, String text) {
+    private static String targetText(WorkerType.Target target) {
         return switch (target) {
-            case WorkerType.Target.Block block -> block.id().toString().contains(text) || BuiltInRegistries.BLOCK
-                    .getOptional(block.id()).map(found -> blockName(found).contains(text)).orElse(false);
-            case WorkerType.Target.Group group -> group.label().toLowerCase(Locale.ROOT).contains(text);
-            case WorkerType.Target.RecipeType type -> type.id().toString().contains(text);
+            case WorkerType.Target.Block block ->
+                block.id() + String.valueOf(SEP) + block.id().getPath().replace('_', ' ');
+            case WorkerType.Target.Group group -> group.label().toLowerCase(Locale.ROOT);
+            case WorkerType.Target.RecipeType type -> type.id().toString();
         };
     }
 
-    /** A block's name as the server reads it, lower case, kept like the outputs' names. */
-    private static String blockName(Block block) {
-        String name = BLOCK_NAMES.get(block);
-        if (name == null) {
-            name = block.getName().getString().toLowerCase(Locale.ROOT);
-            BLOCK_NAMES.put(block, name);
-        }
-        return name;
-    }
-
-    private static Comparator<Row> order(Sort sort) {
-        Comparator<Row> byName = Comparator.comparing((Row row) -> name(row.mainOutput().key()))
-                .thenComparing(row -> row.recipe().map(ResourceLocation::toString).orElse(""))
-                .thenComparing(row -> row.bookId());
+    private static Comparator<Indexed> order(Sort sort) {
+        Comparator<Indexed> byName = Comparator.comparing(Indexed::name).thenComparing(Indexed::recipeId)
+                .thenComparing(indexed -> indexed.row().bookId());
         return switch (sort) {
             case NAME -> byName;
-            case WORKER -> Comparator.comparing((Row row) -> workerName(row.worker())).thenComparing(byName);
-            case PRIORITY -> Comparator.comparingInt((Row row) -> -row.priority()).thenComparing(byName);
+            case WORKER -> Comparator.comparing(Indexed::workerName).thenComparing(byName);
+            case PRIORITY ->
+                Comparator.comparingInt((Indexed indexed) -> -indexed.row().priority()).thenComparing(byName);
         };
     }
 

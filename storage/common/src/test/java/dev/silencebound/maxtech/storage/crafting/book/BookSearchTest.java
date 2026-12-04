@@ -24,6 +24,15 @@ class BookSearchTest {
     }
 
     @Test
+    void aTagAfterAnInputOrOutputLooksAtThatSideOnly() {
+        assertEquals(
+                List.of(new Term(Kind.INPUT_TAG, "c:ingots"), new Term(Kind.OUTPUT_TAG, "c:gems"),
+                        new Term(Kind.INPUT_TAG, "logs"), new Term(Kind.MOD_OR_MACHINE, "create")),
+                BookSearch.parse("<#c:ingots >#c:gems in:#logs @create"));
+        assertEquals(List.of(new Term(Kind.TEXT, "x")), BookSearch.parse("<# >#  x"));
+    }
+
+    @Test
     void quotesKeepSpacesAndEmptyTagsAreDropped() {
         assertEquals(List.of(new Term(Kind.OUTPUT, "iron ingot")), BookSearch.parse(">\"iron ingot\""));
         assertEquals(List.of(new Term(Kind.TEXT, "x")), BookSearch.parse("@ > < # in: \"\" x"));
