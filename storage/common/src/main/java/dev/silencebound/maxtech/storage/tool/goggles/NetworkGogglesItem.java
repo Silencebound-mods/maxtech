@@ -34,13 +34,15 @@ import net.minecraft.world.phys.HitResult;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The network goggles (M6e, decision E3): worn on the head, once a second they read the storage cable or device the
- * wearer looks at into the action bar ({@link GogglesView#readout}: zone, segment load, channels, route length) and
- * keep the overlay of that network around the wearer on screen, resent every {@link #OVERLAY_REFRESH} ticks or when the
- * wearer looks at another network. They hold FE ({@code maxtech_storage:goggles_energy}), charge in any FE charger
- * through NeoForge's item energy capability and spend {@code tools.goggles.energyPerSecond} for each second they show
- * something; looking at anything else costs nothing. Taken off, the last overlay fades within {@link #OVERLAY_TICKS}
- * ticks.
+ * The network goggles (M6e, decision E3): worn on the head (or in a Curios head slot) or held, once a second they read
+ * the storage cable or device the wearer looks at into the action bar ({@link GogglesView#readout}: zone, segment load,
+ * channels, route length) and keep the overlay of that network around the wearer on screen, resent every
+ * {@link #OVERLAY_REFRESH} ticks or when the wearer looks at another network. They hold FE
+ * ({@code maxtech_storage:goggles_energy}), charge in any FE charger through NeoForge's item energy capability and
+ * spend {@code tools.goggles.energyPerSecond} for each second they show something; looking at anything else costs
+ * nothing. Taken off, the last overlay fades within {@link #OVERLAY_TICKS} ticks. Sneak-use cycles what the overlay
+ * shows ({@link GogglesMode}); a plain use puts them on. Only one pair shows at a time ({@link #active}): the worn one,
+ * else the one in the main hand, else the off hand. Nothing is sent for a network the wearer may not access.
  */
 public final class NetworkGogglesItem extends Item implements Equipable {
     @Override
@@ -50,7 +52,47 @@ public final class NetworkGogglesItem extends Item implements Equipable {
 
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-        return swapWithEquipmentSlot(this, level, player, hand);
+        if (!player.isSecondaryUseActive()) {
+            return swapWithEquipmentSlot(this, level, player, hand);
+        }
+        ItemStack stack = player.getItemInHand(hand);
+        if (!level.isClientSide()) {
+            GogglesMode next = mode(stack).next();
+            stack.set(GogglesContent.MODE.get(), next);
+            SHOWN_NETWORK.removeInt(player.getUUID());
+            SHOWN_AT.removeLong(player.getUUID());
+            if (player instanceof ServerPlayer server) {
+                tell(server, Component.translatable(GogglesContent.MODE_KEY, Component.translatable(next.key())));
+            }
+        }
+        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+    }
+
+    /** What {@code stack} shows; routes for goggles never switched. */
+    public static GogglesMode mode(ItemStack stack) {
+        return stack.getOrDefault(GogglesContent.MODE.get(), GogglesMode.ROUTES);
+    }
+
+    /**
+     * The goggles that show for {@code player}: worn on the head, else in the main hand, else in the off hand; empty
+     * when none of those holds goggles (Curios slots are looked at by the Curios compat only then).
+     */
+    public static ItemStack active(Player player) {
+        ItemStack head = player.getItemBySlot(EquipmentSlot.HEAD);
+        if (head.getItem() instanceof NetworkGogglesItem) {
+            return head;
+        }
+        ItemStack main = player.getMainHandItem();
+        if (main.getItem() instanceof NetworkGogglesItem) {
+            return main;
+        }
+        ItemStack off = player.getOffhandItem();
+        return off.getItem() instanceof NetworkGogglesItem ? off : ItemStack.EMPTY;
+    }
+
+    /** Whether it is {@code player}'s turn for a readout this tick, spread over players by entity id. */
+    public static boolean due(ServerLevel level, Player player) {
+        return (level.getGameTime() + player.getId()) % INTERVAL == 0;
     }
 
     /** Ticks between two readouts, the cadence the goggles spend FE on. */
@@ -96,8 +138,7 @@ public final class NetworkGogglesItem extends Item implements Equipable {
         }
         @Nullable
         EquipmentSlot slot = TickSlots.of(portSlot, portSelected);
-        if (slot == EquipmentSlot.HEAD && owner instanceof ServerPlayer player
-                && (level.getGameTime() + player.getId()) % INTERVAL == 0) {
+        if (slot != null && owner instanceof ServerPlayer player && due(level, player) && active(player) == stack) {
             show(stack, level, player);
         }
     }
@@ -133,7 +174,10 @@ public final class NetworkGogglesItem extends Item implements Equipable {
                 || now - last >= OVERLAY_REFRESH) {
             SHOWN_NETWORK.put(id, network.id());
             SHOWN_AT.put(id, now);
-            Highlights.send(player, GogglesView.overlay(network, player.blockPosition(), OVERLAY_TICKS));
+            Highlights.send(player,
+                    mode(stack) == GogglesMode.DEVICES
+                            ? GogglesView.devices(network, player.blockPosition(), OVERLAY_TICKS)
+                            : GogglesView.overlay(network, player.blockPosition(), OVERLAY_TICKS));
         }
         return true;
     }
@@ -179,6 +223,8 @@ public final class NetworkGogglesItem extends Item implements Equipable {
         super.appendHoverText(stack, context, portLines, flag);
         lines.accept(Component.translatable(GogglesContent.DESCRIPTION_KEY).withStyle(ChatFormatting.GRAY));
         lines.accept(Component.translatable(GogglesContent.ENERGY_KEY, energy(stack), capacity())
+                .withStyle(ChatFormatting.GRAY));
+        lines.accept(Component.translatable(GogglesContent.MODE_KEY, Component.translatable(mode(stack).key()))
                 .withStyle(ChatFormatting.GRAY));
     }
 }
