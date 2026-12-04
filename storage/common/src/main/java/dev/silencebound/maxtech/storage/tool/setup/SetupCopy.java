@@ -11,6 +11,7 @@ import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.tool.settings.CardSettings;
 import dev.silencebound.maxtech.storage.tool.settings.SettingsCards;
 import dev.silencebound.maxtech.storage.tool.settings.SettingsCopyable;
+import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -31,6 +32,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Copies blocks onto a {@link SetupBlueprint}, from a box between two corners or from a whole storage network. A
@@ -123,27 +125,31 @@ public final class SetupCopy {
         if (!network.canAccess(player)) {
             return Result.failed(Status.DENIED);
         }
-        LongOpenHashSet positions = new LongOpenHashSet(network.nodes());
+        // Stops at the first position that breaks a bound, so a huge network is never collected whole.
+        LongOpenHashSet positions = new LongOpenHashSet();
+        int[] low = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE};
+        int[] high = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+        LongIterator nodes = network.nodes().iterator();
+        while (nodes.hasNext()) {
+            Status over = add(positions, nodes.nextLong(), low, high);
+            if (over != null) {
+                return Result.failed(over);
+            }
+        }
         for (NetworkDevice device : network.devices()) {
             if (device instanceof BlockEntity entity && !device.isRemoved()) {
-                positions.add(entity.getBlockPos().asLong());
+                Status over = add(positions, entity.getBlockPos().asLong(), low, high);
+                if (over != null) {
+                    return Result.failed(over);
+                }
             }
         }
         if (positions.isEmpty()) {
             return Result.failed(Status.EMPTY);
         }
         long[] sorted = positions.toLongArray();
-        BlockPos min = BlockPos.of(sorted[0]);
-        BlockPos max = min;
-        for (long pos : sorted) {
-            BlockPos at = BlockPos.of(pos);
-            min = BlockPos.min(min, at);
-            max = BlockPos.max(max, at);
-        }
-        if (max.getX() - min.getX() >= SetupBlueprint.MAX_SIZE || max.getY() - min.getY() >= SetupBlueprint.MAX_SIZE
-                || max.getZ() - min.getZ() >= SetupBlueprint.MAX_SIZE) {
-            return Result.failed(Status.TOO_LARGE);
-        }
+        BlockPos min = new BlockPos(low[0], low[1], low[2]);
+        BlockPos max = new BlockPos(high[0], high[1], high[2]);
         if (!level.hasChunksAt(min, max)) {
             return Result.failed(Status.UNLOADED);
         }
@@ -157,6 +163,27 @@ public final class SetupCopy {
             }
         }
         return build(player, level, found, skipped);
+    }
+
+    /** Adds {@code pos}; returns the failure when that breaks the box or the block bound, else null. */
+    private static @Nullable Status add(LongOpenHashSet positions, long pos, int[] low, int[] high) {
+        if (!positions.add(pos)) {
+            return null;
+        }
+        int x = BlockPos.getX(pos);
+        int y = BlockPos.getY(pos);
+        int z = BlockPos.getZ(pos);
+        low[0] = Math.min(low[0], x);
+        low[1] = Math.min(low[1], y);
+        low[2] = Math.min(low[2], z);
+        high[0] = Math.max(high[0], x);
+        high[1] = Math.max(high[1], y);
+        high[2] = Math.max(high[2], z);
+        if (high[0] - low[0] >= SetupBlueprint.MAX_SIZE || high[1] - low[1] >= SetupBlueprint.MAX_SIZE
+                || high[2] - low[2] >= SetupBlueprint.MAX_SIZE) {
+            return Status.TOO_LARGE;
+        }
+        return positions.size() > SetupBlueprint.MAX_ENTRIES ? Status.TOO_MANY : null;
     }
 
     private static void sortBottomUp(long[] positions) {
