@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.research.ResearchTrees;
 import dev.silencebound.maxtech.lib.api.research.TreeSpec;
 import dev.silencebound.maxtech.lib.research.ResearchCommand;
+import dev.silencebound.maxtech.lib.research.ResearchEvents;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.commands.Commands;
 import net.minecraft.server.level.ServerPlayer;
@@ -29,6 +30,7 @@ final class LibResearchSetup {
     static void registries(DataPackRegistryEvent.NewRegistry event) {
         for (TreeSpec tree : ResearchTrees.closeRegistration()) {
             event.dataPackRegistry(tree.registryKey(), tree.entryCodec(), tree.entryCodec());
+            ResearchEvents.watch(tree);
         }
     }
 

@@ -26,7 +26,8 @@ import org.jspecify.annotations.Nullable;
  * Built-in presets ship in the mod's jar at {@code <modid>/presets/<name>.json}; server owners override them or add
  * their own in {@code config/<modid>/presets/}. The first value in the file is {@code preset}; untouched values follow
  * it, edited ones are kept, and {@code custom} never changes anything. What a preset last wrote is tracked per mod in a
- * state file next to the config file.
+ * state file next to the config file. A world's datapack balance files
+ * ({@code data/<namespace>/<modid>/balance/*.json}, {@link BalanceData}) lie over the preset and lose to edited values.
  */
 public final class LibPresetConfig implements PresetConfig {
     private static final List<String> BUILT_IN = List.of(Presets.BASE, "pack");
@@ -80,6 +81,7 @@ public final class LibPresetConfig implements PresetConfig {
         PresetSync sync = new PresetSync(file, PRESET_PATH, presets,
                 Platform.get().config().configDirectory().resolve(modId).resolve("presets"));
         file.onLoad(sync::sync);
+        BalanceData.register(modId, file, PRESET_PATH, sync);
         this.file = file;
         return file;
     }
