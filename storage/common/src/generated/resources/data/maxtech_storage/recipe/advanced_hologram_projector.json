@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "B": {
+      "tag": "maxtech_storage:hologram_projector"
+    },
+    "C": {
+      "tag": "c:gems/data_crystal"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "S": {
+      "tag": "maxtech_storage:advanced_signal_processor"
+    },
+    "T": {
+      "tag": "maxtech_storage:tantalum_capacitor"
+    }
+  },
+  "pattern": [
+    " C ",
+    "TBT",
+    "PSP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:advanced_hologram_projector"
+  }
+}

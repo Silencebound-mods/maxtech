@@ -15,7 +15,8 @@ item_ids:
 
 A <ItemLink id="maxtech_storage:display_panel" /> shows one value of its network as a hologram; the
 <ItemLink id="maxtech_storage:display_panel_part" /> sits on a [cable's face](parts.md). A
-<ItemLink id="maxtech_storage:smart_label" /> shows one reading of the block it sits on.
+<ItemLink id="maxtech_storage:smart_label" /> shows one reading of the block it sits on. A
+[hologram projector](holograms.md) shows the same as a floating panel.
 
 <RecipeFor id="maxtech_storage:display_panel" />
 

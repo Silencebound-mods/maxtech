@@ -2,6 +2,9 @@ package dev.silencebound.maxtech.storage.sensor;
 
 import dev.silencebound.maxtech.storage.logic.controller.SensorSource;
 import dev.silencebound.maxtech.storage.network.ChannelFree;
+import dev.silencebound.maxtech.storage.tool.settings.DeviceSettings;
+import dev.silencebound.maxtech.storage.tool.settings.SettingsCopyable;
+import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.world.entity.player.Player;
 
 /**
@@ -9,7 +12,7 @@ import net.minecraft.world.entity.player.Player;
  * among the devices of a label and reads them as a {@link SensorSource}: values by id ({@link SensorRef}) and a
  * listener run after every read. It holds no channel ({@link ChannelFree}). Server thread only.
  */
-public interface SensorDevice extends SensorSource, ChannelFree {
+public interface SensorDevice extends SensorSource, ChannelFree, SettingsCopyable {
     /** The sensor's reader, values and listeners. */
     SensorWorker sensor();
 
@@ -44,5 +47,21 @@ public interface SensorDevice extends SensorSource, ChannelFree {
     @Override
     default void unlistenLogic(Runnable listener) {
         sensor().unlistenReads(listener);
+    }
+
+    /** The sensor's settings for the settings card, as its item holds them; block and part share the kind. */
+    @Override
+    default DeviceSettings copyableSettings() {
+        return new DeviceSettings(DeviceSettings.kind("sensor"), () -> {
+            DataComponentMap.Builder components = DataComponentMap.builder();
+            SensorTexts.write(components, sensor().settings());
+            return components.build();
+        }, components -> sensor().setSettings(SensorTexts.read(components)));
+    }
+
+    /** Snapshots keep matching sensors by block or part type, as before the card took them. */
+    @Override
+    default boolean snapshotByCardKind() {
+        return false;
     }
 }

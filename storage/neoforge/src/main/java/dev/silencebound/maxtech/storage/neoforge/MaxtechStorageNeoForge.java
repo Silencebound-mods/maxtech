@@ -11,6 +11,7 @@ import dev.silencebound.maxtech.storage.neoforge.compat.create.CreateCompat;
 import dev.silencebound.maxtech.storage.neoforge.compat.create.CreateDetect;
 import dev.silencebound.maxtech.storage.neoforge.compat.create.StockLinkContent;
 import dev.silencebound.maxtech.storage.neoforge.compat.curios.CuriosCarriedSource;
+import dev.silencebound.maxtech.storage.neoforge.compat.curios.CuriosGoggles;
 import dev.silencebound.maxtech.storage.neoforge.compat.curios.CuriosSlots;
 import dev.silencebound.maxtech.storage.neoforge.compat.enderio.EnderIoDetect;
 import dev.silencebound.maxtech.storage.neoforge.compat.farmersdelight.FarmersDelightDetect;
@@ -41,6 +42,7 @@ public final class MaxtechStorageNeoForge {
         WorldDeviceEvents.install();
         if (ModList.get().isLoaded(CuriosSlots.MOD_ID)) {
             CuriosCarriedSource.install();
+            CuriosGoggles.install();
         }
         if (ModList.get().isLoaded(Ae2Lang.MOD_ID)) {
             Ae2Compat.install();
