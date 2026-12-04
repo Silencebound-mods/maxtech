@@ -71,4 +71,12 @@ adds its recipe type to the block's list, also when a pack file replaced or empt
 ## Trying it in the dev client
 
 `./gradlew :storage:neoforge:runClient -PwithKubeJs=true` (`-PwithKubeJS=true` works too) adds KubeJS, Rhino and Better
-Advanced Tooltips to the dev runs. They are never bundled, and GameTests and datagen never load them.
+Advanced Tooltips to the dev runs. They are never bundled, and datagen never loads them.
+
+## GameTests
+
+`./gradlew :storage:neoforge:runGameTestServer -PwithKubeJs=true -Pgametest='maxtech_storage:kubejs_*'` runs the
+`kubejs_*` GameTests with the real KubeJS; CI runs them in the `gametests (kubejs)` job. The run copies the scripts in
+`storage/neoforge/src/gametest/kubejs/` into its game folder first. Their listeners report to the test class
+`KubeJsProbe` through `Java.loadClass`, and cancel only what the tests ask for, so the rest of Storage's suite can run
+with KubeJS loaded too.

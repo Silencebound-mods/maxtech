@@ -1,0 +1,5 @@
+{
+  "network.channels.tier1": 12,
+  "controller.bufferMu": 20000,
+  "network.channels.mode": "limited"
+}

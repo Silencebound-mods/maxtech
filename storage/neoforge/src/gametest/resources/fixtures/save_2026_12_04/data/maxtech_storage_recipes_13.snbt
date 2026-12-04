@@ -1,0 +1,112 @@
+{
+    DataVersion: 3955,
+    data: {
+        port_value: [
+            {
+                id: [I; -514786618, -2076817341, -1740813147, -637313907],
+                preferences: {
+                    "minecraft:smelting": [
+                        {
+                            target: {
+                                label: "furnaces",
+                                type: "group"
+                            },
+                            type: "machine"
+                        },
+                        {
+                            target: {
+                                label: "smokers",
+                                type: "group"
+                            },
+                            type: "machine"
+                        }
+                    ]
+                },
+                recipes: [
+                    {
+                        enabled: 1b,
+                        id: [I; 1959340127, -469482071, -1774674345, -1316055367],
+                        inputs: [
+                            {
+                                amount: 1L,
+                                ingredient: {
+                                    key: {
+                                        id: "minecraft:cobblestone",
+                                        kind: "maxtech_lib:item"
+                                    },
+                                    type: "exact"
+                                }
+                            }
+                        ],
+                        mode: "processing",
+                        outputs: [
+                            {
+                                amount: 1L,
+                                key: {
+                                    id: "minecraft:stone",
+                                    kind: "maxtech_lib:item"
+                                }
+                            }
+                        ],
+                        picked: [
+                            {
+                                id: "minecraft:cobblestone",
+                                kind: "maxtech_lib:item"
+                            }
+                        ],
+                        priority: 5,
+                        source: "manual",
+                        worker: {
+                            target: {
+                                label: "furnaces",
+                                type: "group"
+                            },
+                            type: "machine"
+                        }
+                    },
+                    {
+                        enabled: 0b,
+                        id: [I; 985320274, -377009518, -1554015251, 1224640427],
+                        inputs: [
+                            {
+                                amount: 1L,
+                                ingredient: {
+                                    key: {
+                                        id: "minecraft:cobblestone",
+                                        kind: "maxtech_lib:item"
+                                    },
+                                    type: "exact"
+                                }
+                            }
+                        ],
+                        mode: "processing",
+                        outputs: [
+                            {
+                                amount: 1L,
+                                key: {
+                                    id: "minecraft:gravel",
+                                    kind: "maxtech_lib:item"
+                                }
+                            }
+                        ],
+                        picked: [
+                            {
+                                id: "minecraft:cobblestone",
+                                kind: "maxtech_lib:item"
+                            }
+                        ],
+                        priority: 0,
+                        source: "manual",
+                        worker: {
+                            target: {
+                                label: "furnaces",
+                                type: "group"
+                            },
+                            type: "machine"
+                        }
+                    }
+                ]
+            }
+        ]
+    }
+}

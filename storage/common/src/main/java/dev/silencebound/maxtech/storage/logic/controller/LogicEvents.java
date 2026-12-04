@@ -47,7 +47,7 @@ public final class LogicEvents {
     }
 
     /** The listener, or null. */
-    static @Nullable Listener listener() {
+    public static @Nullable Listener listener() {
         return listener;
     }
 }

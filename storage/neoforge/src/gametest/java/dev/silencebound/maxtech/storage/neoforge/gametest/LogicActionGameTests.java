@@ -117,6 +117,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
@@ -140,6 +141,8 @@ public final class LogicActionGameTests {
     private static final StoredKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     private static final BlockPos PORT = NetworkGameTests.at(4);
     private static final BlockPos CHEST = NetworkGameTests.at(5);
+    /** Runs with KubeJS only (-PwithKubeJs=true): the scripts in {@code src/gametest/kubejs}. */
+    private static final String KUBEJS = "kubejs_logic_script_node_and_events";
 
     static {
         TestStorage.init();
@@ -188,6 +191,9 @@ public final class LogicActionGameTests {
         register("logic_trigger_label_devices", LogicActionGameTests::labelDevices);
         register("logic_trigger_cell_full", LogicActionGameTests::cellFull);
         register("logic_trigger_link_overloaded", LogicActionGameTests::linkOverloaded);
+        if (ModList.get().isLoaded("kubejs")) {
+            StorageTests.function(KUBEJS, StorageTestEnvironment.clearing(LogicActionGameTests::kubeJsScriptNode));
+        }
     }
 
     private LogicActionGameTests() {
@@ -204,6 +210,12 @@ public final class LogicActionGameTests {
                 StorageTestEnvironment.plain());
         for (String name : NAMES) {
             StorageTests.test(event, environment, name, STRUCTURE, 400);
+        }
+        if (ModList.get().isLoaded("kubejs")) {
+            // Its own batch: KubeJS's logic listener must not be replaced by another test's while it runs.
+            StorageTests.test(event,
+                    event.registerEnvironment(MaxtechStorage.id(KUBEJS), StorageTestEnvironment.plain()), KUBEJS,
+                    STRUCTURE, 400);
         }
     }
 
@@ -1254,6 +1266,43 @@ public final class LogicActionGameTests {
                     HEARD.remove(pos);
                     // The batch teardown removes it too, should the test fail before this.
                     LogicEvents.setListener(null);
+                }).thenSucceed();
+    }
+
+    /**
+     * {@link #scriptNode} with the real KubeJS: the startup script's {@code registerNodeTypes} registered
+     * {@code kjs_gametest:relay} (KubeJS runs it in its own constructor; the registry stays open until Lib's common
+     * setup), and the server script's {@code ruleRan} and {@code notice} listeners hear the rule. The script's second
+     * trigger throws: the graph pauses with the error on the script node.
+     */
+    private static void kubeJsScriptNode(GameTestHelper helper) {
+        NodeType relay = ScriptNodes.byId("kjs_gametest:relay")
+                .orElseThrow(() -> new GameTestAssertException("the startup script registered no relay node"));
+        LogicControllerBlockEntity entity = setUp(helper, "la_kubejs");
+        String rule = "KubeJS rule " + entity.getBlockPos().asLong();
+        LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph().node(1, NodeTypes.REDSTONE_CHANGES, s -> s)
+                .node(2, relay, s -> s)
+                .node(3, StorageActions.NOTIFY, s -> s.withText("text", "relayed").withFlag("toast", false))
+                .wire(1, "changed", 2, "in").wire(2, "out", 3, "do").build();
+        helper.startSequence().thenWaitUntil(() -> network(helper, entity))
+                .thenExecute(() -> entity.worker().setGraph(0, rule, graph)).thenWaitUntil(() -> ran(helper, entity))
+                .thenExecute(() -> pulse(helper))
+                .thenWaitUntil(() -> helper.assertValueEqual(entity.worker().actions().size(), 1, "the notice"))
+                .thenWaitUntil(() -> {
+                    List<String> heard = KubeJsProbe.lines();
+                    helper.assertTrue(heard.contains("notice:" + rule + ":relayed"), "the script heard the notice");
+                    helper.assertTrue(heard.contains("ran:" + rule), "the script heard the run");
+                }).thenExecute(() -> pulse(helper))
+                .thenWaitUntil(() -> helper.assertValueEqual(entity.worker().status(0), LogicWorker.Status.PAUSED,
+                        "status after the script threw"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(entity.worker().actions().size(), 1, "no second notice");
+                    List<GraphError> errors = entity.worker().errors(0);
+                    helper.assertValueEqual(errors.size(), 1, "errors");
+                    helper.assertValueEqual(errors.getFirst().node(), 2, "on the script node");
+                    helper.assertValueEqual(errors.getFirst().key(), LogicLang.SCRIPT_FAILED, "key");
+                    helper.assertTrue(errors.getFirst().arg().contains("second trigger"),
+                            "the script's message: " + errors.getFirst().arg());
                 }).thenSucceed();
     }
 

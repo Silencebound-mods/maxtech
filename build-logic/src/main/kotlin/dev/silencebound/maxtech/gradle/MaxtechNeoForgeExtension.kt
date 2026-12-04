@@ -30,21 +30,28 @@ abstract class MaxtechNeoForgeExtension @Inject constructor(private val project:
     }
 
     /**
-     * Adds a `suiteClient` run ("Suite Client" in the IDE) that also loads the mods in [modGroupPaths]. All other runs
-     * keep loading only the mods from [loadMod], so they still show this mod working without the extra ones.
+     * Adds a `suiteClient` run ("Suite Client" in the IDE) and a `suiteServer` run (a dedicated server, for
+     * `scripts/modpack-smoke.sh`) that also load the mods in [modGroupPaths]. All other runs keep loading only the mods
+     * from [loadMod], so they still show this mod working without the extra ones.
      */
     fun suiteClient(vararg modGroupPaths: String) {
         val neoForge = project.extensions.getByType<NeoForgeExtension>()
         val extras = modGroupPaths.map { registerMod(it) }
         val extraModIds = extras.map { it.first.name }.toSet()
         neoForge.runs.configureEach {
-            if (name != SUITE_CLIENT) {
+            if (name != SUITE_CLIENT && name != SUITE_SERVER) {
                 loadedMods.set(this@MaxtechNeoForgeExtension.project.provider { neoForge.mods.filter { it.name !in extraModIds } })
             }
         }
         neoForge.runs.register(SUITE_CLIENT) {
             client()
             ideName.set("Suite Client")
+            extras.forEach { (_, classesTasks) -> classesTasks.forEach { taskBefore(it) } }
+        }
+        neoForge.runs.register(SUITE_SERVER) {
+            server()
+            ideName.set("Suite Server")
+            programArgument("--nogui")
             extras.forEach { (_, classesTasks) -> classesTasks.forEach { taskBefore(it) } }
         }
     }
@@ -83,6 +90,7 @@ abstract class MaxtechNeoForgeExtension @Inject constructor(private val project:
 
     private companion object {
         const val SUITE_CLIENT = "suiteClient"
+        const val SUITE_SERVER = "suiteServer"
         const val NEOFORGE_API_SOURCE_SET = "api"
     }
 

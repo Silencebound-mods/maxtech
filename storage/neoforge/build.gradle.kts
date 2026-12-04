@@ -40,13 +40,13 @@ dependencies {
     // compiled against only, never bundled.
     compileOnly(libs.kubejs)
     compileOnly(libs.rhino)
-    // KubeJS and Rhino (with the Better Advanced Tooltips their POM brings) join the dev client and server only with
-    // withKubeJs=true (or withKubeJS), for trying script node types and events by hand; never the jar. Never GameTest
-    // or datagen: with KubeJS loaded, mock players get its kubejs:sync_server_data payload and fail, and its startup
-    // closes the script node registry the logic GameTests register into. The compat is tested through fakes instead.
+    // KubeJS and Rhino (with the Better Advanced Tooltips their POM brings) join the dev client, server and GameTest
+    // runs only with withKubeJs=true (or withKubeJS); never datagen or the jar. With it a GameTest run gets the
+    // kubejs_* tests and their scripts (src/gametest/kubejs, copied into the run's game folder below); CI runs them in
+    // the `gametests (kubejs)` job. Without it the compat is tested through recorders.
     val withKubeJs = (providers.gradleProperty("withKubeJs").orElse(providers.gradleProperty("withKubeJS")))
         .map { it.trim().toBoolean() }.getOrElse(false) &&
-        gradle.startParameter.taskNames.none { it.contains("GameTest", ignoreCase = true) || it.contains("runData") }
+        gradle.startParameter.taskNames.none { it.contains("runData") }
     if (withKubeJs) {
         runtimeOnly(libs.kubejs)
         runtimeOnly(libs.rhino)
@@ -298,6 +298,46 @@ neoForge {
 
 // Guide hot reload comes from maxtech.neoforge, since Storage has guide pages.
 
+// The kubejs_* GameTests' scripts go into the GameTest server's game folder before a run with KubeJS; KubeJS reads
+// startup scripts while it is constructed, so they must be there before the game starts. Without KubeJS the folder is
+// left alone (nothing reads it).
+val kubeJsGameTests = (providers.gradleProperty("withKubeJs").orElse(providers.gradleProperty("withKubeJS")))
+    .map { it.trim().toBoolean() }.getOrElse(false)
+if (kubeJsGameTests) {
+    val scripts = file("src/gametest/kubejs")
+    val target = rootProject.layout.projectDirectory.dir("runs/storage-neoforge/gameTestServer/kubejs").asFile
+    tasks.matching { it.name == "runGameTestServer" }.configureEach {
+        doFirst {
+            for (folder in listOf("startup_scripts", "server_scripts")) {
+                target.resolve(folder).deleteRecursively()
+            }
+            scripts.copyRecursively(target, overwrite = true)
+        }
+    }
+}
+
 // runSuiteClient: Storage and Farms in one dev client, to see them side by side on one Lib. Dev only; the other runs
 // keep loading Storage alone.
 maxtech.suiteClient(":farms")
+
+// -PwriteSaveFixture=true adds save_fixture_write to the GameTest server, which builds a base and writes it over the
+// save fixture in src/gametest/resources (docs/workflow.md, "Refreshing the save fixture"); only for a deliberate
+// breaking save change.
+if (providers.gradleProperty("writeSaveFixture").map { it.trim().toBoolean() }.getOrElse(false)) {
+    neoForge.runs.named("gameTestServer") {
+        systemProperty("maxtech_storage.saveFixtureOut",
+            file("src/gametest/resources/fixtures/save_2026_12_04").absolutePath)
+    }
+}
+
+// scripts/soak.sh and scripts/modpack-smoke.sh: -Psoak=<minutes> makes the dev server (runServer or runSuiteServer)
+// build a base and time its ticks (SoakBase in the GameTest sources, which every dev run loads); -Psoak.<name>=<value>
+// passes its other settings (networks, kinds, jobs, rules, holograms, warmup, report). Never CI.
+providers.gradleProperty("soak").orNull?.let { minutes ->
+    neoForge.runs.matching { it.name == "server" || it.name == "suiteServer" }.configureEach {
+        systemProperty("maxtech_storage.soak.minutes", minutes)
+        for (name in listOf("networks", "kinds", "jobs", "rules", "holograms", "warmup", "report")) {
+            providers.gradleProperty("soak.$name").orNull?.let { systemProperty("maxtech_storage.soak.$name", it) }
+        }
+    }
+}
