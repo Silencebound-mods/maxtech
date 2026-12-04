@@ -13,6 +13,7 @@ import dev.silencebound.maxtech.storage.crafting.terminal.PatternTransfer;
 import dev.silencebound.maxtech.storage.neoforge.compat.viewer.TerminalShortfall;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalContent;
+import dev.silencebound.maxtech.storage.terminal.encoding.EncodingPayloads;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -30,10 +31,10 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
  * REI's "+" button on Storage's menus, one handler that does what the JEI handlers do: on the storage terminal it
  * checks the recipe against the network and the player's inventory (a missing craftable input makes the button open the
  * planner, a crafting recipe otherwise pulls its ingredients); on the pattern terminal it writes any recipe as a
- * processing draft (crafting recipes go to the grid like any crafting menu); on other registered crafting menus it
- * fills the grid. The client cannot see a crafting menu's ingredient source, so those never report missing items. REI
- * marks a click as usable only when the result is successful, so the planner case is a successful result with a tinted
- * button.
+ * processing draft (crafting recipes go to the grid like any crafting menu); on the encoding terminal it fills the
+ * cells; on other registered crafting menus it fills the grid. The client cannot see a crafting menu's ingredient
+ * source, so those never report missing items. REI marks a click as usable only when the result is successful, so the
+ * planner case is a successful result with a tinted button.
  */
 final class ReiTransferHandler implements TransferHandler {
     private static final int CRAFT_BUTTON = 0x8046B2BD;
@@ -74,6 +75,21 @@ final class ReiTransferHandler implements TransferHandler {
                     RecipeDrafts.fill(terminal, draftType(display), draftId(display),
                             ReiRecipeInputs.patternEntries(display.getInputEntries(), PatternTransfer.MAX_INPUTS),
                             ReiRecipeInputs.patternEntries(display.getOutputEntries(), PatternTransfer.MAX_ENTRIES));
+                }
+            }
+            return Result.createSuccessful().blocksFurtherHandling(true);
+        }
+        if (menu instanceof TerminalMenu terminal && terminal.encodingPanel() != null) {
+            // The encoding terminal: the recipe fills its cells; nothing is saved and no item moves.
+            if (context.isActuallyCrafting()) {
+                if (display instanceof DefaultCraftingDisplay<?> crafting) {
+                    Platform.get().network().sendToServer(new EncodingPayloads.FillCrafting(terminal.containerId,
+                            ReiRecipeInputs.gridCells(crafting.getOrganisedInputEntries(3, 3))));
+                } else {
+                    Platform.get().network().sendToServer(new EncodingPayloads.FillTransfer(terminal.containerId,
+                            draftType(display), draftId(display),
+                            ReiRecipeInputs.patternEntries(display.getInputEntries(), PatternTransfer.MAX_INPUTS),
+                            ReiRecipeInputs.patternEntries(display.getOutputEntries(), PatternTransfer.MAX_ENTRIES)));
                 }
             }
             return Result.createSuccessful().blocksFurtherHandling(true);

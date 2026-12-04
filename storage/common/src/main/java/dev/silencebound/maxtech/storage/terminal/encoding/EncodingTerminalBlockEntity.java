@@ -13,6 +13,10 @@ import it.unimi.dsi.fastutil.ints.Int2LongMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentHolder;
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import dev.silencebound.maxtech.lib.shim.misc.ComponentInputs;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
@@ -22,8 +26,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The encoding terminal block's block entity: the item terminal ({@link NetworkTerminal}) plus the recipe being written
- * ({@link EncodingState}), which it saves. The recipe's cells are ghosts, so nothing drops when it is broken. Links on
- * every side but its screen; never ticks.
+ * ({@link EncodingState}), which it saves and keeps on its dropped item. The recipe's cells are ghosts, so no item
+ * drops from them. Links on every side but its screen; never ticks.
  */
 public final class EncodingTerminalBlockEntity extends StorageDeviceBlockEntity implements EncodingTerminal {
     /** How far beyond block reach the menu stays usable, as for vanilla containers. */
@@ -116,6 +120,25 @@ public final class EncodingTerminalBlockEntity extends StorageDeviceBlockEntity 
     @Override
     public int status(int field) {
         return terminal.status(field);
+    }
+
+    /** The recipe being written travels in the dropped block's item and comes back when it is placed. */
+    @Override
+    protected void collectImplicitComponents(DataComponentMap.Builder components) {
+        super.collectImplicitComponents(components);
+        if (!encoding.recipe().isEmpty()) {
+            components.set(EncodingTerminalContent.RECIPE.get(), encoding.recipe());
+        }
+    }
+
+    @Override
+    protected void applyImplicitComponents(BlockEntity.DataComponentInput portInput) {
+        DataComponentHolder components = ComponentInputs.holder(portInput::get);
+        super.applyImplicitComponents(portInput);
+        EncodingRecipe recipe = components.get(EncodingTerminalContent.RECIPE.get());
+        if (recipe != null) {
+            encoding.set(recipe);
+        }
     }
 
     @Override

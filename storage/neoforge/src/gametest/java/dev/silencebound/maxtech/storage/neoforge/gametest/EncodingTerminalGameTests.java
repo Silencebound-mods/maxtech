@@ -1,14 +1,20 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.authlib.GameProfile;
+import dev.silencebound.maxtech.lib.api.resource.FluidKey;
+import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
+import dev.silencebound.maxtech.storage.crafting.terminal.PatternTransfer;
+import dev.silencebound.maxtech.storage.terminal.encoding.EncodingPayloads;
+import dev.silencebound.maxtech.storage.terminal.encoding.EncodingRecipe;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.AABB;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
@@ -66,7 +72,10 @@ import net.neoforged.neoforge.common.util.FakePlayer;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class EncodingTerminalGameTests {
     private static final String[] NAMES = {"encoding_save_matches_editor", "encoding_ghost_clicks_move_nothing",
-            "encoding_grid_take_and_store", "encoding_content"};
+            "encoding_grid_take_and_store", "encoding_content", "encoding_pickup_all_skips_ghosts",
+            "encoding_drag_skips_ghosts", "encoding_part_saves_with_cable", "encoding_save_refused_for_viewer",
+            "encoding_processing_to_crafting", "encoding_drops_keep_recipe", "encoding_viewer_fill_moves_nothing",
+            "encoding_more_and_fluids"};
     private static final StoredKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
     private static final StoredKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
     private static final WorkerType GROUP = new WorkerType.Machine(new WorkerType.Target.Group("Infusers"));
@@ -81,6 +90,14 @@ public final class EncodingTerminalGameTests {
         register(NAMES[1], EncodingTerminalGameTests::ghostClicksMoveNothing);
         register(NAMES[2], EncodingTerminalGameTests::gridTakeAndStore);
         register(NAMES[3], EncodingTerminalGameTests::content);
+        register(NAMES[4], EncodingTerminalGameTests::pickupAllSkipsGhosts);
+        register(NAMES[5], EncodingTerminalGameTests::dragSkipsGhosts);
+        register(NAMES[6], EncodingTerminalGameTests::partSavesWithCable);
+        register(NAMES[7], EncodingTerminalGameTests::saveRefusedForViewer);
+        register(NAMES[8], EncodingTerminalGameTests::processingToCrafting);
+        register(NAMES[9], EncodingTerminalGameTests::dropsKeepRecipe);
+        register(NAMES[10], EncodingTerminalGameTests::viewerFillMovesNothing);
+        register(NAMES[11], EncodingTerminalGameTests::moreAndFluids);
     }
 
     private EncodingTerminalGameTests() {
@@ -260,9 +277,9 @@ public final class EncodingTerminalGameTests {
             click(menu, player, new ItemStack(Items.OAK_PLANKS, 10), input, 0, ClickType.PICKUP);
             helper.assertValueEqual(menu.getCarried().getCount(), 10, "the cursor keeps its ten planks");
             helper.assertTrue(menu.getCarried().is(Items.OAK_PLANKS), "the cursor keeps planks");
-            helper.assertValueEqual(terminal.encoding().getItem(0).getCount(), 10, "a ghost of ten");
+            helper.assertValueEqual(terminal.encoding().amount(0), 10L, "a ghost of ten");
             click(menu, player, new ItemStack(Items.OAK_PLANKS, 10), ghost(menu, 1), 1, ClickType.PICKUP);
-            helper.assertValueEqual(terminal.encoding().getItem(1).getCount(), 1, "a ghost of one");
+            helper.assertValueEqual(terminal.encoding().amount(1), 1L, "a ghost of one");
             click(menu, player, ItemStack.EMPTY, ghost(menu, 2), 0, ClickType.SWAP);
             helper.assertValueEqual(terminal.encoding().getItem(2).getItem(), Items.STICK, "a ghost of the hotbar");
             helper.assertValueEqual(count(player, Items.STICK), 5, "the hotbar keeps its sticks");
@@ -289,7 +306,8 @@ public final class EncodingTerminalGameTests {
                     terminal.getBlockState());
             copy.loadWithComponents(saved, helper.getLevel().registryAccess());
             helper.assertValueEqual(copy.encoding().mode(), Recipe.Mode.PROCESSING, "the mode after a reload");
-            helper.assertValueEqual(copy.encoding().getItem(1).getCount(), 1, "the ghosts after a reload");
+            helper.assertValueEqual(copy.encoding().recipe(), terminal.encoding().recipe(),
+                    "the ghosts after a reload");
             menu.removed(player);
             helper.getLevel().destroyBlock(helper.absolutePos(terminalPos()), true);
             helper.assertItemEntityCountIs(EncodingTerminalContent.TERMINAL.item().get(), terminalPos(), 1.5, 1);
@@ -300,18 +318,8 @@ public final class EncodingTerminalGameTests {
             CableParts parts = PartGameTests.parts(helper, 6);
             helper.assertTrue(parts.place(Direction.UP, EncodingTerminalContent.TERMINAL_PART, null,
                     new ItemStack(EncodingTerminalContent.TERMINAL_PART_ITEM.get())), "part placed");
-            CablePart part = PartGameTests.part(helper, parts, Direction.UP);
-            if (!(part instanceof EncodingTerminal partTerminal)) {
-                throw new GameTestAssertException("not an encoding terminal part");
-            }
+            EncodingTerminal partTerminal = encodingPart(helper, parts);
             partTerminal.encoding().setGhost(4, new ItemStack(Items.OAK_PLANKS, 5), 5, helper.getLevel());
-            TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING,
-                    helper.getLevel().registryAccess());
-            partTerminal.encoding().save(output);
-            EncodingState loaded = EncodingState.detached();
-            loaded.load(TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(),
-                    output.buildResult()));
-            helper.assertTrue(loaded.getItem(4).is(Items.OAK_PLANKS), "the part's ghost after a reload");
             helper.getLevel().destroyBlock(helper.absolutePos(NetworkGameTests.at(6)), true);
             helper.assertItemEntityCountIs(EncodingTerminalContent.TERMINAL_PART_ITEM.get(), NetworkGameTests.at(6),
                     1.5, 1);
@@ -376,5 +384,302 @@ public final class EncodingTerminalGameTests {
             helper.assertTrue(Language.getInstance().has(key), "lang for " + key);
         }
         helper.succeed();
+    }
+
+    /** The encoding terminal part on {@code parts}' top face; fails while there is none. */
+    private static EncodingTerminal encodingPart(GameTestHelper helper, CableParts parts) {
+        CablePart part = PartGameTests.part(helper, parts, Direction.UP);
+        if (!(part instanceof EncodingTerminal terminal)) {
+            throw new GameTestAssertException("not an encoding terminal part");
+        }
+        return terminal;
+    }
+
+    /** The menu index of the player's inventory slot {@code index} (hotbar 0 to 8, then the three rows). */
+    private static int inventorySlot(int index) {
+        return index < 9 ? 27 + index : index - 9;
+    }
+
+    /**
+     * A double click with planks on the cursor over an empty inventory slot collects the planks of the inventory but
+     * never the ghost that shows planks: the cursor gets exactly the real ones and the ghost stays.
+     */
+    private static void pickupAllSkipsGhosts(GameTestHelper helper) {
+        EncodingTerminalBlockEntity terminal = network(helper);
+        ServerPlayer player = player(helper, "pick_all", NetworkGameTests.at(TERMINAL_X));
+        helper.startSequence().thenWaitUntil(() -> net(terminal)).thenExecute(() -> {
+            player.getInventory().setItem(5, new ItemStack(Items.OAK_PLANKS, 5));
+            TerminalMenu menu = open(terminal, player, 1, new ArrayList<>());
+            encoding(menu, player, EncodingPanel.SET_MODE, EncodingState.MODES.indexOf(Recipe.Mode.PROCESSING));
+            click(menu, player, new ItemStack(Items.OAK_PLANKS, 7), ghost(menu, 0), 0, ClickType.PICKUP);
+            helper.assertTrue(menu.slots.get(ghost(menu, 0)).getItem().is(Items.OAK_PLANKS), "the ghost shows planks");
+            click(menu, player, new ItemStack(Items.OAK_PLANKS, 3), inventorySlot(9), 0, ClickType.PICKUP_ALL);
+            helper.assertValueEqual(menu.getCarried().getCount(), 8, "three carried and the five of the inventory");
+            helper.assertValueEqual(count(player, Items.OAK_PLANKS), 0, "none left in the inventory");
+            helper.assertValueEqual(terminal.encoding().amount(0), 7L, "the ghost stays");
+            helper.assertItemEntityNotPresent(Items.OAK_PLANKS, terminalPos(), 3);
+        }).thenSucceed();
+    }
+
+    /**
+     * A left drag of ten planks over a ghost cell and two empty inventory slots puts five in each inventory slot and
+     * none into the ghost cell: no item is lost or made, and the ghost stays as it was.
+     */
+    private static void dragSkipsGhosts(GameTestHelper helper) {
+        EncodingTerminalBlockEntity terminal = network(helper);
+        ServerPlayer player = player(helper, "drag", NetworkGameTests.at(TERMINAL_X));
+        helper.startSequence().thenWaitUntil(() -> net(terminal)).thenExecute(() -> {
+            TerminalMenu menu = open(terminal, player, 1, new ArrayList<>());
+            menu.setCarried(new ItemStack(Items.OAK_PLANKS, 10));
+            menu.clicked(-999, AbstractContainerMenu.getQuickcraftMask(0, 0), ClickType.QUICK_CRAFT, player);
+            for (int slot : new int[]{inventorySlot(9), ghost(menu, 4), inventorySlot(10)}) {
+                menu.clicked(slot, AbstractContainerMenu.getQuickcraftMask(1, 0), ClickType.QUICK_CRAFT, player);
+            }
+            menu.clicked(-999, AbstractContainerMenu.getQuickcraftMask(2, 0), ClickType.QUICK_CRAFT, player);
+            helper.assertValueEqual(player.getInventory().getItem(9).getCount(), 5, "five in the first slot");
+            helper.assertValueEqual(player.getInventory().getItem(10).getCount(), 5, "five in the second slot");
+            helper.assertTrue(menu.getCarried().isEmpty(), "nothing left on the cursor");
+            helper.assertTrue(terminal.encoding().recipe().isEmpty(), "the drag set no ghost");
+        }).thenSucceed();
+    }
+
+    /** A part's recipe comes back from its cable's saved data into a fresh cable block entity. */
+    private static void partSavesWithCable(GameTestHelper helper) {
+        NetworkGameTests.cables(helper, 2, 2, CableContent.STORAGE_CABLE_TIER_1.type().get());
+        helper.startSequence().thenExecute(() -> {
+            CableParts parts = PartGameTests.parts(helper, 2);
+            helper.assertTrue(parts.place(Direction.UP, EncodingTerminalContent.TERMINAL_PART, null,
+                    new ItemStack(EncodingTerminalContent.TERMINAL_PART_ITEM.get())), "part placed");
+            EncodingTerminal part = encodingPart(helper, parts);
+            part.encoding().setMode(Recipe.Mode.PROCESSING, helper.getLevel());
+            part.encoding().setGhost(4, new ItemStack(Items.OAK_PLANKS), 5, helper.getLevel());
+            part.encoding().setSettings(Optional.of(GROUP), 7, false);
+            ConduitBlockEntity cable = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(2),
+                    ConduitBlockEntity.class);
+            CompoundTag saved = cable.saveCustomOnly(helper.getLevel().registryAccess());
+            ConduitBlockEntity loaded = new ConduitBlockEntity(helper.absolutePos(NetworkGameTests.at(2)),
+                    helper.getBlockState(NetworkGameTests.at(2)));
+            loaded.loadCustomOnly(saved, helper.getLevel().registryAccess());
+            if (!(loaded.conduit().state() instanceof CableParts loadedParts)) {
+                throw new GameTestAssertException("no parts after loading");
+            }
+            EncodingRecipe recipe = encodingPart(helper, loadedParts).encoding().recipe();
+            helper.assertValueEqual(recipe, part.encoding().recipe(), "the recipe after loading");
+            helper.assertValueEqual(recipe.input(4).orElseThrow().amount(), 5L, "five planks after loading");
+            helper.assertValueEqual(recipe.priority(), 7, "the priority after loading");
+        }).thenSucceed();
+    }
+
+    /**
+     * A player with view access only cannot save from the encoding terminal: Save answers VIEW_ONLY and the book stays
+     * as it was.
+     */
+    private static void saveRefusedForViewer(GameTestHelper helper) {
+        ServerPlayer[] players = BookTabGameTests.setUp(helper);
+        helper.setBlock(BOOK_TERMINAL, facing(Direction.NORTH));
+        helper.startSequence().thenWaitUntil(() -> BookTabGameTests.ready(helper, LibraryContent.MEMORY_4.get()))
+                .thenWaitUntil(() -> net(
+                        GameTestHelpers.getBlockEntity(helper, BOOK_TERMINAL, EncodingTerminalBlockEntity.class)))
+                .thenExecute(() -> {
+                    EncodingTerminalBlockEntity terminal = GameTestHelpers.getBlockEntity(helper, BOOK_TERMINAL,
+                            EncodingTerminalBlockEntity.class);
+                    ServerPlayer viewer = players[1];
+                    TerminalMenu menu = open(terminal, viewer, 41, new ArrayList<>());
+                    terminal.encoding().setGhost(0, new ItemStack(Items.OAK_PLANKS), 1, helper.getLevel());
+                    terminal.encoding().setGhost(3, new ItemStack(Items.OAK_PLANKS), 1, helper.getLevel());
+                    Recipe encoded = built(helper, panel(menu).state().draft(Optional.empty()));
+                    int before = BookTabGameTests.core(helper).book().size();
+                    BookTabGameTests.is(helper, EditorPayloads.save(new EditorPayloads.Save(41, encoded, true), viewer),
+                            EditorPayloads.Result.VIEW_ONLY, "a viewer's save");
+                    helper.assertValueEqual(BookTabGameTests.core(helper).book().size(), before, "the book's size");
+                    helper.assertTrue(BookTabGameTests.core(helper).book().get(encoded.id()).isEmpty(),
+                            "the recipe is not in the book");
+                }).thenSucceed();
+    }
+
+    /**
+     * Four planks over four planks in processing, switched to crafting: the cells take one each and the draft builds
+     * the planks-to-sticks crafting recipe with inputs of one, as the editor's.
+     */
+    private static void processingToCrafting(GameTestHelper helper) {
+        EncodingState state = EncodingState.detached();
+        state.setMode(Recipe.Mode.PROCESSING, helper.getLevel());
+        state.setGhost(0, new ItemStack(Items.OAK_PLANKS), 4, helper.getLevel());
+        state.setGhost(3, new ItemStack(Items.OAK_PLANKS), 4, helper.getLevel());
+        state.setSettings(Optional.of(GROUP), 0, true);
+        state.setMode(Recipe.Mode.CRAFTING, helper.getLevel());
+        helper.assertValueEqual(state.amount(0), 1L, "one plank in crafting");
+        helper.assertTrue(state.recipe().worker().isEmpty(), "the machine worker went");
+        helper.assertTrue(state.getItem(EncodingState.INPUTS).is(Items.STICK), "sticks found");
+        Recipe recipe = built(helper, state.draft(Optional.empty()));
+        Recipe editor = built(helper, RecipeDraft.empty().withInput(0, RecipeDraft.Slot.of(PLANKS, 1)).withInput(3,
+                RecipeDraft.Slot.of(PLANKS, 1)));
+        helper.assertValueEqual(recipe, withId(editor, recipe.id()), "the editor's crafting recipe");
+        helper.succeed();
+    }
+
+    /** The first item entity of {@code item} around {@code pos}; fails when there is none. */
+    private static ItemStack dropped(GameTestHelper helper, Item item, BlockPos pos) {
+        for (ItemEntity entity : helper.getLevel().getEntitiesOfClass(ItemEntity.class,
+                new AABB(helper.absolutePos(pos)).inflate(2))) {
+            if (entity.getItem().is(item)) {
+                return entity.getItem().copy();
+            }
+        }
+        throw new GameTestAssertException("no dropped " + item);
+    }
+
+    /**
+     * Breaking the block or the cable with the part drops the terminal with the recipe being written and its settings;
+     * placing it again brings them back. A fresh terminal's item carries nothing.
+     */
+    private static void dropsKeepRecipe(GameTestHelper helper) {
+        EncodingTerminalBlockEntity terminal = network(helper);
+        NetworkGameTests.cables(helper, 6, 6, CableContent.STORAGE_CABLE_TIER_1.type().get());
+        helper.startSequence().thenWaitUntil(() -> net(terminal)).thenExecute(() -> {
+            EncodingState state = terminal.encoding();
+            state.setMode(Recipe.Mode.PROCESSING, helper.getLevel());
+            state.setGhost(0, new ItemStack(Items.OAK_PLANKS), 2, helper.getLevel());
+            state.setKey(EncodingState.INPUTS, STICK, 3, helper.getLevel());
+            state.setSettings(Optional.of(GROUP), 5, false);
+            EncodingRecipe written = state.recipe();
+            helper.getLevel().destroyBlock(helper.absolutePos(terminalPos()), true);
+            ItemStack block = dropped(helper, EncodingTerminalContent.TERMINAL.item().get(), terminalPos());
+            helper.assertTrue(written.equals(block.get(EncodingTerminalContent.RECIPE.get())),
+                    "the block's item keeps the recipe");
+            helper.killAllEntitiesOfClass(ItemEntity.class);
+            helper.setBlock(terminalPos(), facing(Direction.SOUTH));
+            EncodingTerminalBlockEntity placed = GameTestHelpers.getBlockEntity(helper, terminalPos(),
+                    EncodingTerminalBlockEntity.class);
+            placed.applyComponentsFromItemStack(block);
+            helper.assertValueEqual(placed.encoding().recipe(), written, "the placed block's recipe");
+
+            CableParts parts = PartGameTests.parts(helper, 6);
+            helper.assertTrue(parts.place(Direction.UP, EncodingTerminalContent.TERMINAL_PART, null,
+                    new ItemStack(EncodingTerminalContent.TERMINAL_PART_ITEM.get())), "part placed");
+            EncodingTerminal fresh = encodingPart(helper, parts);
+            helper.assertTrue(((CablePart) fresh).toItem().get(EncodingTerminalContent.RECIPE.get()) == null,
+                    "a fresh part's item carries nothing");
+            fresh.encoding().set(written);
+            helper.getLevel().destroyBlock(helper.absolutePos(NetworkGameTests.at(6)), true);
+            ItemStack part = dropped(helper, EncodingTerminalContent.TERMINAL_PART_ITEM.get(), NetworkGameTests.at(6));
+            helper.assertTrue(written.equals(part.get(EncodingTerminalContent.RECIPE.get())),
+                    "the part's item keeps the recipe");
+            helper.killAllEntitiesOfClass(ItemEntity.class);
+            NetworkGameTests.cables(helper, 6, 6, CableContent.STORAGE_CABLE_TIER_1.type().get());
+            CableParts again = PartGameTests.parts(helper, 6);
+            helper.assertTrue(again.place(Direction.UP, EncodingTerminalContent.TERMINAL_PART, null, part),
+                    "part placed again");
+            helper.assertValueEqual(encodingPart(helper, again).encoding().recipe(), written,
+                    "the placed part's recipe");
+        }).thenSucceed();
+    }
+
+    /** What the player holds, carries and the network stores of planks: a fill must leave all three alone. */
+    private static long planksEverywhere(ServerPlayer player, TerminalMenu menu, NetworkState network) {
+        return count(player, Items.OAK_PLANKS)
+                + (menu.getCarried().is(Items.OAK_PLANKS) ? menu.getCarried().getCount() : 0)
+                + network.contents().amount(PLANKS);
+    }
+
+    /**
+     * A recipe viewer's crafting recipe and then a machine recipe fill the cells through the server's fill: the mode,
+     * the cells and, for the machine recipe, the worker of its recipe type are set, while the cursor, the inventory and
+     * the network keep every item. A second fill in the same tick is dropped.
+     */
+    private static void viewerFillMovesNothing(GameTestHelper helper) {
+        EncodingTerminalBlockEntity terminal = network(helper);
+        ServerPlayer player = player(helper, "viewer_fill", NetworkGameTests.at(TERMINAL_X));
+        ResourceLocation smelting = ResourceLocation.withDefaultNamespace("smelting");
+        EncodingPayloads.FillTransfer machine = new EncodingPayloads.FillTransfer(3, Optional.of(smelting),
+                Optional.empty(),
+                List.of(new PatternTransfer.Entry(StorageKeys.of(ItemKey.of(Items.RAW_IRON)), 2, Optional.empty(), 1f)),
+                List.of(new PatternTransfer.Entry(StorageKeys.of(ItemKey.of(Items.IRON_INGOT)), 2, Optional.empty(),
+                        1f)));
+        long[] before = new long[1];
+        helper.startSequence().thenWaitUntil(() -> net(terminal)).thenExecute(() -> {
+            NetworkState network = net(terminal);
+            NetworkGameTests.insert(network, PLANKS, 20);
+            player.getInventory().setItem(0, new ItemStack(Items.OAK_PLANKS, 6));
+            TerminalMenu menu = open(terminal, player, 3, new ArrayList<>());
+            menu.setCarried(new ItemStack(Items.OAK_PLANKS, 2));
+            before[0] = planksEverywhere(player, menu, network);
+            List<List<ItemStack>> cells = new ArrayList<>();
+            for (int cell = 0; cell < 9; cell++) {
+                cells.add(cell == 0 || cell == 3 ? List.of(new ItemStack(Items.OAK_PLANKS)) : List.of());
+            }
+            helper.assertTrue(
+                    EncodingPayloads.fillCrafting(new EncodingPayloads.FillCrafting(3, cells), player) != null,
+                    "the crafting fill ran");
+            EncodingRecipe crafting = terminal.encoding().recipe();
+            helper.assertValueEqual(crafting.mode(), Recipe.Mode.CRAFTING, "crafting mode");
+            helper.assertTrue(crafting.input(0).isPresent() && crafting.input(3).isPresent(), "two planks placed");
+            helper.assertTrue(terminal.encoding().getItem(EncodingState.INPUTS).is(Items.STICK), "sticks found");
+            helper.assertTrue(EncodingPayloads.fillTransfer(machine, player) == null,
+                    "a second fill in one tick is dropped");
+            helper.assertValueEqual(planksEverywhere(player, menu, network), before[0], "every plank stays");
+        }).thenIdle(1).thenExecute(() -> {
+            TerminalMenu menu = (TerminalMenu) player.containerMenu;
+            helper.assertTrue(EncodingPayloads.fillTransfer(machine, player) != null, "the machine fill ran");
+            EncodingRecipe smelted = terminal.encoding().recipe();
+            helper.assertValueEqual(smelted.mode(), Recipe.Mode.PROCESSING, "processing mode");
+            helper.assertValueEqual(smelted.worker(),
+                    Optional.of(new WorkerType.Machine(new WorkerType.Target.RecipeType(smelting))),
+                    "the worker of the recipe type");
+            helper.assertValueEqual(smelted.input(0).orElseThrow().amount(), 2L, "two raw iron");
+            helper.assertValueEqual(smelted.output(0).orElseThrow().key(), StorageKeys.of(ItemKey.of(Items.IRON_INGOT)),
+                    "iron out");
+            helper.assertTrue(smelted.input(3).isEmpty(), "the crafting cells went");
+            helper.assertValueEqual(planksEverywhere(player, menu, net(terminal)), before[0], "every plank stays");
+            helper.assertItemEntityNotPresent(Items.OAK_PLANKS, terminalPos(), 3);
+        }).thenSucceed();
+    }
+
+    /**
+     * The "More" popup's settings, a cell's amount and a fluid: a dropped fluid sets a processing cell to a bucket and
+     * is refused in crafting, an amount edit changes the cell, and Save's draft carries the worker, priority and
+     * enabled state picked; a player who may not use the terminal changes nothing.
+     */
+    private static void moreAndFluids(GameTestHelper helper) {
+        EncodingTerminalBlockEntity terminal = network(helper);
+        ServerPlayer player = player(helper, "more", NetworkGameTests.at(TERMINAL_X));
+        StoredKey<FluidKey> water = StorageKeys.of(FluidKey.of(Fluids.WATER));
+        helper.startSequence().thenWaitUntil(() -> net(terminal)).thenExecute(() -> {
+            TerminalMenu menu = open(terminal, player, 5, new ArrayList<>());
+            helper.assertFalse(
+                    EncodingPayloads.ghost(new EncodingPayloads.Ghost(5, 0, Optional.of(water), 1000), player),
+                    "crafting takes no fluid");
+            encoding(menu, player, EncodingPanel.SET_MODE, EncodingState.MODES.indexOf(Recipe.Mode.PROCESSING));
+            helper.assertTrue(
+                    EncodingPayloads.ghost(new EncodingPayloads.Ghost(5, 0, Optional.of(water), 1000), player),
+                    "a fluid in processing");
+            helper.assertTrue(EncodingPayloads.ghost(
+                    new EncodingPayloads.Ghost(5, EncodingState.INPUTS, Optional.of(STICK), 1), player), "an output");
+            helper.assertTrue(EncodingPayloads.amount(new EncodingPayloads.Amount(5, 0, 250), player), "amount set");
+            helper.assertTrue(EncodingPayloads.amount(new EncodingPayloads.Amount(5, EncodingState.INPUTS, 4), player),
+                    "output amount set");
+            helper.assertFalse(EncodingPayloads.amount(new EncodingPayloads.Amount(5, 1, 4), player),
+                    "an empty cell has no amount");
+            helper.assertTrue(
+                    EncodingPayloads.settings(new EncodingPayloads.Settings(5, Optional.of(GROUP), 12, false), player),
+                    "settings taken");
+            helper.assertFalse(
+                    EncodingPayloads.settings(new EncodingPayloads.Settings(6, Optional.empty(), 0, true), player),
+                    "another menu's id changes nothing");
+            Recipe recipe = built(helper, panel(menu).state().draft(Optional.empty()));
+            helper.assertValueEqual(recipe.worker(), GROUP, "the picked worker");
+            helper.assertValueEqual(recipe.priority(), 12, "the picked priority");
+            helper.assertFalse(recipe.enabled(), "saved disabled");
+            helper.assertValueEqual(recipe.picked().getFirst(), water, "water in");
+            helper.assertValueEqual(recipe.inputs().getFirst().amount(), 250L, "250 mB");
+            helper.assertValueEqual(recipe.outputs().getFirst().amount(), 4L, "four sticks out");
+            helper.assertTrue(terminal.encoding().getItem(0).isEmpty(), "a fluid cell shows no item");
+            ItemStack bucket = new ItemStack(Items.WATER_BUCKET);
+            click(menu, player, bucket, ghost(menu, 1), 0, ClickType.QUICK_MOVE);
+            helper.assertValueEqual(terminal.encoding().key(1), Optional.<StoredKey<?>>of(water),
+                    "shift-click with a water bucket sets water");
+            helper.assertValueEqual(terminal.encoding().amount(1), 1000L, "a bucket of it");
+            helper.assertTrue(menu.getCarried().is(Items.WATER_BUCKET), "the bucket stays full on the cursor");
+        }).thenSucceed();
     }
 }

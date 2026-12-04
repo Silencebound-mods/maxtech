@@ -16,7 +16,9 @@ import dev.silencebound.maxtech.storage.terminal.crafting.CraftingPanel;
 import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminal;
 import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalContent;
 import dev.silencebound.maxtech.storage.terminal.crafting.TerminalGrid;
+import dev.silencebound.maxtech.storage.terminal.encoding.EncodingLayout;
 import dev.silencebound.maxtech.storage.terminal.encoding.EncodingPanel;
+import dev.silencebound.maxtech.storage.terminal.encoding.EncodingPayloads;
 import dev.silencebound.maxtech.storage.terminal.encoding.EncodingTerminal;
 import dev.silencebound.maxtech.storage.terminal.encoding.EncodingTerminalContent;
 import java.util.List;
@@ -134,6 +136,8 @@ public final class TerminalMenu extends AbstractContainerMenu
     private boolean dumpWanted;
     private long lastDump = Long.MIN_VALUE / 2;
     private long lastLocate = Long.MIN_VALUE / 2;
+    /** The encoding recipe's version last sent to the client; -1 before the first. */
+    private int sentEncoding = -1;
 
     private TerminalMenu(MenuType<?> type, int containerId, Inventory inventory, @Nullable TerminalSource source,
             ContainerData data, ServerSyncedList.@Nullable Sink<StoredKey<?>> sink,
@@ -155,8 +159,9 @@ public final class TerminalMenu extends AbstractContainerMenu
                             portTop + portRow * 18));
                 }
             }
+            int hotbarTop = encoding != null ? encoding.layout().hotbarY() : portTop + 58;
             for (int portColumn = 0; portColumn < 9; portColumn++) {
-                addSlot(new Slot(portInventory, portColumn, portLeft + portColumn * 18, portTop + 58));
+                addSlot(new Slot(portInventory, portColumn, portLeft + portColumn * 18, hotbarTop));
             }
         }
         if (grid != null) {
@@ -183,9 +188,6 @@ public final class TerminalMenu extends AbstractContainerMenu
             this.firstFilter = -1;
         }
         addDataSlots(data);
-        if (encoding != null) {
-            addDataSlots(encoding.data());
-        }
         if (source != null && sink != null) {
             this.player = inventory.player;
             this.list = new ServerSyncedList<>(TerminalContent.LIST, containerId, id -> listed(source, id), sink,
@@ -277,6 +279,27 @@ public final class TerminalMenu extends AbstractContainerMenu
         }
     }
 
+    /**
+     * Moves the client's slots to the encoding screen's {@code next} layout: the inventory and the hotbar follow the
+     * network grid's rows, and so do the ghost slots. As {@link #relayout}, each slot is replaced by a copy at its new
+     * place. Client only, before the screen lays out.
+     */
+    public void relayoutEncoding(EncodingLayout next) {
+        EncodingPanel ghosts = encoding;
+        if (ghosts == null || next.equals(ghosts.layout())) {
+            return;
+        }
+        ghosts.relayout(next);
+        for (int i = 0; i < GRID_SLOT; i++) {
+            Slot old = slots.get(i);
+            int y = i < 27 ? next.inventoryY() + i / 9 * 18 : next.hotbarY();
+            replace(i, new Slot(old.container, old.getContainerSlot(), old.x, y));
+        }
+        for (int i = 0; i < ghosts.slots().size(); i++) {
+            replace(GRID_SLOT + i, ghosts.slots().get(i));
+        }
+    }
+
     private void replace(int index, Slot slot) {
         slot.index = index;
         slots.set(index, slot);
@@ -304,7 +327,8 @@ public final class TerminalMenu extends AbstractContainerMenu
 
     /** The y of the player's inventory in the GUI. */
     public int inventoryY() {
-        return encoding != null ? EncodingPanel.INVENTORY_Y : layout.inventoryY();
+        EncodingPanel ghosts = encoding;
+        return ghosts != null ? ghosts.layout().inventoryY() : layout.inventoryY();
     }
 
     /** Where the GUI puts things: the client's layout, the base one on the server. */
@@ -320,6 +344,15 @@ public final class TerminalMenu extends AbstractContainerMenu
     /** The encoding terminal's ghost slots and switches; null for every other terminal. */
     public @Nullable EncodingPanel encodingPanel() {
         return encoding;
+    }
+
+    /**
+     * The encoding panel when {@code player} may change it: an encoding terminal's server menu whose terminal lets the
+     * player in; null otherwise.
+     */
+    public @Nullable EncodingPanel encodingPanelFor(Player player) {
+        TerminalSource from = source;
+        return encoding != null && from != null && from.canAccess(player) ? encoding : null;
     }
 
     /** The client's menu; its list and status are filled from the server. */
@@ -503,6 +536,13 @@ public final class TerminalMenu extends AbstractContainerMenu
             gridPanel.refresh(viewer);
         }
         super.broadcastChanges();
+        EncodingPanel ghosts = encoding;
+        CraftingSession session = crafting;
+        if (ghosts != null && session != null && ghosts.state().version() != sentEncoding) {
+            // The recipe with its fluids and amounts goes as one value; the slots only show the item cells.
+            sentEncoding = ghosts.state().version();
+            session.send(new EncodingPayloads.Sync(containerId, ghosts.state().recipe()));
+        }
         ServerSyncedList<StoredKey<?>> current = list;
         TerminalSource from = source;
         if (current == null || from == null || viewer == null) {

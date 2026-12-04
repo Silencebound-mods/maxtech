@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.compat.emi;
 
+import dev.emi.emi.api.widget.Bounds;
+import dev.silencebound.maxtech.storage.terminal.encoding.client.EncodingTerminalScreen;
 import dev.emi.emi.api.EmiDragDropHandler;
 import dev.emi.emi.api.EmiRegistry;
 import dev.emi.emi.api.stack.EmiIngredient;
@@ -26,9 +28,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * EMI's ingredients dragged onto Storage's ghost slots, the counterpart of the JEI and REI ghost targets: the pattern
- * terminal's draft slots, the request board's request slot, a port's filter slots and the view filter's entries. With
- * Mekanism, its chemicals (EMI stacks keyed by the chemical) set filter entries and draft slots too. Only the key
- * travels; no item moves.
+ * terminal's draft slots, the encoding terminal's cells, the request board's request slot, a port's filter slots and
+ * the view filter's entries. With Mekanism, its chemicals (EMI stacks keyed by the chemical) set filter entries and
+ * draft slots too. Only the key travels; no item moves.
  */
 final class EmiGhostTargets {
     private static final boolean MEKANISM = ModList.get().isLoaded(ChemicalCellContent.MEKANISM);
@@ -45,6 +47,24 @@ final class EmiGhostTargets {
                     return List.of(new Drop(screen.requestSlotArea(), () -> screen.pick(item)));
                 }
                 return List.of();
+            }
+        });
+        registry.addDragDropHandler(EncodingTerminalScreen.class, new Targets<EncodingTerminalScreen>() {
+            @Override
+            List<Drop> drops(EncodingTerminalScreen screen, EmiIngredient dragged) {
+                List<Drop> drops = new ArrayList<>();
+                StoredKey<?> key = key(dragged);
+                if (key != null) {
+                    for (EncodingTerminalScreen.DropTarget cell : screen.dropTargets()) {
+                        drops.add(new Drop(cell.area(), () -> screen.drop(cell.cell(), key)));
+                    }
+                }
+                return drops;
+            }
+        });
+        registry.addExclusionArea(EncodingTerminalScreen.class, (screen, add) -> {
+            for (Rect2i area : screen.extraAreas()) {
+                add.accept(new Bounds(area.getX(), area.getY(), area.getWidth(), area.getHeight()));
             }
         });
         registry.addDragDropHandler(ViewFilterScreen.class, new Targets<ViewFilterScreen>() {

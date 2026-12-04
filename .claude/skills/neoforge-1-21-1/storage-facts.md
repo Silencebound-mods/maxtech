@@ -2155,3 +2155,14 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 - The GameTest source set is part of the mod in every dev run (runServer too), so a gametest class with
   `@EventBusSubscriber` on the game bus (`SoakBase`) runs on the dev dedicated server; it must stay inert unless its own
   system property is set. `level.setChunkForced` keeps the soak base ticking with no player online.
+- JEI 19.76.1 (1.21.1): `IRecipeTransferHandler.transferRecipe(IRecipeTransferContext, boolean)` is a default method
+  that calls the deprecated six-argument `transferRecipe`, so a handler may implement only the latter (javap, 2026-12-04).
+- EMI 1.1.24+1.21.1: `EmiRecipe.getBackingRecipe()` is a default returning the `RecipeHolder<?>` or null;
+  `TagEmiIngredient.key` is a public `TagKey<?>` field; `registry.addExclusionArea(Class, (screen, Consumer<Bounds>))`
+  with `dev.emi.emi.api.widget.Bounds(x, y, w, h)` (javap, 2026-12-04).
+- Vanilla 1.21.1 `AbstractContainerMenu`: PICKUP_ALL collects only when the clicked slot is empty or not pickable, and
+  skips slots with `!mayPickup` or `!canTakeItemForPickAll`; a QUICK_CRAFT drag adds a slot only when `mayPlace` and
+  `canDragTo` both pass, but the even split uses the count of added slots, so a slot that took the drag without storing
+  the stack would lose items (encoding terminal GameTests, 2026-12-04).
+- `BlockEntity.applyComponentsFromItemStack(stack)` runs `applyImplicitComponents` on a placed block entity, as
+  `BlockItem` placement does; GameTests use it to place a dropped item's data back (2026-12-04).

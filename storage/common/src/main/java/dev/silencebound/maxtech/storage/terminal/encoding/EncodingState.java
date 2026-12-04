@@ -1,17 +1,18 @@
 package dev.silencebound.maxtech.storage.terminal.encoding;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
+import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
 import dev.silencebound.maxtech.storage.crafting.book.RecipeDraft;
+import dev.silencebound.maxtech.storage.crafting.pattern.PatternCodecs;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.List;
 import java.util.Optional;
-import net.minecraft.core.NonNullList;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -19,33 +20,27 @@ import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The recipe an encoding terminal is writing: the mode, nine input cells, three output cells and the substitute
- * switches, saved with the block or part. The cells hold ghost stacks, copies that stand for a key and an amount and
- * never real items: nothing drops when the terminal is broken and nothing moves when a cell is set. A table mode's
- * output is found from its inputs ({@link #refresh}); a processing recipe's outputs are placed. {@link #draft} turns it
- * into the Recipe Book's {@link RecipeDraft}, so Save writes what the editor would. A container only for the menu's
- * slot sync. Server thread, or the client's mirror.
+ * The recipe an encoding terminal is writing ({@link EncodingRecipe}), saved with the block or part and kept on its
+ * dropped item. Its cells are ghosts, keys with amounts that never are real items: nothing drops from them and nothing
+ * moves when one is set. A table mode's output is found from its inputs; a processing recipe's outputs are placed.
+ * Every change counts up {@link #version}, so the menu sends the new recipe to its client. As a container it only shows
+ * the item cells to the menu's slots (one item each, fluids as empty); the client draws amounts and fluids itself from
+ * its mirror, which only the server's sync sets. Server thread, or the client's mirror.
  */
 public final class EncodingState implements Container {
     /** The input cells, 3 by 3, row by row. */
-    public static final int INPUTS = 9;
+    public static final int INPUTS = EncodingRecipe.INPUTS;
     /** The output cells. */
-    public static final int OUTPUTS = 3;
+    public static final int OUTPUTS = EncodingRecipe.OUTPUTS;
     public static final int SIZE = INPUTS + OUTPUTS;
-    /** The modes in the order of the screen's tabs; a mode's index here is its id in the menu's data slot. */
+    /** The modes in the order of the screen's tabs; a mode's index here is its id in the encoding actions. */
     public static final List<Recipe.Mode> MODES = List.of(Recipe.Mode.CRAFTING, Recipe.Mode.PROCESSING,
             Recipe.Mode.SMITHING, Recipe.Mode.STONECUTTING);
-    /** Largest ghost amount: what one ghost stack can show. */
-    public static final int MAX_AMOUNT = 99;
-    private static final String CELLS = "encoding_cells";
-    private static final String MODE = "encoding_mode";
-    private static final String ITEM_SUBSTITUTES = "encoding_item_substitutes";
-    private static final String FLUID_SUBSTITUTES = "encoding_fluid_substitutes";
+    private static final String KEY = "encoding";
 
-    private final NonNullList<ItemStack> cells = NonNullList.withSize(SIZE, ItemStack.EMPTY);
     private final Runnable changed;
-    private Recipe.Mode mode = Recipe.Mode.CRAFTING;
-    private Recipe.Substitutes substitutes = Recipe.Substitutes.NONE;
+    private EncodingRecipe recipe = EncodingRecipe.EMPTY;
+    private int version;
 
     /**
      * @param changed
@@ -61,145 +56,153 @@ public final class EncodingState implements Container {
         });
     }
 
+    public EncodingRecipe recipe() {
+        return recipe;
+    }
+
     public Recipe.Mode mode() {
-        return mode;
+        return recipe.mode();
     }
 
     public Recipe.Substitutes substitutes() {
-        return substitutes;
+        return recipe.substitutes();
     }
 
-    /**
-     * The cell recipe place {@code place} of {@code mode} sits in, or -1 when the mode has no such place: smithing's
-     * template, base and addition fill the middle row and stonecutting's input the centre, as in the editor.
-     */
-    public static int cellOf(Recipe.Mode mode, int place) {
-        return switch (mode) {
-            case CRAFTING, PROCESSING -> place >= 0 && place < INPUTS ? place : -1;
-            case SMITHING -> place >= 0 && place < 3 ? 3 + place : -1;
-            case STONECUTTING -> place == 0 ? 4 : -1;
-        };
+    /** Counts up with every change; the menu sends the recipe again when it moved. */
+    public int version() {
+        return version;
     }
 
-    /** Whether input cell {@code cell} is used in {@code mode}. */
-    public static boolean usesInput(Recipe.Mode mode, int cell) {
-        return switch (mode) {
-            case CRAFTING, PROCESSING -> true;
-            case SMITHING -> cell >= 3 && cell < 6;
-            case STONECUTTING -> cell == 4;
-        };
+    /** Sets the whole recipe; for the client's mirror, a placed item and tests. */
+    public void set(EncodingRecipe next) {
+        if (!next.equals(recipe)) {
+            recipe = next;
+            version++;
+            changed.run();
+        }
     }
 
-    /** Whether output {@code output} (0 to 2) is used in {@code mode}: three in processing, the found one else. */
-    public static boolean usesOutput(Recipe.Mode mode, int output) {
-        return mode == Recipe.Mode.PROCESSING ? output >= 0 && output < OUTPUTS : output == 0;
-    }
-
-    /**
-     * Switches to {@code next}: the inputs stay; a table mode's output is found again, so a processing recipe's outputs
-     * go; going to processing keeps the found output as the first one, as the editor's draft does.
-     */
+    /** Switches to {@code next} mode ({@link EncodingRecipe#withMode}) and finds a table mode's output again. */
     public void setMode(Recipe.Mode next, Level level) {
-        if (next == mode) {
-            return;
-        }
-        mode = next;
-        if (next != Recipe.Mode.PROCESSING) {
-            for (int i = 0; i < OUTPUTS; i++) {
-                cells.set(INPUTS + i, ItemStack.EMPTY);
-            }
-        }
-        refresh(level);
-        setChanged();
+        set(recipe.withMode(next).refreshed(level));
     }
 
     public void setSubstitutes(Recipe.Substitutes value) {
-        if (!value.equals(substitutes)) {
-            substitutes = value;
-            setChanged();
-        }
+        set(recipe.withSubstitutes(value));
     }
 
-    /** Every cell emptied; the mode and switches stay. */
+    /** Every cell emptied; the mode, switches and settings stay. */
     public void clear() {
-        cells.clear();
-        setChanged();
+        set(recipe.cleared());
+    }
+
+    /** The "More" popup's worker, priority and enabled state. */
+    public void setSettings(Optional<WorkerType> worker, int priority, boolean enabled) {
+        set(recipe.withSettings(worker, priority, enabled));
     }
 
     /**
-     * Sets {@code cell} to a ghost of {@code stack} with {@code amount} (clamped to 1 to {@link #MAX_AMOUNT}; a table
-     * mode's input always 1), or empties it for an empty stack; then finds a table mode's output again. A table mode's
-     * output cell is never set by hand. {@code stack} is copied, never kept or changed.
+     * Sets {@code cell} to a ghost of {@code stack}'s item with {@code amount}, or empties it for an empty stack.
+     * {@code stack} is read, never kept or changed.
      */
-    public void setGhost(int cell, ItemStack stack, int amount, Level level) {
-        if (cell < 0 || cell >= SIZE || (cell >= INPUTS && mode != Recipe.Mode.PROCESSING)) {
-            return;
+    public void setGhost(int cell, ItemStack stack, long amount, Level level) {
+        setKey(cell, stack.isEmpty() ? null : StorageKeys.of(ItemKey.of(stack.copyWithCount(1))), amount, level);
+    }
+
+    /**
+     * Sets {@code cell} (an input, or 9 to 11 for the outputs) to {@code amount} of {@code key} (clamped to 1 to the
+     * book's largest amount; a table mode's input takes one), or empties it for null; then finds a table mode's output
+     * again. A table mode takes items only, and its output is found, never set. False when nothing could be set.
+     */
+    public boolean setKey(int cell, @Nullable StoredKey<?> key, long amount, Level level) {
+        if (cell < 0 || cell >= SIZE || (key != null && !StorageKeys.storable(key))) {
+            return false;
         }
-        boolean table = mode != Recipe.Mode.PROCESSING;
-        int count = table && cell < INPUTS ? 1 : Math.clamp(amount, 1, MAX_AMOUNT);
-        cells.set(cell, stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(count));
-        refresh(level);
-        setChanged();
+        boolean table = mode() != Recipe.Mode.PROCESSING;
+        long clamped = Math.clamp(amount, 1, PatternCodecs.MAX_AMOUNT);
+        EncodingRecipe next;
+        if (cell < INPUTS) {
+            if (!EncodingRecipe.usesInput(mode(), cell) || (table && key != null && key.type() != ResourceTypes.ITEM)) {
+                return false;
+            }
+            next = recipe.withInput(cell, key == null ? null : RecipeDraft.Slot.of(key, clamped));
+        } else {
+            if (table) {
+                return false;
+            }
+            next = recipe.withOutput(cell - INPUTS, key == null ? null : new PatternOutput(key, clamped, 1f));
+        }
+        set(next.refreshed(level));
+        return true;
     }
 
     /**
-     * A table mode's output found again from its inputs ({@link RecipeDraft#refreshed}); stonecutting keeps the output
-     * shown while the input still makes it. Processing is left as it is.
+     * Sets the amount of the filled processing cell {@code cell}; false for an empty cell or a table mode, whose inputs
+     * take one and whose output is found.
      */
+    public boolean setAmount(int cell, long amount) {
+        if (mode() != Recipe.Mode.PROCESSING) {
+            return false;
+        }
+        long clamped = Math.clamp(amount, 1, PatternCodecs.MAX_AMOUNT);
+        if (cell >= 0 && cell < INPUTS) {
+            Optional<RecipeDraft.Slot> slot = recipe.input(cell);
+            if (slot.isEmpty()) {
+                return false;
+            }
+            set(recipe.withInput(cell, slot.get().withAmount(clamped)));
+            return true;
+        }
+        Optional<PatternOutput> output = recipe.output(cell - INPUTS);
+        if (output.isEmpty()) {
+            return false;
+        }
+        set(recipe.withOutput(cell - INPUTS, new PatternOutput(output.get().key(), clamped, output.get().chance())));
+        return true;
+    }
+
+    /**
+     * Fills the cells from a recipe viewer's draft ({@link EncodingRecipe#of}), keeping the switches and settings, and
+     * finds a table mode's output again.
+     */
+    public EncodingRecipe.Fitted fill(RecipeDraft draft, Level level) {
+        EncodingRecipe.Fitted fitted = EncodingRecipe.of(draft, recipe);
+        set(fitted.recipe().refreshed(level));
+        return fitted;
+    }
+
+    /** A table mode's output found again from its inputs; processing is left as it is. */
     public void refresh(Level level) {
-        if (mode != Recipe.Mode.PROCESSING) {
-            showOutput(draft(Optional.empty()).refreshed(level));
-        }
+        set(recipe.refreshed(level));
     }
 
     /** Stonecutting: the next ({@code step} 1) or previous (-1) recipe of the input; other modes unchanged. */
     public void cycle(Level level, int step) {
-        if (mode == Recipe.Mode.STONECUTTING) {
-            showOutput(draft(Optional.empty()).cycled(level, step));
-            setChanged();
-        }
-    }
-
-    private void showOutput(RecipeDraft found) {
-        Optional<PatternOutput> output = found.output(0);
-        ItemStack shown = ItemStack.EMPTY;
-        if (output.isPresent() && output.get().key().key() instanceof ItemKey item) {
-            shown = item.toStack((int) Math.clamp(output.get().amount(), 1, MAX_AMOUNT));
-        }
-        cells.set(INPUTS, shown);
-        for (int i = 1; i < OUTPUTS; i++) {
-            cells.set(INPUTS + i, ItemStack.EMPTY);
-        }
+        set(recipe.cycled(level, step));
     }
 
     /**
-     * The Recipe Book draft of this recipe for {@code worker} (empty: a table mode runs on any Crafter): a new manual
-     * recipe with the mode, the switches, each used input cell as an exact input of its amount and the outputs. Save
-     * builds it with {@link RecipeDraft#build}, as the editor does.
+     * The Recipe Book draft of this recipe; {@code worker} runs it when no worker was picked (empty: a table mode runs
+     * on any Crafter). Save builds it with {@link RecipeDraft#build}, as the editor does.
      */
     public RecipeDraft draft(Optional<WorkerType> worker) {
-        RecipeDraft draft = RecipeDraft.empty().withMode(mode).withSubstitutes(substitutes).withWorker(worker);
-        for (int place = 0; place < RecipeDraft.GRID; place++) {
-            int cell = cellOf(mode, place);
-            ItemStack stack = cell < 0 ? ItemStack.EMPTY : cells.get(cell);
-            if (!stack.isEmpty()) {
-                draft = draft.withInput(place,
-                        RecipeDraft.Slot.of(StorageKeys.of(ItemKey.of(stack)), stack.getCount()));
-            }
-        }
-        for (int i = 0; i < OUTPUTS; i++) {
-            ItemStack stack = cells.get(INPUTS + i);
-            if (!stack.isEmpty() && usesOutput(mode, i)) {
-                draft = draft.withOutput(i, new PatternOutput(StorageKeys.of(ItemKey.of(stack)), stack.getCount(), 1f));
-            }
-        }
-        return draft;
+        return recipe.draft(worker);
     }
 
-    /** Sets the mode and switches the menu's data slots report on the client's mirror. */
-    void mirror(Recipe.Mode mode, Recipe.Substitutes substitutes) {
-        this.mode = mode;
-        this.substitutes = substitutes;
+    /** The key in {@code cell} (outputs from 9), if any. */
+    public Optional<StoredKey<?>> key(int cell) {
+        if (cell >= 0 && cell < INPUTS) {
+            return recipe.input(cell).map(RecipeDraft.Slot::key);
+        }
+        return recipe.output(cell - INPUTS).map(PatternOutput::key);
+    }
+
+    /** The amount in {@code cell} (outputs from 9); 0 for an empty one. */
+    public long amount(int cell) {
+        if (cell >= 0 && cell < INPUTS) {
+            return recipe.input(cell).map(RecipeDraft.Slot::amount).orElse(0L);
+        }
+        return recipe.output(cell - INPUTS).map(PatternOutput::amount).orElse(0L);
     }
 
     @Override
@@ -209,17 +212,19 @@ public final class EncodingState implements Container {
 
     @Override
     public boolean isEmpty() {
-        for (ItemStack stack : cells) {
-            if (!stack.isEmpty()) {
+        for (int cell = 0; cell < SIZE; cell++) {
+            if (key(cell).isPresent()) {
                 return false;
             }
         }
         return true;
     }
 
+    /** One of the cell's item, for the slot to show; empty for an empty cell or a fluid. */
     @Override
     public ItemStack getItem(int slot) {
-        return slot < 0 || slot >= SIZE ? ItemStack.EMPTY : cells.get(slot);
+        Optional<StoredKey<?>> key = key(slot);
+        return key.isPresent() && key.get().key() instanceof ItemKey item ? item.toStack(1) : ItemStack.EMPTY;
     }
 
     /** Ghosts are never taken out as items. */
@@ -233,12 +238,9 @@ public final class EncodingState implements Container {
         return ItemStack.EMPTY;
     }
 
-    /** Only the client's slot sync sets cells this way; the server changes them through {@link #setGhost}. */
+    /** Ignored: the server changes cells through {@link #setKey}, the client's mirror through {@link #set}. */
     @Override
     public void setItem(int slot, ItemStack stack) {
-        if (slot >= 0 && slot < SIZE) {
-            cells.set(slot, stack);
-        }
     }
 
     @Override
@@ -257,34 +259,15 @@ public final class EncodingState implements Container {
     }
 
     public void save(ValueOutput output) {
-        output.putString(MODE, mode.name());
-        if (substitutes.items()) {
-            output.putBoolean(ITEM_SUBSTITUTES, true);
-        }
-        if (substitutes.fluids()) {
-            output.putBoolean(FLUID_SUBSTITUTES, true);
-        }
-        if (!isEmpty()) {
-            PortSaving.saveAllItems(output.child(CELLS), cells, false);
+        if (!recipe.isEmpty()) {
+            output.store(KEY, EncodingRecipe.CODEC, recipe);
         }
     }
 
+    /** Loads the saved recipe; one that no longer reads (a key of a removed mod) starts empty. */
     public void load(ValueInput input) {
-        cells.clear();
-        PortSaving.loadAllItems(input.childOrEmpty(CELLS), cells);
-        mode = byName(input.getStringOr(MODE, ""));
-        substitutes = new Recipe.Substitutes(input.getBooleanOr(ITEM_SUBSTITUTES, false),
-                input.getBooleanOr(FLUID_SUBSTITUTES, false));
-    }
-
-    /** The mode saved as {@code name}; crafting for an unknown one. */
-    static Recipe.Mode byName(String name) {
-        for (Recipe.Mode each : MODES) {
-            if (each.name().equals(name)) {
-                return each;
-            }
-        }
-        return Recipe.Mode.CRAFTING;
+        recipe = input.read(KEY, EncodingRecipe.CODEC).orElse(EncodingRecipe.EMPTY);
+        version++;
     }
 
     /** The mode with tab index {@code index}, or null for none. */

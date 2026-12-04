@@ -17,6 +17,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
+import dev.silencebound.maxtech.storage.terminal.encoding.client.EncodingTerminalScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -200,10 +201,11 @@ public abstract class TerminalSubScreen extends ExtractScreen {
     }
 
     /**
-     * Whether this screen has the rail; a screen that is the only one over its menu (no terminal behind it) has not.
+     * Whether this screen has the rail; a screen that is the only one over its menu (no terminal behind it) has not,
+     * and neither has one over an encoding terminal, which has no rail (its Recipe Book button opens the book).
      */
     protected boolean showsRail() {
-        return true;
+        return menu.encodingPanel() == null;
     }
 
     /** The id of the {@link TerminalTab} this screen is, lit on the rail; a screen that is no tab keeps the default. */
@@ -285,9 +287,15 @@ public abstract class TerminalSubScreen extends ExtractScreen {
         back();
     }
 
-    /** Shows the terminal screen again; the menu stayed open the whole time. */
+    /**
+     * Shows the terminal screen again, or the encoding terminal's for its menu; the menu stayed open the whole time.
+     */
     protected void back() {
         if (minecraft == null || minecraft.player == null) {
+            return;
+        }
+        if (menu.encodingPanel() != null) {
+            minecraft.setScreen(new EncodingTerminalScreen(menu, minecraft.player.getInventory(), terminalTitle));
             return;
         }
         TerminalScreen terminal = parent;

@@ -27,6 +27,7 @@ import me.shedaniel.rei.api.client.registry.category.CategoryRegistry;
 import me.shedaniel.rei.api.client.registry.display.DisplayRegistry;
 import me.shedaniel.rei.api.client.registry.entry.EntryRegistry;
 import me.shedaniel.rei.api.client.registry.screen.ExclusionZones;
+import dev.silencebound.maxtech.storage.terminal.encoding.client.EncodingTerminalScreen;
 import me.shedaniel.rei.api.client.registry.screen.ScreenRegistry;
 import me.shedaniel.rei.api.client.registry.transfer.TransferHandlerRegistry;
 import me.shedaniel.rei.api.common.plugins.PluginManager;
@@ -132,6 +133,7 @@ public final class StorageReiPlugin implements REIClientPlugin {
         zones.register(AbstractContainerScreen.class,
                 screen -> convert(joined(LabelTab.areas(screen.children()), DeviceScreen.areasOf(screen))));
         zones.register(TerminalScreen.class, screen -> convert(screen.extraAreas()));
+        zones.register(EncodingTerminalScreen.class, screen -> convert(screen.extraAreas()));
     }
 
     private static List<Rect2i> joined(List<Rect2i> first, List<Rect2i> second) {

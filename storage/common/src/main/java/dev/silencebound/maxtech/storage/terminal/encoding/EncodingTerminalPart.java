@@ -17,13 +17,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 // PLATFORM-LEAK: player transfers run in NeoForge transactions, like every Storage transfer (PRD 7.2).
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
  * The encoding terminal as a part on a storage cable's face: the same terminal and recipe as the block, saved with the
- * cable. The recipe's cells are ghosts, so nothing drops with the part. Never ticks.
+ * cable and kept on its dropped item. The recipe's cells are ghosts, so no item drops from them. Never ticks.
  */
 public final class EncodingTerminalPart extends CablePart implements EncodingTerminal {
     private final NetworkTerminal terminal = new NetworkTerminal(this,
@@ -125,6 +126,24 @@ public final class EncodingTerminalPart extends CablePart implements EncodingTer
     @Override
     public int status(int field) {
         return terminal.status(field);
+    }
+
+    /** The recipe being written travels in the part's item, as the block's does. */
+    @Override
+    public ItemStack toItem() {
+        ItemStack stack = super.toItem();
+        if (!encoding.recipe().isEmpty()) {
+            stack.set(EncodingTerminalContent.RECIPE.get(), encoding.recipe());
+        }
+        return stack;
+    }
+
+    @Override
+    protected void readItem(ItemStack stack) {
+        EncodingRecipe recipe = stack.get(EncodingTerminalContent.RECIPE.get());
+        if (recipe != null) {
+            encoding.set(recipe);
+        }
     }
 
     @Override

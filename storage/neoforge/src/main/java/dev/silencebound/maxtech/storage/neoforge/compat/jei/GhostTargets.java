@@ -15,6 +15,7 @@ import dev.silencebound.maxtech.storage.terminal.filter.client.ViewFilterScreen;
 import dev.silencebound.maxtech.storage.tool.wheel.WheelPins;
 import dev.silencebound.maxtech.storage.tool.wheel.client.WheelScreen;
 import dev.silencebound.maxtech.storage.crafting.book.client.RecipeEditorScreen;
+import dev.silencebound.maxtech.storage.terminal.encoding.client.EncodingTerminalScreen;
 import java.util.ArrayList;
 import java.util.List;
 import mezz.jei.api.gui.handlers.IGhostIngredientHandler;
@@ -28,8 +29,9 @@ import org.jspecify.annotations.Nullable;
 /**
  * JEI's ingredients dragged onto Storage's ghost slots: the pattern terminal's draft slots (an item or a fluid sets the
  * slot, B09 item 30), the request board's request slot (an item picks what to ask for), a port's filter slots and the
- * view filter's entries (an item or a fluid sets the entry, B09 item 24). With Mekanism, its chemicals (JEI shows them
- * as Mekanism's chemical stacks) set filter entries and draft slots too. Only the key travels; no item moves.
+ * view filter's entries (an item or a fluid sets the entry, B09 item 24) and the encoding terminal's cells. With
+ * Mekanism, its chemicals (JEI shows them as Mekanism's chemical stacks) set filter entries and draft slots too. Only
+ * the key travels; no item moves.
  */
 final class GhostTargets {
     private static final boolean MEKANISM = ModList.get().isLoaded(ChemicalCellContent.MEKANISM);
@@ -143,6 +145,39 @@ final class GhostTargets {
                         StoredKey<?> key = key(dropped);
                         if (key != null) {
                             gui.drop(slot.slot(), key);
+                        }
+                    }
+                });
+            }
+            return targets;
+        }
+
+        @Override
+        public void onComplete() {
+        }
+    }
+
+    /** The encoding terminal's cells its mode uses: an item or a fluid sets the cell. */
+    static final class Encoding implements IGhostIngredientHandler<EncodingTerminalScreen> {
+        @Override
+        public <I> List<Target<I>> getTargetsTyped(EncodingTerminalScreen gui, ITypedIngredient<I> ingredient,
+                boolean doStart) {
+            List<Target<I>> targets = new ArrayList<>();
+            if (key(ingredient.getIngredient()) == null) {
+                return targets;
+            }
+            for (EncodingTerminalScreen.DropTarget cell : gui.dropTargets()) {
+                targets.add(new Target<>() {
+                    @Override
+                    public Rect2i getArea() {
+                        return cell.area();
+                    }
+
+                    @Override
+                    public void accept(I dropped) {
+                        StoredKey<?> key = key(dropped);
+                        if (key != null) {
+                            gui.drop(cell.cell(), key);
                         }
                     }
                 });

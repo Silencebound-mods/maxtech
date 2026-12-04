@@ -16,6 +16,7 @@ import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import java.util.List;
 import java.util.Set;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.tags.BlockTags;
@@ -56,11 +57,28 @@ public final class EncodingTerminalContent {
     public static final String MODE_SMITHING_KEY = key("mode.smithing");
     public static final String MODE_STONECUTTING_KEY = key("mode.stonecutting");
     public static final String HELP_KEY = key("help");
-    public static final String SETTINGS_KEY = key("settings");
     public static final String BOOK_KEY = key("book");
-    public static final String SOON_KEY = key("soon");
     public static final String GHOST_HINT_KEY = key("ghost.hint");
     public static final String CYCLE_HINT_KEY = key("cycle.hint");
+    public static final String INPUTS_CUT_KEY = key("inputs_cut");
+    public static final String OUTPUTS_CUT_KEY = key("outputs_cut");
+    public static final String RUNS_ON_LABEL_KEY = key("more.runs_on");
+    public static final String PRIORITY_KEY = key("more.priority");
+    public static final String AMOUNT_KEY = key("more.amount");
+    public static final String OF_INPUT_KEY = key("more.of_input");
+    public static final String OF_OUTPUT_KEY = key("more.of_output");
+    public static final String NO_AMOUNT_KEY = key("more.no_amount");
+    public static final String ENABLED_KEY = key("more.enabled");
+    public static final String WORKER_DEFAULT_KEY = key("more.worker_default");
+    public static final String WORKER_HINT_KEY = key("more.worker_hint");
+    public static final String FLUID_HINT_KEY = key("ghost.fluid_hint");
+    public static final String BOOK_HINT_KEY = key("book.hint");
+
+    /** The recipe being written, kept on the dropped block or part and placed back with it. */
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<EncodingRecipe>> RECIPE = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.DATA_COMPONENT_TYPE)
+            .register("encoding_recipe", () -> DataComponentType.<EncodingRecipe>builder()
+                    .persistent(EncodingRecipe.CODEC).networkSynchronized(EncodingRecipe.STREAM_CODEC).build());
 
     public static final BlockEntry<EncodingTerminalBlock, BlockItem> TERMINAL = ModContent.CONTENT
             .block("encoding_terminal", EncodingTerminalBlock::new)
@@ -116,12 +134,23 @@ public final class EncodingTerminalContent {
         ModContent.CONTENT.translation(MODE_SMITHING_KEY, "Smithing");
         ModContent.CONTENT.translation(MODE_STONECUTTING_KEY, "Stonecutting");
         ModContent.CONTENT.translation(HELP_KEY, "Help");
-        ModContent.CONTENT.translation(SETTINGS_KEY, "Settings");
         ModContent.CONTENT.translation(BOOK_KEY, "Recipe Book");
-        ModContent.CONTENT.translation(SOON_KEY, "Not ready yet");
         ModContent.CONTENT.translation(GHOST_HINT_KEY,
                 "Click with an item to set it (right-click: one); click empty-handed to clear. Your items stay.");
         ModContent.CONTENT.translation(CYCLE_HINT_KEY, "Click: next recipe, right-click: previous");
+        ModContent.CONTENT.translation(INPUTS_CUT_KEY, "Only the first 9 inputs were taken: the grid holds 9");
+        ModContent.CONTENT.translation(OUTPUTS_CUT_KEY, "Only the first 3 outputs were taken: the panel holds 3");
+        ModContent.CONTENT.translation(RUNS_ON_LABEL_KEY, "Runs on");
+        ModContent.CONTENT.translation(PRIORITY_KEY, "Priority");
+        ModContent.CONTENT.translation(AMOUNT_KEY, "Amount");
+        ModContent.CONTENT.translation(OF_INPUT_KEY, "of input %s");
+        ModContent.CONTENT.translation(OF_OUTPUT_KEY, "of output %s");
+        ModContent.CONTENT.translation(NO_AMOUNT_KEY, "Click a filled processing cell");
+        ModContent.CONTENT.translation(ENABLED_KEY, "Enabled");
+        ModContent.CONTENT.translation(WORKER_DEFAULT_KEY, "Default: %s");
+        ModContent.CONTENT.translation(WORKER_HINT_KEY, "Click: next, right-click: previous");
+        ModContent.CONTENT.translation(FLUID_HINT_KEY, "Shift-click with a bucket or tank: its fluid");
+        ModContent.CONTENT.translation(BOOK_HINT_KEY, "Browse and manage the saved recipes");
     }
 
     private EncodingTerminalContent() {
@@ -129,6 +158,7 @@ public final class EncodingTerminalContent {
 
     /** Loads the class during mod construction so the entries above are queued before registration runs. */
     public static void init() {
+        EncodingPayloads.init();
     }
 
     private static String key(String name) {

@@ -9,6 +9,7 @@ import dev.silencebound.maxtech.storage.neoforge.compat.viewer.StorageRecipeView
 import dev.silencebound.maxtech.storage.board.client.BoardScreen;
 import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.crafting.book.client.RecipeEditorScreen;
+import dev.silencebound.maxtech.storage.terminal.encoding.client.EncodingTerminalScreen;
 import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
 import dev.silencebound.maxtech.storage.port.client.PortScreen;
 import dev.silencebound.maxtech.storage.label.client.LabelTab;
@@ -148,6 +149,14 @@ public final class StorageJeiPlugin implements IModPlugin {
                 return screen.extraAreas();
             }
         });
+        registration.addGuiContainerHandler(EncodingTerminalScreen.class,
+                new IGuiContainerHandler<EncodingTerminalScreen>() {
+                    @Override
+                    public List<Rect2i> getGuiExtraAreas(EncodingTerminalScreen screen) {
+                        return screen.extraAreas();
+                    }
+                });
+        registration.addGhostIngredientHandler(EncodingTerminalScreen.class, new GhostTargets.Encoding());
         registration.addGhostIngredientHandler(BoardScreen.class, new GhostTargets.Board());
         registration.addGhostIngredientHandler(ViewFilterScreen.class, new GhostTargets.ViewFilter());
         registration.addGhostIngredientHandler(PortScreen.class, new GhostTargets.Port());
