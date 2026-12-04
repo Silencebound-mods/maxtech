@@ -149,11 +149,15 @@ public abstract class CablePart implements NetworkDevice {
     public void scheduledTick() {
     }
 
-    /** Tells the blocks around the cable that {@link #signal()} changed. Server side. */
+    /**
+     * Tells the blocks around the cable that {@link #signal()} changed. Server side. Not while a chunk the update would
+     * reach is not loaded: a network leaving as chunks unload lands here, and the update would load them again.
+     */
     protected final void signalChanged() {
         Level level = host.level();
-        if (level != null && !level.isClientSide()) {
-            level.updateNeighborsAt(host.pos(), level.getBlockState(host.pos()).getBlock());
+        BlockPos pos = host.pos();
+        if (level != null && !level.isClientSide() && level.hasChunksAt(pos.offset(-2, 0, -2), pos.offset(2, 0, 2))) {
+            level.updateNeighborsAt(pos, level.getBlockState(pos).getBlock());
         }
     }
 

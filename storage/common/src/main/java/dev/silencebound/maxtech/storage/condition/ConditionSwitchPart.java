@@ -64,12 +64,21 @@ public final class ConditionSwitchPart extends CablePart implements ConditionDev
         return level instanceof ServerLevel server ? server : null;
     }
 
+    /**
+     * Saves, redraws and tells the faced block. Only saving while the cable's chunk is not loaded: the network leaving
+     * as chunks unload lands here, and redrawing or updating would load the chunk again; {@link #start} tells the faced
+     * block on load, and the look is read from the worker when the chunk is sent.
+     */
     @Override
     public void outputChanged() {
         if (isRemoved()) {
             return;
         }
         host().changed();
+        Level level = host().level();
+        if (level == null || !level.isLoaded(pos())) {
+            return;
+        }
         host().lookChanged();
         signalChanged();
     }
@@ -110,6 +119,8 @@ public final class ConditionSwitchPart extends CablePart implements ConditionDev
 
     @Override
     protected void start(ServerLevel level) {
+        // The output may have changed while the chunk unloaded, unseen by the faced block.
+        signalChanged();
         worker.start();
     }
 

@@ -2,7 +2,6 @@ package dev.silencebound.maxtech.storage.showcase;
 
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
-import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.showcase.PadZone;
 import dev.silencebound.maxtech.lib.api.showcase.StepCheck;
@@ -12,7 +11,6 @@ import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.bridge.BridgeContent;
 import dev.silencebound.maxtech.storage.cell.CellCasing;
 import dev.silencebound.maxtech.storage.crafting.crafter.CrafterContent;
-import dev.silencebound.maxtech.storage.network.ResourcePicks;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.port.PortBlockEntity;
 import dev.silencebound.maxtech.storage.port.PortContent;
@@ -30,6 +28,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -266,10 +265,17 @@ final class CompatStations {
         return StoredKey.CODEC.parse(JsonOps.INSTANCE, json).result().filter(key -> !key.isUnknown());
     }
 
-    /** The essentia key of the aspect {@code thaumaturge:<path>}; empty without Thaumaturge. */
-    static Optional<StoredKey<?>> aspect(String path) {
-        return ResourceTypes.byId(ESSENTIA_TYPE)
-                .flatMap(type -> ResourcePicks.byId(type, ResourceLocation.fromNamespaceAndPath(THAUMATURGE, path)));
+    /**
+     * The essentia key of the aspect {@code thaumaturge:<path>}; empty without Thaumaturge. Aspects are a datapack
+     * registry, so the key is read with the level's registries (without them it never parsed, and the station had no
+     * jar).
+     */
+    static Optional<StoredKey<?>> aspect(ServerLevel level, String path) {
+        JsonObject json = new JsonObject();
+        json.addProperty(StoredKey.TYPE_FIELD, ESSENTIA_TYPE.toString());
+        json.addProperty("id", ResourceLocation.fromNamespaceAndPath(THAUMATURGE, path).toString());
+        return StoredKey.CODEC.parse(level.registryAccess().createSerializationContext(JsonOps.INSTANCE), json).result()
+                .filter(key -> !key.isUnknown());
     }
 
     private static void sourceStation() {
@@ -316,10 +322,12 @@ final class CompatStations {
         Def def = Def.of("thaumaturge_essentia", StorageShowcase.COMPAT, "Essentia cells", "Essentia in cells");
         Def.Reason noAer = def.reason("no_aer", "Expected the jar's aer listed in the network, found %s");
         def.requires(THAUMATURGE).step("Walk up to the pad", "the controller is online and powered", Checks.online())
-                .step("Open the terminal", "the jar's 200 aer is listed: the port in storage mode reads the jar", Checks
-                        .when(pad -> aspect("aer").map(key -> Checks.count(pad, Checks.HUB, key) >= 200).orElse(false),
-                                pad -> noAer
-                                        .of(aspect("aer").map(key -> Checks.count(pad, Checks.HUB, key)).orElse(0L))))
+                .step("Open the terminal", "the jar's 200 aer is listed: the port in storage mode reads the jar",
+                        Checks.when(
+                                pad -> aspect(pad.level(), "aer").map(key -> Checks.count(pad, Checks.HUB, key) >= 200)
+                                        .orElse(false),
+                                pad -> noAer.of(aspect(pad.level(), "aer")
+                                        .map(key -> Checks.count(pad, Checks.HUB, key)).orElse(0L))))
                 .step("Take aer out with an empty phial", "the jar empties; the cells hold other aspects")
                 .step("Point Jade at the jar", "a jar connects to a port through its top only")
                 .items(() -> List.of(Site.cell(CellCasing.SMALL, MaxtechStorage.id("essentia")))).build(pad -> {
@@ -329,7 +337,7 @@ final class CompatStations {
                             StorageStations.itemCell(CellCasing.LARGE));
                     kit.place(PadZone.CONTROLS, 2, 0, Kit.ROW, TerminalContent.TERMINAL.get(), Direction.NORTH);
                     Optional<Block> jar = block(ESSENTIA_JAR);
-                    Optional<StoredKey<?>> aer = aspect("aer");
+                    Optional<StoredKey<?>> aer = aspect(kit.level, "aer");
                     if (jar.isEmpty() || aer.isEmpty()) {
                         kit.warn("no essentia jar or aer");
                         return;

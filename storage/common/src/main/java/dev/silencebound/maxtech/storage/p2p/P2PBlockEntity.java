@@ -79,9 +79,11 @@ public final class P2PBlockEntity extends StorageDeviceBlockEntity implements P2
         endpoint.networkChanged();
     }
 
+    /** Not while a chunk the update would reach is not loaded (it would load them again as chunks unload). */
     private void signalChanged() {
         Level current = level;
-        if (current != null && !current.isClientSide()) {
+        if (current != null && !current.isClientSide()
+                && current.hasChunksAt(worldPosition.offset(-2, 0, -2), worldPosition.offset(2, 0, 2))) {
             current.updateNeighborsAt(worldPosition, getBlockState().getBlock());
         }
     }

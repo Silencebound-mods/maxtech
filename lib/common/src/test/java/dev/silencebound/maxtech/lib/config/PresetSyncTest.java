@@ -17,6 +17,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,6 +54,46 @@ class PresetSyncTest {
         assertEquals(250, config.values.get("scheduler.ownerBudgetMicros"));
         assertEquals(1, config.saves, "save() re-enters sync(); the nested call must not save again");
         assertTrue(Files.isRegularFile(statePath));
+    }
+
+    /**
+     * FML fires a config's reload while holding the mod's config lock, from its file watcher thread as well, and saving
+     * takes that lock: a reload on the watcher thread must not wait for a datapack reload that is saving on the server
+     * thread, or the two wait on each other for good (it hung a GameTest server).
+     */
+    @Test
+    void reloadDuringADatapackSaveDoesNotWaitForIt() throws InterruptedException {
+        sync.sync(configPath);
+        ReentrantLock modLock = new ReentrantLock();
+        CountDownLatch locked = new CountDownLatch(1);
+        CountDownLatch saving = new CountDownLatch(1);
+        config.modLock = modLock;
+        config.saving = saving;
+        Thread watcher = new Thread(() -> {
+            modLock.lock();
+            try {
+                locked.countDown();
+                if (saving.await(5, TimeUnit.SECONDS)) {
+                    sync.sync(configPath);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } finally {
+                modLock.unlock();
+            }
+        }, "watcher");
+        Thread server = new Thread(
+                () -> sync.setOverlay(datapack(Map.of("scheduler.ownerBudgetMicros", new JsonPrimitive(400)))),
+                "server");
+        watcher.setDaemon(true);
+        server.setDaemon(true);
+        watcher.start();
+        assertTrue(locked.await(5, TimeUnit.SECONDS));
+        server.start();
+        watcher.join(5_000);
+        server.join(5_000);
+        assertFalse(watcher.isAlive() || server.isAlive(), "the reload and the save waited on each other");
+        assertEquals(400, config.values.get("scheduler.ownerBudgetMicros"));
     }
 
     @Test
@@ -227,6 +270,11 @@ class PresetSyncTest {
         final Map<String, Object> values = new LinkedHashMap<>();
         final List<Consumer<@Nullable Path>> listeners = new ArrayList<>();
         int saves;
+        /** FML's per-mod config lock, which saving takes around the reload; none by default. */
+        @Nullable
+        ReentrantLock modLock;
+        @Nullable
+        CountDownLatch saving;
 
         FakeConfig() {
             defaults.put("preset", "standalone");
@@ -275,8 +323,22 @@ class PresetSyncTest {
                     values.put(path, defaults.get(path));
                 }
             }
-            for (Consumer<@Nullable Path> listener : listeners) {
-                listener.accept(configPath);
+            CountDownLatch started = saving;
+            if (started != null) {
+                started.countDown();
+            }
+            ReentrantLock lock = modLock;
+            if (lock != null) {
+                lock.lock();
+            }
+            try {
+                for (Consumer<@Nullable Path> listener : listeners) {
+                    listener.accept(configPath);
+                }
+            } finally {
+                if (lock != null) {
+                    lock.unlock();
+                }
             }
         }
 

@@ -68,11 +68,10 @@ public final class VatReadingGameTests {
         int cycle = RollGameTests.cycle();
         long[] start = new long[1];
         RollGameTests.vatAt(helper, RollGameTests.VAT_2, null);
-        helper.startSequence().thenExecute(() -> {
-            if (vat.nextRoll() < 0) {
-                helper.assertValueEqual(read(helper, reading, RollGameTests.VAT), 0L, "no cycle yet");
-            }
-        }).thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a cycle started"))
+        // Just placed, before any tick: the lab has not started the vat's first cycle.
+        helper.assertValueEqual(vat.nextRoll(), -1L, "no cycle yet");
+        helper.assertValueEqual(read(helper, reading, RollGameTests.VAT), 0L, "reads 0 before the first cycle");
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a cycle started"))
                 .thenExecute(() -> start[0] = vat.nextRoll() - cycle).thenExecuteAfter(cycle / 2, () -> {
                     long expected = 100 - (vat.nextRoll() - helper.getLevel().getGameTime()) * 100 / cycle;
                     long value = read(helper, reading, RollGameTests.VAT);

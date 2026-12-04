@@ -17,6 +17,7 @@ import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -62,15 +63,28 @@ public final class ConditionSwitchBlockEntity extends StorageDeviceBlockEntity
     @Override
     public void outputChanged() {
         setChanged();
+        showOutput();
+    }
+
+    /**
+     * Shows the worker's output in the block and tells the neighbours. Nothing while this chunk is not loaded: the
+     * network leaving as chunks unload lands here, and writing would load the chunk again (at server stop, forever);
+     * {@link #onLoad} shows it then. While a chunk the redstone update would reach is not loaded, the block changes
+     * without telling its neighbours, as reading them would load that chunk.
+     */
+    private void showOutput() {
+        Level current = level;
         BlockState state = getBlockState();
-        if (level == null || isRemoved() || !state.hasProperty(ConditionSwitchBlock.POWERED)) {
+        if (current == null || current.isClientSide() || isRemoved() || !state.hasProperty(ConditionSwitchBlock.POWERED)
+                || !current.isLoaded(worldPosition)) {
             return;
         }
+        boolean neighbours = current.hasChunksAt(worldPosition.offset(-2, 0, -2), worldPosition.offset(2, 0, 2));
         if (state.getValue(ConditionSwitchBlock.POWERED) != worker.output()) {
-            level.setBlock(worldPosition, state.setValue(ConditionSwitchBlock.POWERED, worker.output()),
-                    Block.UPDATE_ALL);
-        } else {
-            level.updateNeighborsAt(worldPosition, state.getBlock());
+            current.setBlock(worldPosition, state.setValue(ConditionSwitchBlock.POWERED, worker.output()),
+                    neighbours ? Block.UPDATE_ALL : Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        } else if (neighbours) {
+            current.updateNeighborsAt(worldPosition, state.getBlock());
         }
     }
 
@@ -107,6 +121,11 @@ public final class ConditionSwitchBlockEntity extends StorageDeviceBlockEntity
     public void onLoad() {
         super.onLoad();
         if (level instanceof ServerLevel) {
+            // The block may have kept an output the worker dropped while the chunk unloaded.
+            if (getBlockState().hasProperty(ConditionSwitchBlock.POWERED)
+                    && getBlockState().getValue(ConditionSwitchBlock.POWERED) != worker.output()) {
+                showOutput();
+            }
             worker.start();
         }
     }

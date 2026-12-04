@@ -18,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -39,6 +40,7 @@ final class PresetSync {
     private final String presetPath;
     private final Presets presets;
     private final Path overrideDirectory;
+    private final ReentrantLock lock = new ReentrantLock();
     // save() fires a reload that re-enters sync() on the same thread; the nested call has nothing left to do.
     private boolean syncing;
     private Map<String, Object> overlay = Map.of();
@@ -55,15 +57,34 @@ final class PresetSync {
         this.overrideDirectory = overrideDirectory;
     }
 
-    synchronized void sync(@Nullable Path configPath) {
+    /**
+     * The config file loaded or reloaded: applies the preset. FML calls this while holding the mod's config lock, from
+     * its file watcher thread too, and saving takes that lock. So while another thread applies the preset (and saves,
+     * which fires its own reload) this returns at once: waiting deadlocked a datapack reload on the server thread
+     * against the watcher.
+     */
+    void sync(@Nullable Path configPath) {
         // A client's synced copy of the server config has no file; the server has already applied the preset.
-        if (configPath == null || syncing) {
+        if (configPath == null || !lock.tryLock()) {
+            return;
+        }
+        try {
+            syncLocked(configPath);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private void syncLocked(Path configPath) {
+        if (syncing) {
             return;
         }
         lastPath = configPath;
         syncing = true;
         try {
-            apply(configPath);
+            if (apply(configPath)) {
+                file.save();
+            }
         } catch (IOException e) {
             LOGGER.error("Could not apply the config preset to {}", configPath, e);
         } finally {
@@ -75,12 +96,17 @@ final class PresetSync {
      * Replaces the datapack values laid over the preset and applies them at once if the file is loaded (on
      * {@code /reload}); otherwise the next load applies them (on world load the datapacks load before server configs).
      */
-    synchronized void setOverlay(Map<String, Object> values) {
-        overlay = values;
-        overlayGeneration++;
-        Path path = lastPath;
-        if (path != null && file.isLoaded()) {
-            sync(path);
+    void setOverlay(Map<String, Object> values) {
+        lock.lock();
+        try {
+            overlay = values;
+            overlayGeneration++;
+            Path path = lastPath;
+            if (path != null && file.isLoaded()) {
+                syncLocked(path);
+            }
+        } finally {
+            lock.unlock();
         }
     }
 
@@ -89,7 +115,8 @@ final class PresetSync {
         info = sink;
     }
 
-    private void apply(Path configPath) throws IOException {
+    /** Sets the values the preset and the overlay change; true when the file needs saving. */
+    private boolean apply(Path configPath) throws IOException {
         String name = (String) file.get(presetPath);
         boolean report = overlayGeneration != reportedGeneration;
         reportedGeneration = overlayGeneration;
@@ -97,13 +124,13 @@ final class PresetSync {
             if (report && !overlay.isEmpty()) {
                 info.accept("Config preset is custom; datapack balance values " + overlay.keySet() + " are ignored");
             }
-            return;
+            return false;
         }
         Optional<Map<String, JsonElement>> preset = presets.load(name, overrideDirectory);
         if (preset.isEmpty()) {
             LOGGER.warn("Unknown config preset '{}'; leaving values as they are. Built-in presets are standalone, pack"
                     + " and custom; others go in {}", name, overrideDirectory);
-            return;
+            return false;
         }
         Map<String, Object> target = typed(preset.get(), "preset " + name);
         target.putAll(overlay);
@@ -113,15 +140,16 @@ final class PresetSync {
         }
         Path statePath = statePath(configPath);
         PresetApplier.Result result = PresetApplier.apply(target, current, readState(statePath));
-        if (!result.changes().isEmpty()) {
+        boolean changed = !result.changes().isEmpty();
+        if (changed) {
             result.changes().forEach(file::set);
-            file.save();
             LOGGER.info("Config preset '{}' set {}", name, result.changes().keySet());
         }
         writeState(statePath, name, result.applied());
         if (report) {
             reportShadowed(current, result.changes());
         }
+        return changed;
     }
 
     /** Logs the datapack values an edited config value keeps from taking effect. */

@@ -28,6 +28,11 @@ import java.util.regex.Pattern;
  * {@code gui.maxtech_storage.logic.node.<id>.*}; {@link #english()} holds the script's English for them, which the
  * KubeJS compat adds to the game's language. Registering happens on the thread that runs the startup scripts; reads are
  * on any thread after that.
+ *
+ * <p>
+ * Register during mod construction only (KubeJS runs its startup scripts in its own constructor), never in a common
+ * setup: Lib's {@link #close} and {@link LogicRegistry#freeze} are two separate common-setup tasks, which run in
+ * parallel with each other and with other mods' setup, so a registration there may come after either.
  */
 public final class ScriptNodes {
     private static final Pattern ID = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
@@ -129,8 +134,8 @@ public final class ScriptNodes {
     }
 
     /**
-     * Ends registering; Lib calls it at its common setup, with {@link LogicRegistry#freeze}, when every mod's
-     * construction and KubeJS's startup scripts are over.
+     * Ends registering; Lib calls it at its common setup, when every mod's construction and KubeJS's startup scripts
+     * are over. It is a common-setup task of its own beside {@link LogicRegistry#freeze}; the two may run in parallel.
      */
     public static void close() {
         closed = true;
