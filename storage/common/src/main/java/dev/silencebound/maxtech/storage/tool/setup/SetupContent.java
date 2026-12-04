@@ -39,7 +39,7 @@ public final class SetupContent {
 
     public static final RegistryEntry<Item, SetupBlueprintItem> ITEM = ModContent.CONTENT
             .item("setup_blueprint", SetupBlueprintItem::new)
-            .model(ItemModel.flat(MaxtechStorage.id("item/setup_blueprint"))).lang("Setup CardSettings")
+            .model(ItemModel.flat(MaxtechStorage.id("item/setup_blueprint"))).lang("Setup Blueprint")
             .recipe((recipes, item) -> recipes.shaped(RecipeCategory.TOOLS, item).pattern("PMP").pattern(" L ")
                     .define('P', MaterialTags.SIGNAL_ALLOY_PLATE)
                     .define('M', MaterialTags.component("basic_memory_processor"))
