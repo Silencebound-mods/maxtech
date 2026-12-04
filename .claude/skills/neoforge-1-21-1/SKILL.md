@@ -1167,6 +1167,16 @@ Facts found while working on the guide that are not about GuideME:
   time limit for work on another thread (worker pool jobs, entity loading of a forced chunk). Such a wait sleeps a few
   ms per `thenWaitUntil` poll and gets a generous tick limit (`worker_pool_commits_on_server_thread`,
   `pipe_showcase_builds_and_clears`); both left `.github/flaky-tests.txt` with this.
+- The same holds for a chunk becoming ticking (verified 2026-12-04, 1.21.1 sources and AE2 19.2.20 bytecode):
+  `ServerChunkCache.isPositionTicking` needs `shouldTickBlocksAt` and the holder's ticking future done, which the
+  chunk system finishes on its threads; a fresh showroom pad in the End took up to about 230 unthrottled ticks under
+  load. AE2 inits a block entity's grid node only once its chunk ticks (`TickHandler.readyBlockEntities` ->
+  `Platform.areBlockEntitiesTicking` -> `isPositionTicking`), so a grid placed in a chunk that does not tick yet stays
+  down. The showcase station tests wait in real time for the pad's chunks to tick before the smoke test starts.
+- The Recipe Book pick plans on the worker pool, so a test that picks again after an undo waits for the session's
+  `planning()` to clear: a pick while the undone pick's plan is still out is refused as busy, as designed.
+- Removing a chest with `setBlock(AIR)` spills its contents as item entities (`Containers.dropContentsOnDestroy`),
+  which drift; empty it first (`Clearable.tryClear`) when a test later looks for item entities nearby.
 - `NeoForge.EVENT_BUS.post(new PlayerEvent.PlayerLoggedOutEvent(player))` in a GameTest runs the mods' logout
   subscribers (used by `crafting_terminal_viewer_transfer` for `CraftingGridMenus.forget`).
 

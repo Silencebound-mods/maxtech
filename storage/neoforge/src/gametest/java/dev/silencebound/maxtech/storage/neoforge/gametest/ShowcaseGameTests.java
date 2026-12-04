@@ -14,6 +14,7 @@ import dev.silencebound.maxtech.lib.showcase.SmokeTests;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.showcase.ShowcaseAliases;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,7 +23,9 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.world.Clearable;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -46,8 +49,16 @@ public final class ShowcaseGameTests {
     static final Map<String, String> STATIONS = new LinkedHashMap<>();
     private static final String REGISTRY = "showcase_storage_stations";
     private static final String ALIASES = "showcase_aliases";
-    /** Ticks a station's test may take: its build and every checked step up to Lib's timeout. */
-    private static final int MAX_TICKS = 2_400;
+    /**
+     * Ticks a station's test may take: its build and every checked step up to Lib's timeout, after the wait for the
+     * pad's chunks, which is in real time with a short sleep per tick.
+     */
+    private static final int MAX_TICKS = 6_000;
+    /** Real time the pad's chunks get to start ticking before a station test fails. */
+    private static final long TICKING_WAIT_NANOS = 20_000_000_000L;
+    /** Holds a station test's pad ticking until the smoke test's own ticket takes over; expires on its own. */
+    private static final TicketType<ChunkPos> PAD_TICKET = TicketType.create("maxtech_storage_showcase_test",
+            Comparator.comparingLong(ChunkPos::toLong), 200);
     private static final String CLEANUP = "showcase_cleanup";
     private static final List<String> NAMES = new ArrayList<>();
     private static final List<Built> BUILT = new ArrayList<>();
@@ -163,19 +174,62 @@ public final class ShowcaseGameTests {
         StockKeepingGameTests.QUEUE.realIn(pad);
         List<String> problems = Showcases.checkLayout(helper.getLevel().getServer(), station.id());
         helper.assertValueEqual(problems, List.of(), path + " layout problems");
-        long started = hall.level().getGameTime();
         // Cleared by the batch's teardown (StorageTestEnvironment), whether the test passes, fails or times out.
         BUILT.add(new Built(hall.level(), pad));
-        helper.assertTrue(SmokeTests.start(hall, List.of(station), null), "the smoke test did not start");
-        helper.succeedWhen(() -> {
+        long[] started = new long[1];
+        long since = System.nanoTime();
+        // The smoke test starts once the pad's chunks tick, as they do around a player at the pad. They get there on
+        // the chunk system's threads while GameTest ticks run unthrottled, and the steps' patience is in ticks: an AE2
+        // grid only boots in a ticking chunk, so on a slow machine its station ran out of patience before that.
+        helper.startSequence().thenWaitUntil(() -> {
+            boolean ticking = holdTicking(hall.level(), pad);
+            if (!ticking) {
+                if (System.nanoTime() - since > TICKING_WAIT_NANOS) {
+                    throw new IllegalStateException("the pad's chunks were not ticking after 20 s");
+                }
+                pause();
+            }
+            helper.assertTrue(ticking, "the pad's chunks are not ticking yet");
+        }).thenExecute(() -> {
+            started[0] = hall.level().getGameTime();
+            helper.assertTrue(SmokeTests.start(hall, List.of(station), null), "the smoke test did not start");
+        }).thenWaitUntil(() -> {
             helper.assertFalse(SmokeTests.running(), "the smoke test is still running");
             Optional<HallData.Result> result = hall.data().result(station.id());
-            helper.assertTrue(result.isPresent() && result.get().time() >= started, "no smoke-test result");
+            helper.assertTrue(result.isPresent() && result.get().time() >= started[0], "no smoke-test result");
             HallData.Result found = result.get();
             String step = found.step() == 0 ? "" : " at step " + found.step();
             helper.assertValueEqual(found.status(), HallData.Result.PASS,
                     path + " smoke test" + step + ": " + found.message().getString());
-        });
+        }).thenSucceed();
+    }
+
+    /**
+     * Keeps {@code pad}'s chunks ticking (renewing a ticket like the smoke test's, which expires on its own) and
+     * returns whether they all tick now.
+     */
+    private static boolean holdTicking(ServerLevel level, AABB pad) {
+        ChunkPos centre = new ChunkPos(BlockPos.containing(pad.getCenter()));
+        level.getChunkSource().addRegionTicket(PAD_TICKET, centre, 3, centre);
+        ChunkPos min = new ChunkPos(BlockPos.containing(pad.minX, 0, pad.minZ));
+        ChunkPos max = new ChunkPos(BlockPos.containing(pad.maxX - 1, 0, pad.maxZ - 1));
+        for (int x = min.x; x <= max.x; x++) {
+            for (int z = min.z; z <= max.z; z++) {
+                if (!level.getChunkSource().isPositionTicking(ChunkPos.asLong(x, z))) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** Gives the chunk system's threads a moment on a busy machine while a wait polls. */
+    private static void pause() {
+        try {
+            Thread.sleep(5);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     /** A pad a test builds on, in the level of the hall. */
