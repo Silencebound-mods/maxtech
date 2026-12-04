@@ -2,9 +2,10 @@
 
 Two NeoForge mods for Minecraft 1.21.1 (NeoForge 21.1.268, Java 21): **MaxTech Storage** (`maxtech_storage`, `storage/`) and the library it
 builds on, **MaxTech Lib** (`maxtech_lib`, `lib/`). Each is split into `common` (game logic) and `neoforge` (the
-`Platform` implementation and loader glue). Requirements: `PRD.md` and `storage/PRD.md`. Mod rules: `storage/CLAUDE.md`,
-`lib/CLAUDE.md`. How we work (risk tiers, review, agents, CI): `docs/workflow.md`. Packages: `dev.silencebound.maxtech.lib`
-and `dev.silencebound.maxtech.storage`; public api under `.api`; compat under `<mod>.compat.<modid>`.
+`Platform` implementation and loader glue). Requirements: `PRD.md` and `storage/PRD.md`. How mechanics and blocks
+should play and look: `docs/design-principles.md`. Mod rules: `storage/CLAUDE.md`, `lib/CLAUDE.md`. How we work (risk
+tiers, review, agents, CI): `docs/workflow.md`. Packages: `dev.silencebound.maxtech.lib` and
+`dev.silencebound.maxtech.storage`; public api under `.api`; compat under `<mod>.compat.<modid>`.
 **MaxTech Farms** (`maxtech_farms`, `farms/`, package `dev.silencebound.maxtech.farms`) is in development (FM1) and
 builds on Lib's public api only; its rules: `farms/CLAUDE.md`.
 
