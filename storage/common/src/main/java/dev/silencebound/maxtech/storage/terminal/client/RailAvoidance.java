@@ -34,6 +34,19 @@ public final class RailAvoidance {
     }
 
     /**
+     * Whether an overlay is registered whose area is not known yet (it draws once a screen is open), so a rail laid out
+     * now may have to move when it becomes known.
+     */
+    static boolean waiting() {
+        Source overlay = source;
+        if (overlay == null) {
+            return false;
+        }
+        Area area = overlay.area();
+        return area == null || area.empty();
+    }
+
+    /**
      * The y for a rail {@code width} by {@code height} at ({@code x}, {@code y}) in a window {@code screenHeight} tall.
      */
     static int railY(int x, int y, int width, int height, int screenHeight) {

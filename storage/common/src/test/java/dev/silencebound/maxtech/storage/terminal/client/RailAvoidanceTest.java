@@ -49,6 +49,17 @@ class RailAvoidanceTest {
     }
 
     @Test
+    void railWaitsWhileTheAreaIsEmptyAndMovesOnceItIsKnown() {
+        Area[] drawn = {new Area(0, 0, 0, 0)};
+        RailAvoidance.register(() -> drawn[0]);
+        assertEquals(true, RailAvoidance.waiting());
+        assertEquals(10, RailAvoidance.railY(40, 10, 92, 100, SCREEN));
+        drawn[0] = new Area(0, 0, 85, 34);
+        assertEquals(false, RailAvoidance.waiting());
+        assertEquals(34 + GAP, RailAvoidance.railY(40, 10, 92, 100, SCREEN));
+    }
+
+    @Test
     void railThatFitsNowhereElseStays() {
         assertEquals(10, RailAvoidance.shifted(new Area(0, 0, 85, 34), 40, 10, 92, 260, SCREEN));
     }

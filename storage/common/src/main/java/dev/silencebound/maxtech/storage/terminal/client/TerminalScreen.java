@@ -146,6 +146,10 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     private int railX;
     private int railWidth;
     private @Nullable TerminalRail rail;
+    /**
+     * Whether the rail was placed before another mod's overlay told where it is, so it is placed again once it does.
+     */
+    private boolean railWaitsForSidebar;
     private @Nullable FilterPanel filterPanel;
     private @Nullable SearchPopup searchPopup;
     /** The open per-entry menu (alt-right-click on a stored entry), null when closed. */
@@ -339,6 +343,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         menu.showViewFilters(false);
         railSearches = prefs.tabs().size();
         rail = null;
+        railWaitsForSidebar = placed.visible() && RailAvoidance.waiting();
         if (placed.visible()) {
             rail = addRenderableWidget(new TerminalRail(railX, topPos, placed.expanded(), height - topPos, menu, prefs,
                     null, new RailView(), new TerminalRail.Actions(() -> {
@@ -383,6 +388,11 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     @Override
     protected void containerTick() {
         super.containerTick();
+        if (railWaitsForSidebar && !RailAvoidance.waiting()) {
+            railWaitsForSidebar = false;
+            rebuildWidgets();
+            return;
+        }
         LocatePayloads.Result answer = LocatePayloads.take(menu.containerId);
         if (answer != null) {
             locatePanel = new LocatePanel(answer, leftPos + GRID_X, topPos + GRID_Y, COLUMNS * CELL);
