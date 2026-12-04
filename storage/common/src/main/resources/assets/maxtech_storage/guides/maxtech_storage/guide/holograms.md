@@ -42,8 +42,9 @@ highlighted item** (the spinning item) and **Set chart values** (a list or numbe
 projectors by label, on the controller's own network only. A panel takes at most
 <Config key="holograms.logicUpdatesPerSecond" /> changes a second; a faster rule shows its newest change.
 
-Two events start rules: **Hologram clicked** fires when a player with access to the network clicks a labelled button
-panel, and **Player near projector** fires when the first player comes within the projector's **Player near** range (2
+Two events start rules: **Hologram clicked** fires when a player clicks the button panel with that label (a node
+without a label matches only a button without one). A press starts rules that act with the owner's authority, so it
+needs the access set under **Press needs** in the projector's screen (craft by default), not just viewing. And **Player near projector** fires when the first player comes within the projector's **Player near** range (2
 to 16 blocks, set in its screen) and when the last one leaves.
 
 ## Clicking a panel
@@ -56,5 +57,7 @@ list a click works on the row as on a display wall. Each needs access to the net
 
 Projectors placed side by side or stacked, facing the same way, merge into one screen: its width is what the bottom row
 projects together, its height what the left column projects. Set one to **Stands alone** to keep it out.
+
+A panel a rule hides takes no clicks, but it still draws its energy.
 
 Panels are hidden behind walls, give no light and are not drawn beyond the view distance in Lib's client config.

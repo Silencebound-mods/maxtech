@@ -84,6 +84,13 @@ public final class ProjectorScreen extends DeviceScreen<ProjectorMenu> {
                 .tooltip(Component.translatable(ProjectorContent.STYLE_TIP_KEY)));
         addRenderableWidget(MenuClick.button(leftPos + 12 + half, y + 36, half, BUTTON + 2,
                 () -> Component.translatable(ProjectorContent.CONTENT_KEY), menu, ProjectorMenu.OPEN_CONTENT));
+        addRenderableWidget(
+                MenuClick
+                        .button(leftPos + 8, y + 51, imageWidth - 16, BUTTON + 2,
+                                () -> Component.translatable(ProjectorContent.PRESS_KEY,
+                                        Component.translatable(menu.pressLevel().translationKey())),
+                                menu, ProjectorMenu.CYCLE_PRESS)
+                        .tooltip(Component.translatable(ProjectorContent.PRESS_TIP_KEY)));
         // The page row: remove and add beside the label, previous and next as a stepper.
         int pageY = topPos + pageTop();
         addRenderableWidget(new AccentButton(leftPos + VALUE_X - 2 * BUTTON - 6, pageY, BUTTON, STEP,
@@ -123,15 +130,15 @@ public final class ProjectorScreen extends DeviceScreen<ProjectorMenu> {
         Component page = Component.literal((menu.page() + 1) + " / " + menu.pageCount());
         AccentFrame.text(graphics, font, page, VALUE_X + (VALUE_WIDTH - font.width(page)) / 2, pageY, VALUE_WIDTH,
                 AccentFrame.text(), xm, ym);
-        int y = switchesTop() + 54;
+        int y = switchesTop() + 66;
         AccentFrame.text(graphics, font, Component.translatable(ProjectorContent.GROUP_KEY, menu.columns(), menu.rows(),
                 menu.capWidth(), menu.capHeight()), 8, y, imageWidth - 16, AccentFrame.label(), xm, ym);
+        // A dark projector shows that instead of its draw.
         AccentFrame.text(graphics, font,
-                Component.translatable(ProjectorContent.ENERGY_KEY, InfoFormat.number(menu.drawPerSecond())), 8, y + 10,
-                imageWidth - 16, AccentFrame.label(), xm, ym);
-        AccentFrame.text(graphics, font,
-                Component.translatable(menu.lit() ? ProjectorContent.LIT_KEY : ProjectorContent.DARK_KEY), 8, y + 20,
-                imageWidth - 16, menu.lit() ? AccentFrame.text() : AccentFrame.label(), xm, ym);
+                menu.lit()
+                        ? Component.translatable(ProjectorContent.ENERGY_KEY, InfoFormat.number(menu.drawPerSecond()))
+                        : Component.translatable(ProjectorContent.DARK_KEY),
+                8, y + 9, imageWidth - 16, AccentFrame.label(), xm, ym);
     }
 
     /** Sizes in blocks, offsets in blocks with one decimal (they are tenths), angles in degrees. */

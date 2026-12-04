@@ -2823,7 +2823,7 @@ public final class LogicWorker
 
     /**
      * A player pressed the hologram button of {@code projector} (its group's lead): hologram clicked nodes for its
-     * label (or for any button) fire.
+     * label fire (no label matches only a button without one).
      */
     @Override
     public void hologramClicked(NetworkDevice projector) {
@@ -2841,7 +2841,7 @@ public final class LogicWorker
                     continue;
                 }
                 String labelKey = graph.labelKeys[w];
-                if (labelKey.isEmpty() || labelKey.equals(pressed)) {
+                if (labelKey.equals(pressed)) {
                     evaluator.signal(w);
                     any = true;
                 }

@@ -23,6 +23,7 @@ import dev.silencebound.maxtech.storage.display.top.TopItems;
 import dev.silencebound.maxtech.storage.hologram.HologramProjectorBlock;
 import dev.silencebound.maxtech.storage.hologram.HologramProjectorBlockEntity;
 import dev.silencebound.maxtech.storage.hologram.ProjectionStyle;
+import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.hologram.ProjectorClicks;
 import dev.silencebound.maxtech.storage.hologram.ProjectorContent;
 import dev.silencebound.maxtech.storage.hologram.ProjectorMenu;
@@ -274,7 +275,7 @@ public final class HologramGameTests {
                 Direction.EAST);
         helper.startSequence().thenExecute(() -> {
             ProjectorSettings set = new ProjectorSettings(3, 2, -15, 20, 5, 30, -10, true, false, false,
-                    ProjectionStyle.ITEM, 12);
+                    ProjectionStyle.ITEM, 12, AccessLevel.CRAFT);
             projector.setProjector(set);
             projector.applySettings(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.POWER_IN).withAccent(2));
             CompoundTag saved = projector.saveWithoutMetadata(helper.getLevel().registryAccess());
@@ -550,7 +551,7 @@ public final class HologramGameTests {
         BlockPos to = new BlockPos(20, 1, 20);
         HologramProjectorBlockEntity projector = projector(helper, from, ProjectorContent.BASIC.get(), Direction.EAST);
         ProjectorSettings set = new ProjectorSettings(3, 2, -15, 20, 5, 30, -10, true, false, false,
-                ProjectionStyle.PANEL, 12);
+                ProjectionStyle.PANEL, 12, AccessLevel.CRAFT);
         DisplaySettings shown = DisplaySettings.DEFAULT.withSource(DisplaySourceKind.POWER_IN).withAccent(2);
         helper.startSequence().thenIdle(2).thenExecute(() -> {
             projector.setProjector(set);

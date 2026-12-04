@@ -120,6 +120,10 @@ public final class ProjectorContent {
     public static final String STEP_TIP_KEY = key("step_tip");
     public static final String STYLE_TIP_KEY = key("style_tip");
     public static final String PAGE_KEY = key("page");
+    public static final String PRESS_KEY = key("press");
+    public static final String PRESS_TIP_KEY = key("press_tip");
+    /** The message a refused button press shows. */
+    public static final String PRESS_DENIED_KEY = "message.maxtech_storage.hologram.press_denied";
     public static final String PAGE_ADD_TIP_KEY = key("page_add_tip");
     public static final String PAGE_REMOVE_TIP_KEY = key("page_remove_tip");
 
@@ -157,6 +161,10 @@ public final class ProjectorContent {
         ModContent.CONTENT.translation(ENERGY_KEY, "Draws %s MU/s of network energy");
         ModContent.CONTENT.translation(STEP_TIP_KEY, "Sneak-click for larger steps");
         ModContent.CONTENT.translation(PAGE_KEY, "Page");
+        ModContent.CONTENT.translation(PRESS_KEY, "Press needs: %s");
+        ModContent.CONTENT.translation(PRESS_TIP_KEY,
+                "The access a player needs on the network to press this button. A press starts logic rules that act with the owner's authority, so keep it high.");
+        ModContent.CONTENT.translation(PRESS_DENIED_KEY, "You need more access to this network to press this button");
         ModContent.CONTENT.translation(PAGE_ADD_TIP_KEY,
                 "Adds a page after the last, a copy of this one. Logic's Set page picks the page shown.");
         ModContent.CONTENT.translation(PAGE_REMOVE_TIP_KEY, "Removes this page");

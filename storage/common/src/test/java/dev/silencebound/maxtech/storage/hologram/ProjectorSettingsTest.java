@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
+import dev.silencebound.maxtech.storage.network.AccessLevel;
 import org.junit.jupiter.api.Test;
 
 class ProjectorSettingsTest {
@@ -19,7 +20,8 @@ class ProjectorSettingsTest {
     @Test
     void outOfRangeValuesAreClamped() {
         ProjectorSettings wild = new ProjectorSettings(500, -3, 9999, -9999, -500, 720, -400, true, false, true,
-                ProjectionStyle.PANEL, 99);
+                ProjectionStyle.PANEL, 99, AccessLevel.NONE);
+        assertEquals(AccessLevel.VIEW, wild.pressLevel());
         assertEquals(ProjectorSettings.MAX_NEAR, wild.nearRange());
         assertEquals(ProjectorSettings.MIN_NEAR,
                 ProjectorSettings.DEFAULT.with(ProjectorSettings.Field.NEAR_RANGE, 0).nearRange());
@@ -57,7 +59,7 @@ class ProjectorSettingsTest {
     @Test
     void codecKeepsEveryValue() {
         ProjectorSettings settings = new ProjectorSettings(5, 4, -12, 30, 7, -45, 15, true, false, true,
-                ProjectionStyle.CHART, 13);
+                ProjectionStyle.CHART, 13, AccessLevel.LOGIC);
         ProjectorSettings read = ProjectorSettings.CODEC
                 .parse(JsonOps.INSTANCE, ProjectorSettings.CODEC.encodeStart(JsonOps.INSTANCE, settings).getOrThrow())
                 .getOrThrow();

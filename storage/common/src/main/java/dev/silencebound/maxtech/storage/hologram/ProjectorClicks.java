@@ -179,7 +179,8 @@ public final class ProjectorClicks {
 
     /**
      * A click on a button panel: for a player with access to the projector's network (as for opening a CPU's view),
-     * tells the network, whose logic rules' Hologram clicked fire; nothing opens.
+     * tells the network, whose logic rules' Hologram clicked fire; nothing opens. The player's level must reach the
+     * projector's press level (default craft): a press starts rules that act with the owner's authority.
      */
     private static Result press(ServerPlayer player, HologramProjectorBlockEntity projector, boolean perform) {
         NetworkState network = projector.network();
@@ -189,6 +190,12 @@ public final class ProjectorClicks {
         if (!network.canAccess(player)) {
             if (perform) {
                 player.displayClientMessage(Component.translatable(TerminalContent.DENIED_KEY), true);
+            }
+            return Result.DENIED;
+        }
+        if (!network.accessLevel(player).atLeast(projector.projector().pressLevel())) {
+            if (perform) {
+                player.displayClientMessage(Component.translatable(ProjectorContent.PRESS_DENIED_KEY), true);
             }
             return Result.DENIED;
         }
