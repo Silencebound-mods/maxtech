@@ -4441,6 +4441,7 @@
   "message.maxtech_storage.craft.not_yours": "Only its requester or a player with full access can cancel it",
   "message.maxtech_storage.craft.pick_gone": "That recipe is no longer on offer; pick again",
   "message.maxtech_storage.craft.pick_undone": "Taken back: the job is cancelled and the recipe removed",
+  "message.maxtech_storage.craft.pick_undone_kept": "Taken back: the job is cancelled; the recipe was changed since, so it stays",
   "message.maxtech_storage.craft.pool_full": "The server is busy planning; try again in a moment",
   "message.maxtech_storage.craft.refused": "The job queue refused the job",
   "message.maxtech_storage.craft.resume_failed": "The job cannot resume now",

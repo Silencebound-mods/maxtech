@@ -4,8 +4,10 @@ import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.crafting.detect.DetectPayloads;
 import dev.silencebound.maxtech.storage.crafting.detect.DetectedRecipes;
+import dev.silencebound.maxtech.storage.crafting.library.LibraryCoreBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.request.CraftingSession;
 import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
 import dev.silencebound.maxtech.storage.crafting.request.RequestPayloads;
@@ -36,10 +38,12 @@ import org.jspecify.annotations.Nullable;
  * machine's recipe is clearly the one (its inputs are in storage, or it is that machine's only recipe for the item) it
  * is marked to be picked without asking; otherwise the player picks one. Start sends the pick with the amount
  * ({@link Pick}): the server checks it is still one of the recipes it would offer, adds it to the book (switches it
- * on), plans the request and starts it when the plan is complete, and answers {@link Picked}. For {@link #UNDO_TICKS}
- * the player may take it back ({@link Undo}): the job is cancelled like a cancel from the jobs screen and the recipe
- * leaves the book again if the pick put it there. Every payload names the terminal menu; changes need craft access and
- * a library that takes new recipes; one request of a kind per player per tick. Server thread for the handlers.
+ * on), plans the request and starts it when the plan is complete, and answers {@link Picked} once the plan is under
+ * way; a plan that cannot be made now puts the book back and answers nothing. For {@link #UNDO_TICKS} the player may
+ * take it back ({@link Undo}): a plan still running does not start, a started job is cancelled like a cancel from the
+ * jobs screen, and the recipe goes back to how it was (out of the book, or switched off) unless someone changed it
+ * since. Every payload names the terminal menu; changes need craft access and a library that takes new recipes; one
+ * request of a kind per player per tick. Server thread for the handlers.
  */
 public final class RecipeFinder {
     /** Most recipes offered for one item. */
@@ -49,10 +53,11 @@ public final class RecipeFinder {
     public static final String NO_CHOICE_KEY = "message." + MaxtechStorage.MOD_ID + ".craft.pick_gone";
     public static final String UNDONE_KEY = "message." + MaxtechStorage.MOD_ID + ".craft.pick_undone";
     public static final String UNDO_LATE_KEY = "message." + MaxtechStorage.MOD_ID + ".craft.undo_late";
+    public static final String UNDONE_KEPT_KEY = "message." + MaxtechStorage.MOD_ID + ".craft.pick_undone_kept";
     private static final TickLimit FINDS = new TickLimit();
     private static final TickLimit PICKS = new TickLimit();
     private static final TickLimit UNDOS = new TickLimit();
-    /** Per player, the last pick, to take back. */
+    /** Per player, the last pick, to take back; picks past {@link #UNDO_TICKS} are dropped on the next pick. */
     private static final Map<UUID, Picking> LAST = new HashMap<>();
 
     private static volatile @Nullable Found found;
@@ -72,8 +77,12 @@ public final class RecipeFinder {
      *            the game time of the pick
      * @param job
      *            the job it started, once the plan came back complete
+     * @param added
+     *            whether the pick put the recipe into the book; false when the book held it switched off
+     * @param after
+     *            the book's recipe right after the pick; an undo puts it back only while it is still this
      */
-    public record Picking(int containerId, UUID bookId, long at, Optional<UUID> job) {
+    public record Picking(int containerId, UUID bookId, long at, Optional<UUID> job, boolean added, Recipe after) {
     }
 
     /**
@@ -248,6 +257,8 @@ public final class RecipeFinder {
         ModContent.CONTENT.translation(NO_CHOICE_KEY, "That recipe is no longer on offer; pick again");
         ModContent.CONTENT.translation(UNDONE_KEY, "Taken back: the job is cancelled and the recipe removed");
         ModContent.CONTENT.translation(UNDO_LATE_KEY, "Too late to take it back");
+        ModContent.CONTENT.translation(UNDONE_KEPT_KEY,
+                "Taken back: the job is cancelled; the recipe was changed since, so it stays");
     }
 
     private static boolean open(Player player, int containerId) {
@@ -330,25 +341,78 @@ public final class RecipeFinder {
             session.send(new RequestPayloads.Notice(session.containerId(), NO_CHOICE_KEY));
             return false;
         }
+        boolean added = !chosen.inBook();
         DetectedRecipes.Toggle result = BookList.toggle(network, chosen.bookId(), true);
         if (result != DetectedRecipes.Toggle.ENABLED) {
             session.send(new RequestPayloads.Notice(session.containerId(),
                     result == DetectedRecipes.Toggle.FULL ? BookContent.BANNER_FULL : RequestContent.REFUSED_KEY));
             return false;
         }
+        LibraryCoreBlockEntity core = BookList.editable(network);
+        Recipe after = core == null ? null : core.book().get(chosen.bookId()).orElse(null);
+        if (after == null) {
+            session.send(new RequestPayloads.Notice(session.containerId(), RequestContent.REFUSED_KEY));
+            return false;
+        }
         UUID playerId = session.player().getUUID();
         UUID bookId = chosen.bookId();
         long now = network.level().getGameTime();
-        LAST.put(playerId, new Picking(session.containerId(), bookId, now, Optional.empty()));
-        session.send(new Picked(session.containerId(), bookId));
-        session.planAndStart(payload.key(), payload.amount(), payload.request(), payload.cpuTier(), payload.deliverTo(),
-                job -> {
-                    Picking last = LAST.get(playerId);
-                    if (job != null && last != null && last.bookId().equals(bookId) && last.at() == now) {
-                        LAST.put(playerId, new Picking(last.containerId(), bookId, now, Optional.of(job)));
+        prune(now);
+        Picking previous = LAST.get(playerId);
+        Picking picking = new Picking(session.containerId(), bookId, now, Optional.empty(), added, after);
+        LAST.put(playerId, picking);
+        // An undo takes the pick out of LAST: a plan that comes back after it starts nothing.
+        boolean planned = session.planAndStart(payload.key(), payload.amount(), payload.request(), payload.cpuTier(),
+                payload.deliverTo(), () -> current(playerId, picking), job -> {
+                    if (job != null && current(playerId, picking)) {
+                        LAST.put(playerId,
+                                new Picking(picking.containerId(), bookId, now, Optional.of(job), added, after));
                     }
                 });
+        if (!planned) {
+            // Busy or a full planner pool (the session said so): the book goes back as it was, no Picked.
+            restore(network, picking);
+            if (previous != null) {
+                LAST.put(playerId, previous);
+            } else {
+                LAST.remove(playerId);
+            }
+            return false;
+        }
+        session.send(new Picked(session.containerId(), bookId));
         return true;
+    }
+
+    /**
+     * Whether {@code picking} is still {@code player}'s last pick, not taken back or replaced; the copy with its job
+     * filled in counts as the same pick (one pick per player and tick).
+     */
+    private static boolean current(UUID player, Picking picking) {
+        Picking last = LAST.get(player);
+        return last != null && last.bookId().equals(picking.bookId()) && last.at() == picking.at()
+                && last.containerId() == picking.containerId();
+    }
+
+    /** Drops the picks whose undo window has passed. */
+    private static void prune(long now) {
+        LAST.values().removeIf(picking -> now - picking.at() > UNDO_TICKS || now < picking.at());
+    }
+
+    /**
+     * Puts the book back as it was before {@code picking} when its recipe is still as the pick left it: out of the book
+     * when the pick added it, else switched off. False when someone changed it since or the book cannot be changed.
+     */
+    private static boolean restore(NetworkState network, Picking picking) {
+        LibraryCoreBlockEntity core = BookList.editable(network);
+        Recipe now = core == null ? null : core.book().get(picking.bookId()).orElse(null);
+        if (core == null || now == null || !now.equals(picking.after())) {
+            return false;
+        }
+        if (picking.added()) {
+            return BookList.toggle(network, picking.bookId(), false) == DetectedRecipes.Toggle.DISABLED
+                    && core.book().get(picking.bookId()).isEmpty();
+        }
+        return core.update(BookEdits.withEnabled(now, false));
     }
 
     /**
@@ -363,22 +427,27 @@ public final class RecipeFinder {
             return false;
         }
         NetworkState network = session.network();
-        Picking last = LAST.get(session.player().getUUID());
-        if (network == null || last == null || last.containerId() != payload.containerId()
-                || !network.accessLevel(session.player()).atLeast(AccessLevel.CRAFT)) {
+        UUID playerId = session.player().getUUID();
+        Picking last = LAST.get(playerId);
+        if (network == null || last == null || last.containerId() != payload.containerId()) {
+            return false;
+        }
+        if (!network.accessLevel(session.player()).atLeast(AccessLevel.CRAFT)) {
+            session.send(new RequestPayloads.Notice(session.containerId(), RequestContent.NO_ACCESS_KEY));
             return false;
         }
         if (network.level().getGameTime() - last.at() > UNDO_TICKS) {
+            LAST.remove(playerId);
             session.send(new RequestPayloads.Notice(session.containerId(), UNDO_LATE_KEY));
             return false;
         }
-        LAST.remove(session.player().getUUID());
+        // Out of LAST first: a plan still running for this pick then starts nothing.
+        LAST.remove(playerId);
         if (last.job().isPresent()) {
             session.cancelJob(network, last.job().get());
         }
-        // Every recipe on offer was off or outside the book, so switching it off restores the book.
-        BookList.toggle(network, last.bookId(), false);
-        session.send(new RequestPayloads.Notice(session.containerId(), UNDONE_KEY));
+        session.send(new RequestPayloads.Notice(session.containerId(),
+                restore(network, last) ? UNDONE_KEY : UNDONE_KEPT_KEY));
         return true;
     }
 }

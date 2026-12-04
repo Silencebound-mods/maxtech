@@ -392,12 +392,14 @@ public final class CraftingSession {
     /**
      * Plans {@code amount} of {@code key} as a PLAN request numbered {@code request} does and, when the plan comes back
      * complete, starts it as START does with {@code cpuTier} and {@code deliverTo} (finding design, item 7: a recipe
-     * added for a request starts without another click). {@code started} hears the job's id, or null when the plan was
-     * not complete, was dropped or the start was refused; the plan is sent either way, so the player sees why. The
-     * caller checked craft access. False when nothing was planned (a plan in flight, a full pool, bad input).
+     * added for a request starts without another click). When the plan comes back, {@code wanted} is asked first: false
+     * (the pick was taken back meanwhile) drops the plan unsent and starts nothing. {@code started} hears the job's id,
+     * or null when the plan was not wanted, not complete, was dropped or the start was refused; a wanted plan is sent
+     * either way, so the player sees why. The caller checked craft access. False when nothing was planned (a plan in
+     * flight, a full pool, bad input).
      */
     public boolean planAndStart(StoredKey<?> key, long amount, int request, long cpuTier, int deliverTo,
-            Consumer<@Nullable UUID> started) {
+            BooleanSupplier wanted, Consumer<@Nullable UUID> started) {
         NetworkState net = network.get();
         if (closed || net == null || !StorageKeys.storable(key) || amount < 1 || amount > MAX_AMOUNT) {
             return false;
@@ -409,6 +411,13 @@ public final class CraftingSession {
         int generation = ++planGeneration;
         planning = true;
         if (!CraftingPlanner.submitCrafted(net, net.interned(key), amount, result -> {
+            if (!wanted.getAsBoolean()) {
+                if (generation == planGeneration) {
+                    planning = false;
+                }
+                started.accept(null);
+                return;
+            }
             planned(net, generation, request, result);
             UUID job = null;
             if (!closed && generation == planGeneration && result.plan().complete() && start(net, cpuTier, deliverTo)) {
