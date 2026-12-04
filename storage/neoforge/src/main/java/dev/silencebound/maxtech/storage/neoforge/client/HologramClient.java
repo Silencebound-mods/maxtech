@@ -54,7 +54,7 @@ final class HologramClient {
     static boolean hovered(HologramProjectorBlockEntity projector, ProjectorGeometry geometry) {
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
-        if (player == null || !projector.lit()) {
+        if (player == null || !projector.shown()) {
             return false;
         }
         Camera camera = minecraft.gameRenderer.getMainCamera();
@@ -115,7 +115,7 @@ final class HologramClient {
                 }
                 for (BlockEntity entity : chunk.getBlockEntities().values()) {
                     if (entity instanceof HologramProjectorBlockEntity projector && projector.isLead()
-                            && projector.lit()) {
+                            && projector.shown()) {
                         GEOMETRY.set(projector.getBlockPos(), projector.facing(), projector.groupColumns(),
                                 projector.groupRows(), projector.projector());
                         double distance = GEOMETRY.hit(eye.x, eye.y, eye.z, look.x, look.y, look.z, HIT);
