@@ -31,6 +31,17 @@ There are no handles in the world.
 top item) with its value below, or a 3D bar chart of its top items, or of its value over the last minutes, rising from
 the projector.
 
+**Pages** keeps up to 8 content setups: **+** adds a copy of the shown page, **x** removes it, the arrows switch between
+them. **Content...** sets up the shown page.
+
+## Logic rules
+
+[Logic](logic_controller.md) rules change what a panel shows, never its size or place: **Show/Hide hologram**, **Set page**,
+**Set tone** (own colour, teal, amber or red), **Set text/value** (`{value}` in the text shows the value), **Set
+highlighted item** (the spinning item) and **Set chart values** (a list or number inputs, up to 16 columns). They name
+projectors by label, on the controller's own network only. A panel takes at most
+<Config key="holograms.logicUpdatesPerSecond" /> changes a second; a faster rule shows its newest change.
+
 ## Clicking a panel
 
 A lit panel under the cursor glows brighter. Use it to open what it shows: a terminal for item counts, top items and

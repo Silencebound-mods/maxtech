@@ -291,6 +291,7 @@ public final class StorageConfigNames {
         names.put("holograms", "Holograms");
         names.put("holograms.energyPerProjector", "Energy per projector (MU/s)");
         names.put("holograms.energyPerPanelBlock", "Energy per panel block (MU/s)");
+        names.put("holograms.logicUpdatesPerSecond", "Rule updates per second");
 
         names.put("alarms", "Alarm panel");
         names.put("alarms.lowPowerPercent", "Low power (%)");

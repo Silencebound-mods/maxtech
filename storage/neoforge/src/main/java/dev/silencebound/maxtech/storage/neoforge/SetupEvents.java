@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.tool.setup.BlueprintText;
 import dev.silencebound.maxtech.storage.tool.setup.SetupBuild;
 import dev.silencebound.maxtech.storage.tool.setup.SetupGhosts;
 import net.minecraft.server.level.ServerLevel;
@@ -51,6 +52,7 @@ final class SetupEvents {
     static void loggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             SetupBuild.pause(player);
+            BlueprintText.forget(player.getUUID());
         }
     }
 

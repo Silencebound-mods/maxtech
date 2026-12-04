@@ -39,7 +39,7 @@ public record LogicAction(int graph, Kind kind, String label, Optional<LogicKey>
      * The action kinds, one per {@code LogicContext} action call; {@code ADDON} is any action of another mod's node.
      */
     public enum Kind {
-        SWITCH_DEVICE, SET_PRIORITY, REDSTONE, REQUEST_CRAFT, MOVE_ITEMS, NOTIFY, CANCEL_CRAFT, WRITE_DISPLAY, SET_FILTER, SET_VARIABLE, RUN_RULE, CHANNEL, STOCK_SWITCH, STOCK_SET, POOL_SEND, POWER_PRIORITY, SET_TASK, ADDON, ALERT
+        SWITCH_DEVICE, SET_PRIORITY, REDSTONE, REQUEST_CRAFT, MOVE_ITEMS, NOTIFY, CANCEL_CRAFT, WRITE_DISPLAY, SET_FILTER, SET_VARIABLE, RUN_RULE, CHANNEL, STOCK_SWITCH, STOCK_SET, POOL_SEND, POWER_PRIORITY, SET_TASK, ADDON, ALERT, HOLOGRAM
     }
 
     /** An action that was carried out (or tried). */
@@ -69,7 +69,7 @@ public record LogicAction(int graph, Kind kind, String label, Optional<LogicKey>
         if (!to.isEmpty()) {
             out.append(" -> ").append(to);
         }
-        if (kind == Kind.NOTIFY || kind == Kind.WRITE_DISPLAY) {
+        if (kind == Kind.NOTIFY || kind == Kind.WRITE_DISPLAY || kind == Kind.HOLOGRAM) {
             out.append(" \"").append(text).append("\" ").append(channels);
         } else if (kind == Kind.RUN_RULE || kind == Kind.ADDON) {
             out.append(" \"").append(text).append('"');
