@@ -102,6 +102,32 @@ public final class BookContent {
     public static final String READ_ONLY = key("editor.read_only");
     public static final String LOADING_RECIPE = key("editor.loading");
     public static final String SEARCH_NETWORK = key("editor.search");
+    public static final String SEARCH_HELP = key("search.help");
+    public static final String MACHINES_YOURS = key("machines.yours");
+    public static final String MACHINES_ALL = key("machines.all");
+    public static final String MACHINES_HINT = key("machines.hint");
+    public static final String LAYOUT_GROUPED = key("layout.grouped");
+    public static final String LAYOUT_FLAT = key("layout.flat");
+    public static final String LAYOUT_HINT = key("layout.hint");
+    public static final String COLUMN_MACHINES = key("column.machines");
+    public static final String STRIP_HINT = key("strip.hint");
+    public static final String PREFERRED = key("preferred");
+    public static final String TIP_IN = key("tip.in");
+    public static final String TIP_OUT = key("tip.out");
+    public static final String PREFS_OPEN = key("prefs.open");
+    public static final String PREFS_OPEN_HINT = key("prefs.open.hint");
+    public static final String PREFS_TITLE = key("prefs.title");
+    public static final String PREFS_RESET = key("prefs.reset");
+    public static final String PREFS_RESET_HINT = key("prefs.reset.hint");
+    public static final String PREFS_BACK = key("prefs.back");
+    public static final String PREFS_CATEGORY_MOD = key("prefs.category_mod");
+    public static final String PREFS_NONE = key("prefs.none");
+    public static final String PREFS_HINT = key("prefs.hint");
+    public static final String PREFS_EMPTY = key("prefs.empty");
+    public static final String PREFS_UP_HINT = key("prefs.up");
+    public static final String PREFS_DOWN_HINT = key("prefs.down");
+    public static final String PREFS_REMOVE_HINT = key("prefs.remove");
+    public static final String PREFS_ADD_HINT = key("prefs.add");
 
     private BookContent() {
     }
@@ -227,6 +253,35 @@ public final class BookContent {
         ModContent.CONTENT.translation(READ_ONLY, "Detected recipe: read only");
         ModContent.CONTENT.translation(LOADING_RECIPE, "Loading recipe...");
         ModContent.CONTENT.translation(SEARCH_NETWORK, "Search the network");
+        ModContent.CONTENT.translation(SEARCH_HELP,
+                "Search tags, all must match:\n@name  mod or machine\n#tag  item tag\n>item  output (out:)\n<item  input (in:)\nmachine:name  machine only\n\"two words\"  one term");
+        ModContent.CONTENT.translation(MACHINES_YOURS, "Your machines");
+        ModContent.CONTENT.translation(MACHINES_ALL, "All machines");
+        ModContent.CONTENT.translation(MACHINES_HINT,
+                "Your machines: what your interfaces face and the book's recipes. All machines: every machine the game knows");
+        ModContent.CONTENT.translation(LAYOUT_GROUPED, "By output");
+        ModContent.CONTENT.translation(LAYOUT_FLAT, "Every recipe");
+        ModContent.CONTENT.translation(LAYOUT_HINT,
+                "By output: one row per item with its machines; identical recipes from several mods are one");
+        ModContent.CONTENT.translation(COLUMN_MACHINES, "Machines");
+        ModContent.CONTENT.translation(STRIP_HINT, "Click to show this way in the row");
+        ModContent.CONTENT.translation(PREFERRED, "Preferred machine #%s");
+        ModContent.CONTENT.translation(TIP_IN, "In:");
+        ModContent.CONTENT.translation(TIP_OUT, "Out:");
+        ModContent.CONTENT.translation(PREFS_OPEN, "Preferred");
+        ModContent.CONTENT.translation(PREFS_OPEN_HINT, "Which machines the book picks first, per category");
+        ModContent.CONTENT.translation(PREFS_TITLE, "Preferred machines");
+        ModContent.CONTENT.translation(PREFS_RESET, "Default");
+        ModContent.CONTENT.translation(PREFS_RESET_HINT, "Go back to the list the book starts with");
+        ModContent.CONTENT.translation(PREFS_BACK, "Book");
+        ModContent.CONTENT.translation(PREFS_CATEGORY_MOD, "%s (%s)");
+        ModContent.CONTENT.translation(PREFS_NONE, "No machines on the network yet");
+        ModContent.CONTENT.translation(PREFS_HINT, "Best first; the book picks new recipes by this order");
+        ModContent.CONTENT.translation(PREFS_EMPTY, "No machines in this category");
+        ModContent.CONTENT.translation(PREFS_UP_HINT, "Move up");
+        ModContent.CONTENT.translation(PREFS_DOWN_HINT, "Move down");
+        ModContent.CONTENT.translation(PREFS_REMOVE_HINT, "Take out of the list");
+        ModContent.CONTENT.translation(PREFS_ADD_HINT, "Add at the end of the list");
         ModContent.CONTENT.translation(problem(RecipeDraft.Problem.DETECTED),
                 "Detected recipe: copy it to a manual one to change it");
         ModContent.CONTENT.translation(problem(RecipeDraft.Problem.NO_INPUT), "Place at least one input");
