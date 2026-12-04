@@ -13,15 +13,23 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 /**
  * Applies the configured preset to a loaded config file. What the preset last wrote is kept in a state file next to the
  * config ({@code <config>-preset.json}); {@link PresetApplier} uses it to tell untouched values from edited ones.
+ *
+ * <p>
+ * The world's datapack balance files ({@link BalanceFiles}) lie over the preset: an untouched value follows the
+ * datapack, an edited one is kept (server config wins), and {@code custom} ignores them as it ignores presets. Values
+ * are written to the file, so they reach the usual config readers and the clients' synced copy.
  */
 final class PresetSync {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -33,6 +41,12 @@ final class PresetSync {
     private final Path overrideDirectory;
     // save() fires a reload that re-enters sync() on the same thread; the nested call has nothing left to do.
     private boolean syncing;
+    private Map<String, Object> overlay = Map.of();
+    // Bumped per datapack reload; shadowed keys and an ignored overlay are logged once per generation.
+    private int overlayGeneration;
+    private int reportedGeneration;
+    private @Nullable Path lastPath;
+    private Consumer<String> info = LOGGER::info;
 
     PresetSync(ConfigFile file, String presetPath, Presets presets, Path overrideDirectory) {
         this.file = file;
@@ -46,6 +60,7 @@ final class PresetSync {
         if (configPath == null || syncing) {
             return;
         }
+        lastPath = configPath;
         syncing = true;
         try {
             apply(configPath);
@@ -56,9 +71,32 @@ final class PresetSync {
         }
     }
 
+    /**
+     * Replaces the datapack values laid over the preset and applies them at once if the file is loaded (on
+     * {@code /reload}); otherwise the next load applies them (on world load the datapacks load before server configs).
+     */
+    synchronized void setOverlay(Map<String, Object> values) {
+        overlay = values;
+        overlayGeneration++;
+        Path path = lastPath;
+        if (path != null && file.isLoaded()) {
+            sync(path);
+        }
+    }
+
+    /** Where the once-per-reload info lines go; tests capture them. */
+    void infoLog(Consumer<String> sink) {
+        info = sink;
+    }
+
     private void apply(Path configPath) throws IOException {
         String name = (String) file.get(presetPath);
+        boolean report = overlayGeneration != reportedGeneration;
+        reportedGeneration = overlayGeneration;
         if (PresetConfig.CUSTOM_PRESET.equals(name)) {
+            if (report && !overlay.isEmpty()) {
+                info.accept("Config preset is custom; datapack balance values " + overlay.keySet() + " are ignored");
+            }
             return;
         }
         Optional<Map<String, JsonElement>> preset = presets.load(name, overrideDirectory);
@@ -68,6 +106,7 @@ final class PresetSync {
             return;
         }
         Map<String, Object> target = typed(preset.get(), "preset " + name);
+        target.putAll(overlay);
         Map<String, Object> current = new LinkedHashMap<>();
         for (String path : target.keySet()) {
             current.put(path, file.get(path));
@@ -80,6 +119,24 @@ final class PresetSync {
             LOGGER.info("Config preset '{}' set {}", name, result.changes().keySet());
         }
         writeState(statePath, name, result.applied());
+        if (report) {
+            reportShadowed(current, result.changes());
+        }
+    }
+
+    /** Logs the datapack values an edited config value keeps from taking effect. */
+    private void reportShadowed(Map<String, Object> current, Map<String, Object> changes) {
+        List<String> shadowed = new ArrayList<>();
+        for (Map.Entry<String, Object> entry : overlay.entrySet()) {
+            String path = entry.getKey();
+            Object value = changes.containsKey(path) ? changes.get(path) : current.get(path);
+            if (!entry.getValue().equals(value)) {
+                shadowed.add(path);
+            }
+        }
+        if (!shadowed.isEmpty()) {
+            info.accept("Edited server config values win over the datapack balance values for " + shadowed);
+        }
     }
 
     /** Converts JSON to typed values, skipping (with a warning) paths the config lacks and values of the wrong type. */

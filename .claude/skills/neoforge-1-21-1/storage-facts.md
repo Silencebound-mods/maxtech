@@ -1993,6 +1993,14 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 - Create: `ProcessingRecipe` gives `getIngredients()`, `getFluidIngredients()` (`SizedFluidIngredient`),
   `getRollableResults()` (`ProcessingOutput`: stack and chance) and `getFluidResults()`; recipe types are
   `create:pressing`, `mixing`, `compacting`, `milling`, `crushing`.
+- Farmer's Delight 1.21.1-1.3.4 (javap, `farmersdelight_detect_machines`): recipe types `farmersdelight:cooking` and
+  `cutting`; blocks `cooking_pot` and `cutting_board`, both with an item handler. `CookingPotRecipe.getOutputContainer()`
+  is the recipe's `container`, else the result's crafting remainder (the bowl), one per meal. `CuttingBoardRecipe`
+  gives `getIngredients()`, `getTool()` and `getRollableResults()` (`ChanceResult(stack, chance)`).
+- Industrial Foregoing 1.21-3.6.40 (javap, `industrialforegoing_detect_machines`): `DissolutionChamberRecipe` has public
+  fields `input` (`List<Ingredient>`), `inputFluid` (`SizedFluidIngredient`), `output` (`Optional<ItemStack>`) and
+  `outputFluid` (`Optional<FluidStack>`); the block and recipe type are both `industrialforegoing:dissolution_chamber`.
+  With Titanium (`1.21-4.0.57`) loaded, GameTests that join a mock player fail on its `titanium:reward_sync` payload.
 - Lib's shim `StacksResourceHandler` (1.21.1 transfer): `onContentsChanged(index, previous)` runs once per changed index
   when the root transaction commits (`onRootCommit`), and directly on `set`; a handler that turns its input into output
   there (the GameTest sawmill) sees only committed inserts. Verified in `lib.shim.transfer.StacksResourceHandler`.
@@ -2048,3 +2056,9 @@ The 26.1 sections below hold for 1.21.1 except for these points.
   `BiFunction<CompoundTag, HolderLookup.Provider, T>`, so a GameTest can load a saved data tag the way a file load does
   (`shardType(i).factory().deserializer().apply(tag, registries)`, compiled against 21.1.268, `book_find_old_save`).
   `DimensionDataStorage` hands back what `SavedDataType.set` put in (`book_find_old_save`).
+- `runGameTestServer` on 1.21.1: when a mod fails during construction (an `ExceptionInInitializerError` from a node
+  class, say), the server logs "Mod loading has failed" and stops, yet Gradle prints BUILD SUCCESSFUL and runs no test.
+  Check the log for "required tests passed" rather than the Gradle result (seen 2026-12-04, hologram logic nodes).
+  A failing test, or an exception in the server tick loop, does fail the Gradle task.
+- A logic choice setting's ids are shared lang keys too (`gui.maxtech_storage.logic.choice.<id>`): a new choice id that
+  another node already uses with other English ("own") fails the same way as a clashing setting name (seen 2026-12-04).

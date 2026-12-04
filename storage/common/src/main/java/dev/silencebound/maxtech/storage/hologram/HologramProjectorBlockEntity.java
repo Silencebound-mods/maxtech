@@ -56,6 +56,8 @@ public final class HologramProjectorBlockEntity extends StorageDeviceBlockEntity
             DisplayDevice,
             ScreenBlock {
     private static final String DISPLAY = "display";
+    private static final String PAGES = "pages";
+    private static final String RULES = "rules";
     private static final String PROJECTOR = "projector";
     private static final String LEAD = "lead";
     private static final String COLUMNS = "columns";
@@ -68,7 +70,7 @@ public final class HologramProjectorBlockEntity extends StorageDeviceBlockEntity
     /** How far from the projector a terminal opened from its panel stays usable, in blocks. */
     private static final double TERMINAL_RANGE = 16.0;
 
-    private DisplaySettings settings = DisplaySettings.DEFAULT;
+    private ProjectorPages pages = ProjectorPages.DEFAULT;
     private ProjectorSettings projector = ProjectorSettings.DEFAULT;
     /** The lead's position minus this projector's; zero on the lead. */
     private BlockPos leadOffset = BlockPos.ZERO;
@@ -79,12 +81,15 @@ public final class HologramProjectorBlockEntity extends StorageDeviceBlockEntity
     private boolean lit;
     private final ScreenWorker worker = new ScreenWorker(this);
     private final ProjectorPower power = new ProjectorPower(this);
+    private final ProjectorRules rules = new ProjectorRules(this);
     /** What a click on a storage panel opens: a terminal on the projector's network, usable near the projector. */
     private final NetworkTerminal terminal = new NetworkTerminal(this, player -> !isRemoved()
             && player.distanceToSqr(worldPosition.getCenter()) <= TERMINAL_RANGE * TERMINAL_RANGE);
     private @Nullable DisplayView view;
     /** The client renderer's state for this projector's panel; client side. */
     private @Nullable Object renderData;
+    /** Game time the local player last pressed this button panel; client side. */
+    private long pressedAt = Long.MIN_VALUE;
 
     public HologramProjectorBlockEntity(BlockPos pos, BlockState state) {
         super(ProjectorContent.BLOCK_ENTITY.get(), pos, state);
@@ -127,9 +132,25 @@ public final class HologramProjectorBlockEntity extends StorageDeviceBlockEntity
         return getBlockState().getBlock() instanceof HologramProjectorBlock block ? block.maxSize() : 1;
     }
 
+    /** The shown page's display settings. */
     @Override
     public DisplaySettings settings() {
-        return settings;
+        return pages.shown();
+    }
+
+    /** The group's pages and which one is shown. */
+    public ProjectorPages pages() {
+        return pages;
+    }
+
+    /** What logic rules changed on the panel; on the lead only (server), or as synced (client). */
+    public ProjectorRules rules() {
+        return rules;
+    }
+
+    /** Whether the panel shows: lit and not hidden by a rule. Client and server. */
+    public boolean shown() {
+        return lit && !rules.hidden();
     }
 
     /** Where the panel floats; the lead's count for the whole group. */
@@ -226,10 +247,20 @@ public final class HologramProjectorBlockEntity extends StorageDeviceBlockEntity
         renderData = data;
     }
 
+    /** The local player pressed this button panel at {@code gameTime}; it lights up briefly. Client side. */
+    public void pressed(long gameTime) {
+        pressedAt = gameTime;
+    }
+
+    /** Game time the local player last pressed this button panel; client side. */
+    public long pressedAt() {
+        return pressedAt;
+    }
+
     /** A picked block (display copier) in range is read from above it; a projector has no block behind it. */
     @Override
     public @Nullable BlockPos attachedPos() {
-        Optional<BlockPos> picked = settings.target();
+        Optional<BlockPos> picked = settings().target();
         if (picked.isEmpty()) {
             return null;
         }
@@ -244,29 +275,44 @@ public final class HologramProjectorBlockEntity extends StorageDeviceBlockEntity
                 TeamBudget.team(level, this), gameTime, maxAge);
     }
 
-    /** Gives the whole group {@code settings} (the display settings screen, logic's write to display). */
+    /**
+     * Gives the whole group's shown page {@code settings} (the display settings screen, logic's write to display).
+     */
     @Override
     public void applySettings(DisplaySettings settings) {
+        applyPages(leadEntity().pages.withShown(settings));
+    }
+
+    /** Gives the whole group {@code pages} (the projection screen's pages, a rule's page). Server side. */
+    public void applyPages(ProjectorPages pages) {
         HologramProjectorBlockEntity first = leadEntity();
         for (int dv = 0; dv < first.rows; dv++) {
             for (int du = 0; du < first.columns; du++) {
                 BlockPos pos = first.worldPosition.relative(DisplayWalls.right(first.facing()), du).above(dv);
                 if (level != null && level.getBlockEntity(pos) instanceof HologramProjectorBlockEntity member) {
-                    member.setDisplay(settings);
+                    member.setPages(pages);
                 }
             }
         }
-        setDisplay(settings);
+        setPages(pages);
     }
 
-    /** Sets this projector's own display settings (server). */
-    void setDisplay(DisplaySettings settings) {
-        if (this.settings.equals(settings)) {
+    /** Sets this projector's own pages (server); the screen's worker follows a new shown page. */
+    void setPages(ProjectorPages pages) {
+        if (this.pages.equals(pages)) {
             return;
         }
-        this.settings = settings;
+        boolean shownChanged = !this.pages.shown().equals(pages.shown());
+        this.pages = pages;
         changed();
-        worker.settingsChanged();
+        if (shownChanged) {
+            worker.settingsChanged();
+        }
+    }
+
+    /** A rule changed what the panel shows ({@link ProjectorRules}); clients follow with the next block update. */
+    void rulesChanged() {
+        changed();
     }
 
     /**
@@ -373,6 +419,7 @@ public final class HologramProjectorBlockEntity extends StorageDeviceBlockEntity
         if (level instanceof ServerLevel) {
             // The worker starts once the panel lights.
             power.start();
+            schedule(rules);
         }
     }
 
@@ -420,8 +467,11 @@ public final class HologramProjectorBlockEntity extends StorageDeviceBlockEntity
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (!settings.equals(DisplaySettings.DEFAULT)) {
-            components.set(ModDataComponents.DISPLAY_SETTINGS.get(), settings);
+        if (!settings().equals(DisplaySettings.DEFAULT)) {
+            components.set(ModDataComponents.DISPLAY_SETTINGS.get(), settings());
+        }
+        if (pages.count() > 1) {
+            components.set(ProjectorContent.PAGES.get(), pages);
         }
         if (!projector.equals(ProjectorSettings.DEFAULT)) {
             components.set(ProjectorContent.SETTINGS.get(), projector);
@@ -433,7 +483,8 @@ public final class HologramProjectorBlockEntity extends StorageDeviceBlockEntity
         DataComponentHolder components = ComponentInputs.holder(portInput::get);
         super.applyImplicitComponents(portInput);
         DisplaySettings read = DisplayItems.read(components);
-        settings = read == null ? DisplaySettings.DEFAULT : read;
+        ProjectorPages kept = components.get(ProjectorContent.PAGES.get());
+        pages = kept != null ? kept : ProjectorPages.of(read == null ? DisplaySettings.DEFAULT : read);
         ProjectorSettings placement = components.get(ProjectorContent.SETTINGS.get());
         // An item from a larger group or an advanced projector may carry more than this projector projects alone.
         projector = (placement == null ? ProjectorSettings.DEFAULT : placement).fitted(capWidth, capHeight);
@@ -443,7 +494,8 @@ public final class HologramProjectorBlockEntity extends StorageDeviceBlockEntity
     protected void saveAdditional(CompoundTag portTag, HolderLookup.Provider portRegistries) {
         ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), portRegistries, portTag);
         super.saveAdditional(portTag, portRegistries);
-        output.store(DISPLAY, DisplaySettings.CODEC, settings);
+        output.store(DISPLAY, DisplaySettings.CODEC, settings());
+        output.store(PAGES, ProjectorPages.CODEC, pages);
         output.store(PROJECTOR, ProjectorSettings.CODEC, projector);
         output.store(LEAD, BlockPos.CODEC, leadOffset);
         output.putInt(COLUMNS, columns);
@@ -452,25 +504,32 @@ public final class HologramProjectorBlockEntity extends StorageDeviceBlockEntity
         output.putInt(CAP_HEIGHT, capHeight);
         if (isLead()) {
             worker.chart().save(output);
+            ProjectorRules.Content content = rules.saved();
+            if (!content.equals(ProjectorRules.Content.NONE)) {
+                output.store(RULES, ProjectorRules.Content.CODEC, content);
+            }
         }
     }
 
     @Override
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
-        readShared(input.read(DISPLAY, DisplaySettings.CODEC).orElse(DisplaySettings.DEFAULT),
+        DisplaySettings display = input.read(DISPLAY, DisplaySettings.CODEC).orElse(DisplaySettings.DEFAULT);
+        // A projector saved before pages has its display settings as its one page.
+        readShared(input.read(PAGES, ProjectorPages.CODEC).orElseGet(() -> ProjectorPages.of(display)),
                 input.read(PROJECTOR, ProjectorSettings.CODEC).orElse(ProjectorSettings.DEFAULT),
                 input.read(LEAD, BlockPos.CODEC).orElse(BlockPos.ZERO), Nbt.getIntOr(input, COLUMNS, 1),
                 Nbt.getIntOr(input, ROWS, 1), Nbt.getIntOr(input, CAP_WIDTH, 0), Nbt.getIntOr(input, CAP_HEIGHT, 0));
         // Only the update tag carries it; a saved projector lights again once its network pays.
         lit = Nbt.getBooleanOr(input, LIT, false);
         worker.chart().load(input);
+        rules.load(input.read(RULES, ProjectorRules.Content.CODEC).orElse(ProjectorRules.Content.NONE));
     }
 
     /** Takes saved or synced values, clamped: a saved group is never larger than {@link ProjectorGroups} allows. */
-    private void readShared(DisplaySettings display, ProjectorSettings placement, BlockPos lead, int savedColumns,
+    private void readShared(ProjectorPages shared, ProjectorSettings placement, BlockPos lead, int savedColumns,
             int savedRows, int savedWidth, int savedHeight) {
-        settings = display;
+        pages = shared;
         leadOffset = lead;
         columns = Math.clamp(savedColumns, 1, ProjectorGroups.MAX_SIDE);
         rows = Math.clamp(savedRows, 1, ProjectorGroups.MAX_SIDE);
@@ -490,12 +549,16 @@ public final class HologramProjectorBlockEntity extends StorageDeviceBlockEntity
         }
     }
 
-    /** Settings, group and whether the panel is lit; the owner stays on the server. */
+    /** The shown page, group, rule content and whether the panel is lit; the owner stays on the server. */
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
-        DisplaySettings.CODEC.encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), settings)
+        DisplaySettings.CODEC.encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), settings())
                 .ifSuccess(encoded -> tag.put(DISPLAY, encoded));
+        if (!rules.content().equals(ProjectorRules.Content.NONE)) {
+            ProjectorRules.Content.CODEC.encodeStart(NbtOps.INSTANCE, rules.content())
+                    .ifSuccess(encoded -> tag.put(RULES, encoded));
+        }
         ProjectorSettings.CODEC.encodeStart(NbtOps.INSTANCE, projector)
                 .ifSuccess(encoded -> tag.put(PROJECTOR, encoded));
         BlockPos.CODEC.encodeStart(NbtOps.INSTANCE, leadOffset).ifSuccess(encoded -> tag.put(LEAD, encoded));

@@ -46,6 +46,11 @@ public final class ProjectorContent {
             .register("projector_settings",
                     () -> DataComponentType.<ProjectorSettings>builder().persistent(ProjectorSettings.CODEC).build());
 
+    /** A projector's pages while it has more than one ({@link ProjectorPages}), kept when it is broken. */
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<ProjectorPages>> PAGES = COMPONENTS
+            .register("projector_pages",
+                    () -> DataComponentType.<ProjectorPages>builder().persistent(ProjectorPages.CODEC).build());
+
     /** The projection screen: size, placement, look, grouping and the way to the content settings. */
     public static final RegistryEntry<MenuType<?>, MenuType<ProjectorMenu>> MENU = Registrars
             .create(MaxtechStorage.MOD_ID, Registries.MENU)
@@ -100,6 +105,7 @@ public final class ProjectorContent {
     public static final String DISTANCE_KEY = key("distance");
     public static final String YAW_KEY = key("yaw");
     public static final String TILT_KEY = key("tilt");
+    public static final String NEAR_RANGE_KEY = key("near_range");
     public static final String DEGREES_KEY = key("degrees");
     public static final String FACE_PLAYER_KEY = key("face_player");
     public static final String FIXED_KEY = key("fixed");
@@ -110,10 +116,16 @@ public final class ProjectorContent {
     public static final String COLOUR_KEY = key("colour");
     public static final String CONTENT_KEY = key("content");
     public static final String GROUP_KEY = key("group");
-    public static final String MAX_KEY = key("max");
     public static final String ENERGY_KEY = key("energy");
     public static final String STEP_TIP_KEY = key("step_tip");
     public static final String STYLE_TIP_KEY = key("style_tip");
+    public static final String PAGE_KEY = key("page");
+    public static final String PRESS_KEY = key("press");
+    public static final String PRESS_TIP_KEY = key("press_tip");
+    /** The message a refused button press shows. */
+    public static final String PRESS_DENIED_KEY = "message.maxtech_storage.hologram.press_denied";
+    public static final String PAGE_ADD_TIP_KEY = key("page_add_tip");
+    public static final String PAGE_REMOVE_TIP_KEY = key("page_remove_tip");
 
     static {
         for (ProjectionStyle style : ProjectionStyle.values()) {
@@ -121,6 +133,7 @@ public final class ProjectorContent {
                 case PANEL -> "Panel";
                 case ITEM -> "Spinning item";
                 case CHART -> "3D bar chart";
+                case BUTTON -> "Button";
             });
         }
         ModContent.CONTENT.translation(LIT_KEY, "Projecting");
@@ -134,6 +147,7 @@ public final class ProjectorContent {
         ModContent.CONTENT.translation(DISTANCE_KEY, "Distance");
         ModContent.CONTENT.translation(YAW_KEY, "Rotation");
         ModContent.CONTENT.translation(TILT_KEY, "Tilt");
+        ModContent.CONTENT.translation(NEAR_RANGE_KEY, "Player near");
         ModContent.CONTENT.translation(DEGREES_KEY, "%s°");
         ModContent.CONTENT.translation(FACE_PLAYER_KEY, "Faces the player");
         ModContent.CONTENT.translation(FIXED_KEY, "Fixed angle");
@@ -143,12 +157,19 @@ public final class ProjectorContent {
         ModContent.CONTENT.translation(ALONE_KEY, "Stands alone");
         ModContent.CONTENT.translation(COLOUR_KEY, "Colour");
         ModContent.CONTENT.translation(CONTENT_KEY, "Content...");
-        ModContent.CONTENT.translation(GROUP_KEY, "Group: %s x %s projectors");
-        ModContent.CONTENT.translation(MAX_KEY, "Largest panel: %s x %s");
+        ModContent.CONTENT.translation(GROUP_KEY, "%s x %s projectors, panel up to %s x %s");
         ModContent.CONTENT.translation(ENERGY_KEY, "Draws %s MU/s of network energy");
         ModContent.CONTENT.translation(STEP_TIP_KEY, "Sneak-click for larger steps");
+        ModContent.CONTENT.translation(PAGE_KEY, "Page");
+        ModContent.CONTENT.translation(PRESS_KEY, "Press needs: %s");
+        ModContent.CONTENT.translation(PRESS_TIP_KEY,
+                "The access a player needs on the network to press this button. A press starts logic rules that act with the owner's authority, so keep it high.");
+        ModContent.CONTENT.translation(PRESS_DENIED_KEY, "You need more access to this network to press this button");
+        ModContent.CONTENT.translation(PAGE_ADD_TIP_KEY,
+                "Adds a page after the last, a copy of this one. Logic's Set page picks the page shown.");
+        ModContent.CONTENT.translation(PAGE_REMOVE_TIP_KEY, "Removes this page");
         ModContent.CONTENT.translation(STYLE_TIP_KEY,
-                "Panel: what a display shows. Spinning item: the item it shows, turning, with its value. 3D bar chart: its top items or its recent values as columns.");
+                "Panel: what a display shows. Spinning item: the item it shows, turning, with its value. 3D bar chart: its top items or its recent values as columns. Button: a panel whose click starts logic rules.");
     }
 
     static {

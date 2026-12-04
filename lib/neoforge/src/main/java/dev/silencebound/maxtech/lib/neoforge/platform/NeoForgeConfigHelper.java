@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.lib.neoforge.platform;
 import dev.silencebound.maxtech.lib.api.config.ConfigBuilder;
 import dev.silencebound.maxtech.lib.api.config.ConfigFile;
 import dev.silencebound.maxtech.lib.api.config.ConfigType;
+import dev.silencebound.maxtech.lib.config.ValidatedConfigFile;
 import dev.silencebound.maxtech.lib.platform.ConfigHelper;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
@@ -202,7 +203,7 @@ final class NeoForgeConfigHelper implements ConfigHelper {
     }
 
     private record SpecFile(String modId, ModConfigSpec spec,
-            Map<String, ModConfigSpec.ConfigValue<?>> values) implements ConfigFile {
+            Map<String, ModConfigSpec.ConfigValue<?>> values) implements ValidatedConfigFile {
 
         @Override
         public Set<String> paths() {
@@ -232,6 +233,11 @@ final class NeoForgeConfigHelper implements ConfigHelper {
                         + typeOf(value.getDefault()).getSimpleName() + ", not " + typeOf(newValue).getSimpleName());
             }
             setUnchecked(value, newValue);
+        }
+
+        @Override
+        public boolean accepts(String path, Object newValue) {
+            return value(path).getSpec().test(newValue);
         }
 
         @Override

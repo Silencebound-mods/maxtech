@@ -31,10 +31,11 @@ import net.minecraft.world.phys.Vec3;
  * Clicking a projected panel (owner 2026-12-03: click to open what it shows or toggle a value, no typing). The client
  * names only the lead projector whose panel it clicked; the server finds the spot itself from the player's eye and look
  * ({@link ProjectorGeometry}), within reach and in sight (no block between the eye and the spot), at most one click per
- * player every {@link #MIN_TICKS} ticks, and only on a lit panel. What the click does follows the display source: a
- * storage source (item and tag counts, top items, bytes, kinds) opens a terminal on the projector's network, a crafting
- * source opens a CPU's view (the clicked one's for the CPU list), and another list (tasks, alarms, materials) takes the
- * row click as a display wall does. Every one of them checks the player's access on the network; nothing is typed.
+ * player every {@link #MIN_TICKS} ticks, and only on a lit panel no rule hid. What the click does follows the display
+ * source: a storage source (item and tag counts, top items, bytes, kinds) opens a terminal on the projector's network,
+ * a crafting source opens a CPU's view (the clicked one's for the CPU list), and another list (tasks, alarms,
+ * materials) takes the row click as a display wall does; a button panel ({@link ProjectionStyle#BUTTON}) fires logic
+ * rules' Hologram clicked instead. Every one of them checks the player's access on the network; nothing is typed.
  * Server thread.
  */
 public final class ProjectorClicks {
@@ -47,7 +48,7 @@ public final class ProjectorClicks {
 
     /** What a click did; for tests. */
     public enum Result {
-        TERMINAL, CPU, ROW, NOTHING, DENIED, MISSED
+        TERMINAL, CPU, ROW, PRESSED, NOTHING, DENIED, MISSED
     }
 
     /** Client to server: a click on the panel of the lead projector at {@code pos}. */
@@ -116,7 +117,7 @@ public final class ProjectorClicks {
         }
         LAST_CLICK.put(player.getUUID(), now);
         if (!level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof HologramProjectorBlockEntity projector)
-                || !projector.isLead() || !projector.lit()) {
+                || !projector.isLead() || !projector.shown()) {
             return Result.MISSED;
         }
         ProjectorSettings settings = projector.projector();
@@ -127,6 +128,9 @@ public final class ProjectorClicks {
         if (distance < 0 || distance > player.blockInteractionRange() + REACH_BUFFER
                 || blocked(player, eye, eye.add(look.scale(distance)))) {
             return Result.MISSED;
+        }
+        if (settings.style() == ProjectionStyle.BUTTON) {
+            return press(player, projector, perform);
         }
         DisplaySourceKind source = projector.settings().source();
         if (crafting(source)) {
@@ -171,6 +175,34 @@ public final class ProjectorClicks {
             case CRAFTING_STATUS, CRAFTING_BLOCKERS, CRAFTING_STEPS, CRAFTING_CPUS -> true;
             default -> false;
         };
+    }
+
+    /**
+     * A click on a button panel: for a player with access to the projector's network (as for opening a CPU's view),
+     * tells the network, whose logic rules' Hologram clicked fire; nothing opens. The player's level must reach the
+     * projector's press level (default craft): a press starts rules that act with the owner's authority.
+     */
+    private static Result press(ServerPlayer player, HologramProjectorBlockEntity projector, boolean perform) {
+        NetworkState network = projector.network();
+        if (network == null) {
+            return Result.NOTHING;
+        }
+        if (!network.canAccess(player)) {
+            if (perform) {
+                player.displayClientMessage(Component.translatable(TerminalContent.DENIED_KEY), true);
+            }
+            return Result.DENIED;
+        }
+        if (!network.accessLevel(player).atLeast(projector.projector().pressLevel())) {
+            if (perform) {
+                player.displayClientMessage(Component.translatable(ProjectorContent.PRESS_DENIED_KEY), true);
+            }
+            return Result.DENIED;
+        }
+        if (perform) {
+            network.hologramClicked(projector);
+        }
+        return Result.PRESSED;
     }
 
     /** Whether a block stands between {@code eye} and the clicked spot {@code at} on the panel. */

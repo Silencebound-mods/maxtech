@@ -314,6 +314,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
     private final ObjectArrayList<ItemMoveListener> anyMoveListeners = new ObjectArrayList<>(0);
     /** Logic controllers told when a player opens a terminal of this network (M7L2); usually empty. */
     private final ObjectArrayList<TerminalWatcher> terminalWatchers = new ObjectArrayList<>(0);
+    private final ObjectArrayList<HologramWatcher> hologramWatchers = new ObjectArrayList<>(0);
     /** Alarms watching joins and leaves; usually empty. */
     private final ObjectArrayList<Runnable> deviceWatchers = new ObjectArrayList<>(0);
     /** Logic controllers watching neighbour updates of labelled devices (M7L); usually empty. */
@@ -3178,6 +3179,36 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
     public void terminalOpened(@Nullable NetworkDevice terminal) {
         for (int i = 0; i < terminalWatchers.size(); i++) {
             terminalWatchers.get(i).terminalOpened(terminal);
+        }
+    }
+
+    /** Hears that a player pressed a hologram button of the network; see {@link #watchHologramClicks}. */
+    @FunctionalInterface
+    public interface HologramWatcher {
+        /** A player with access pressed the button panel of {@code projector} (a group's lead); must only mark work. */
+        void hologramClicked(NetworkDevice projector);
+    }
+
+    /** Tells {@code watcher} when a player presses a hologram button of this network. Adding one twice adds it once. */
+    @SuppressWarnings("ReferenceEquality") // as in watchEnergy
+    public void watchHologramClicks(HologramWatcher watcher) {
+        for (int i = 0; i < hologramWatchers.size(); i++) {
+            if (hologramWatchers.get(i) == watcher) {
+                return;
+            }
+        }
+        hologramWatchers.add(watcher);
+    }
+
+    /** Stops telling {@code watcher}; nothing happens if it was not watching. */
+    public void unwatchHologramClicks(HologramWatcher watcher) {
+        hologramWatchers.remove(watcher);
+    }
+
+    /** A player with access pressed the button panel of {@code projector}. One check when nothing watches. */
+    public void hologramClicked(NetworkDevice projector) {
+        for (int i = 0; i < hologramWatchers.size(); i++) {
+            hologramWatchers.get(i).hologramClicked(projector);
         }
     }
 
