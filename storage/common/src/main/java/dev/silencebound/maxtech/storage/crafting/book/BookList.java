@@ -3,6 +3,8 @@ package dev.silencebound.maxtech.storage.crafting.book;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
+import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
+import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
@@ -24,6 +26,7 @@ import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -47,6 +50,11 @@ public final class BookList {
     /** Output names kept for sorting and search; cleared when it grows past this or the server stops. */
     private static final int MAX_NAMES = 16_384;
     private static final Object2ObjectOpenHashMap<StoredKey<?>, String> NAMES = new Object2ObjectOpenHashMap<>();
+    private static final Object2ObjectOpenHashMap<Block, String> BLOCK_NAMES = new Object2ObjectOpenHashMap<>();
+    /** Groups per page in a grouped view; fewer than rows, since each carries its variants. */
+    public static final int GROUP_PAGE_SIZE = 20;
+    /** Most variants a group sends; more are counted, not sent. */
+    public static final int MAX_VARIANTS = 16;
 
     /** Which rows the list shows; payloads send its name. */
     public enum Filter {
@@ -97,16 +105,59 @@ public final class BookList {
      *            their order
      * @param worker
      *            only rows of this worker type, or all
+     * @param allMachines
+     *            also the detected recipes of every machine detection knows (finding design, item 1); without it only
+     *            the machines the network's interfaces face, the network's own
+     * @param grouped
+     *            one entry per output with its ways to make it ({@link BookGroups}), paged by group
      */
-    public record View(String query, Filter filter, Sort sort, Optional<WorkerType> worker) {
-        /** Everything, by name. */
+    public record View(String query, Filter filter, Sort sort, Optional<WorkerType> worker, boolean allMachines,
+            boolean grouped) {
+        /** Everything the network's machines run, by name, one row per recipe. */
         public static final View ALL = new View("", Filter.ALL, Sort.NAME, Optional.empty());
+        /** What the tab opens with: the network's machines, grouped by output. */
+        public static final View START = new View("", Filter.ALL, Sort.NAME, Optional.empty(), false, true);
 
         /** Cuts the query to {@link #MAX_QUERY}. */
         public View {
             if (query.length() > MAX_QUERY) {
                 query = query.substring(0, MAX_QUERY);
             }
+        }
+
+        /** Only the network's machines, one row per recipe. */
+        public View(String query, Filter filter, Sort sort, Optional<WorkerType> worker) {
+            this(query, filter, sort, worker, false, false);
+        }
+
+        /** This view with search text {@code text}. */
+        public View withQuery(String text) {
+            return new View(text, filter, sort, worker, allMachines, grouped);
+        }
+
+        /** This view with filter {@code next}. */
+        public View withFilter(Filter next) {
+            return new View(query, next, sort, worker, allMachines, grouped);
+        }
+
+        /** This view with sort {@code next}. */
+        public View withSort(Sort next) {
+            return new View(query, filter, next, worker, allMachines, grouped);
+        }
+
+        /** This view limited to {@code only}, or to no worker. */
+        public View withWorker(Optional<WorkerType> only) {
+            return new View(query, filter, sort, only, allMachines, grouped);
+        }
+
+        /** This view with or without the machines the network lacks. */
+        public View withAllMachines(boolean all) {
+            return new View(query, filter, sort, worker, all, grouped);
+        }
+
+        /** This view grouped by output or not. */
+        public View withGrouped(boolean group) {
+            return new View(query, filter, sort, worker, allMachines, group);
         }
     }
 
@@ -161,6 +212,10 @@ public final class BookList {
      *            that recipe's type, if known
      * @param worker
      *            the worker type that runs it
+     * @param inputs
+     *            inputs per craft
+     * @param picked
+     *            per input, the key placed in its slot
      * @param outputs
      *            outputs per craft, main first
      * @param source
@@ -177,9 +232,12 @@ public final class BookList {
      *            whether switching it on can work
      */
     public record Row(UUID bookId, Recipe.Mode mode, Optional<ResourceLocation> recipe,
-            Optional<ResourceLocation> recipeType, WorkerType worker, List<PatternOutput> outputs, Recipe.Source source,
-            boolean inBook, boolean enabled, int priority, @Nullable DetectReason reason, boolean canEnable) {
+            Optional<ResourceLocation> recipeType, WorkerType worker, List<PatternInput> inputs,
+            List<StoredKey<?>> picked, List<PatternOutput> outputs, Recipe.Source source, boolean inBook,
+            boolean enabled, int priority, @Nullable DetectReason reason, boolean canEnable) {
         public Row {
+            inputs = List.copyOf(inputs);
+            picked = List.copyOf(picked);
             outputs = List.copyOf(outputs);
         }
 
@@ -210,6 +268,7 @@ public final class BookList {
     /** Forgets the kept output names; the server stopped. */
     public static void clear() {
         NAMES.clear();
+        BLOCK_NAMES.clear();
     }
 
     /** The library serving {@code network} and whether its book takes changes. */
@@ -238,15 +297,20 @@ public final class BookList {
 
     /** Every row of {@code network}'s list, unfiltered: the detected list first, then the book's other recipes. */
     public static List<Row> rows(NetworkState network) {
+        return rows(network, false);
+    }
+
+    /** {@link #rows(NetworkState)}, with {@code allMachines} also the machines the network lacks. */
+    public static List<Row> rows(NetworkState network, boolean allMachines) {
         RecipeBook book = RecipeLibraries.servedBook(network);
-        List<DetectedRecipes.Row> detected = DetectedRecipes.rows(network);
+        List<DetectedRecipes.Row> detected = DetectedRecipes.rows(network, allMachines);
         List<Row> rows = new ArrayList<>(detected.size() + (book == null ? 0 : book.size()));
         for (DetectedRecipes.Row row : detected) {
             Recipe held = book == null ? null : book.get(row.bookId()).orElse(null);
             DetectedRecipe read = row.detected();
             Recipe.Mode mode = held != null ? held.mode() : read != null ? read.mode() : Recipe.Mode.PROCESSING;
             rows.add(new Row(row.bookId(), mode, Optional.of(row.recipe()), Optional.of(row.recipeType()), row.worker(),
-                    row.outputs(), Recipe.Source.DETECTED, held != null, row.enabled(),
+                    row.inputs(), row.picked(), row.outputs(), Recipe.Source.DETECTED, held != null, row.enabled(),
                     held == null ? 0 : held.priority(), row.reason(), row.canEnable()));
         }
         if (book != null) {
@@ -259,8 +323,9 @@ public final class BookList {
                     runnable.put(held.worker(), network.recipes().anyWorkerRuns(held.worker()));
                 }
                 DetectReason reason = runnable.getBoolean(held.worker()) ? null : DetectReason.NO_WORKER;
-                rows.add(new Row(held.id(), held.mode(), held.recipe(), held.recipeType(), held.worker(),
-                        held.outputs(), held.source(), true, held.enabled(), held.priority(), reason, !held.enabled()));
+                rows.add(new Row(held.id(), held.mode(), held.recipe(), held.recipeType(), held.worker(), held.inputs(),
+                        held.picked(), held.outputs(), held.source(), true, held.enabled(), held.priority(), reason,
+                        !held.enabled()));
             }
         }
         return rows;
@@ -273,15 +338,79 @@ public final class BookList {
 
     /** Every row of {@code network} that {@code view} shows, searched, filtered and sorted. */
     public static List<Row> shown(NetworkState network, View view) {
-        String text = view.query().strip().toLowerCase(Locale.ROOT);
+        List<BookSearch.Term> terms = BookSearch.parse(view.query());
         List<Row> found = new ArrayList<>();
-        for (Row row : rows(network)) {
-            if (shows(row, view, text)) {
+        for (Row row : rows(network, view.allMachines())) {
+            if (shows(row, view, terms)) {
                 found.add(row);
             }
         }
         found.sort(order(view.sort()));
         return found;
+    }
+
+    /** The preferences of {@code network}'s book; none without a library. */
+    public static BookPreferences preferences(NetworkState network) {
+        RecipeBook book = RecipeLibraries.servedBook(network);
+        return book == null ? BookPreferences.NONE : book.preferences();
+    }
+
+    /** {@code shown} ({@link #shown}) grouped by output, variants by {@code preferences}. */
+    public static List<BookGroups.Group<Row>> groups(List<Row> shown, BookPreferences preferences) {
+        return BookGroups.group(shown, new BookGroups.Reader<>() {
+            @Override
+            public Object output(Row row) {
+                return row.mainOutput().key();
+            }
+
+            @Override
+            public Object signature(Row row) {
+                return List.of(row.worker(), row.mode(), row.inputs(), row.outputs());
+            }
+
+            @Override
+            public @Nullable String source(Row row) {
+                return row.recipe().map(ResourceLocation::getNamespace).orElse(null);
+            }
+
+            @Override
+            public int rank(Row row) {
+                return preferences.rank(row.recipeType(), row.worker());
+            }
+
+            @Override
+            public boolean held(Row row) {
+                return row.inBook();
+            }
+        });
+    }
+
+    /**
+     * Page {@code page} of {@code groups}, {@link #GROUP_PAGE_SIZE} to a page; a page past the end gives the last one.
+     */
+    public static GroupPage groupPage(List<BookGroups.Group<Row>> groups, int page) {
+        int pages = Math.max(1, (groups.size() + GROUP_PAGE_SIZE - 1) / GROUP_PAGE_SIZE);
+        int shown = Math.clamp(page, 0, pages - 1);
+        int from = shown * GROUP_PAGE_SIZE;
+        return new GroupPage(
+                List.copyOf(
+                        groups.subList(Math.min(from, groups.size()), Math.min(from + GROUP_PAGE_SIZE, groups.size()))),
+                shown, pages, groups.size());
+    }
+
+    /**
+     * One page of groups.
+     *
+     * @param groups
+     *            at most {@link #GROUP_PAGE_SIZE}
+     * @param page
+     *            the page shown, from 0, clamped to the last
+     * @param pages
+     *            pages in all, at least 1
+     * @param total
+     *            groups in all after search and filters
+     */
+    public record GroupPage(List<BookGroups.Group<Row>> groups, int page, int pages, int total) {
     }
 
     /** Page {@code page} of {@code found} ({@link #shown}); a page past the end gives the last one. */
@@ -299,35 +428,136 @@ public final class BookList {
         return row.inBook() && (row.source() == Recipe.Source.MANUAL || row.source() == Recipe.Source.RECORDED);
     }
 
-    private static boolean shows(Row row, View view, String text) {
+    private static boolean shows(Row row, View view, List<BookSearch.Term> terms) {
         if (view.worker().isPresent() && !view.worker().get().equals(row.worker())) {
             return false;
         }
+
         boolean filtered = switch (view.filter()) {
             case ALL -> true;
             case ENABLED -> row.enabled();
             case DETECTED -> row.source() == Recipe.Source.DETECTED;
         };
-        return filtered && (text.isEmpty() || matches(row, text));
+        return filtered && BookSearch.matches(terms, (kind, text) -> contains(row, kind, text));
     }
 
-    private static boolean matches(Row row, String text) {
-        if (row.recipe().isPresent() && row.recipe().get().toString().contains(text)) {
-            return true;
-        }
-        for (PatternOutput output : row.outputs()) {
-            if (name(output.key()).toLowerCase(Locale.ROOT).contains(text)) {
-                return true;
-            }
-            Object key = output.key().key();
-            ResourceLocation id = key instanceof ItemKey item
-                    ? BuiltInRegistries.ITEM.getKey(item.item())
-                    : key instanceof FluidKey fluid ? BuiltInRegistries.FLUID.getKey(fluid.fluid()) : null;
-            if (id != null && id.toString().contains(text)) {
+    /** Whether {@code text} is found in {@code row} where {@code kind} looks ({@link BookSearch}). */
+    static boolean contains(Row row, BookSearch.Kind kind, String text) {
+        return switch (kind) {
+            case TEXT -> (row.recipe().isPresent() && row.recipe().get().toString().contains(text))
+                    || anyKey(row.outputs(), text);
+            case MOD_OR_MACHINE -> (row.recipe().isPresent() && row.recipe().get().getNamespace().contains(text))
+                    || machine(row.worker(), text) || anyMod(row.outputs(), text);
+            case MACHINE -> machine(row.worker(), text);
+            case TAG -> anyTag(row.outputs(), text) || inputTag(row, text);
+            case OUTPUT -> anyKey(row.outputs(), text);
+            case INPUT -> inputKey(row, text);
+        };
+    }
+
+    private static boolean anyKey(List<PatternOutput> outputs, String text) {
+        for (PatternOutput output : outputs) {
+            if (keyMatches(output.key(), text)) {
                 return true;
             }
         }
         return false;
+    }
+
+    private static boolean anyMod(List<PatternOutput> outputs, String text) {
+        for (PatternOutput output : outputs) {
+            ResourceLocation id = id(output.key());
+            if (id != null && id.getNamespace().contains(text)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean anyTag(List<PatternOutput> outputs, String text) {
+        for (PatternOutput output : outputs) {
+            if (tagged(output.key(), text)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean inputKey(Row row, String text) {
+        for (int i = 0; i < row.picked().size(); i++) {
+            if (keyMatches(row.picked().get(i), text)) {
+                return true;
+            }
+        }
+        return inputTag(row, text);
+    }
+
+    private static boolean inputTag(Row row, String text) {
+        for (PatternInput input : row.inputs()) {
+            String tag = switch (input.ingredient()) {
+                case PatternIngredient.ItemTag item -> item.tag().location().toString();
+                case PatternIngredient.FluidTag fluid -> fluid.tag().location().toString();
+                case PatternIngredient.Exact exact -> "";
+            };
+            if (!tag.isEmpty() && tag.contains(text)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean keyMatches(StoredKey<?> key, String text) {
+        if (name(key).toLowerCase(Locale.ROOT).contains(text)) {
+            return true;
+        }
+        ResourceLocation id = id(key);
+        return id != null && id.toString().contains(text);
+    }
+
+    private static @Nullable ResourceLocation id(StoredKey<?> key) {
+        Object inner = key.key();
+        return inner instanceof ItemKey item
+                ? BuiltInRegistries.ITEM.getKey(item.item())
+                : inner instanceof FluidKey fluid ? BuiltInRegistries.FLUID.getKey(fluid.fluid()) : null;
+    }
+
+    private static boolean tagged(StoredKey<?> key, String text) {
+        Object inner = key.key();
+        if (inner instanceof ItemKey item) {
+            return item.item().builtInRegistryHolder().tags().anyMatch(tag -> tag.location().toString().contains(text));
+        }
+        if (inner instanceof FluidKey fluid) {
+            return fluid.fluid().builtInRegistryHolder().tags()
+                    .anyMatch(tag -> tag.location().toString().contains(text));
+        }
+        return false;
+    }
+
+    private static boolean machine(WorkerType worker, String text) {
+        return switch (worker) {
+            case WorkerType.Crafter crafter -> "crafter".contains(text);
+            case WorkerType.Machine machine -> targetMatches(machine.target(), text);
+            case WorkerType.Generator generator -> targetMatches(generator.target(), text);
+        };
+    }
+
+    private static boolean targetMatches(WorkerType.Target target, String text) {
+        return switch (target) {
+            case WorkerType.Target.Block block -> block.id().toString().contains(text) || BuiltInRegistries.BLOCK
+                    .getOptional(block.id()).map(found -> blockName(found).contains(text)).orElse(false);
+            case WorkerType.Target.Group group -> group.label().toLowerCase(Locale.ROOT).contains(text);
+            case WorkerType.Target.RecipeType type -> type.id().toString().contains(text);
+        };
+    }
+
+    /** A block's name as the server reads it, lower case, kept like the outputs' names. */
+    private static String blockName(Block block) {
+        String name = BLOCK_NAMES.get(block);
+        if (name == null) {
+            name = block.getName().getString().toLowerCase(Locale.ROOT);
+            BLOCK_NAMES.put(block, name);
+        }
+        return name;
     }
 
     private static Comparator<Row> order(Sort sort) {

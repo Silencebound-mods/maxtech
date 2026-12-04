@@ -12,6 +12,7 @@ import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.api.crafting.Recipe;
 import dev.silencebound.maxtech.storage.api.crafting.WorkerType;
 import dev.silencebound.maxtech.storage.crafting.book.BookList;
+import dev.silencebound.maxtech.storage.crafting.book.BookPreferences;
 import dev.silencebound.maxtech.storage.crafting.detect.DetectPayloads;
 import dev.silencebound.maxtech.storage.crafting.detect.DetectReason;
 import dev.silencebound.maxtech.storage.crafting.detect.DetectedRecipe;
@@ -259,10 +260,10 @@ public final class DetectBookGameTests {
         setUp(helper, Blocks.STONECUTTER);
         helper.startSequence().thenWaitUntil(() -> ready(helper, Blocks.STONECUTTER)).thenExecute(() -> {
             BookList.Page found = BookList.page(network(helper), 0, BookList.View.ALL);
-            List<DetectPayloads.Entry> entries = found.rows().stream().map(row -> DetectPayloads.Entry.of(row, false))
-                    .toList();
+            List<DetectPayloads.Entry> entries = found.rows().stream()
+                    .map(row -> DetectPayloads.Entry.of(row, false, BookPreferences.NONE)).toList();
             DetectPayloads.Page page = new DetectPayloads.Page(7, found.page(), found.pages(), found.total(),
-                    BookList.View.ALL, entries, true, BookList.library(network(helper)), 3, true);
+                    BookList.View.ALL, entries, true, BookList.library(network(helper)), 3, true, List.of());
             RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(),
                     helper.getLevel().registryAccess());
             DetectPayloads.Page.CODEC.encode(buffer, page);
