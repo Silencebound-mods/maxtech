@@ -1,0 +1,12 @@
+{
+  "goal": {
+    "item": "maxtech_storage:storage_manual"
+  },
+  "order": 10,
+  "text": {
+    "translate": "guide_task.maxtech_storage.manual.text"
+  },
+  "title": {
+    "translate": "guide_task.maxtech_storage.manual"
+  }
+}

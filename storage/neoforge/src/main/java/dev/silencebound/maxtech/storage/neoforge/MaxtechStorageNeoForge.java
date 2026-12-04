@@ -40,6 +40,7 @@ public final class MaxtechStorageNeoForge {
         SourceCellContent.init();
         EssentiaCellContent.init();
         WorldDeviceEvents.install();
+        GuideTaskSetup.init();
         if (ModList.get().isLoaded(CuriosSlots.MOD_ID)) {
             CuriosCarriedSource.install();
             CuriosGoggles.install();

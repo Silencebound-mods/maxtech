@@ -45,5 +45,7 @@ final class StorageDataGenerators {
                 event.getExistingFileHelper()));
         event.createProvider(
                 (output, registries) -> new CuriosSlotDatagen.Tags(output, registries, event.getExistingFileHelper()));
+        event.createProvider(
+                (output, registries) -> new GuideTaskDatagen(output, registries, event.getExistingFileHelper()));
     }
 }
