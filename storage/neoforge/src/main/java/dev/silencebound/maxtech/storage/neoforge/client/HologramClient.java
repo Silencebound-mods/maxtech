@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.client;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.hologram.HologramProjectorBlockEntity;
+import dev.silencebound.maxtech.storage.hologram.ProjectionStyle;
 import dev.silencebound.maxtech.storage.hologram.ProjectorClicks;
 import dev.silencebound.maxtech.storage.hologram.ProjectorContent;
 import dev.silencebound.maxtech.storage.hologram.ProjectorGeometry;
@@ -86,7 +87,9 @@ final class HologramClient {
         if (target == null) {
             return;
         }
-        if (ProjectorClicks.storage(target.settings().source())) {
+        if (target.projector().style() == ProjectionStyle.BUTTON) {
+            target.pressed(level.getGameTime());
+        } else if (ProjectorClicks.storage(target.settings().source())) {
             Item item = ProjectionData.item(target.settings(), target.view());
             if (item != null) {
                 TerminalScreen.searchNext(item.getDescription().getString());

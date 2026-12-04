@@ -16,6 +16,9 @@ import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
+import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
+import dev.silencebound.maxtech.storage.controller.module.SecuritySettings;
+import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
 import dev.silencebound.maxtech.storage.hologram.HologramProjectorBlockEntity;
@@ -31,6 +34,15 @@ import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkNames;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.logic.nodes.StorageNodes;
+import dev.silencebound.maxtech.storage.hologram.ProjectionStyle;
+import dev.silencebound.maxtech.storage.hologram.ProjectorClicks;
+import dev.silencebound.maxtech.storage.hologram.ProjectorSettings;
+import dev.silencebound.maxtech.storage.logic.controller.LogicContent;
+import dev.silencebound.maxtech.storage.logic.nodes.HologramEvents;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -78,6 +90,12 @@ public final class HologramLogicGameTests {
         register("holo_logic_rate_cap", HologramLogicGameTests::rateCap);
         register("holo_logic_idle_no_work", HologramLogicGameTests::idle);
         register("holo_logic_saves", HologramLogicGameTests::saves);
+        register("holo_logic_button_clicked", HologramLogicGameTests::clicked);
+        register("holo_logic_press_level", HologramLogicGameTests::pressLevel);
+        register("holo_logic_label_mismatch", HologramLogicGameTests::labelMismatch);
+        register("holo_logic_hidden_no_clicks", HologramLogicGameTests::hiddenNoClicks);
+        register("holo_logic_set_denied", HologramLogicGameTests::setDenied);
+        register("holo_logic_player_near", HologramLogicGameTests::playerNear);
     }
 
     private HologramLogicGameTests() {
@@ -331,5 +349,231 @@ public final class HologramLogicGameTests {
                     .getBlockEntity(helper, NetworkGameTests.at(4), HologramProjectorBlockEntity.class).pages().count(),
                     2, "two pages");
         }).thenSucceed();
+    }
+
+    // ---- events
+
+    /** A button rig: a secured network whose owner and players of fixed levels can press a "holo" button. */
+    private record Rig(ServerPlayer owner, ServerPlayer viewer, ServerPlayer crafter, ServerPlayer logician,
+            ServerPlayer stranger, BlockPos core, HologramProjectorBlockEntity projector,
+            LogicControllerBlockEntity entity, BlockPos pos) {
+    }
+
+    private static Rig buttonRig(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int n = level.getRandom().nextInt(100_000);
+        ServerPlayer owner = NetworkGameTests.player(level, "hl_rig_owner_" + n);
+        ServerPlayer viewer = NetworkGameTests.connectedPlayer(level, "hl_rig_viewer_" + n);
+        ServerPlayer crafter = NetworkGameTests.connectedPlayer(level, "hl_rig_crafter_" + n);
+        ServerPlayer logician = NetworkGameTests.connectedPlayer(level, "hl_rig_logician_" + n);
+        ServerPlayer stranger = NetworkGameTests.connectedPlayer(level, "hl_rig_stranger_" + n);
+        BlockPos core = new BlockPos(5, 1, 5);
+        helper.setBlock(core, ControllerContent.CONTROLLER.get());
+        BlockState controller = helper.getBlockState(core);
+        controller.getBlock().setPlacedBy(level, helper.absolutePos(core), controller, owner,
+                new ItemStack(ControllerContent.CONTROLLER.item().get()));
+        ControllerClusterGameTests.expansion(helper, core.above(), ExpansionContent.SECURITY_MODULE);
+        NetworkGameTests.controllerEntity(helper, core)
+                .setSecurity(SecuritySettings.DEFAULT
+                        .withPlayer(viewer.getUUID(), viewer.getGameProfile().getName(), AccessLevel.VIEW)
+                        .withPlayer(crafter.getUUID(), crafter.getGameProfile().getName(), AccessLevel.CRAFT)
+                        .withPlayer(logician.getUUID(), logician.getGameProfile().getName(), AccessLevel.LOGIC));
+        HologramProjectorBlockEntity projector = HologramGameTests.projector(helper, core.east(),
+                ProjectorContent.BASIC.get(), Direction.SOUTH);
+        projector.setLabel(DeviceLabel.of(LABEL, null));
+        projector.setProjector(projector.projector().withStyle(ProjectionStyle.BUTTON));
+        helper.setBlock(core.west(), LogicContent.CONTROLLER.get());
+        LogicControllerBlockEntity entity = LogicControllerGameTests.entity(helper, core.west());
+        entity.setOwner(OwnerRecord.of(owner));
+        return new Rig(owner, viewer, crafter, logician, stranger, core, projector, entity,
+                helper.absolutePos(core.east()));
+    }
+
+    private static ProjectorClicks.Result press(Rig rig, ServerPlayer player) {
+        HologramGameTests.lookAt(player, rig.pos());
+        return ProjectorClicks.click(player, rig.pos());
+    }
+
+    private static LogicGraph<LogicKey> buttonCounter(String label) {
+        return new LogicControllerGameTests.Graph()
+                .node(1, HologramEvents.HOLOGRAM_CLICKED, s -> s.withText("label", label))
+                .node(2, NodeTypes.COUNTER, s -> s).wire(1, HologramEvents.CLICKED, 2, "up").build();
+    }
+
+    /** Starts {@code rig}'s network and sets {@code graph}; {@code steps} run 10 ticks apart once the graph has run. */
+    private static void startRig(GameTestHelper helper, Rig rig, boolean lit, LogicGraph<LogicKey> graph,
+            Runnable... steps) {
+        var sequence = helper.startSequence().thenExecute(() -> NetworkGameTests.power(helper, rig.core(), 1_000_000))
+                .thenWaitUntil(() -> helper.assertTrue(rig.projector().lit() || !lit, "lit"))
+                .thenExecute(() -> rig.entity().worker().setGraph(0, "Button", graph))
+                .thenWaitUntil(() -> helper.assertTrue(evaluator(rig.entity()).runs() > 0, "graph 0 has not run yet"));
+        for (Runnable step : steps) {
+            sequence = sequence.thenExecute(step).thenIdle(10);
+        }
+        sequence.thenSucceed();
+    }
+
+    /**
+     * The press level: with the default (craft) a viewer is refused and fires nothing, a crafter fires, a stranger is
+     * refused; raised to logic the crafter is refused and the logician fires.
+     */
+    private static void pressLevel(GameTestHelper helper) {
+        Rig rig = buttonRig(helper);
+        helper.assertValueEqual(rig.projector().projector().pressLevel(), AccessLevel.CRAFT, "default press level");
+        startRig(helper, rig, true, buttonCounter(LABEL), () -> {
+            helper.assertValueEqual(press(rig, rig.viewer()), ProjectorClicks.Result.DENIED, "a viewer is refused");
+            helper.assertValueEqual(press(rig, rig.stranger()), ProjectorClicks.Result.DENIED, "a stranger is refused");
+        }, () -> {
+            helper.assertValueEqual(value(rig.entity(), 2, "count"), 0L, "refused presses fire nothing");
+            helper.assertValueEqual(press(rig, rig.crafter()), ProjectorClicks.Result.PRESSED, "a crafter presses");
+        }, () -> {
+            helper.assertValueEqual(value(rig.entity(), 2, "count"), 1L, "the crafter's press fired");
+            rig.projector().setProjector(rig.projector().projector().withPressLevel(AccessLevel.LOGIC));
+            helper.assertValueEqual(press(rig, rig.crafter()), ProjectorClicks.Result.DENIED,
+                    "a crafter is refused at logic");
+        }, () -> {
+            helper.assertValueEqual(value(rig.entity(), 2, "count"), 1L, "the raised level refused the crafter");
+            helper.assertValueEqual(press(rig, rig.logician()), ProjectorClicks.Result.PRESSED,
+                    "a logician presses at logic");
+        }, () -> helper.assertValueEqual(value(rig.entity(), 2, "count"), 2L, "the logician's press fired"));
+    }
+
+    /** A watcher with another label, and one with none, do not fire for the "holo" button; one with "holo" does. */
+    private static void labelMismatch(GameTestHelper helper) {
+        Rig rig = buttonRig(helper);
+        LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
+                .node(1, HologramEvents.HOLOGRAM_CLICKED, s -> s.withText("label", "other"))
+                .node(2, NodeTypes.COUNTER, s -> s).wire(1, HologramEvents.CLICKED, 2, "up")
+                .node(3, HologramEvents.HOLOGRAM_CLICKED, s -> s.withText("label", ""))
+                .node(4, NodeTypes.COUNTER, s -> s).wire(3, HologramEvents.CLICKED, 4, "up")
+                .node(5, HologramEvents.HOLOGRAM_CLICKED, s -> s.withText("label", LABEL))
+                .node(6, NodeTypes.COUNTER, s -> s).wire(5, HologramEvents.CLICKED, 6, "up").build();
+        startRig(helper, rig, true, graph, () -> helper.assertValueEqual(press(rig, rig.owner()),
+                ProjectorClicks.Result.PRESSED, "the owner presses"), () -> {
+                    helper.assertValueEqual(value(rig.entity(), 6, "count"), 1L, "the matching label fired");
+                    helper.assertValueEqual(value(rig.entity(), 2, "count"), 0L, "another label did not");
+                    helper.assertValueEqual(value(rig.entity(), 4, "count"), 0L, "an empty label did not");
+                });
+    }
+
+    /** A hidden panel takes no clicks and fires nothing; shown again it works. */
+    private static void hiddenNoClicks(GameTestHelper helper) {
+        Rig rig = buttonRig(helper);
+        startRig(helper, rig, true, buttonCounter(LABEL), () -> {
+            rig.projector().rules().show(false);
+            helper.assertValueEqual(press(rig, rig.owner()), ProjectorClicks.Result.MISSED,
+                    "a hidden panel takes no click");
+        }, () -> {
+            helper.assertValueEqual(value(rig.entity(), 2, "count"), 0L, "no event from a hidden panel");
+            rig.projector().rules().show(true);
+            helper.assertValueEqual(press(rig, rig.owner()), ProjectorClicks.Result.PRESSED,
+                    "shown again, it takes clicks");
+        }, () -> helper.assertValueEqual(value(rig.entity(), 2, "count"), 1L, "the shown panel fired"));
+    }
+
+    /** A rule whose owner may not configure the projector (another player owns it) changes nothing. */
+    private static void setDenied(GameTestHelper helper) {
+        Rig rig = buttonRig(helper);
+        rig.projector().setOwner(OwnerRecord.of(rig.owner()));
+        rig.entity().setOwner(OwnerRecord.of(rig.stranger()));
+        LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph().node(1, NodeTypes.REDSTONE_STRENGTH, s -> s)
+                .node(2, HologramActions.SHOW_HIDE, s -> s.withText("label", LABEL)).wire(1, "powered", 2, "show")
+                .build();
+        startRig(helper, rig, false, graph,
+                () -> helper.assertFalse(rig.projector().rules().hidden(), "a denied rule did not hide the panel"));
+    }
+
+    private static long value(LogicControllerBlockEntity entity, int node, String port) {
+        LogicEvaluator<LogicKey> evaluator = evaluator(entity);
+        return evaluator.value(evaluator.graph().slot(node, port));
+    }
+
+    /**
+     * A lit button panel labelled "holo": the owner's click fires Hologram clicked once (a counter counts 1, and stays
+     * there), a stranger's click is refused and fires nothing, and a later click of the owner counts again.
+     */
+    private static void clicked(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer owner = NetworkGameTests.player(level, "hl_click_owner_" + level.getRandom().nextInt(100_000));
+        ServerPlayer stranger = NetworkGameTests.connectedPlayer(level,
+                "hl_click_stranger_" + level.getRandom().nextInt(100_000));
+        BlockPos core = new BlockPos(5, 1, 5);
+        helper.setBlock(core, ControllerContent.CONTROLLER.get());
+        BlockState controller = helper.getBlockState(core);
+        controller.getBlock().setPlacedBy(level, helper.absolutePos(core), controller, owner,
+                new ItemStack(ControllerContent.CONTROLLER.item().get()));
+        HologramProjectorBlockEntity projector = HologramGameTests.projector(helper, core.east(),
+                ProjectorContent.BASIC.get(), Direction.SOUTH);
+        projector.setLabel(DeviceLabel.of(LABEL, null));
+        projector.setProjector(projector.projector().withStyle(ProjectionStyle.BUTTON));
+        helper.setBlock(core.west(), LogicContent.CONTROLLER.get());
+        LogicControllerBlockEntity entity = LogicControllerGameTests.entity(helper, core.west());
+        entity.setOwner(OwnerRecord.of(owner));
+        LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
+                .node(1, HologramEvents.HOLOGRAM_CLICKED, s -> s.withText("label", LABEL))
+                .node(2, NodeTypes.COUNTER, s -> s).wire(1, HologramEvents.CLICKED, 2, "up").build();
+        BlockPos pos = helper.absolutePos(core.east());
+        helper.startSequence().thenExecute(() -> NetworkGameTests.power(helper, core, 1_000_000))
+                .thenWaitUntil(() -> helper.assertTrue(projector.lit(), "lit"))
+                .thenExecute(() -> entity.worker().setGraph(0, "Button", graph))
+                .thenWaitUntil(() -> helper.assertTrue(evaluator(entity).runs() > 0, "graph 0 has not run yet"))
+                .thenExecute(() -> {
+                    HologramGameTests.lookAt(owner, pos);
+                    helper.assertValueEqual(ProjectorClicks.click(owner, pos), ProjectorClicks.Result.PRESSED,
+                            "the owner presses");
+                }).thenWaitUntil(() -> helper.assertValueEqual(value(entity, 2, "count"), 1L, "clicked once"))
+                .thenIdle(10).thenExecute(() -> {
+                    helper.assertValueEqual(value(entity, 2, "count"), 1L, "one click fires once");
+                    HologramGameTests.lookAt(stranger, pos);
+                    helper.assertValueEqual(ProjectorClicks.click(stranger, pos), ProjectorClicks.Result.DENIED,
+                            "a stranger is refused");
+                }).thenIdle(10).thenExecute(() -> {
+                    helper.assertValueEqual(value(entity, 2, "count"), 1L, "a refused click fires nothing");
+                    helper.assertValueEqual(ProjectorClicks.click(owner, pos), ProjectorClicks.Result.PRESSED,
+                            "the owner presses again");
+                }).thenWaitUntil(() -> helper.assertValueEqual(value(entity, 2, "count"), 2L, "clicked twice"))
+                .thenSucceed();
+    }
+
+    /**
+     * A projector labelled "holo" with a Player near range of 4: nothing runs while nobody comes; a player stepping
+     * within 4 blocks fires "came" once, stepping away fires "left" once.
+     */
+    private static void playerNear(GameTestHelper helper) {
+        LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "hl_near");
+        HologramProjectorBlockEntity projector = projector(helper);
+        projector.setProjector(projector.projector().with(ProjectorSettings.Field.NEAR_RANGE, 4));
+        ServerPlayer player = GameTestHelpers.makeMockServerPlayerInLevel(helper);
+        Vec3 far = helper.absoluteVec(new Vec3(30.5, 1, 20.5));
+        Vec3 near = helper.absoluteVec(Vec3.atBottomCenterOf(NetworkGameTests.at(4).south(3)));
+        Vec3 outside = helper.absoluteVec(Vec3.atBottomCenterOf(NetworkGameTests.at(4).south(6)));
+        player.setPos(far);
+        LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
+                .node(1, HologramEvents.PLAYER_NEAR, s -> s.withText("label", LABEL)).node(2, NodeTypes.COUNTER, s -> s)
+                .node(3, NodeTypes.COUNTER, s -> s).wire(1, HologramEvents.CAME, 2, "up")
+                .wire(1, HologramEvents.LEFT, 3, "up").build();
+        long[] runs = new long[1];
+        helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity))
+                .thenExecute(() -> entity.worker().setGraph(0, "Near", graph))
+                .thenWaitUntil(() -> helper.assertTrue(evaluator(entity).runs() > 0, "graph 0 has not run yet"))
+                .thenIdle(2).thenExecute(() -> runs[0] = entity.worker().runs()).thenIdle(60).thenExecute(() -> {
+                    helper.assertValueEqual(entity.worker().runs(), runs[0], "graph runs while nobody came");
+                    player.setPos(outside);
+                }).thenIdle(45).thenExecute(() -> {
+                    helper.assertValueEqual(value(entity, 2, "count"), 0L, "6 blocks away is outside a range of 4");
+                    player.setPos(near);
+                }).thenWaitUntil(() -> helper.assertValueEqual(value(entity, 2, "count"), 1L, "came"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(value(entity, 1, HologramEvents.PLAYERS), 1L, "one player");
+                    helper.assertValueEqual(value(entity, 3, "count"), 0L, "not left yet");
+                }).thenIdle(45).thenExecute(() -> {
+                    helper.assertValueEqual(value(entity, 2, "count"), 1L, "came once while staying");
+                    player.setPos(far);
+                }).thenWaitUntil(() -> helper.assertValueEqual(value(entity, 3, "count"), 1L, "left")).thenIdle(45)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(value(entity, 3, "count"), 1L, "left once");
+                    helper.assertValueEqual(value(entity, 2, "count"), 1L, "came once");
+                    helper.getLevel().getServer().getPlayerList().remove(player);
+                }).thenSucceed();
     }
 }
