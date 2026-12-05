@@ -102,6 +102,8 @@ public final class FarmsServerConfig {
     private static final BooleanSupplier LIMITS_PLAYER_KILL_DROPS;
     private static final Supplier<ResearchSetting> RESEARCH_MODE;
     private static final DoubleSupplier RESEARCH_COST_MULTIPLIER;
+    private static final LongSupplier RESEARCH_POINTS_PER_CYCLE;
+    private static final LongSupplier RESEARCH_FIRST_CULTURE_BONUS;
     /** The last parsed {@code success.curve}, with the text it came from. */
     private static volatile ParsedCurve curve = new ParsedCurve("", null);
 
@@ -317,6 +319,14 @@ public final class FarmsServerConfig {
         RESEARCH_COST_MULTIPLIER = BUILDER
                 .comment("Multiplies every research cost and target; 1.0 is the shipped tree, 2.0 costs twice as much.")
                 .defineInRange("costMultiplier", CONFIG.doubleDefault("research.costMultiplier"), 0.01, 100.0);
+        RESEARCH_POINTS_PER_CYCLE = BUILDER
+                .comment("Research points a gel vat's successful cycle gives its owner's team, per danger class level"
+                        + " (class III gives three times this). A batch upgrade does not multiply them.")
+                .defineInRange("pointsPerCycle", CONFIG.longDefault("research.pointsPerCycle"), 0L, 1_000_000L);
+        RESEARCH_FIRST_CULTURE_BONUS = BUILDER
+                .comment("Research points a team gets once per mob, for its first successful cycle of that mob.")
+                .defineInRange("firstCultureBonus", CONFIG.longDefault("research.firstCultureBonus"), 0L,
+                        1_000_000_000L);
         BUILDER.pop();
     }
 
@@ -584,6 +594,16 @@ public final class FarmsServerConfig {
     /** The multiplier of every research cost and target ({@code research.costMultiplier}). */
     public static double researchCostMultiplier() {
         return loadedDouble(RESEARCH_COST_MULTIPLIER, "research.costMultiplier");
+    }
+
+    /** Research points per successful cycle and danger class level ({@code research.pointsPerCycle}). */
+    public static long researchPointsPerCycle() {
+        return loadedOr(RESEARCH_POINTS_PER_CYCLE, "research.pointsPerCycle");
+    }
+
+    /** Research points for a team's first successful cycle of a mob ({@code research.firstCultureBonus}). */
+    public static long researchFirstCultureBonus() {
+        return loadedOr(RESEARCH_FIRST_CULTURE_BONUS, "research.firstCultureBonus");
     }
 
     /**

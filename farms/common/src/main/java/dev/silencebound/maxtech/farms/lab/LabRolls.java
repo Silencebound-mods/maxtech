@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.farms.hub.HubHandlers;
 import dev.silencebound.maxtech.farms.hub.HubStorage;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.nutrient.NutrientTags;
+import dev.silencebound.maxtech.farms.research.CultureCredit;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
 import dev.silencebound.maxtech.farms.specimen.DangerClasses;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
@@ -44,17 +45,19 @@ import org.jspecify.annotations.Nullable;
  * roll, nor does one whose class its vat's team has not researched ({@link GelVat#refreshResearch}, asked once per vat
  * and pass): that vat is left out of the pass and waits for the research, with no timer. Each rolled specimen pays
  * {@link RollCost} from the hub's tank and MU store, then succeeds with the chance of its generation and class
- * ({@link SuccessCurve}); a failed cycle pays too and drops nothing. A success rolls the mob's loot table once per kill
- * (one, or the vat's batch upgrade's kills, which the cycle pays for and which count as one slice of the task group's
- * budget), as a kill by a generic damage source with no killer, in its drop tiers ({@link DropTiers}: common drops as
- * if a player killed the mob, conditional drops never, player-kill drops only at the vat's player-kill card chance; no
- * looting, and XP only with the server limit below), with the virtual-kill fallback for drops added in code
- * ({@link VirtualKills}), and every drop the vat's filter passes goes into the hub's output buffer as stacks (the
- * others are discarded; the cost stays the same). The success rolls use a random seeded from the world seed, the hub's
- * position and the pass's game time, so the same pass rolls the same. The nutrient comes out in a transaction, the MU
- * right after its commit from a store checked before; only then the specimens roll and their drops go in. What does not
- * fit waits in the hub's roll overflow (saved with the hub), so no drop is lost. A lab short of nutrient or MU rolls
- * the due specimens it can pay, in order, and the others wait for their next cycle.
+ * ({@link SuccessCurve}); a failed cycle pays too and drops nothing. A success earns the vat's owner research points
+ * and counts towards the Mobs tab's milestones, once per vat and pass whatever its batch ({@link CultureCredit}). A
+ * success rolls the mob's loot table once per kill (one, or the vat's batch upgrade's kills, which the cycle pays for
+ * and which count as one slice of the task group's budget), as a kill by a generic damage source with no killer, in its
+ * drop tiers ({@link DropTiers}: common drops as if a player killed the mob, conditional drops never, player-kill drops
+ * only at the vat's player-kill card chance; no looting, and XP only with the server limit below), with the
+ * virtual-kill fallback for drops added in code ({@link VirtualKills}), and every drop the vat's filter passes goes
+ * into the hub's output buffer as stacks (the others are discarded; the cost stays the same). The success rolls use a
+ * random seeded from the world seed, the hub's position and the pass's game time, so the same pass rolls the same. The
+ * nutrient comes out in a transaction, the MU right after its commit from a store checked before; only then the
+ * specimens roll and their drops go in. What does not fit waits in the hub's roll overflow (saved with the hub), so no
+ * drop is lost. A lab short of nutrient or MU rolls the due specimens it can pay, in order, and the others wait for
+ * their next cycle.
  * <p>
  * Each cycle runs at the rate its vat's {@link dev.silencebound.maxtech.farms.vat.RateMode} gives when the cycle starts
  * ({@link GelVat#updateBoost}, from the hub tank's fill at that pass, so a tank change never wakes the lab) and pays
@@ -88,6 +91,8 @@ public final class LabRolls extends ScheduledTask {
     private final ObjectArrayList<ItemStack> merged = new ObjectArrayList<>();
     /** The stacks of {@link #merged} that are not full yet, while {@link #mergeLoot} runs. */
     private final ObjectArrayList<ItemStack> open = new ObjectArrayList<>();
+    /** The research points and counters the pass's successful cycles earn their vats' owners. */
+    private final CultureCredit credit = new CultureCredit();
     /** Auto's thresholds, read once per pass. */
     private int boostAbove;
     private int normalBelow;
@@ -255,6 +260,7 @@ public final class LabRolls extends ScheduledTask {
             loot.clear();
             merged.clear();
             open.clear();
+            credit.endPass();
             xp = 0;
             working = false;
             showLooks();
@@ -463,6 +469,10 @@ public final class LabRolls extends ScheduledTask {
             if (random.nextInt(SuccessCurve.CERTAIN) < chance) {
                 roll(vat);
                 succeeded++;
+                Entity mob = vat.rollEntity(level);
+                if (mob != null) {
+                    credit.cycle(level.getServer(), vat.ownerRecord(), mob.getType(), danger);
+                }
             }
         }
         mergeLoot();
