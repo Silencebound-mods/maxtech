@@ -8,6 +8,9 @@
 #
 # Base size (environment): SOAK_NETWORKS (20), SOAK_KINDS item types per network (150), SOAK_JOBS queued jobs per
 # network (10), SOAK_RULES logic rules per network (8), SOAK_HOLOGRAMS per network (2), SOAK_WARMUP seconds (60).
+# SOAK_PROFILE=stress builds one huge network instead (SoakStress: 30,000 kinds, 60 jobs, 320 ports, 8 Crafters,
+# 16 CPUs, 64 furnaces behind interfaces, 32 open terminal menus; SOAK_PORTS pairs, SOAK_CRAFTERS, SOAK_CPUS,
+# SOAK_MACHINES, SOAK_VIEWERS, SOAK_DRIVES change them).
 # Thresholds (environment), checked over the measured ticks:
 #   SOAK_P50_MS    median tick time (default 10)
 #   SOAK_P95_MS    95th percentile tick time (default 25)
@@ -54,7 +57,7 @@ fi
 echo "server-port=0" >> "$dir/server.properties"
 
 args=("-Psoak=$minutes" "-Psoak.report=$report" "-Psoak.warmup=$warmup")
-for name in networks kinds jobs rules holograms; do
+for name in profile networks kinds jobs rules holograms ports crafters cpus machines viewers drives; do
     var="SOAK_$(echo "$name" | tr '[:lower:]' '[:upper:]')"
     if [ -n "${!var:-}" ]; then
         args+=("-Psoak.$name=${!var}")

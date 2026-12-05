@@ -2156,6 +2156,11 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 - The GameTest source set is part of the mod in every dev run (runServer too), so a gametest class with
   `@EventBusSubscriber` on the game bus (`SoakBase`) runs on the dev dedicated server; it must stay inert unless its own
   system property is set. `level.setChunkForced` keeps the soak base ticking with no player online.
+- Soak stress profile (2026-12-05, 15-min run): a `new ServerPlayer(...)` without a connection can hold a
+  `TerminalMenu.server(...)` whose sink encodes with `TerminalContent.LIST.codec()`; a REFRESH click starts the
+  dump and deltas, and calling `broadcastChanges()` once a tick does the server's per-viewer sync work, since such a
+  player never ticks. `setCarried(EMPTY)` before `removed(player)`, or the cursor goes through the null connection.
+  `NetworkProfiler.start(server, ticks, report -> ...)` works from test code and reports per device kind.
 - JEI 19.76.1 (1.21.1): `IRecipeTransferHandler.transferRecipe(IRecipeTransferContext, boolean)` is a default method
   that calls the deprecated six-argument `transferRecipe`, so a handler may implement only the latter (javap, 2026-12-04).
 - EMI 1.1.24+1.21.1: `EmiRecipe.getBackingRecipe()` is a default returning the `RecipeHolder<?>` or null;

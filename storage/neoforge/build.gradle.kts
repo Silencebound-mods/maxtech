@@ -332,11 +332,13 @@ if (providers.gradleProperty("writeSaveFixture").map { it.trim().toBoolean() }.g
 
 // scripts/soak.sh and scripts/modpack-smoke.sh: -Psoak=<minutes> makes the dev server (runServer or runSuiteServer)
 // build a base and time its ticks (SoakBase in the GameTest sources, which every dev run loads); -Psoak.<name>=<value>
-// passes its other settings (networks, kinds, jobs, rules, holograms, warmup, report). Never CI.
+// passes its other settings (profile, networks, kinds, jobs, rules, holograms, warmup, report, and the stress
+// profile's ports, crafters, cpus, machines, viewers, drives). Never CI.
 providers.gradleProperty("soak").orNull?.let { minutes ->
     neoForge.runs.matching { it.name == "server" || it.name == "suiteServer" }.configureEach {
         systemProperty("maxtech_storage.soak.minutes", minutes)
-        for (name in listOf("networks", "kinds", "jobs", "rules", "holograms", "warmup", "report")) {
+        for (name in listOf("profile", "networks", "kinds", "jobs", "rules", "holograms", "warmup", "report", "ports",
+                "crafters", "cpus", "machines", "viewers", "drives")) {
             providers.gradleProperty("soak.$name").orNull?.let { systemProperty("maxtech_storage.soak.$name", it) }
         }
     }
