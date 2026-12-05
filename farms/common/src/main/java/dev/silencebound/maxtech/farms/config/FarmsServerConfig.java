@@ -313,18 +313,24 @@ public final class FarmsServerConfig {
         BUILDER.push("research");
         RESEARCH_MODE = BUILDER
                 .comment("How research gates Farms: tree (every cell of the grid is researched on its own), milestones"
-                        + " (only the rows: every cell of a row is free once the row's milestone is reached) or off"
-                        + " (everything is open).")
+                        + " (only the rows gate: every cell of a row is free once the row's milestone is reached) or off"
+                        + " (everything is open, nothing earns points). /maxtech research grant, revoke and reset work in"
+                        + " every mode and ignore what a cell requires. To open single entries for everyone, override"
+                        + " their file in a data pack with \"enabled\": false; their unlocks are then open for all.")
                 .defineEnum("mode", CONFIG.enumDefault("research.mode", ResearchSetting.class));
         RESEARCH_COST_MULTIPLIER = BUILDER
-                .comment("Multiplies every research cost and target; 1.0 is the shipped tree, 2.0 costs twice as much.")
+                .comment("Multiplies every research cost: points cells, bench inputs, MU and medium, and the cycle and"
+                        + " mob targets of the row milestones. 1.0 is the shipped tree, 2.0 costs twice as much, 0.5"
+                        + " half. Times of bench runs are not scaled.")
                 .defineInRange("costMultiplier", CONFIG.doubleDefault("research.costMultiplier"), 0.01, 100.0);
         RESEARCH_POINTS_PER_CYCLE = BUILDER
                 .comment("Research points a gel vat's successful cycle gives its owner's team, per danger class level"
-                        + " (class III gives three times this). A batch upgrade does not multiply them.")
+                        + " (class III gives three times this). A batch upgrade does not multiply them. 0 turns the"
+                        + " income off; points then come only from the first-culture bonus.")
                 .defineInRange("pointsPerCycle", CONFIG.longDefault("research.pointsPerCycle"), 0L, 1_000_000L);
         RESEARCH_FIRST_CULTURE_BONUS = BUILDER
-                .comment("Research points a team gets once per mob, for its first successful cycle of that mob.")
+                .comment("Research points a team gets once per mob, for its first successful cycle of that mob. The"
+                        + " default is about an hour of one class I vat; 0 turns the bonus off.")
                 .defineInRange("firstCultureBonus", CONFIG.longDefault("research.firstCultureBonus"), 0L,
                         1_000_000_000L);
         BUILDER.pop();

@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.farms.vat.VatCage;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.bench.ExperimentBenchBlockEntity;
 import dev.silencebound.maxtech.farms.dev.Showcase;
 import dev.silencebound.maxtech.farms.dev.ShowcaseCommand;
 import dev.silencebound.maxtech.farms.dev.ShowcaseStation;
@@ -54,6 +55,7 @@ public final class ShowcaseGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_42x4x27");
     private static final String NAME = "showcase_builds_and_clears";
     private static final String OWNED = "research_showcase_vats_owned";
+    private static final String BENCH = "research_showcase_bench_owned";
 
     private ShowcaseGameTests() {
     }
@@ -67,6 +69,8 @@ public final class ShowcaseGameTests {
     @SubscribeEvent
     static void registerOwned(RegisterEvent event) {
         event.register(GameTestRegistries.TEST_FUNCTION, MaxtechFarms.id(OWNED), () -> ShowcaseGameTests::owned);
+        event.register(GameTestRegistries.TEST_FUNCTION, MaxtechFarms.id(BENCH),
+                () -> ShowcaseGameTests::researchStation);
     }
 
     @SubscribeEvent
@@ -74,10 +78,37 @@ public final class ShowcaseGameTests {
         // Research on, in a batch of its own: its build is cleared by area, so the other test's clear never meets it.
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id("showcase_owned"),
                 new FarmsConfigEnvironment("showcase_owned", "research.mode", "tree"));
-        event.registerTest(MaxtechFarms.id(OWNED),
-                new FunctionGameTestInstance(
-                        ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechFarms.id(OWNED)),
-                        new TestData<>(environment, STRUCTURE, 600, 0, true)));
+        for (String name : List.of(OWNED, BENCH)) {
+            event.registerTest(MaxtechFarms.id(name),
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechFarms.id(name)),
+                            new TestData<>(environment, STRUCTURE, 600, 0, true)));
+        }
+    }
+
+    /**
+     * The research station's bench belongs to the player who built it, sits on the lab of its hub and vat, and lets
+     * that player's team buy a cell: the owner may start runs, and the bench is the Research tab's entry.
+     */
+    @SuppressWarnings("removal") // GameTestHelper's only way to a ServerPlayer with a connection; no replacement yet
+    private static void researchStation(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .makeMockServerPlayerInLevel(helper);
+        BlockPos origin = ShowcaseCommand.origin(helper.absolutePos(new BlockPos(0, 1, 0)), false);
+        Showcase.Build build = Showcase.build(level, origin, List.of(ShowcaseStation.RESEARCH), player);
+        helper.assertTrue(build.warnings().isEmpty(), "builder warnings: " + build.warnings());
+        ExperimentBenchBlockEntity bench = entity(helper, origin.offset(6, 0, 6), ExperimentBenchBlockEntity.class);
+        helper.assertValueEqual(bench.owner(), java.util.Optional.of(player.getUUID()), "the player owns the bench");
+        GelVat vat = vat(helper, origin.offset(4, 0, 4));
+        helper.assertValueEqual(vat.ownerRecord().owner(), player.getUUID(), "and the vat");
+        helper.startSequence().thenWaitUntil(() -> {
+            helper.assertTrue(bench.lab().isPresent(), "the bench is on the lab");
+            expect(helper, vat, VatStatus.RUNNING, "the vat runs");
+        }).thenExecute(() -> {
+            level.getServer().getPlayerList().remove(player);
+            Showcase.clear(level, build.bounds());
+        }).thenSucceed();
     }
 
     /**
@@ -198,6 +229,7 @@ public final class ShowcaseGameTests {
         BlockPos drops = padOf(origin, ShowcaseStation.DROPS);
         BlockPos xp = padOf(origin, ShowcaseStation.XP);
         BlockPos sampler = padOf(origin, ShowcaseStation.SAMPLER);
+        BlockPos research = padOf(origin, ShowcaseStation.RESEARCH);
         helper.startSequence().thenWaitUntil(() -> {
             // Every lab runs; the iron golem on basic medium is above it.
             expect(helper, vat(helper, media.offset(4, 0, 3)), VatStatus.RUNNING, "cow on basic");
@@ -215,6 +247,10 @@ public final class ShowcaseGameTests {
                 expect(helper, vat(helper, drops.offset(4, 0, z)), VatStatus.RUNNING, "drop vat " + z);
             }
             expect(helper, vat(helper, xp.offset(6, 0, 5)), VatStatus.RUNNING, "xp vat");
+            expect(helper, vat(helper, research.offset(4, 0, 4)), VatStatus.RUNNING, "research vat");
+            helper.assertTrue(
+                    entity(helper, research.offset(6, 0, 6), ExperimentBenchBlockEntity.class).lab().isPresent(),
+                    "the research bench is on its lab");
         }).thenExecute(() -> {
             helper.assertTrue(vat(helper, upgrades.offset(5, 0, 4)).slots().stack(GelVat.UPGRADE_FIRST)
                     .getItem() instanceof VatUpgradeItem, "the speed vat holds a card");

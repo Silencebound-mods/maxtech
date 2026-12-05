@@ -9,7 +9,7 @@ import java.util.Locale;
  * share them; the three sign hints are short enough to fit a sign.
  */
 public enum ShowcaseStation {
-    LAB, MEDIA, UPGRADES, DROPS, XP, SAMPLER;
+    LAB, MEDIA, UPGRADES, DROPS, XP, SAMPLER, RESEARCH;
 
     /** The command argument and lang key part. */
     public String id() {
@@ -38,6 +38,7 @@ public enum ShowcaseStation {
             case DROPS -> "Drop tiers";
             case XP -> "Hub XP";
             case SAMPLER -> "Sampler";
+            case RESEARCH -> "Research";
         };
     }
 
@@ -50,6 +51,7 @@ public enum ShowcaseStation {
             case DROPS -> List.of("Skulls need the", "player-kill card;", "creeper: FM7");
             case XP -> List.of("Hub holds kill XP;", "sneak + use", "takes it");
             case SAMPLER -> List.of("Tablet, vials and", "upgrades in the", "chest; scan mobs");
+            case RESEARCH -> List.of("Open the bench:", "Research tab; the", "mode is untouched");
         };
     }
 
@@ -68,6 +70,8 @@ public enum ShowcaseStation {
                     + " to it, and a sign says which. Sneak and use the hub to take the experience.";
             case SAMPLER -> "A chest with the sampler tablet (full and empty), vials and every upgrade, a lab hub"
                     + " charging a sampler, and mobs of classes I, II, III and V and an armor stand to scan.";
+            case RESEARCH -> "A small lab owned by the player who built it: a hub, a tube, a cow vat and an experiment"
+                    + " bench. Open the bench for the Research tab; research.mode is whatever the config says.";
         };
     }
 

@@ -140,6 +140,10 @@ jobs:
             if [ "$STORAGE" = true ] || [ "$LIB" = true ]; then
               add kubejs storage false "-PwithKubeJs=true -Pgametest=maxtech_storage:kubejs_*"
             fi
+            # Farms' research with scripts, from farms' src/gametest/kubejs (a pack granting an entry, researchCompleted).
+            if [ "$FARMS" = true ] || [ "$LIB" = true ]; then
+              add kubejs-farms farms false "-PwithKubeJs=true -Pgametest=maxtech_farms:kubejs_*"
+            fi
             # CC: Tweaked (owner 2026-11-30), Create, Mekanism, Building Gadgets 2 and Construction Wands against the
             # real mods (dev-only runtime deps, never in the jar or datagen): nightly and manual runs only.
             if $nightly && [ "$STORAGE" = true ]; then

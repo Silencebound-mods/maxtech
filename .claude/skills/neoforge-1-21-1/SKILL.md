@@ -1098,6 +1098,7 @@ Facts found while working on the guide that are not about GuideME:
   startup scripts, in time for a startup-registered registry. `console` inside a function defined in a startup script
   logs to `logs/kubejs/startup.log` even when the server thread calls it later. `event.server.runCommand(...)` in a
   server script runs as the server (permission 4), and `ServerEvents.loaded` / `ServerEvents.tick` exist.
+- KubeJS 2101.7.2 (1.21.1; run in Farms' `kubejs_*` GameTest, 2026-12-05): `ServerEvents.customCommand` does not exist ("Unknown event"); a script registers a command with `ServerEvents.commandRegistry(event => { const { commands: Commands } = event; event.register(Commands.literal('x').executes(ctx => { ctx.source.server.runCommandSilent('...'); return 1 })) })`, and the GameTest server's dispatcher has it, so a test runs it with `server.getCommands().getDispatcher().execute`. A script error shows in `runs/<mod>-neoforge/gameTestServer/logs/kubejs/server.log`. Farms takes KubeJS with `-PwithKubeJs=true` like Storage (scripts in `farms/neoforge/src/gametest/kubejs`, copied to `runs/farms-neoforge/gameTestServer/kubejs`).
 - Dev vs production: `net.neoforged.fml.loading.FMLEnvironment.isProduction()` (static; FML loader 11.0.15 sources) is
   false in every MDG dev run (client, server, GameTest server) and true for a game started from built jars; Storage's
   dev-only scene and logic commands register behind it (`storage.neoforge.dev.DevCommandSetup`).
