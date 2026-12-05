@@ -4,8 +4,6 @@ import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
-import dev.silencebound.maxtech.farms.lab.LabTubes;
-import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.research.FarmsGate;
 import dev.silencebound.maxtech.farms.research.FarmsGates;
 import dev.silencebound.maxtech.farms.sampler.SamplerItem;
@@ -15,6 +13,11 @@ import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
 import dev.silencebound.maxtech.lib.api.filter.SlotFilter;
+import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
+import dev.silencebound.maxtech.lib.api.multiblock.Need;
+import it.unimi.dsi.fastutil.longs.LongCollection;
+import it.unimi.dsi.fastutil.longs.LongIterator;
+import net.minecraft.network.chat.Component;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.research.Gate;
@@ -25,7 +28,6 @@ import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.api.transfer.PortFilter;
 import dev.silencebound.maxtech.lib.api.upgrade.UpgradeKind;
 import dev.silencebound.maxtech.lib.api.upgrade.UpgradeSlots;
-import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
 import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
@@ -40,24 +42,27 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.UUIDUtil;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The gel vat (Farms PRD 5.3): a specimen block with a screen ({@link VatMenu}) that holds one mob specimen, four
- * upgrade slots, a drop filter and a rate ({@link RateMode}). It never ticks and does no work itself: beside a lab tube
- * it joins that lab ({@link LabNetwork}), whose rolls task rolls the specimen's mob loot table once per cycle and puts
- * the drops the filter passes into the lab hub's output; the drops it does not pass are discarded (PRD 9), and the
- * cycle costs the same either way. A vat beside two lab networks belongs to the first that took it. Server thread only.
+ * The gel vat (Farms PRD 5.3): a cage of {@link VatCageBlock}s, one multiblock ({@link VatCage}) that holds one mob
+ * specimen, four upgrade slots, a drop filter and a rate ({@link RateMode}), with a screen ({@link VatMenu}) that opens
+ * from any of its blocks. This object is the multiblock's state: Lib keeps it with the core block and hands it over
+ * when the core breaks, and the core saves it ({@link #CODEC}). It never ticks and does no work itself: with a lab tube
+ * beside any of its blocks it joins that lab ({@link LabNetwork}), whose rolls task rolls the specimen's mob loot table
+ * once per cycle and puts the drops the filter passes into the lab hub's output; the drops it does not pass are
+ * discarded (PRD 9), and the cycle costs the same either way. A vat beside two lab networks belongs to the first that
+ * took it. Server thread only.
+ * <p>
+ * Size (owner 2026-12-05): the vat runs only while its cage is a filled box exactly the specimen's {@link VatSize}
+ * ({@link VatSizes}); a mob over {@code vat.maxSize} fits only shrunk, with a shrink card in the vat. Otherwise it
+ * idles and says what it needs ({@link #need}); a cycle that was running starts again once it fits.
  * <p>
  * Research (Farms PRD 5.4, 6) is checked for the team of the player who placed the vat ({@link #ownerRecord()}): a
  * specimen whose danger class the team has not researched pauses the vat, which then waits on Lib's {@link Waiters}
@@ -65,7 +70,7 @@ import org.jspecify.annotations.Nullable;
  * pass ({@link #refreshResearch}); the answers are kept in {@link FarmsGate.Cache}s, so asking allocates nothing. A vat
  * nobody placed has no team and passes only with research off.
  */
-public final class GelVatBlockEntity extends BlockEntity implements Owned {
+public final class GelVat implements Owned {
     /** The specimen slot. */
     public static final int SPECIMEN = 0;
     /** The first of the upgrade slots. */
@@ -82,9 +87,9 @@ public final class GelVatBlockEntity extends BlockEntity implements Owned {
      * The slots' shape, from which a client menu builds its empty copy too: one specimen, and upgrade slots that take
      * one gel vat upgrade card each ({@link VatUpgrades#SLOTS}).
      */
-    public static final ItemSlots.Builder SHAPE = ItemSlots.builder(SIZE)
-            .input(SPECIMEN, SPECIMEN + 1, GelVatBlockEntity::accepts).limit(SPECIMEN, SPECIMEN + 1, 1)
-            .input(UPGRADE_FIRST, SIZE, VatUpgrades.SLOTS::accepts).limit(UPGRADE_FIRST, SIZE, 1);
+    public static final ItemSlots.Builder SHAPE = ItemSlots.builder(SIZE).input(SPECIMEN, SPECIMEN + 1, GelVat::accepts)
+            .limit(SPECIMEN, SPECIMEN + 1, 1).input(UPGRADE_FIRST, SIZE, VatUpgrades.SLOTS::accepts)
+            .limit(UPGRADE_FIRST, SIZE, 1);
     /** A new vat's filter: an empty deny list, which passes every drop. */
     public static final SlotFilter<ItemKey> NO_FILTER = SlotFilter.items(FILTER_SLOTS, FILTER_TAGS);
 
@@ -92,14 +97,22 @@ public final class GelVatBlockEntity extends BlockEntity implements Owned {
             FILTER_TAGS);
     private static final String ITEMS = "items";
     private static final String FILTER = "filter";
-    /** FM1's save of the specimen, before the vat had slots; read once and saved as a slot. */
-    private static final String LEGACY_SPECIMEN = "specimen";
     private static final String NEXT_ROLL = "next_roll";
     private static final String RATE_MODE = "rate_mode";
     private static final String BOOSTING = "boosting";
     private static final String PLACED_AT = "placed_at";
     /** The placing player's UUID; the same key and form as the owner FM2's first builds saved. */
     private static final String OWNER = "owner";
+
+    /** Lang key of the line for a cage of the wrong size; args: the mob, the size it needs. */
+    public static final String NEEDS_SIZE_KEY = "gui.maxtech_farms.gel_vat.need.size";
+    /** Lang key of the line for a mob over the size cap without a shrink card; args: the mob, the cap. */
+    public static final String NEEDS_SHRINK_KEY = "gui.maxtech_farms.gel_vat.need.shrink";
+    /**
+     * How Lib saves the vat with its core: the vat's own tag. A loaded vat keeps the tag until it knows its level
+     * ({@link #attach}), since items need the level's registries.
+     */
+    public static final Codec<GelVat> CODEC = CompoundTag.CODEC.xmap(GelVat::loaded, GelVat::saved);
 
     private final ItemSlots slots = SHAPE.build(this::slotChanged);
     /** The upgrade slots' totals, summed again after a slot change, a load or a config reload. */
@@ -172,9 +185,265 @@ public final class GelVatBlockEntity extends BlockEntity implements Owned {
     private final @Nullable Gate[] waitingOn = new Gate[UPGRADES + 3];
     private final @Nullable Gate[] wanted = new Gate[UPGRADES + 3];
     private final Runnable researchWake = this::researchMayHaveChanged;
+    /** The level, from the first event or load that names it; null before. */
+    private @Nullable ServerLevel level;
+    /** The core's position ({@code BlockPos.asLong()}), as Lib last said; meaningless while {@link #level} is null. */
+    private long core;
+    /** False once the vat's last block broke or it merged into another vat. */
+    private boolean alive = true;
+    /** The saved tag, read when the level is known; null once read or for a new vat. */
+    private @Nullable CompoundTag pending;
+    /** The cage's bounds as of the last change: lowest corner and size in blocks. */
+    private int minX;
+    private int minY;
+    private int minZ;
+    private int sizeX = 1;
+    private int sizeY = 1;
+    private int sizeZ = 1;
+    /** Whether the cage's blocks fill its bounds. */
+    private boolean box = true;
+    /** Whether {@link #fits}, {@link #needed} and {@link #oversized} were worked out since the last change. */
+    private boolean sizeKnown;
+    private int sizeGeneration;
+    private int tagGeneration;
+    private int sizeCap;
+    /** The size the specimen needs; null without a specimen that can be rolled. */
+    private @Nullable VatSize needed;
+    /** Whether the specimen is over the cap and no shrink card is in the vat. */
+    private boolean oversized;
+    private boolean fits;
+    /** What the cage last showed ({@link VatLook}); -1 before. */
+    private int shownLook = -1;
 
-    public GelVatBlockEntity(BlockPos pos, BlockState state) {
-        super(FarmsContent.GEL_VAT_ENTITY.get(), pos, state);
+    /** A new, empty vat; Lib makes one for every new cage. */
+    public GelVat() {
+    }
+
+    private static GelVat loaded(CompoundTag tag) {
+        GelVat vat = new GelVat();
+        vat.pending = tag.copy();
+        return vat;
+    }
+
+    private CompoundTag saved() {
+        CompoundTag tag = pending;
+        if (tag != null) {
+            return tag.copy();
+        }
+        ServerLevel current = level;
+        return current == null ? new CompoundTag() : save(current.registryAccess());
+    }
+
+    /**
+     * Lib's event or the core's load says where the vat is: its level and core. Reads a loaded vat's tag the first
+     * time. Called by {@link VatCage} only.
+     */
+    void attach(ServerLevel at, long corePos) {
+        level = at;
+        core = corePos;
+        CompoundTag tag = pending;
+        if (tag != null) {
+            pending = null;
+            load(tag, at.registryAccess());
+        }
+        if (placedAt < 0) {
+            placedAt = at.getGameTime();
+        }
+    }
+
+    /** The core's position; the vat's own position for ordering and its mob. */
+    public BlockPos corePos() {
+        return BlockPos.of(core);
+    }
+
+    /** The core's position as a {@code BlockPos.asLong()} value. */
+    public long core() {
+        return core;
+    }
+
+    /** The level the vat is in, once known. */
+    public Optional<ServerLevel> level() {
+        return Optional.ofNullable(level);
+    }
+
+    /** Whether the vat still exists: false once its last block broke or it merged into another vat. */
+    public boolean isAlive() {
+        return alive;
+    }
+
+    /**
+     * The cage changed: its bounds, read from {@code members} ({@code BlockPos.asLong()} values). Asks the size again
+     * and tells the lab. Called by {@link VatCage} only.
+     */
+    void reshaped(LongCollection members) {
+        int x0 = Integer.MAX_VALUE;
+        int y0 = Integer.MAX_VALUE;
+        int z0 = Integer.MAX_VALUE;
+        int x1 = Integer.MIN_VALUE;
+        int y1 = Integer.MIN_VALUE;
+        int z1 = Integer.MIN_VALUE;
+        int count = 0;
+        for (LongIterator it = members.iterator(); it.hasNext();) {
+            long pos = it.nextLong();
+            int x = BlockPos.getX(pos);
+            int y = BlockPos.getY(pos);
+            int z = BlockPos.getZ(pos);
+            x0 = Math.min(x0, x);
+            y0 = Math.min(y0, y);
+            z0 = Math.min(z0, z);
+            x1 = Math.max(x1, x);
+            y1 = Math.max(y1, y);
+            z1 = Math.max(z1, z);
+            count++;
+        }
+        if (count == 0) {
+            return;
+        }
+        minX = x0;
+        minY = y0;
+        minZ = z0;
+        sizeX = x1 - x0 + 1;
+        sizeY = y1 - y0 + 1;
+        sizeZ = z1 - z0 + 1;
+        box = (long) sizeX * sizeY * sizeZ == count;
+        sizeKnown = false;
+        // The bounds travel with the look, and the core may have moved: send it again.
+        shownLook = -1;
+        markChanged();
+        changed();
+    }
+
+    /** Whether the cage's blocks fill their bounds. */
+    public boolean isBox() {
+        return box;
+    }
+
+    /** The cage's size across x, in blocks. */
+    public int sizeX() {
+        return sizeX;
+    }
+
+    /** The cage's height, in blocks. */
+    public int sizeY() {
+        return sizeY;
+    }
+
+    /** The cage's size across z, in blocks. */
+    public int sizeZ() {
+        return sizeZ;
+    }
+
+    /** The cage's lowest corner. */
+    public BlockPos minCorner() {
+        return new BlockPos(minX, minY, minZ);
+    }
+
+    /**
+     * Whether the cage is the box its specimen needs, so the lab may roll it; false without a specimen. Worked out
+     * again after a change of the slots, the cage, the config or the tags; otherwise a few comparisons.
+     */
+    public boolean fits() {
+        checkSize();
+        return fits;
+    }
+
+    /** The size the specimen needs, shrunk with a card; empty without a specimen that can be rolled. */
+    public Optional<VatSize> neededSize() {
+        checkSize();
+        return Optional.ofNullable(needed);
+    }
+
+    /** Whether the specimen is over {@code vat.maxSize} and the vat holds no shrink card. */
+    public boolean isOversized() {
+        checkSize();
+        return oversized;
+    }
+
+    private void checkSize() {
+        int generation = FarmsServerConfig.generation();
+        int tags = VatSizes.generation();
+        if (sizeKnown && sizeGeneration == generation && tagGeneration == tags) {
+            return;
+        }
+        sizeKnown = true;
+        sizeGeneration = generation;
+        tagGeneration = tags;
+        sizeCap = FarmsServerConfig.vatMaxSize();
+        boolean before = fits;
+        EntityType<?> type = mobType(specimen()).orElse(null);
+        Specimen data = SpecimenItem.data(specimen());
+        VatSize size = null;
+        boolean over = false;
+        if (type != null && data != null) {
+            float[] hitbox = VatSizes.hitbox(data, type);
+            size = VatSize.of(hitbox[0], hitbox[1]);
+            if (!size.fits(sizeCap)) {
+                size = VatSize.shrunk(hitbox[0], hitbox[1], sizeCap);
+                over = upgrades.total(VatUpgrades.SHRINK) <= 0;
+            }
+        }
+        needed = size;
+        oversized = over;
+        fits = size != null && !over && box && size.matches(sizeX, sizeY, sizeZ);
+        if (before && !fits) {
+            // A box broken mid-cycle: the specimen starts a fresh cycle once the vat fits again.
+            setNextRoll(-1);
+        }
+    }
+
+    /**
+     * What the vat lacks for its specimen, as a line of Lib's multiblock preview ("Enderman needs 1x1x3", "Giant needs
+     * a shrink card"); empty when it fits or holds no specimen.
+     */
+    public Optional<Need> need() {
+        checkSize();
+        VatSize size = needed;
+        if (size == null || fits) {
+            return Optional.empty();
+        }
+        Component mob = mobType(specimen()).map(EntityType::getDescription).orElse(Component.empty());
+        if (oversized) {
+            return Optional.of(Need.of(NEEDS_SHRINK_KEY, BlockInfoSink.Tone.WARN, mob, sizeCap));
+        }
+        return Optional.of(Need.of(NEEDS_SIZE_KEY, BlockInfoSink.Tone.WARN, mob, size.text()));
+    }
+
+    /** Something the lab or the cage's look depends on changed: the lab looks again and the cage shows it. */
+    private void changed() {
+        LabNetwork current = lab;
+        if (current != null && current.isAlive()) {
+            current.vatChanged();
+        }
+        refreshLook();
+    }
+
+    /**
+     * Shows the vat's state on its cage, the collar's tone and whether gel fills it, sent with the core block when it
+     * changed. Called after every change of the vat and when the lab's state may have changed.
+     */
+    public void refreshLook() {
+        ServerLevel current = level;
+        if (current == null || !alive || pending != null) {
+            return;
+        }
+        int look = VatLook.of(this);
+        if (look != shownLook) {
+            shownLook = look;
+            VatCage.showLook(current, this);
+        }
+    }
+
+    /** The look as last shown ({@link VatLook}); 0 before. */
+    int shownLook() {
+        return Math.max(0, shownLook);
+    }
+
+    private void markChanged() {
+        ServerLevel current = level;
+        BlockPos at = BlockPos.of(core);
+        if (current != null && current.isLoaded(at)) {
+            current.blockEntityChanged(at);
+        }
     }
 
     /** The vat's slots: the specimen ({@link #SPECIMEN}) and the upgrades. */
@@ -222,44 +491,26 @@ public final class GelVatBlockEntity extends BlockEntity implements Owned {
     }
 
     private void slotChanged(int slot) {
-        setChanged();
+        markChanged();
         numbersKnown = false;
         upgrades.invalidate();
         researchKnown = false;
+        sizeKnown = false;
         if (slot != SPECIMEN) {
             // An upgrade changed: the lab looks again, so a shorter cycle starts now; the running cycle is kept
             // otherwise and pays the upgrades in the vat when it ends.
-            if (slot >= UPGRADE_FIRST) {
-                LabNetwork current = lab;
-                if (current != null && current.isAlive()) {
-                    current.vatChanged();
-                }
-            }
+            changed();
             return;
         }
         rollEntity = null;
         rollEntityKnown = false;
         nextRoll = -1;
-        LabNetwork current = lab;
-        if (current != null && current.isAlive()) {
-            current.vatChanged();
-        }
+        changed();
     }
 
     /** Game time the vat was first loaded; -1 before. Orders a lab's vats. */
     public long placedAt() {
         return placedAt;
-    }
-
-    @Override
-    public void onLoad() {
-        super.onLoad();
-        if (level instanceof ServerLevel server) {
-            if (placedAt < 0) {
-                placedAt = server.getGameTime();
-                setChanged();
-            }
-        }
     }
 
     /** The drop filter: drops it does not pass are discarded. */
@@ -275,7 +526,7 @@ public final class GelVatBlockEntity extends BlockEntity implements Owned {
         }
         if (!value.equals(filter)) {
             filter = value;
-            setChanged();
+            markChanged();
         }
     }
 
@@ -296,7 +547,7 @@ public final class GelVatBlockEntity extends BlockEntity implements Owned {
         EntityType<?> type = mobType(specimen()).orElse(null);
         Entity made = type == null ? null : type.create(level);
         if (made != null) {
-            made.setPos(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5);
+            made.setPos(minX + sizeX / 2.0, minY, minZ + sizeZ / 2.0);
         }
         rollEntity = made;
         return made;
@@ -304,7 +555,8 @@ public final class GelVatBlockEntity extends BlockEntity implements Owned {
 
     /** The danger class of the specimen's mob; null for an empty vat or a mob that cannot be rolled. */
     public @Nullable DangerClass dangerClass() {
-        if (!(level instanceof ServerLevel server)) {
+        ServerLevel server = level;
+        if (server == null) {
             return null;
         }
         Entity mob = rollEntity(server);
@@ -354,11 +606,8 @@ public final class GelVatBlockEntity extends BlockEntity implements Owned {
             owner = value;
             researchKnown = false;
             stopWaiting();
-            setChanged();
-            LabNetwork current = lab;
-            if (current != null && current.isAlive()) {
-                current.vatChanged();
-            }
+            markChanged();
+            changed();
         }
     }
 
@@ -429,7 +678,8 @@ public final class GelVatBlockEntity extends BlockEntity implements Owned {
 
     /** Asks research when the slots or the owner changed since the last time; between passes nothing else does. */
     private void ensureResearch() {
-        if (!researchKnown && level instanceof ServerLevel server) {
+        ServerLevel server = level;
+        if (!researchKnown && server != null) {
             refreshResearch(server);
         }
     }
@@ -536,10 +786,7 @@ public final class GelVatBlockEntity extends BlockEntity implements Owned {
     /** Lib woke the vat: its team may have the unlock now, so the lab looks again. */
     private void researchMayHaveChanged() {
         stopWaiting();
-        LabNetwork current = lab;
-        if (current != null && current.isAlive()) {
-            current.vatChanged();
-        }
+        changed();
     }
 
     /** The specimen's Growth, {@link Specimen#MIN_VALUE} for an empty vat. */
@@ -637,7 +884,8 @@ public final class GelVatBlockEntity extends BlockEntity implements Owned {
      */
     public void setRateMode(RateMode mode) {
         FarmsGate gate = FarmsGates.ofRate(mode);
-        if (mode != chosenRate && gate != null && level instanceof ServerLevel server && !gate.test(server, owner)) {
+        ServerLevel server = level;
+        if (mode != chosenRate && gate != null && server != null && !gate.test(server, owner)) {
             return;
         }
         setChosenRate(mode);
@@ -653,11 +901,8 @@ public final class GelVatBlockEntity extends BlockEntity implements Owned {
         }
         chosenRate = mode;
         researchKnown = false;
-        setChanged();
-        LabNetwork current = lab;
-        if (current != null && current.isAlive()) {
-            current.vatChanged();
-        }
+        markChanged();
+        changed();
     }
 
     /** Whether the vat's cycles run boosted, as the lab's last pass decided. */
@@ -685,7 +930,7 @@ public final class GelVatBlockEntity extends BlockEntity implements Owned {
         long value = Math.max(-1, gameTime);
         if (value != nextRoll) {
             nextRoll = value;
-            setChanged();
+            markChanged();
         }
     }
 
@@ -707,60 +952,51 @@ public final class GelVatBlockEntity extends BlockEntity implements Owned {
      */
     public void setLab(LabNetwork network, boolean joined) {
         if (joined) {
-            lab = network;
+            if (lab != network) {
+                lab = network;
+                refreshLook();
+            }
         } else if (lab == network) {
             lab = null;
-            if (level != null && !isRemoved()) {
-                LabTubes.neighbourChanged(level, worldPosition);
+            ServerLevel current = level;
+            if (current != null && alive) {
+                VatCage.tubesLookAgain(current, core);
+                refreshLook();
             }
         }
     }
 
-    /** Whether the vat holds nothing worth keeping on its dropped item: no item in a slot and the default filter. */
-    public boolean isPristine() {
-        for (int slot = 0; slot < SIZE; slot++) {
-            if (!slots.stack(slot).isEmpty() || slots.unknown(slot)) {
-                return false;
-            }
-        }
-        return slots.overflow().isEmpty() && filter.equals(NO_FILTER) && chosenRate == RateMode.NORMAL;
+    /**
+     * Drops what the vat holds (the specimen, the upgrade cards and anything waiting to go back in) at {@code pos}, and
+     * empties it; its settings stay. For a vat whose last block broke or which merged into another.
+     */
+    void dropContents(ServerLevel at, BlockPos pos) {
+        slots.dropContents(at, pos);
     }
 
-    /** The vat's item with its contents and settings, for drops. */
-    public ItemStack toItemStack(HolderLookup.Provider registries) {
-        ItemStack stack = new ItemStack(getBlockState().getBlock());
-        writeContents(stack, registries);
-        return stack;
-    }
-
-    /** Puts the slots and the filter on {@code stack} (its block entity data); nothing for a pristine vat. */
-    public void writeContents(ItemStack stack, HolderLookup.Provider registries) {
-        if (!isPristine()) {
-            CompoundTag data = saveCustomOnly(registries);
-            // A placed vat starts a fresh cycle, so breaking and placing it never makes a roll due early.
-            data.remove(NEXT_ROLL);
-            data.remove(BOOSTING);
-            // A placed vat is a new vat: its place in a lab's order starts when it loads.
-            data.remove(PLACED_AT);
-            // And it belongs to whoever places it.
-            data.remove(OWNER);
-            stack.set(DataComponents.BLOCK_ENTITY_DATA, TypedEntityData.of(getType(), data));
-        }
-    }
-
-    @Override
-    public void setRemoved() {
-        super.setRemoved();
+    /** The vat is gone (its last block broke, or it merged into another vat): it stops waiting and leaves its lab. */
+    void kill() {
+        alive = false;
         stopWaiting();
         researchKnown = false;
-        // The lab finds the vat gone when its tubes look again; its rolls skip a removed vat until then.
+        LabNetwork current = lab;
+        // The lab finds the vat gone when its tubes look again; its rolls skip a dead vat until then.
         lab = null;
+        if (current != null && current.isAlive()) {
+            current.vatChanged();
+        }
     }
 
-    @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider portRegistries) {
-        ValueOutput out = TagValueOutput.wrap(PortSaving.reporter(this), portRegistries, tag);
-        super.saveAdditional(tag, portRegistries);
+    /** Takes the owner of {@code other}, for a cage split off from it. */
+    void inherit(GelVat other) {
+        owner = other.owner;
+        researchKnown = false;
+    }
+
+    /** The vat's tag: slots, filter, cycle, rate, owner, place in a lab's order. */
+    CompoundTag save(HolderLookup.Provider registries) {
+        CompoundTag tag = new CompoundTag();
+        ValueOutput out = TagValueOutput.wrap(PortSaving.reporter(this), registries, tag);
         slots.save(SaveViews.output(out.child(ITEMS)));
         if (!filter.equals(NO_FILTER)) {
             out.store(FILTER, FILTER_CODEC, filter);
@@ -780,16 +1016,12 @@ public final class GelVatBlockEntity extends BlockEntity implements Owned {
         if (chosenRate != RateMode.NORMAL) {
             out.putString(RATE_MODE, chosenRate.name().toLowerCase(Locale.ROOT));
         }
+        return tag;
     }
 
-    @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider portRegistries) {
-        ValueInput in = TagValueInput.create(PortSaving.reporter(this), portRegistries, tag);
-        super.loadAdditional(tag, portRegistries);
+    private void load(CompoundTag tag, HolderLookup.Provider registries) {
+        ValueInput in = TagValueInput.create(PortSaving.reporter(this), registries, tag);
         in.child(ITEMS).map(SaveViews::input).ifPresent(slots::load);
-        if (specimen().isEmpty() && !slots.unknown(SPECIMEN)) {
-            in.read(LEGACY_SPECIMEN, ItemStack.CODEC).ifPresent(stack -> slots.set(SPECIMEN, stack));
-        }
         filter = in.read(FILTER, FILTER_CODEC).orElse(NO_FILTER);
         nextRoll = Nbt.getLongOr(in, NEXT_ROLL, -1);
         chosenRate = parseRate(Nbt.getStringOr(in, RATE_MODE, ""));
@@ -798,12 +1030,13 @@ public final class GelVatBlockEntity extends BlockEntity implements Owned {
         if (savedAt >= 0) {
             placedAt = savedAt;
         }
-        owner = in.read(OWNER, UUIDUtil.CODEC).map(GelVatBlockEntity::ownedBy).orElse(OwnerRecord.UNOWNED);
+        owner = in.read(OWNER, UUIDUtil.CODEC).map(GelVat::ownedBy).orElse(OwnerRecord.UNOWNED);
         rollEntity = null;
         rollEntityKnown = false;
         numbersKnown = false;
         upgrades.invalidate();
         researchKnown = false;
+        sizeKnown = false;
     }
 
     /** The record of a vat placed by {@code player}; only the UUID is saved, since research asks for nothing else. */

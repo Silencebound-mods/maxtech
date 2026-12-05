@@ -1,0 +1,68 @@
+package dev.silencebound.maxtech.farms.vat;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+class VatSizeTest {
+    @Test
+    void hitboxesRoundUpToWholeBlocks() {
+        // Vanilla hitboxes, as floats the way entity types hold them.
+        assertEquals(new VatSize(1, 1), VatSize.of(0.4F, 0.7F), "chicken");
+        assertEquals(new VatSize(1, 2), VatSize.of(0.6F, 1.7F), "creeper");
+        assertEquals(new VatSize(1, 3), VatSize.of(0.6F, 2.9F), "enderman");
+        assertEquals(new VatSize(2, 1), VatSize.of(1.4F, 0.9F), "spider");
+        assertEquals(new VatSize(4, 4), VatSize.of(4.0F, 4.0F), "ghast");
+        assertEquals(new VatSize(1, 1), VatSize.of(0.3F, 0.975F), "baby zombie");
+    }
+
+    @Test
+    void aWholeSideAddsNoBlock() {
+        assertEquals(new VatSize(1, 2), VatSize.of(1.0F, 2.0F));
+        assertEquals(new VatSize(1, 1), VatSize.of(0.0, 0.0), "a box is at least one block");
+    }
+
+    @Test
+    void bigMobsShrinkEvenlyUntilTheirLargestSideFits() {
+        assertEquals(new VatSize(5, 3), VatSize.shrunk(16.0F, 8.0F, 5), "ender dragon");
+        // A giant, 3.6 x 12: scaled by 5/12 to 1.5 x 5.
+        assertEquals(new VatSize(2, 5), VatSize.shrunk(3.6F, 12.0F, 5), "giant");
+        assertEquals(new VatSize(3, 3), VatSize.shrunk(4.0F, 4.0F, 3), "ghast at cap 3");
+        assertEquals(new VatSize(4, 4), VatSize.shrunk(4.0F, 4.0F, 5), "fits already");
+    }
+
+    @Test
+    void fitsComparesEverySide() {
+        assertTrue(new VatSize(5, 5).fits(5));
+        assertFalse(new VatSize(6, 1).fits(5));
+        assertFalse(new VatSize(1, 6).fits(5));
+    }
+
+    @Test
+    void matchesTheBoxAcrossBothWidthsAndHeight() {
+        VatSize spider = new VatSize(2, 1);
+        assertTrue(spider.matches(2, 1, 2));
+        assertFalse(spider.matches(2, 2, 2));
+        assertFalse(spider.matches(1, 1, 2));
+        assertEquals("2x2x1", spider.text());
+    }
+
+    @Test
+    void overrideTagsParseTheirSize() {
+        assertEquals(new VatSize(1, 3), VatSizes.parse("1x1x3"));
+        assertEquals(new VatSize(2, 1), VatSizes.parse("2x2x1"));
+        assertNull(VatSizes.parse("1x2x3"), "two widths");
+        assertNull(VatSizes.parse("0x0x1"));
+        assertNull(VatSizes.parse("big"));
+        assertNull(VatSizes.parse("1x1"));
+    }
+
+    @Test
+    void aBoxIsAtLeastOneBlock() {
+        assertThrows(IllegalArgumentException.class, () -> new VatSize(0, 1));
+    }
+}

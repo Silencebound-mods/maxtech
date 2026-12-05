@@ -7,8 +7,8 @@ import dev.silencebound.maxtech.farms.lab.LabRolls;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
-import dev.silencebound.maxtech.farms.vat.GelVatBlock;
-import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
+import dev.silencebound.maxtech.farms.vat.VatCageBlock;
+import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.farms.vat.VatClassLine;
 import dev.silencebound.maxtech.farms.vat.VatMenu;
 import dev.silencebound.maxtech.farms.vat.VatStatus;
@@ -61,10 +61,10 @@ import net.neoforged.neoforge.registries.RegisterEvent;
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class VatMenuGameTests {
-    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x5x4");
     private static final BlockPos VAT = RollGameTests.VAT;
     /** The menu's slots: the vat's, then the player's main inventory and hotbar. */
-    private static final int MENU_SLOTS = GelVatBlockEntity.SIZE + 36;
+    private static final int MENU_SLOTS = GelVat.SIZE + 36;
     private static final Map<String, Consumer<GameTestHelper>> TESTS = Map.ofEntries(
             Map.entry("vat_menu_opens", VatMenuGameTests::opens),
             Map.entry("vat_menu_values_sync", VatMenuGameTests::valuesSync),
@@ -73,8 +73,7 @@ public final class VatMenuGameTests {
             Map.entry("vat_menu_hand_opens", VatMenuGameTests::handOpens),
             Map.entry("vat_filter_discards_at_same_cost", VatMenuGameTests::filterDiscards),
             Map.entry("vat_filter_allow_tag", VatMenuGameTests::filterAllowTag),
-            Map.entry("vat_filter_save_load", VatMenuGameTests::filterSaveLoad),
-            Map.entry("vat_drops_filter", VatMenuGameTests::dropsFilter));
+            Map.entry("vat_filter_save_load", VatMenuGameTests::filterSaveLoad));
 
     private VatMenuGameTests() {
     }
@@ -102,15 +101,14 @@ public final class VatMenuGameTests {
 
     /** What a test does with the open menu, within one tick. */
     private interface Body {
-        void run(ServerPlayer player, MenuTesting.Session<GelVatBlockEntity> session);
+        void run(ServerPlayer player, MenuTesting.Session<GelVat> session);
     }
 
     @SuppressWarnings("removal") // GameTestHelper's only way to a ServerPlayer with a connection; no replacement yet
-    private static void withMenu(GameTestHelper helper, GelVatBlockEntity vat, Body body) {
+    private static void withMenu(GameTestHelper helper, GelVat vat, Body body) {
         ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
                 .makeMockServerPlayerInLevel(helper);
-        try (MenuTesting.Session<GelVatBlockEntity> session = MenuTesting.open(VatMenu.SWITCH.definition, player,
-                vat)) {
+        try (MenuTesting.Session<GelVat> session = MenuTesting.open(VatMenu.SWITCH.definition, player, vat)) {
             body.run(player, session);
         } finally {
             helper.getLevel().getServer().getPlayerList().remove(player);
@@ -123,7 +121,7 @@ public final class VatMenuGameTests {
      */
     private static void opens(GameTestHelper helper) {
         helper.assertValueEqual(VatMenu.SWITCH.definition.problems(), List.of(), "layout problems");
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, VAT, null);
+        GelVat vat = RollGameTests.vatAt(helper, VAT, null);
         withMenu(helper, vat, (player, session) -> {
             AbstractContainerMenu menu = session.menu();
             helper.assertValueEqual(menu.slots.size(), MENU_SLOTS, "slots");
@@ -133,9 +131,9 @@ public final class VatMenuGameTests {
                     "shift-clicked specimen in the vat");
             helper.assertValueEqual(vat.specimen().getCount(), 1, "one specimen");
             helper.assertValueEqual(player.getInventory().getItem(0).getCount(), 1, "one left");
-            helper.assertTrue(menu.getSlot(GelVatBlockEntity.SPECIMEN).getItem().is(FarmsContent.SPECIMEN.get()),
+            helper.assertTrue(menu.getSlot(GelVat.SPECIMEN).getItem().is(FarmsContent.SPECIMEN.get()),
                     "specimen shown");
-            for (int slot = GelVatBlockEntity.UPGRADE_FIRST; slot < GelVatBlockEntity.SIZE; slot++) {
+            for (int slot = GelVat.UPGRADE_FIRST; slot < GelVat.SIZE; slot++) {
                 helper.assertFalse(vat.slots().accepts(slot, new ItemStack(Items.REDSTONE)), "upgrade slot takes");
                 helper.assertFalse(vat.slots().accepts(slot, RollGameTests.specimen("cow")), "upgrade slot takes");
             }
@@ -145,7 +143,7 @@ public final class VatMenuGameTests {
 
     /** Class, chance, cycle and cost of the specimen reach a client menu; they hide without a specimen. */
     private static void valuesSync(GameTestHelper helper) {
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, VAT, null);
+        GelVat vat = RollGameTests.vatAt(helper, VAT, null);
         withMenu(helper, vat, (player, session) -> {
             session.tick();
             helper.assertValueEqual(session.clientValues().get(VatMenu.SWITCH.dangerClass), VatClassLine.NONE,
@@ -169,7 +167,7 @@ public final class VatMenuGameTests {
 
     /** Empty, then no lab, no medium, a class the medium refuses, and culturing. */
     private static void status(GameTestHelper helper) {
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, VAT, null);
+        GelVat vat = RollGameTests.vatAt(helper, VAT, null);
         helper.assertValueEqual(VatStatus.of(vat), VatStatus.EMPTY, "empty");
         vat.setSpecimen(RollGameTests.specimen("cow"));
         helper.assertValueEqual(VatStatus.of(vat), VatStatus.NO_LAB, "no lab");
@@ -182,13 +180,16 @@ public final class VatMenuGameTests {
                     hub.storage().tank().set(FluidKey.of(NutrientFluids.BASIC_SOURCE.get()), 1000);
                     helper.assertValueEqual(VatStatus.of(vat), VatStatus.RUNNING, "culturing");
                     vat.setSpecimen(RollGameTests.specimen("warden"));
+                    helper.assertValueEqual(VatStatus.of(vat), VatStatus.WRONG_SIZE, "a warden in 1x1x1");
+                    helper.setBlock(VAT.above(), FarmsContent.VAT_CAGE.get());
+                    helper.setBlock(VAT.above(2), FarmsContent.VAT_CAGE.get());
                     helper.assertValueEqual(VatStatus.of(vat), VatStatus.CLASS_TOO_HIGH, "a warden in basic medium");
                 }).thenSucceed();
     }
 
     /** Ghost slot and tag clicks with a carried item, the mode toggle and a clear all reach the vat. */
     private static void filterEdits(GameTestHelper helper) {
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, VAT, null);
+        GelVat vat = RollGameTests.vatAt(helper, VAT, null);
         withMenu(helper, vat, (player, session) -> {
             session.menu().setCarried(new ItemStack(Items.BEEF));
             helper.assertTrue(session.clickFilterSlot(VatMenu.SWITCH.filter, 2, false), "ghost click taken");
@@ -211,11 +212,11 @@ public final class VatMenuGameTests {
     /** An empty hand opens the screen; sneaking with an empty hand takes the specimen out instead. */
     @SuppressWarnings("removal") // GameTestHelper's only way to a ServerPlayer with a connection; no replacement yet
     private static void handOpens(GameTestHelper helper) {
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, VAT, "cow");
+        GelVat vat = RollGameTests.vatAt(helper, VAT, "cow");
         ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
                 .makeMockServerPlayerInLevel(helper);
-        List<GelVatBlockEntity> opened = new ArrayList<>();
-        GelVatBlock.openScreenWith((who, which) -> opened.add(which));
+        List<GelVat> opened = new ArrayList<>();
+        VatCageBlock.openScreenWith((who, which) -> opened.add(which));
         try {
             use(helper, player);
             helper.assertValueEqual(opened, List.of(vat), "screens opened by an empty hand");
@@ -224,7 +225,7 @@ public final class VatMenuGameTests {
             helper.assertValueEqual(opened.size(), 1, "sneaking opens nothing");
             helper.assertTrue(vat.specimen().isEmpty(), "taken out");
         } finally {
-            GelVatBlock.openScreenWith(null);
+            VatCageBlock.openScreenWith(null);
             helper.getLevel().getServer().getPlayerList().remove(player);
         }
         helper.succeed();
@@ -233,8 +234,8 @@ public final class VatMenuGameTests {
     /** A deny list naming beef discards a cow's beef; the cycle costs what an unfiltered one does. */
     private static void filterDiscards(GameTestHelper helper) {
         LabHubBlockEntity hub = RollGameTests.lab(helper, 1000, 5000);
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, VAT, "cow");
-        vat.setFilter(GelVatBlockEntity.NO_FILTER.withKey(0, ItemKey.of(Items.BEEF)));
+        GelVat vat = RollGameTests.vatAt(helper, VAT, "cow");
+        vat.setFilter(GelVat.NO_FILTER.withKey(0, ItemKey.of(Items.BEEF)));
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L, "rolled"))
                 .thenExecute(() -> {
@@ -251,7 +252,7 @@ public final class VatMenuGameTests {
     /** An allow list with only a tag beef is in keeps the beef and discards the leather. */
     private static void filterAllowTag(GameTestHelper helper) {
         LabHubBlockEntity hub = RollGameTests.lab(helper, 16_000, 100_000);
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, VAT, "cow");
+        GelVat vat = RollGameTests.vatAt(helper, VAT, "cow");
         ResourceLocation tag = null;
         for (ResourceLocation choice : FilterValue.tagChoices(new ItemStack(Items.BEEF))) {
             if (!new ItemStack(Items.LEATHER).is(TagKey.create(Registries.ITEM, choice))) {
@@ -262,7 +263,7 @@ public final class VatMenuGameTests {
         if (tag == null) {
             throw new net.minecraft.gametest.framework.GameTestAssertException("beef has no tag without leather");
         }
-        vat.setFilter(GelVatBlockEntity.NO_FILTER.withTag(0, tag).withMode(PortFilter.Mode.ALLOW));
+        vat.setFilter(GelVat.NO_FILTER.withTag(0, tag).withMode(PortFilter.Mode.ALLOW));
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a cycle started"))
                 .thenExecute(() -> {
                     // Eight passes at once, so leather (0 to 2 per cow) surely drops at least once.
@@ -282,46 +283,14 @@ public final class VatMenuGameTests {
 
     /** A vat saved and loaded again keeps its specimen and filter. */
     private static void filterSaveLoad(GameTestHelper helper) {
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, VAT, "cow");
-        SlotFilter<ItemKey> filter = GelVatBlockEntity.NO_FILTER.withKey(3, ItemKey.of(Items.LEATHER))
+        GelVat vat = RollGameTests.vatAt(helper, VAT, "cow");
+        SlotFilter<ItemKey> filter = GelVat.NO_FILTER.withKey(3, ItemKey.of(Items.LEATHER))
                 .withTag(1, ResourceLocation.withDefaultNamespace("wool")).withMode(PortFilter.Mode.ALLOW);
         vat.setFilter(filter);
-        CompoundTag saved = vat.saveCustomOnly(helper.getLevel().registryAccess());
-        helper.setBlock(VAT, Blocks.AIR);
-        helper.setBlock(VAT, FarmsContent.GEL_VAT.get());
-        GelVatBlockEntity loaded = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                VAT, GelVatBlockEntity.class);
-        loaded.loadWithComponents(saved, helper.getLevel().registryAccess());
+        GelVat loaded = RollGameTests.reload(helper, vat);
         helper.assertValueEqual(loaded.filter(), filter, "filter after the load");
         helper.assertTrue(ItemStack.isSameItemSameComponents(loaded.specimen(), RollGameTests.specimen("cow")),
                 "specimen after the load");
-        helper.succeed();
-    }
-
-    /** A broken vat drops itself with its filter, which comes back when it is placed; a new vat drops plain. */
-    private static void dropsFilter(GameTestHelper helper) {
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, VAT, null);
-        helper.assertTrue(vat.isPristine(), "a new vat is pristine");
-        SlotFilter<ItemKey> filter = GelVatBlockEntity.NO_FILTER.withKey(0, ItemKey.of(Items.BEEF));
-        vat.setFilter(filter);
-        helper.assertFalse(vat.isPristine(), "a filter is worth keeping");
-        helper.getLevel().destroyBlock(helper.absolutePos(VAT), true);
-        List<ItemEntity> drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class,
-                new AABB(helper.absolutePos(VAT)).inflate(3),
-                entity -> entity.getItem().is(FarmsContent.GEL_VAT_ITEM.get()));
-        helper.assertValueEqual(drops.size(), 1, "dropped vats");
-        ItemStack item = drops.get(0).getItem().copy();
-        drops.get(0).discard();
-        BlockPos place = new BlockPos(5, 1, 1);
-        helper.setBlock(place.below(), Blocks.STONE);
-        var player = helper.makeMockPlayer(GameType.SURVIVAL);
-        player.setItemInHand(InteractionHand.MAIN_HAND, item);
-        BlockPos below = helper.absolutePos(place.below());
-        item.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
-                new BlockHitResult(Vec3.atCenterOf(below), Direction.UP, below, false)));
-        GelVatBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                place, GelVatBlockEntity.class);
-        helper.assertValueEqual(placed.filter(), filter, "the filter came back");
         helper.succeed();
     }
 

@@ -10,7 +10,10 @@ import dev.silencebound.maxtech.lib.neoforge.api.client.conduit.ConduitItemModel
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.PackOutput;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.client.model.generators.BlockModelBuilder;
 import net.neoforged.neoforge.client.model.generators.BlockStateProvider;
+import net.neoforged.neoforge.client.model.generators.CustomLoaderBuilder;
 import net.neoforged.neoforge.client.model.generators.ItemModelProvider;
 import net.neoforged.neoforge.common.data.ExistingFileHelper;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
@@ -44,7 +47,12 @@ final class FarmsModelProvider {
             cube(FarmsContent.LAB_HUB.get());
             cube(FarmsContent.FLUID_PORT.get());
             cube(FarmsContent.MIXER.get());
-            cube(FarmsContent.GEL_VAT.get());
+            // The cage on Lib's connected-texture model: bars on the cage's outer edges only.
+            BlockModelBuilder cage = models().getBuilder("vat_cage")
+                    .parent(models().getExistingFile(mcLoc("block/block")))
+                    .texture("particle", modLoc("block/vat_cage")).texture("frames", modLoc("block/vat_cage"))
+                    .customLoader(Connected::new).end();
+            simpleBlockWithItem(FarmsContent.VAT_CAGE.get(), cage);
             // Particle-only blocks: a fluid block draws nothing of its own, its particle is water's.
             fluid(NutrientFluids.BASIC_BLOCK.get());
             fluid(NutrientFluids.ENRICHED_BLOCK.get());
@@ -58,6 +66,13 @@ final class FarmsModelProvider {
 
         private void cube(Block block) {
             simpleBlockWithItem(block, cubeAll(block));
+        }
+    }
+
+    /** The loader entry {@code "loader": "maxtech_lib:connected"}; the model's {@code frames} names the sprites. */
+    private static final class Connected extends CustomLoaderBuilder<BlockModelBuilder> {
+        Connected(BlockModelBuilder parent, ExistingFileHelper files) {
+            super(ResourceLocation.fromNamespaceAndPath("maxtech_lib", "connected"), parent, files, false);
         }
     }
 

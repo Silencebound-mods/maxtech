@@ -48,13 +48,14 @@ public final class FarmsGates {
 
     /**
      * The gate of a gel vat upgrade card of {@code kind} at {@code tier}; null for speed I and II, which need no
-     * research, and for a tier the kind does not have.
+     * research, for the shrink card (no research until the balance pass) and for a tier the kind does not have.
      */
     public static @Nullable FarmsGate ofCard(VatUpgradeItem.Kind kind, int tier) {
         return switch (kind) {
             case SPEED -> tier >= 3 && tier - 3 < SPEED.length ? SPEED[tier - 3] : null;
             case BATCH -> tier >= 1 && tier <= BATCH.length ? BATCH[tier - 1] : null;
             case PLAYER_KILL -> PLAYER_KILL;
+            case SHRINK -> null;
         };
     }
 

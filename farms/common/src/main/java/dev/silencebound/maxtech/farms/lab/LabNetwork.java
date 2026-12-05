@@ -4,7 +4,7 @@ import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.FarmsTasks;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.mixer.MixerBlockEntity;
-import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
+import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitContents;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitFaceMode;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitHost;
@@ -72,10 +72,10 @@ public final class LabNetwork {
     private final ObjectArrayList<LabHubBlockEntity> refused = new ObjectArrayList<>();
     private final ObjectArrayList<FluidPortBlockEntity> ports = new ObjectArrayList<>();
     private final ObjectArrayList<MixerBlockEntity> mixers = new ObjectArrayList<>();
-    private final ObjectArrayList<GelVatBlockEntity> vats = new ObjectArrayList<>();
+    private final ObjectArrayList<GelVat> vats = new ObjectArrayList<>();
     /** Placement time, then position. */
-    private static final Comparator<GelVatBlockEntity> PLACEMENT_ORDER = Comparator
-            .comparingLong(GelVatBlockEntity::placedAt).thenComparingLong(vat -> vat.getBlockPos().asLong());
+    private static final Comparator<GelVat> PLACEMENT_ORDER = Comparator.comparingLong(GelVat::placedAt)
+            .thenComparingLong(GelVat::core);
     /** The live labs of the server, woken when the config changes. Server thread. */
     private static final Set<LabNetwork> LIVE = Collections.newSetFromMap(new WeakHashMap<>());
     private final LabRolls rolls;
@@ -168,7 +168,7 @@ public final class LabNetwork {
      * Whether {@code vat} is beyond the server's most vats per lab ({@code limits.maxVatsPerLab}), so the lab does not
      * roll it; vats the lab took earlier come first. Server thread.
      */
-    public boolean isOverVatLimit(GelVatBlockEntity vat) {
+    public boolean isOverVatLimit(GelVat vat) {
         int max = FarmsServerConfig.limitsMaxVatsPerLab();
         if (max <= 0 || vats.size() <= max) {
             return false;
@@ -178,7 +178,7 @@ public final class LabNetwork {
     }
 
     /** The vats the lab took, as of its last look at the tubes; live, read only. */
-    ObjectArrayList<GelVatBlockEntity> vats() {
+    ObjectArrayList<GelVat> vats() {
         return vats;
     }
 
@@ -323,7 +323,7 @@ public final class LabNetwork {
      * let go.
      */
     void update(ObjectArrayList<LabHubBlockEntity> hubs, ObjectArrayList<FluidPortBlockEntity> found,
-            ObjectArrayList<MixerBlockEntity> foundMixers, ObjectArrayList<GelVatBlockEntity> foundVats) {
+            ObjectArrayList<MixerBlockEntity> foundMixers, ObjectArrayList<GelVat> foundVats) {
         dirty = false;
         LabHubBlockEntity chosen = null;
         boolean chosenRunning = false;
@@ -387,14 +387,14 @@ public final class LabNetwork {
         }
         boolean hadVats = !vats.isEmpty();
         for (int i = 0; i < vats.size(); i++) {
-            GelVatBlockEntity old = vats.get(i);
+            GelVat old = vats.get(i);
             if (!foundVats.contains(old)) {
                 old.setLab(this, false);
             }
         }
         vats.clear();
         for (int i = 0; i < foundVats.size(); i++) {
-            GelVatBlockEntity vat = foundVats.get(i);
+            GelVat vat = foundVats.get(i);
             if (vat.isFreeFor(this)) {
                 vat.setLab(this, true);
                 vats.add(vat);

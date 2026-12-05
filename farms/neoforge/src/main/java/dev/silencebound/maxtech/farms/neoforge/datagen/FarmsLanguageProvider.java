@@ -19,7 +19,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("block.maxtech_farms.enriched_medium", "Enriched Medium");
         add("block.maxtech_farms.advanced_medium", "Advanced Medium");
         add("block.maxtech_farms.fluid_port", "Lab Fluid Port");
-        add("block.maxtech_farms.gel_vat", "Gel Vat");
+        add("block.maxtech_farms.vat_cage", "Gel Vat Cage");
         add("block.maxtech_farms.lab_hub", "Lab Hub");
         add("block.maxtech_farms.lab_tube", "Lab Tube");
         add("block.maxtech_farms.mixer", "Mixer");
@@ -95,6 +95,10 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("gui.maxtech_farms.gel_vat.class.iv", "Danger class: IV");
         add("gui.maxtech_farms.gel_vat.class.v", "Danger class: V");
         add("gui.maxtech_farms.gel_vat.status.empty", "No specimen");
+        add("gui.maxtech_farms.gel_vat.status.needs_shrink", "Mob too big: needs a shrink card");
+        add("gui.maxtech_farms.gel_vat.status.wrong_size", "Cage is the wrong size for the mob");
+        add("gui.maxtech_farms.gel_vat.need.size", "%s needs %s");
+        add("gui.maxtech_farms.gel_vat.need.shrink", "%s is over %s blocks: needs a shrink card");
         add("gui.maxtech_farms.gel_vat.status.no_lab", "Not connected to a lab hub");
         add("gui.maxtech_farms.gel_vat.status.lab_full", "Lab full: the server limits vats per lab");
         add("gui.maxtech_farms.gel_vat.status.needs_research", "Needs research: danger class");
@@ -121,8 +125,13 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("item.maxtech_farms.vat_batch_upgrade_3", "Gel Vat Batch Upgrade III");
         add("item.maxtech_farms.vat_batch_upgrade_4", "Gel Vat Batch Upgrade IV");
         add("item.maxtech_farms.vat_player_kill_upgrade_1", "Gel Vat Player-Kill Upgrade");
+        add("item.maxtech_farms.vat_shrink_upgrade_1", "Gel Vat Shrink Upgrade");
         add("item.maxtech_farms.specimen.named", "%s Specimen");
         add("itemGroup.maxtech_farms", "MaxTech Farms");
+        add("maxtech_farms.configuration.vat", "Gel vats");
+        add("maxtech_farms.configuration.vat.maxSize", "Most blocks per side");
+        add("maxtech_farms.configuration.vat.maxSize.tooltip",
+                "Most blocks a gel vat's cage has per side. A vat is the size of its mob's hitbox, rounded up; a mob bigger than this needs a shrink card in its vat, which shrinks it evenly until its largest side fits.");
         add("maxtech_farms.configuration.canister", "Canisters");
         add("maxtech_farms.configuration.canister.largeMb", "Large canister (mB)");
         add("maxtech_farms.configuration.canister.largeMb.tooltip", "Medium the large canister holds, in mB.");
@@ -408,6 +417,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("tooltip.maxtech_farms.vat_upgrade.speed", "Cycle speed: x%s");
         add("tooltip.maxtech_farms.vat_upgrade.batch", "Kills per cycle: x%s, at the cost of as many");
         add("tooltip.maxtech_farms.vat_upgrade.player_kill", "Skulls and heads: %s%% per kill");
+        add("tooltip.maxtech_farms.vat_upgrade.shrink", "Grows a mob too big for the cage shrunk to fit");
         add("tooltip.maxtech_farms.vat_upgrade.usage", "Goes into a gel vat; upgrades of a kind add up");
         add("tooltip.maxtech_farms.specimen.generation", "Generation %s");
         add("tooltip.maxtech_farms.specimen.kind", "%s: %s");

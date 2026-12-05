@@ -14,7 +14,7 @@ import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.research.FarmsResearch;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
-import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
+import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.farms.vat.RateMode;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
 import dev.silencebound.maxtech.lib.api.research.Research;
@@ -170,7 +170,7 @@ public final class RollPerfGameTests {
      * cycle ran at, within the batch budget.
      */
     private static void modes(GameTestHelper helper) {
-        List<GelVatBlockEntity> vats = new ArrayList<>();
+        List<GelVat> vats = new ArrayList<>();
         LabHubBlockEntity hub = build(helper, vats);
         RateMode[] modes = RateMode.values();
         for (int i = 0; i < vats.size(); i++) {
@@ -187,7 +187,7 @@ public final class RollPerfGameTests {
                     refill(hub);
                     long expected = 0;
                     int boosted = 0;
-                    for (GelVatBlockEntity vat : vats) {
+                    for (GelVat vat : vats) {
                         expected += CycleNumbers.nutrientPerCycle(DangerClass.I, vat.isBoosting(), 1, 1);
                         boosted += vat.isBoosting() ? 1 : 0;
                     }
@@ -230,11 +230,10 @@ public final class RollPerfGameTests {
     }
 
     private static void batchX8(GameTestHelper helper, String name, int factor, long budget) {
-        List<GelVatBlockEntity> vats = new ArrayList<>();
+        List<GelVat> vats = new ArrayList<>();
         LabHubBlockEntity hub = build(helper, vats);
-        for (GelVatBlockEntity vat : vats) {
-            vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST,
-                    UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, BATCH_TIER));
+        for (GelVat vat : vats) {
+            vat.slots().set(GelVat.UPGRADE_FIRST, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, BATCH_TIER));
         }
         int kills = FarmsServerConfig.upgradesBatchKills(BATCH_TIER);
         helper.startSequence().thenWaitUntil(() -> {
@@ -292,11 +291,10 @@ public final class RollPerfGameTests {
 
     /** 128 specimens with batch upgrades between cycles: the lab's task and the group run nothing. */
     private static void idle(GameTestHelper helper) {
-        List<GelVatBlockEntity> vats = new ArrayList<>();
+        List<GelVat> vats = new ArrayList<>();
         LabHubBlockEntity hub = build(helper, vats);
-        for (GelVatBlockEntity vat : vats) {
-            vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST,
-                    UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, BATCH_TIER));
+        for (GelVat vat : vats) {
+            vat.slots().set(GelVat.UPGRADE_FIRST, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, BATCH_TIER));
         }
         TaskGroup group = FarmsTasks.group(helper.getLevel());
         long[] total = new long[1];
@@ -344,7 +342,7 @@ public final class RollPerfGameTests {
     }
 
     /** {@link #build(GameTestHelper)}, adding the vats to {@code vats}. */
-    private static LabHubBlockEntity build(GameTestHelper helper, List<GelVatBlockEntity> vats) {
+    private static LabHubBlockEntity build(GameTestHelper helper, List<GelVat> vats) {
         helper.setBlock(HUB, FarmsContent.LAB_HUB.get());
         LabHubBlockEntity hub = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, HUB,
                 LabHubBlockEntity.class);
@@ -358,8 +356,12 @@ public final class RollPerfGameTests {
         for (int z : BRANCHES) {
             for (int x = 1; x <= BRANCH_LENGTH; x++) {
                 helper.setBlock(new BlockPos(x, 1, z), LabTubes.TUBE.block().get());
-                vats.add(RollGameTests.vatAt(helper, new BlockPos(x, 1, z - 1), null));
-                vats.add(RollGameTests.vatAt(helper, new BlockPos(x, 1, z + 1), null));
+                // Two one-block vats per tube block, none touching another (touching cages are one vat): south and
+                // below the tube on odd blocks, north and above it on even ones.
+                boolean odd = x % 2 == 1;
+                vats.add(
+                        RollGameTests.vatAt(helper, odd ? new BlockPos(x, 1, z + 1) : new BlockPos(x, 1, z - 1), null));
+                vats.add(RollGameTests.vatAt(helper, odd ? new BlockPos(x, 0, z) : new BlockPos(x, 2, z), null));
             }
         }
         // Research is on in these batches: the vats belong to a player whose team has the batch upgrades, so every
@@ -369,7 +371,7 @@ public final class RollPerfGameTests {
         Research.grant(team, MaxtechFarms.id("mobs/output_2"));
         Research.grant(team, MaxtechFarms.id("mobs/output_3"));
         for (int i = first; i < vats.size(); i++) {
-            vats.get(i).setOwner(GelVatBlockEntity.ownedBy(owner));
+            vats.get(i).setOwner(GelVat.ownedBy(owner));
             vats.get(i).setSpecimen(cow);
         }
         return hub;

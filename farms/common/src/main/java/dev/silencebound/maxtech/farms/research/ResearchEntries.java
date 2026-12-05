@@ -52,10 +52,10 @@ public final class ResearchEntries {
                 experiment(2400, 100_000, input("c:gems/diamond", 4), input("c:ender_pearls", 8)), "batch_3", "batch_4",
                 "xp_store");
 
-        cell(entries, MOBS, "containment", 1, "gel_vat", null);
-        cell(entries, MOBS, "containment", 2, "gel_vat",
+        cell(entries, MOBS, "containment", 1, "vat_cage", null);
+        cell(entries, MOBS, "containment", 2, "vat_cage",
                 experiment(1200, 20_000, input("c:ingots/iron", 16), input("c:glass_blocks", 8)), "class_3");
-        cell(entries, MOBS, "containment", 3, "gel_vat",
+        cell(entries, MOBS, "containment", 3, "vat_cage",
                 experiment(2400, 100_000, input("c:obsidians", 16), input("c:gems/diamond", 4)), "class_4", "class_5");
 
         cell(entries, MOBS, "sampling", 1, "sampler", null);

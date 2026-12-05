@@ -17,6 +17,6 @@ final class FarmsBlockTagsProvider extends BlockTagsProvider {
     @Override
     protected void addTags(HolderLookup.Provider registries) {
         tag(BlockTags.MINEABLE_WITH_PICKAXE).add(FarmsContent.LAB_HUB.get(), FarmsContent.FLUID_PORT.get(),
-                FarmsContent.MIXER.get(), FarmsContent.GEL_VAT.get());
+                FarmsContent.MIXER.get(), FarmsContent.VAT_CAGE.get());
     }
 }

@@ -5,7 +5,7 @@ import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.lab.CycleNumbers;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
-import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
+import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.farms.vat.VatStatus;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
@@ -49,7 +49,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class LimitGameTests {
-    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x5x4");
     private static final String OPTIONS = "success.curve;success.maxPercent;rolls.nutrientPerRoll;rolls.muPerRoll;"
             + "danger.basicMaxClass";
     private static final String VALUES = "1=100;100;0;0;5";
@@ -112,8 +112,8 @@ public final class LimitGameTests {
      */
     private static void offByDefault(GameTestHelper helper) {
         LabHubBlockEntity hub = RollGameTests.lab(helper, 1000, 0);
-        GelVatBlockEntity first = DropTierGameTests.vat(helper, RollGameTests.VAT, "cow", 0);
-        GelVatBlockEntity second = DropTierGameTests.vat(helper, RollGameTests.VAT_2, "cow", 0);
+        GelVat first = DropTierGameTests.vat(helper, RollGameTests.VAT, "cow", 0);
+        GelVat second = DropTierGameTests.vat(helper, RollGameTests.VAT_2, "cow", 0);
         DropTierGameTests.whenRolling(helper, hub, () -> {
             int beef = DropTierGameTests.passes(helper, hub, PASSES).getOrDefault(Items.BEEF, 0);
             // 640 kills at 2 beef each on average, standard deviation about 21.
@@ -132,8 +132,8 @@ public final class LimitGameTests {
     /** With at most one vat, the vat added second shows the lab full and never rolls. */
     private static void maxVatsPerLab(GameTestHelper helper) {
         LabHubBlockEntity hub = RollGameTests.lab(helper, 1000, 0);
-        GelVatBlockEntity first = DropTierGameTests.vat(helper, RollGameTests.VAT, "cow", 0);
-        GelVatBlockEntity[] second = new GelVatBlockEntity[1];
+        GelVat first = DropTierGameTests.vat(helper, RollGameTests.VAT, "cow", 0);
+        GelVat[] second = new GelVat[1];
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(first.lab().isPresent(), "the first vat joined"))
                 .thenExecute(() -> second[0] = DropTierGameTests.vat(helper, RollGameTests.VAT_2, "chicken", 0))
                 .thenWaitUntil(() -> helper.assertTrue(second[0].lab().isPresent(), "the second vat joined"))
@@ -151,8 +151,8 @@ public final class LimitGameTests {
     /** A 60 s floor clamps a class I cycle (400 ticks, 20 with speed V) to 1200 ticks, on the screen and in the lab. */
     private static void cycleFloor(GameTestHelper helper) {
         RollGameTests.lab(helper, 1000, 0);
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
-        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.SPEED, 5));
+        GelVat vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
+        vat.slots().set(GelVat.UPGRADE_FIRST, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.SPEED, 5));
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a cycle started"))
                 .thenExecute(() -> {
                     helper.assertValueEqual(CycleNumbers.cycleTicks(DangerClass.I, false, vat.speedPercent(), 1), 1200,
@@ -223,35 +223,24 @@ public final class LimitGameTests {
         RollGameTests.lab(helper, 1000, 0);
         BlockPos third = new BlockPos(2, 1, 0);
         BlockPos[] at = {RollGameTests.VAT, RollGameTests.VAT_2, third};
-        GelVatBlockEntity[] vats = new GelVatBlockEntity[3];
-        CompoundTag[] saved = new CompoundTag[3];
+        GelVat[] vats = new GelVat[3];
         helper.startSequence().thenExecute(() -> vats[0] = RollGameTests.vatAt(helper, at[0], "cow")).thenIdle(1)
                 .thenExecute(() -> vats[1] = RollGameTests.vatAt(helper, at[1], "cow")).thenIdle(1)
                 .thenExecute(() -> vats[2] = RollGameTests.vatAt(helper, at[2], "cow"))
                 .thenWaitUntil(() -> helper.assertTrue(vats[2].lab().isPresent(), "the third vat joined"))
                 .thenExecute(() -> {
                     assertStates(vats, "before the reload");
-                    for (int i = 0; i < 3; i++) {
-                        saved[i] = vats[i].saveWithFullMetadata(helper.getLevel().registryAccess());
-                        helper.setBlock(at[i], Blocks.AIR);
-                    }
                     for (int i = 2; i >= 0; i--) {
-                        helper.setBlock(at[i], FarmsContent.GEL_VAT.get());
-                        BlockPos pos = helper.absolutePos(at[i]);
-                        BlockEntity loaded = BlockEntity.loadStatic(pos, helper.getLevel().getBlockState(pos), saved[i],
-                                helper.getLevel().registryAccess());
-                        helper.getLevel().setBlockEntity(java.util.Objects.requireNonNull(loaded, "a vat"));
+                        vats[i] = RollGameTests.reload(helper, vats[i]);
                     }
                 }).thenWaitUntil(() -> {
                     for (int i = 0; i < 3; i++) {
-                        vats[i] = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                                at[i], GelVatBlockEntity.class);
                         helper.assertTrue(vats[i].lab().isPresent(), "vat " + i + " joined again");
                     }
                 }).thenExecute(() -> assertStates(vats, "after the reload")).thenSucceed();
     }
 
-    private static void assertStates(GelVatBlockEntity[] vats, String when) {
+    private static void assertStates(GelVat[] vats, String when) {
         for (int i = 0; i < 3; i++) {
             VatStatus expected = i < 2 ? VatStatus.RUNNING : VatStatus.LAB_FULL;
             if (VatStatus.of(vats[i]) != expected) {
@@ -267,8 +256,8 @@ public final class LimitGameTests {
      */
     private static void configChangeWakesLab(GameTestHelper helper) {
         RollGameTests.lab(helper, 1000, 0);
-        GelVatBlockEntity empty = RollGameTests.vatAt(helper, RollGameTests.VAT, null);
-        GelVatBlockEntity[] cow = new GelVatBlockEntity[1];
+        GelVat empty = RollGameTests.vatAt(helper, RollGameTests.VAT, null);
+        GelVat[] cow = new GelVat[1];
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(empty.lab().isPresent(), "the empty vat joined"))
                 .thenIdle(1).thenExecute(() -> cow[0] = RollGameTests.vatAt(helper, RollGameTests.VAT_2, "cow"))
                 .thenWaitUntil(() -> helper.assertTrue(cow[0].lab().isPresent(), "the cow joined")).thenIdle(20)
@@ -317,24 +306,19 @@ public final class LimitGameTests {
      */
     private static void oldVatSaveLoads(GameTestHelper helper) {
         RollGameTests.lab(helper, 1000, 0);
-        GelVatBlockEntity[] vat = new GelVatBlockEntity[1];
+        GelVat[] vat = new GelVat[1];
         helper.startSequence().thenExecute(() -> vat[0] = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow"))
                 .thenIdle(1).thenExecute(() -> {
-                    CompoundTag saved = vat[0].saveWithFullMetadata(helper.getLevel().registryAccess());
-                    helper.assertTrue(saved.contains("placed_at"), "the placement time is saved");
-                    helper.assertTrue(!saved.contains("owner"), "a vat nobody placed saves no owner");
-                    saved.putIntArray("owner", new int[]{1, 2, 3, 4});
-                    helper.setBlock(RollGameTests.VAT, Blocks.AIR);
-                    helper.setBlock(RollGameTests.VAT, FarmsContent.GEL_VAT.get());
-                    BlockPos pos = helper.absolutePos(RollGameTests.VAT);
-                    BlockEntity loaded = BlockEntity.loadStatic(pos, helper.getLevel().getBlockState(pos), saved,
-                            helper.getLevel().registryAccess());
-                    helper.getLevel().setBlockEntity(java.util.Objects.requireNonNull(loaded, "a vat"));
+                    long placedAt = vat[0].placedAt();
+                    vat[0] = RollGameTests.reload(helper, vat[0], saved -> {
+                        helper.assertTrue(saved.contains("placed_at"), "the placement time is saved");
+                        helper.assertTrue(!saved.contains("owner"), "a vat nobody placed saves no owner");
+                        saved.putIntArray("owner", new int[]{1, 2, 3, 4});
+                    });
+                    helper.assertValueEqual(vat[0].placedAt(), placedAt, "placement time after the load");
                 }).thenWaitUntil(() -> {
-                    GelVatBlockEntity again = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, RollGameTests.VAT, GelVatBlockEntity.class);
+                    GelVat again = vat[0];
                     helper.assertTrue(again.lab().isPresent(), "the vat joined the lab");
-                    helper.assertValueEqual(again.placedAt(), vat[0].placedAt(), "placement time");
                     helper.assertValueEqual(again.ownerRecord().owner(),
                             net.minecraft.core.UUIDUtil.uuidFromIntArray(new int[]{1, 2, 3, 4}), "the saved owner");
                 }).thenSucceed();

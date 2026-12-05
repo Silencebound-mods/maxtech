@@ -112,7 +112,9 @@ public final class SamplerGameTests {
         helper.assertValueEqual(sample(helper, player, zombie), true, "sampled");
         ItemStack specimen = player.getInventory().getItem(1);
         helper.assertValueEqual(Objects.<Object>requireNonNullElse(SpecimenItem.data(specimen), "none"),
-                Specimen.fresh(SpecimenKind.MOB, EntityType.getKey(EntityType.ZOMBIE)), "specimen");
+                Specimen.fresh(SpecimenKind.MOB, EntityType.getKey(EntityType.ZOMBIE))
+                        .withSize(EntityType.ZOMBIE.getWidth(), EntityType.ZOMBIE.getHeight()),
+                "specimen");
         helper.assertValueEqual(specimen.getCount(), 1, "specimens");
         helper.assertValueEqual(SamplerItem.charge(sampler(player)),
                 SamplerItem.capacity() - SamplerItem.costPerSample(), "charge after one sample");
@@ -239,7 +241,8 @@ public final class SamplerGameTests {
         }
         player.getInventory().setItem(VIAL_SLOT, new ItemStack(FarmsContent.VIAL.get(), 2));
         helper.assertValueEqual(sample(helper, player, zombie), true, "sampled");
-        Specimen fresh = Specimen.fresh(SpecimenKind.MOB, EntityType.getKey(EntityType.ZOMBIE));
+        Specimen fresh = Specimen.fresh(SpecimenKind.MOB, EntityType.getKey(EntityType.ZOMBIE))
+                .withSize(EntityType.ZOMBIE.getWidth(), EntityType.ZOMBIE.getHeight());
         List<ItemEntity> drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class,
                 player.getBoundingBox().inflate(2), drop -> fresh.equals(SpecimenItem.data(drop.getItem())));
         helper.assertValueEqual(drops.size(), 1, "dropped specimens");

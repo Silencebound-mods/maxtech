@@ -1,5 +1,12 @@
 package dev.silencebound.maxtech.farms.neoforge.gametest;
 
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.core.registries.BuiltInRegistries;
+import dev.silencebound.maxtech.farms.vat.VatSizes;
+import dev.silencebound.maxtech.farms.vat.VatSize;
+import dev.silencebound.maxtech.farms.vat.VatCageBlockEntity;
+import dev.silencebound.maxtech.farms.vat.VatCage;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.HubStorage;
@@ -13,7 +20,7 @@ import dev.silencebound.maxtech.farms.specimen.DangerClass;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
-import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
+import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import java.util.List;
 import java.util.Map;
@@ -59,7 +66,7 @@ import org.jspecify.annotations.Nullable;
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class RollGameTests {
-    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x5x4");
     static final BlockPos HUB = new BlockPos(1, 1, 1);
     private static final BlockPos TUBE = new BlockPos(2, 1, 1);
     static final BlockPos VAT = new BlockPos(3, 1, 1);
@@ -104,7 +111,7 @@ public final class RollGameTests {
     /** A cow specimen's roll puts raw beef (1 to 3, always) into the hub's output after one cycle, not before. */
     private static void lootIntoHub(GameTestHelper helper) {
         LabHubBlockEntity hub = lab(helper, 1000, 5000);
-        GelVatBlockEntity vat = vatAt(helper, VAT, "cow");
+        GelVat vat = vatAt(helper, VAT, "cow");
         long[] first = new long[1];
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(hub.nextRoll() >= 0, "a cycle started"))
                 .thenExecute(() -> first[0] = hub.nextRoll()).thenExecuteAfter(cycle() / 2, () -> {
@@ -156,7 +163,7 @@ public final class RollGameTests {
     /** A lab without specimens and a lab mid-cycle run nothing; putting a specimen in wakes it. */
     private static void idleSleeps(GameTestHelper helper) {
         LabHubBlockEntity hub = lab(helper, 1000, 5000);
-        GelVatBlockEntity vat = vatAt(helper, VAT, null);
+        GelVat vat = vatAt(helper, VAT, null);
         long[] runs = new long[1];
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.lab().isPresent(), "the vat joined"))
                 .thenIdle(5).thenExecute(() -> runs[0] = rolls(helper).runs()).thenIdle(QUIET).thenExecute(() -> {
@@ -291,15 +298,9 @@ public final class RollGameTests {
                     loaded.loadWithComponents(saved, helper.getLevel().registryAccess());
                     helper.assertValueEqual(loaded.nextRoll(), due[0], "next roll after the load");
                     // The vat keeps its own cycle across a save too.
-                    GelVatBlockEntity vat = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, VAT, GelVatBlockEntity.class);
+                    GelVat vat = vat(helper, VAT);
                     helper.assertValueEqual(vat.nextRoll(), due[0], "the vat's next roll");
-                    CompoundTag savedVat = vat.saveCustomOnly(helper.getLevel().registryAccess());
-                    helper.setBlock(VAT, Blocks.AIR);
-                    helper.setBlock(VAT, FarmsContent.GEL_VAT.get());
-                    GelVatBlockEntity loadedVat = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, VAT, GelVatBlockEntity.class);
-                    loadedVat.loadWithComponents(savedVat, helper.getLevel().registryAccess());
+                    GelVat loadedVat = reload(helper, vat);
                     helper.assertValueEqual(loadedVat.nextRoll(), due[0], "the vat's next roll after the load");
                 }).thenWaitUntil(() -> helper.assertValueEqual(rolls(helper).rolled(), 1L, "rolled after the load"))
                 .thenExecute(() -> {
@@ -317,7 +318,7 @@ public final class RollGameTests {
      * A mob specimen goes in by hand (one of the stack), a second does not, sneaking with an empty hand takes it out.
      */
     private static void vatHandUse(GameTestHelper helper) {
-        GelVatBlockEntity vat = vatAt(helper, VAT, null);
+        GelVat vat = vatAt(helper, VAT, null);
         ServerPlayer player = player(helper);
         ItemStack held = specimen("cow").copyWithCount(3);
         use(helper, player, held, VAT);
@@ -327,8 +328,8 @@ public final class RollGameTests {
         helper.assertValueEqual(player.getMainHandItem().getCount(), 2, "a full vat takes no second one");
         ItemStack crop = SpecimenItem
                 .of(Specimen.fresh(SpecimenKind.CROP, ResourceLocation.withDefaultNamespace("wheat")));
-        helper.assertFalse(GelVatBlockEntity.accepts(crop), "a crop specimen is not a mob");
-        helper.assertFalse(GelVatBlockEntity.accepts(specimen("wither")), "bosses are refused");
+        helper.assertFalse(GelVat.accepts(crop), "a crop specimen is not a mob");
+        helper.assertFalse(GelVat.accepts(specimen("wither")), "bosses are refused");
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         player.setShiftKeyDown(true);
         use(helper, player, ItemStack.EMPTY, VAT);
@@ -338,30 +339,22 @@ public final class RollGameTests {
         helper.succeed();
     }
 
-    /** A broken vat drops itself with its specimen, which comes back when it is placed again. */
+    /** A vat whose only block breaks drops the cage block and its specimen; nothing is lost. */
     private static void vatDropsSpecimen(GameTestHelper helper) {
-        GelVatBlockEntity vat = vatAt(helper, VAT, "cow");
+        GelVat vat = vatAt(helper, VAT, "cow");
         vat.setNextRoll(helper.getLevel().getGameTime() + 100);
         helper.getLevel().destroyBlock(helper.absolutePos(VAT), true);
-        List<ItemEntity> drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class,
-                new AABB(helper.absolutePos(VAT)).inflate(3),
-                entity -> entity.getItem().is(FarmsContent.GEL_VAT_ITEM.get()));
-        helper.assertValueEqual(drops.size(), 1, "dropped vats");
-        helper.assertTrue(vat.isRemoved(), "the vat is gone");
-        ItemStack item = drops.get(0).getItem().copy();
-        drops.get(0).discard();
-        BlockPos place = new BlockPos(5, 1, 1);
-        helper.setBlock(place.below(), Blocks.STONE);
-        var player = helper.makeMockPlayer(GameType.SURVIVAL);
-        player.setItemInHand(InteractionHand.MAIN_HAND, item);
-        BlockPos below = helper.absolutePos(place.below());
-        item.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
-                new BlockHitResult(Vec3.atCenterOf(below), Direction.UP, below, false)));
-        GelVatBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                place, GelVatBlockEntity.class);
-        helper.assertTrue(ItemStack.isSameItemSameComponents(placed.specimen(), specimen("cow")),
-                "the specimen came back");
-        helper.assertValueEqual(placed.nextRoll(), -1L, "a placed vat starts a fresh cycle");
+        AABB around = new AABB(helper.absolutePos(VAT)).inflate(3);
+        helper.assertValueEqual(
+                helper.getLevel()
+                        .getEntitiesOfClass(ItemEntity.class, around,
+                                entity -> entity.getItem().is(FarmsContent.VAT_CAGE_ITEM.get()))
+                        .size(),
+                1, "dropped cage blocks");
+        List<ItemEntity> specimens = helper.getLevel().getEntitiesOfClass(ItemEntity.class, around,
+                entity -> ItemStack.isSameItemSameComponents(entity.getItem(), specimen("cow")));
+        helper.assertValueEqual(specimens.size(), 1, "dropped specimens");
+        helper.assertFalse(vat.isAlive(), "the vat is gone");
         helper.succeed();
     }
 
@@ -380,15 +373,94 @@ public final class RollGameTests {
         return hub;
     }
 
-    /** A gel vat at {@code pos} holding a fresh specimen of {@code mob} (a vanilla id), or empty for null. */
-    static GelVatBlockEntity vatAt(GameTestHelper helper, BlockPos pos, @Nullable String mob) {
-        helper.setBlock(pos, FarmsContent.GEL_VAT.get());
-        GelVatBlockEntity vat = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                GelVatBlockEntity.class);
+    /**
+     * A gel vat whose cage starts at {@code pos}, the size {@code mob} (a vanilla id) needs, holding a fresh specimen
+     * of it, or a single empty cage block for null. The cage grows up and away from the lab tube at {@link #TUBE}: east
+     * and north from {@link #VAT}, west and south from {@link #VAT_2}. The test pack sizes cows 1x1x1
+     * ({@code vat_size/1x1x1}), so a cow vat is one block.
+     */
+    static GelVat vatAt(GameTestHelper helper, BlockPos pos, @Nullable String mob) {
+        VatSize size = mob == null ? new VatSize(1, 1) : sizeOf(mob);
+        GelVat vat = cage(helper, pos, size.width(), size.height(), pos.getX() >= 3 ? 1 : -1, pos.getZ() >= 2 ? 1 : -1);
         if (mob != null) {
             vat.setSpecimen(specimen(mob));
         }
         return vat;
+    }
+
+    /** The cage size a fresh specimen of the vanilla mob {@code mob} needs, tags included. */
+    static VatSize sizeOf(String mob) {
+        ResourceLocation id = ResourceLocation.withDefaultNamespace(mob);
+        float[] hitbox = VatSizes.hitbox(Specimen.fresh(SpecimenKind.MOB, id), BuiltInRegistries.ENTITY_TYPE.get(id));
+        return VatSize.of(hitbox[0], hitbox[1]);
+    }
+
+    /**
+     * Fills a box of cage blocks {@code width} by {@code width} across and {@code height} high from {@code pos}, along
+     * x by {@code dx} and along z by {@code dz} (1 or -1); returns its vat.
+     */
+    static GelVat cage(GameTestHelper helper, BlockPos pos, int width, int height, int dx, int dz) {
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                for (int z = 0; z < width; z++) {
+                    helper.setBlock(pos.offset(x * dx, y, z * dz), FarmsContent.VAT_CAGE.get());
+                }
+            }
+        }
+        return vat(helper, pos);
+    }
+
+    /** The vat's own tag in a core block's saved tag (Lib's {@code multiblock} record, its {@code state}). */
+    static CompoundTag savedState(CompoundTag saved) {
+        if (!saved.getCompound("multiblock").contains("state")) {
+            throw new net.minecraft.gametest.framework.GameTestAssertException("no saved vat in " + saved);
+        }
+        return saved.getCompound("multiblock").getCompound("state");
+    }
+
+    /** The vat of the cage block at {@code pos}; fails the test when there is none. */
+    static GelVat vat(GameTestHelper helper, BlockPos pos) {
+        GelVat vat = VatCage.vatAt(helper.getLevel(), helper.absolutePos(pos)).orElse(null);
+        if (vat == null) {
+            throw new net.minecraft.gametest.framework.GameTestAssertException("no gel vat at " + pos);
+        }
+        return vat;
+    }
+
+    /**
+     * Saves the vat's core block and loads it again as its chunk would: the core leaves Lib's index, a new block entity
+     * reads the saved tag and restores the vat. Returns the loaded vat, a new object.
+     */
+    static GelVat reload(GameTestHelper helper, GelVat vat) {
+        return reload(helper, vat, state -> {
+        });
+    }
+
+    /** {@link #reload}, with {@code edit} changing the vat's saved tag first. */
+    static GelVat reload(GameTestHelper helper, GelVat vat, Consumer<CompoundTag> edit) {
+        ServerLevel level = helper.getLevel();
+        BlockPos core = vat.corePos();
+        if (!(level.getBlockEntity(core) instanceof VatCageBlockEntity old)) {
+            throw new net.minecraft.gametest.framework.GameTestAssertException("no core block entity at " + core);
+        }
+        // A block placed this tick has not had its first tick, which gives Lib's core its level; the level skips the
+        // old block entity once it is replaced.
+        old.onLoad();
+        CompoundTag saved = old.saveWithFullMetadata(level.registryAccess());
+        edit.accept(savedState(saved));
+        old.onChunkUnloaded();
+        BlockEntity loaded = BlockEntity.loadStatic(core, old.getBlockState(), saved, level.registryAccess());
+        if (loaded == null) {
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the core did not load");
+        }
+        level.setBlockEntity(loaded);
+        // The level calls it on its next tick too; a second call changes nothing.
+        loaded.onLoad();
+        GelVat again = VatCage.vatAt(level, core).orElse(null);
+        if (again == null || again == vat) {
+            throw new net.minecraft.gametest.framework.GameTestAssertException("no reloaded vat at " + core);
+        }
+        return again;
     }
 
     static ItemStack specimen(String mob) {

@@ -13,7 +13,7 @@ import dev.silencebound.maxtech.farms.research.ResearchSetting;
 import dev.silencebound.maxtech.farms.sampler.SamplerItem;
 import dev.silencebound.maxtech.farms.sampler.SamplerUpgrades;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
-import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
+import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.farms.vat.RateMode;
 import dev.silencebound.maxtech.farms.vat.VatMenu;
 import dev.silencebound.maxtech.farms.vat.VatRateNote;
@@ -73,7 +73,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class ResearchGameTests {
-    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x5x4");
     private static final String ALWAYS = "success.curve;success.maxPercent;research.mode";
     private static final Map<String, Consumer<GameTestHelper>> TREE = Map.ofEntries(
             Map.entry("research_class_3_pauses_until_researched",
@@ -159,7 +159,7 @@ public final class ResearchGameTests {
     private static void classGate(GameTestHelper helper, String mob, DangerClass danger, Fluid medium, String entry) {
         LabHubBlockEntity hub = lab(helper, medium);
         UUID owner = UUID.randomUUID();
-        GelVatBlockEntity vat = ownedVat(helper, RollGameTests.VAT, mob, owner);
+        GelVat vat = ownedVat(helper, RollGameTests.VAT, mob, owner);
         long[] runs = new long[1];
         helper.startSequence().thenWaitUntil(() -> {
             helper.assertTrue(RollGameTests.rolls(helper).runs() >= 1, "the lab looked at the vat");
@@ -194,8 +194,8 @@ public final class ResearchGameTests {
     private static void batchCard(GameTestHelper helper) {
         LabHubBlockEntity hub = RollGameTests.lab(helper, 2000, 5000);
         UUID owner = UUID.randomUUID();
-        GelVatBlockEntity vat = ownedVat(helper, RollGameTests.VAT, "cow", owner);
-        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, 3));
+        GelVat vat = ownedVat(helper, RollGameTests.VAT, "cow", owner);
+        vat.slots().set(GelVat.UPGRADE_FIRST, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, 3));
         long perKill = FarmsServerConfig.rollsNutrientPerRoll();
         long muPerKill = FarmsServerConfig.rollsMuPerRoll();
         helper.startSequence()
@@ -230,8 +230,8 @@ public final class ResearchGameTests {
     private static void speedCard(GameTestHelper helper) {
         RollGameTests.lab(helper, 1000, 5000);
         UUID owner = UUID.randomUUID();
-        GelVatBlockEntity vat = ownedVat(helper, RollGameTests.VAT, "cow", owner);
-        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST + 1, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.SPEED, 3));
+        GelVat vat = ownedVat(helper, RollGameTests.VAT, "cow", owner);
+        vat.slots().set(GelVat.UPGRADE_FIRST + 1, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.SPEED, 3));
         int cycle = RollGameTests.cycle();
         int fast = cycle * 100 / FarmsServerConfig.upgradesSpeedPercent(3);
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a cycle started"))
@@ -255,9 +255,9 @@ public final class ResearchGameTests {
      */
     private static void disabledEntry(GameTestHelper helper) {
         RollGameTests.lab(helper, 1000, 5000);
-        GelVatBlockEntity vat = ownedVat(helper, RollGameTests.VAT, "cow", UUID.randomUUID());
-        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.SPEED, 5));
-        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST + 1, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.SPEED, 4));
+        GelVat vat = ownedVat(helper, RollGameTests.VAT, "cow", UUID.randomUUID());
+        vat.slots().set(GelVat.UPGRADE_FIRST, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.SPEED, 5));
+        vat.slots().set(GelVat.UPGRADE_FIRST + 1, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.SPEED, 4));
         helper.assertValueEqual(vat.lockedCards(), 2, "only speed IV is locked");
         helper.assertValueEqual(vat.speedPercent(), FarmsServerConfig.upgradesSpeedPercent(5), "speed V counts");
         helper.succeed();
@@ -267,8 +267,8 @@ public final class ResearchGameTests {
     private static void secondTeam(GameTestHelper helper) {
         lab(helper, NutrientFluids.ENRICHED_SOURCE.get());
         UUID first = UUID.randomUUID();
-        GelVatBlockEntity researched = ownedVat(helper, RollGameTests.VAT, "iron_golem", first);
-        GelVatBlockEntity other = ownedVat(helper, RollGameTests.VAT_2, "iron_golem", UUID.randomUUID());
+        GelVat researched = ownedVat(helper, RollGameTests.VAT, "iron_golem", first);
+        GelVat other = ownedVat(helper, RollGameTests.VAT_2, "iron_golem", UUID.randomUUID());
         helper.startSequence().thenWaitUntil(() -> {
             helper.assertTrue(waits(researched, "class_3"), "the first vat waits");
             helper.assertTrue(waits(other, "class_3"), "the second vat waits");
@@ -287,31 +287,17 @@ public final class ResearchGameTests {
     private static void savedPaused(GameTestHelper helper) {
         lab(helper, NutrientFluids.ENRICHED_SOURCE.get());
         UUID owner = UUID.randomUUID();
-        GelVatBlockEntity vat = ownedVat(helper, RollGameTests.VAT, "iron_golem", owner);
-        GelVatBlockEntity[] loaded = new GelVatBlockEntity[1];
+        GelVat vat = ownedVat(helper, RollGameTests.VAT, "iron_golem", owner);
+        GelVat[] loaded = new GelVat[1];
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(waits(vat, "class_3"), "the vat waits"))
                 .thenExecute(() -> {
-                    CompoundTag saved = vat.saveWithFullMetadata(helper.getLevel().registryAccess());
-                    helper.assertTrue(saved.contains("owner"), "the owner is saved");
-                    helper.setBlock(RollGameTests.VAT, Blocks.AIR);
-                    helper.assertFalse(waits(vat, "class_3"), "a removed vat waits no more");
-                    helper.setBlock(RollGameTests.VAT, FarmsContent.GEL_VAT.get());
-                    BlockPos pos = helper.absolutePos(RollGameTests.VAT);
-                    BlockEntity again = BlockEntity.loadStatic(pos, helper.getLevel().getBlockState(pos), saved,
-                            helper.getLevel().registryAccess());
-                    helper.getLevel().setBlockEntity(java.util.Objects.requireNonNull(again, "a vat"));
-                }).thenWaitUntil(() -> {
-                    loaded[0] = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                            RollGameTests.VAT, GelVatBlockEntity.class);
-                    helper.assertTrue(waits(loaded[0], "class_3"), "the loaded vat waits");
-                }).thenExecute(() -> {
+                    loaded[0] = RollGameTests.reload(helper, vat,
+                            saved -> helper.assertTrue(saved.contains("owner"), "the owner is saved"));
+                    helper.assertFalse(waits(vat, "class_3"), "an unloaded vat waits no more");
+                }).thenWaitUntil(() -> helper.assertTrue(waits(loaded[0], "class_3"), "the loaded vat waits"))
+                .thenExecute(() -> {
                     helper.assertValueEqual(loaded[0].ownerRecord().owner(), owner, "owner after the load");
                     helper.assertValueEqual(VatStatus.of(loaded[0]), VatStatus.NEEDS_RESEARCH, "status after the load");
-                    ItemStack dropped = loaded[0].toItemStack(helper.getLevel().registryAccess());
-                    CustomData data = dropped.get(DataComponents.BLOCK_ENTITY_DATA);
-                    helper.assertTrue(data != null && !data.isEmpty(), "the dropped vat carries block entity data");
-                    helper.assertFalse(java.util.Objects.requireNonNull(data).copyTag().contains("owner"),
-                            "the dropped vat names no owner");
                     grant(helper, owner, "mobs/containment_2");
                 }).thenWaitUntil(() -> helper.assertTrue(loaded[0].nextRoll() >= 0, "the loaded vat runs"))
                 .thenSucceed();
@@ -322,9 +308,8 @@ public final class ResearchGameTests {
         ServerPlayer player = RollGameTests.player(helper);
         try {
             helper.setBlock(RollGameTests.HUB, Blocks.STONE);
-            RollGameTests.use(helper, player, new ItemStack(FarmsContent.GEL_VAT_ITEM.get()), RollGameTests.HUB);
-            GelVatBlockEntity vat = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                    RollGameTests.HUB.above(), GelVatBlockEntity.class);
+            RollGameTests.use(helper, player, new ItemStack(FarmsContent.VAT_CAGE_ITEM.get()), RollGameTests.HUB);
+            GelVat vat = RollGameTests.vat(helper, RollGameTests.HUB.above());
             helper.assertValueEqual(vat.ownerRecord().owner(), player.getUUID(), "owner of a placed vat");
         } finally {
             helper.getLevel().getServer().getPlayerList().remove(player);
@@ -335,8 +320,8 @@ public final class ResearchGameTests {
     /** Research off: an unowned vat cultures class III and counts its batch card. */
     private static void off(GameTestHelper helper) {
         LabHubBlockEntity hub = lab(helper, NutrientFluids.ENRICHED_SOURCE.get());
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "iron_golem");
-        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, 3));
+        GelVat vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "iron_golem");
+        vat.slots().set(GelVat.UPGRADE_FIRST, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, 3));
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a cycle started"))
                 .thenExecute(() -> {
                     helper.assertValueEqual(FarmsResearch.setting(), ResearchSetting.OFF, "the setting");
@@ -360,10 +345,10 @@ public final class ResearchGameTests {
     private static void milestones(GameTestHelper helper) {
         RollGameTests.lab(helper, 2000, 5000);
         UUID owner = UUID.randomUUID();
-        GelVatBlockEntity vat = ownedVat(helper, RollGameTests.VAT, "cow", owner);
-        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, 1));
-        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST + 1, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, 3));
-        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST + 2, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.SPEED, 2));
+        GelVat vat = ownedVat(helper, RollGameTests.VAT, "cow", owner);
+        vat.slots().set(GelVat.UPGRADE_FIRST, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, 1));
+        vat.slots().set(GelVat.UPGRADE_FIRST + 1, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, 3));
+        vat.slots().set(GelVat.UPGRADE_FIRST + 2, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.SPEED, 2));
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a cycle started"))
                 .thenExecute(() -> {
                     helper.assertValueEqual(FarmsResearch.setting(), ResearchSetting.MILESTONES, "the setting");
@@ -391,7 +376,7 @@ public final class ResearchGameTests {
     private static void reload(GameTestHelper helper) {
         lab(helper, NutrientFluids.ENRICHED_SOURCE.get());
         UUID owner = UUID.randomUUID();
-        GelVatBlockEntity vat = ownedVat(helper, RollGameTests.VAT, "iron_golem", owner);
+        GelVat vat = ownedVat(helper, RollGameTests.VAT, "iron_golem", owner);
         grant(helper, owner, "mobs/milestone_2");
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(waits(vat, "class_3"), "the vat waits"))
                 .thenIdle(5).thenExecute(() -> {
@@ -411,7 +396,7 @@ public final class ResearchGameTests {
      */
     private static void turnOff(GameTestHelper helper) {
         lab(helper, NutrientFluids.ENRICHED_SOURCE.get());
-        GelVatBlockEntity vat = ownedVat(helper, RollGameTests.VAT, "iron_golem", UUID.randomUUID());
+        GelVat vat = ownedVat(helper, RollGameTests.VAT, "iron_golem", UUID.randomUUID());
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(waits(vat, "class_3"), "the vat waits"))
                 .thenIdle(5).thenExecute(() -> {
                     helper.assertValueEqual(vat.nextRoll(), -1L, "no cycle with the tree on");
@@ -434,7 +419,7 @@ public final class ResearchGameTests {
         UUID friend = UUID.randomUUID();
         UUID team = Teams.teamOf(friend);
         TeamSource source = player -> player.equals(owner) ? Optional.of(team) : Optional.empty();
-        GelVatBlockEntity vat = ownedVat(helper, RollGameTests.VAT, "iron_golem", owner);
+        GelVat vat = ownedVat(helper, RollGameTests.VAT, "iron_golem", owner);
         grant(helper, friend, "mobs/containment_2");
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(waits(vat, "class_3"), "the vat waits"))
                 .thenIdle(5).thenExecute(() -> {
@@ -457,9 +442,9 @@ public final class ResearchGameTests {
     private static void twoCards(GameTestHelper helper) {
         RollGameTests.lab(helper, 2000, 5000);
         UUID owner = UUID.randomUUID();
-        GelVatBlockEntity vat = ownedVat(helper, RollGameTests.VAT, "cow", owner);
-        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, 3));
-        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST + 1, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.SPEED, 3));
+        GelVat vat = ownedVat(helper, RollGameTests.VAT, "cow", owner);
+        vat.slots().set(GelVat.UPGRADE_FIRST, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, 3));
+        vat.slots().set(GelVat.UPGRADE_FIRST + 1, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.SPEED, 3));
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a cycle started"))
                 .thenExecute(() -> {
                     helper.assertValueEqual(vat.lockedCards(), 3, "both cards are locked");
@@ -485,7 +470,7 @@ public final class ResearchGameTests {
     private static void rateLocked(GameTestHelper helper) {
         LabHubBlockEntity hub = RollGameTests.lab(helper, 2000, 5000);
         UUID owner = UUID.randomUUID();
-        GelVatBlockEntity vat = ownedVat(helper, RollGameTests.VAT, "cow", owner);
+        GelVat vat = ownedVat(helper, RollGameTests.VAT, "cow", owner);
         vat.setChosenRate(RateMode.BOOST);
         int cycle = RollGameTests.cycle();
         int fast = cycle * 100 / FarmsServerConfig.ratesBoostSpeedPercent();
@@ -535,7 +520,7 @@ public final class ResearchGameTests {
     private static void xpStore(GameTestHelper helper) {
         LabHubBlockEntity hub = RollGameTests.lab(helper, 2000, 5000);
         UUID owner = UUID.randomUUID();
-        GelVatBlockEntity vat = ownedVat(helper, RollGameTests.VAT, "cow", owner);
+        GelVat vat = ownedVat(helper, RollGameTests.VAT, "cow", owner);
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a cycle started"))
                 .thenExecute(() -> {
                     helper.assertFalse(vat.storesXp(), "the vat stores no experience");
@@ -650,10 +635,11 @@ public final class ResearchGameTests {
         return hub;
     }
 
-    private static GelVatBlockEntity ownedVat(GameTestHelper helper, BlockPos pos, String mob, UUID owner) {
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, pos, null);
-        vat.setOwner(GelVatBlockEntity.ownedBy(owner));
-        vat.setSpecimen(RollGameTests.specimen(mob));
+    private static GelVat ownedVat(GameTestHelper helper, BlockPos pos, String mob, UUID owner) {
+        GelVat vat = RollGameTests.vatAt(helper, pos, mob);
+        ItemStack specimen = vat.take();
+        vat.setOwner(GelVat.ownedBy(owner));
+        vat.setSpecimen(specimen);
         return vat;
     }
 
@@ -664,7 +650,7 @@ public final class ResearchGameTests {
         helper.assertValueEqual(result, Research.Result.DONE, "granting " + entry);
     }
 
-    private static boolean waits(GelVatBlockEntity vat, String unlock) {
+    private static boolean waits(GelVat vat, String unlock) {
         return Waiters.isWaiting(ResearchTrees.gate(FarmsResearch.TREE, MaxtechFarms.id(unlock)), vat);
     }
 
@@ -678,11 +664,10 @@ public final class ResearchGameTests {
 
     /** The rate line a client's vat screen gets. */
     @SuppressWarnings("removal") // GameTestHelper's only way to a ServerPlayer with a connection; no replacement yet
-    private static VatRateNote rateNoteShown(GameTestHelper helper, GelVatBlockEntity vat) {
+    private static VatRateNote rateNoteShown(GameTestHelper helper, GelVat vat) {
         ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
                 .makeMockServerPlayerInLevel(helper);
-        try (MenuTesting.Session<GelVatBlockEntity> session = MenuTesting.open(VatMenu.SWITCH.definition, player,
-                vat)) {
+        try (MenuTesting.Session<GelVat> session = MenuTesting.open(VatMenu.SWITCH.definition, player, vat)) {
             session.tick();
             return session.clientValues().get(VatMenu.SWITCH.rateNote);
         } finally {
@@ -692,11 +677,10 @@ public final class ResearchGameTests {
 
     /** The locked card count a client's vat screen gets. */
     @SuppressWarnings("removal") // GameTestHelper's only way to a ServerPlayer with a connection; no replacement yet
-    private static int lockedCardsShown(GameTestHelper helper, GelVatBlockEntity vat) {
+    private static int lockedCardsShown(GameTestHelper helper, GelVat vat) {
         ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
                 .makeMockServerPlayerInLevel(helper);
-        try (MenuTesting.Session<GelVatBlockEntity> session = MenuTesting.open(VatMenu.SWITCH.definition, player,
-                vat)) {
+        try (MenuTesting.Session<GelVat> session = MenuTesting.open(VatMenu.SWITCH.definition, player, vat)) {
             session.tick();
             return session.clientValues().get(VatMenu.SWITCH.lockedCards);
         } finally {

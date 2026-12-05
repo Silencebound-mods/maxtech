@@ -13,9 +13,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The gel vat's sensor reading through Lib's logic api: a sensor facing a vat (Storage's, when it is installed) can
- * read how far the vat's current cycle is. Farms needs no logic mod for this; without one the reading is never asked
- * for.
+ * The gel vat's sensor reading through Lib's logic api: a sensor facing any block of a vat (Storage's, when it is
+ * installed) can read how far the vat's current cycle is. Farms needs no logic mod for this; without one the reading is
+ * never asked for.
  */
 public final class VatReadings {
     /** The name key of {@link #PROGRESS}. */
@@ -27,7 +27,7 @@ public final class VatReadings {
      * roll's time and the cycle time at the vat's current rate, so a rate or upgrade change mid-cycle can jump it.
      */
     public static final SensorReading PROGRESS = new SensorReading(MaxtechFarms.id("vat_progress"), PROGRESS_KEY,
-            state -> state.is(FarmsContent.GEL_VAT.get()), VatReadings::progress);
+            state -> state.is(FarmsContent.VAT_CAGE.get()), VatReadings::progress);
 
     private VatReadings() {
     }
@@ -38,7 +38,8 @@ public final class VatReadings {
     }
 
     static long progress(ServerLevel level, BlockPos pos, BlockState state, @Nullable BlockEntity blockEntity) {
-        if (!(blockEntity instanceof GelVatBlockEntity vat) || vat.nextRoll() < 0) {
+        GelVat vat = VatCage.vatAt(level, pos).orElse(null);
+        if (vat == null || vat.nextRoll() < 0) {
             return 0;
         }
         DangerClass danger = vat.dangerClass();

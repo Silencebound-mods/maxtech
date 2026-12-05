@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.farms.neoforge.gametest;
 
+import dev.silencebound.maxtech.farms.vat.VatCage;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
@@ -10,7 +11,7 @@ import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.research.FarmsResearch;
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.farms.mixer.MixerBlockEntity;
-import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
+import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.farms.vat.VatStatus;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
@@ -93,8 +94,8 @@ public final class ShowcaseGameTests {
         Showcase.Build build = Showcase.build(level, origin, List.of(ShowcaseStation.UPGRADES), player);
         helper.assertTrue(build.warnings().isEmpty(), "builder warnings: " + build.warnings());
         BlockPos pad = origin;
-        GelVatBlockEntity speed = vat(helper, pad.offset(5, 0, 4));
-        GelVatBlockEntity boost = vat(helper, pad.offset(8, 0, 10));
+        GelVat speed = vat(helper, pad.offset(5, 0, 4));
+        GelVat boost = vat(helper, pad.offset(8, 0, 10));
         helper.assertValueEqual(speed.ownerRecord().owner(), player.getUUID(), "the player owns the speed vat");
         helper.assertValueEqual(boost.ownerRecord().owner(), player.getUUID(), "the player owns the Boost vat");
         helper.assertValueEqual(speed.lockedCards(), 1, "speed III is not researched yet");
@@ -215,13 +216,11 @@ public final class ShowcaseGameTests {
             }
             expect(helper, vat(helper, xp.offset(6, 0, 5)), VatStatus.RUNNING, "xp vat");
         }).thenExecute(() -> {
-            helper.assertTrue(vat(helper, upgrades.offset(5, 0, 4)).slots().stack(GelVatBlockEntity.UPGRADE_FIRST)
+            helper.assertTrue(vat(helper, upgrades.offset(5, 0, 4)).slots().stack(GelVat.UPGRADE_FIRST)
                     .getItem() instanceof VatUpgradeItem, "the speed vat holds a card");
-            helper.assertTrue(
-                    vat(helper, drops.offset(4, 0, 3)).slots().stack(GelVatBlockEntity.UPGRADE_FIRST).isEmpty(),
+            helper.assertTrue(vat(helper, drops.offset(4, 0, 3)).slots().stack(GelVat.UPGRADE_FIRST).isEmpty(),
                     "the first wither skeleton vat has no card");
-            helper.assertFalse(
-                    vat(helper, drops.offset(4, 0, 7)).slots().stack(GelVatBlockEntity.UPGRADE_FIRST).isEmpty(),
+            helper.assertFalse(vat(helper, drops.offset(4, 0, 7)).slots().stack(GelVat.UPGRADE_FIRST).isEmpty(),
                     "the second one has the player-kill card");
             helper.assertTrue(hub(helper, xp.offset(4, 0, 6)).storedXp() > 0, "the hub holds experience");
             MixerBlockEntity refusing = mixer(helper, lab.offset(8, 0, 4));
@@ -251,12 +250,16 @@ public final class ShowcaseGameTests {
         }).thenSucceed();
     }
 
-    private static void expect(GameTestHelper helper, GelVatBlockEntity vat, VatStatus status, String what) {
+    private static void expect(GameTestHelper helper, GelVat vat, VatStatus status, String what) {
         helper.assertValueEqual(VatStatus.of(vat), status, what);
     }
 
-    private static GelVatBlockEntity vat(GameTestHelper helper, BlockPos pos) {
-        return entity(helper, pos, GelVatBlockEntity.class);
+    private static GelVat vat(GameTestHelper helper, BlockPos pos) {
+        GelVat vat = VatCage.vatAt(helper.getLevel(), pos).orElse(null);
+        if (vat == null) {
+            throw new net.minecraft.gametest.framework.GameTestAssertException("no gel vat at " + pos);
+        }
+        return vat;
     }
 
     private static LabHubBlockEntity hub(GameTestHelper helper, BlockPos pos) {

@@ -6,6 +6,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Changed
+- The gel vat is now a multiblock of gel vat cage blocks (`maxtech_farms:vat_cage`, four from glass and iron nuggets; placeholder recipe and textures): touching cage blocks form one vat with one specimen. It runs only when the cage is exactly the box its mob needs, the sampled hitbox rounded up (chicken 1x1x1, creeper 1x1x2, enderman 1x1x3, spider 2x2x1, a baby zombie 1x1x1); otherwise it idles with a need line ("Enderman needs 1x1x3"). Packs set a mob's size with entity type tags `maxtech_farms:vat_size/<w>x<w>x<h>`. `vat.maxSize` (5) caps each side; a bigger mob needs the new shrink card (placeholder recipe) and is shrunk evenly (a dragon to 5x5x3). The screen opens from any cage block, a lab tube joins any of them, the bottom ring lights in the vat's state colour and gel fills the box. Breaking blocks keeps the contents in what is left; the specimen and cards drop when the last block breaks or two vats merge. The old `gel_vat` block is gone, with no migration. Specimens now record the sampled mob's size, so specimens of different sizes no longer stack.
 - The gel vat's upgrade cards and slots run on Lib's upgrade api (`lib.api.upgrade`); numbers, stacking, caps, item ids and saves are unchanged. The cards' tooltips are now built with Lib's tooltip builder, with the same text.
 
 ### Added

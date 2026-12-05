@@ -17,7 +17,7 @@
     }
   ],
   "branch": "containment",
-  "icon": "maxtech_farms:gel_vat",
+  "icon": "maxtech_farms:vat_cage",
   "order": 3,
   "requires": [
     "maxtech_farms:mobs/containment_2",

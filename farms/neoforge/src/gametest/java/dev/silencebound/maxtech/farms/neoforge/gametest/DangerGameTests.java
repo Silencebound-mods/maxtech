@@ -1,5 +1,8 @@
 package dev.silencebound.maxtech.farms.neoforge.gametest;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
+
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.HubStorage;
@@ -9,7 +12,7 @@ import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
 import dev.silencebound.maxtech.farms.specimen.DangerClasses;
-import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
+import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import java.util.Arrays;
 import java.util.List;
@@ -40,7 +43,7 @@ import org.jspecify.annotations.Nullable;
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class DangerGameTests {
-    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x5x4");
     /** Passes the fixed-seed test repeats. */
     private static final int PASSES = 16;
 
@@ -241,7 +244,7 @@ public final class DangerGameTests {
     private static void band(GameTestHelper helper, MediumTier tier, @Nullable String refused, String allowed) {
         LabHubBlockEntity hub = RollGameTests.lab(helper, 1000, 5000);
         hub.storage().tank().set(FluidKey.of(NutrientFluids.of(tier).source().get()), 1000);
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, RollGameTests.VAT, refused == null ? allowed : refused);
+        GelVat vat = RollGameTests.vatAt(helper, RollGameTests.VAT, refused == null ? allowed : refused);
         int wait = refused == null ? 0 : FarmsServerConfig.rollsCycleTicks(DangerClass.V) + 20;
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a cycle started"))
                 .thenIdle(wait).thenExecute(() -> {
@@ -250,7 +253,13 @@ public final class DangerGameTests {
                     helper.assertValueEqual(hub.storage().tank().amount(), 1000L, "medium paid");
                     helper.assertValueEqual(hub.energy().stored(), 5000L, "MU paid");
                     if (refused != null) {
-                        vat.setSpecimen(RollGameTests.specimen(allowed));
+                        // A cage of the allowed mob's size in place of the refused one's.
+                        vat.take();
+                        for (BlockPos member : BlockPos.betweenClosed(vat.minCorner(),
+                                vat.minCorner().offset(vat.sizeX() - 1, vat.sizeY() - 1, vat.sizeZ() - 1))) {
+                            helper.getLevel().setBlockAndUpdate(member, Blocks.AIR.defaultBlockState());
+                        }
+                        RollGameTests.vatAt(helper, RollGameTests.VAT, allowed);
                     }
                 }).thenWaitUntil(() -> helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L,
                         allowed + " rolled with " + tier + " medium"))
@@ -260,7 +269,7 @@ public final class DangerGameTests {
     /** Without any medium nothing runs, not even a free roll. */
     private static void noMediumRunsNothing(GameTestHelper helper) {
         LabHubBlockEntity hub = RollGameTests.lab(helper, 0, 5000);
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
+        GelVat vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a cycle started"))
                 .thenIdle(FarmsServerConfig.rollsCycleTicks(DangerClass.I) + 20).thenExecute(() -> {
                     helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 0L, "rolls without medium");

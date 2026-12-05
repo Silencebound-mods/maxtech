@@ -15,14 +15,17 @@ import net.minecraft.world.item.TooltipFlag;
 /**
  * A gel vat upgrade card of one kind and tier, for the vat's upgrade slots (Farms PRD 9), on Lib's upgrade api: speed
  * shortens the cycle, batch multiplies the kills per cycle and with them the cost, player-kill lets the drops in
- * {@code maxtech_farms:player_kill_drops} roll. The kinds' values, stacking and caps are in {@link VatUpgrades}.
+ * {@code maxtech_farms:player_kill_drops} roll, shrink lets a mob bigger than the vat size cap grow shrunk. The kinds'
+ * values, stacking and caps are in {@link VatUpgrades}.
  */
 public class VatUpgradeItem extends Item implements UpgradeCard {
     /** What an upgrade changes, with its highest tier. */
     public enum Kind {
         SPEED("speed", CycleNumbers.SPEED_TIERS), BATCH("batch", CycleNumbers.BATCH_TIERS),
         /** Lets the vat's player-kill drops roll; one tier, cards add their chance. */
-        PLAYER_KILL("player_kill", 1);
+        PLAYER_KILL("player_kill", 1),
+        /** Lets a mob bigger than {@code vat.maxSize} grow shrunk to fit ({@link VatSize#shrunk}); one tier. */
+        SHRINK("shrink", 1);
 
         private final String id;
         private final int maxTier;
@@ -48,6 +51,7 @@ public class VatUpgradeItem extends Item implements UpgradeCard {
                 case SPEED -> VatUpgrades.SPEED;
                 case BATCH -> VatUpgrades.BATCH;
                 case PLAYER_KILL -> VatUpgrades.PLAYER_KILL;
+                case SHRINK -> VatUpgrades.SHRINK;
             };
         }
     }
