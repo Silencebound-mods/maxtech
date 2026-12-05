@@ -20,8 +20,9 @@ import org.jspecify.annotations.Nullable;
  * requires the one before it. The first row has no options, so it is complete from the start. Only the Mobs tab has
  * entries so far.
  * <p>
- * Which unlock sits in which cell, and every cost, is a first proposal (FM3 page, 2026-12-05); the numbers are data,
- * scaled by {@code research.costMultiplier}. Entry ids and unlock ids are saved and must stay stable.
+ * Which unlock sits in which cell, and every cost (bench cells: inputs, time, MU, medium and the specimen), is a first
+ * proposal (FM3 page, 2026-12-05); the numbers are data, scaled by {@code research.costMultiplier}. Entry ids and
+ * unlock ids are saved and must stay stable.
  */
 public final class ResearchEntries {
     /** The Mobs tab. */
@@ -46,17 +47,19 @@ public final class ResearchEntries {
 
         cell(entries, MOBS, "output", 1, "lab_hub", null);
         cell(entries, MOBS, "output", 2, "vat_batch_upgrade_1",
-                experiment(1200, 20_000, input("c:ingots/gold", 8), input("c:dusts/redstone", 16)), "batch_1",
-                "batch_2", "rate_boost", "rate_auto", "player_kill");
+                experiment(1200, 20_000, 2000, need(0, 2), input("c:ingots/gold", 8), input("c:dusts/redstone", 16)),
+                "batch_1", "batch_2", "rate_boost", "rate_auto", "player_kill");
         cell(entries, MOBS, "output", 3, "vat_batch_upgrade_3",
-                experiment(2400, 100_000, input("c:gems/diamond", 4), input("c:ender_pearls", 8)), "batch_3", "batch_4",
-                "xp_store");
+                experiment(2400, 100_000, 8000, need(0, 4), input("c:gems/diamond", 4), input("c:ender_pearls", 8)),
+                "batch_3", "batch_4", "xp_store");
 
         cell(entries, MOBS, "containment", 1, "vat_cage", null);
         cell(entries, MOBS, "containment", 2, "vat_cage",
-                experiment(1200, 20_000, input("c:ingots/iron", 16), input("c:glass_blocks", 8)), "class_3");
+                experiment(1200, 20_000, 2000, need(2, 3), input("c:ingots/iron", 16), input("c:glass_blocks", 8)),
+                "class_3");
         cell(entries, MOBS, "containment", 3, "vat_cage",
-                experiment(2400, 100_000, input("c:obsidians", 16), input("c:gems/diamond", 4)), "class_4", "class_5");
+                experiment(2400, 100_000, 8000, need(3, 5), input("c:obsidians", 16), input("c:gems/diamond", 4)),
+                "class_4", "class_5");
 
         cell(entries, MOBS, "sampling", 1, "sampler", null);
         cell(entries, MOBS, "sampling", 2, "sampler_range_upgrade_2", new PointsOption(150), "sampler_range_2",
@@ -93,8 +96,13 @@ public final class ResearchEntries {
                 requires, option == null ? List.of() : List.of(option), granted, true));
     }
 
-    private static ExperimentOption experiment(int ticks, long mu, ExperimentOption.Input... inputs) {
-        return new ExperimentOption(List.of(inputs), ticks, mu);
+    private static ExperimentOption experiment(int ticks, long mu, long medium, ExperimentOption.SpecimenNeed specimen,
+            ExperimentOption.Input... inputs) {
+        return new ExperimentOption(List.of(inputs), ticks, mu, medium, Optional.of(specimen));
+    }
+
+    private static ExperimentOption.SpecimenNeed need(int dangerClass, int generation) {
+        return new ExperimentOption.SpecimenNeed(dangerClass, generation);
     }
 
     private static ExperimentOption.Input input(String tag, int count) {

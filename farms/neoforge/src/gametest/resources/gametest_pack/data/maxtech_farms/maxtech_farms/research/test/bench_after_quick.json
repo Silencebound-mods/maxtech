@@ -1,0 +1,19 @@
+{
+  "tab": "test",
+  "branch": "test",
+  "tier": 1,
+  "requires": [
+    "maxtech_farms:test/bench_quick"
+  ],
+  "any_of": [
+    {
+      "type": "experiment",
+      "inputs": [
+        {
+          "item": "minecraft:iron_ingot"
+        }
+      ],
+      "ticks": 40
+    }
+  ]
+}

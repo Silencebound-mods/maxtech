@@ -12,7 +12,12 @@
           "item": "#c:glass_blocks"
         }
       ],
+      "medium": 2000,
       "mu": 20000,
+      "specimen": {
+        "class": 2,
+        "generation": 3
+      },
       "ticks": 1200
     }
   ],

@@ -82,6 +82,11 @@ final class FarmsRecipeProvider extends RecipeProvider {
                 .define('C', Tags.Items.INGOTS_COPPER).define('B', Tags.Items.BUCKETS_EMPTY)
                 .define('R', Tags.Items.DUSTS_REDSTONE).unlockedBy("has_copper", has(Tags.Items.INGOTS_COPPER))
                 .save(output);
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, FarmsContent.EXPERIMENT_BENCH_ITEM.get()).pattern("GVG")
+                .pattern("CTC").pattern("IRI").define('G', Tags.Items.GLASS_BLOCKS).define('V', FarmsContent.VIAL.get())
+                .define('C', Tags.Items.INGOTS_COPPER).define('T', LabTubes.TUBE.item().get())
+                .define('I', Tags.Items.INGOTS_IRON).define('R', Tags.Items.DUSTS_REDSTONE)
+                .unlockedBy("has_lab_tube", has(LabTubes.TUBE.item().get())).save(output);
         // Cheap, as iron bars and glass are: a ghast's vat takes 64 blocks; the cost is in the medium and the cards.
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, FarmsContent.VAT_CAGE_ITEM.get(), 4).pattern("NGN")
                 .pattern("G G").pattern("NGN").define('G', Tags.Items.GLASS_BLOCKS).define('N', Tags.Items.NUGGETS_IRON)

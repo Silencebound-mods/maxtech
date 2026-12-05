@@ -31,6 +31,7 @@ public final class FarmsCreativeTab {
                         output.accept(LabTubes.TUBE.item().get());
                         output.accept(FarmsContent.VAT_CAGE_ITEM.get());
                         output.accept(FarmsContent.MIXER_ITEM.get());
+                        output.accept(FarmsContent.EXPERIMENT_BENCH_ITEM.get());
                         output.accept(FarmsContent.CANISTER_SMALL.get());
                         output.accept(FarmsContent.CANISTER_MEDIUM.get());
                         output.accept(FarmsContent.CANISTER_LARGE.get());

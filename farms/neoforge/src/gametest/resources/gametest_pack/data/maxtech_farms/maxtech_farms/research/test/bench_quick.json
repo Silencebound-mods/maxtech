@@ -1,0 +1,26 @@
+{
+  "tab": "test",
+  "branch": "test",
+  "tier": 1,
+  "any_of": [
+    {
+      "type": "experiment",
+      "inputs": [
+        {
+          "item": "minecraft:iron_ingot",
+          "count": 2
+        },
+        {
+          "item": "#c:ingots/gold",
+          "count": 1
+        }
+      ],
+      "ticks": 100,
+      "mu": 1000,
+      "medium": 500,
+      "specimen": {
+        "class": 1
+      }
+    }
+  ]
+}

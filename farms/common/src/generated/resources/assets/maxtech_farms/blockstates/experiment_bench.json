@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "maxtech_farms:block/experiment_bench",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "maxtech_farms:block/experiment_bench"
+    },
+    "facing=south": {
+      "model": "maxtech_farms:block/experiment_bench",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "maxtech_farms:block/experiment_bench",
+      "y": 270
+    }
+  }
+}

@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.lab;
 
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
+import dev.silencebound.maxtech.farms.bench.ExperimentBenchBlockEntity;
 import dev.silencebound.maxtech.farms.mixer.MixerBlockEntity;
 import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.farms.vat.VatCage;
@@ -40,6 +41,7 @@ final class LabNetworkLogic implements NetworkLogic {
     private final ObjectArrayList<FluidPortBlockEntity> ports = new ObjectArrayList<>();
     private final ObjectArrayList<MixerBlockEntity> mixers = new ObjectArrayList<>();
     private final ObjectArrayList<GelVat> vats = new ObjectArrayList<>();
+    private final ObjectArrayList<ExperimentBenchBlockEntity> benches = new ObjectArrayList<>();
     private @Nullable NetworkGraph graph;
 
     LabNetworkLogic(ServerLevel level) {
@@ -119,14 +121,15 @@ final class LabNetworkLogic implements NetworkLogic {
     }
 
     /**
-     * Looks at every tube's neighbours for hubs, ports, mixers and vats, marks the tube faces towards them and hands
-     * what it found to the lab. Runs on topology and neighbour events only.
+     * Looks at every tube's neighbours for hubs, ports, mixers, benches and vats, marks the tube faces towards them and
+     * hands what it found to the lab. Runs on topology and neighbour events only.
      */
     private void rescan(Network network, LabNetwork lab) {
         hubs.clear();
         ports.clear();
         mixers.clear();
         vats.clear();
+        benches.clear();
         for (LongIterator it = network.nodes().iterator(); it.hasNext();) {
             long pos = it.nextLong();
             if (!Conduits.isChunkPresent(level, BlockPos.getX(pos), BlockPos.getZ(pos))) {
@@ -137,11 +140,12 @@ final class LabNetworkLogic implements NetworkLogic {
                 scanTube(tube, pos);
             }
         }
-        lab.update(hubs, ports, mixers, vats);
+        lab.update(hubs, ports, mixers, vats, benches);
         hubs.clear();
         ports.clear();
         mixers.clear();
         vats.clear();
+        benches.clear();
         lab.refreshContents(graph());
     }
 
@@ -182,6 +186,11 @@ final class LabNetworkLogic implements NetworkLogic {
                 faces |= bit;
                 if (!mixers.contains(mixer)) {
                     mixers.add(mixer);
+                }
+            } else if (neighbour instanceof ExperimentBenchBlockEntity bench && !bench.isRemoved()) {
+                faces |= bit;
+                if (!benches.contains(bench)) {
+                    benches.add(bench);
                 }
             } else if (neighbour instanceof VatCageBlockEntity cage && !cage.isRemoved()) {
                 // Any block of a cage joins its vat; a lab counts each vat once, however many blocks touch its tubes.
