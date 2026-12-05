@@ -26,12 +26,12 @@ import dev.silencebound.maxtech.lib.api.research.ResearchTree;
 import dev.silencebound.maxtech.lib.api.research.ResearchTrees;
 import dev.silencebound.maxtech.lib.api.research.Waiters;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
+import dev.silencebound.maxtech.lib.api.team.TeamSource;
+import dev.silencebound.maxtech.lib.api.team.Teams;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestData;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
-import dev.silencebound.maxtech.lib.api.team.TeamSource;
-import dev.silencebound.maxtech.lib.api.team.Teams;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -39,9 +39,8 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.world.item.component.CustomData;
 import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
@@ -54,11 +53,12 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
@@ -573,8 +573,13 @@ public final class ResearchGameTests {
                     SamplerUpgrades.rangeBonusPercent(3) / 100.0, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
             player.getInventory().setItem(1, new ItemStack(FarmsContent.VIAL.get(), 4));
             Zombie zombie = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new Vec3(3.5, 1, 1.5));
+            // Base reach is 3: tier I (+50%) reaches 4.5, tier II (+100%) 6. The far zombie is between.
+            Zombie far = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new Vec3(7.0, 1, 1.5));
             helper.assertValueEqual(SamplerUpgrades.researchedTier(player, SamplerUpgrades.Kind.RANGE, 3), 1,
                     "range tier before research: only the first has no gate");
+            helper.assertFalse(
+                    SamplerItem.startSampling(player, InteractionHand.MAIN_HAND, far, false).consumesAction(),
+                    "far mob refused while the range cell is locked");
             helper.assertValueEqual(started(helper, player, zombie), SamplerItem.BASE_USE_TICKS,
                     "scan duration before research");
             grant(helper, player.getUUID(), "mobs/sampling_2");
@@ -584,6 +589,8 @@ public final class ResearchGameTests {
                     "scan speed tier once researched");
             helper.assertValueEqual(started(helper, player, zombie), SamplerUpgrades.useTicks(sampler, 2),
                     "scan duration once researched");
+            helper.assertValueEqual(started(helper, player, far), SamplerUpgrades.useTicks(sampler, 2),
+                    "far mob sampled once the range cell is researched");
         } finally {
             helper.getLevel().getServer().getPlayerList().remove(player);
         }
