@@ -3,6 +3,7 @@
     "maxtech_farms:lab_hub",
     "maxtech_farms:fluid_port",
     "maxtech_farms:mixer",
-    "maxtech_farms:vat_cage"
+    "maxtech_farms:vat_cage",
+    "maxtech_farms:experiment_bench"
   ]
 }

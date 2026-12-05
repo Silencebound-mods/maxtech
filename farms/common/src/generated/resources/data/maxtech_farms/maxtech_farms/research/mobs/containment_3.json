@@ -12,7 +12,12 @@
           "item": "#c:gems/diamond"
         }
       ],
+      "medium": 8000,
       "mu": 100000,
+      "specimen": {
+        "class": 3,
+        "generation": 5
+      },
       "ticks": 2400
     }
   ],

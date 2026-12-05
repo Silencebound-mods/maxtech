@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.farms.lab;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.FarmsTasks;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
+import dev.silencebound.maxtech.farms.bench.ExperimentBenchBlockEntity;
 import dev.silencebound.maxtech.farms.mixer.MixerBlockEntity;
 import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitContents;
@@ -58,6 +59,9 @@ import org.jspecify.annotations.Nullable;
  * step follows the tank with a margin ({@link TubeFill}), and the tubes are set again only when the fluid or the step
  * changes. The second lane (output flowing back) stays off until output moves through the lab.
  * <p>
+ * Experiment benches beside the tubes run on the hub's MU and medium; the lab tells them when the hub, its tank or the
+ * config changes, so a paused run needs no timer.
+ * <p>
  * The gel vats beside the tubes are the lab's specimens; {@link #rolls()} rolls them all in one batched pass per cycle
  * into the hub's output. A vat beside two lab networks belongs to the first that took it. Server thread only.
  */
@@ -73,6 +77,7 @@ public final class LabNetwork {
     private final ObjectArrayList<FluidPortBlockEntity> ports = new ObjectArrayList<>();
     private final ObjectArrayList<MixerBlockEntity> mixers = new ObjectArrayList<>();
     private final ObjectArrayList<GelVat> vats = new ObjectArrayList<>();
+    private final ObjectArrayList<ExperimentBenchBlockEntity> benches = new ObjectArrayList<>();
     /** Placement time, then position. */
     private static final Comparator<GelVat> PLACEMENT_ORDER = Comparator.comparingLong(GelVat::placedAt)
             .thenComparingLong(GelVat::core);
@@ -108,6 +113,7 @@ public final class LabNetwork {
         for (LabNetwork lab : List.copyOf(LIVE)) {
             if (lab.isAlive()) {
                 lab.rolls.changed();
+                lab.benchesChanged();
             }
         }
     }
@@ -157,6 +163,18 @@ public final class LabNetwork {
     /** Mixers powered by this lab's energy network. */
     public int mixerCount() {
         return mixers.size();
+    }
+
+    /** Experiment benches beside this lab's tubes. */
+    public int benchCount() {
+        return benches.size();
+    }
+
+    /** Tells every bench of the lab that its hub, the hub's tank or the config changed. */
+    private void benchesChanged() {
+        for (int i = 0; i < benches.size(); i++) {
+            benches.get(i).labChanged();
+        }
     }
 
     /** Gel vats in this lab. */
@@ -323,7 +341,8 @@ public final class LabNetwork {
      * let go.
      */
     void update(ObjectArrayList<LabHubBlockEntity> hubs, ObjectArrayList<FluidPortBlockEntity> found,
-            ObjectArrayList<MixerBlockEntity> foundMixers, ObjectArrayList<GelVat> foundVats) {
+            ObjectArrayList<MixerBlockEntity> foundMixers, ObjectArrayList<GelVat> foundVats,
+            ObjectArrayList<ExperimentBenchBlockEntity> foundBenches) {
         dirty = false;
         LabHubBlockEntity chosen = null;
         boolean chosenRunning = false;
@@ -384,6 +403,19 @@ public final class LabNetwork {
             MixerBlockEntity mixer = foundMixers.get(i);
             mixer.setLab(this, true);
             mixers.add(mixer);
+        }
+        for (int i = 0; i < benches.size(); i++) {
+            ExperimentBenchBlockEntity old = benches.get(i);
+            if (!foundBenches.contains(old)) {
+                old.setLab(this, false);
+            }
+        }
+        benches.clear();
+        for (int i = 0; i < foundBenches.size(); i++) {
+            ExperimentBenchBlockEntity bench = foundBenches.get(i);
+            // Also after a hub change: a bench waiting for a hub looks again.
+            bench.setLab(this, true);
+            benches.add(bench);
         }
         boolean hadVats = !vats.isEmpty();
         for (int i = 0; i < vats.size(); i++) {
@@ -450,6 +482,9 @@ public final class LabNetwork {
      * filling or draining by small amounts costs one comparison. Called by the hub only.
      */
     public void hubTankChanged(LabHubBlockEntity changed) {
+        if (changed == hub) {
+            benchesChanged();
+        }
         if (changed != hub || changed != shownHub) {
             return;
         }
@@ -537,6 +572,10 @@ public final class LabNetwork {
             mixers.get(i).setLab(this, false);
         }
         mixers.clear();
+        for (int i = 0; i < benches.size(); i++) {
+            benches.get(i).setLab(this, false);
+        }
+        benches.clear();
         for (int i = 0; i < vats.size(); i++) {
             vats.get(i).setLab(this, false);
         }

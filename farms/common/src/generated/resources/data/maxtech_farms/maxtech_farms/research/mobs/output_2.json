@@ -12,7 +12,11 @@
           "item": "#c:dusts/redstone"
         }
       ],
+      "medium": 2000,
       "mu": 20000,
+      "specimen": {
+        "generation": 2
+      },
       "ticks": 1200
     }
   ],

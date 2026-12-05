@@ -47,6 +47,13 @@ final class FarmsModelProvider {
             cube(FarmsContent.LAB_HUB.get());
             cube(FarmsContent.FLUID_PORT.get());
             cube(FarmsContent.MIXER.get());
+            // Concept placeholder: casing sides with vial slots, a screen front and a window on top.
+            Block bench = FarmsContent.EXPERIMENT_BENCH.get();
+            BlockModelBuilder benchModel = models().orientable("experiment_bench",
+                    modLoc("block/experiment_bench_side"), modLoc("block/experiment_bench_front"),
+                    modLoc("block/experiment_bench_top"));
+            horizontalBlock(bench, benchModel);
+            simpleBlockItem(bench, benchModel);
             // The cage on Lib's connected-texture model: bars on the cage's outer edges only.
             BlockModelBuilder cage = models().getBuilder("vat_cage")
                     .parent(models().getExistingFile(mcLoc("block/block")))

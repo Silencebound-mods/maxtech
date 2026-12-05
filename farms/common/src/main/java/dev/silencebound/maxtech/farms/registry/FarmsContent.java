@@ -1,5 +1,11 @@
 package dev.silencebound.maxtech.farms.registry;
 
+import dev.silencebound.maxtech.farms.bench.ExperimentBenchBlock;
+import dev.silencebound.maxtech.farms.bench.ExperimentBenchBlockEntity;
+import dev.silencebound.maxtech.farms.bench.ExperimentBenchMenu;
+import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.inventory.MenuType;
+
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.hub.LabHubBlock;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
@@ -57,6 +63,7 @@ public final class FarmsContent {
     private static final Registrar<Block> BLOCKS = Registrars.create(MaxtechFarms.MOD_ID, Registries.BLOCK);
     private static final Registrar<BlockEntityType<?>> BLOCK_ENTITIES = Registrars.create(MaxtechFarms.MOD_ID,
             Registries.BLOCK_ENTITY_TYPE);
+    private static final Registrar<MenuType<?>> MENUS = Registrars.create(MaxtechFarms.MOD_ID, Registries.MENU);
 
     /** A specimen item's data. */
     public static final RegistryEntry<DataComponentType<?>, DataComponentType<Specimen>> SPECIMEN_DATA = COMPONENTS
@@ -162,6 +169,18 @@ public final class FarmsContent {
             (ResourceLocation id) -> new BlockItem(MIXER.get(), new Item.Properties()));
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<MixerBlockEntity>> MIXER_ENTITY = BLOCK_ENTITIES
             .register("mixer", () -> new BlockEntityType<>(MixerBlockEntity::new, Set.of(MIXER.get()), null));
+
+    /** The experiment bench (FM3 item 3): runs bench cells on the lab network; a concept placeholder look. */
+    public static final RegistryEntry<Block, ExperimentBenchBlock> EXPERIMENT_BENCH = BLOCKS
+            .register("experiment_bench", (ResourceLocation id) -> new ExperimentBenchBlock(
+                    BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.5F).sound(SoundType.METAL)));
+    public static final RegistryEntry<Item, BlockItem> EXPERIMENT_BENCH_ITEM = ITEMS.register("experiment_bench",
+            (ResourceLocation id) -> new BlockItem(EXPERIMENT_BENCH.get(), new Item.Properties()));
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<ExperimentBenchBlockEntity>> EXPERIMENT_BENCH_ENTITY = BLOCK_ENTITIES
+            .register("experiment_bench",
+                    () -> new BlockEntityType<>(ExperimentBenchBlockEntity::new, Set.of(EXPERIMENT_BENCH.get()), null));
+    public static final RegistryEntry<MenuType<?>, MenuType<ExperimentBenchMenu>> EXPERIMENT_BENCH_MENU = MENUS
+            .register("experiment_bench", () -> new MenuType<>(ExperimentBenchMenu::new, FeatureFlags.VANILLA_SET));
 
     /** The gel vat's cage block: touching ones form one vat (FM3 item 7a); cheap, like iron bars and glass. */
     public static final RegistryEntry<Block, VatCageBlock> VAT_CAGE = BLOCKS.register("vat_cage",

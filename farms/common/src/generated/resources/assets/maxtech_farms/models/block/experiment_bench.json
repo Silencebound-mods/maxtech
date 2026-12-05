@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "maxtech_farms:block/experiment_bench_front",
+    "side": "maxtech_farms:block/experiment_bench_side",
+    "top": "maxtech_farms:block/experiment_bench_top"
+  }
+}

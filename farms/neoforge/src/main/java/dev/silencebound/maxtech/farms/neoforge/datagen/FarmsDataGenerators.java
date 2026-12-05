@@ -73,6 +73,10 @@ final class FarmsDataGenerators {
             // Like the hub, the mixer adds what it holds in its own getDrops.
             add(FarmsContent.MIXER.get(), LootTable.lootTable().withPool(LootPool.lootPool()
                     .setRolls(ConstantValue.exactly(1)).add(LootItem.lootTableItem(FarmsContent.MIXER.get()))));
+            // Like the mixer, the bench adds its slots, selection and run in its own getDrops.
+            add(FarmsContent.EXPERIMENT_BENCH.get(),
+                    LootTable.lootTable().withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1))
+                            .add(LootItem.lootTableItem(FarmsContent.EXPERIMENT_BENCH.get()))));
             // A cage block drops itself; its vat's specimen and cards drop when the vat's last block breaks.
             dropSelf(FarmsContent.VAT_CAGE.get());
         }
@@ -80,7 +84,7 @@ final class FarmsDataGenerators {
         @Override
         protected Iterable<Block> getKnownBlocks() {
             return List.of(FarmsContent.LAB_HUB.get(), FarmsContent.FLUID_PORT.get(), FarmsContent.MIXER.get(),
-                    FarmsContent.VAT_CAGE.get());
+                    FarmsContent.EXPERIMENT_BENCH.get(), FarmsContent.VAT_CAGE.get());
         }
     }
 }
