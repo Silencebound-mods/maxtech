@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.farms.dev;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
+import dev.silencebound.maxtech.farms.bench.ExperimentBenchBlockEntity;
 import dev.silencebound.maxtech.farms.hub.HubStorage;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
@@ -164,6 +165,7 @@ public final class Showcase {
                 case DROPS -> drops(pad);
                 case XP -> xp(pad);
                 case SAMPLER -> sampler(pad);
+                case RESEARCH -> research(pad);
             }
             pads.put(station, pad.origin);
             hubs.put(station, List.copyOf(pad.hubs));
@@ -307,6 +309,22 @@ public final class Showcase {
         pad.sign(4, 5, ShowcaseLabel.XP_HUB);
         pad.vat(6, 5, "cow", ShowcaseLabel.XP_VAT);
         pad.sign(10, 5, FarmsServerConfig.limitsXpDrops() ? ShowcaseLabel.XP_ON : ShowcaseLabel.XP_OFF);
+    }
+
+    /**
+     * A small lab: hub, tube, a cow vat and an experiment bench, all owned by the player who built it. The bench's
+     * Research tab shows the owner's team; {@code research.mode} is whatever the config says.
+     */
+    private static void research(Pad pad) {
+        pad.lab(WEST, 5, 8, MediumTier.BASIC, 16_000);
+        pad.sign(WEST, 4, ShowcaseLabel.RESEARCH_HUB);
+        pad.vat(4, 4, "cow", ShowcaseLabel.RESEARCH_VAT);
+        ExperimentBenchBlockEntity bench = pad.entity(pad.place(6, 6, FarmsContent.EXPERIMENT_BENCH.get()),
+                ExperimentBenchBlockEntity.class);
+        if (bench != null && pad.owner != null) {
+            bench.setOwner(pad.owner.getUUID());
+        }
+        pad.sign(6, 7, ShowcaseLabel.RESEARCH_BENCH);
     }
 
     /** A chest with the sampler, vials and upgrades, a hub charging a sampler, and mobs to scan. */

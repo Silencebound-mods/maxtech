@@ -47,7 +47,9 @@ same reviewer.
   `-PwithRs=true`) and their CI steps are not in main on 1.21.1; they return with the compat.
 - KubeJS (owner 2026-12-04): the `gametests (kubejs)` job runs the `kubejs_*` GameTests with the real KubeJS
   (`-PwithKubeJs=true`) and the scripts in `storage/neoforge/src/gametest/kubejs` on every PR, queue entry and nightly
-  that touches Storage or Lib. A new KubeJS event or hook gets a listener there and a `kubejs_*` test.
+  that touches Storage or Lib. A new KubeJS event or hook gets a listener there and a `kubejs_*` test. Farms has its own
+  `gametests (kubejs-farms)` job (`maxtech_farms:kubejs_*`, scripts in `farms/neoforge/src/gametest/kubejs`) on every PR
+  that touches Farms or Lib.
 - Local only, never CI (owner 2026-12-04): `scripts/soak.sh [minutes]` (a big base on the dev dedicated server, tick
   time and heap against thresholds, before a release or after a hot-path change) and `scripts/modpack-smoke.sh`
   (Lib, Storage, Farms and every supported optional mod on one dev server, after adding or bumping a compat mod).
