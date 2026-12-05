@@ -9,6 +9,7 @@ import static dev.silencebound.maxtech.lib.api.research.ResearchTestTree.RUNS;
 import static dev.silencebound.maxtech.lib.api.research.ResearchTestTree.START;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonParser;
@@ -120,6 +121,49 @@ class ResearchRulesTest {
         Research.addListener(tree.spec, (state, entry) -> heard.add(entry.id()));
         Research.count(team, "stored", 30);
         assertEquals(List.of(A, B), heard);
+    }
+
+    @Test
+    void aDeclaredCounterNoOptionReadsIsKept() {
+        ResearchTestTree declared = ResearchTestTree.declaring("cycles");
+        ResearchState state = declared.data.stateOf(ALICE);
+        Research.count(state, "cycles", 4);
+        Research.count(state, "cycles", 3);
+        assertEquals(7, state.counter("cycles"), "a declared counter adds up");
+        Research.count(state, "mobs", 2);
+        assertEquals(0, state.counter("mobs"), "undeclared and unread");
+        Research.count(team, "cycles", 4);
+        assertEquals(0, team.counter("cycles"), "the tree without the declaration ignores it");
+    }
+
+    @Test
+    void aDeclaredCounterAnOptionReadsBehavesAsBefore() {
+        ResearchTestTree declared = ResearchTestTree.declaring("runs");
+        ResearchState state = declared.data.stateOf(ALICE);
+        Research.count(state, "runs", 2);
+        Research.count(state, "runs", 1);
+        assertEquals(2, state.counter("runs"), "the option's highest wins over the declaration's sum");
+    }
+
+    @Test
+    void anEmptyCounterNameIsRejected() {
+        TreeSpec.Builder builder = TreeSpec.builder(ResourceLocation.fromNamespaceAndPath("test", "empty_counter"));
+        assertThrows(IllegalArgumentException.class, () -> builder.counter(""));
+    }
+
+    @Test
+    void aCounterDeclaredTwiceIsListedOnce() {
+        ResearchTestTree declared = ResearchTestTree.declaring("cycles", "cycles");
+        assertEquals(List.of("cycles"), declared.spec.counters());
+    }
+
+    @Test
+    void offCountsNothingForDeclaredCounters() {
+        ResearchTestTree declared = ResearchTestTree.declaring("cycles");
+        declared.mode = ResearchMode.OFF;
+        ResearchState state = declared.data.stateOf(ALICE);
+        Research.count(state, "cycles", 5);
+        assertEquals(0, state.counter("cycles"));
     }
 
     @Test

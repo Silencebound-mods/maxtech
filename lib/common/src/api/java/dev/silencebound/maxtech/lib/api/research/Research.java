@@ -95,7 +95,9 @@ public final class Research {
     /**
      * Counts {@code value} towards {@code team}'s counter {@code counter}: a {@link CounterOption#highest} counter
      * keeps the highest value, others add it. Completes the available entries whose options the new value meets. Does
-     * nothing when research is off, the value is not above 0 or no option of the loaded tree reads the counter.
+     * nothing when research is off, the value is not above 0, or no option of the loaded tree reads the counter and the
+     * spec does not declare it ({@link TreeSpec.Builder#counter}). Read the value back with
+     * {@link ResearchState#counter}.
      */
     public static void count(ResearchState team, String counter, long value) {
         TreeSpec tree = team.tree();
