@@ -49,7 +49,10 @@ public final class WorkerNames {
         return Component.translatable(BookContent.WORKER_RECIPE_TYPE, pretty(type));
     }
 
-    /** The first block (by id) detection knows to run recipe type {@code type}. */
+    /**
+     * The block detection knows to run recipe type {@code type}: one of the type's own namespace first ("Furnace" for
+     * {@code minecraft:smelting}, not another mod's factory), else any; the first by id within that.
+     */
     static Optional<ResourceLocation> blockRunning(ResourceLocation type) {
         return blockRunning(type, WorkerRecipeTypes.table());
     }
@@ -58,8 +61,18 @@ public final class WorkerNames {
             Map<ResourceLocation, List<ResourceLocation>> table) {
         ResourceLocation best = null;
         for (Map.Entry<ResourceLocation, List<ResourceLocation>> entry : table.entrySet()) {
-            if (entry.getValue().contains(type) && (best == null || entry.getKey().compareTo(best) < 0)) {
-                best = entry.getKey();
+            if (!entry.getValue().contains(type)) {
+                continue;
+            }
+            ResourceLocation key = entry.getKey();
+            if (best == null) {
+                best = key;
+                continue;
+            }
+            boolean own = key.getNamespace().equals(type.getNamespace());
+            boolean bestOwn = best.getNamespace().equals(type.getNamespace());
+            if (own != bestOwn ? own : key.compareTo(best) < 0) {
+                best = key;
             }
         }
         return Optional.ofNullable(best);
