@@ -10,7 +10,6 @@ import dev.silencebound.maxtech.farms.research.FarmsResearch;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
-import dev.silencebound.maxtech.lib.api.client.gui.AccentDropdown;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentReadout;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentStatus;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentTabRow;
@@ -21,11 +20,12 @@ import dev.silencebound.maxtech.lib.api.research.ResearchTree;
 import dev.silencebound.maxtech.lib.api.research.ResearchView;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
-import it.unimi.dsi.fastutil.ints.IntArrayList;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -40,11 +40,12 @@ import net.minecraft.world.item.Items;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The experiment bench's screen, menu A of the FM3 mockups: a tab row (Experiment now; item 4 adds Research, the grid,
- * before it), the cell selector, the input slots with the cell's inputs as ghost items, the specimen slot with what it
- * needs, the hub's cost on the right, progress, the status line and Start, and the inventory. Built from Lib's api
- * widgets; the cells come from the client's copy of the synced tree and the server's {@link ResearchView} of the bench
- * owner's team; clicks go back as container button ids. Client only.
+ * The experiment bench's screen, menu A of the FM3 mockups: a tab row above the panel with Research, the grid
+ * ({@link ResearchGridView}), and Experiment: the selected cell with Clear, the input slots with the cell's inputs as
+ * ghost items, the specimen slot with what it needs, the hub's cost on the right, progress, the status line and Start,
+ * and the inventory. A bench cell clicked in the grid is selected and the screen turns to Experiment. Built from Lib's
+ * api widgets; the cells come from the client's copy of the synced tree and the server's {@link ResearchView} of the
+ * bench owner's team; clicks go back as container button ids. Client only.
  */
 public final class ExperimentBenchScreen extends ExtractContainerScreen<ExperimentBenchMenu> {
     static final int WIDTH = 236;
@@ -53,23 +54,25 @@ public final class ExperimentBenchScreen extends ExtractContainerScreen<Experime
     private static final int RIGHT_X = 128;
     private static final int RIGHT_WIDTH = WIDTH - RIGHT_X - PAD;
     private static final int SELECT_Y = 6;
-    private static final int SELECT_WIDTH = 128;
+    private static final int CLEAR_WIDTH = 40;
     private static final int PROGRESS_Y = 98;
     private static final int STATUS_Y = 108;
     private static final int START_WIDTH = 56;
+    /** The pages of the tab row. */
+    private static final int RESEARCH = 0;
+    private static final int EXPERIMENT = 1;
     private static final String KEY = "gui.maxtech_farms.experiment_bench.";
     /** Ghost items show at this alpha over the empty slots. */
     private static final int GHOST_SHADE = 0x88171A1D;
 
     private ResearchTree tree = FarmsResearch.TREE.index(RegistryAccess.EMPTY);
-    /** The cells the selector offers, as indices in the tree. */
-    private final IntArrayList choices = new IntArrayList();
-    private @Nullable ResearchView choicesFor;
-    private int choicesSelected = Integer.MIN_VALUE;
     /** The option shown and its inputs' ghost items. */
     private @Nullable ExperimentOption shown;
     private final List<ItemStack> ghosts = new ArrayList<>();
     private @Nullable AccentTabRow tabs;
+    private @Nullable ResearchGridView grid;
+    private final List<AbstractWidget> experimentWidgets = new ArrayList<>();
+    private int page = RESEARCH;
 
     public ExperimentBenchScreen(ExperimentBenchMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, WIDTH, HEIGHT);
@@ -85,15 +88,44 @@ public final class ExperimentBenchScreen extends ExtractContainerScreen<Experime
         if (connection != null) {
             tree = FarmsResearch.TREE.index(connection.registryAccess());
         }
-        addRenderableWidget(
-                new AccentDropdown(leftPos + PAD, topPos + SELECT_Y, SELECT_WIDTH, AccentButton.COMPACT_HEIGHT,
-                        Component.empty(), () -> choices().size(), this::currentChoice, this::choiceName, this::pick)
-                        .enabled(() -> menu.runningIndex() < 0).theme(HubMenu.THEME));
-        addRenderableWidget(new AccentButton(leftPos + WIDTH - PAD - START_WIDTH, topPos + STATUS_Y - 4, START_WIDTH,
-                AccentButton.HEIGHT, Component.translatable(KEY + "start"), () -> menu.status() == BenchStatus.READY,
-                () -> send(ExperimentBenchMenu.START)).theme(HubMenu.THEME));
+        ResearchGridView view = grid;
+        if (view == null) {
+            view = new ResearchGridView(font, menu, WIDTH);
+            grid = view;
+        }
+        view.layout(tree);
+        List<AccentTabRow.Tab> labels = List.of(
+                AccentTabRow.Tab.text(Component.translatable(KEY + "tab.research").getString()),
+                AccentTabRow.Tab.text(Component.translatable(KEY + "tab.experiment").getString()));
+        int rowWidth = new AccentTabRow(font, 0, 0, labels).width();
+        // Above the panel's right end, like the title tab on its left.
+        tabs = new AccentTabRow(font, WIDTH - PAD - rowWidth, -AccentButton.COMPACT_HEIGHT + 1, labels)
+                .theme(HubMenu.THEME);
+        experimentWidgets.clear();
+        experimentWidgets.add(addRenderableWidget(new AccentButton(leftPos + WIDTH - PAD - CLEAR_WIDTH,
+                topPos + SELECT_Y, CLEAR_WIDTH, AccentButton.COMPACT_HEIGHT, Component.translatable(KEY + "clear"),
+                () -> menu.selectedIndex() >= 0 && menu.runningIndex() < 0, () -> send(ExperimentBenchMenu.CLEAR))
+                .theme(HubMenu.THEME)));
+        experimentWidgets.add(addRenderableWidget(new AccentButton(leftPos + WIDTH - PAD - START_WIDTH,
+                topPos + STATUS_Y - 4, START_WIDTH, AccentButton.HEIGHT, Component.translatable(KEY + "start"),
+                () -> menu.status() == BenchStatus.READY, () -> send(ExperimentBenchMenu.START)).theme(HubMenu.THEME)));
+        showPage(page);
         // The server sends views only when asked, so the first cannot arrive before this screen exists.
         send(new ResearchAction(ResearchAction.Kind.REFRESH, 0, 0).encode());
+    }
+
+    /** Shows page {@code shown}: the research grid, or the experiment with its slots and buttons. */
+    private void showPage(int shown) {
+        page = shown;
+        AccentTabRow row = tabs;
+        if (row != null) {
+            row.setActive(shown);
+        }
+        boolean experiment = shown == EXPERIMENT;
+        menu.showSlots(experiment);
+        for (AbstractWidget widget : experimentWidgets) {
+            widget.visible = experiment;
+        }
     }
 
     private void send(int id) {
@@ -102,57 +134,39 @@ public final class ExperimentBenchScreen extends ExtractContainerScreen<Experime
         }
     }
 
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double x = event.x() - leftPos;
+        double y = event.y() - topPos;
+        AccentTabRow row = tabs;
+        if (event.button() == 0 && row != null) {
+            int at = row.tabAt(x, y);
+            if (at >= 0) {
+                showPage(at);
+                return true;
+            }
+        }
+        ResearchGridView view = grid;
+        if (event.button() == 0 && page == RESEARCH && view != null) {
+            ResearchGridView.Click click = view.click(x, y);
+            if (click instanceof ResearchGridView.Click.Send sending) {
+                send(sending.action().encode());
+                if (sending.toExperiment()) {
+                    showPage(EXPERIMENT);
+                }
+                return true;
+            }
+            if (click instanceof ResearchGridView.Click.Handled) {
+                return true;
+            }
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
     /** The cell shown: the running one, else the selected one; -1 for none. */
     private int shownIndex() {
         int running = menu.runningIndex();
         return running >= 0 ? running : menu.selectedIndex();
-    }
-
-    /**
-     * The bench cells the owner's team can start, in tree order, and the shown cell whatever its state; built again
-     * when a new view arrives or the selection changes.
-     */
-    private IntArrayList choices() {
-        ResearchView view = menu.view();
-        int current = shownIndex();
-        if (Objects.equals(view, choicesFor) && current == choicesSelected) {
-            return choices;
-        }
-        choicesFor = view;
-        choicesSelected = current;
-        choices.clear();
-        List<ResearchTree.Entry> entries = tree.entries();
-        if (view != null && !view.off()) {
-            for (int i = 0; i < view.entries().size() && i < entries.size(); i++) {
-                if (view.entries().get(i).state() == ResearchView.State.AVAILABLE
-                        && ExperimentBenchBlockEntity.experimentOf(entries.get(i)) != null) {
-                    choices.add(i);
-                }
-            }
-        }
-        if (current >= 0 && current < entries.size() && !choices.contains(current)) {
-            choices.add(0, current);
-        }
-        return choices;
-    }
-
-    private int currentChoice() {
-        return choices().indexOf(shownIndex());
-    }
-
-    private Component choiceName(int choice) {
-        IntArrayList list = choices();
-        if (choice < 0 || choice >= list.size() || list.getInt(choice) >= tree.entries().size()) {
-            return Component.empty();
-        }
-        return Component.translatable(ResearchEntry.nameKey(tree.entries().get(list.getInt(choice)).id()));
-    }
-
-    private void pick(int choice) {
-        IntArrayList list = choices();
-        if (choice >= 0 && choice < list.size()) {
-            send(new ResearchAction(ResearchAction.Kind.OPTION, list.getInt(choice), 0).encode());
-        }
     }
 
     /** The option of the shown cell, or null; its ghost items are made when it changes. */
@@ -188,7 +202,9 @@ public final class ExperimentBenchScreen extends ExtractContainerScreen<Experime
         super.extractBackground(graphics, mouseX, mouseY, a);
         Accent.panel(graphics, font, leftPos, topPos, imageWidth, imageHeight, title, mouseX, mouseY, HubMenu.THEME);
         for (Slot slot : menu.slots) {
-            Accent.slot(graphics, leftPos + slot.x, topPos + slot.y);
+            if (slot.isActive()) {
+                Accent.slot(graphics, leftPos + slot.x, topPos + slot.y);
+            }
         }
     }
 
@@ -198,11 +214,21 @@ public final class ExperimentBenchScreen extends ExtractContainerScreen<Experime
         if (row != null) {
             row.draw(graphics, font, mouseX - leftPos, mouseY - topPos);
         }
-        ExperimentOption option = option();
-        if (choices().isEmpty()) {
-            TextScale.text(graphics, font, Component.translatable(KEY + "no_cells"), PAD + 4, SELECT_Y + 2,
-                    Accent.palette().label(), false);
+        ResearchGridView view = grid;
+        if (page == RESEARCH) {
+            if (view != null) {
+                view.draw(graphics, mouseX - leftPos, mouseY - topPos);
+            }
+            return;
         }
+        ExperimentOption option = option();
+        int index = shownIndex();
+        boolean picked = index >= 0 && index < tree.entries().size();
+        Component name = picked
+                ? Component.translatable(ResearchEntry.nameKey(tree.entries().get(index).id()))
+                : Component.translatable(KEY + "pick_in_research");
+        TextScale.text(graphics, font, name, PAD, SELECT_Y + 2,
+                picked ? Accent.theme(HubMenu.THEME).heading() : Accent.palette().label(), false);
         TextScale.text(graphics, font, Component.translatable(KEY + "inputs"), PAD, ExperimentBenchMenu.INPUT_Y - 11,
                 Accent.palette().label(), false);
         if (option != null) {
@@ -294,8 +320,19 @@ public final class ExperimentBenchScreen extends ExtractContainerScreen<Experime
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         super.extractRenderState(graphics, mouseX, mouseY, a);
+        if (!menu.getCarried().isEmpty()) {
+            return;
+        }
+        ResearchGridView view = grid;
+        if (page == RESEARCH) {
+            List<Component> lines = view == null ? List.of() : view.tooltip(mouseX - leftPos, mouseY - topPos);
+            if (!lines.isEmpty()) {
+                graphics.graphics().renderComponentTooltip(font, lines, mouseX, mouseY);
+            }
+            return;
+        }
         ExperimentOption option = shown;
-        if (option == null || !menu.getCarried().isEmpty()) {
+        if (option == null) {
             return;
         }
         for (int i = 0; i < ghosts.size() && i < ExperimentBenchBlockEntity.INPUTS; i++) {

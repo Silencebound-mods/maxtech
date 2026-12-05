@@ -27,7 +27,9 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("block.maxtech_farms.experiment_bench", "Experiment Bench");
         add("container.maxtech_farms.experiment_bench", "Experiment Bench");
         add("gui.maxtech_farms.experiment_bench.tab.experiment", "Experiment");
-        add("gui.maxtech_farms.experiment_bench.no_cells", "No bench cell to run");
+        add("gui.maxtech_farms.experiment_bench.tab.research", "Research");
+        add("gui.maxtech_farms.experiment_bench.pick_in_research", "Pick a bench cell in Research");
+        add("gui.maxtech_farms.experiment_bench.clear", "Clear");
         add("gui.maxtech_farms.experiment_bench.inputs", "Inputs");
         add("gui.maxtech_farms.experiment_bench.needs", "Needs %s x %s");
         add("gui.maxtech_farms.experiment_bench.specimen", "Specimen");
@@ -426,6 +428,47 @@ final class FarmsLanguageProvider extends LanguageProvider {
                 add("research.maxtech_farms.mobs/milestone_" + row, "Mob lab tier " + numerals[row - 1]);
             }
         }
+        String[][] descriptions = {{"speed_1", "Speed upgrades I and II"}, {"speed_2", "Speed upgrades III and IV"},
+                {"speed_3", "Speed upgrade V"}, {"output_1", "Lab hub, drop filter, Normal rate"},
+                {"output_2", "Batch I and II, Boost and Auto, player-kill card"},
+                {"output_3", "Batch III and IV, XP store"}, {"containment_1", "Danger classes I and II"},
+                {"containment_2", "Danger class III"}, {"containment_3", "Danger classes IV and V"},
+                {"sampling_1", "Sampler, range I"}, {"sampling_2", "Range II, scan speed I and II"},
+                {"sampling_3", "Range III, scan speed III"}};
+        for (String[] description : descriptions) {
+            add("research.maxtech_farms.mobs/" + description[0] + ".desc", description[1]);
+        }
+        add("gui.maxtech_farms.research.tab.mobs", "Mobs");
+        add("gui.maxtech_farms.research.tab.minerals", "Minerals");
+        add("gui.maxtech_farms.research.tab.crops", "Crops");
+        add("gui.maxtech_farms.research.tab.animals", "Animals");
+        add("gui.maxtech_farms.research.points", "Points %s");
+        add("gui.maxtech_farms.research.waiting", "Waiting for the server");
+        add("gui.maxtech_farms.research.no_owner", "No owner: place the bench again");
+        add("gui.maxtech_farms.research.off", "Research is off: everything is open");
+        add("gui.maxtech_farms.research.milestones", "Milestones only: cells in an open tier are free");
+        add("gui.maxtech_farms.research.not_member", "Only the owner's team can research here");
+        add("gui.maxtech_farms.research.empty", "No research cells");
+        add("gui.maxtech_farms.research.column.speed", "Speed");
+        add("gui.maxtech_farms.research.column.output", "Output");
+        add("gui.maxtech_farms.research.column.containment", "Contain.");
+        add("gui.maxtech_farms.research.column.sampling", "Sampling");
+        add("gui.maxtech_farms.research.hint", "Click a cell to research it or set it up");
+        add("gui.maxtech_farms.research.tier", "Tier %s");
+        add("gui.maxtech_farms.research.tier.open", "Open");
+        add("gui.maxtech_farms.research.tier.closed", "Closed");
+        add("gui.maxtech_farms.research.cycles", "Cycles: %s / %s");
+        add("gui.maxtech_farms.research.mobs", "Different mobs: %s / %s");
+        add("gui.maxtech_farms.research.bench", "Bench");
+        add("gui.maxtech_farms.research.bench.experiment", "Experiment at the bench");
+        add("gui.maxtech_farms.research.bench.click", "Click to set it up");
+        add("gui.maxtech_farms.research.done", "Researched");
+        add("gui.maxtech_farms.research.done.off", "Open: research is off");
+        add("gui.maxtech_farms.research.done.free", "Free: its tier is open");
+        add("gui.maxtech_farms.research.cost", "%s points");
+        add("gui.maxtech_farms.research.cost.click", "%s points: click to research");
+        add("gui.maxtech_farms.research.cost.short", "%s points: the team has %s");
+        add("gui.maxtech_farms.research.needs", "Needs %s");
         add("message.maxtech_farms.fluid_port.feeds", "Feeds the lab hub");
         add("message.maxtech_farms.gel_vat.refused", "Only mob specimens can be cultured in a gel vat");
         add("message.maxtech_farms.fluid_port.no_hub", "No lab hub on these lab tubes");
