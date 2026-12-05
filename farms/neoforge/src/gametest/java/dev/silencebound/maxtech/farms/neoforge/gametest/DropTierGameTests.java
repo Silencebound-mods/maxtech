@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.lab.DropTiers;
 import dev.silencebound.maxtech.farms.lab.LabRolls;
 import dev.silencebound.maxtech.farms.neoforge.MaxtechFarmsNeoForge;
-import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
+import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -46,7 +46,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class DropTierGameTests {
-    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x5x4");
     private static final String OPTIONS = "success.curve;success.maxPercent;rolls.nutrientPerRoll;rolls.muPerRoll;"
             + "danger.basicMaxClass";
     private static final String VALUES = "1=100;100;0;0;5";
@@ -121,7 +121,7 @@ public final class DropTierGameTests {
     /** No player-kill upgrade: 800 kills of each drop no skull and no disc, but their common drops. */
     private static void playerKillOff(GameTestHelper helper) {
         LabHubBlockEntity hub = RollGameTests.lab(helper, 1000, 0);
-        GelVatBlockEntity skeleton = vat(helper, RollGameTests.VAT, "wither_skeleton", 0);
+        GelVat skeleton = vat(helper, RollGameTests.VAT, "wither_skeleton", 0);
         vat(helper, RollGameTests.VAT_2, "creeper", 0);
         whenRolling(helper, hub, () -> {
             helper.assertValueEqual(skeleton.playerKillPercent(), 0, "player-kill chance without a card");
@@ -136,7 +136,7 @@ public final class DropTierGameTests {
     /** One player-kill upgrade at the preset's 2 %: about 32 skulls in 1600 kills. */
     private static void playerKillCard(GameTestHelper helper) {
         LabHubBlockEntity hub = RollGameTests.lab(helper, 1000, 0);
-        GelVatBlockEntity skeleton = vat(helper, RollGameTests.VAT, "wither_skeleton", 1);
+        GelVat skeleton = vat(helper, RollGameTests.VAT, "wither_skeleton", 1);
         whenRolling(helper, hub, () -> {
             helper.assertValueEqual(skeleton.playerKillPercent(), 2, "one card's chance");
             int skulls = passes(helper, hub, 100).getOrDefault(Items.WITHER_SKELETON_SKULL, 0);
@@ -191,8 +191,8 @@ public final class DropTierGameTests {
      */
     private static void playerKillCap(GameTestHelper helper) {
         LabHubBlockEntity hub = RollGameTests.lab(helper, 1000, 0);
-        GelVatBlockEntity skeleton = vat(helper, RollGameTests.VAT, "wither_skeleton", 3);
-        GelVatBlockEntity creeper = vat(helper, RollGameTests.VAT_2, "creeper", 3);
+        GelVat skeleton = vat(helper, RollGameTests.VAT, "wither_skeleton", 3);
+        GelVat creeper = vat(helper, RollGameTests.VAT_2, "creeper", 3);
         whenRolling(helper, hub, () -> {
             helper.assertValueEqual(skeleton.playerKillPercent(), 10, "three cards at 10 % each, capped");
             helper.assertValueEqual(creeper.playerKillPercent(), 10, "the creeper's cards");
@@ -243,8 +243,8 @@ public final class DropTierGameTests {
     /** A bat's empty table falls back to a virtual kill: its code drop arrives, once per kill, none in the world. */
     private static void virtualKillEmptyTable(GameTestHelper helper) {
         LabHubBlockEntity hub = RollGameTests.lab(helper, 1000, 0);
-        GelVatBlockEntity bat = RollGameTests.vatAt(helper, RollGameTests.VAT, "bat");
-        bat.slots().set(GelVatBlockEntity.UPGRADE_FIRST, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, 1));
+        GelVat bat = RollGameTests.vatAt(helper, RollGameTests.VAT, "bat");
+        bat.slots().set(GelVat.UPGRADE_FIRST, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, 1));
         whenRolling(helper, hub, () -> {
             Map<Item, Integer> drops = passes(helper, hub, 3);
             helper.assertValueEqual(drops.getOrDefault(Items.NETHER_STAR, 0), 6, "code drops of 3 x 2 kills");
@@ -291,13 +291,11 @@ public final class DropTierGameTests {
     }
 
     /** A vat of {@code mob} with batch upgrade IV and {@code cards} player-kill upgrades. */
-    static GelVatBlockEntity vat(GameTestHelper helper, net.minecraft.core.BlockPos pos, String mob, int cards) {
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, pos, mob);
-        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST,
-                UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, BATCH_TIER));
+    static GelVat vat(GameTestHelper helper, net.minecraft.core.BlockPos pos, String mob, int cards) {
+        GelVat vat = RollGameTests.vatAt(helper, pos, mob);
+        vat.slots().set(GelVat.UPGRADE_FIRST, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, BATCH_TIER));
         for (int i = 0; i < cards; i++) {
-            vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST + 1 + i,
-                    UpgradeGameTests.upgrade(VatUpgradeItem.Kind.PLAYER_KILL, 1));
+            vat.slots().set(GelVat.UPGRADE_FIRST + 1 + i, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.PLAYER_KILL, 1));
         }
         return vat;
     }

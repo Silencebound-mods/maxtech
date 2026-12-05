@@ -2,7 +2,9 @@ package dev.silencebound.maxtech.farms.lab;
 
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.mixer.MixerBlockEntity;
-import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
+import dev.silencebound.maxtech.farms.vat.GelVat;
+import dev.silencebound.maxtech.farms.vat.VatCage;
+import dev.silencebound.maxtech.farms.vat.VatCageBlockEntity;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitConnections;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitFaceMode;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitHost;
@@ -37,7 +39,7 @@ final class LabNetworkLogic implements NetworkLogic {
     private final ObjectArrayList<LabHubBlockEntity> hubs = new ObjectArrayList<>();
     private final ObjectArrayList<FluidPortBlockEntity> ports = new ObjectArrayList<>();
     private final ObjectArrayList<MixerBlockEntity> mixers = new ObjectArrayList<>();
-    private final ObjectArrayList<GelVatBlockEntity> vats = new ObjectArrayList<>();
+    private final ObjectArrayList<GelVat> vats = new ObjectArrayList<>();
     private @Nullable NetworkGraph graph;
 
     LabNetworkLogic(ServerLevel level) {
@@ -181,10 +183,14 @@ final class LabNetworkLogic implements NetworkLogic {
                 if (!mixers.contains(mixer)) {
                     mixers.add(mixer);
                 }
-            } else if (neighbour instanceof GelVatBlockEntity vat && !vat.isRemoved()) {
-                faces |= bit;
-                if (!vats.contains(vat)) {
-                    vats.add(vat);
+            } else if (neighbour instanceof VatCageBlockEntity cage && !cage.isRemoved()) {
+                // Any block of a cage joins its vat; a lab counts each vat once, however many blocks touch its tubes.
+                GelVat vat = VatCage.vatAt(level, cage.getBlockPos()).orElse(null);
+                if (vat != null) {
+                    faces |= bit;
+                    if (!vats.contains(vat)) {
+                        vats.add(vat);
+                    }
                 }
             }
         }

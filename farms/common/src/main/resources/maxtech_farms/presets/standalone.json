@@ -80,6 +80,7 @@
   "limits.xpDrops": false,
   "limits.xpCapacity": 1395,
   "limits.playerKillDrops": true,
+  "vat.maxSize": 5,
   "research.mode": "tree",
   "research.costMultiplier": 1.0
 }

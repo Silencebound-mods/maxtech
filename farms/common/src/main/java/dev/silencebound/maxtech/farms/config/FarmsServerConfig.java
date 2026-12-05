@@ -94,6 +94,7 @@ public final class FarmsServerConfig {
     private static final IntSupplier TRAITS_GROWTH_AT_10;
     private static final IntSupplier TRAITS_STRENGTH_AT_10;
     private static final IntSupplier LIMITS_MAX_VATS;
+    private static final IntSupplier VAT_MAX_SIZE;
     private static final IntSupplier LIMITS_MIN_CYCLE_SECONDS;
     private static final DoubleSupplier LIMITS_YIELD_MULTIPLIER;
     private static final BooleanSupplier LIMITS_XP_DROPS;
@@ -302,6 +303,11 @@ public final class FarmsServerConfig {
                 .comment("Whether player-kill upgrades work; off, gel vats never roll player-kill drops.")
                 .define("playerKillDrops", CONFIG.booleanDefault("limits.playerKillDrops"));
         BUILDER.pop();
+        BUILDER.push("vat");
+        VAT_MAX_SIZE = BUILDER.comment("Most blocks a gel vat's cage has per side. A vat is the size of its mob's"
+                + " hitbox, rounded up; a mob bigger than this needs a shrink card in its vat, which shrinks it evenly"
+                + " until its largest side fits.").defineInRange("maxSize", CONFIG.intDefault("vat.maxSize"), 1, 16);
+        BUILDER.pop();
         BUILDER.push("research");
         RESEARCH_MODE = BUILDER
                 .comment("How research gates Farms: tree (every cell of the grid is researched on its own), milestones"
@@ -356,6 +362,11 @@ public final class FarmsServerConfig {
     /** Vials one vial recipe makes ({@code sampler.vialsPerCraft}); the preset default while none is loaded. */
     public static int samplerVialsPerCraft() {
         return loadedInt(SAMPLER_VIALS_PER_CRAFT, "sampler.vialsPerCraft");
+    }
+
+    /** Most blocks per side of a gel vat's cage ({@code vat.maxSize}). */
+    public static int vatMaxSize() {
+        return loadedInt(VAT_MAX_SIZE, "vat.maxSize");
     }
 
     /** Most gel vats one lab rolls ({@code limits.maxVatsPerLab}); 0 is no limit. */

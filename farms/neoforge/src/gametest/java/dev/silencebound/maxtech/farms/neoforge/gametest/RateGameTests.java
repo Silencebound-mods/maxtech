@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.lab.LabRolls;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
-import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
+import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.farms.vat.RateMode;
 import dev.silencebound.maxtech.farms.vat.VatMenu;
 import dev.silencebound.maxtech.lib.api.menu.CycleAction;
@@ -40,7 +40,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class RateGameTests {
-    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x5x4");
     private static final Map<String, Consumer<GameTestHelper>> TESTS = Map.ofEntries(
             Map.entry("rate_boost_speed_and_cost", RateGameTests::boostSpeedAndCost),
             Map.entry("rate_auto_switches_by_fill", RateGameTests::autoSwitchesByFill),
@@ -85,7 +85,7 @@ public final class RateGameTests {
     /** A boosted cow rolls after half a cycle and pays 2.5 times the nutrient and the normal MU. */
     private static void boostSpeedAndCost(GameTestHelper helper) {
         LabHubBlockEntity hub = RollGameTests.lab(helper, 1000, 5000);
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
+        GelVat vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
         vat.setRateMode(RateMode.BOOST);
         int boosted = RollGameTests.cycle() * 100 / FarmsServerConfig.ratesBoostSpeedPercent();
         long nutrient = FarmsServerConfig.rollsNutrientPerRoll() * FarmsServerConfig.ratesBoostNutrientPercent() / 100;
@@ -113,7 +113,7 @@ public final class RateGameTests {
      */
     private static void autoSwitchesByFill(GameTestHelper helper) {
         LabHubBlockEntity hub = RollGameTests.lab(helper, 10_000, 100_000);
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
+        GelVat vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
         vat.setRateMode(RateMode.AUTO);
         long normal = FarmsServerConfig.rollsNutrientPerRoll();
         long boost = normal * FarmsServerConfig.ratesBoostNutrientPercent() / 100;
@@ -143,8 +143,7 @@ public final class RateGameTests {
         long before = rolls.rolled();
         rolls.setNextRolls(now);
         rolls.runNow(now);
-        GelVatBlockEntity vat = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                RollGameTests.VAT, GelVatBlockEntity.class);
+        GelVat vat = RollGameTests.vat(helper, RollGameTests.VAT);
         helper.assertValueEqual(rolls.rolled() - before, 1L, what + ": rolled");
         helper.assertValueEqual(amount - hub.storage().tank().amount(), paid, what + ": nutrient paid");
         helper.assertValueEqual(vat.isBoosting(), boosting, what + ": boosting next");
@@ -153,7 +152,7 @@ public final class RateGameTests {
     /** The screen's switch sets the rate; the screen then shows the boosted cycle and cost. */
     @SuppressWarnings("removal") // GameTestHelper's only way to a ServerPlayer with a connection; no replacement yet
     private static void switchInMenu(GameTestHelper helper) {
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
+        GelVat vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
         VatMenu screen = VatMenu.SWITCH;
         CycleAction<RateMode> action = screen.rateSwitch;
         if (action == null) {
@@ -162,7 +161,7 @@ public final class RateGameTests {
         helper.assertValueEqual(VatMenu.current(), VatMenu.SWITCH, "the screen with the switch");
         ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
                 .makeMockServerPlayerInLevel(helper);
-        try (MenuTesting.Session<GelVatBlockEntity> session = MenuTesting.open(screen.definition, player, vat)) {
+        try (MenuTesting.Session<GelVat> session = MenuTesting.open(screen.definition, player, vat)) {
             session.tick();
             int normalCycle = session.clientValues().get(screen.cycleSeconds);
             helper.assertTrue(session.pressCycleButton(action, RateMode.BOOST), "switch taken");
@@ -181,19 +180,13 @@ public final class RateGameTests {
         helper.succeed();
     }
 
-    /** A vat saved on Boost mid-cycle loads on Boost and still boosting; a vat on Boost is not pristine. */
+    /** A vat saved on Auto while boosting loads on Auto and still boosting. */
     private static void saveLoad(GameTestHelper helper) {
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, RollGameTests.VAT, null);
+        GelVat vat = RollGameTests.vatAt(helper, RollGameTests.VAT, null);
         vat.setRateMode(RateMode.AUTO);
-        helper.assertFalse(vat.isPristine(), "a rate is worth keeping");
         vat.setSpecimen(RollGameTests.specimen("cow"));
         vat.updateBoost(100, 60, 40);
-        CompoundTag saved = vat.saveCustomOnly(helper.getLevel().registryAccess());
-        helper.setBlock(RollGameTests.VAT, Blocks.AIR);
-        helper.setBlock(RollGameTests.VAT, FarmsContent.GEL_VAT.get());
-        GelVatBlockEntity loaded = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                RollGameTests.VAT, GelVatBlockEntity.class);
-        loaded.loadWithComponents(saved, helper.getLevel().registryAccess());
+        GelVat loaded = RollGameTests.reload(helper, vat);
         helper.assertValueEqual(loaded.rateMode(), RateMode.AUTO, "rate after the load");
         helper.assertTrue(loaded.isBoosting(), "boosting after the load");
         helper.succeed();
@@ -205,7 +198,7 @@ public final class RateGameTests {
         helper.assertTrue(VatMenu.LOCKED.rateSwitch == null, "no switch on the locked screen");
         helper.assertValueEqual(VatMenu.LOCKED.definition.problems(), List.of(), "layout problems");
         helper.assertValueEqual(VatMenu.SWITCH.definition.problems(), List.of(), "layout problems");
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
+        GelVat vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
         helper.assertValueEqual(vat.rateMode(), RateMode.BOOST, "locked rate");
         vat.setRateMode(RateMode.AUTO);
         helper.assertValueEqual(vat.chosenRate(), RateMode.NORMAL, "a switch while locked is ignored");

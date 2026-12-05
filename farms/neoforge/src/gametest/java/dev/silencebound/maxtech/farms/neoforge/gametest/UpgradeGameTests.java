@@ -7,7 +7,7 @@ import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
-import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
+import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -37,7 +37,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class UpgradeGameTests {
-    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x5x4");
     private static final Map<String, Consumer<GameTestHelper>> TESTS = Map.ofEntries(
             Map.entry("upgrade_batch_kills_and_cost", UpgradeGameTests::batchKillsAndCost),
             Map.entry("upgrade_speed_shortens_cycle", UpgradeGameTests::speedShortensCycle),
@@ -91,8 +91,8 @@ public final class UpgradeGameTests {
      */
     private static void batchKillsAndCost(GameTestHelper helper) {
         LabHubBlockEntity hub = RollGameTests.lab(helper, 2000, 5000);
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
-        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST, upgrade(VatUpgradeItem.Kind.BATCH, 3));
+        GelVat vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
+        vat.slots().set(GelVat.UPGRADE_FIRST, upgrade(VatUpgradeItem.Kind.BATCH, 3));
         int kills = FarmsServerConfig.upgradesBatchKills(3);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L, "rolled"))
@@ -110,8 +110,8 @@ public final class UpgradeGameTests {
     /** Speed upgrade II cycles a cow at 250 %, at the cost of a normal cycle. */
     private static void speedShortensCycle(GameTestHelper helper) {
         LabHubBlockEntity hub = RollGameTests.lab(helper, 1000, 5000);
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
-        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST + 2, upgrade(VatUpgradeItem.Kind.SPEED, 2));
+        GelVat vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
+        vat.slots().set(GelVat.UPGRADE_FIRST + 2, upgrade(VatUpgradeItem.Kind.SPEED, 2));
         int fast = RollGameTests.cycle() * 100 / FarmsServerConfig.upgradesSpeedPercent(2);
         long[] start = new long[2];
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a cycle started"))
@@ -133,14 +133,14 @@ public final class UpgradeGameTests {
     /** A speed upgrade put in mid-cycle wakes the lab, which starts a shorter cycle from then, and rolls nothing. */
     private static void speedStartsShorterCycle(GameTestHelper helper) {
         RollGameTests.lab(helper, 1000, 5000);
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
+        GelVat vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
         int fastest = RollGameTests.cycle() * 100 / FarmsServerConfig.upgradesSpeedPercent(5);
         long[] put = new long[1];
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a cycle started"))
                 .thenIdle(10).thenExecute(() -> {
                     put[0] = helper.getLevel().getGameTime();
                     helper.assertTrue(vat.nextRoll() > put[0] + fastest, "the normal cycle runs on");
-                    vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST, upgrade(VatUpgradeItem.Kind.SPEED, 5));
+                    vat.slots().set(GelVat.UPGRADE_FIRST, upgrade(VatUpgradeItem.Kind.SPEED, 5));
                 }).thenIdle(2).thenExecute(() -> {
                     helper.assertValueEqual(fastest, 20, "class I at speed V");
                     helper.assertTrue(vat.nextRoll() <= put[0] + 1 + fastest,
@@ -152,7 +152,7 @@ public final class UpgradeGameTests {
     /** Growth 10 runs a cow's cycle at 55 % of its time; Strength 10 takes 64 % of the nutrient and MU. */
     private static void growthAndStrength(GameTestHelper helper) {
         LabHubBlockEntity hub = RollGameTests.lab(helper, 1000, 5000);
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, RollGameTests.VAT, null);
+        GelVat vat = RollGameTests.vatAt(helper, RollGameTests.VAT, null);
         vat.setSpecimen(SpecimenItem.of(new Specimen(SpecimenKind.MOB, ResourceLocation.withDefaultNamespace("cow"), 1,
                 Specimen.MAX_VALUE, 1, Specimen.MAX_VALUE, Set.of())));
         int cycle = RollGameTests.cycle() * FarmsServerConfig.traitsGrowthPercentAt10() / 100;
@@ -174,8 +174,8 @@ public final class UpgradeGameTests {
 
     /** The upgrade slots take one upgrade each and nothing else; upgrades of one kind stack by bonus. */
     private static void slotsTakeUpgrades(GameTestHelper helper) {
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, RollGameTests.VAT, null);
-        int first = GelVatBlockEntity.UPGRADE_FIRST;
+        GelVat vat = RollGameTests.vatAt(helper, RollGameTests.VAT, null);
+        int first = GelVat.UPGRADE_FIRST;
         helper.assertValueEqual(vat.slots().insert(first, new ItemStack(Items.DIRT), false), 0, "dirt");
         helper.assertValueEqual(vat.slots().insert(first, RollGameTests.specimen("cow"), false), 0, "a specimen");
         ItemStack two = upgrade(VatUpgradeItem.Kind.SPEED, 1).copyWithCount(2);
@@ -202,9 +202,9 @@ public final class UpgradeGameTests {
     /** A cow with two batch II upgrades whose cycle fails drops nothing and still pays for all eight kills. */
     private static void failedBatchPays(GameTestHelper helper) {
         LabHubBlockEntity hub = RollGameTests.lab(helper, 2000, 5000);
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
-        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST, upgrade(VatUpgradeItem.Kind.BATCH, 2));
-        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST + 3, upgrade(VatUpgradeItem.Kind.BATCH, 2));
+        GelVat vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
+        vat.slots().set(GelVat.UPGRADE_FIRST, upgrade(VatUpgradeItem.Kind.BATCH, 2));
+        vat.slots().set(GelVat.UPGRADE_FIRST + 3, upgrade(VatUpgradeItem.Kind.BATCH, 2));
         int kills = 2 * FarmsServerConfig.upgradesBatchKills(2);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L, "a cycle"))
@@ -223,21 +223,15 @@ public final class UpgradeGameTests {
 
     /** A vat saved and loaded again keeps its upgrades in their slots, and their stacked numbers. */
     private static void slotsSaveAndLoad(GameTestHelper helper) {
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
-        int first = GelVatBlockEntity.UPGRADE_FIRST;
+        GelVat vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
+        int first = GelVat.UPGRADE_FIRST;
         vat.slots().set(first, upgrade(VatUpgradeItem.Kind.SPEED, 2));
         vat.slots().set(first + 1, upgrade(VatUpgradeItem.Kind.BATCH, 3));
         vat.slots().set(first + 3, upgrade(VatUpgradeItem.Kind.SPEED, 4));
         int speed = vat.speedPercent();
         int kills = vat.kills();
-        CompoundTag saved = vat.saveCustomOnly(helper.getLevel().registryAccess());
-        helper.setBlock(RollGameTests.VAT, Blocks.AIR);
-        helper.setBlock(RollGameTests.VAT, FarmsContent.GEL_VAT.get());
-        GelVatBlockEntity loaded = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                RollGameTests.VAT, GelVatBlockEntity.class);
-        helper.assertValueEqual(loaded.speedPercent(), 100, "a new vat has no upgrades");
-        loaded.loadWithComponents(saved, helper.getLevel().registryAccess());
-        for (int slot = first; slot < GelVatBlockEntity.SIZE; slot++) {
+        GelVat loaded = RollGameTests.reload(helper, vat);
+        for (int slot = first; slot < GelVat.SIZE; slot++) {
             helper.assertTrue(ItemStack.matches(loaded.slots().stack(slot), vat.slots().stack(slot)),
                     "slot " + slot + " after the load");
         }

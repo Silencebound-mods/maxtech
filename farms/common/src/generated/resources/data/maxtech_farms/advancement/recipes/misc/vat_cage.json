@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "maxtech_farms:gel_vat"
+        "recipe": "maxtech_farms:vat_cage"
       },
       "trigger": "minecraft:recipe_unlocked"
     }
@@ -26,7 +26,7 @@
   ],
   "rewards": {
     "recipes": [
-      "maxtech_farms:gel_vat"
+      "maxtech_farms:vat_cage"
     ]
   }
 }

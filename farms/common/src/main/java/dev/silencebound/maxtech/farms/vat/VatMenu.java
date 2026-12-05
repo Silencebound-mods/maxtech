@@ -16,7 +16,10 @@ import dev.silencebound.maxtech.lib.api.menu.MenuItems;
 import dev.silencebound.maxtech.lib.api.menu.MenuSlots;
 import dev.silencebound.maxtech.lib.api.menu.Menus;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
 import org.jspecify.annotations.Nullable;
 
@@ -43,7 +46,7 @@ public final class VatMenu {
     /** Both definitions' title. */
     public static final String TITLE_KEY = "container.maxtech_farms.gel_vat";
 
-    private static final int SLOT_COLUMN = GelVatBlockEntity.UPGRADES * Layout.SLOT;
+    private static final int SLOT_COLUMN = GelVat.UPGRADES * Layout.SLOT;
     private static final int FILTER_COLUMNS = 4;
     private static final int INFO_WIDTH = 136;
 
@@ -75,16 +78,18 @@ public final class VatMenu {
     public final EnumValue<VatRateNote> rateNote;
     /** The rate switch; null in {@link #LOCKED}. */
     public final @Nullable CycleAction<RateMode> rateSwitch;
-    public final MenuDefinition<GelVatBlockEntity> definition;
+    /** How far from the cage a player may stand with the screen open, as vanilla's block screens. */
+    private static final double REACH = 8.0;
+
+    public final MenuDefinition<GelVat> definition;
 
     private VatMenu(String name, boolean withSwitch) {
         Handles h = new Handles();
-        definition = Menus.define(MaxtechFarms.MOD_ID, name, GelVatBlockEntity.class, m -> {
-            MenuItems<GelVatBlockEntity> items = m.items(GelVatBlockEntity::slots, GelVatBlockEntity.SHAPE);
-            h.specimen = m.slots(items, GelVatBlockEntity.SPECIMEN, GelVatBlockEntity.SPECIMEN + 1);
-            h.upgrades = m.slots(items, GelVatBlockEntity.UPGRADE_FIRST, GelVatBlockEntity.SIZE);
-            h.filter = m.filter(GelVatBlockEntity.FILTER_SLOTS, GelVatBlockEntity.FILTER_TAGS,
-                    GelVatBlockEntity::filter, GelVatBlockEntity::setFilter);
+        definition = Menus.define(MaxtechFarms.MOD_ID, name, GelVat.class, m -> {
+            MenuItems<GelVat> items = m.items(GelVat::slots, GelVat.SHAPE);
+            h.specimen = m.slots(items, GelVat.SPECIMEN, GelVat.SPECIMEN + 1);
+            h.upgrades = m.slots(items, GelVat.UPGRADE_FIRST, GelVat.SIZE);
+            h.filter = m.filter(GelVat.FILTER_SLOTS, GelVat.FILTER_TAGS, GelVat::filter, GelVat::setFilter);
             h.status = m.enumValue(VatStatus.class, VatStatus::of);
             h.dangerClass = m.enumValue(VatClassLine.class, vat -> VatClassLine.of(vat.dangerClass()));
             h.culturing = m.intValue(vat -> vat.dangerClass() == null ? 0 : 1);
@@ -92,23 +97,24 @@ public final class VatMenu {
             h.cycle = m.intValue(VatMenu::cycleSeconds);
             h.nutrient = m.intValue(vat -> (int) Math.min(Integer.MAX_VALUE, nutrient(vat)));
             h.mu = m.intValue(vat -> (int) Math.min(Integer.MAX_VALUE, mu(vat)));
-            h.rate = m.enumValue(RateMode.class, GelVatBlockEntity::rateMode);
+            h.rate = m.enumValue(RateMode.class, GelVat::rateMode);
             h.boosting = m.intValue(vat -> boosted(vat) ? 1 : 0);
             h.lockedCards = m.intValue(vat -> Integer.bitCount(vat.lockedCards()));
             h.rateNote = m.enumValue(VatRateNote.class, VatRateNote::of);
-            h.rateSwitch = withSwitch ? m.cycle(h.rate, GelVatBlockEntity::setRateMode) : null;
+            h.rateSwitch = withSwitch ? m.cycle(h.rate, GelVat::setRateMode) : null;
             CycleAction<RateMode> action = h.rateSwitch;
             Layout rateNode = action == null
                     ? Layout.spacer(INFO_WIDTH, Layout.BUTTON_HEIGHT)
                     : Layout.cycleButton(action, RATE_KEY, INFO_WIDTH);
             m.shiftClick(h.specimen, h.upgrades);
+            m.validWhile(VatMenu::stillValid);
             m.theme(HubMenu.THEME);
             m.title(TITLE_KEY);
             m.layout(Layout.column(
                     Layout.row(
                             Layout.column(Layout.SMALL_GAP, Layout.label(SPECIMEN_KEY, SLOT_COLUMN),
                                     Layout.slots(h.specimen, 1, 1), Layout.label(UPGRADES_KEY, SLOT_COLUMN),
-                                    Layout.slots(h.upgrades, GelVatBlockEntity.UPGRADES, 1)),
+                                    Layout.slots(h.upgrades, GelVat.UPGRADES, 1)),
                             Layout.column(Layout.SMALL_GAP, Layout.label(FILTER_KEY, FILTER_COLUMNS * Layout.SLOT),
                                     Layout.filter(h.filter, FILTER_COLUMNS)),
                             Layout.column(Layout.SMALL_GAP, Layout.status(h.status, INFO_WIDTH),
@@ -151,14 +157,14 @@ public final class VatMenu {
     }
 
     /** Opens {@link #current()} over {@code vat} for {@code player}. Server thread. */
-    public static void open(ServerPlayer player, GelVatBlockEntity vat) {
+    public static void open(ServerPlayer player, GelVat vat) {
         current().definition.open(player, vat);
     }
 
     /**
      * Whether the screen shows {@code vat}'s numbers boosted: on Boost always, on Auto while its cycles run boosted.
      */
-    public static boolean boosted(GelVatBlockEntity vat) {
+    public static boolean boosted(GelVat vat) {
         return switch (vat.rateMode()) {
             case NORMAL -> false;
             case BOOST -> true;
@@ -167,25 +173,38 @@ public final class VatMenu {
     }
 
     /** The chance a cycle of {@code vat}'s specimen succeeds, in whole percent rounded down; 0 for none. */
-    static int chancePercent(GelVatBlockEntity vat) {
+    static int chancePercent(GelVat vat) {
         DangerClass danger = vat.dangerClass();
         return danger == null ? 0 : CycleNumbers.chance(vat.generation(), danger) * 100 / SuccessCurve.CERTAIN;
     }
 
     /** One cycle of {@code vat}'s specimen in seconds, rounded to the nearest; 0 for none. */
-    static int cycleSeconds(GelVatBlockEntity vat) {
+    static int cycleSeconds(GelVat vat) {
         DangerClass danger = vat.dangerClass();
         return danger == null
                 ? 0
                 : (CycleNumbers.cycleTicks(danger, boosted(vat), vat.speedPercent(), vat.growth()) + 10) / 20;
     }
 
-    private static long nutrient(GelVatBlockEntity vat) {
+    /** Whether {@code player} may keep the screen open: the vat exists and is within reach, measured to its cage. */
+    static boolean stillValid(GelVat vat, Player player) {
+        ServerLevel at = vat.level().orElse(null);
+        if (!vat.isAlive() || at == null || !at.dimension().equals(player.level().dimension())) {
+            return false;
+        }
+        BlockPos min = vat.minCorner();
+        double x = Math.clamp(player.getX(), min.getX(), min.getX() + vat.sizeX());
+        double y = Math.clamp(player.getY(), min.getY(), min.getY() + vat.sizeY());
+        double z = Math.clamp(player.getZ(), min.getZ(), min.getZ() + vat.sizeZ());
+        return player.distanceToSqr(x, y, z) <= REACH * REACH;
+    }
+
+    private static long nutrient(GelVat vat) {
         DangerClass danger = vat.dangerClass();
         return danger == null ? 0 : CycleNumbers.nutrientPerCycle(danger, boosted(vat), vat.kills(), vat.strength());
     }
 
-    private static long mu(GelVatBlockEntity vat) {
+    private static long mu(GelVat vat) {
         DangerClass danger = vat.dangerClass();
         return danger == null ? 0 : CycleNumbers.muPerCycle(danger, vat.kills(), vat.strength());
     }

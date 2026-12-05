@@ -284,9 +284,12 @@ public class SamplerItem extends Item {
         return true;
     }
 
-    /** The specimen a sample of {@code target} gives; the sampler screen shows it while sampling. */
+    /**
+     * The specimen a sample of {@code target} gives, with the hitbox the sampler sees (a baby's or a small slime's is
+     * smaller), which sizes its gel vat; the sampler screen shows it while sampling.
+     */
     public static Specimen specimenOf(LivingEntity target) {
-        return specimenOf(target.getType());
+        return specimenOf(target.getType()).withSize(target.getBbWidth(), target.getBbHeight());
     }
 
     /** The specimen a sample of a mob of {@code type} gives. */

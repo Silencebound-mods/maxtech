@@ -57,7 +57,12 @@ final class FarmsRecipeProvider extends RecipeProvider {
                 .shaped(RecipeCategory.MISC, FarmsContent.vatUpgrade(VatUpgradeItem.Kind.PLAYER_KILL, 1).get())
                 .pattern("XMX").pattern("MCM").pattern("XMX").define('X', Tags.Items.BONES)
                 .define('M', Tags.Items.INGOTS_GOLD).define('C', Tags.Items.GEMS_EMERALD)
-                .unlockedBy("has_gel_vat", has(FarmsContent.GEL_VAT_ITEM.get())).save(output);
+                .unlockedBy("has_vat_cage", has(FarmsContent.VAT_CAGE_ITEM.get())).save(output);
+        // Placeholder until the balance pass: amethyst and iron around a slime ball, in the other cards' pattern.
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, FarmsContent.vatUpgrade(VatUpgradeItem.Kind.SHRINK, 1).get())
+                .pattern("XMX").pattern("MCM").pattern("XMX").define('X', Tags.Items.GEMS_AMETHYST)
+                .define('M', Tags.Items.INGOTS_IRON).define('C', Tags.Items.SLIME_BALLS)
+                .unlockedBy("has_vat_cage", has(FarmsContent.VAT_CAGE_ITEM.get())).save(output);
         SpecialRecipeBuilder.special(SamplerUpgradeRecipe::new).save(output, MaxtechFarms.MOD_ID + ":sampler_upgrade");
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, FarmsContent.LAB_HUB_ITEM.get()).pattern("IGI").pattern("CFC")
                 .pattern("IRI").define('I', Tags.Items.INGOTS_IRON).define('G', Tags.Items.GLASS_BLOCKS)
@@ -77,9 +82,9 @@ final class FarmsRecipeProvider extends RecipeProvider {
                 .define('C', Tags.Items.INGOTS_COPPER).define('B', Tags.Items.BUCKETS_EMPTY)
                 .define('R', Tags.Items.DUSTS_REDSTONE).unlockedBy("has_copper", has(Tags.Items.INGOTS_COPPER))
                 .save(output);
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, FarmsContent.GEL_VAT_ITEM.get()).pattern("GSG").pattern("GTG")
-                .pattern("III").define('G', Tags.Items.GLASS_BLOCKS).define('S', Tags.Items.SLIME_BALLS)
-                .define('T', LabTubes.TUBE.item().get()).define('I', Tags.Items.INGOTS_IRON)
+        // Cheap, as iron bars and glass are: a ghast's vat takes 64 blocks; the cost is in the medium and the cards.
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, FarmsContent.VAT_CAGE_ITEM.get(), 4).pattern("NGN")
+                .pattern("G G").pattern("NGN").define('G', Tags.Items.GLASS_BLOCKS).define('N', Tags.Items.NUGGETS_IRON)
                 .unlockedBy("has_lab_tube", has(LabTubes.TUBE.item().get())).save(output);
         canister(output, FarmsContent.CANISTER_SMALL.get(), Tags.Items.INGOTS_IRON);
         canister(output, FarmsContent.CANISTER_MEDIUM.get(), Tags.Items.INGOTS_GOLD);
@@ -145,7 +150,7 @@ final class FarmsRecipeProvider extends RecipeProvider {
             ShapedRecipeBuilder recipe = ShapedRecipeBuilder
                     .shaped(RecipeCategory.MISC, FarmsContent.vatUpgrade(kind, tier).get()).pattern("XMX")
                     .pattern("MCM").pattern("XMX").define('M', metals.get(tier - 1)).define('X', ingredient)
-                    .unlockedBy("has_gel_vat", has(FarmsContent.GEL_VAT_ITEM.get()));
+                    .unlockedBy("has_vat_cage", has(FarmsContent.VAT_CAGE_ITEM.get()));
             if (tier == 1) {
                 recipe.define('C', Tags.Items.SLIME_BALLS);
             } else {

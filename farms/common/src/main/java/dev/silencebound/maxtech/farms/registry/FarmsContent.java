@@ -17,8 +17,9 @@ import dev.silencebound.maxtech.farms.sampler.UpgradeItem;
 import dev.silencebound.maxtech.farms.sampler.VialItem;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
-import dev.silencebound.maxtech.farms.vat.GelVatBlock;
-import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
+import dev.silencebound.maxtech.farms.vat.VatCageBlock;
+import dev.silencebound.maxtech.farms.vat.VatCageBlockEntity;
+import dev.silencebound.maxtech.farms.vat.VatSettings;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
@@ -86,6 +87,11 @@ public final class FarmsContent {
     public static final RegistryEntry<DataComponentType<?>, DataComponentType<SimpleFluidContent>> CANISTER_FLUID = COMPONENTS
             .register("canister_fluid", () -> DataComponentType.<SimpleFluidContent>builder()
                     .persistent(SimpleFluidContent.CODEC).networkSynchronized(SimpleFluidContent.STREAM_CODEC).build());
+
+    /** A gel vat's filter and rate on a cage item, from the vat whose last block it was; absent otherwise. */
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<VatSettings>> VAT_SETTINGS = COMPONENTS
+            .register("vat_settings", () -> DataComponentType.<VatSettings>builder().persistent(VatSettings.CODEC)
+                    .networkSynchronized(VatSettings.STREAM_CODEC).build());
 
     public static final RegistryEntry<Item, SpecimenItem> SPECIMEN = ITEMS.register("specimen",
             (ResourceLocation id) -> new SpecimenItem(new Item.Properties().stacksTo(SpecimenItem.MAX_STACK)));
@@ -157,13 +163,16 @@ public final class FarmsContent {
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<MixerBlockEntity>> MIXER_ENTITY = BLOCK_ENTITIES
             .register("mixer", () -> new BlockEntityType<>(MixerBlockEntity::new, Set.of(MIXER.get()), null));
 
-    public static final RegistryEntry<Block, GelVatBlock> GEL_VAT = BLOCKS.register("gel_vat",
-            (ResourceLocation id) -> new GelVatBlock(
-                    BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.5F).sound(SoundType.METAL)));
-    public static final RegistryEntry<Item, BlockItem> GEL_VAT_ITEM = ITEMS.register("gel_vat",
-            (ResourceLocation id) -> new BlockItem(GEL_VAT.get(), new Item.Properties()));
-    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<GelVatBlockEntity>> GEL_VAT_ENTITY = BLOCK_ENTITIES
-            .register("gel_vat", () -> new BlockEntityType<>(GelVatBlockEntity::new, Set.of(GEL_VAT.get()), null));
+    /** The gel vat's cage block: touching ones form one vat (FM3 item 7a); cheap, like iron bars and glass. */
+    public static final RegistryEntry<Block, VatCageBlock> VAT_CAGE = BLOCKS.register("vat_cage",
+            (ResourceLocation id) -> new VatCageBlock(BlockBehaviour.Properties.of().mapColor(MapColor.NONE)
+                    .strength(1.5F).sound(SoundType.GLASS).noOcclusion()
+                    .isValidSpawn((state, level, pos, type) -> false).isRedstoneConductor((state, level, pos) -> false)
+                    .isSuffocating((state, level, pos) -> false).isViewBlocking((state, level, pos) -> false)));
+    public static final RegistryEntry<Item, BlockItem> VAT_CAGE_ITEM = ITEMS.register("vat_cage",
+            (ResourceLocation id) -> new BlockItem(VAT_CAGE.get(), new Item.Properties()));
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<VatCageBlockEntity>> VAT_CAGE_ENTITY = BLOCK_ENTITIES
+            .register("vat_cage", () -> new BlockEntityType<>(VatCageBlockEntity::new, Set.of(VAT_CAGE.get()), null));
 
     /** The gel vat upgrade item for {@code kind} at {@code tier} (1 to {@link VatUpgradeItem.Kind#maxTier()}). */
     public static RegistryEntry<Item, VatUpgradeItem> vatUpgrade(VatUpgradeItem.Kind kind, int tier) {

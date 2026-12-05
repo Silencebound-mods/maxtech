@@ -32,36 +32,46 @@ import net.minecraft.resources.ResourceLocation;
  *            Strength, {@link #MIN_VALUE} to {@link #MAX_VALUE}
  * @param traits
  *            at most {@link #MAX_TRAITS} traits; kept as an unmodifiable copy
+ * @param width
+ *            the hitbox width of the sampled mob in blocks, as the sampler saw it (a baby's is smaller); 0 when not
+ *            recorded, and the type's default size applies
+ * @param height
+ *            the hitbox height of the sampled mob in blocks, as {@code width}
  */
 public record Specimen(SpecimenKind kind, ResourceLocation target, int generation, int growth, int gain, int strength,
-        Set<SpecimenTrait> traits) {
+        Set<SpecimenTrait> traits, float width, float height) {
     public static final int MIN_VALUE = 1;
     public static final int MAX_VALUE = 10;
     public static final int MAX_GENERATION = 10;
     public static final int MAX_TRAITS = 2;
 
     private static final Codec<Integer> VALUE = Codec.intRange(MIN_VALUE, MAX_VALUE);
+    private static final Codec<Float> SIZE = Codec.floatRange(0, Float.MAX_VALUE);
     private static final Codec<Set<SpecimenTrait>> TRAITS = SpecimenTrait.CODEC.listOf()
             .comapFlatMap(Specimen::traitSet, Specimen::traitList);
 
     /** Saved form; generation, values and traits may be left out for a fresh sample's 1, 1, 1, 1 and none. */
-    public static final Codec<Specimen> CODEC = RecordCodecBuilder.create(instance -> instance
-            .group(SpecimenKind.CODEC.fieldOf("kind").forGetter(Specimen::kind),
-                    ResourceLocation.CODEC.fieldOf("target").forGetter(Specimen::target),
-                    Codec.intRange(MIN_VALUE, MAX_GENERATION).optionalFieldOf("generation", MIN_VALUE)
-                            .forGetter(Specimen::generation),
-                    VALUE.optionalFieldOf("growth", MIN_VALUE).forGetter(Specimen::growth),
-                    VALUE.optionalFieldOf("gain", MIN_VALUE).forGetter(Specimen::gain),
-                    VALUE.optionalFieldOf("strength", MIN_VALUE).forGetter(Specimen::strength),
-                    TRAITS.optionalFieldOf("traits", Set.of()).forGetter(Specimen::traits))
-            .apply(instance, Specimen::new));
+    public static final Codec<Specimen> CODEC = RecordCodecBuilder
+            .create(instance -> instance
+                    .group(SpecimenKind.CODEC.fieldOf("kind").forGetter(Specimen::kind),
+                            ResourceLocation.CODEC.fieldOf("target").forGetter(Specimen::target),
+                            Codec.intRange(MIN_VALUE, MAX_GENERATION).optionalFieldOf("generation", MIN_VALUE)
+                                    .forGetter(Specimen::generation),
+                            VALUE.optionalFieldOf("growth", MIN_VALUE).forGetter(Specimen::growth),
+                            VALUE.optionalFieldOf("gain", MIN_VALUE).forGetter(Specimen::gain),
+                            VALUE.optionalFieldOf("strength", MIN_VALUE).forGetter(Specimen::strength),
+                            TRAITS.optionalFieldOf("traits", Set.of()).forGetter(Specimen::traits),
+                            SIZE.optionalFieldOf("width", 0F).forGetter(Specimen::width),
+                            SIZE.optionalFieldOf("height", 0F).forGetter(Specimen::height))
+                    .apply(instance, Specimen::new));
 
     /** Network form; traits travel as a mask of their bits. */
     public static final StreamCodec<ByteBuf, Specimen> STREAM_CODEC = StreamCodecs.composite(SpecimenKind.STREAM_CODEC,
             Specimen::kind, ResourceLocation.STREAM_CODEC, Specimen::target, ByteBufCodecs.VAR_INT,
             Specimen::generation, ByteBufCodecs.VAR_INT, Specimen::growth, ByteBufCodecs.VAR_INT, Specimen::gain,
             ByteBufCodecs.VAR_INT, Specimen::strength, ByteBufCodecs.VAR_INT.map(Specimen::fromMask, Specimen::toMask),
-            Specimen::traits, Specimen::new);
+            Specimen::traits, ByteBufCodecs.FLOAT, Specimen::width, ByteBufCodecs.FLOAT, Specimen::height,
+            Specimen::new);
 
     /** Checks the bounds; throws {@link IllegalArgumentException} for a value out of range or too many traits. */
     public Specimen {
@@ -73,6 +83,25 @@ public record Specimen(SpecimenKind kind, ResourceLocation target, int generatio
             throw new IllegalArgumentException("A specimen has at most " + MAX_TRAITS + " traits, got " + traits);
         }
         traits = traits.isEmpty() ? Set.of() : Collections.unmodifiableSet(EnumSet.copyOf(traits));
+        if (!(width >= 0) || !(height >= 0) || Float.isInfinite(width) || Float.isInfinite(height)) {
+            throw new IllegalArgumentException("A specimen's size is 0 or more, got " + width + " x " + height);
+        }
+    }
+
+    /** A specimen without a recorded size, which takes its type's default size. */
+    public Specimen(SpecimenKind kind, ResourceLocation target, int generation, int growth, int gain, int strength,
+            Set<SpecimenTrait> traits) {
+        this(kind, target, generation, growth, gain, strength, traits, 0F, 0F);
+    }
+
+    /** Whether the sampler recorded the mob's size. */
+    public boolean hasSize() {
+        return width > 0 && height > 0;
+    }
+
+    /** This specimen with the sampled mob's hitbox {@code width} x {@code height}. */
+    public Specimen withSize(float width, float height) {
+        return new Specimen(kind, target, generation, growth, gain, strength, traits, width, height);
     }
 
     /** A fresh sample of {@code target}: generation 1, every value 1, no traits. */

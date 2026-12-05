@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.farms.neoforge.gametest;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
-import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
+import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.farms.vat.VatReadings;
 import dev.silencebound.maxtech.lib.api.logic.LogicRegistry;
 import dev.silencebound.maxtech.lib.api.logic.SensorReading;
@@ -28,7 +28,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class VatReadingGameTests {
-    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x5x4");
     private static final Map<String, Consumer<GameTestHelper>> TESTS = Map.of("vat_reading_progress_follows_the_cycle",
             VatReadingGameTests::progressFollowsTheCycle);
 
@@ -62,7 +62,7 @@ public final class VatReadingGameTests {
         SensorReading reading = LogicRegistry.reading(MaxtechFarms.id("vat_progress")).orElseThrow();
         helper.assertTrue(reading.equals(VatReadings.PROGRESS), "the registry holds Farms' reading");
         helper.assertTrue(RollGameTests.lab(helper, 1000, 5000) != null, "a lab");
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
+        GelVat vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
         helper.assertTrue(reading.appliesTo(helper.getBlockState(RollGameTests.VAT)), "applies to a vat");
         helper.assertFalse(reading.appliesTo(helper.getBlockState(RollGameTests.HUB)), "not to the hub");
         int cycle = RollGameTests.cycle();

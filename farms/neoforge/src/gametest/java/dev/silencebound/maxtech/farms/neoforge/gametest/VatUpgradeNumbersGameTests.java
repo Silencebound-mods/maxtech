@@ -4,7 +4,7 @@ import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.lab.CycleNumbers;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
-import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
+import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
 import dev.silencebound.maxtech.lib.api.text.TooltipBuilder;
 import dev.silencebound.maxtech.lib.api.text.Tooltips;
@@ -38,7 +38,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class VatUpgradeNumbersGameTests {
-    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x5x4");
     /** Card mixes by slot: kind letter (s speed, b batch, p player-kill) and tier, "-" for an empty slot. */
     private static final List<String> MIXES = List.of("- - - -", "s2 - - -", "s2 s2 - -", "s1 s3 s5 -", "s5 s5 s5 s5",
             "b2 b2 - -", "b1 b3 b4 -", "b4 b4 b4 b4", "p1 - - -", "p1 p1 p1 p1", "s2 b3 p1 -", "s1 b1 s4 b2");
@@ -119,7 +119,7 @@ public final class VatUpgradeNumbersGameTests {
 
     /** Every mix's numbers in the vat match {@code expected}. */
     private static void pinned(GameTestHelper helper, String expected) {
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
+        GelVat vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
         StringBuilder actual = new StringBuilder();
         for (String mix : MIXES) {
             put(vat, mix);
@@ -133,7 +133,7 @@ public final class VatUpgradeNumbersGameTests {
      * Speed, kills and player-kill chance; then for classes I and III the cycle ticks normal and boosted, nutrient
      * normal and boosted and MU, at Growth and Strength 1.
      */
-    private static String numbers(GelVatBlockEntity vat) {
+    private static String numbers(GelVat vat) {
         StringBuilder out = new StringBuilder();
         out.append(vat.speedPercent()).append(' ').append(vat.kills()).append(' ').append(vat.playerKillPercent());
         for (DangerClass danger : new DangerClass[]{DangerClass.I, DangerClass.III}) {
@@ -147,10 +147,10 @@ public final class VatUpgradeNumbersGameTests {
         return out.toString();
     }
 
-    private static void put(GelVatBlockEntity vat, String mix) {
+    private static void put(GelVat vat, String mix) {
         String[] slots = mix.split(" ", -1);
-        for (int i = 0; i < GelVatBlockEntity.UPGRADES; i++) {
-            vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST + i, card(slots[i]));
+        for (int i = 0; i < GelVat.UPGRADES; i++) {
+            vat.slots().set(GelVat.UPGRADE_FIRST + i, card(slots[i]));
         }
     }
 
@@ -168,7 +168,7 @@ public final class VatUpgradeNumbersGameTests {
 
     /** A config change makes the vat sum its cards again with the new values, without a slot change. */
     private static void configReload(GameTestHelper helper) {
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
+        GelVat vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
         put(vat, "s2 b2 p1 -");
         helper.assertValueEqual(vat.speedPercent(), 250, "speed II");
         helper.assertValueEqual(vat.kills(), 4, "batch II");
@@ -190,9 +190,9 @@ public final class VatUpgradeNumbersGameTests {
 
     /** A slot holding a stack of two cards counts one, as the vat did before the move. */
     private static void oneCardPerSlot(GameTestHelper helper) {
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
-        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST, card("s2").copyWithCount(2));
-        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST + 1, card("b2").copyWithCount(2));
+        GelVat vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
+        vat.slots().set(GelVat.UPGRADE_FIRST, card("s2").copyWithCount(2));
+        vat.slots().set(GelVat.UPGRADE_FIRST + 1, card("b2").copyWithCount(2));
         helper.assertValueEqual(vat.speedPercent(), 250, "one speed II");
         helper.assertValueEqual(vat.kills(), 4, "one batch II");
         helper.succeed();
@@ -200,7 +200,7 @@ public final class VatUpgradeNumbersGameTests {
 
     /** A vat saved before the move keeps its cards in their slots and their numbers. */
     private static void oldSave(GameTestHelper helper) {
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, RollGameTests.VAT, null);
+        GelVat vat = RollGameTests.vatAt(helper, RollGameTests.VAT, null);
         CompoundTag saved;
         try {
             saved = TagParser.parseTag(OLD_SAVE);
@@ -208,8 +208,8 @@ public final class VatUpgradeNumbersGameTests {
             throw new IllegalStateException(e);
         }
         helper.assertValueEqual(vat.speedPercent(), 100, "speed before the load");
-        vat.loadWithComponents(saved, helper.getLevel().registryAccess());
-        int first = GelVatBlockEntity.UPGRADE_FIRST;
+        vat = RollGameTests.reload(helper, vat, state -> state.merge(saved));
+        int first = GelVat.UPGRADE_FIRST;
         helper.assertTrue(ItemStack.matches(vat.slots().stack(first), card("s2")), "speed II");
         helper.assertTrue(ItemStack.matches(vat.slots().stack(first + 1), card("b3")), "batch III");
         helper.assertTrue(vat.slots().stack(first + 2).isEmpty(), "the empty slot");

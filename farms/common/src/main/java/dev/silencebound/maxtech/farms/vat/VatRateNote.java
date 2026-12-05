@@ -19,7 +19,7 @@ public enum VatRateNote implements MenuStatus {
     }
 
     /** The line of {@code vat}. */
-    public static VatRateNote of(GelVatBlockEntity vat) {
+    public static VatRateNote of(GelVat vat) {
         if (vat.isRateLocked()) {
             return vat.setRate() == RateMode.AUTO ? AUTO_LOCKED : BOOST_LOCKED;
         }

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": {
+      "tag": "c:slime_balls"
+    },
+    "M": {
+      "tag": "c:ingots/iron"
+    },
+    "X": {
+      "tag": "c:gems/amethyst"
+    }
+  },
+  "pattern": [
+    "XMX",
+    "MCM",
+    "XMX"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_farms:vat_shrink_upgrade_1"
+  }
+}

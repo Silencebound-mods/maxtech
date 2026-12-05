@@ -10,6 +10,10 @@ import dev.silencebound.maxtech.lib.api.menu.MenuStatus;
 public enum VatStatus implements MenuStatus {
     /** No specimen, or one whose mob cannot be made. */
     EMPTY("empty", Tone.OFF),
+    /** The mob is over {@code vat.maxSize} and the vat holds no shrink card. */
+    NEEDS_SHRINK("needs_shrink", Tone.WARN),
+    /** The cage is not a filled box of the size the specimen needs ({@link GelVat#need}). */
+    WRONG_SIZE("wrong_size", Tone.WARN),
     /** Not joined to a lab with a hub. */
     NO_LAB("no_lab", Tone.WARN),
     /** The lab already has the server's most vats ({@code limits.maxVatsPerLab}); this one does not roll. */
@@ -34,10 +38,16 @@ public enum VatStatus implements MenuStatus {
     }
 
     /** The state {@code vat} is in. Server thread. */
-    public static VatStatus of(GelVatBlockEntity vat) {
+    public static VatStatus of(GelVat vat) {
         DangerClass danger = vat.dangerClass();
         if (danger == null) {
             return EMPTY;
+        }
+        if (vat.isOversized()) {
+            return NEEDS_SHRINK;
+        }
+        if (!vat.fits()) {
+            return WRONG_SIZE;
         }
         LabNetwork lab = vat.lab().orElse(null);
         LabHubBlockEntity hub = lab == null ? null : lab.hub().orElse(null);

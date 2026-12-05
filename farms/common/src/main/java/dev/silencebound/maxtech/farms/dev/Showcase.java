@@ -14,7 +14,10 @@ import dev.silencebound.maxtech.farms.sampler.SamplerUpgrades;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
-import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
+import dev.silencebound.maxtech.farms.vat.GelVat;
+import dev.silencebound.maxtech.farms.vat.VatCage;
+import dev.silencebound.maxtech.farms.vat.VatSize;
+import dev.silencebound.maxtech.farms.vat.VatSizes;
 import dev.silencebound.maxtech.farms.vat.RateMode;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
@@ -25,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -450,24 +454,36 @@ public final class Showcase {
         }
 
         /**
-         * A gel vat at ({@code x}, {@code z}) holding a fresh specimen of the vanilla mob {@code mob} and {@code cards}
-         * in its upgrade slots, with {@code label} on a sign two blocks north of the tube it touches. Returns it, or a
-         * detached stand-in when it did not place.
+         * A gel vat whose cage stands at ({@code x}, {@code z}) and grows up, east and north to the size of the vanilla
+         * mob {@code mob}, holding a fresh specimen of it and {@code cards} in its upgrade slots, with {@code label} on
+         * a sign north of the cage. Returns it, or a detached stand-in when it did not form.
          */
-        GelVatBlockEntity vat(int x, int z, String mob, ShowcaseLabel label, ItemStack... cards) {
-            BlockPos pos = place(x, z, FarmsContent.GEL_VAT.get());
-            sign(x, z - 1, label);
-            GelVatBlockEntity vat = entity(pos, GelVatBlockEntity.class);
+        GelVat vat(int x, int z, String mob, ShowcaseLabel label, ItemStack... cards) {
+            ResourceLocation id = ResourceLocation.withDefaultNamespace(mob);
+            EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(id);
+            Specimen specimen = Specimen.fresh(SpecimenKind.MOB, id);
+            float[] hitbox = VatSizes.hitbox(specimen, type);
+            VatSize size = VatSize.of(hitbox[0], hitbox[1]);
+            for (int dy = 0; dy < size.height(); dy++) {
+                for (int dx = 0; dx < size.width(); dx++) {
+                    for (int dz = 0; dz < size.width(); dz++) {
+                        level.setBlockAndUpdate(pos(x + dx, dy, z - dz),
+                                FarmsContent.VAT_CAGE.get().defaultBlockState());
+                    }
+                }
+            }
+            sign(x, z - size.width(), label);
+            GelVat vat = VatCage.vatAt(level, pos(x, 0, z)).orElse(null);
             if (vat == null) {
-                return new GelVatBlockEntity(pos, FarmsContent.GEL_VAT.get().defaultBlockState());
+                warnings.add("no gel vat at " + pos(x, 0, z).toShortString());
+                return new GelVat();
             }
             if (owner != null) {
-                vat.setOwner(GelVatBlockEntity.ownedBy(owner.getUUID()));
+                vat.setOwner(GelVat.ownedBy(owner.getUUID()));
             }
-            vat.setSpecimen(
-                    SpecimenItem.of(Specimen.fresh(SpecimenKind.MOB, ResourceLocation.withDefaultNamespace(mob))));
+            vat.setSpecimen(SpecimenItem.of(specimen));
             for (int i = 0; i < cards.length; i++) {
-                vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST + i, cards[i]);
+                vat.slots().set(GelVat.UPGRADE_FIRST + i, cards[i]);
             }
             return vat;
         }
