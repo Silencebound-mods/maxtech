@@ -29,6 +29,7 @@ import dev.silencebound.maxtech.storage.terminal.TerminalBlockEntity;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import io.netty.buffer.Unpooled;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -177,25 +178,31 @@ public final class TerminalGameTests {
     /**
      * Nothing is sent before the client asks; the dump then holds the stored keys. Changes are merged per key: three
      * changes of one key and a new key in one tick arrive as one batch with two counts, and a key changing every tick
-     * for 20 ticks is sent only at the configured rate, ending at its last count. After a split and a merge, the client
-     * holds exactly the terminal's network; a move into another network sends a fresh dump.
+     * for 20 ticks is sent only at the configured rate, on the menu's phase, ending at its last count. After a split
+     * and a merge, the client holds exactly the terminal's network; a move into another network sends a fresh dump.
      */
     private static void syncDumpAndDeltas(GameTestHelper helper) {
         TerminalBlockEntity terminal = network(helper);
         ServerPlayer player = player(helper, "terminal_viewer");
         List<SyncedListUpdate<StoredKey<?>>> sent = new ArrayList<>();
         int[] ticks = new int[1];
+        LongArrayList sentAt = new LongArrayList();
+        int[] phase = new int[1];
         int[] batchesBefore = new int[1];
         NetworkState[] before = new NetworkState[1];
         helper.startSequence().thenWaitUntil(() -> net(terminal)).thenExecute(() -> {
             drive(helper, 2).provider.setDirect(COBBLE, 40);
-            TerminalMenu menu = TerminalMenu.server(1, player.getInventory(), terminal, sent::add);
+            TerminalMenu menu = TerminalMenu.server(1, player.getInventory(), terminal, update -> {
+                sent.add(update);
+                sentAt.add(helper.getLevel().getGameTime());
+            });
             player.containerMenu = menu;
             menu.broadcastChanges();
             helper.assertValueEqual(sent.size(), 0, "batches before the client asked");
             helper.assertTrue(click(menu, player, TerminalAction.Kind.REFRESH, -1), "refresh accepted");
             menu.broadcastChanges();
             helper.assertValueEqual(sent.size(), 1, "the dump");
+            phase[0] = menu.syncPhase();
             helper.assertTrue(sent.get(0).reset(), "a dump resets the client");
             helper.assertFalse(click(menu, player, TerminalAction.Kind.REFRESH, -1), "a second refresh at once");
             drive(helper, 2).provider.setDirect(COBBLE, 50);
@@ -212,9 +219,20 @@ public final class TerminalGameTests {
             SyncedListUpdate<StoredKey<?>> delta = decode(helper, sent.get(1));
             helper.assertValueEqual(delta.countCount(), 2, "counts in the first delta, one per key");
             helper.assertValueEqual(delta.definitionCount(), 1, "only stone is new to the client");
-            // Rates that divide 20 evenly (the presets use 4) send exactly that often in 20 ticks of changes.
+            // Rates that divide 20 evenly (the presets use 4) send that often in 20 ticks of changes, on the menu's own
+            // phase of the interval; the last change may need one tick of the menu's after the 20.
             int perSecond = ServerConfig.LIST_UPDATES_PER_SECOND.getAsInt();
-            helper.assertValueEqual(sent.size() - 1, perSecond, "deltas sent in 20 ticks of changes");
+            int interval = ServerSyncedList.intervalTicks(perSecond);
+            int sendTicks = 0;
+            for (int i = 1; i < sentAt.size(); i++) {
+                helper.assertValueEqual(Math.floorMod(sentAt.getLong(i) + phase[0], interval), 0,
+                        "a delta off the menu's phase");
+                if (sentAt.getLong(i) != sentAt.getLong(i - 1)) {
+                    sendTicks++;
+                }
+            }
+            helper.assertTrue(sendTicks >= perSecond && sendTicks <= perSecond + 1,
+                    sendTicks + " ticks sent deltas in 20 ticks of changes, expected " + perSecond + " or one more");
             ClientSyncedList<StoredKey<?>> client = replay(helper, sent);
             NetworkState network = net(terminal);
             helper.assertValueEqual(client.count(network.contents().keyId(COBBLE)), 65L, "the last cobblestone count");

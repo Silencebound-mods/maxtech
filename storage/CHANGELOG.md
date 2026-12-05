@@ -7,6 +7,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Changed
+- Open terminals send their grid updates on different ticks instead of all on the same one, which evens out server tick time with many players at terminals; another player's or a machine's change can show up to 4 ticks later at the default `sync.listUpdatesPerSecond` of 4, your own takes and deposits show at once.
 - Terminal grid counts (terminal, crafting, wireless, universal, encoding and board) are drawn in small text at the slot's bottom right, so neighbouring counts no longer run together; amounts from 1000 on read 1k, 1.2k, 45k, 1.2M (the tooltip keeps the exact count).
 - The terminal's Recipe Book tab is gone, on wireless and universal terminals too: the Encoding Terminal writes recipes and its Recipe Book button opens the book (list, editor, recordings and sharing). Saved recipes are unchanged. The showcase has an Encoding Terminal station, and the JEI, REI and EMI stations use it.
 - Guide: the links within the logic node reference page (pools, lists, step sequences, text format, rule inputs) open their section instead of showing "Page does not exist". The guide can be built as a website again (`runExportGuide`, `createGuideWebsite`).
