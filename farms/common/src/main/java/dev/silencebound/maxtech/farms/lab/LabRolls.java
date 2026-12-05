@@ -240,6 +240,8 @@ public final class LabRolls extends ScheduledTask {
                 long following = vat.nextRoll() + cycle;
                 long next = following > gameTime ? following : gameTime + cycle;
                 vat.setNextRoll(next);
+                // Sends the panel only when the cycle's phase or length changed, not each cycle.
+                vat.refreshLook();
                 earliest = Math.min(earliest, next);
             }
             hub.setNextRoll(earliest);
@@ -329,6 +331,7 @@ public final class LabRolls extends ScheduledTask {
             if (next < 0 || next > gameTime + cycle) {
                 next = gameTime + cycle;
                 vat.setNextRoll(next);
+                vat.refreshLook();
             }
             if (next <= gameTime) {
                 due.add(vat);

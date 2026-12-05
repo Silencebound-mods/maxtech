@@ -43,6 +43,18 @@ class CycleNumbersTest {
     }
 
     @Test
+    void killsPerHourAverageChanceYieldAndCycle() {
+        // One kill a 400-tick cycle is 180 an hour; at 58 % chance 104.4, rounded down.
+        assertEquals(180, CycleNumbers.killsPerHour(1, 10_000, 10_000, 400));
+        assertEquals(104, CycleNumbers.killsPerHour(1, 5_800, 10_000, 400));
+        assertEquals(1_440, CycleNumbers.killsPerHour(8, 10_000, 10_000, 400), "batch x8");
+        assertEquals(90, CycleNumbers.killsPerHour(1, 10_000, 5_000, 400), "yield 0.5");
+        assertEquals(0, CycleNumbers.killsPerHour(1, 0, 10_000, 400), "no chance");
+        assertEquals(0, CycleNumbers.killsPerHour(1, 10_000, 10_000, 0), "no cycle");
+        assertEquals(Integer.MAX_VALUE, CycleNumbers.killsPerHour(1024, 10_000, Long.MAX_VALUE / 2, 1), "saturates");
+    }
+
+    @Test
     void yieldIsTheMultiplierInBasisPoints() {
         assertEquals(10_000, CycleNumbers.yieldBasisPoints(1.0));
         assertEquals(25_000, CycleNumbers.yieldBasisPoints(2.5));

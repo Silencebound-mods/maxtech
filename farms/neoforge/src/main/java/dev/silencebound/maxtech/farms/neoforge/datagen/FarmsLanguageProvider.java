@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.farms.neoforge.datagen;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.dev.Showcase;
+import dev.silencebound.maxtech.farms.vat.VatPanelLines;
 import dev.silencebound.maxtech.farms.vat.VatReadings;
 import net.minecraft.data.PackOutput;
 import net.neoforged.neoforge.common.data.LanguageProvider;
@@ -106,6 +107,13 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("gui.maxtech_farms.gel_vat.status.class_too_high", "Class too high for the hub's medium");
         add("gui.maxtech_farms.gel_vat.status.paused", "Paused: the hub's output is full");
         add("gui.maxtech_farms.gel_vat.status.running", "Culturing");
+        add(VatPanelLines.CLASS_KEY, "%s · Gen %s");
+        add(VatPanelLines.GROWTH_KEY, "Growth");
+        add(VatPanelLines.GAIN_KEY, "Gain");
+        add(VatPanelLines.STRENGTH_KEY, "Strength");
+        add(VatPanelLines.CHANCE_KEY, "Chance %s%%");
+        add(VatPanelLines.CYCLE_KEY, "Cycle %s s");
+        add(VatPanelLines.KILLS_KEY, "%s kills/h");
         add("item.maxtech_farms.sampler", "Sampler");
         add("item.maxtech_farms.sampler_range_upgrade_1", "Sampler Range Upgrade I");
         add("item.maxtech_farms.sampler_range_upgrade_2", "Sampler Range Upgrade II");

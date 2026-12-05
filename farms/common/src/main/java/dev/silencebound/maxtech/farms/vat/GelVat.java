@@ -214,6 +214,8 @@ public final class GelVat implements Owned {
     private boolean fits;
     /** What the cage last showed ({@link VatLook}); -1 before. */
     private int shownLook = -1;
+    /** What the vat's hologram panel shows, as last sent with the look. */
+    private final VatPanel panel = new VatPanel();
 
     /** A new, empty vat; Lib makes one for every new cage. */
     public GelVat() {
@@ -418,19 +420,27 @@ public final class GelVat implements Owned {
     }
 
     /**
-     * Shows the vat's state on its cage, the collar's tone and whether gel fills it, sent with the core block when it
-     * changed. Called after every change of the vat and when the lab's state may have changed.
+     * Shows the vat's state on its cage, the collar's tone and whether gel fills it, and the values of its hologram
+     * panel ({@link VatPanel}), sent with the core block when either changed. Called after every change of the vat,
+     * when the lab's state may have changed and when the lab sets a cycle's time.
      */
     public void refreshLook() {
         ServerLevel current = level;
         if (current == null || !alive || pending != null) {
             return;
         }
-        int look = VatLook.of(this);
-        if (look != shownLook) {
+        VatStatus status = VatStatus.of(this);
+        int look = VatLook.of(this, status);
+        boolean panelChanged = panel.update(this, status);
+        if (look != shownLook || panelChanged) {
             shownLook = look;
-            VatCage.showLook(current, this);
+            VatCage.showLook(current, this, panelChanged);
         }
+    }
+
+    /** What the vat's hologram panel shows, as of the last {@link #refreshLook}. */
+    public VatPanel panel() {
+        return panel;
     }
 
     /** The look as last shown ({@link VatLook}); 0 before. */
@@ -494,6 +504,7 @@ public final class GelVat implements Owned {
         markChanged();
         numbersKnown = false;
         upgrades.invalidate();
+        gatedTotalsKnown = false;
         researchKnown = false;
         sizeKnown = false;
         if (slot != SPECIMEN) {
@@ -1071,6 +1082,7 @@ public final class GelVat implements Owned {
         rollEntityKnown = false;
         numbersKnown = false;
         upgrades.invalidate();
+        gatedTotalsKnown = false;
         researchKnown = false;
         sizeKnown = false;
     }

@@ -20,9 +20,8 @@ public final class VatLook {
     private VatLook() {
     }
 
-    /** The look of {@code vat} now. Server thread. */
-    static int of(GelVat vat) {
-        VatStatus status = VatStatus.of(vat);
+    /** The look of {@code vat} in {@code status}. Server thread. */
+    static int of(GelVat vat, VatStatus status) {
         int tone = switch (status) {
             case EMPTY -> IDLE;
             case RUNNING -> RUNNING;

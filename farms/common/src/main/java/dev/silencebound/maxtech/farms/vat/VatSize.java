@@ -40,6 +40,22 @@ public record VatSize(int width, int height) {
         return new VatSize(Math.min(max, blocks(width * scale)), Math.min(max, blocks(height * scale)));
     }
 
+    /**
+     * How much a mob model with a {@code width} x {@code height} hitbox is scaled to stand in a box of {@code x} by
+     * {@code y} (high) by {@code z} blocks: 1 when it fits, else the largest factor that fits it, which for a shrunk
+     * vat is the factor {@link #shrunk} scaled the hitbox by. 1 for a hitbox without a size.
+     */
+    public static float modelScale(int x, int y, int z, float width, float height) {
+        float scale = 1F;
+        if (width > 0) {
+            scale = Math.min(scale, Math.min(x, z) / width);
+        }
+        if (height > 0) {
+            scale = Math.min(scale, y / height);
+        }
+        return scale;
+    }
+
     /** Whether no side is over {@code max}. */
     public boolean fits(int max) {
         return width <= max && height <= max;

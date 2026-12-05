@@ -36,6 +36,18 @@ class VatSizeTest {
     }
 
     @Test
+    void modelsScaleOnlyToFitTheirBox() {
+        assertEquals(1F, VatSize.modelScale(1, 3, 1, 0.6F, 2.9F), "enderman fits");
+        assertEquals(1F, VatSize.modelScale(1, 1, 1, 0F, 0F), "no size");
+        // The shrunk dragon: 16 x 8 in its 5 x 5 x 3 box, by the factor the box was shrunk by, 5 / 16.
+        assertEquals(5F / 16F, VatSize.modelScale(5, 3, 5, 16F, 8F), 1.0E-6F, "dragon");
+        // A giant, 3.6 x 12, in its 2 x 2 x 5 box: 5 / 12.
+        assertEquals(5F / 12F, VatSize.modelScale(2, 5, 2, 3.6F, 12F), 1.0E-6F, "giant");
+        assertEquals(0.5F, VatSize.modelScale(1, 1, 1, 0.9F, 2F), 1.0E-6F,
+                "a pack's override box smaller than the mob");
+    }
+
+    @Test
     void fitsComparesEverySide() {
         assertTrue(new VatSize(5, 5).fits(5));
         assertFalse(new VatSize(6, 1).fits(5));
