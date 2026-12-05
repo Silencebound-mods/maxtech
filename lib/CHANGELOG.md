@@ -27,6 +27,7 @@ Api changes are marked **Api**.
 - Lib's GUI icons (the toolkit's tick, cross and side-config glyphs, the demo icons, the energy overlay bolt) are redrawn as 1 px line icons.
 
 ### Added
+- **Api** Declared research counters (experimental, Lib 0.49.0): `TreeSpec.Builder.counter(name)` declares a counter that `Research.count` keeps and saves like the others (off mode still counts nothing), even when no `CounterOption` of the loaded tree reads it; it adds up unless an option naming it keeps the highest. Read it with `ResearchState.counter(name)`.
 - **Api** Dimmed menu slots (experimental, Lib 0.48.0): `MenuDefinition.Builder.slotNotes(group, type, getter)` names a `MenuSlotNote` constant per slot on the server, synced with the menu's values (`SlotNotes` reads it back). A slot whose note has a lang key is drawn under a dark shade, and its item's tooltip gets that line (with the note's argument keys) in the warn colour; the slot still takes and gives items.
 - KubeJS: `MaxtechLibEvents.researchCompleted` (server), after a team completed a research entry, with the tree, entry and team ids.
 - Datapacks can set balance values of every MaxTech mod with a preset config: `data/<namespace>/<modid>/balance/*.json` uses the preset JSON keys, lies over the chosen preset (later pack wins, then file name order), applies on server start and `/reload`, and loses to values edited in the server config. `custom` ignores them. Unknown keys, wrong types and values outside the config's range are ignored and logged once per reload.

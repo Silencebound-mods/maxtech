@@ -6,9 +6,11 @@ import dev.silencebound.maxtech.lib.api.save.SaveFormat;
 import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.DoubleSupplier;
@@ -49,6 +51,7 @@ public final class TreeSpec {
     private final Map<ResourceLocation, ResourceLocation> gated;
     private final ResearchScope scope;
     private final @Nullable LegacyImport legacyImport;
+    private final List<String> counters;
     private final Codec<ResearchOption> optionCodec;
     private final Codec<ResearchEntry> entryCodec;
     private final SavedDataType<ResearchData> savedDataType;
@@ -80,6 +83,7 @@ public final class TreeSpec {
         this.gated = Map.copyOf(builder.gated);
         this.scope = builder.scope;
         this.legacyImport = builder.legacyImport;
+        this.counters = List.copyOf(builder.counters);
         Codec<ResearchOptionType<?>> types = Codec.STRING.flatXmap(name -> {
             ResearchOptionType<?> type = optionTypes.get(name);
             return type != null
@@ -189,6 +193,14 @@ public final class TreeSpec {
         return Optional.ofNullable(legacyImport);
     }
 
+    /**
+     * The counters the mod declared with {@link Builder#counter}, in the order declared; {@link Research#count} keeps
+     * them even when no option of the loaded tree reads them. Empty when none were declared.
+     */
+    public List<String> counters() {
+        return counters;
+    }
+
     /** The saved data type of the tree's progress. */
     public SavedDataType<ResearchData> savedDataType() {
         return savedDataType;
@@ -262,6 +274,7 @@ public final class TreeSpec {
         private final Map<ResourceLocation, ResourceLocation> gated = new HashMap<>();
         private ResearchScope scope = ResearchScope.TEAM;
         private @Nullable LegacyImport legacyImport;
+        private final Set<String> counters = new LinkedHashSet<>();
 
         private Builder(ResourceLocation id) {
             this.id = id;
@@ -337,6 +350,20 @@ public final class TreeSpec {
          */
         public Builder legacyImport(LegacyImport value) {
             this.legacyImport = value;
+            return this;
+        }
+
+        /**
+         * Declares the counter {@code name}, which {@link Research#count} keeps for every team even when no option of
+         * the loaded tree reads it, for a mod that checks the value itself ({@link ResearchState#counter}). It adds up
+         * the values counted unless a {@link CounterOption} of the tree naming it keeps the highest. The name is saved
+         * with teams, so it must stay stable across releases. Repeatable; declaring a name twice is the same as once.
+         */
+        public Builder counter(String name) {
+            if (name.isEmpty()) {
+                throw new IllegalArgumentException("Counter name in tree " + id + " is empty");
+            }
+            counters.add(name);
             return this;
         }
 

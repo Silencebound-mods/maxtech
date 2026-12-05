@@ -123,6 +123,39 @@ class ResearchRulesTest {
     }
 
     @Test
+    void aDeclaredCounterNoOptionReadsIsKept() {
+        ResearchTestTree declared = ResearchTestTree.declaring("cycles");
+        ResearchState state = declared.data.stateOf(ALICE);
+        Research.count(state, "cycles", 4);
+        Research.count(state, "cycles", 3);
+        assertEquals(7, state.counter("cycles"), "a declared counter adds up");
+        Research.count(state, "mobs", 2);
+        assertEquals(0, state.counter("mobs"), "undeclared and unread");
+        Research.count(team, "cycles", 4);
+        assertEquals(0, team.counter("cycles"), "the tree without the declaration ignores it");
+    }
+
+    @Test
+    void aDeclaredCounterAnOptionReadsBehavesAsBefore() {
+        ResearchTestTree declared = ResearchTestTree.declaring("stored", "runs");
+        ResearchState state = declared.data.stateOf(ALICE);
+        Research.count(state, "stored", 12);
+        assertTrue(declared.complete(state, A), "the option still completes");
+        Research.count(state, "runs", 2);
+        Research.count(state, "runs", 1);
+        assertEquals(2, state.counter("runs"), "the option's highest wins over the declaration's sum");
+    }
+
+    @Test
+    void offCountsNothingForDeclaredCounters() {
+        ResearchTestTree declared = ResearchTestTree.declaring("cycles");
+        declared.mode = ResearchMode.OFF;
+        ResearchState state = declared.data.stateOf(ALICE);
+        Research.count(state, "cycles", 5);
+        assertEquals(0, state.counter("cycles"));
+    }
+
+    @Test
     void offCountsNothingAndRefusesActions() {
         tree.mode = ResearchMode.OFF;
         Research.count(team, "stored", 30);

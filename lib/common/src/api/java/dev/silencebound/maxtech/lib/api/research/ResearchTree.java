@@ -20,9 +20,10 @@ import org.slf4j.Logger;
 
 /**
  * A loaded research tree compiled for lookups: its enabled entries in order (tab, branch, order, id), each with an int
- * index, by id and by the unlock ids they grant, each entry's dependants, and the counters with the entries reading
- * each. Disabled entries ({@code "enabled": false}) get no index; what they grant is open for everyone. Built once per
- * registry instance ({@link TreeSpec#index}); datapack registries do not change while a world runs.
+ * index, by id and by the unlock ids they grant, each entry's dependants, and the counters (read by options or declared
+ * by the spec) with the entries reading each. Disabled entries ({@code "enabled": false}) get no index; what they grant
+ * is open for everyone. Built once per registry instance ({@link TreeSpec#index}); datapack registries do not change
+ * while a world runs.
  * <p>
  * Threading: immutable after construction; any thread.
  */
@@ -94,13 +95,13 @@ public final class ResearchTree {
     }
 
     /**
-     * A team counter and the entries reading it.
+     * A team counter and the entries reading it; a declared counter no option reads has none.
      *
      * @param name
      *            {@link CounterOption#counter}, the name saved with teams
      * @param highest
      *            whether it keeps the highest value instead of a sum ({@link CounterOption#highest} of its first
-     *            option)
+     *            option; false for a declared counter no option reads)
      * @param readers
      *            the entries with an option reading it
      */
@@ -147,6 +148,13 @@ public final class ResearchTree {
                 if (option instanceof CounterOption counter) {
                     addReader(counter, entry);
                 }
+            }
+        }
+        // Declared counters come after the read ones, so an option naming one decides whether it keeps the highest.
+        for (String name : spec.counters()) {
+            if (counterIndex.getInt(name) < 0) {
+                counterIndex.put(name, counters.size());
+                counters.add(new Counter(name, false, new ArrayList<>()));
             }
         }
         this.entries = List.copyOf(all);
@@ -256,12 +264,15 @@ public final class ResearchTree {
         return open.contains(unlock) || !byUnlock.containsKey(unlock);
     }
 
-    /** The counter named {@code name}, or -1 when no option reads it. */
+    /** The counter named {@code name}, or -1 when no option reads it and the spec does not declare it. */
     public int counterIndex(String name) {
         return counterIndex.getInt(name);
     }
 
-    /** Every counter some option reads, in the order first read. */
+    /**
+     * Every counter some option reads, in the order first read, then the counters the spec declared
+     * ({@link TreeSpec#counters}) that no option reads, which have no readers.
+     */
     public List<Counter> counters() {
         return counters;
     }

@@ -50,6 +50,15 @@ class ResearchDataTest {
     }
 
     @Test
+    void aDeclaredCounterSurvivesASaveRoundTrip() {
+        ResearchTestTree tree = ResearchTestTree.declaring("cycles");
+        ResearchState alice = tree.data.stateOf(ALICE);
+        Research.count(alice, "cycles", 9);
+        ResearchData loaded = load(tree.spec, save(tree.spec, tree.data));
+        assertEquals(9, loaded.existing(alice.team()).orElseThrow().counter("cycles"));
+    }
+
+    @Test
     void renamedAndGatedEntriesApplyOnLoad() {
         ResourceLocation old = id("old_a");
         ResearchTestTree tree = new ResearchTestTree(TreeSpec

@@ -86,6 +86,16 @@ final class ResearchTestTree {
         ResearchTrees.attach(spec, data, index);
     }
 
+    /** The test tree with {@code counters} declared on its spec. */
+    static ResearchTestTree declaring(String... counters) {
+        TreeSpec.Builder builder = TreeSpec
+                .builder(ResourceLocation.fromNamespaceAndPath("test", "tree_" + TREES.incrementAndGet()));
+        for (String counter : counters) {
+            builder.counter(counter);
+        }
+        return new ResearchTestTree(builder);
+    }
+
     static ResourceLocation id(String path) {
         return ResourceLocation.fromNamespaceAndPath("test", path);
     }
