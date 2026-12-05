@@ -21,7 +21,7 @@ public enum BenchStatus {
     MISSING_INPUTS(5, Tone.WARN),
     /** The cell needs a specimen and the slot is empty. */
     NO_SPECIMEN(6, Tone.WARN),
-    /** The specimen is of the wrong class or too low a generation. */
+    /** The specimen is of too low a class or generation. */
     WRONG_SPECIMEN(7, Tone.WARN),
     /** Start may be pressed. */
     READY(8, Tone.GOOD),
@@ -34,7 +34,13 @@ public enum BenchStatus {
     /** A run waits for medium in the hub's tank. */
     NO_MEDIUM(12, Tone.WARN),
     /** A finished run waits: the owner's team lost a cell the run's cell needs. */
-    WAITING(13, Tone.WARN);
+    WAITING(13, Tone.WARN),
+    /** Start may go, but only a member of the owner's team may press it. */
+    NOT_MEMBER(14, Tone.WARN),
+    /** A run ended without its cell: the team had it already; what Start took is back in the slots. */
+    ENDED_COMPLETE(15, Tone.WARN),
+    /** A run ended without its cell: the cell changed or is gone; what Start took is back in the slots. */
+    ENDED_CHANGED(16, Tone.WARN);
 
     /** How the line is coloured. */
     public enum Tone {

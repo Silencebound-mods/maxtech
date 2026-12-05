@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.farms.bench;
 
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
+import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.FarmsTasks;
 import dev.silencebound.maxtech.farms.hub.HubHandlers;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
@@ -15,6 +16,7 @@ import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
 import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
 import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchData;
 import dev.silencebound.maxtech.lib.api.research.ResearchOption;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.research.ResearchTree;
@@ -29,6 +31,7 @@ import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -36,6 +39,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.Containers;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -46,15 +50,18 @@ import org.slf4j.Logger;
 
 /**
  * The experiment bench (Farms PRD 6, FM3 item 3): runs one bench cell at a time for the team of the player who placed
- * it. A player selects a cell, fills the input slots and, when the cell asks for one, the specimen slot; Start takes
- * what the cell uses (the inputs, and the specimen) and the run begins. Until Start nothing is used, and the slots are
+ * it. A player selects a cell, fills the input slots and, when the cell asks for one, the specimen slot; a member of
+ * the owner's team presses Start, which takes what the cell uses (the inputs, and the specimen; counts, MU and medium
+ * scaled by {@code research.costMultiplier}) and the run begins. Until Start nothing is used, and the slots are
  * ordinary slots. A run draws its MU and medium from the hub of the lab whose tubes touch the bench, step by step
  * ({@link BenchCosts}); without a hub, MU or medium it pauses and keeps its progress, and goes on when they are back.
- * At its end the cell is completed for the owner's team through {@link Research#complete}.
+ * At its end the cell is completed through {@link Research#complete} for the team that started the run, saved on it; a
+ * run that cannot complete because the team has the cell already or the cell changed gives back what Start took.
  * <p>
  * Only a cell the owner's team can complete starts: research on, the bench owned, the cell available and not complete.
  * A bench nobody placed (a dispenser, a command) runs nothing while research is on. The owner is the placing player,
- * saved like the vat's and not put on the dropped item; whoever places the item owns it again.
+ * saved like the vat's and not put on the dropped item; whoever places the item owns it again, while a run carried on
+ * the item still completes for the team that started it.
  * <p>
  * Nothing ticks: the run is one task in Farms' group that steps every {@link #STEP} ticks while a run goes on, waits
  * for an event (the lab, its hub or the hub's tank changing, the config) while it lacks them, backs off while it waits
@@ -80,12 +87,15 @@ public final class ExperimentBenchBlockEntity extends BlockEntity {
     private static final String RUN_ENTRY = "entry";
     private static final String RUN_OPTION = "option";
     private static final String RUN_DONE = "done";
+    private static final String RUN_TEAM = "team";
+    private static final String RUN_USED = "used";
     private static final Codec<ExperimentOption> OPTION_CODEC = ExperimentOption.CODEC.codec();
 
     private final SimpleContainer slots = new SimpleContainer(SLOTS) {
         @Override
         public void setChanged() {
             super.setChanged();
+            ended = null;
             ExperimentBenchBlockEntity.this.setChanged();
         }
 
@@ -108,18 +118,27 @@ public final class ExperimentBenchBlockEntity extends BlockEntity {
     private @Nullable LabNetwork lab;
     /** The option {@link #check} found for the selected cell. */
     private @Nullable ExperimentOption checkedOption;
+    /** Why the last run ended without its cell, until the slots or the selection change; not saved. */
+    private @Nullable BenchStatus ended;
     /** Set while the task runs, so the changes it makes do not wake it again. */
     private boolean working;
 
-    /** The run of one cell: the option as it was at Start, so its costs stay those the player saw. */
+    /**
+     * The run of one cell: the option as it was at Start (scaled), so its costs stay those the player saw; the team it
+     * completes for; and what Start took from each slot, given back when the run ends without its cell.
+     */
     private static final class Run {
         final ResourceLocation entry;
         final ExperimentOption option;
+        final UUID team;
+        final NonNullList<ItemStack> used;
         int done;
 
-        Run(ResourceLocation entry, ExperimentOption option, int done) {
+        Run(ResourceLocation entry, ExperimentOption option, UUID team, NonNullList<ItemStack> used, int done) {
             this.entry = entry;
             this.option = option;
+            this.team = team;
+            this.used = used;
             this.done = Math.clamp(done, 0, option.ticks());
         }
     }
@@ -182,6 +201,7 @@ public final class ExperimentBenchBlockEntity extends BlockEntity {
             }
         }
         selected = id;
+        ended = null;
         setChanged();
         return true;
     }
@@ -233,32 +253,60 @@ public final class ExperimentBenchBlockEntity extends BlockEntity {
 
     /** What the status line says: why Start is refused, that it may start, or how the run goes. */
     public BenchStatus status() {
-        return run != null ? runState : check();
+        if (run != null) {
+            return runState;
+        }
+        BenchStatus last = ended;
+        return last != null ? last : check();
+    }
+
+    /** What the status line says to {@code viewer}: as {@link #status()}, and that they may not press Start. */
+    public BenchStatus status(UUID viewer) {
+        BenchStatus status = status();
+        return status == BenchStatus.READY && !isMember(viewer) ? BenchStatus.NOT_MEMBER : status;
+    }
+
+    /** Whether {@code player} is on the owner's team in Farms' tree, so may press Start. */
+    public boolean isMember(UUID player) {
+        UUID who = owner;
+        if (who == null || !(level instanceof ServerLevel server)) {
+            return false;
+        }
+        return Research.team(server.getServer(), FarmsResearch.TREE, player).team()
+                .equals(Research.team(server.getServer(), FarmsResearch.TREE, who).team());
     }
 
     /**
-     * Starts the selected cell when it may start ({@link BenchStatus#READY}): takes the inputs and the specimen the
-     * cell uses and returns {@link BenchStatus#RUNNING}; otherwise takes nothing and returns why not.
+     * Starts the selected cell for {@code player}, a member of the owner's team, when it may start
+     * ({@link BenchStatus#READY}): takes the inputs and the specimen the cell uses and returns
+     * {@link BenchStatus#RUNNING}; otherwise takes nothing and returns why not.
      */
-    public BenchStatus start() {
+    public BenchStatus start(UUID player) {
         if (run != null) {
             return runState;
         }
         BenchStatus checked = check();
         ExperimentOption option = checkedOption;
         ResourceLocation id = selected;
-        if (checked != BenchStatus.READY || option == null || id == null) {
+        UUID who = owner;
+        if (checked != BenchStatus.READY || option == null || id == null || who == null
+                || !(level instanceof ServerLevel server)) {
             return checked;
         }
+        if (!isMember(player)) {
+            return BenchStatus.NOT_MEMBER;
+        }
+        NonNullList<ItemStack> used = NonNullList.withSize(SLOTS, ItemStack.EMPTY);
         for (int i = 0; i < INPUTS; i++) {
             if (take[i] > 0) {
-                slots.removeItem(i, take[i]);
+                used.set(i, slots.removeItem(i, take[i]));
             }
         }
         if (option.specimen().isPresent()) {
-            slots.removeItem(SPECIMEN, 1);
+            used.set(SPECIMEN, slots.removeItem(SPECIMEN, 1));
         }
-        run = new Run(id, option, 0);
+        UUID team = Research.team(server.getServer(), FarmsResearch.TREE, who).team();
+        run = new Run(id, option, team, used, 0);
         runState = BenchStatus.RUNNING;
         lastStep = -1;
         setChanged();
@@ -285,10 +333,11 @@ public final class ExperimentBenchBlockEntity extends BlockEntity {
         }
         ResearchTree tree = tree();
         ResearchTree.Entry entry = tree == null ? null : tree.entry(id).orElse(null);
-        ExperimentOption option = entry == null ? null : experimentOf(entry);
-        if (entry == null || option == null) {
+        ExperimentOption unscaled = entry == null ? null : experimentOf(entry);
+        if (entry == null || unscaled == null) {
             return BenchStatus.NOT_AVAILABLE;
         }
+        ExperimentOption option = unscaled.scaled(FarmsServerConfig.researchCostMultiplier());
         ResearchState team = Research.team(server.getServer(), FarmsResearch.TREE, who);
         if (Research.isComplete(team, entry)) {
             return BenchStatus.COMPLETE;
@@ -337,13 +386,9 @@ public final class ExperimentBenchBlockEntity extends BlockEntity {
         if (!FarmsResearch.TREE.active()) {
             return pause(BenchStatus.RESEARCH_OFF, ScheduledTask.WAIT);
         }
-        UUID who = owner;
-        if (who == null) {
-            return pause(BenchStatus.NO_OWNER, ScheduledTask.WAIT);
-        }
         int ticks = current.option.ticks();
         if (current.done >= ticks) {
-            return finish(server, current, who);
+            return finish(server, current);
         }
         LabNetwork network = lab;
         LabHubBlockEntity hub = network == null || !network.isAlive() ? null : network.hub().orElse(null);
@@ -390,7 +435,7 @@ public final class ExperimentBenchBlockEntity extends BlockEntity {
         current.done += advance;
         lastStep = gameTime;
         setChanged();
-        return current.done >= ticks ? finish(server, current, who) : STEP;
+        return current.done >= ticks ? finish(server, current) : STEP;
     }
 
     /** The run waits for {@code why}; the next step starts the clock again. */
@@ -404,35 +449,79 @@ public final class ExperimentBenchBlockEntity extends BlockEntity {
     }
 
     /**
-     * The run is done: completes its cell for the owner's team. Research off or a cell the team lost a requirement of
-     * keeps the run waiting; a cell that is complete already, or gone from the tree, ends the run with nothing.
+     * The run is done: completes its cell for the team that started it. Research off or a cell the team lost a
+     * requirement of keeps the run waiting; a cell the team has already (another bench finished it first) or that
+     * changed (a datapack reload took it out or made it no bench cell) ends the run and gives back what Start took.
      */
-    private int finish(ServerLevel server, Run current, UUID who) {
-        ResearchTree tree = Research.data(server.getServer(), FarmsResearch.TREE).index();
-        ResearchTree.Entry entry = tree.entry(current.entry).orElse(null);
+    private int finish(ServerLevel server, Run current) {
+        ResearchData data = Research.data(server.getServer(), FarmsResearch.TREE);
+        ResearchTree.Entry entry = data.index().entry(current.entry).orElse(null);
         ExperimentOption option = entry == null ? null : experimentOf(entry);
+        BenchStatus why = BenchStatus.ENDED_CHANGED;
         if (option != null) {
-            ResearchState team = Research.team(server.getServer(), FarmsResearch.TREE, who);
-            Research.Result result = Research.complete(team, current.entry, option);
+            Research.Result result = Research.complete(data.team(current.team), current.entry, option);
             if (result == Research.Result.OFF) {
                 return pause(BenchStatus.RESEARCH_OFF, ScheduledTask.WAIT);
             }
             if (result == Research.Result.REQUIRES_OTHERS) {
                 return pause(BenchStatus.WAITING, ScheduledTask.IDLE);
             }
-            if (result != Research.Result.DONE) {
-                LOGGER.info("Experiment bench at {}: {} ended without completing ({})", worldPosition, current.entry,
-                        result);
+            if (result == Research.Result.DONE) {
+                why = null;
+            } else if (result == Research.Result.ALREADY_COMPLETE) {
+                why = BenchStatus.ENDED_COMPLETE;
             }
-        } else {
-            LOGGER.info("Experiment bench at {}: {} is no bench cell any more; the run ends", worldPosition,
+        }
+        if (why != null) {
+            LOGGER.info("Experiment bench at {}: {} ended without completing; what Start took goes back", worldPosition,
                     current.entry);
         }
         run = null;
         runState = BenchStatus.RUNNING;
         lastStep = -1;
+        if (why != null) {
+            giveBack(server, current.used);
+        }
+        ended = why;
         setChanged();
         return ScheduledTask.WAIT;
+    }
+
+    /**
+     * Puts what Start took back: each stack into the slot it came from, an input's rest into the other input slots;
+     * what does not fit drops above the bench.
+     */
+    private void giveBack(ServerLevel server, NonNullList<ItemStack> used) {
+        for (int i = 0; i < used.size() && i < SLOTS; i++) {
+            ItemStack stack = used.get(i).copy();
+            if (stack.isEmpty()) {
+                continue;
+            }
+            insert(i, stack);
+            for (int slot = 0; i != SPECIMEN && slot < INPUTS && !stack.isEmpty(); slot++) {
+                insert(slot, stack);
+            }
+            if (!stack.isEmpty()) {
+                Containers.dropItemStack(server, worldPosition.getX() + 0.5, worldPosition.getY() + 1.0,
+                        worldPosition.getZ() + 0.5, stack);
+            }
+        }
+    }
+
+    /** Moves as much of {@code stack} as fits into {@code slot}, shrinking it. */
+    private void insert(int slot, ItemStack stack) {
+        ItemStack there = slots.getItem(slot);
+        int room = slot == SPECIMEN ? 1 : stack.getMaxStackSize();
+        if (there.isEmpty()) {
+            slots.setItem(slot, stack.split(Math.min(room, stack.getCount())));
+        } else if (ItemStack.isSameItemSameComponents(there, stack)) {
+            int moved = Math.min(Math.max(0, room - there.getCount()), stack.getCount());
+            if (moved > 0) {
+                there.grow(moved);
+                stack.shrink(moved);
+                slots.setChanged();
+            }
+        }
     }
 
     /** Whether the bench holds nothing worth keeping on its dropped item. */
@@ -511,6 +600,10 @@ public final class ExperimentBenchBlockEntity extends BlockEntity {
             saved.putString(RUN_ENTRY, current.entry.toString());
             saved.put(RUN_OPTION, option);
             saved.putInt(RUN_DONE, current.done);
+            saved.putUUID(RUN_TEAM, current.team);
+            CompoundTag used = new CompoundTag();
+            ContainerHelper.saveAllItems(used, current.used, registries);
+            saved.put(RUN_USED, used);
             tag.put(RUN, saved);
         }
     }
@@ -530,12 +623,17 @@ public final class ExperimentBenchBlockEntity extends BlockEntity {
                     .resultOrPartial(
                             error -> LOGGER.warn("Experiment bench at {}: unreadable run: {}", worldPosition, error))
                     .orElse(null);
-            if (entry != null && option != null) {
-                run = new Run(entry, option, saved.getInt(RUN_DONE));
+            if (!saved.hasUUID(RUN_TEAM)) {
+                LOGGER.warn("Experiment bench at {}: a run without a team is dropped", worldPosition);
+            } else if (entry != null && option != null) {
+                NonNullList<ItemStack> used = NonNullList.withSize(SLOTS, ItemStack.EMPTY);
+                ContainerHelper.loadAllItems(saved.getCompound(RUN_USED), used, registries);
+                run = new Run(entry, option, saved.getUUID(RUN_TEAM), used, saved.getInt(RUN_DONE));
             }
         }
         runState = BenchStatus.RUNNING;
         lastStep = -1;
+        ended = null;
         if (run != null && level instanceof ServerLevel) {
             task.wake();
         }

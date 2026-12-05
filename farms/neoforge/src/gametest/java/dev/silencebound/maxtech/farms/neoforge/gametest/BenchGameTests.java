@@ -4,12 +4,16 @@ import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.bench.BenchStatus;
 import dev.silencebound.maxtech.farms.bench.ExperimentBenchBlockEntity;
 import dev.silencebound.maxtech.farms.bench.ExperimentBenchMenu;
+import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.research.FarmsResearch;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
 import dev.silencebound.maxtech.farms.specimen.DangerClasses;
+import dev.silencebound.maxtech.farms.specimen.Specimen;
+import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
+import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchAction;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
@@ -26,6 +30,7 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
@@ -50,8 +55,9 @@ import org.jspecify.annotations.Nullable;
  * The experiment bench (FM3 item 3): a full run completes its cell for the owner's team and draws exactly the cell's MU
  * and medium; Start refuses missing inputs, a missing or wrong specimen, an unavailable or complete cell, an ownerless
  * bench and research off, and takes nothing then; inputs come back out before Start; MU or medium running out pauses a
- * run without losing progress, and it goes on when they are back; a run survives a save and a broken bench. The cells
- * are the GameTest pack's {@code test/bench_quick} (2 iron, 1 gold, a class I specimen, 100 ticks, 1000 MU, 500 mB) and
+ * run without losing progress, and it goes on when they are back; a run survives a save and a broken bench, and
+ * completes for the team that started it; a run that cannot complete gives back what Start took. The cells are the
+ * GameTest pack's {@code test/bench_quick} (2 iron, 1 gold, a class I specimen, 100 ticks, 1000 MU, 500 mB) and
  * {@code test/bench_after_quick}, which needs it.
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
@@ -74,16 +80,26 @@ public final class BenchGameTests {
             Map.entry("bench_save_and_load_mid_run", BenchGameTests::saveMidRun),
             Map.entry("bench_wrong_team_and_ownerless", BenchGameTests::wrongTeam),
             Map.entry("bench_unavailable_cell_cannot_start", BenchGameTests::unavailable),
-            Map.entry("bench_breaking_drops_contents", BenchGameTests::drops));
+            Map.entry("bench_breaking_drops_contents", BenchGameTests::drops),
+            Map.entry("bench_requires_others_at_finish_waits", BenchGameTests::requiresOthers),
+            Map.entry("bench_already_complete_gives_back", BenchGameTests::alreadyComplete),
+            Map.entry("bench_changed_cell_gives_back", BenchGameTests::changedCell),
+            Map.entry("bench_creative_break_drops_run", BenchGameTests::creativeBreak),
+            Map.entry("bench_select_out_of_range_refused", BenchGameTests::outOfRange),
+            Map.entry("bench_quick_move_into_bench", BenchGameTests::quickMoveIn));
     private static final Map<String, Consumer<GameTestHelper>> OFF = Map.of("bench_research_off_runs_nothing",
             BenchGameTests::off);
+    private static final Map<String, Consumer<GameTestHelper>> TURN_OFF = Map.of("bench_research_off_mid_run_pauses",
+            BenchGameTests::turnedOff);
+    private static final Map<String, Consumer<GameTestHelper>> SCALED = Map.of("bench_cost_multiplier_scales_costs",
+            BenchGameTests::scaled);
 
     private BenchGameTests() {
     }
 
     @SubscribeEvent
     static void registerFunctions(RegisterEvent event) {
-        for (Map<String, Consumer<GameTestHelper>> tests : List.of(TREE, OFF)) {
+        for (Map<String, Consumer<GameTestHelper>> tests : List.of(TREE, OFF, TURN_OFF, SCALED)) {
             for (Map.Entry<String, Consumer<GameTestHelper>> test : tests.entrySet()) {
                 event.register(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
                         MaxtechFarms.id(test.getKey()), test::getValue);
@@ -95,6 +111,10 @@ public final class BenchGameTests {
     static void register(RegisterGameTestsEvent event) {
         register(event, TREE, new FarmsConfigEnvironment("bench_tree", "research.mode", "tree"));
         register(event, OFF, new FarmsConfigEnvironment("bench_off", "research.mode", "off"));
+        // Their own batches: one turns research off mid-run, one scales every cost; no other test may see either.
+        register(event, TURN_OFF, new FarmsConfigEnvironment("bench_turn_off", "research.mode", "tree"));
+        register(event, SCALED,
+                new FarmsConfigEnvironment("bench_scaled", "research.mode;research.costMultiplier", "tree;2"));
     }
 
     private static void register(RegisterGameTestsEvent event, Map<String, Consumer<GameTestHelper>> tests,
@@ -115,12 +135,12 @@ public final class BenchGameTests {
      */
     private static void fullRun(GameTestHelper helper) {
         LabHubBlockEntity hub = RollGameTests.lab(helper, HUB_MEDIUM, HUB_MU);
-        UUID owner = UUID.randomUUID();
+        ServerPlayer player = RollGameTests.player(helper);
+        UUID owner = player.getUUID();
         ExperimentBenchBlockEntity bench = bench(helper, owner);
         helper.assertValueEqual(DangerClasses.of(ResourceLocation.withDefaultNamespace("cow")),
                 java.util.Optional.of(DangerClass.I), "the cow's class");
         fill(bench, 3);
-        ServerPlayer player = RollGameTests.player(helper);
         ExperimentBenchMenu menu = new ExperimentBenchMenu(1, player.getInventory(), bench);
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(bench.lab().isPresent(), "on the lab"))
                 .thenExecute(() -> {
@@ -138,7 +158,7 @@ public final class BenchGameTests {
                 }).thenWaitUntil(() -> helper.assertTrue(bench.running().isEmpty(), "the run ended"))
                 .thenExecute(() -> {
                     helper.assertTrue(team(helper, owner).completed(QUICK), "the owner's team has the cell");
-                    helper.assertFalse(team(helper, player.getUUID()).completed(QUICK), "not the clicker's team");
+                    helper.assertFalse(team(helper, UUID.randomUUID()).completed(QUICK), "not another team");
                     helper.assertValueEqual(hub.energy().stored(), HUB_MU - QUICK_MU, "MU drawn");
                     helper.assertValueEqual(hub.storage().tank().amount(), HUB_MEDIUM - QUICK_MEDIUM, "medium drawn");
                     helper.assertValueEqual(bench.status(), BenchStatus.COMPLETE, "status after the run");
@@ -146,27 +166,34 @@ public final class BenchGameTests {
                 }).thenSucceed();
     }
 
-    /** Missing inputs, no specimen or a class III specimen for a class I cell refuse Start and take nothing. */
+    /**
+     * Missing inputs, no specimen or a specimen without a class for a class I cell refuse Start and take nothing; a
+     * class III specimen is enough, since the class is a minimum.
+     */
     private static void missing(GameTestHelper helper) {
         RollGameTests.lab(helper, HUB_MEDIUM, HUB_MU);
-        ExperimentBenchBlockEntity bench = bench(helper, UUID.randomUUID());
+        UUID owner = UUID.randomUUID();
+        ExperimentBenchBlockEntity bench = bench(helper, owner);
         helper.assertTrue(bench.select(QUICK), "selected");
         bench.slots().setItem(0, new ItemStack(Items.IRON_INGOT, 1));
         bench.slots().setItem(1, new ItemStack(Items.GOLD_INGOT, 1));
         bench.slots().setItem(ExperimentBenchBlockEntity.SPECIMEN, RollGameTests.specimen("cow"));
-        helper.assertValueEqual(bench.start(), BenchStatus.MISSING_INPUTS, "one iron short");
+        helper.assertValueEqual(bench.start(owner), BenchStatus.MISSING_INPUTS, "one iron short");
         bench.slots().setItem(2, new ItemStack(Items.IRON_INGOT, 1));
         bench.slots().setItem(ExperimentBenchBlockEntity.SPECIMEN, ItemStack.EMPTY);
-        helper.assertValueEqual(bench.start(), BenchStatus.NO_SPECIMEN, "no specimen");
+        helper.assertValueEqual(bench.start(owner), BenchStatus.NO_SPECIMEN, "no specimen");
+        bench.slots().setItem(ExperimentBenchBlockEntity.SPECIMEN,
+                SpecimenItem.of(Specimen.fresh(SpecimenKind.CROP, ResourceLocation.withDefaultNamespace("wheat"))));
+        helper.assertValueEqual(bench.start(owner), BenchStatus.WRONG_SPECIMEN, "a crop has no class");
         bench.slots().setItem(ExperimentBenchBlockEntity.SPECIMEN, RollGameTests.specimen("iron_golem"));
-        helper.assertValueEqual(bench.start(), BenchStatus.WRONG_SPECIMEN, "a class III golem");
+        helper.assertValueEqual(bench.status(), BenchStatus.READY, "a class III golem is class I or higher");
         helper.assertTrue(bench.running().isEmpty(), "nothing runs");
         helper.assertValueEqual(bench.slots().getItem(0).getCount() + bench.slots().getItem(2).getCount(), 2,
                 "iron kept");
         helper.assertValueEqual(bench.slots().getItem(1).getCount(), 1, "gold kept");
         helper.assertFalse(bench.slots().getItem(ExperimentBenchBlockEntity.SPECIMEN).isEmpty(), "specimen kept");
         bench.slots().setItem(ExperimentBenchBlockEntity.SPECIMEN, RollGameTests.specimen("cow"));
-        helper.assertValueEqual(bench.start(), BenchStatus.RUNNING, "starts once all is there");
+        helper.assertValueEqual(bench.start(owner), BenchStatus.RUNNING, "starts once all is there");
         helper.succeed();
     }
 
@@ -187,7 +214,8 @@ public final class BenchGameTests {
         helper.assertValueEqual(player.getInventory().countItem(Items.IRON_INGOT), 2, "iron back");
         helper.assertValueEqual(player.getInventory().countItem(Items.GOLD_INGOT), 1, "gold back");
         helper.assertValueEqual(player.getInventory().countItem(FarmsContent.SPECIMEN.get()), 1, "specimen back");
-        helper.assertValueEqual(bench.start(), BenchStatus.MISSING_INPUTS, "nothing to start with");
+        helper.assertValueEqual(bench.start(bench.owner().orElseThrow()), BenchStatus.MISSING_INPUTS,
+                "nothing to start with");
         helper.assertTrue(bench.running().isEmpty(), "nothing runs");
         helper.succeed();
     }
@@ -270,25 +298,30 @@ public final class BenchGameTests {
 
     /**
      * A bench nobody placed starts nothing; a cell another team could start but the owner's cannot stays closed; a
-     * player of another team who presses Start runs it for the owner's team, not their own.
+     * player of another team may look but not press Start, and is told why; the owner's team starts it.
      */
     private static void wrongTeam(GameTestHelper helper) {
         RollGameTests.lab(helper, HUB_MEDIUM, HUB_MU);
         ExperimentBenchBlockEntity bench = bench(helper, null);
         helper.assertTrue(bench.select(QUICK), "selected");
         fill(bench, 2);
-        helper.assertValueEqual(bench.start(), BenchStatus.NO_OWNER, "ownerless");
+        helper.assertValueEqual(bench.start(UUID.randomUUID()), BenchStatus.NO_OWNER, "ownerless");
         helper.assertTrue(bench.running().isEmpty() && bench.slots().getItem(0).getCount() == 2, "nothing taken");
         UUID owner = UUID.randomUUID();
         UUID other = UUID.randomUUID();
         bench.setOwner(owner);
         grant(helper, other, QUICK);
         helper.assertTrue(bench.select(AFTER), "selected the next cell");
-        helper.assertValueEqual(bench.start(), BenchStatus.NOT_AVAILABLE, "the other team's progress does not count");
+        helper.assertValueEqual(bench.start(owner), BenchStatus.NOT_AVAILABLE,
+                "the other team's progress does not count");
         helper.assertTrue(bench.select(QUICK), "selected again");
         ServerPlayer stranger = RollGameTests.player(helper);
         ExperimentBenchMenu menu = new ExperimentBenchMenu(1, stranger.getInventory(), bench);
-        helper.assertTrue(menu.clickMenuButton(stranger, ExperimentBenchMenu.START), "a stranger starts it");
+        helper.assertValueEqual(menu.status(), BenchStatus.NOT_MEMBER, "the stranger is told why");
+        helper.assertValueEqual(bench.status(), BenchStatus.READY, "ready for the owner's team");
+        helper.assertFalse(menu.clickMenuButton(stranger, ExperimentBenchMenu.START), "a stranger cannot start it");
+        helper.assertTrue(bench.running().isEmpty() && bench.slots().getItem(0).getCount() == 2, "nothing taken");
+        helper.assertValueEqual(bench.start(owner), BenchStatus.RUNNING, "the owner starts it");
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(bench.running().isEmpty(), "the run ended"))
                 .thenExecute(() -> {
                     helper.assertTrue(team(helper, owner).completed(QUICK), "the owner's team has it");
@@ -303,20 +336,20 @@ public final class BenchGameTests {
         ExperimentBenchBlockEntity bench = bench(helper, owner);
         bench.slots().setItem(0, new ItemStack(Items.IRON_INGOT, 4));
         helper.assertTrue(bench.select(AFTER), "selected");
-        helper.assertValueEqual(bench.start(), BenchStatus.NOT_AVAILABLE, "needs the quick cell");
+        helper.assertValueEqual(bench.start(owner), BenchStatus.NOT_AVAILABLE, "needs the quick cell");
         helper.assertFalse(bench.select(MaxtechFarms.id("mobs/speed_2")), "a points cell is no bench cell");
         grant(helper, owner, AFTER);
-        helper.assertValueEqual(bench.start(), BenchStatus.COMPLETE, "complete already");
+        helper.assertValueEqual(bench.start(owner), BenchStatus.COMPLETE, "complete already");
         helper.assertValueEqual(bench.slots().getItem(0).getCount(), 4, "nothing taken");
         Research.revoke(team(helper, owner), AFTER);
         grant(helper, owner, QUICK);
-        helper.assertValueEqual(bench.start(), BenchStatus.RUNNING, "available now");
+        helper.assertValueEqual(bench.start(owner), BenchStatus.RUNNING, "available now");
         helper.succeed();
     }
 
     /**
      * A bench broken mid-run drops one item holding its slots and its run, and nothing else; placed again by a player,
-     * it is theirs and finishes the run for their team.
+     * it is theirs, and finishes the run for the team that started it, not theirs.
      */
     private static void drops(GameTestHelper helper) {
         RollGameTests.lab(helper, HUB_MEDIUM, HUB_MU);
@@ -349,21 +382,208 @@ public final class BenchGameTests {
                 .thenExecute(() -> {
                     ExperimentBenchBlockEntity placed = benchAt(helper);
                     UUID placer = placed.owner().orElseThrow();
-                    helper.assertTrue(team(helper, placer).completed(QUICK), "completed for the placer's team");
-                    helper.assertFalse(team(helper, owner).completed(QUICK), "not for the old owner's");
+                    helper.assertTrue(team(helper, owner).completed(QUICK), "completed for the starting team");
+                    helper.assertFalse(team(helper, placer).completed(QUICK), "not for the placer's");
                 }).thenSucceed();
     }
 
     /** With research off there is nothing to run: Start refuses and takes nothing. */
     private static void off(GameTestHelper helper) {
         RollGameTests.lab(helper, HUB_MEDIUM, HUB_MU);
-        ExperimentBenchBlockEntity bench = bench(helper, UUID.randomUUID());
+        UUID owner = UUID.randomUUID();
+        ExperimentBenchBlockEntity bench = bench(helper, owner);
         helper.assertTrue(bench.select(QUICK), "selected");
         fill(bench, 2);
-        helper.assertValueEqual(bench.start(), BenchStatus.RESEARCH_OFF, "research off");
+        helper.assertValueEqual(bench.start(owner), BenchStatus.RESEARCH_OFF, "research off");
         helper.assertTrue(bench.running().isEmpty(), "nothing runs");
         helper.assertValueEqual(bench.slots().getItem(0).getCount(), 2, "nothing taken");
         helper.succeed();
+    }
+
+    /** Research turned off mid-run pauses it with its progress; turned on again, it finishes. */
+    private static void turnedOff(GameTestHelper helper) {
+        RollGameTests.lab(helper, HUB_MEDIUM, HUB_MU);
+        UUID owner = UUID.randomUUID();
+        ExperimentBenchBlockEntity bench = startedBench(helper, owner);
+        int[] paused = new int[1];
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(bench.progress() >= 40, "the run progressed"))
+                .thenExecute(() -> FarmsServerConfig.setTestOverrides(Map.of("research.mode", "off")))
+                .thenWaitUntil(() -> helper.assertValueEqual(bench.status(), BenchStatus.RESEARCH_OFF, "paused"))
+                .thenExecute(() -> paused[0] = bench.progress()).thenIdle(60).thenExecute(() -> {
+                    helper.assertValueEqual(bench.progress(), paused[0], "no progress with research off");
+                    helper.assertTrue(paused[0] < QUICK_TICKS, "not finished: " + paused[0]);
+                    helper.assertTrue(bench.running().isPresent(), "still running");
+                    FarmsServerConfig.setTestOverrides(Map.of("research.mode", "tree"));
+                }).thenWaitUntil(() -> helper.assertTrue(bench.running().isEmpty(), "the run ended"))
+                .thenExecute(() -> helper.assertTrue(team(helper, owner).completed(QUICK), "completed after"))
+                .thenSucceed();
+    }
+
+    /** A team that lost a required cell mid-run waits at the end with the run kept; granted again, it completes. */
+    private static void requiresOthers(GameTestHelper helper) {
+        RollGameTests.lab(helper, HUB_MEDIUM, HUB_MU);
+        UUID owner = UUID.randomUUID();
+        ExperimentBenchBlockEntity bench = bench(helper, owner);
+        grant(helper, owner, QUICK);
+        helper.assertTrue(bench.select(AFTER), "selected");
+        bench.slots().setItem(0, new ItemStack(Items.IRON_INGOT, 1));
+        helper.assertValueEqual(bench.start(owner), BenchStatus.RUNNING, "started");
+        Research.revoke(team(helper, owner), QUICK);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(bench.status(), BenchStatus.WAITING, "waits at the end"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(bench.running(), java.util.Optional.of(AFTER), "the run is kept");
+                    helper.assertValueEqual(bench.progress(), bench.progressTotal(), "with its progress");
+                    helper.assertTrue(bench.slots().isEmpty(), "nothing given back");
+                    grant(helper, owner, QUICK);
+                }).thenWaitUntil(() -> helper.assertTrue(bench.running().isEmpty(), "the run ended"))
+                .thenExecute(() -> helper.assertTrue(team(helper, owner).completed(AFTER), "completed")).thenSucceed();
+    }
+
+    /**
+     * A run whose team got the cell elsewhere meanwhile (another bench) ends and gives back what Start took: into the
+     * slots it came from where it fits, the rest dropped above the bench.
+     */
+    private static void alreadyComplete(GameTestHelper helper) {
+        RollGameTests.lab(helper, HUB_MEDIUM, HUB_MU);
+        UUID owner = UUID.randomUUID();
+        ExperimentBenchBlockEntity bench = startedBench(helper, owner);
+        bench.slots().setItem(0, new ItemStack(Items.IRON_INGOT, 63));
+        for (int slot = 1; slot < ExperimentBenchBlockEntity.INPUTS; slot++) {
+            bench.slots().setItem(slot, new ItemStack(Items.DIRT, 64));
+        }
+        grant(helper, owner, QUICK);
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(bench.running().isEmpty(), "the run ended"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(bench.status(), BenchStatus.ENDED_COMPLETE, "says why");
+                    helper.assertValueEqual(bench.slots().getItem(0).getCount(), 64, "one iron back in its slot");
+                    helper.assertTrue(
+                            bench.slots().getItem(ExperimentBenchBlockEntity.SPECIMEN).is(FarmsContent.SPECIMEN.get()),
+                            "the specimen back");
+                    List<ItemEntity> dropped = helper.getLevel().getEntitiesOfClass(ItemEntity.class,
+                            new AABB(helper.absolutePos(BENCH)).inflate(3));
+                    int iron = 0;
+                    int gold = 0;
+                    for (ItemEntity entity : dropped) {
+                        iron += entity.getItem().is(Items.IRON_INGOT) ? entity.getItem().getCount() : 0;
+                        gold += entity.getItem().is(Items.GOLD_INGOT) ? entity.getItem().getCount() : 0;
+                    }
+                    helper.assertValueEqual(iron, 1, "the iron that did not fit dropped");
+                    helper.assertValueEqual(gold, 1, "the gold dropped");
+                    helper.assertTrue(bench.select(QUICK), "selected again");
+                    helper.assertValueEqual(bench.status(), BenchStatus.COMPLETE, "a new selection clears it");
+                }).thenSucceed();
+    }
+
+    /** A run of a cell that is no bench cell any more (a datapack reload) ends and gives everything back. */
+    private static void changedCell(GameTestHelper helper) {
+        RollGameTests.lab(helper, HUB_MEDIUM, HUB_MU);
+        UUID owner = UUID.randomUUID();
+        ExperimentBenchBlockEntity bench = startedBench(helper, owner);
+        CompoundTag saved = bench.saveCustomOnly(helper.getLevel().registryAccess());
+        CompoundTag run = saved.getCompound("run");
+        run.putString("entry", MaxtechFarms.id("mobs/speed_2").toString());
+        run.putInt("done", QUICK_TICKS);
+        helper.setBlock(BENCH, Blocks.AIR);
+        helper.setBlock(BENCH, FarmsContent.EXPERIMENT_BENCH.get());
+        ExperimentBenchBlockEntity loaded = benchAt(helper);
+        loaded.loadWithComponents(saved, helper.getLevel().registryAccess());
+        helper.assertTrue(loaded.running().isPresent(), "the run loaded");
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(loaded.running().isEmpty(), "the run ended"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(loaded.status(), BenchStatus.ENDED_CHANGED, "says why");
+                    helper.assertValueEqual(loaded.slots().getItem(0).getCount(), 2, "iron back");
+                    helper.assertTrue(loaded.slots().getItem(1).is(Items.GOLD_INGOT), "gold back");
+                    helper.assertTrue(
+                            loaded.slots().getItem(ExperimentBenchBlockEntity.SPECIMEN).is(FarmsContent.SPECIMEN.get()),
+                            "the specimen back");
+                    helper.assertFalse(team(helper, owner).completed(MaxtechFarms.id("mobs/speed_2")),
+                            "nothing completed");
+                }).thenSucceed();
+    }
+
+    /** A creative player breaking a running bench gets it as an item with its run, as a survival break does. */
+    private static void creativeBreak(GameTestHelper helper) {
+        RollGameTests.lab(helper, HUB_MEDIUM, HUB_MU);
+        ExperimentBenchBlockEntity bench = startedBench(helper, UUID.randomUUID());
+        ServerPlayer creative = RollGameTests.player(helper);
+        creative.setGameMode(GameType.CREATIVE);
+        creative.gameMode.destroyBlock(helper.absolutePos(BENCH));
+        helper.getLevel().getServer().getPlayerList().remove(creative);
+        helper.assertTrue(helper.getLevel().getBlockState(helper.absolutePos(BENCH)).isAir(), "broken");
+        List<ItemEntity> dropped = helper.getLevel().getEntitiesOfClass(ItemEntity.class,
+                new AABB(helper.absolutePos(BENCH)).inflate(3));
+        helper.assertValueEqual(dropped.size(), 1, "one drop");
+        ItemStack item = dropped.get(0).getItem();
+        helper.assertTrue(item.is(FarmsContent.EXPERIMENT_BENCH_ITEM.get()), "the bench item");
+        helper.assertTrue(item.get(DataComponents.BLOCK_ENTITY_DATA) != null, "with its run");
+        helper.assertTrue(bench.isRemoved(), "the old bench is gone");
+        helper.succeed();
+    }
+
+    /** A select click with a cell index beyond the tree is refused and keeps the selection. */
+    private static void outOfRange(GameTestHelper helper) {
+        ExperimentBenchBlockEntity bench = bench(helper, UUID.randomUUID());
+        helper.assertTrue(bench.select(QUICK), "selected");
+        ServerPlayer player = RollGameTests.player(helper);
+        ExperimentBenchMenu menu = new ExperimentBenchMenu(1, player.getInventory(), bench);
+        int size = Research.data(helper.getLevel().getServer(), FarmsResearch.TREE).index().entries().size();
+        helper.assertFalse(
+                menu.clickMenuButton(player, new ResearchAction(ResearchAction.Kind.OPTION, size, 0).encode()),
+                "past the last cell");
+        helper.assertValueEqual(bench.selected(), java.util.Optional.of(QUICK), "selection kept");
+        helper.succeed();
+    }
+
+    /**
+     * Shift-clicking into the bench: inputs go to the input slots, a specimen only to the specimen slot, and a second
+     * specimen stays in the inventory.
+     */
+    private static void quickMoveIn(GameTestHelper helper) {
+        ExperimentBenchBlockEntity bench = bench(helper, UUID.randomUUID());
+        ServerPlayer player = RollGameTests.player(helper);
+        player.getInventory().clearContent();
+        player.getInventory().setItem(0, new ItemStack(Items.IRON_INGOT, 5));
+        player.getInventory().setItem(1, RollGameTests.specimen("cow"));
+        player.getInventory().setItem(2, RollGameTests.specimen("pig"));
+        ExperimentBenchMenu menu = new ExperimentBenchMenu(1, player.getInventory(), bench);
+        int hotbar = ExperimentBenchBlockEntity.SLOTS + 27;
+        menu.quickMoveStack(player, hotbar);
+        menu.quickMoveStack(player, hotbar + 1);
+        menu.quickMoveStack(player, hotbar + 2);
+        helper.assertValueEqual(bench.slots().getItem(0).getCount(), 5, "iron in the first input slot");
+        for (int slot = 1; slot < ExperimentBenchBlockEntity.INPUTS; slot++) {
+            helper.assertTrue(bench.slots().getItem(slot).isEmpty(), "input slot " + slot + " empty");
+        }
+        helper.assertValueEqual(bench.slots().getItem(ExperimentBenchBlockEntity.SPECIMEN).getCount(), 1,
+                "one specimen in the specimen slot");
+        helper.assertValueEqual(player.getInventory().countItem(FarmsContent.SPECIMEN.get()), 1,
+                "the second specimen stays");
+        helper.succeed();
+    }
+
+    /** With costMultiplier 2 the quick cell takes 4 iron and 2 gold, and draws 2000 MU and 1000 mB over 100 ticks. */
+    private static void scaled(GameTestHelper helper) {
+        LabHubBlockEntity hub = RollGameTests.lab(helper, HUB_MEDIUM, HUB_MU);
+        UUID owner = UUID.randomUUID();
+        ExperimentBenchBlockEntity bench = bench(helper, owner);
+        helper.assertTrue(bench.select(QUICK), "selected");
+        fill(bench, 3);
+        bench.slots().setItem(1, new ItemStack(Items.GOLD_INGOT, 2));
+        helper.assertValueEqual(bench.start(owner), BenchStatus.MISSING_INPUTS, "3 iron is short of 4");
+        bench.slots().setItem(2, new ItemStack(Items.IRON_INGOT, 1));
+        helper.assertValueEqual(bench.start(owner), BenchStatus.RUNNING, "started");
+        for (int slot = 0; slot < ExperimentBenchBlockEntity.SLOTS; slot++) {
+            helper.assertTrue(bench.slots().getItem(slot).isEmpty(), "slot " + slot + " used");
+        }
+        helper.assertValueEqual(bench.progressTotal(), QUICK_TICKS, "time is not scaled");
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(bench.running().isEmpty(), "the run ended"))
+                .thenExecute(() -> {
+                    helper.assertTrue(team(helper, owner).completed(QUICK), "completed");
+                    helper.assertValueEqual(HUB_MU - hub.energy().stored(), 2 * QUICK_MU, "MU doubled");
+                    helper.assertValueEqual(HUB_MEDIUM - hub.storage().tank().amount(), 2 * QUICK_MEDIUM,
+                            "medium doubled");
+                }).thenSucceed();
     }
 
     /** A bench at {@link #BENCH} beside the lab's tube, owned by {@code owner}. */
@@ -379,7 +599,7 @@ public final class BenchGameTests {
         ExperimentBenchBlockEntity bench = bench(helper, owner);
         helper.assertTrue(bench.select(QUICK), "selected");
         fill(bench, 2);
-        helper.assertValueEqual(bench.start(), BenchStatus.RUNNING, "started");
+        helper.assertValueEqual(bench.start(owner), BenchStatus.RUNNING, "started");
         return bench;
     }
 

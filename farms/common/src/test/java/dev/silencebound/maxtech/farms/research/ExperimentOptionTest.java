@@ -64,16 +64,39 @@ class ExperimentOptionTest {
     }
 
     @Test
-    void specimenNeedChecksClassExactlyAndGenerationAtLeast() {
+    void specimenNeedChecksClassAndGenerationAtLeast() {
         ExperimentOption.SpecimenNeed need = new ExperimentOption.SpecimenNeed(2, 3);
         Specimen third = new Specimen(SpecimenKind.MOB, ResourceLocation.withDefaultNamespace("zombie"), 3, 1, 1, 1,
                 Set.of());
         assertTrue(need.fits(third, DangerClass.II));
-        assertFalse(need.fits(third, DangerClass.III), "class III is not class II");
+        assertTrue(need.fits(third, DangerClass.III), "class III is above class II");
+        assertFalse(need.fits(third, DangerClass.I), "class I is below class II");
         assertFalse(need.fits(third, null), "no class");
         Specimen second = new Specimen(SpecimenKind.MOB, ResourceLocation.withDefaultNamespace("zombie"), 2, 1, 1, 1,
                 Set.of());
         assertFalse(need.fits(second, DangerClass.II), "generation 2 is below 3");
         assertTrue(new ExperimentOption.SpecimenNeed(0, 1).fits(second, null), "any specimen");
+    }
+
+    @Test
+    void scaledRoundsUpAndKeepsTimeAndSpecimen() {
+        ExperimentOption option = new ExperimentOption(
+                List.of(ExperimentOption.Input.ofTag(ResourceLocation.parse("c:ingots/iron"), 3),
+                        ExperimentOption.Input.ofTag(ResourceLocation.parse("c:ingots/gold"), 1)),
+                1200, 1001, 0, Optional.of(new ExperimentOption.SpecimenNeed(2, 3)));
+        ExperimentOption half = option.scaled(0.5);
+        assertEquals(2, half.inputs().get(0).count(), "1.5 rounds up");
+        assertEquals(1, half.inputs().get(1).count(), "at least 1");
+        assertEquals(501L, half.mu());
+        assertEquals(0L, half.medium(), "no medium stays none");
+        assertEquals(1200, half.ticks(), "time is not scaled");
+        assertEquals(option.specimen(), half.specimen());
+        ExperimentOption tiny = option.scaled(0.01);
+        assertEquals(1, tiny.inputs().get(0).count(), "at least 1");
+        assertEquals(11L, tiny.mu());
+        ExperimentOption twice = option.scaled(2);
+        assertEquals(6, twice.inputs().get(0).count());
+        assertEquals(2002L, twice.mu());
+        assertEquals(option, option.scaled(1));
     }
 }

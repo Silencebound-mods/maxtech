@@ -33,9 +33,9 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("gui.maxtech_farms.experiment_bench.specimen", "Specimen");
         add("gui.maxtech_farms.experiment_bench.specimen.none", "None needed");
         add("gui.maxtech_farms.experiment_bench.specimen.any", "Any specimen");
-        add("gui.maxtech_farms.experiment_bench.specimen.class", "%s");
+        add("gui.maxtech_farms.experiment_bench.specimen.class", "%s or higher");
         add("gui.maxtech_farms.experiment_bench.specimen.generation", "Generation %s+");
-        add("gui.maxtech_farms.experiment_bench.specimen.class_generation", "%s, generation %s+");
+        add("gui.maxtech_farms.experiment_bench.specimen.class_generation", "%s+, generation %s+");
         add("gui.maxtech_farms.experiment_bench.used_up", "Used up");
         add("gui.maxtech_farms.experiment_bench.from_hub", "From the hub");
         add("gui.maxtech_farms.experiment_bench.medium", "Medium");
@@ -60,6 +60,9 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("gui.maxtech_farms.experiment_bench.status.no_power", "Paused: no MU");
         add("gui.maxtech_farms.experiment_bench.status.no_medium", "Paused: no medium");
         add("gui.maxtech_farms.experiment_bench.status.waiting", "Paused: a required cell is missing");
+        add("gui.maxtech_farms.experiment_bench.status.not_member", "Only the owner's team can start it");
+        add("gui.maxtech_farms.experiment_bench.status.ended_complete", "Already researched: inputs returned");
+        add("gui.maxtech_farms.experiment_bench.status.ended_changed", "The cell changed: inputs returned");
         add("container.maxtech_farms.mixer", "Mixer");
         add("recipe_category.maxtech_farms.mixer", "Mixing");
         add("fluid_type.maxtech_farms.basic_medium", "Basic Medium");

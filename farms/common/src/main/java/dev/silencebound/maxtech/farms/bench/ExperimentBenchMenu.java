@@ -33,9 +33,10 @@ import org.jspecify.annotations.Nullable;
  * research grid can show the same view.
  * <p>
  * Clicks arrive as container button ids, so vanilla checks the container, spectators and {@code stillValid} first:
- * {@link #START}, and Lib's {@link ResearchAction}s: {@code REFRESH} asks for views, {@code OPTION} on a bench cell
- * selects it (what a click on a bench cell in the grid will do). The numbers travel as data slots, which vanilla sends
- * as shorts: the status, the run's progress in thousandths and the selected and running cells' indices in the tree.
+ * {@link #START}, which only a member of the owner's team may press (anyone may look), and Lib's
+ * {@link ResearchAction}s: {@code REFRESH} asks for views, {@code OPTION} on a bench cell selects it (what a click on a
+ * bench cell in the grid will do). The numbers travel as data slots, which vanilla sends as shorts: the status, the
+ * run's progress in thousandths and the selected and running cells' indices in the tree.
  */
 public final class ExperimentBenchMenu extends AbstractContainerMenu implements ResearchView.Receiver {
     /** The button id of Start. */
@@ -81,8 +82,10 @@ public final class ExperimentBenchMenu extends AbstractContainerMenu implements 
 
     /** The server's menu of {@code bench}. */
     public ExperimentBenchMenu(int containerId, Inventory inventory, ExperimentBenchBlockEntity bench) {
-        this(containerId, inventory, bench.slots(), new BenchData(bench), ContainerLevelAccess.create(
-                bench.getLevel() == null ? inventory.player.level() : bench.getLevel(), bench.getBlockPos()), bench);
+        this(containerId, inventory, bench.slots(), new BenchData(bench, inventory.player.getUUID()),
+                ContainerLevelAccess.create(bench.getLevel() == null ? inventory.player.level() : bench.getLevel(),
+                        bench.getBlockPos()),
+                bench);
     }
 
     private ExperimentBenchMenu(int containerId, Inventory inventory, Container slots, ContainerData data,
@@ -144,7 +147,7 @@ public final class ExperimentBenchMenu extends AbstractContainerMenu implements 
             return false;
         }
         if (id == START) {
-            return at.running().isEmpty() && at.start() == BenchStatus.RUNNING;
+            return at.running().isEmpty() && at.start(clicker.getUUID()) == BenchStatus.RUNNING;
         }
         if (id < 0) {
             return false;
@@ -206,8 +209,9 @@ public final class ExperimentBenchMenu extends AbstractContainerMenu implements 
             }
         } else {
             boolean moved = ExperimentBenchBlockEntity.isSpecimen(stack)
-                    && moveItemStackTo(stack, ExperimentBenchBlockEntity.SPECIMEN, benchSlots, false);
-            if (!moved && !moveItemStackTo(stack, 0, ExperimentBenchBlockEntity.INPUTS, false)) {
+                    ? moveItemStackTo(stack, ExperimentBenchBlockEntity.SPECIMEN, benchSlots, false)
+                    : moveItemStackTo(stack, 0, ExperimentBenchBlockEntity.INPUTS, false);
+            if (!moved) {
                 return ItemStack.EMPTY;
             }
         }
@@ -244,15 +248,17 @@ public final class ExperimentBenchMenu extends AbstractContainerMenu implements 
     /** The server's numbers, read from the bench whenever vanilla looks for changes. */
     private static final class BenchData implements ContainerData {
         private final ExperimentBenchBlockEntity bench;
+        private final UUID viewer;
 
-        BenchData(ExperimentBenchBlockEntity bench) {
+        BenchData(ExperimentBenchBlockEntity bench, UUID viewer) {
             this.bench = bench;
+            this.viewer = viewer;
         }
 
         @Override
         public int get(int index) {
             return switch (index) {
-                case DATA_STATUS -> bench.status().id();
+                case DATA_STATUS -> bench.status(viewer).id();
                 case DATA_PROGRESS ->
                     bench.progressTotal() <= 0 ? 0 : (int) ((long) bench.progress() * 1000 / bench.progressTotal());
                 case DATA_SELECTED -> indexOf(bench.selected().orElse(null));

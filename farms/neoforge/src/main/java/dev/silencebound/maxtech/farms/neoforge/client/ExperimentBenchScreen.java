@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.neoforge.client;
 
 import dev.silencebound.maxtech.farms.bench.BenchStatus;
+import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.bench.ExperimentBenchBlockEntity;
 import dev.silencebound.maxtech.farms.bench.ExperimentBenchMenu;
 import dev.silencebound.maxtech.farms.hub.HubMenu;
@@ -157,9 +158,11 @@ public final class ExperimentBenchScreen extends ExtractContainerScreen<Experime
     /** The option of the shown cell, or null; its ghost items are made when it changes. */
     private @Nullable ExperimentOption option() {
         int index = shownIndex();
-        ExperimentOption option = index >= 0 && index < tree.entries().size()
+        ExperimentOption base = index >= 0 && index < tree.entries().size()
                 ? ExperimentBenchBlockEntity.experimentOf(tree.entries().get(index))
                 : null;
+        // The server config is synced, so the costs shown are those Start takes.
+        ExperimentOption option = base == null ? null : base.scaled(FarmsServerConfig.researchCostMultiplier());
         if (!Objects.equals(option, shown)) {
             shown = option;
             ghosts.clear();

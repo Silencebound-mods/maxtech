@@ -57,6 +57,28 @@ public record ExperimentOption(List<Input> inputs, int ticks, long mu, long medi
         this(inputs, ticks, mu, 0, Optional.empty());
     }
 
+    /**
+     * This option with its input counts, MU and medium times {@code scale} ({@code research.costMultiplier}), rounded
+     * up; a count, MU or medium above 0 stays at least 1, 0 stays 0. The time and the specimen stay as they are.
+     */
+    public ExperimentOption scaled(double scale) {
+        if (scale == 1.0) {
+            return this;
+        }
+        Input[] scaledInputs = new Input[inputs.size()];
+        for (int i = 0; i < scaledInputs.length; i++) {
+            Input input = inputs.get(i);
+            scaledInputs[i] = new Input(input.item(),
+                    (int) Math.min(Integer.MAX_VALUE, MilestoneOption.scaled(input.count(), scale)));
+        }
+        return new ExperimentOption(List.of(scaledInputs), ticks, scaledAmount(mu, scale), scaledAmount(medium, scale),
+                specimen);
+    }
+
+    private static long scaledAmount(long base, double scale) {
+        return base <= 0 ? 0 : MilestoneOption.scaled(base, scale);
+    }
+
     private static Codec<Long> notNegative(String what) {
         return Codec.LONG.validate(value -> value >= 0
                 ? DataResult.success(value)
@@ -69,12 +91,12 @@ public record ExperimentOption(List<Input> inputs, int ticks, long mu, long medi
     }
 
     /**
-     * The specimen an experiment uses up: of danger class {@code dangerClass} exactly (any class for 0) and at least
+     * The specimen an experiment uses up: of at least danger class {@code dangerClass} (any class for 0) and at least
      * generation {@code generation}. JSON: {@code {"class": 2, "generation": 3}}, both optional. A class needs a mob
      * specimen, since only mobs have one.
      *
      * @param dangerClass
-     *            the class, 1 (I) to 5 (V), or 0 for any
+     *            the lowest class, 1 (I) to 5 (V), or 0 for any
      * @param generation
      *            the lowest generation, 1 to {@link Specimen#MAX_GENERATION}
      */
@@ -91,7 +113,7 @@ public record ExperimentOption(List<Input> inputs, int ticks, long mu, long medi
             if (specimen.generation() < generation) {
                 return false;
             }
-            return dangerClass == 0 || (danger != null && danger.level() == dangerClass);
+            return dangerClass == 0 || (danger != null && danger.level() >= dangerClass);
         }
     }
 
