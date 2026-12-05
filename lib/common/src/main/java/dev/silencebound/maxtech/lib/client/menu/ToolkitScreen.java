@@ -17,6 +17,7 @@ import dev.silencebound.maxtech.lib.api.menu.Layout;
 import dev.silencebound.maxtech.lib.api.menu.LayoutPlan;
 import dev.silencebound.maxtech.lib.api.menu.MenuChoice;
 import dev.silencebound.maxtech.lib.api.menu.MenuDefinition;
+import dev.silencebound.maxtech.lib.api.menu.MenuSlotNote;
 import dev.silencebound.maxtech.lib.api.menu.MenuStatus;
 import dev.silencebound.maxtech.lib.api.menu.MenuValueView;
 import dev.silencebound.maxtech.lib.api.resource.AmountUnit;
@@ -24,6 +25,7 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import dev.silencebound.maxtech.lib.api.transfer.PortFilter;
+import dev.silencebound.maxtech.lib.client.gui.OverItems;
 import dev.silencebound.maxtech.lib.client.gui.accent.SideTabs;
 import dev.silencebound.maxtech.lib.menu.DefinedMenu;
 import dev.silencebound.maxtech.lib.menu.FilterDropPayload;
@@ -49,6 +51,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -60,7 +63,9 @@ import org.jspecify.annotations.Nullable;
  * tank sends its bucket click to the server; a cycle button asks the server for the next or previous choice; a faces
  * node ({@link FacesWidget}) asks for a face's next or previous mode; a filter node ({@link FilterWidget} and two
  * toggles) asks for one edit of its filter. A definition with a side config ({@code MenuDefinition.Builder.sideConfig})
- * gets one side tab whose flyout holds that faces node. Lib binds it to each registered definition. Client only.
+ * gets one side tab whose flyout holds that faces node. A slot its notes dim ({@code MenuDefinition.Builder.slotNotes})
+ * is drawn under a dark shade, and its item's tooltip gets the note's line in the warn colour. Lib binds it to each
+ * registered definition. Client only.
  */
 public final class ToolkitScreen<H> extends ExtractContainerScreen<DefinedMenu<H>> {
     /** Room between a status dot and its text. */
@@ -72,6 +77,8 @@ public final class ToolkitScreen<H> extends ExtractContainerScreen<DefinedMenu<H
     private static final List<Icon> MODE_ICONS = List.of(
             Icon.glyph(".......#", "......#.", ".....#..", "#...#...", ".#.#....", "..#....."),
             Icon.glyph("#.....#", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#...#.", "#.....#"));
+    /** The shade over a dimmed slot: the panel's dark at about two thirds opacity. */
+    private static final int DIM_SHADE = 0xAD101215;
     /** The components toggle: a stack with a tag on its corner. */
     private static final Icon COMPONENTS_ICON = Icon.glyph("####....", "#..#....", "#..#.###", "####.#.#", ".....###",
             "........");
@@ -342,6 +349,7 @@ public final class ToolkitScreen<H> extends ExtractContainerScreen<DefinedMenu<H
      */
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        dimSlots(graphics);
         MenuValueView values = menu.values();
         for (LayoutPlan.Box box : definition.plan().boxes()) {
             switch (box.node()) {
@@ -365,6 +373,46 @@ public final class ToolkitScreen<H> extends ExtractContainerScreen<DefinedMenu<H
                 }
             }
         }
+    }
+
+    /** Shades the slots their notes dim, over the items (vanilla has drawn them by now, at z +150 and more). */
+    private void dimSlots(GuiGraphicsExtractor graphics) {
+        boolean pushed = false;
+        for (Slot slot : menu.slots) {
+            if (slot.isActive() && menu.dimmed(slot) != null) {
+                if (!pushed) {
+                    OverItems.push(graphics);
+                    pushed = true;
+                }
+                graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, DIM_SHADE);
+            }
+        }
+        if (pushed) {
+            OverItems.pop(graphics);
+        }
+    }
+
+    /** A dimmed slot's item tooltip ends with the note's line in the warn colour. */
+    @Override
+    protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
+        List<Component> lines = super.getTooltipFromContainerItem(stack);
+        Slot hovered = hoveredSlot;
+        MenuSlotNote note = hovered != null ? menu.dimmed(hovered) : null;
+        if (note == null) {
+            return lines;
+        }
+        List<Component> out = new ArrayList<>(lines);
+        out.add(noteLine(note));
+        return out;
+    }
+
+    private static Component noteLine(MenuSlotNote note) {
+        List<String> keys = note.argumentKeys();
+        Object[] args = new Object[keys.size()];
+        for (int i = 0; i < args.length; i++) {
+            args[i] = Component.translatable(keys.get(i));
+        }
+        return Component.translatable(note.translationKey(), args).withColor(AccentStatus.WARN.colour());
     }
 
     private static Component valueText(MenuValueView values, Layout.Value value) {

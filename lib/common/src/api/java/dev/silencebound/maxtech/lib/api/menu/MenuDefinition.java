@@ -102,6 +102,7 @@ public final class MenuDefinition<H> {
     private final List<Cycle<H, ?>> cycles;
     private final List<Port<H>> ports;
     private final List<Filter<H>> filters;
+    private final List<SlotNotes<?>> slotNotes;
     private final Layout.@Nullable Faces sideConfig;
     private final List<MenuSlots> shiftOrder;
     private final @Nullable BiPredicate<? super H, Player> validWhile;
@@ -124,6 +125,7 @@ public final class MenuDefinition<H> {
         this.tanks = List.copyOf(builder.tanks);
         this.cycles = List.copyOf(builder.cycles);
         this.filters = List.copyOf(builder.filters);
+        this.slotNotes = List.copyOf(builder.slotNotes);
         this.sideConfig = builder.sideConfig;
         this.shiftOrder = List.copyOf(builder.shiftOrder);
         this.validWhile = builder.validWhile;
@@ -297,6 +299,12 @@ public final class MenuDefinition<H> {
     @ApiStatus.Internal
     public List<Filter<H>> filters() {
         return filters;
+    }
+
+    /** The slot notes, in declaration order; empty when the definition declares none. */
+    @ApiStatus.Experimental
+    public List<SlotNotes<?>> slotNotes() {
+        return slotNotes;
     }
 
     /** The faces node the side config tab shows, when {@link Builder#sideConfig} declared one. */
@@ -558,6 +566,7 @@ public final class MenuDefinition<H> {
         private final List<Cycle<H, ?>> cycles = new ArrayList<>();
         private final List<Port<H>> ports = new ArrayList<>();
         private final List<Filter<H>> filters = new ArrayList<>();
+        private final List<SlotNotes<?>> slotNotes = new ArrayList<>();
         private Layout.@Nullable Faces sideConfig;
         private final List<MenuSlots> shiftOrder = new ArrayList<>();
         private final Set<Object> handles = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -854,6 +863,41 @@ public final class MenuDefinition<H> {
             }
             shiftOrder.clear();
             shiftOrder.addAll(Arrays.asList(groups));
+        }
+
+        /**
+         * Notes on the slots of {@code group}: {@code getter} names a constant of {@code type} for each slot, on the
+         * server every tick, and the menu syncs it with its other values. A slot whose constant is
+         * {@link MenuSlotNote#dimmed() dimmed} is drawn under a dark shade, and the tooltip of its item gets the
+         * constant's line in the warn colour (an upgrade card its owner's team has not researched). Display only: the
+         * slot still takes and gives items as before, so the host must ignore what it should not use.
+         *
+         * @throws IllegalArgumentException
+         *             for a group of another definition, a group that already has notes, or an enum without constants
+         */
+        @ApiStatus.Experimental
+        public <E extends Enum<E> & MenuSlotNote> SlotNotes<E> slotNotes(MenuSlots group, Class<E> type,
+                SlotNotes.Getter<? super H, E> getter) {
+            checkOpen();
+            Objects.requireNonNull(getter, "getter");
+            if (!slots.contains(group)) {
+                throw new IllegalArgumentException("Slot group from another menu definition");
+            }
+            for (SlotNotes<?> notes : slotNotes) {
+                if (notes.group() == group) {
+                    throw new IllegalArgumentException("Slot group " + group.index() + " already has notes");
+                }
+            }
+            List<EnumValue<E>> perSlot = new ArrayList<>(group.size());
+            for (int slot = group.from(); slot < group.to(); slot++) {
+                int at = slot;
+                EnumValue<E> value = values.enumValue(type, host -> getter.note(host, at));
+                handles.add(value);
+                perSlot.add(value);
+            }
+            SlotNotes<E> handle = new SlotNotes<>(group, perSlot);
+            slotNotes.add(handle);
+            return handle;
         }
 
         /** The lang key of the panel's title; {@code container.<modId>.<name>} by default. */
