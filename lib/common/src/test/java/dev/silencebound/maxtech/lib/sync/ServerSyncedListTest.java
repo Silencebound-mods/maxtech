@@ -44,6 +44,19 @@ class ServerSyncedListTest {
     }
 
     @Test
+    void owesIdsWithAChangeWaitingForTheNextSend() {
+        server.open(new Int2LongOpenHashMap(), 0);
+        assertFalse(server.owes(3), "nothing pending after the dump");
+        server.changed(3, 5);
+        assertTrue(server.owes(3));
+        assertFalse(server.owes(4), "another id is not owed");
+        server.tick(1, 1);
+        assertFalse(server.owes(3), "sent, so no longer owed");
+        server.changed(3, 0);
+        assertTrue(server.owes(3), "a removal is owed too");
+    }
+
+    @Test
     void sendsEachDefinitionOnce() {
         server.open(new Int2LongOpenHashMap(), 0);
         server.changed(4, 1);

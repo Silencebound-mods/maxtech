@@ -142,12 +142,13 @@ public final class TerminalMenu extends AbstractContainerMenu
     /** The encoding recipe's version last sent to the client; -1 before the first. */
     private int sentEncoding = -1;
     /**
-     * Server menus made so far. Each takes the next number as its sync phase, so menus opened together (one network's
-     * viewers, a soak's fake players) land on different ticks of the interval. Server thread only.
+     * Server menus opened so far. Each takes the next number as its sync phase on its first dump, so menus opened
+     * together (one network's viewers, a soak's fake players) land on different ticks of the interval. Server thread
+     * only.
      */
-    private static int menusMade;
+    private static int menusOpened;
     /** Which tick of the list's send interval this menu sends on; see {@link #syncTick}. */
-    private final int syncPhase;
+    private int syncPhase;
     /** A change from this menu's player's own action waits for the next broadcast, not for the menu's phase. */
     private boolean ownChange;
 
@@ -201,7 +202,6 @@ public final class TerminalMenu extends AbstractContainerMenu
         }
         addDataSlots(data);
         if (source != null && sink != null) {
-            this.syncPhase = menusMade++;
             this.player = inventory.player;
             this.list = new ServerSyncedList<>(TerminalContent.LIST, containerId, id -> listed(source, id), sink,
                     TerminalContent.LIST.sizer(inventory.player.registryAccess()));
@@ -209,7 +209,6 @@ public final class TerminalMenu extends AbstractContainerMenu
                     ? null
                     : new CraftingSession(containerId, inventory.player, source::network, payloads);
         } else {
-            this.syncPhase = 0;
             this.player = null;
             this.list = null;
             this.crafting = null;
@@ -566,6 +565,9 @@ public final class TerminalMenu extends AbstractContainerMenu
         long now = viewer.level().getGameTime();
         if (dumpWanted) {
             dumpWanted = false;
+            if (!opened) {
+                syncPhase = menusOpened++;
+            }
             opened = true;
             lastDump = now;
             current.open(from.contents(), now);
@@ -580,7 +582,7 @@ public final class TerminalMenu extends AbstractContainerMenu
 
     /**
      * Whether {@code gameTime} is this menu's tick to send its merged changes: once every
-     * {@code sync.listUpdatesPerSecond} interval, on the tick its phase picks. Menus made one after another take
+     * {@code sync.listUpdatesPerSecond} interval, on the tick its phase picks. Menus opened one after another take
      * consecutive phases, so n open menus send to at most ceil(n / interval) players on any tick. A change waits at
      * most interval - 1 ticks for its menu's tick; changes in between stay merged in the list's pending map.
      */

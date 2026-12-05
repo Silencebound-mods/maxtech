@@ -88,7 +88,7 @@ public final class TerminalSyncGameTests {
             event.registerTest(MaxtechStorage.id(name),
                     new FunctionGameTestInstance(
                             ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
-                            new TestData<>(environment, STRUCTURE, 400, 0, true)));
+                            new TestData<>(environment, STRUCTURE, 600, 0, true)));
         }
         // Its own batch, so no other test's work lands in the measured ticks.
         event.registerTest(MaxtechStorage.id(PERF),
@@ -142,6 +142,9 @@ public final class TerminalSyncGameTests {
         for (Int2LongMap.Entry entry : Int2LongMaps.fastIterable(totals)) {
             if (entry.getLongValue() > 0) {
                 stored++;
+                helper.assertValueEqual(client.entry(entry.getIntKey()),
+                        network.contents().storedKey(entry.getIntKey()).orElse(null),
+                        what + ": key of id " + entry.getIntKey());
                 helper.assertValueEqual(client.count(entry.getIntKey()), entry.getLongValue(),
                         what + ": count of id " + entry.getIntKey());
             }
@@ -156,7 +159,10 @@ public final class TerminalSyncGameTests {
      */
     private static void spread(GameTestHelper helper) {
         TerminalBlockEntity terminal = TerminalGameTests.network(helper);
-        List<StoredKey<ItemKey>> keys = keys(BURST_KEYS);
+        List<StoredKey<ItemKey>> all = keys(BURST_KEYS + 1);
+        List<StoredKey<ItemKey>> keys = all.subList(0, BURST_KEYS);
+        StoredKey<ItemKey> extra = all.get(BURST_KEYS);
+        int[] freed = new int[]{-1};
         List<Viewer> viewers = new ArrayList<>();
         int[] tick = new int[1];
         int[] busiest = new int[1];
@@ -202,6 +208,27 @@ public final class TerminalSyncGameTests {
                     helper.assertValueEqual(network.contents().amount(keys.get(0)), 0L, "a removed key");
                     for (int i = 0; i < viewers.size(); i++) {
                         assertSameView(helper, viewers.get(i), network, "menu " + i);
+                    }
+                    freed[0] = network.contents().keyId(keys.get(10));
+                    helper.assertTrue(freed[0] >= 0, "a key to free");
+                })
+                // A key goes to 0 right before the network's release tick, so its menus still owe the 0 when the id
+                // is released; another key then takes the id. Menus owing the 0 must send it before the id changes
+                // meaning, or their clients keep the old key's definition for the new key.
+                .thenWaitUntil(() -> helper.assertTrue(Math
+                        .floorMod(helper.getLevel().getGameTime() + TerminalGameTests.net(terminal).id(), 200) >= 197,
+                        "just before the release tick"))
+                .thenExecute(() -> drive(helper).provider.setDirect(keys.get(10), 0))
+                .thenWaitUntil(() -> helper.assertTrue(
+                        TerminalGameTests.net(terminal).contents().storedKey(freed[0]).isEmpty(), "the id is released"))
+                .thenExecute(() -> {
+                    drive(helper).provider.setDirect(extra, 77);
+                    helper.assertValueEqual(TerminalGameTests.net(terminal).contents().keyId(extra), freed[0],
+                            "the freed id is reused");
+                }).thenIdle(2 * interval() + 1).thenExecute(() -> {
+                    NetworkState network = TerminalGameTests.net(terminal);
+                    for (int i = 0; i < viewers.size(); i++) {
+                        assertSameView(helper, viewers.get(i), network, "after the id was reused, menu " + i);
                     }
                 }).thenSucceed();
     }

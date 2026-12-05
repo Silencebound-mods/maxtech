@@ -196,13 +196,13 @@ public final class TerminalGameTests {
                 sent.add(update);
                 sentAt.add(helper.getLevel().getGameTime());
             });
-            phase[0] = menu.syncPhase();
             player.containerMenu = menu;
             menu.broadcastChanges();
             helper.assertValueEqual(sent.size(), 0, "batches before the client asked");
             helper.assertTrue(click(menu, player, TerminalAction.Kind.REFRESH, -1), "refresh accepted");
             menu.broadcastChanges();
             helper.assertValueEqual(sent.size(), 1, "the dump");
+            phase[0] = menu.syncPhase();
             helper.assertTrue(sent.get(0).reset(), "a dump resets the client");
             helper.assertFalse(click(menu, player, TerminalAction.Kind.REFRESH, -1), "a second refresh at once");
             drive(helper, 2).provider.setDirect(COBBLE, 50);
