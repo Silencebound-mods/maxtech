@@ -1,0 +1,35 @@
+{
+  "any_of": [
+    {
+      "type": "experiment",
+      "inputs": [
+        {
+          "count": 8,
+          "item": "#c:ingots/gold"
+        },
+        {
+          "count": 16,
+          "item": "#c:dusts/redstone"
+        }
+      ],
+      "mu": 20000,
+      "ticks": 1200
+    }
+  ],
+  "branch": "output",
+  "icon": "maxtech_farms:vat_batch_upgrade_1",
+  "order": 2,
+  "requires": [
+    "maxtech_farms:mobs/output_1",
+    "maxtech_farms:mobs/milestone_2"
+  ],
+  "tab": "mobs",
+  "tier": 2,
+  "unlocks": [
+    "maxtech_farms:batch_1",
+    "maxtech_farms:batch_2",
+    "maxtech_farms:rate_boost",
+    "maxtech_farms:rate_auto",
+    "maxtech_farms:player_kill"
+  ]
+}

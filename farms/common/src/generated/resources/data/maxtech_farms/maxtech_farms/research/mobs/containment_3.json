@@ -1,0 +1,32 @@
+{
+  "any_of": [
+    {
+      "type": "experiment",
+      "inputs": [
+        {
+          "count": 16,
+          "item": "#c:obsidians"
+        },
+        {
+          "count": 4,
+          "item": "#c:gems/diamond"
+        }
+      ],
+      "mu": 100000,
+      "ticks": 2400
+    }
+  ],
+  "branch": "containment",
+  "icon": "maxtech_farms:gel_vat",
+  "order": 3,
+  "requires": [
+    "maxtech_farms:mobs/containment_2",
+    "maxtech_farms:mobs/milestone_3"
+  ],
+  "tab": "mobs",
+  "tier": 3,
+  "unlocks": [
+    "maxtech_farms:class_4",
+    "maxtech_farms:class_5"
+  ]
+}

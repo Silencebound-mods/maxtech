@@ -97,6 +97,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("gui.maxtech_farms.gel_vat.status.empty", "No specimen");
         add("gui.maxtech_farms.gel_vat.status.no_lab", "Not connected to a lab hub");
         add("gui.maxtech_farms.gel_vat.status.lab_full", "Lab full: the server limits vats per lab");
+        add("gui.maxtech_farms.gel_vat.status.needs_research", "Needs research: danger class");
         add("gui.maxtech_farms.gel_vat.status.no_medium", "No medium in the hub");
         add("gui.maxtech_farms.gel_vat.status.class_too_high", "Class too high for the hub's medium");
         add("gui.maxtech_farms.gel_vat.status.paused", "Paused: the hub's output is full");
@@ -354,6 +355,18 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("gui.maxtech_farms.gel_vat.rate.auto.hint",
                 "Boosts while the hub's tank is well filled, normal rate when it runs low");
         add("gui.maxtech_farms.gel_vat.boosting", "Boosting");
+        add("gui.maxtech_farms.gel_vat.locked_cards", "Needs research: %s upgrade(s)");
+        String[] numerals = {"I", "II", "III"};
+        String[][] columns = {{"speed", "Speed"}, {"output", "Output"}, {"containment", "Containment"},
+                {"sampling", "Sampling"}};
+        for (int row = 1; row <= numerals.length; row++) {
+            for (String[] column : columns) {
+                add("research.maxtech_farms.mobs/" + column[0] + "_" + row, column[1] + " " + numerals[row - 1]);
+            }
+            if (row > 1) {
+                add("research.maxtech_farms.mobs/milestone_" + row, "Mob lab tier " + numerals[row - 1]);
+            }
+        }
         add("message.maxtech_farms.fluid_port.feeds", "Feeds the lab hub");
         add("message.maxtech_farms.gel_vat.refused", "Only mob specimens can be cultured in a gel vat");
         add("message.maxtech_farms.fluid_port.no_hub", "No lab hub on these lab tubes");

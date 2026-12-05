@@ -1,0 +1,33 @@
+{
+  "any_of": [
+    {
+      "type": "experiment",
+      "inputs": [
+        {
+          "count": 4,
+          "item": "#c:gems/diamond"
+        },
+        {
+          "count": 8,
+          "item": "#c:ender_pearls"
+        }
+      ],
+      "mu": 100000,
+      "ticks": 2400
+    }
+  ],
+  "branch": "output",
+  "icon": "maxtech_farms:vat_batch_upgrade_3",
+  "order": 3,
+  "requires": [
+    "maxtech_farms:mobs/output_2",
+    "maxtech_farms:mobs/milestone_3"
+  ],
+  "tab": "mobs",
+  "tier": 3,
+  "unlocks": [
+    "maxtech_farms:batch_3",
+    "maxtech_farms:batch_4",
+    "maxtech_farms:xp_store"
+  ]
+}

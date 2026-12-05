@@ -22,10 +22,11 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The gel vat's screen: the specimen slot, the four upgrade slots, the drop filter (items and tags, allow or deny), the
- * status line, the specimen's danger class, chance, cycle time and cost per cycle, the rate switch and the player's
- * inventory. Shift-clicked stacks go to the specimen slot, then the upgrade slots. A menu's layout cannot depend on
- * config, so there are two definitions: {@link #SWITCH} with the rate switch and {@link #LOCKED} without it, for packs
- * that lock the rate ({@code rates.lockedMode}); {@link #open} picks one. The handles are public for tests.
+ * status line, the specimen's danger class, how many upgrade cards still need research, chance, cycle time and cost per
+ * cycle, the rate switch and the player's inventory. Shift-clicked stacks go to the specimen slot, then the upgrade
+ * slots. A menu's layout cannot depend on config, so there are two definitions: {@link #SWITCH} with the rate switch
+ * and {@link #LOCKED} without it, for packs that lock the rate ({@code rates.lockedMode}); {@link #open} picks one. The
+ * handles are public for tests.
  */
 public final class VatMenu {
     public static final String SPECIMEN_KEY = "gui.maxtech_farms.gel_vat.specimen";
@@ -37,6 +38,8 @@ public final class VatMenu {
     public static final String MU_KEY = "gui.maxtech_farms.gel_vat.mu";
     public static final String RATE_KEY = "gui.maxtech_farms.gel_vat.rate";
     public static final String BOOSTING_KEY = "gui.maxtech_farms.gel_vat.boosting";
+    /** "Needs research: 2 upgrades": the cards in the upgrade slots that count nothing until researched. */
+    public static final String LOCKED_CARDS_KEY = "gui.maxtech_farms.gel_vat.locked_cards";
     public static final String INVENTORY_KEY = "gui.maxtech_farms.gel_vat.inventory";
     /** Both definitions' title. */
     public static final String TITLE_KEY = "container.maxtech_farms.gel_vat";
@@ -64,6 +67,11 @@ public final class VatMenu {
     public final EnumValue<RateMode> rate;
     /** 1 while the vat's cycles run boosted, else 0: the "Boosting" line shows only then. */
     public final IntValue boosting;
+    /**
+     * How many upgrade cards in the vat count nothing because the owner's team has not researched them; the line shows
+     * only above 0.
+     */
+    public final IntValue lockedCards;
     /** The rate switch; null in {@link #LOCKED}. */
     public final @Nullable CycleAction<RateMode> rateSwitch;
     public final MenuDefinition<GelVatBlockEntity> definition;
@@ -85,6 +93,7 @@ public final class VatMenu {
             h.mu = m.intValue(vat -> (int) Math.min(Integer.MAX_VALUE, mu(vat)));
             h.rate = m.enumValue(RateMode.class, GelVatBlockEntity::rateMode);
             h.boosting = m.intValue(vat -> boosted(vat) ? 1 : 0);
+            h.lockedCards = m.intValue(vat -> Integer.bitCount(vat.lockedCards()));
             h.rateSwitch = withSwitch ? m.cycle(h.rate, GelVatBlockEntity::setRateMode) : null;
             CycleAction<RateMode> action = h.rateSwitch;
             Layout rateNode = action == null
@@ -102,6 +111,7 @@ public final class VatMenu {
                                     Layout.filter(h.filter, FILTER_COLUMNS)),
                             Layout.column(Layout.SMALL_GAP, Layout.status(h.status, INFO_WIDTH),
                                     Layout.status(h.dangerClass, INFO_WIDTH),
+                                    Layout.value(h.lockedCards, LOCKED_CARDS_KEY, INFO_WIDTH, h.lockedCards),
                                     Layout.value(h.chance, CHANCE_KEY, INFO_WIDTH, h.culturing),
                                     Layout.value(h.cycle, CYCLE_KEY, INFO_WIDTH, h.culturing),
                                     Layout.value(h.nutrient, NUTRIENT_KEY, INFO_WIDTH, h.culturing),
@@ -122,6 +132,7 @@ public final class VatMenu {
         mu = h.mu;
         rate = h.rate;
         boosting = h.boosting;
+        lockedCards = h.lockedCards;
         rateSwitch = h.rateSwitch;
     }
 
@@ -191,6 +202,7 @@ public final class VatMenu {
         IntValue mu;
         EnumValue<RateMode> rate;
         IntValue boosting;
+        IntValue lockedCards;
         @Nullable
         CycleAction<RateMode> rateSwitch;
     }

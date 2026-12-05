@@ -36,6 +36,14 @@ record FarmsConfigEnvironment(String batch, String option, String value) impleme
                     Codec.STRING.fieldOf("value").forGetter(FarmsConfigEnvironment::value))
             .apply(instance, FarmsConfigEnvironment::new));
 
+    /**
+     * Research is off in every batch that does not set it: test vats are placed by no player, so they have no team, and
+     * the tests of rolls, upgrades and classes are not about research.
+     */
+    private static final String RESEARCH_MODE = "research.mode";
+    /** The overrides of a batch that sets nothing; a test that changes overrides mid-batch goes back to these. */
+    static final Map<String, Object> BASE = Map.of(RESEARCH_MODE, "off");
+
     /** Config values for {@code batch} that make every cycle succeed, for tests about costs, timing and loot. */
     static FarmsConfigEnvironment alwaysSucceeds(String batch) {
         return new FarmsConfigEnvironment(batch, "success.curve;success.maxPercent", "1=100;100");
@@ -50,7 +58,7 @@ record FarmsConfigEnvironment(String batch, String option, String value) impleme
     @Override
     public Object setup(ServerLevel level) {
         if (option.isEmpty()) {
-            FarmsServerConfig.clearTestOverrides();
+            FarmsServerConfig.setTestOverrides(BASE);
             return Map.of();
         }
         String[] paths = option.split(";", -1);
@@ -68,6 +76,7 @@ record FarmsConfigEnvironment(String batch, String option, String value) impleme
             }
             overrides.put(paths[i], parsed);
         }
+        BASE.forEach(overrides::putIfAbsent);
         FarmsServerConfig.setTestOverrides(overrides);
         return overrides;
     }

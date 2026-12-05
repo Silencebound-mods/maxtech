@@ -62,7 +62,8 @@ public final class ShowcaseGameTests {
     @SubscribeEvent
     static void register(RegisterGameTestsEvent event) {
         // Its own batch: clearing every build in the level must not meet another test's showcase.
-        Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id("showcase"));
+        Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id("showcase"),
+                new FarmsConfigEnvironment("showcase", "", ""));
         event.registerTest(MaxtechFarms.id(NAME),
                 new FunctionGameTestInstance(
                         ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechFarms.id(NAME)),

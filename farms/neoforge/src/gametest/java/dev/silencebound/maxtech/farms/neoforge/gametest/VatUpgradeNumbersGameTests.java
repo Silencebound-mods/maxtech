@@ -174,13 +174,15 @@ public final class VatUpgradeNumbersGameTests {
         helper.assertValueEqual(vat.kills(), 4, "batch II");
         helper.assertValueEqual(vat.playerKillPercent(), 2, "player-kill");
         try {
-            FarmsServerConfig.setTestOverrides(Map.of("upgrades.speedPercentTier2", 300, "upgrades.batchKillsTier2", 6,
+            Map<String, Object> changed = new java.util.HashMap<>(FarmsConfigEnvironment.BASE);
+            changed.putAll(Map.of("upgrades.speedPercentTier2", 300, "upgrades.batchKillsTier2", 6,
                     "upgrades.playerKillPercent", 5));
+            FarmsServerConfig.setTestOverrides(changed);
             helper.assertValueEqual(vat.speedPercent(), 300, "speed II after the change");
             helper.assertValueEqual(vat.kills(), 6, "batch II after the change");
             helper.assertValueEqual(vat.playerKillPercent(), 5, "player-kill after the change");
         } finally {
-            FarmsServerConfig.clearTestOverrides();
+            FarmsServerConfig.setTestOverrides(FarmsConfigEnvironment.BASE);
         }
         helper.assertValueEqual(vat.speedPercent(), 250, "speed II after the reset");
         helper.succeed();

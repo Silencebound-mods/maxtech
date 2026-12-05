@@ -1,0 +1,459 @@
+package dev.silencebound.maxtech.farms.neoforge.gametest;
+
+import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
+import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
+import dev.silencebound.maxtech.farms.lab.LabRolls;
+import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
+import dev.silencebound.maxtech.farms.registry.FarmsContent;
+import dev.silencebound.maxtech.farms.research.FarmsGate;
+import dev.silencebound.maxtech.farms.research.FarmsResearch;
+import dev.silencebound.maxtech.farms.research.ResearchEntries;
+import dev.silencebound.maxtech.farms.research.ResearchSetting;
+import dev.silencebound.maxtech.farms.specimen.DangerClass;
+import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
+import dev.silencebound.maxtech.farms.vat.VatMenu;
+import dev.silencebound.maxtech.farms.vat.VatStatus;
+import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
+import dev.silencebound.maxtech.lib.api.menu.MenuTesting;
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchEntry;
+import dev.silencebound.maxtech.lib.api.research.ResearchTree;
+import dev.silencebound.maxtech.lib.api.research.ResearchTrees;
+import dev.silencebound.maxtech.lib.api.research.Waiters;
+import dev.silencebound.maxtech.lib.api.resource.FluidKey;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Consumer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.Registry;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.material.Fluid;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.registries.RegisterEvent;
+
+/**
+ * Farms' research gates on gel vats (Farms PRD 5.4, 6): a specimen of class III, IV or V pauses its vat until the
+ * owner's team completes the cell granting the class, and the vat is woken by the completion; a batch or later-row
+ * speed card counts nothing until researched; research off opens everything; with milestones only, a row's milestone
+ * opens all its cells; a disabled entry opens its unlock; teams do not share; a paused vat saves its owner; a config
+ * change wakes waiting vats; the shipped tree loads as written. Every test owns its vats with fresh player ids, so no
+ * test sees another's progress.
+ */
+@EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
+public final class ResearchGameTests {
+    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x2x3");
+    private static final String ALWAYS = "success.curve;success.maxPercent;research.mode";
+    private static final Map<String, Consumer<GameTestHelper>> TREE = Map.ofEntries(
+            Map.entry("research_class_3_pauses_until_researched",
+                    helper -> classGate(helper, "iron_golem", DangerClass.III, NutrientFluids.ENRICHED_SOURCE.get(),
+                            "mobs/containment_2")),
+            Map.entry("research_class_5_pauses_until_researched",
+                    helper -> classGate(helper, "warden", DangerClass.V, NutrientFluids.ADVANCED_SOURCE.get(),
+                            "mobs/containment_3")),
+            Map.entry("research_batch_card_ignored_until_researched", ResearchGameTests::batchCard),
+            Map.entry("research_speed_card_ignored_until_researched", ResearchGameTests::speedCard),
+            Map.entry("research_disabled_entry_opens_unlock", ResearchGameTests::disabledEntry),
+            Map.entry("research_second_team_stays_locked", ResearchGameTests::secondTeam),
+            Map.entry("research_paused_vat_saves_owner", ResearchGameTests::savedPaused),
+            Map.entry("research_placing_player_owns_vat", ResearchGameTests::placedBy),
+            Map.entry("research_tree_registry_loads", ResearchGameTests::registry));
+    /** With the class IV cut at 125, an iron golem (130) is class IV. */
+    private static final Map<String, Consumer<GameTestHelper>> CLASS_IV = Map
+            .of("research_class_4_pauses_until_researched", helper -> classGate(helper, "iron_golem", DangerClass.IV,
+                    NutrientFluids.ENRICHED_SOURCE.get(), "mobs/containment_3"));
+    private static final Map<String, Consumer<GameTestHelper>> OFF = Map.of("research_off_opens_everything",
+            ResearchGameTests::off);
+    private static final Map<String, Consumer<GameTestHelper>> MILESTONES = Map.of("research_milestones_open_rows",
+            ResearchGameTests::milestones);
+    /** Alone in its batch: it changes the config overrides while it runs. */
+    private static final Map<String, Consumer<GameTestHelper>> RELOAD = Map.of("research_config_reload_wakes_lab",
+            ResearchGameTests::reload);
+    private static final List<Map<String, Consumer<GameTestHelper>>> ALL = List.of(TREE, CLASS_IV, OFF, MILESTONES,
+            RELOAD);
+
+    private ResearchGameTests() {
+    }
+
+    @SubscribeEvent
+    static void registerFunctions(RegisterEvent event) {
+        for (Map<String, Consumer<GameTestHelper>> tests : ALL) {
+            for (Map.Entry<String, Consumer<GameTestHelper>> test : tests.entrySet()) {
+                event.register(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                        MaxtechFarms.id(test.getKey()), test::getValue);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    static void register(RegisterGameTestsEvent event) {
+        register(event, TREE, new FarmsConfigEnvironment("research_tree", ALWAYS, "1=100;100;tree"));
+        register(event, CLASS_IV,
+                new FarmsConfigEnvironment("research_class_iv", ALWAYS + ";danger.classIVScore", "1=100;100;tree;125"));
+        register(event, OFF, new FarmsConfigEnvironment("research_off", ALWAYS, "1=100;100;off"));
+        register(event, MILESTONES, new FarmsConfigEnvironment("research_milestones", ALWAYS, "1=100;100;milestones"));
+        register(event, RELOAD, new FarmsConfigEnvironment("research_reload", ALWAYS, "1=100;100;tree"));
+    }
+
+    private static void register(RegisterGameTestsEvent event, Map<String, Consumer<GameTestHelper>> tests,
+            FarmsConfigEnvironment config) {
+        Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id(config.batch()),
+                config);
+        for (String name : tests.keySet()) {
+            event.registerTest(MaxtechFarms.id(name), new FunctionGameTestInstance(
+                    ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechFarms.id(name)),
+                    new TestData<>(environment, STRUCTURE, 3 * RollGameTests.cycle() + 200, 0, true)));
+        }
+    }
+
+    /**
+     * A {@code mob} specimen of class {@code danger} in an owned vat does not roll and starts no cycle while the
+     * owner's team lacks the class: the vat says so and waits, and the lab runs nothing more. Completing {@code entry}
+     * wakes the lab, which starts the cycle by itself; the cycle then rolls and pays.
+     */
+    private static void classGate(GameTestHelper helper, String mob, DangerClass danger, Fluid medium, String entry) {
+        LabHubBlockEntity hub = lab(helper, medium);
+        UUID owner = UUID.randomUUID();
+        GelVatBlockEntity vat = ownedVat(helper, RollGameTests.VAT, mob, owner);
+        long[] runs = new long[1];
+        helper.startSequence().thenWaitUntil(() -> {
+            helper.assertTrue(RollGameTests.rolls(helper).runs() >= 1, "the lab looked at the vat");
+            helper.assertTrue(waits(vat, "class_" + danger.level()), "the vat waits for the class");
+        }).thenExecute(() -> {
+            helper.assertValueEqual(vat.dangerClass(), danger, "class of the specimen");
+            helper.assertValueEqual(VatStatus.of(vat), VatStatus.NEEDS_RESEARCH, "status while locked");
+            helper.assertValueEqual(vat.nextRoll(), -1L, "no cycle while locked");
+            helper.assertValueEqual(hub.nextRoll(), -1L, "the lab has no next pass");
+            runs[0] = RollGameTests.rolls(helper).runs();
+        }).thenIdle(60).thenExecute(() -> {
+            helper.assertValueEqual(RollGameTests.rolls(helper).runs(), runs[0], "a waiting lab runs nothing");
+            helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 0L, "nothing rolled while locked");
+            grant(helper, owner, entry);
+        }).thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "the completion started a cycle"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(VatStatus.of(vat), VatStatus.RUNNING, "status once researched");
+                    helper.assertFalse(waits(vat, "class_" + danger.level()), "the vat waits no more");
+                    long nutrient = hub.storage().tank().amount();
+                    passNow(helper);
+                    helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L, "the specimen rolled");
+                    helper.assertValueEqual(nutrient - hub.storage().tank().amount(),
+                            FarmsServerConfig.rollsNutrientPerRoll() * FarmsServerConfig.rollsCostPercent(danger) / 100,
+                            "nutrient of one cycle of the class");
+                }).thenSucceed();
+    }
+
+    /**
+     * A cow with batch upgrade III whose owner lacks it rolls one kill and pays for one, and the screen counts the
+     * locked card; once researched the card counts: eight kills, paid eight times.
+     */
+    private static void batchCard(GameTestHelper helper) {
+        LabHubBlockEntity hub = RollGameTests.lab(helper, 2000, 5000);
+        UUID owner = UUID.randomUUID();
+        GelVatBlockEntity vat = ownedVat(helper, RollGameTests.VAT, "cow", owner);
+        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, 3));
+        long perKill = FarmsServerConfig.rollsNutrientPerRoll();
+        long muPerKill = FarmsServerConfig.rollsMuPerRoll();
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L, "rolled"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(vat.lockedCards(), 1, "the first slot's card is locked");
+                    helper.assertValueEqual(vat.kills(), 1, "kills without the card");
+                    int beef = RollGameTests.count(hub, Items.BEEF);
+                    helper.assertTrue(beef >= 1 && beef <= 3, "one cow's beef, got " + beef);
+                    helper.assertValueEqual(hub.storage().tank().amount(), 2000 - perKill, "nutrient for one kill");
+                    helper.assertValueEqual(hub.energy().stored(), 5000 - muPerKill, "MU for one kill");
+                    helper.assertValueEqual(lockedCardsShown(helper, vat), 1, "locked cards on the screen");
+                    grant(helper, owner, "mobs/output_3");
+                }).thenWaitUntil(() -> helper.assertValueEqual(vat.kills(), 8, "kills once researched"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(vat.lockedCards(), 0, "no card is locked");
+                    helper.assertValueEqual(lockedCardsShown(helper, vat), 0, "locked cards on the screen");
+                    int before = RollGameTests.count(hub, Items.BEEF);
+                    passNow(helper);
+                    int beef = RollGameTests.count(hub, Items.BEEF) - before;
+                    helper.assertTrue(beef >= 8 && beef <= 24, "eight cows' beef, got " + beef);
+                    helper.assertValueEqual(hub.storage().tank().amount(), 2000 - 9 * perKill,
+                            "nutrient for eight more kills");
+                    helper.assertValueEqual(hub.energy().stored(), 5000 - 9 * muPerKill, "MU for eight more kills");
+                }).thenSucceed();
+    }
+
+    /**
+     * Speed upgrade III (the second row) counts nothing until its cell is researched: the cow cycles at the normal
+     * time; the completion starts the shorter cycle at once, as putting the card in does.
+     */
+    private static void speedCard(GameTestHelper helper) {
+        RollGameTests.lab(helper, 1000, 5000);
+        UUID owner = UUID.randomUUID();
+        GelVatBlockEntity vat = ownedVat(helper, RollGameTests.VAT, "cow", owner);
+        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST + 1, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.SPEED, 3));
+        int cycle = RollGameTests.cycle();
+        int fast = cycle * 100 / FarmsServerConfig.upgradesSpeedPercent(3);
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a cycle started"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(vat.lockedCards(), 2, "the second slot's card is locked");
+                    helper.assertValueEqual(vat.speedPercent(), 100, "speed without the card");
+                    long left = vat.nextRoll() - helper.getLevel().getGameTime();
+                    helper.assertTrue(left > cycle - 20, "a normal cycle: " + left + " ticks left of " + cycle);
+                    grant(helper, owner, "mobs/speed_2");
+                }).thenWaitUntil(() -> helper.assertValueEqual(vat.speedPercent(), 500, "speed once researched"))
+                .thenExecute(() -> {
+                    long left = vat.nextRoll() - helper.getLevel().getGameTime();
+                    helper.assertTrue(left <= fast, "the shorter cycle started: " + left + " ticks left of " + fast);
+                    helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 0L, "nothing rolled early");
+                }).thenSucceed();
+    }
+
+    /**
+     * The GameTest data pack disables an entry that lists {@code speed_5}: speed V is open for a team without any
+     * research, while speed IV in the same vat stays locked.
+     */
+    private static void disabledEntry(GameTestHelper helper) {
+        RollGameTests.lab(helper, 1000, 5000);
+        GelVatBlockEntity vat = ownedVat(helper, RollGameTests.VAT, "cow", UUID.randomUUID());
+        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.SPEED, 5));
+        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST + 1, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.SPEED, 4));
+        helper.assertValueEqual(vat.lockedCards(), 2, "only speed IV is locked");
+        helper.assertValueEqual(vat.speedPercent(), FarmsServerConfig.upgradesSpeedPercent(5), "speed V counts");
+        helper.succeed();
+    }
+
+    /** Two owners, one lab: the team that completed class III runs, the other's vat stays paused. */
+    private static void secondTeam(GameTestHelper helper) {
+        lab(helper, NutrientFluids.ENRICHED_SOURCE.get());
+        UUID first = UUID.randomUUID();
+        GelVatBlockEntity researched = ownedVat(helper, RollGameTests.VAT, "iron_golem", first);
+        GelVatBlockEntity other = ownedVat(helper, RollGameTests.VAT_2, "iron_golem", UUID.randomUUID());
+        helper.startSequence().thenWaitUntil(() -> {
+            helper.assertTrue(waits(researched, "class_3"), "the first vat waits");
+            helper.assertTrue(waits(other, "class_3"), "the second vat waits");
+        }).thenExecute(() -> grant(helper, first, "mobs/containment_2"))
+                .thenWaitUntil(() -> helper.assertTrue(researched.nextRoll() >= 0, "the first team's vat runs"))
+                .thenIdle(5).thenExecute(() -> {
+                    helper.assertValueEqual(VatStatus.of(other), VatStatus.NEEDS_RESEARCH, "the other team's status");
+                    helper.assertValueEqual(other.nextRoll(), -1L, "the other team's vat has no cycle");
+                    helper.assertTrue(waits(other, "class_3"), "the other team's vat still waits");
+                    passNow(helper);
+                    helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L, "only one specimen rolled");
+                }).thenSucceed();
+    }
+
+    /** A paused vat saved and loaded keeps its owner, pauses again and runs once the owner's team has the class. */
+    private static void savedPaused(GameTestHelper helper) {
+        lab(helper, NutrientFluids.ENRICHED_SOURCE.get());
+        UUID owner = UUID.randomUUID();
+        GelVatBlockEntity vat = ownedVat(helper, RollGameTests.VAT, "iron_golem", owner);
+        GelVatBlockEntity[] loaded = new GelVatBlockEntity[1];
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(waits(vat, "class_3"), "the vat waits"))
+                .thenExecute(() -> {
+                    CompoundTag saved = vat.saveWithFullMetadata(helper.getLevel().registryAccess());
+                    helper.assertTrue(saved.contains("owner"), "the owner is saved");
+                    helper.setBlock(RollGameTests.VAT, Blocks.AIR);
+                    helper.assertFalse(waits(vat, "class_3"), "a removed vat waits no more");
+                    helper.setBlock(RollGameTests.VAT, FarmsContent.GEL_VAT.get());
+                    BlockPos pos = helper.absolutePos(RollGameTests.VAT);
+                    BlockEntity again = BlockEntity.loadStatic(pos, helper.getLevel().getBlockState(pos), saved,
+                            helper.getLevel().registryAccess());
+                    helper.getLevel().setBlockEntity(java.util.Objects.requireNonNull(again, "a vat"));
+                }).thenWaitUntil(() -> {
+                    loaded[0] = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                            RollGameTests.VAT, GelVatBlockEntity.class);
+                    helper.assertTrue(waits(loaded[0], "class_3"), "the loaded vat waits");
+                }).thenExecute(() -> {
+                    helper.assertValueEqual(loaded[0].ownerRecord().owner(), owner, "owner after the load");
+                    helper.assertValueEqual(VatStatus.of(loaded[0]), VatStatus.NEEDS_RESEARCH, "status after the load");
+                    ItemStack dropped = loaded[0].toItemStack(helper.getLevel().registryAccess());
+                    helper.assertFalse(dropped.getComponents().toString().contains("owner"),
+                            "the dropped vat names no owner");
+                    grant(helper, owner, "mobs/containment_2");
+                }).thenWaitUntil(() -> helper.assertTrue(loaded[0].nextRoll() >= 0, "the loaded vat runs"))
+                .thenSucceed();
+    }
+
+    /** A vat a player places belongs to that player. */
+    private static void placedBy(GameTestHelper helper) {
+        ServerPlayer player = RollGameTests.player(helper);
+        try {
+            helper.setBlock(RollGameTests.HUB, Blocks.STONE);
+            RollGameTests.use(helper, player, new ItemStack(FarmsContent.GEL_VAT_ITEM.get()), RollGameTests.HUB);
+            GelVatBlockEntity vat = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                    RollGameTests.HUB.above(), GelVatBlockEntity.class);
+            helper.assertValueEqual(vat.ownerRecord().owner(), player.getUUID(), "owner of a placed vat");
+        } finally {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+        }
+        helper.succeed();
+    }
+
+    /** Research off: an unowned vat cultures class III and counts its batch card. */
+    private static void off(GameTestHelper helper) {
+        LabHubBlockEntity hub = lab(helper, NutrientFluids.ENRICHED_SOURCE.get());
+        GelVatBlockEntity vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "iron_golem");
+        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, 3));
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a cycle started"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(FarmsResearch.setting(), ResearchSetting.OFF, "the setting");
+                    helper.assertValueEqual(VatStatus.of(vat), VatStatus.RUNNING, "status");
+                    helper.assertValueEqual(vat.lockedCards(), 0, "no card is locked");
+                    helper.assertValueEqual(vat.kills(), 8, "the batch card counts");
+                    long nutrient = hub.storage().tank().amount();
+                    passNow(helper);
+                    helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L, "the specimen rolled");
+                    helper.assertValueEqual(nutrient - hub.storage().tank().amount(),
+                            8 * FarmsServerConfig.rollsNutrientPerRoll()
+                                    * FarmsServerConfig.rollsCostPercent(DangerClass.III) / 100,
+                            "nutrient of eight class III kills");
+                }).thenSucceed();
+    }
+
+    /**
+     * Milestones only: batch I (second row) and batch III (third row) are both locked at first; the second row's
+     * milestone frees batch I without its cell, and the third row stays locked until its own milestone.
+     */
+    private static void milestones(GameTestHelper helper) {
+        RollGameTests.lab(helper, 2000, 5000);
+        UUID owner = UUID.randomUUID();
+        GelVatBlockEntity vat = ownedVat(helper, RollGameTests.VAT, "cow", owner);
+        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, 1));
+        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST + 1, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, 3));
+        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST + 2, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.SPEED, 2));
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a cycle started"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(FarmsResearch.setting(), ResearchSetting.MILESTONES, "the setting");
+                    helper.assertValueEqual(vat.lockedCards(), 3, "both batch cards are locked");
+                    helper.assertValueEqual(vat.kills(), 1, "kills without the cards");
+                    helper.assertValueEqual(vat.speedPercent(), FarmsServerConfig.upgradesSpeedPercent(2),
+                            "the first row needs no milestone");
+                    // The cell alone opens nothing here: only rows count.
+                    grant(helper, owner, "mobs/output_3");
+                }).thenIdle(5).thenExecute(() -> {
+                    helper.assertValueEqual(vat.lockedCards(), 3, "a completed cell opens nothing");
+                    grant(helper, owner, "mobs/milestone_2");
+                }).thenWaitUntil(() -> helper.assertValueEqual(vat.lockedCards(), 2, "the second row is open"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(vat.kills(), 2, "batch I counts, batch III does not");
+                    grant(helper, owner, "mobs/milestone_3");
+                }).thenWaitUntil(() -> helper.assertValueEqual(vat.lockedCards(), 0, "the third row is open"))
+                .thenExecute(() -> helper.assertValueEqual(vat.kills(), 10, "both batch cards count")).thenSucceed();
+    }
+
+    /**
+     * A vat waiting for class III whose team has the second row's milestone but not the cell: a config change from tree
+     * to milestones wakes the lab and the vat runs, with nothing granted in between.
+     */
+    private static void reload(GameTestHelper helper) {
+        lab(helper, NutrientFluids.ENRICHED_SOURCE.get());
+        UUID owner = UUID.randomUUID();
+        GelVatBlockEntity vat = ownedVat(helper, RollGameTests.VAT, "iron_golem", owner);
+        grant(helper, owner, "mobs/milestone_2");
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(waits(vat, "class_3"), "the vat waits"))
+                .thenIdle(5).thenExecute(() -> {
+                    helper.assertValueEqual(vat.nextRoll(), -1L, "no cycle with the tree on");
+                    FarmsServerConfig.setTestOverrides(
+                            Map.of("success.curve", "1=100", "success.maxPercent", 100, "research.mode", "milestones"));
+                }).thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "the config change started a cycle"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(VatStatus.of(vat), VatStatus.RUNNING, "status with milestones only");
+                    helper.assertFalse(waits(vat, "class_3"), "the vat no longer waits for the cell");
+                }).thenSucceed();
+    }
+
+    /**
+     * The tree's registry holds every shipped entry as written, each cell of rows II and III requires the cell above
+     * it, and the index grants each gated unlock from its cell.
+     */
+    private static void registry(GameTestHelper helper) {
+        Registry<ResearchEntry> registry = helper.getLevel().registryAccess()
+                .registryOrThrow(FarmsResearch.TREE.registryKey());
+        Map<ResourceLocation, ResearchEntry> shipped = ResearchEntries.all();
+        helper.assertValueEqual(shipped.size(), 14, "shipped entries");
+        for (Map.Entry<ResourceLocation, ResearchEntry> entry : shipped.entrySet()) {
+            helper.assertValueEqual(registry.get(entry.getKey()), entry.getValue(), "entry " + entry.getKey());
+        }
+        ResearchTree index = Research.data(helper.getLevel().getServer(), FarmsResearch.TREE).index();
+        for (String column : ResearchEntries.COLUMNS) {
+            for (int row = FarmsResearch.FIRST_ROW + 1; row <= FarmsResearch.LAST_ROW; row++) {
+                ResearchTree.Entry cell = index.entry(ResearchEntries.cell(ResearchEntries.MOBS, column, row))
+                        .orElseThrow();
+                List<ResourceLocation> requires = cell.requires().stream().map(ResearchTree.Entry::id).toList();
+                helper.assertTrue(requires.contains(ResearchEntries.cell(ResearchEntries.MOBS, column, row - 1)),
+                        cell.id() + " requires the cell above");
+                helper.assertTrue(requires.contains(FarmsGate.milestone(ResearchEntries.MOBS, row)),
+                        cell.id() + " requires its row's milestone");
+                helper.assertFalse(cell.start(), cell.id() + " is not complete from the start");
+            }
+            helper.assertTrue(index.entry(ResearchEntries.cell(ResearchEntries.MOBS, column, FarmsResearch.FIRST_ROW))
+                    .orElseThrow().start(), "the first row of " + column + " is complete from the start");
+        }
+        helper.assertValueEqual(
+                index.granting(MaxtechFarms.id("class_3")).stream().map(ResearchTree.Entry::id).toList(),
+                List.of(MaxtechFarms.id("mobs/containment_2")), "what grants class III");
+        helper.assertValueEqual(
+                index.granting(MaxtechFarms.id("batch_4")).stream().map(ResearchTree.Entry::id).toList(),
+                List.of(MaxtechFarms.id("mobs/output_3")), "what grants batch IV");
+        helper.succeed();
+    }
+
+    /** A lab as {@link RollGameTests#lab}, with {@code medium} in the hub's tank. */
+    private static LabHubBlockEntity lab(GameTestHelper helper, Fluid medium) {
+        LabHubBlockEntity hub = RollGameTests.lab(helper, 0, 100_000);
+        hub.storage().tank().set(FluidKey.of(medium), 8000);
+        return hub;
+    }
+
+    private static GelVatBlockEntity ownedVat(GameTestHelper helper, BlockPos pos, String mob, UUID owner) {
+        GelVatBlockEntity vat = RollGameTests.vatAt(helper, pos, null);
+        vat.setOwner(GelVatBlockEntity.ownedBy(owner));
+        vat.setSpecimen(RollGameTests.specimen(mob));
+        return vat;
+    }
+
+    /** Completes {@code entry} for {@code owner}'s team as the grant command does. */
+    private static void grant(GameTestHelper helper, UUID owner, String entry) {
+        Research.Result result = Research.grant(Research.team(helper.getLevel().getServer(), FarmsResearch.TREE, owner),
+                MaxtechFarms.id(entry));
+        helper.assertValueEqual(result, Research.Result.DONE, "granting " + entry);
+    }
+
+    private static boolean waits(GelVatBlockEntity vat, String unlock) {
+        return Waiters.isWaiting(ResearchTrees.gate(FarmsResearch.TREE, MaxtechFarms.id(unlock)), vat);
+    }
+
+    /** Runs one pass of the lab now with every vat due. */
+    private static void passNow(GameTestHelper helper) {
+        LabRolls rolls = RollGameTests.rolls(helper);
+        long now = helper.getLevel().getGameTime();
+        rolls.setNextRolls(now);
+        rolls.runNow(now);
+    }
+
+    /** The locked card count a client's vat screen gets. */
+    @SuppressWarnings("removal") // GameTestHelper's only way to a ServerPlayer with a connection; no replacement yet
+    private static int lockedCardsShown(GameTestHelper helper, GelVatBlockEntity vat) {
+        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .makeMockServerPlayerInLevel(helper);
+        try (MenuTesting.Session<GelVatBlockEntity> session = MenuTesting.open(VatMenu.SWITCH.definition, player,
+                vat)) {
+            session.tick();
+            return session.clientValues().get(VatMenu.SWITCH.lockedCards);
+        } finally {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+        }
+    }
+}

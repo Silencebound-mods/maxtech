@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.farms.neoforge.gametest;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
+import dev.silencebound.maxtech.farms.research.ResearchSetting;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.core.Holder;
@@ -47,6 +48,9 @@ public final class PresetGameTests {
 
     private static void complete(GameTestHelper helper) {
         helper.assertValueEqual(List.of(), FarmsServerConfig.presetProblems(), "preset problems");
+        // The research keys' defaults, which this server's config was made from.
+        helper.assertValueEqual(FarmsServerConfig.researchMode(), ResearchSetting.TREE, "research.mode");
+        helper.assertValueEqual(FarmsServerConfig.researchCostMultiplier(), 1.0, "research.costMultiplier");
         helper.succeed();
     }
 }

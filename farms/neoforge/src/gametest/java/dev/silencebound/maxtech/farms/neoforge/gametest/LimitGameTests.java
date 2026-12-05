@@ -274,7 +274,7 @@ public final class LimitGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(cow[0].lab().isPresent(), "the cow joined")).thenIdle(20)
                 .thenExecute(() -> {
                     helper.assertValueEqual(cow[0].nextRoll(), -1L, "no cycle beyond the limit");
-                    Map<String, Object> raised = new java.util.HashMap<>();
+                    Map<String, Object> raised = new java.util.HashMap<>(FarmsConfigEnvironment.BASE);
                     String[] paths = OPTIONS.split(";", -1);
                     String[] values = VALUES.split(";", -1);
                     for (int i = 0; i < paths.length; i++) {
@@ -312,7 +312,8 @@ public final class LimitGameTests {
     }
 
     /**
-     * A vat saved by an older version, with an owner and no longer used fields, loads and keeps its place in the lab.
+     * A vat saved by an older version, with an owner and no longer used fields, loads, keeps its place in the lab and
+     * takes the saved owner as its own.
      */
     private static void oldVatSaveLoads(GameTestHelper helper) {
         RollGameTests.lab(helper, 1000, 0);
@@ -321,7 +322,7 @@ public final class LimitGameTests {
                 .thenIdle(1).thenExecute(() -> {
                     CompoundTag saved = vat[0].saveWithFullMetadata(helper.getLevel().registryAccess());
                     helper.assertTrue(saved.contains("placed_at"), "the placement time is saved");
-                    helper.assertTrue(!saved.contains("owner"), "no owner is saved any more");
+                    helper.assertTrue(!saved.contains("owner"), "a vat nobody placed saves no owner");
                     saved.putIntArray("owner", new int[]{1, 2, 3, 4});
                     helper.setBlock(RollGameTests.VAT, Blocks.AIR);
                     helper.setBlock(RollGameTests.VAT, FarmsContent.GEL_VAT.get());
@@ -334,6 +335,8 @@ public final class LimitGameTests {
                             .getBlockEntity(helper, RollGameTests.VAT, GelVatBlockEntity.class);
                     helper.assertTrue(again.lab().isPresent(), "the vat joined the lab");
                     helper.assertValueEqual(again.placedAt(), vat[0].placedAt(), "placement time");
+                    helper.assertValueEqual(again.ownerRecord().owner(),
+                            net.minecraft.core.UUIDUtil.uuidFromIntArray(new int[]{1, 2, 3, 4}), "the saved owner");
                 }).thenSucceed();
     }
 

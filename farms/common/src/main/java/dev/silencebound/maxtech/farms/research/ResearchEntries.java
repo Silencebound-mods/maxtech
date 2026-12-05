@@ -1,0 +1,103 @@
+package dev.silencebound.maxtech.farms.research;
+
+import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.lib.api.research.PointsOption;
+import dev.silencebound.maxtech.lib.api.research.ResearchEntry;
+import dev.silencebound.maxtech.lib.api.research.ResearchOption;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import net.minecraft.resources.ResourceLocation;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The shipped tree, which datagen writes as datapack registry entries (Farms PRD 6): a grid per tab whose columns are
+ * the branches {@link #COLUMNS} and whose rows are the tiers {@link FarmsResearch#FIRST_ROW} to
+ * {@link FarmsResearch#LAST_ROW}. A cell is {@code maxtech_farms:<tab>/<column>_<row>} and requires the cell above it
+ * and its row's milestone, {@code maxtech_farms:<tab>/milestone_<row>} in the branch {@link #MILESTONES}; a milestone
+ * requires the one before it. The first row has no options, so it is complete from the start. Only the Mobs tab has
+ * entries so far.
+ * <p>
+ * Which unlock sits in which cell, and every cost, is a first proposal (FM3 page, 2026-12-05); the numbers are data,
+ * scaled by {@code research.costMultiplier}. Entry ids and unlock ids are saved and must stay stable.
+ */
+public final class ResearchEntries {
+    /** The Mobs tab. */
+    public static final String MOBS = "mobs";
+    /** The grid's columns, the same in every tab. */
+    public static final List<String> COLUMNS = List.of("speed", "output", "containment", "sampling");
+    /** The branch of the entries that open rows. */
+    public static final String MILESTONES = "milestone";
+
+    private ResearchEntries() {
+    }
+
+    /** Every shipped entry by id, in grid order. */
+    public static Map<ResourceLocation, ResearchEntry> all() {
+        Map<ResourceLocation, ResearchEntry> entries = new LinkedHashMap<>();
+        milestone(entries, MOBS, 2, new MilestoneOption(200, 4));
+        milestone(entries, MOBS, 3, new MilestoneOption(2000, 12));
+
+        cell(entries, MOBS, "speed", 1, "vat_speed_upgrade_1", null);
+        cell(entries, MOBS, "speed", 2, "vat_speed_upgrade_3", new PointsOption(200), "speed_3", "speed_4");
+        cell(entries, MOBS, "speed", 3, "vat_speed_upgrade_5", new PointsOption(1000), "speed_5");
+
+        cell(entries, MOBS, "output", 1, "lab_hub", null);
+        cell(entries, MOBS, "output", 2, "vat_batch_upgrade_1",
+                experiment(1200, 20_000, input("c:ingots/gold", 8), input("c:dusts/redstone", 16)), "batch_1",
+                "batch_2", "rate_boost", "rate_auto", "player_kill");
+        cell(entries, MOBS, "output", 3, "vat_batch_upgrade_3",
+                experiment(2400, 100_000, input("c:gems/diamond", 4), input("c:ender_pearls", 8)), "batch_3", "batch_4",
+                "xp_store");
+
+        cell(entries, MOBS, "containment", 1, "gel_vat", null);
+        cell(entries, MOBS, "containment", 2, "gel_vat",
+                experiment(1200, 20_000, input("c:ingots/iron", 16), input("c:glass_blocks", 8)), "class_3");
+        cell(entries, MOBS, "containment", 3, "gel_vat",
+                experiment(2400, 100_000, input("c:obsidians", 16), input("c:gems/diamond", 4)), "class_4", "class_5");
+
+        cell(entries, MOBS, "sampling", 1, "sampler", null);
+        cell(entries, MOBS, "sampling", 2, "sampler_range_upgrade_2", new PointsOption(150), "sampler_range_2",
+                "scan_speed_1", "scan_speed_2");
+        cell(entries, MOBS, "sampling", 3, "sampler_range_upgrade_3", new PointsOption(750), "sampler_range_3",
+                "scan_speed_3");
+        return entries;
+    }
+
+    /** The id of the cell in {@code column} and {@code row} of {@code tab}. */
+    public static ResourceLocation cell(String tab, String column, int row) {
+        return MaxtechFarms.id(tab + "/" + column + "_" + row);
+    }
+
+    private static void milestone(Map<ResourceLocation, ResearchEntry> entries, String tab, int row,
+            MilestoneOption option) {
+        List<ResourceLocation> requires = row > FarmsResearch.FIRST_ROW + 1
+                ? List.of(FarmsGate.milestone(tab, row - 1))
+                : List.of();
+        entries.put(FarmsGate.milestone(tab, row), new ResearchEntry(tab, MILESTONES, row, row, Optional.empty(),
+                requires, List.of(option), List.of(), true));
+    }
+
+    private static void cell(Map<ResourceLocation, ResearchEntry> entries, String tab, String column, int row,
+            String icon, @Nullable ResearchOption option, String... unlocks) {
+        List<ResourceLocation> requires = row > FarmsResearch.FIRST_ROW
+                ? List.of(cell(tab, column, row - 1), FarmsGate.milestone(tab, row))
+                : List.of();
+        List<ResourceLocation> granted = new ArrayList<>();
+        for (String unlock : unlocks) {
+            granted.add(MaxtechFarms.id(unlock));
+        }
+        entries.put(cell(tab, column, row), new ResearchEntry(tab, column, row, row, Optional.of(MaxtechFarms.id(icon)),
+                requires, option == null ? List.of() : List.of(option), granted, true));
+    }
+
+    private static ExperimentOption experiment(int ticks, long mu, ExperimentOption.Input... inputs) {
+        return new ExperimentOption(List.of(inputs), ticks, mu);
+    }
+
+    private static ExperimentOption.Input input(String tag, int count) {
+        return ExperimentOption.Input.ofTag(ResourceLocation.parse(tag), count);
+    }
+}

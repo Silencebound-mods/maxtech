@@ -6,6 +6,8 @@ import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
+import dev.silencebound.maxtech.farms.research.FarmsGate;
+import dev.silencebound.maxtech.farms.research.FarmsGates;
 import dev.silencebound.maxtech.farms.sampler.SamplerItem;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
 import dev.silencebound.maxtech.farms.specimen.DangerClasses;
@@ -15,8 +17,13 @@ import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
 import dev.silencebound.maxtech.lib.api.filter.SlotFilter;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.research.Gate;
+import dev.silencebound.maxtech.lib.api.research.Waiters;
 import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
+import dev.silencebound.maxtech.lib.api.security.Owned;
+import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.api.transfer.PortFilter;
+import dev.silencebound.maxtech.lib.api.upgrade.UpgradeKind;
 import dev.silencebound.maxtech.lib.api.upgrade.UpgradeSlots;
 import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
@@ -25,10 +32,13 @@ import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -47,8 +57,14 @@ import org.jspecify.annotations.Nullable;
  * it joins that lab ({@link LabNetwork}), whose rolls task rolls the specimen's mob loot table once per cycle and puts
  * the drops the filter passes into the lab hub's output; the drops it does not pass are discarded (PRD 9), and the
  * cycle costs the same either way. A vat beside two lab networks belongs to the first that took it. Server thread only.
+ * <p>
+ * Research (Farms PRD 5.4, 6) is checked for the team of the player who placed the vat ({@link #ownerRecord()}): a
+ * specimen whose danger class the team has not researched pauses the vat, which then waits on Lib's {@link Waiters}
+ * until the team completes it, and an upgrade card the team has not researched counts nothing. The lab asks once per
+ * pass ({@link #refreshResearch}); the answers are kept in {@link FarmsGate.Cache}s, so asking allocates nothing. A vat
+ * nobody placed has no team and passes only with research off.
  */
-public final class GelVatBlockEntity extends BlockEntity {
+public final class GelVatBlockEntity extends BlockEntity implements Owned {
     /** The specimen slot. */
     public static final int SPECIMEN = 0;
     /** The first of the upgrade slots. */
@@ -81,6 +97,8 @@ public final class GelVatBlockEntity extends BlockEntity {
     private static final String RATE_MODE = "rate_mode";
     private static final String BOOSTING = "boosting";
     private static final String PLACED_AT = "placed_at";
+    /** The placing player's UUID; the same key and form as the owner FM2's first builds saved. */
+    private static final String OWNER = "owner";
 
     private final ItemSlots slots = SHAPE.build(this::slotChanged);
     /** The upgrade slots' totals, summed again after a slot change, a load or a config reload. */
@@ -117,6 +135,25 @@ public final class GelVatBlockEntity extends BlockEntity {
     private boolean numbersKnown;
     private int growth = Specimen.MIN_VALUE;
     private int strength = Specimen.MIN_VALUE;
+    private OwnerRecord owner = OwnerRecord.UNOWNED;
+    /** Whether the fields below were set since the slots, the owner or the vat's level last changed. */
+    private boolean researchKnown;
+    /** The gate of the specimen's danger class; null when the class needs no research or there is no specimen. */
+    private FarmsGate.@Nullable Cache classGate;
+    /** The gate of the card in each upgrade slot; null for a slot without a card that needs research. */
+    private final FarmsGate.@Nullable Cache[] cardGates = new FarmsGate.Cache[UPGRADES];
+    private boolean classLocked;
+    /** One bit per upgrade slot whose card the owner's team has not researched. */
+    private int lockedCards;
+    /** The totals of the cards that are not locked, summed while {@link #lockedCards} is not 0. */
+    private boolean gatedTotalsKnown;
+    private int gatedGeneration;
+    private int gatedSpeed;
+    private int gatedKills;
+    private int gatedPlayerKill;
+    /** The gate the vat waits on with {@link Waiters}; null while it waits on none. */
+    private @Nullable Gate waitingOn;
+    private final Runnable researchWake = this::researchMayHaveChanged;
 
     public GelVatBlockEntity(BlockPos pos, BlockState state) {
         super(FarmsContent.GEL_VAT_ENTITY.get(), pos, state);
@@ -170,6 +207,7 @@ public final class GelVatBlockEntity extends BlockEntity {
         setChanged();
         numbersKnown = false;
         upgrades.invalidate();
+        researchKnown = false;
         if (slot != SPECIMEN) {
             // An upgrade changed: the lab looks again, so a shorter cycle starts now; the running cycle is kept
             // otherwise and pays the upgrades in the vat when it ends.
@@ -266,14 +304,17 @@ public final class GelVatBlockEntity extends BlockEntity {
         return upgrades;
     }
 
-    /** Cycle speed in percent of the speed upgrades in the vat's slots, stacked by bonus; 100 for none. */
+    /**
+     * Cycle speed in percent of the speed upgrades in the vat's slots, stacked by bonus; 100 for none. Like the kills
+     * and the player-kill chance, without the cards the owner's team has not researched.
+     */
     public int speedPercent() {
-        return (int) upgrades.total(VatUpgrades.SPEED);
+        return gatedTotals() ? gatedSpeed : (int) upgrades.total(VatUpgrades.SPEED);
     }
 
     /** Kills per cycle of the batch upgrades in the vat's slots, added up; 1 for none. */
     public int kills() {
-        return (int) upgrades.total(VatUpgrades.BATCH);
+        return gatedTotals() ? gatedKills : (int) upgrades.total(VatUpgrades.BATCH);
     }
 
     /**
@@ -281,7 +322,178 @@ public final class GelVatBlockEntity extends BlockEntity {
      * none.
      */
     public int playerKillPercent() {
-        return (int) upgrades.total(VatUpgrades.PLAYER_KILL);
+        return gatedTotals() ? gatedPlayerKill : (int) upgrades.total(VatUpgrades.PLAYER_KILL);
+    }
+
+    @Override
+    public OwnerRecord ownerRecord() {
+        return owner;
+    }
+
+    /** Sets who owns the vat, the player who placed it; research is checked for that player's team. */
+    public void setOwner(OwnerRecord value) {
+        if (!value.equals(owner)) {
+            owner = value;
+            researchKnown = false;
+            stopWaiting();
+            setChanged();
+            LabNetwork current = lab;
+            if (current != null && current.isAlive()) {
+                current.vatChanged();
+            }
+        }
+    }
+
+    /**
+     * Asks research again for the specimen's danger class and the cards in the upgrade slots, for the lab's pass and
+     * the screen; a pass that changes nothing compares a few fields per gated card and allocates nothing. A vat whose
+     * class or card is locked waits on {@link Waiters} and has its lab look again when the team may have the unlock.
+     * Returns whether the specimen's class is researched (true without a specimen).
+     */
+    public boolean refreshResearch(ServerLevel level) {
+        if (!researchKnown) {
+            researchKnown = true;
+            resolveGates();
+        }
+        FarmsGate.Cache danger = classGate;
+        boolean locked = danger != null && !danger.test(level, owner);
+        int cards = 0;
+        FarmsGate.Cache blocking = locked ? danger : null;
+        for (int i = 0; i < UPGRADES; i++) {
+            FarmsGate.Cache card = cardGates[i];
+            if (card != null && !card.test(level, owner)) {
+                cards |= 1 << i;
+                if (blocking == null) {
+                    blocking = card;
+                }
+            }
+        }
+        if (locked && !classLocked) {
+            // A cycle that was running is dropped: once researched, the specimen starts a fresh one.
+            setNextRoll(-1);
+        }
+        classLocked = locked;
+        if (cards != lockedCards) {
+            lockedCards = cards;
+            gatedTotalsKnown = false;
+        }
+        waitOn(blocking == null ? null : blocking.gate().deciding(level.getServer()));
+        return !locked;
+    }
+
+    /** Whether the owner's team has not researched the specimen's danger class, as last asked. */
+    public boolean isClassLocked() {
+        ensureResearch();
+        return classLocked;
+    }
+
+    /**
+     * One bit per upgrade slot (bit 0 is the first) whose card the owner's team has not researched, as last asked; such
+     * a card counts nothing.
+     */
+    public int lockedCards() {
+        ensureResearch();
+        return lockedCards;
+    }
+
+    /** Asks research when the slots or the owner changed since the last time; between passes nothing else does. */
+    private void ensureResearch() {
+        if (!researchKnown && level instanceof ServerLevel server) {
+            refreshResearch(server);
+        }
+    }
+
+    /** Picks the gates of the specimen's class and of each slot's card. */
+    // Gates are one object per unlock id.
+    @SuppressWarnings("ReferenceEquality")
+    private void resolveGates() {
+        DangerClass danger = dangerClass();
+        FarmsGate ofClass = danger == null ? null : FarmsGates.ofClass(danger);
+        FarmsGate.Cache current = classGate;
+        if (ofClass == null) {
+            classGate = null;
+        } else if (current == null || current.gate() != ofClass) {
+            classGate = ofClass.cache();
+        }
+        for (int i = 0; i < UPGRADES; i++) {
+            FarmsGate ofCard = slots.stack(UPGRADE_FIRST + i).getItem() instanceof VatUpgradeItem card
+                    ? FarmsGates.ofCard(card.kind(), card.tier())
+                    : null;
+            FarmsGate.Cache cache = cardGates[i];
+            if (ofCard == null) {
+                cardGates[i] = null;
+            } else if (cache == null || cache.gate() != ofCard) {
+                cardGates[i] = ofCard.cache();
+            }
+        }
+    }
+
+    /**
+     * Whether a card is locked, so the totals are the vat's own sums over the other cards instead of the upgrade
+     * slots'; sums them again after a change of the locked cards or the config.
+     */
+    private boolean gatedTotals() {
+        ensureResearch();
+        if (lockedCards == 0) {
+            return false;
+        }
+        int generation = FarmsServerConfig.generation();
+        if (!gatedTotalsKnown || gatedGeneration != generation) {
+            gatedTotalsKnown = true;
+            gatedGeneration = generation;
+            gatedSpeed = (int) gatedTotal(VatUpgrades.SPEED);
+            gatedKills = (int) gatedTotal(VatUpgrades.BATCH);
+            gatedPlayerKill = (int) gatedTotal(VatUpgrades.PLAYER_KILL);
+        }
+        return true;
+    }
+
+    /** {@code kind}'s total over the cards that are not locked, as Lib's upgrade slots sum it. */
+    // Kinds are one object each.
+    @SuppressWarnings("ReferenceEquality")
+    private long gatedTotal(UpgradeKind kind) {
+        long sum = 0;
+        int cards = 0;
+        for (int i = 0; i < UPGRADES; i++) {
+            ItemStack stack = slots.stack(UPGRADE_FIRST + i);
+            if ((lockedCards & 1 << i) == 0 && VatUpgrades.SLOTS.accepts(stack)
+                    && stack.getItem() instanceof VatUpgradeItem card && card.upgradeKind() == kind) {
+                sum += kind.contribution(card.upgradeValue(), 1);
+                cards++;
+            }
+        }
+        return kind.total(sum, cards);
+    }
+
+    /** Waits on {@code gate} only, or on none for null. */
+    // Gates are one object per unlock id.
+    @SuppressWarnings("ReferenceEquality")
+    private void waitOn(@Nullable Gate gate) {
+        if (gate == waitingOn) {
+            return;
+        }
+        stopWaiting();
+        if (gate != null) {
+            Waiters.add(gate, this, researchWake);
+            waitingOn = gate;
+        }
+    }
+
+    private void stopWaiting() {
+        Gate gate = waitingOn;
+        if (gate != null) {
+            waitingOn = null;
+            Waiters.remove(gate, this);
+        }
+    }
+
+    /** Lib woke the vat: its team may have the unlock now, so the lab looks again. */
+    private void researchMayHaveChanged() {
+        waitingOn = null;
+        LabNetwork current = lab;
+        if (current != null && current.isAlive()) {
+            current.vatChanged();
+        }
     }
 
     /** The specimen's Growth, {@link Specimen#MIN_VALUE} for an empty vat. */
@@ -441,6 +653,8 @@ public final class GelVatBlockEntity extends BlockEntity {
             data.remove(BOOSTING);
             // A placed vat is a new vat: its place in a lab's order starts when it loads.
             data.remove(PLACED_AT);
+            // And it belongs to whoever places it.
+            data.remove(OWNER);
             stack.set(DataComponents.BLOCK_ENTITY_DATA, TypedEntityData.of(getType(), data));
         }
     }
@@ -448,6 +662,8 @@ public final class GelVatBlockEntity extends BlockEntity {
     @Override
     public void setRemoved() {
         super.setRemoved();
+        stopWaiting();
+        researchKnown = false;
         // The lab finds the vat gone when its tubes look again; its rolls skip a removed vat until then.
         lab = null;
     }
@@ -468,6 +684,9 @@ public final class GelVatBlockEntity extends BlockEntity {
         }
         if (placedAt >= 0) {
             out.putLong(PLACED_AT, placedAt);
+        }
+        if (owner.isOwned()) {
+            out.store(OWNER, UUIDUtil.CODEC, owner.owner());
         }
         if (chosenRate != RateMode.NORMAL) {
             out.putString(RATE_MODE, chosenRate.name().toLowerCase(Locale.ROOT));
@@ -490,9 +709,16 @@ public final class GelVatBlockEntity extends BlockEntity {
         if (savedAt >= 0) {
             placedAt = savedAt;
         }
+        owner = in.read(OWNER, UUIDUtil.CODEC).map(GelVatBlockEntity::ownedBy).orElse(OwnerRecord.UNOWNED);
         rollEntity = null;
         rollEntityKnown = false;
         numbersKnown = false;
         upgrades.invalidate();
+        researchKnown = false;
+    }
+
+    /** The record of a vat placed by {@code player}; only the UUID is saved, since research asks for nothing else. */
+    public static OwnerRecord ownedBy(UUID player) {
+        return new OwnerRecord(player, "", List.of(), true);
     }
 }

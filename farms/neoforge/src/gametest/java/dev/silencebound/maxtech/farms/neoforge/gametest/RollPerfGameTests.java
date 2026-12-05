@@ -12,6 +12,9 @@ import dev.silencebound.maxtech.farms.lab.LabRolls;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
+import dev.silencebound.maxtech.farms.research.FarmsResearch;
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
 import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
 import dev.silencebound.maxtech.farms.vat.RateMode;
@@ -22,6 +25,7 @@ import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 import java.util.Locale;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
@@ -99,18 +103,22 @@ public final class RollPerfGameTests {
         register(event, IDLE, SETTLE_TICKS + 2 * (MEASURED_TICKS + 1) + 200);
         // A cheaper roll, so one pass of 128 vats on mixed rates fits the hub's tank.
         register(event, MODES, 400, new FarmsConfigEnvironment(MODES,
-                "success.curve;success.maxPercent;rolls.nutrientPerRoll", "1=100;100;40"));
+                "success.curve;success.maxPercent;rolls.nutrientPerRoll;research.mode", "1=100;100;40;tree"));
         // Cheaper kills, so one pass of 128 vats at eight kills each fits the hub's tank and MU store.
-        register(event, BATCH_X8, 400, new FarmsConfigEnvironment(BATCH_X8,
-                "success.curve;success.maxPercent;rolls.nutrientPerRoll;rolls.muPerRoll", "1=100;100;10;50"));
+        register(event, BATCH_X8, 400,
+                new FarmsConfigEnvironment(BATCH_X8,
+                        "success.curve;success.maxPercent;rolls.nutrientPerRoll;rolls.muPerRoll;research.mode",
+                        "1=100;100;10;50;tree"));
         register(event, BATCH_X8_YIELD, 400,
                 new FarmsConfigEnvironment(BATCH_X8_YIELD,
-                        "success.curve;success.maxPercent;rolls.nutrientPerRoll;rolls.muPerRoll;limits.yieldMultiplier",
-                        "1=100;100;10;50;" + YIELD + ".0"));
+                        "success.curve;success.maxPercent;rolls.nutrientPerRoll;rolls.muPerRoll;limits.yieldMultiplier"
+                                + ";research.mode",
+                        "1=100;100;10;50;" + YIELD + ".0;tree"));
     }
 
     private static void register(RegisterGameTestsEvent event, String name, int maxTicks) {
-        register(event, name, maxTicks, FarmsConfigEnvironment.alwaysSucceeds(name));
+        register(event, name, maxTicks,
+                new FarmsConfigEnvironment(name, "success.curve;success.maxPercent;research.mode", "1=100;100;tree"));
     }
 
     private static void register(RegisterGameTestsEvent event, String name, int maxTicks,
@@ -354,7 +362,14 @@ public final class RollPerfGameTests {
                 vats.add(RollGameTests.vatAt(helper, new BlockPos(x, 1, z + 1), null));
             }
         }
+        // Research is on in these batches: the vats belong to a player whose team has the batch upgrades, so every
+        // pass asks the gates as a real base's does.
+        UUID owner = UUID.randomUUID();
+        ResearchState team = Research.team(helper.getLevel().getServer(), FarmsResearch.TREE, owner);
+        Research.grant(team, MaxtechFarms.id("mobs/output_2"));
+        Research.grant(team, MaxtechFarms.id("mobs/output_3"));
         for (int i = first; i < vats.size(); i++) {
+            vats.get(i).setOwner(GelVatBlockEntity.ownedBy(owner));
             vats.get(i).setSpecimen(cow);
         }
         return hub;

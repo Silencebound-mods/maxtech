@@ -1,0 +1,106 @@
+package dev.silencebound.maxtech.farms.research;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.google.gson.JsonElement;
+import com.mojang.serialization.JsonOps;
+import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.lib.api.research.PointsOption;
+import dev.silencebound.maxtech.lib.api.research.ResearchEntry;
+import dev.silencebound.maxtech.lib.api.research.ResearchMode;
+import dev.silencebound.maxtech.lib.api.research.ResearchOption;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import net.minecraft.resources.ResourceLocation;
+import org.junit.jupiter.api.Test;
+
+/** The shipped tree's shape (Farms PRD 6) and the mapping of Farms' research setting onto Lib's modes. */
+class ResearchEntriesTest {
+    private static final Map<ResourceLocation, ResearchEntry> ENTRIES = ResearchEntries.all();
+
+    private static ResearchEntry entry(String path) {
+        return java.util.Objects.requireNonNull(ENTRIES.get(MaxtechFarms.id(path)), path);
+    }
+
+    @Test
+    void settingMapsOntoLibModes() {
+        assertEquals(ResearchMode.OFF, ResearchSetting.OFF.libMode());
+        assertEquals(ResearchMode.STANDARD, ResearchSetting.TREE.libMode());
+        assertEquals(ResearchMode.STANDARD, ResearchSetting.MILESTONES.libMode(), "Lib gates; Farms picks the entry");
+        assertTrue(ResearchSetting.MILESTONES.rowsOnly());
+        assertFalse(ResearchSetting.TREE.rowsOnly());
+        assertFalse(ResearchSetting.OFF.rowsOnly());
+    }
+
+    @Test
+    void gridIsCompleteAndEachCellNeedsTheCellAbove() {
+        // Four columns by three rows, and the milestones of rows II and III.
+        assertEquals(4 * 3 + 2, ENTRIES.size());
+        for (String column : ResearchEntries.COLUMNS) {
+            for (int row = FarmsResearch.FIRST_ROW; row <= FarmsResearch.LAST_ROW; row++) {
+                ResourceLocation id = MaxtechFarms.id("mobs/" + column + "_" + row);
+                ResearchEntry cell = entry("mobs/" + column + "_" + row);
+                assertEquals("mobs", cell.tab());
+                assertEquals(column, cell.branch());
+                assertEquals(row, cell.tier());
+                if (row == FarmsResearch.FIRST_ROW) {
+                    assertEquals(List.of(), cell.requires(), id + " is open from the start");
+                    assertEquals(List.of(), cell.anyOf(), id + " is open from the start");
+                } else {
+                    assertEquals(List.of(MaxtechFarms.id("mobs/" + column + "_" + (row - 1)),
+                            MaxtechFarms.id("mobs/milestone_" + row)), cell.requires(), id + " requirements");
+                    assertEquals(1, cell.anyOf().size(), id + " has one option");
+                }
+            }
+        }
+        assertEquals(List.of(), entry("mobs/milestone_2").requires());
+        assertEquals(List.of(MaxtechFarms.id("mobs/milestone_2")), entry("mobs/milestone_3").requires());
+    }
+
+    @Test
+    void benchCellsAreExperimentsAndTheOthersPoints() {
+        Set<String> bench = Set.of("output", "containment");
+        for (Map.Entry<ResourceLocation, ResearchEntry> entry : ENTRIES.entrySet()) {
+            ResearchEntry cell = entry.getValue();
+            if (cell.anyOf().isEmpty()) {
+                continue;
+            }
+            ResearchOption option = cell.anyOf().get(0);
+            if (cell.branch().equals(ResearchEntries.MILESTONES)) {
+                assertTrue(option instanceof MilestoneOption, entry.getKey() + " is a milestone");
+            } else if (bench.contains(cell.branch())) {
+                assertTrue(option instanceof ExperimentOption, entry.getKey() + " is a bench cell");
+            } else {
+                assertTrue(option instanceof PointsOption, entry.getKey() + " is bought with points");
+            }
+        }
+    }
+
+    @Test
+    void everyUnlockSitsInOneCell() {
+        Set<ResourceLocation> seen = new HashSet<>();
+        for (ResearchEntry entry : ENTRIES.values()) {
+            for (ResourceLocation unlock : entry.unlocks()) {
+                assertTrue(seen.add(unlock), unlock + " is granted once");
+            }
+        }
+        for (String unlock : List.of("class_3", "class_4", "class_5", "batch_1", "batch_2", "batch_3", "batch_4",
+                "speed_3", "speed_4", "speed_5", "player_kill")) {
+            assertTrue(seen.contains(MaxtechFarms.id(unlock)), unlock + " is granted by a cell");
+        }
+    }
+
+    @Test
+    void entriesRoundTripThroughJson() {
+        for (Map.Entry<ResourceLocation, ResearchEntry> entry : ENTRIES.entrySet()) {
+            JsonElement json = FarmsResearch.TREE.entryCodec().encodeStart(JsonOps.INSTANCE, entry.getValue())
+                    .getOrThrow();
+            assertEquals(entry.getValue(), FarmsResearch.TREE.entryCodec().parse(JsonOps.INSTANCE, json).getOrThrow(),
+                    entry.getKey().toString());
+        }
+    }
+}
