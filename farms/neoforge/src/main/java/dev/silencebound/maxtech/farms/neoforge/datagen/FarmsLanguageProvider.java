@@ -354,8 +354,11 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("gui.maxtech_farms.gel_vat.rate.auto", "Auto");
         add("gui.maxtech_farms.gel_vat.rate.auto.hint",
                 "Boosts while the hub's tank is well filled, normal rate when it runs low");
-        add("gui.maxtech_farms.gel_vat.boosting", "Boosting");
         add("gui.maxtech_farms.gel_vat.locked_cards", "Needs research: %s upgrade(s)");
+        add("gui.maxtech_farms.gel_vat.rate_note.none", "");
+        add("gui.maxtech_farms.gel_vat.rate_note.boosting", "Boosting");
+        add("gui.maxtech_farms.gel_vat.rate_note.boost_locked", "Boost needs research");
+        add("gui.maxtech_farms.gel_vat.rate_note.auto_locked", "Auto needs research");
         String[] numerals = {"I", "II", "III"};
         String[][] columns = {{"speed", "Speed"}, {"output", "Output"}, {"containment", "Containment"},
                 {"sampling", "Sampling"}};
@@ -373,6 +376,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("message.maxtech_farms.sampler.boss", "Bosses can't be sampled");
         add("message.maxtech_farms.sampler.no_charge", "The sampler needs charge");
         add("message.maxtech_farms.sampler.no_vial", "The sampler needs a vial in your inventory");
+        add("message.maxtech_farms.sampler.range_locked", "Out of reach: the range upgrade needs research");
         add("message.maxtech_farms.sampler.player", "Players can't be sampled");
         add("specimen.maxtech_farms.danger_class.i", "Class I");
         add("specimen.maxtech_farms.danger_class.ii", "Class II");

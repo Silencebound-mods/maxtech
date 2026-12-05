@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.farms.research;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.lab.CycleNumbers;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
+import dev.silencebound.maxtech.farms.vat.RateMode;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
 import org.jspecify.annotations.Nullable;
 
@@ -11,9 +12,10 @@ import org.jspecify.annotations.Nullable;
  * must stay stable. What is not listed here is never gated: danger classes I and II, speed upgrades I and II, the
  * Normal rate, the sampler and its first range.
  * <p>
- * Checked today: the danger classes (a gel vat pauses) and the gel vat's upgrade cards (a locked card counts nothing).
- * The gates of the rates, the experience store and the sampler's upgrades are defined with their cells but not checked
- * anywhere yet.
+ * Checked: the danger classes (a gel vat pauses); the other gates follow the card rule, an unresearched thing simply
+ * does not apply and nothing pauses: the gel vat's upgrade cards count nothing, a vat runs at Normal without its rate
+ * and stores no experience without {@code xp_store}, and a sampler acts as if it had its highest researched range and
+ * scan speed tier.
  */
 public final class FarmsGates {
     /** Danger classes III to V, by level - 3: {@code class_3} to {@code class_5}. */
@@ -24,15 +26,15 @@ public final class FarmsGates {
     private static final FarmsGate[] BATCH = numbered("batch_", 1, CycleNumbers.BATCH_TIERS);
     /** The player-kill upgrade. */
     public static final FarmsGate PLAYER_KILL = gate("player_kill");
-    /** The Boost rate; not checked yet. */
+    /** The Boost rate. */
     public static final FarmsGate RATE_BOOST = gate("rate_boost");
-    /** The Auto rate; not checked yet. */
+    /** The Auto rate. */
     public static final FarmsGate RATE_AUTO = gate("rate_auto");
-    /** The lab hub's experience store; not checked yet. */
+    /** The lab hub's experience store. */
     public static final FarmsGate XP_STORE = gate("xp_store");
-    /** The sampler's range upgrades II and III, by tier - 2; not checked yet. */
+    /** The sampler's range upgrades II and III, by tier - 2. */
     private static final FarmsGate[] SAMPLER_RANGE = numbered("sampler_range_", 2, 3);
-    /** The sampler's scan speed upgrades I to III, by tier - 1; not checked yet. */
+    /** The sampler's scan speed upgrades I to III, by tier - 1. */
     private static final FarmsGate[] SCAN_SPEED = numbered("scan_speed_", 1, 3);
 
     private FarmsGates() {
@@ -56,12 +58,21 @@ public final class FarmsGates {
         };
     }
 
-    /** The gate of the sampler's range upgrade {@code tier} (2 or 3); null for the first. Not checked yet. */
+    /** The gate of the rate {@code mode}; null for Normal. */
+    public static @Nullable FarmsGate ofRate(RateMode mode) {
+        return switch (mode) {
+            case NORMAL -> null;
+            case BOOST -> RATE_BOOST;
+            case AUTO -> RATE_AUTO;
+        };
+    }
+
+    /** The gate of the sampler's range upgrade {@code tier} (2 or 3); null for the first. */
     public static @Nullable FarmsGate ofSamplerRange(int tier) {
         return tier >= 2 && tier - 2 < SAMPLER_RANGE.length ? SAMPLER_RANGE[tier - 2] : null;
     }
 
-    /** The gate of the sampler's scan speed upgrade {@code tier} (1 to 3). Not checked yet. */
+    /** The gate of the sampler's scan speed upgrade {@code tier} (1 to 3). */
     public static @Nullable FarmsGate ofScanSpeed(int tier) {
         return tier >= 1 && tier <= SCAN_SPEED.length ? SCAN_SPEED[tier - 1] : null;
     }

@@ -1,0 +1,38 @@
+package dev.silencebound.maxtech.farms.vat;
+
+import dev.silencebound.maxtech.lib.api.menu.MenuStatus;
+
+/**
+ * The rate line of the gel vat's screen: "Boosting" while the cycles run boosted, or why the vat runs Normal although
+ * it is set to Boost or Auto (the owner's team has not researched the rate); empty otherwise.
+ */
+public enum VatRateNote implements MenuStatus {
+    NONE("none", Tone.OFF), BOOSTING("boosting", Tone.OK), BOOST_LOCKED("boost_locked",
+            Tone.ERROR), AUTO_LOCKED("auto_locked", Tone.ERROR);
+
+    private final String key;
+    private final Tone tone;
+
+    VatRateNote(String name, Tone tone) {
+        this.key = "gui.maxtech_farms.gel_vat.rate_note." + name;
+        this.tone = tone;
+    }
+
+    /** The line of {@code vat}. */
+    public static VatRateNote of(GelVatBlockEntity vat) {
+        if (vat.isRateLocked()) {
+            return vat.setRate() == RateMode.AUTO ? AUTO_LOCKED : BOOST_LOCKED;
+        }
+        return VatMenu.boosted(vat) ? BOOSTING : NONE;
+    }
+
+    @Override
+    public String translationKey() {
+        return key;
+    }
+
+    @Override
+    public Tone tone() {
+        return tone;
+    }
+}

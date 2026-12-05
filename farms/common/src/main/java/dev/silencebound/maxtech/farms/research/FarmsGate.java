@@ -11,6 +11,8 @@ import java.util.List;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -58,6 +60,18 @@ public final class FarmsGate {
     public boolean test(ServerLevel level, OwnerRecord owner) {
         Gate gate = deciding(level.getServer());
         return gate == null || gate.test(level, owner);
+    }
+
+    /**
+     * Whether the team of {@code player} has the unlock under the current setting; true on a client, where the server
+     * decides. For use-time checks (a held item), not for per-tick work.
+     */
+    public boolean test(Player player) {
+        if (!(player instanceof ServerPlayer serverPlayer)) {
+            return true;
+        }
+        Gate gate = deciding(serverPlayer.serverLevel().getServer());
+        return gate == null || gate.test(player);
     }
 
     /** A cache of one machine's answer; see {@link Cache}. */

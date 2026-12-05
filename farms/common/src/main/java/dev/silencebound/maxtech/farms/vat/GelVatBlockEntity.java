@@ -148,6 +148,15 @@ public final class GelVatBlockEntity extends BlockEntity implements Owned {
     /** The gate of the card in each upgrade slot; null for a slot without a card that needs research. */
     private final FarmsGate.@Nullable Cache[] cardGates = new FarmsGate.Cache[UPGRADES];
     private boolean classLocked;
+    /** The gate of the rate the vat is set to (the pack's locked one, else the player's); null for Normal. */
+    private FarmsGate.@Nullable Cache rateGate;
+    /** Whether the owner's team has not researched the rate the vat is set to: it runs Normal then. */
+    private boolean rateLocked;
+    /** Whether the owner's team has not researched the experience store: the vat's kills store none. */
+    private boolean xpLocked;
+    private final FarmsGate.Cache xpGate = FarmsGates.XP_STORE.cache();
+    /** The config generation the rate gate was resolved for, since a pack may lock another rate. */
+    private int rateGeneration;
     /** One bit per upgrade slot whose card the owner's team has not researched. */
     private int lockedCards;
     /** The totals of the cards that are not locked, summed while {@link #lockedCards} is not 0. */
@@ -156,9 +165,12 @@ public final class GelVatBlockEntity extends BlockEntity implements Owned {
     private int gatedSpeed;
     private int gatedKills;
     private int gatedPlayerKill;
-    /** The gates the vat waits on with {@link Waiters}: the class's, then one per locked card; null where none. */
-    private final @Nullable Gate[] waitingOn = new Gate[UPGRADES + 1];
-    private final @Nullable Gate[] wanted = new Gate[UPGRADES + 1];
+    /**
+     * The gates the vat waits on with {@link Waiters}: the class's, one per locked card, the rate's and the experience
+     * store's; null where none.
+     */
+    private final @Nullable Gate[] waitingOn = new Gate[UPGRADES + 3];
+    private final @Nullable Gate[] wanted = new Gate[UPGRADES + 3];
     private final Runnable researchWake = this::researchMayHaveChanged;
 
     public GelVatBlockEntity(BlockPos pos, BlockState state) {
@@ -357,8 +369,10 @@ public final class GelVatBlockEntity extends BlockEntity implements Owned {
      * Returns whether the specimen's class is researched (true without a specimen).
      */
     public boolean refreshResearch(ServerLevel level) {
-        if (!researchKnown) {
+        int generation = FarmsServerConfig.generation();
+        if (!researchKnown || rateGeneration != generation) {
             researchKnown = true;
+            rateGeneration = generation;
             resolveGates();
         }
         FarmsGate.Cache danger = classGate;
@@ -373,6 +387,17 @@ public final class GelVatBlockEntity extends BlockEntity implements Owned {
             } else {
                 wanted[i + 1] = null;
             }
+        }
+        FarmsGate.Cache rate = rateGate;
+        boolean rateOff = rate != null && !rate.test(level, owner);
+        wanted[UPGRADES + 1] = rateOff && rate != null ? rate.gate().deciding(level.getServer()) : null;
+        boolean noXp = !xpGate.test(level, owner);
+        wanted[UPGRADES + 2] = noXp ? xpGate.gate().deciding(level.getServer()) : null;
+        xpLocked = noXp;
+        if (rateOff != rateLocked) {
+            rateLocked = rateOff;
+            // The running cycle was timed at the other rate: the next pass starts a fresh one.
+            setNextRoll(-1);
         }
         if (locked && !classLocked) {
             // A cycle that was running is dropped: once researched, the specimen starts a fresh one.
@@ -420,6 +445,13 @@ public final class GelVatBlockEntity extends BlockEntity implements Owned {
             classGate = null;
         } else if (current == null || current.gate() != ofClass) {
             classGate = ofClass.cache();
+        }
+        FarmsGate ofRate = FarmsGates.ofRate(setRate());
+        FarmsGate.Cache rate = rateGate;
+        if (ofRate == null) {
+            rateGate = null;
+        } else if (rate == null || rate.gate() != ofRate) {
+            rateGate = ofRate.cache();
         }
         for (int i = 0; i < UPGRADES; i++) {
             FarmsGate ofCard = slots.stack(UPGRADE_FIRST + i).getItem() instanceof VatUpgradeItem card
@@ -560,8 +592,38 @@ public final class GelVatBlockEntity extends BlockEntity implements Owned {
      * choice.
      */
     public RateMode rateMode() {
+        RateMode base = setRate();
+        if (base == RateMode.NORMAL) {
+            return base;
+        }
+        ensureResearch();
+        return rateLocked ? RateMode.NORMAL : base;
+    }
+
+    /** The rate the vat is set to, the pack's locked one if any, else the player's choice; before research. */
+    public RateMode setRate() {
         RateMode locked = FarmsServerConfig.ratesLockedMode().mode();
         return locked != null ? locked : chosenRate;
+    }
+
+    /**
+     * Whether the vat runs Normal although it is set to another rate, because the owner's team has not researched it;
+     * as last asked.
+     */
+    public boolean isRateLocked() {
+        if (setRate() == RateMode.NORMAL) {
+            return false;
+        }
+        ensureResearch();
+        return rateLocked;
+    }
+
+    /**
+     * Whether the vat's kills store experience in the hub: the owner's team has researched the store; as last asked.
+     */
+    public boolean storesXp() {
+        ensureResearch();
+        return !xpLocked;
     }
 
     /** The rate the player chose, which a locked rate overrides. */
@@ -571,13 +633,26 @@ public final class GelVatBlockEntity extends BlockEntity implements Owned {
 
     /**
      * Sets the player's rate, from the screen's switch; the lab takes it at its next pass. Ignored while a pack locks
-     * the rate (the switch is hidden then).
+     * the rate (the switch is hidden then), and for a rate the owner's team has not researched.
      */
     public void setRateMode(RateMode mode) {
+        FarmsGate gate = FarmsGates.ofRate(mode);
+        if (mode != chosenRate && gate != null && level instanceof ServerLevel server && !gate.test(server, owner)) {
+            return;
+        }
+        setChosenRate(mode);
+    }
+
+    /**
+     * Sets the saved rate without asking research, for the dev showcase and tests; the vat runs it only once the
+     * owner's team has researched it ({@link #rateMode()}).
+     */
+    public void setChosenRate(RateMode mode) {
         if (mode == chosenRate || FarmsServerConfig.ratesLockedMode() != RateLock.OFF) {
             return;
         }
         chosenRate = mode;
+        researchKnown = false;
         setChanged();
         LabNetwork current = lab;
         if (current != null && current.isAlive()) {

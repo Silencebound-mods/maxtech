@@ -37,7 +37,6 @@ public final class VatMenu {
     public static final String NUTRIENT_KEY = "gui.maxtech_farms.gel_vat.nutrient";
     public static final String MU_KEY = "gui.maxtech_farms.gel_vat.mu";
     public static final String RATE_KEY = "gui.maxtech_farms.gel_vat.rate";
-    public static final String BOOSTING_KEY = "gui.maxtech_farms.gel_vat.boosting";
     /** "Needs research: 2 upgrades": the cards in the upgrade slots that count nothing until researched. */
     public static final String LOCKED_CARDS_KEY = "gui.maxtech_farms.gel_vat.locked_cards";
     public static final String INVENTORY_KEY = "gui.maxtech_farms.gel_vat.inventory";
@@ -72,6 +71,8 @@ public final class VatMenu {
      * only above 0.
      */
     public final IntValue lockedCards;
+    /** The rate line: boosting, or which rate the owner's team has not researched. */
+    public final EnumValue<VatRateNote> rateNote;
     /** The rate switch; null in {@link #LOCKED}. */
     public final @Nullable CycleAction<RateMode> rateSwitch;
     public final MenuDefinition<GelVatBlockEntity> definition;
@@ -94,6 +95,7 @@ public final class VatMenu {
             h.rate = m.enumValue(RateMode.class, GelVatBlockEntity::rateMode);
             h.boosting = m.intValue(vat -> boosted(vat) ? 1 : 0);
             h.lockedCards = m.intValue(vat -> Integer.bitCount(vat.lockedCards()));
+            h.rateNote = m.enumValue(VatRateNote.class, VatRateNote::of);
             h.rateSwitch = withSwitch ? m.cycle(h.rate, GelVatBlockEntity::setRateMode) : null;
             CycleAction<RateMode> action = h.rateSwitch;
             Layout rateNode = action == null
@@ -116,7 +118,7 @@ public final class VatMenu {
                                     Layout.value(h.cycle, CYCLE_KEY, INFO_WIDTH, h.culturing),
                                     Layout.value(h.nutrient, NUTRIENT_KEY, INFO_WIDTH, h.culturing),
                                     Layout.value(h.mu, MU_KEY, INFO_WIDTH, h.culturing), rateNode,
-                                    Layout.value(h.boosting, BOOSTING_KEY, INFO_WIDTH, h.boosting))),
+                                    Layout.status(h.rateNote, INFO_WIDTH))),
                     Layout.column(Layout.SMALL_GAP, Layout.label(INVENTORY_KEY, Layout.PLAYER_INVENTORY_WIDTH),
                             Layout.playerInventory())));
         });
@@ -133,6 +135,7 @@ public final class VatMenu {
         rate = h.rate;
         boosting = h.boosting;
         lockedCards = h.lockedCards;
+        rateNote = h.rateNote;
         rateSwitch = h.rateSwitch;
     }
 
@@ -155,7 +158,7 @@ public final class VatMenu {
     /**
      * Whether the screen shows {@code vat}'s numbers boosted: on Boost always, on Auto while its cycles run boosted.
      */
-    static boolean boosted(GelVatBlockEntity vat) {
+    public static boolean boosted(GelVatBlockEntity vat) {
         return switch (vat.rateMode()) {
             case NORMAL -> false;
             case BOOST -> true;
@@ -203,6 +206,7 @@ public final class VatMenu {
         EnumValue<RateMode> rate;
         IntValue boosting;
         IntValue lockedCards;
+        EnumValue<VatRateNote> rateNote;
         @Nullable
         CycleAction<RateMode> rateSwitch;
     }

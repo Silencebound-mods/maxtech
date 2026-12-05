@@ -2,10 +2,13 @@ package dev.silencebound.maxtech.farms.sampler;
 
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
+import dev.silencebound.maxtech.farms.research.FarmsGate;
+import dev.silencebound.maxtech.farms.research.FarmsGates;
 import java.math.BigDecimal;
 import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -62,6 +65,23 @@ public final class SamplerUpgrades {
         return tier > current && tier <= MAX_TIER;
     }
 
+    /**
+     * The tier of {@code kind} that applies for {@code player} when the sampler holds {@code tier}: the highest tier up
+     * to it the player's team has researched, 0 for none. Asked once when a sample starts, never per tick; true for
+     * every tier on a client and with research off.
+     */
+    public static int researchedTier(Player player, Kind kind, int tier) {
+        for (int candidate = Math.min(tier, MAX_TIER); candidate > 0; candidate--) {
+            FarmsGate gate = kind == Kind.RANGE
+                    ? FarmsGates.ofSamplerRange(candidate)
+                    : FarmsGates.ofScanSpeed(candidate);
+            if (gate == null || gate.test(player)) {
+                return candidate;
+            }
+        }
+        return 0;
+    }
+
     /** Extra reach of {@code tier} in percent of the player's interaction range; 0 for tier 0. */
     public static int rangeBonusPercent(int tier) {
         return tier <= 0 ? 0 : FarmsServerConfig.samplerRangeBonusPercent(Math.min(tier, MAX_TIER));
@@ -85,8 +105,13 @@ public final class SamplerUpgrades {
         return Math.max(1, (int) Math.round(baseTicks * 100.0 / Math.max(1, speedPercent)));
     }
 
-    /** Ticks a sample with {@code sampler} takes. */
+    /** Ticks a sample with {@code sampler} takes, at the tier it holds. */
     public static int useTicks(ItemStack sampler) {
-        return useTicks(SamplerItem.BASE_USE_TICKS, scanSpeedPercent(tier(sampler, Kind.SPEED)));
+        return useTicks(sampler, tier(sampler, Kind.SPEED));
+    }
+
+    /** Ticks a sample takes at scan speed {@code speedTier}. */
+    public static int useTicks(ItemStack sampler, int speedTier) {
+        return useTicks(SamplerItem.BASE_USE_TICKS, scanSpeedPercent(speedTier));
     }
 }

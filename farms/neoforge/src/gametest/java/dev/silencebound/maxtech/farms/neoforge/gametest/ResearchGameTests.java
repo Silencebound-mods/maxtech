@@ -10,9 +10,13 @@ import dev.silencebound.maxtech.farms.research.FarmsGate;
 import dev.silencebound.maxtech.farms.research.FarmsResearch;
 import dev.silencebound.maxtech.farms.research.ResearchEntries;
 import dev.silencebound.maxtech.farms.research.ResearchSetting;
+import dev.silencebound.maxtech.farms.sampler.SamplerItem;
+import dev.silencebound.maxtech.farms.sampler.SamplerUpgrades;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
 import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
+import dev.silencebound.maxtech.farms.vat.RateMode;
 import dev.silencebound.maxtech.farms.vat.VatMenu;
+import dev.silencebound.maxtech.farms.vat.VatRateNote;
 import dev.silencebound.maxtech.farms.vat.VatStatus;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
 import dev.silencebound.maxtech.lib.api.menu.MenuTesting;
@@ -43,7 +47,14 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -79,7 +90,12 @@ public final class ResearchGameTests {
             Map.entry("research_placing_player_owns_vat", ResearchGameTests::placedBy),
             Map.entry("research_second_locked_card_wakes_vat", ResearchGameTests::twoCards),
             Map.entry("research_joining_a_team_wakes_vat", ResearchGameTests::teamJoin),
+            Map.entry("research_rate_locked_runs_normal", ResearchGameTests::rateLocked),
+            Map.entry("research_sampler_upgrade_locked", ResearchGameTests::samplerUpgrade),
             Map.entry("research_tree_registry_loads", ResearchGameTests::registry));
+    /** The experience store is a limit a pack turns on. */
+    private static final Map<String, Consumer<GameTestHelper>> XP = Map.of("research_xp_store_locked",
+            ResearchGameTests::xpStore);
     /** With the class IV cut at 125, an iron golem (130) is class IV. */
     private static final Map<String, Consumer<GameTestHelper>> CLASS_IV = Map
             .of("research_class_4_pauses_until_researched", helper -> classGate(helper, "iron_golem", DangerClass.IV,
@@ -94,7 +110,7 @@ public final class ResearchGameTests {
     /** Alone in its batch, like {@link #RELOAD}: it turns research off while it runs. */
     private static final Map<String, Consumer<GameTestHelper>> TURN_OFF = Map.of("research_turning_off_wakes_vat",
             ResearchGameTests::turnOff);
-    private static final List<Map<String, Consumer<GameTestHelper>>> ALL = List.of(TREE, CLASS_IV, OFF, MILESTONES,
+    private static final List<Map<String, Consumer<GameTestHelper>>> ALL = List.of(TREE, XP, CLASS_IV, OFF, MILESTONES,
             RELOAD, TURN_OFF);
 
     private ResearchGameTests() {
@@ -113,6 +129,8 @@ public final class ResearchGameTests {
     @SubscribeEvent
     static void register(RegisterGameTestsEvent event) {
         register(event, TREE, new FarmsConfigEnvironment("research_tree", ALWAYS, "1=100;100;tree"));
+        register(event, XP,
+                new FarmsConfigEnvironment("research_xp", ALWAYS + ";limits.xpDrops", "1=100;100;tree;true"));
         register(event, CLASS_IV,
                 new FarmsConfigEnvironment("research_class_iv", ALWAYS + ";danger.classIVScore", "1=100;100;tree;125"));
         register(event, OFF, new FarmsConfigEnvironment("research_off", ALWAYS, "1=100;100;off"));
@@ -459,6 +477,130 @@ public final class ResearchGameTests {
     }
 
     /**
+     * A vat saved on Boost whose owner lacks the rate runs Normal: the cycle and the nutrient are Normal's, the screen
+     * says why, and the switch refuses the rate. Completing the cell wakes the vat, which starts a boosted cycle by
+     * itself.
+     */
+    @SuppressWarnings("removal") // GameTestHelper's only way to a ServerPlayer with a connection; no replacement yet
+    private static void rateLocked(GameTestHelper helper) {
+        LabHubBlockEntity hub = RollGameTests.lab(helper, 2000, 5000);
+        UUID owner = UUID.randomUUID();
+        GelVatBlockEntity vat = ownedVat(helper, RollGameTests.VAT, "cow", owner);
+        vat.setChosenRate(RateMode.BOOST);
+        int cycle = RollGameTests.cycle();
+        int fast = cycle * 100 / FarmsServerConfig.ratesBoostSpeedPercent();
+        long normal = FarmsServerConfig.rollsNutrientPerRoll() * FarmsServerConfig.rollsCostPercent(DangerClass.I)
+                / 100;
+        long[] before = new long[1];
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a cycle started"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(vat.chosenRate(), RateMode.BOOST, "the saved rate is kept");
+                    helper.assertValueEqual(vat.rateMode(), RateMode.NORMAL, "the vat runs Normal");
+                    helper.assertTrue(vat.isRateLocked(), "the vat says the rate is locked");
+                    helper.assertFalse(vat.isBoosting(), "not boosting");
+                    helper.assertTrue(waits(vat, "rate_boost"), "the vat waits for the rate");
+                    long left = vat.nextRoll() - helper.getLevel().getGameTime();
+                    helper.assertTrue(left > cycle - 20 && left <= cycle, "a normal cycle: " + left + " of " + cycle);
+                    helper.assertValueEqual(rateNoteShown(helper, vat), VatRateNote.BOOST_LOCKED,
+                            "the rate line on the screen");
+                    vat.setRateMode(RateMode.AUTO);
+                    helper.assertValueEqual(vat.chosenRate(), RateMode.BOOST, "the switch refuses a locked rate");
+                    before[0] = hub.storage().tank().amount();
+                    passNow(helper);
+                    helper.assertValueEqual(before[0] - hub.storage().tank().amount(), normal,
+                            "the nutrient of a Normal cycle");
+                    grant(helper, owner, "mobs/output_2");
+                })
+                .thenWaitUntil(
+                        () -> helper.assertValueEqual(vat.rateMode(), RateMode.BOOST, "the rate once researched"))
+                .thenExecute(() -> {
+                    helper.assertFalse(vat.isRateLocked(), "no longer locked");
+                    helper.assertFalse(waits(vat, "rate_boost"), "the vat waits no more");
+                    helper.assertTrue(vat.isBoosting(), "the next cycle is boosted");
+                    long left = vat.nextRoll() - helper.getLevel().getGameTime();
+                    helper.assertTrue(left <= fast, "the boosted cycle started: " + left + " of " + fast);
+                    helper.assertValueEqual(rateNoteShown(helper, vat), VatRateNote.BOOSTING, "the rate line");
+                    before[0] = hub.storage().tank().amount();
+                    passNow(helper);
+                    helper.assertValueEqual(before[0] - hub.storage().tank().amount(),
+                            normal * FarmsServerConfig.ratesBoostNutrientPercent() / 100,
+                            "the nutrient of a boosted cycle");
+                }).thenSucceed();
+    }
+
+    /**
+     * Without the experience store a vat's kills store none; the completion wakes the vat and the next cycle stores
+     * what the cow's kill is worth.
+     */
+    private static void xpStore(GameTestHelper helper) {
+        LabHubBlockEntity hub = RollGameTests.lab(helper, 2000, 5000);
+        UUID owner = UUID.randomUUID();
+        GelVatBlockEntity vat = ownedVat(helper, RollGameTests.VAT, "cow", owner);
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a cycle started"))
+                .thenExecute(() -> {
+                    helper.assertFalse(vat.storesXp(), "the vat stores no experience");
+                    helper.assertTrue(waits(vat, "xp_store"), "the vat waits for the store");
+                    passNow(helper);
+                    helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L, "the cycle rolled");
+                    helper.assertValueEqual(hub.storedXp(), 0, "no experience while locked");
+                    grant(helper, owner, "mobs/output_3");
+                }).thenWaitUntil(() -> helper.assertTrue(vat.storesXp(), "the store is researched")).thenExecute(() -> {
+                    helper.assertFalse(waits(vat, "xp_store"), "the vat waits no more");
+                    passNow(helper);
+                    helper.assertTrue(hub.storedXp() > 0, "experience once researched, got " + hub.storedXp());
+                }).thenSucceed();
+    }
+
+    /**
+     * A sampler holding scan speed II and range III acts as the highest tier its holder's team has researched: none,
+     * then II of both once the sampling cell is done (it grants range II and scan speed I and II). The sample in
+     * progress keeps the duration it started with.
+     */
+    private static void samplerUpgrade(GameTestHelper helper) {
+        ServerPlayer player = RollGameTests.player(helper);
+        try {
+            ItemStack sampler = new ItemStack(FarmsContent.SAMPLER.get());
+            SamplerUpgrades.setTier(sampler, SamplerUpgrades.Kind.SPEED, 2);
+            SamplerUpgrades.setTier(sampler, SamplerUpgrades.Kind.RANGE, 3);
+            player.setPos(helper.absoluteVec(new Vec3(1.5, 1, 1.5)));
+            player.setItemInHand(InteractionHand.MAIN_HAND, sampler);
+            // A mock player is not ticked: let it take the range upgrade's attribute modifier.
+            AttributeInstance range = player.getAttributes().getInstance(Attributes.ENTITY_INTERACTION_RANGE);
+            if (range == null) {
+                throw new net.minecraft.gametest.framework.GameTestAssertException("no interaction range");
+            }
+            range.addTransientModifier(new AttributeModifier(MaxtechFarms.id("sampler_range_upgrade"),
+                    SamplerUpgrades.rangeBonusPercent(3) / 100.0, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+            player.getInventory().setItem(1, new ItemStack(FarmsContent.VIAL.get(), 4));
+            Zombie zombie = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new Vec3(3.5, 1, 1.5));
+            helper.assertValueEqual(SamplerUpgrades.researchedTier(player, SamplerUpgrades.Kind.RANGE, 3), 1,
+                    "range tier before research: only the first has no gate");
+            helper.assertValueEqual(started(helper, player, zombie), SamplerItem.BASE_USE_TICKS,
+                    "scan duration before research");
+            grant(helper, player.getUUID(), "mobs/sampling_2");
+            helper.assertValueEqual(SamplerUpgrades.researchedTier(player, SamplerUpgrades.Kind.RANGE, 3), 2,
+                    "range tier once II is researched");
+            helper.assertValueEqual(SamplerUpgrades.researchedTier(player, SamplerUpgrades.Kind.SPEED, 2), 2,
+                    "scan speed tier once researched");
+            helper.assertValueEqual(started(helper, player, zombie), SamplerUpgrades.useTicks(sampler, 2),
+                    "scan duration once researched");
+        } finally {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+        }
+        helper.succeed();
+    }
+
+    /** Starts a sample of {@code zombie} and returns its duration; stops it again. */
+    private static int started(GameTestHelper helper, ServerPlayer player, Zombie zombie) {
+        player.stopUsingItem();
+        helper.assertTrue(SamplerItem.startSampling(player, InteractionHand.MAIN_HAND, zombie, false).consumesAction(),
+                "sampling started");
+        int ticks = player.getUseItem().getUseDuration(player);
+        player.stopUsingItem();
+        return ticks;
+    }
+
+    /**
      * The tree's registry holds every shipped entry as written, each cell of rows II and III requires the cell above
      * it, and the index grants each gated unlock from its cell.
      */
@@ -525,6 +667,20 @@ public final class ResearchGameTests {
         long now = helper.getLevel().getGameTime();
         rolls.setNextRolls(now);
         rolls.runNow(now);
+    }
+
+    /** The rate line a client's vat screen gets. */
+    @SuppressWarnings("removal") // GameTestHelper's only way to a ServerPlayer with a connection; no replacement yet
+    private static VatRateNote rateNoteShown(GameTestHelper helper, GelVatBlockEntity vat) {
+        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .makeMockServerPlayerInLevel(helper);
+        try (MenuTesting.Session<GelVatBlockEntity> session = MenuTesting.open(VatMenu.SWITCH.definition, player,
+                vat)) {
+            session.tick();
+            return session.clientValues().get(VatMenu.SWITCH.rateNote);
+        } finally {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+        }
     }
 
     /** The locked card count a client's vat screen gets. */

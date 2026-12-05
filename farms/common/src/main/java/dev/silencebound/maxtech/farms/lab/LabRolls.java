@@ -507,7 +507,7 @@ public final class LabRolls extends ScheduledTask {
         if (kills <= 0) {
             return;
         }
-        if (xpDrops && mob instanceof LivingEntity living) {
+        if (xpDrops && vat.storesXp() && mob instanceof LivingEntity living) {
             xp += (long) Math.max(0, living.getExperienceReward(level, null)) * kills;
         }
         LootTable table = tiers.table(level, playerKillDrops ? vat.playerKillPercent() : 0);
