@@ -43,10 +43,10 @@ An entry completes when its `requires` are done and any one of its `any_of` opti
 cost, paid with `Research.spendPoints`) and the types the tree registered. A `CounterOption` completes by itself when
 the mod calls `Research.count(team, counter, value)` and the counter reaches `target(scale)`; any other option
 (puzzle, experiment) completes with `Research.complete(team, entry, option)` once the mod has checked the player's
-action on the server. `Research.count` ignores a counter no option of the loaded tree reads, unless the spec
-declares it with `TreeSpec.Builder.counter(name)`: a declared counter is kept and saved like the others (adding up
-unless an option naming it keeps the highest), and the mod reads it with `team.counter(name)` to check conditions an
-option can't express on its own. `"enabled": false` drops an entry and opens its unlocks for everyone. A skip token completes
+action on the server. `Research.count` ignores a counter no option of the loaded tree reads, unless the spec declares
+it with `TreeSpec.Builder.counter(name)`: a declared counter is kept and saved like the others (adding up unless an
+option naming it keeps the highest), and the mod reads it with `team.counter(name)` to check conditions an option can't
+express on its own. `"enabled": false` drops an entry and opens its unlocks for everyone. A skip token completes
 any entry whose requirements are done.
 
 Get a gate once into a static field and test it where a feature is used:

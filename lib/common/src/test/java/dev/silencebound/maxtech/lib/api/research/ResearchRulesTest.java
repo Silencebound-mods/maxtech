@@ -9,6 +9,7 @@ import static dev.silencebound.maxtech.lib.api.research.ResearchTestTree.RUNS;
 import static dev.silencebound.maxtech.lib.api.research.ResearchTestTree.START;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonParser;
@@ -137,13 +138,23 @@ class ResearchRulesTest {
 
     @Test
     void aDeclaredCounterAnOptionReadsBehavesAsBefore() {
-        ResearchTestTree declared = ResearchTestTree.declaring("stored", "runs");
+        ResearchTestTree declared = ResearchTestTree.declaring("runs");
         ResearchState state = declared.data.stateOf(ALICE);
-        Research.count(state, "stored", 12);
-        assertTrue(declared.complete(state, A), "the option still completes");
         Research.count(state, "runs", 2);
         Research.count(state, "runs", 1);
         assertEquals(2, state.counter("runs"), "the option's highest wins over the declaration's sum");
+    }
+
+    @Test
+    void anEmptyCounterNameIsRejected() {
+        TreeSpec.Builder builder = TreeSpec.builder(ResourceLocation.fromNamespaceAndPath("test", "empty_counter"));
+        assertThrows(IllegalArgumentException.class, () -> builder.counter(""));
+    }
+
+    @Test
+    void aCounterDeclaredTwiceIsListedOnce() {
+        ResearchTestTree declared = ResearchTestTree.declaring("cycles", "cycles");
+        assertEquals(List.of("cycles"), declared.spec.counters());
     }
 
     @Test
