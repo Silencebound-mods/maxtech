@@ -539,6 +539,8 @@ public final class ResearchGameTests {
         int[] woken = new int[1];
         Owned machine = () -> owner;
         Waiters.add(BETA_GATE, machine, () -> woken[0]++);
+        // A waiting machine's owner was checked once, which loads the tree's data; mode changes are a no-op before.
+        helper.assertFalse(BETA_GATE.test(level, owner), "an owned machine waits while on");
         helper.assertFalse(BETA_GATE.test(level, OwnerRecord.UNOWNED), "an unowned machine waits while on");
         ResearchTrees.modeChanged(TREE);
         mode = ResearchMode.OFF;
