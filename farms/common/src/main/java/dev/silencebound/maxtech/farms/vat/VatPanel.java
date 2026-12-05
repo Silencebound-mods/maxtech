@@ -86,8 +86,14 @@ public final class VatPanel {
             return set(null, 0, 0, VatStatus.EMPTY, 0, 0, 0, 0, 0, 0, 0, 0, -1);
         }
         int chance = CycleNumbers.chance(data.generation(), dangerClass);
-        int cycle = CycleNumbers.cycleTicks(dangerClass, VatMenu.boosted(vat), vat.speedPercent(), vat.growth());
-        int kills = CycleNumbers.killsPerHour(vat.kills(), chance,
+        // Before the vat has a lab nothing has asked research yet, and asking now would start it waiting early: the
+        // numbers then come from the slots' own totals, at the normal rate.
+        boolean asked = status != VatStatus.NO_LAB && status != VatStatus.WRONG_SIZE
+                && status != VatStatus.NEEDS_SHRINK;
+        int speed = asked ? vat.speedPercent() : (int) vat.upgrades().total(VatUpgrades.SPEED);
+        int batch = asked ? vat.kills() : (int) vat.upgrades().total(VatUpgrades.BATCH);
+        int cycle = CycleNumbers.cycleTicks(dangerClass, asked && VatMenu.boosted(vat), speed, vat.growth());
+        int kills = CycleNumbers.killsPerHour(batch, chance,
                 CycleNumbers.yieldBasisPoints(FarmsServerConfig.limitsYieldMultiplier()), cycle);
         long next = vat.nextRoll();
         long cyclePhase = status == VatStatus.RUNNING && next >= 0 ? Math.floorMod(next, cycle) : -1;

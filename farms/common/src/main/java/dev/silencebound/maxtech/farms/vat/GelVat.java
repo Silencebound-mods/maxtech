@@ -504,6 +504,7 @@ public final class GelVat implements Owned {
         markChanged();
         numbersKnown = false;
         upgrades.invalidate();
+        gatedTotalsKnown = false;
         researchKnown = false;
         sizeKnown = false;
         if (slot != SPECIMEN) {
@@ -1081,6 +1082,7 @@ public final class GelVat implements Owned {
         rollEntityKnown = false;
         numbersKnown = false;
         upgrades.invalidate();
+        gatedTotalsKnown = false;
         researchKnown = false;
         sizeKnown = false;
     }
