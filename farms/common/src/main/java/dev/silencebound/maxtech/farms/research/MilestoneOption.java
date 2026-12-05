@@ -40,6 +40,16 @@ public record MilestoneOption(long cycles, int mobs) implements ResearchOption {
         return cycles >= scaled(this.cycles, scale) && mobs >= scaled(this.mobs, scale);
     }
 
+    /** The cycles needed at cost multiplier {@code scale}. */
+    public long cyclesTarget(double scale) {
+        return scaled(cycles, scale);
+    }
+
+    /** The different mobs needed at cost multiplier {@code scale}. */
+    public long mobsTarget(double scale) {
+        return scaled(mobs, scale);
+    }
+
     /** {@code base} times {@code scale}, rounded up and at least 1; the rounding of Lib's counter targets. */
     static long scaled(long base, double scale) {
         double value = Math.ceil(base * scale);

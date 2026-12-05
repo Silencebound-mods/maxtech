@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.farms.bench;
 
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.research.FarmsResearch;
+import dev.silencebound.maxtech.farms.research.ResearchSetting;
+import dev.silencebound.maxtech.farms.research.TabCounters;
 import dev.silencebound.maxtech.lib.api.net.Payloads;
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchAction;
@@ -29,14 +31,15 @@ import org.jspecify.annotations.Nullable;
  * The experiment bench's menu (FM3 menu A): the bench's input and specimen slots, the player's inventory, and the
  * synced state the screen draws. Farms' own menu rather than a Lib {@code MenuDefinition}, since Lib's menus have no
  * page tabs, plain buttons or entry text (owner 2026-12-05); like Storage's research terminal it takes Lib's
- * {@link ResearchView}s, here of the bench owner's team, so the screen knows which cells the team can run and item 4's
- * research grid can show the same view.
+ * {@link ResearchView}s, here of the bench owner's team, for both tabs: the research grid and the experiment.
  * <p>
  * Clicks arrive as container button ids, so vanilla checks the container, spectators and {@code stillValid} first:
- * {@link #START}, which only a member of the owner's team may press (anyone may look), and Lib's
- * {@link ResearchAction}s: {@code REFRESH} asks for views, {@code OPTION} on a bench cell selects it (what a click on a
- * bench cell in the grid will do). The numbers travel as data slots, which vanilla sends as shorts: the status, the
- * run's progress in thousandths and the selected and running cells' indices in the tree.
+ * {@link #START}, which only a member of the owner's team may press (anyone may look), {@link #CLEAR}, and Lib's
+ * {@link ResearchAction}s: {@code REFRESH} asks for views, {@code OPTION} on a bench cell selects it (a bench cell
+ * clicked in the grid), {@code SPEND_POINTS} buys a cell for the owner's team, again only for its members. The numbers
+ * travel as data slots, which vanilla sends as shorts: the status, the run's progress in thousandths, the selected and
+ * running cells' indices in the tree, the owner's team's Mobs counters (Lib's view carries no progress for Farms'
+ * milestone option), the research setting and whether the viewer is a member.
  */
 public final class ExperimentBenchMenu extends AbstractContainerMenu implements ResearchView.Receiver {
     /** The button id of Start. */
@@ -49,7 +52,20 @@ public final class ExperimentBenchMenu extends AbstractContainerMenu implements 
     public static final int DATA_SELECTED = 2;
     /** Data slot: the running cell's index in the tree, or -1. */
     public static final int DATA_RUNNING = 3;
-    private static final int DATA = 4;
+    /** Data slots: the owner's team's Mobs cycles, low and high 15 bits (a short each on the wire). */
+    public static final int DATA_CYCLES_LOW = 4;
+    public static final int DATA_CYCLES_HIGH = 5;
+    /** Data slot: the different mobs the owner's team cultured, at most {@link Short#MAX_VALUE}. */
+    public static final int DATA_MOBS = 6;
+    /** Data slot: the {@link ResearchSetting}: 0 tree, 1 milestones, 2 off. */
+    public static final int DATA_SETTING = 7;
+    /** Data slot: 1 when the viewer is on the owner's team, so may buy cells and press Start. */
+    public static final int DATA_MEMBER = 8;
+    private static final int DATA = 9;
+    /** The button id that clears the selection. */
+    public static final int CLEAR = -2;
+    private static final int PIECE_BITS = 15;
+    private static final int PIECE = (1 << PIECE_BITS) - 1;
     /** Where the input slots' items sit in the panel; the specimen slot below them, the inventory at the bottom. */
     public static final int INPUT_X = 8;
     public static final int INPUT_Y = 38;
@@ -71,6 +87,8 @@ public final class ExperimentBenchMenu extends AbstractContainerMenu implements 
     private int sentRevision;
     private boolean sentOff;
     private long nextCheck;
+    /** Whether the bench's and the player's slots show: the Experiment tab; client only. */
+    private boolean slotsShown = true;
 
     /** The client's menu. */
     public ExperimentBenchMenu(int containerId, Inventory inventory) {
@@ -96,16 +114,17 @@ public final class ExperimentBenchMenu extends AbstractContainerMenu implements 
         this.bench = bench;
         this.player = inventory.player instanceof ServerPlayer server ? server : null;
         for (int i = 0; i < ExperimentBenchBlockEntity.INPUTS; i++) {
-            addSlot(new Slot(slots, i, INPUT_X + i * 18, INPUT_Y));
+            addSlot(new TabSlot(slots, i, INPUT_X + i * 18, INPUT_Y));
         }
         addSlot(new SpecimenSlot(slots, ExperimentBenchBlockEntity.SPECIMEN, SPECIMEN_X, SPECIMEN_Y));
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 9; column++) {
-                addSlot(new Slot(inventory, column + row * 9 + 9, INVENTORY_X + column * 18, INVENTORY_Y + row * 18));
+                addSlot(new TabSlot(inventory, column + row * 9 + 9, INVENTORY_X + column * 18,
+                        INVENTORY_Y + row * 18));
             }
         }
         for (int column = 0; column < 9; column++) {
-            addSlot(new Slot(inventory, column, INVENTORY_X + column * 18, INVENTORY_Y + 3 * 18 + 4));
+            addSlot(new TabSlot(inventory, column, INVENTORY_X + column * 18, INVENTORY_Y + 3 * 18 + 4));
         }
         addDataSlots(data);
     }
@@ -130,6 +149,35 @@ public final class ExperimentBenchMenu extends AbstractContainerMenu implements 
         return data.get(DATA_RUNNING);
     }
 
+    /** The owner's team's successful cycles in the Mobs tab, as last synced. */
+    public long cycles() {
+        return (data.get(DATA_CYCLES_LOW) & PIECE) | (long) (data.get(DATA_CYCLES_HIGH) & PIECE) << PIECE_BITS;
+    }
+
+    /** The different mobs the owner's team cultured, as last synced. */
+    public int mobs() {
+        return data.get(DATA_MOBS) & Short.MAX_VALUE;
+    }
+
+    /** The server's research setting, as last synced. */
+    public ResearchSetting setting() {
+        return switch (data.get(DATA_SETTING)) {
+            case 1 -> ResearchSetting.MILESTONES;
+            case 2 -> ResearchSetting.OFF;
+            default -> ResearchSetting.TREE;
+        };
+    }
+
+    /** Whether the viewer is on the owner's team. */
+    public boolean member() {
+        return data.get(DATA_MEMBER) != 0;
+    }
+
+    /** Shows or hides the slots (the Research tab hides them); the client's screen calls it. */
+    public void showSlots(boolean shown) {
+        slotsShown = shown;
+    }
+
     /** The last view of the owner's team the server sent; null until the first arrives or for a bench nobody owns. */
     public @Nullable ResearchView view() {
         return view;
@@ -149,6 +197,9 @@ public final class ExperimentBenchMenu extends AbstractContainerMenu implements 
         if (id == START) {
             return at.running().isEmpty() && at.start(clicker.getUUID()) == BenchStatus.RUNNING;
         }
+        if (id == CLEAR) {
+            return at.running().isEmpty() && at.selected().isPresent() && at.select(null);
+        }
         if (id < 0) {
             return false;
         }
@@ -159,11 +210,37 @@ public final class ExperimentBenchMenu extends AbstractContainerMenu implements 
             nextCheck = 0;
             return true;
         }
-        if (action.kind() != ResearchAction.Kind.OPTION || !(at.getLevel() instanceof ServerLevel server)) {
+        if (!(at.getLevel() instanceof ServerLevel server)) {
             return false;
         }
         List<ResearchTree.Entry> entries = Research.data(server.getServer(), FarmsResearch.TREE).index().entries();
-        return action.entry() < entries.size() && at.select(entries.get(action.entry()).id());
+        if (action.entry() >= entries.size()) {
+            return false;
+        }
+        ResourceLocation entry = entries.get(action.entry()).id();
+        return switch (action.kind()) {
+            case OPTION -> at.select(entry);
+            case SPEND_POINTS -> spend(clicker, at, server, entry);
+            default -> false;
+        };
+    }
+
+    /**
+     * Buys cell {@code id} with the owner's team's points: only for a member of that team, and only with the whole tree
+     * on (with milestones only a cell costs nothing, with research off everything is open). Lib checks that the cell is
+     * available and the points suffice.
+     */
+    private boolean spend(Player clicker, ExperimentBenchBlockEntity at, ServerLevel server, ResourceLocation id) {
+        UUID owner = at.owner().orElse(null);
+        if (owner == null || FarmsResearch.setting() != ResearchSetting.TREE || !at.isMember(clicker.getUUID())) {
+            return false;
+        }
+        ResearchState team = Research.team(server.getServer(), FarmsResearch.TREE, owner);
+        if (Research.spendPoints(team, id) != Research.Result.DONE) {
+            return false;
+        }
+        nextCheck = 0;
+        return true;
     }
 
     @Override
@@ -228,8 +305,20 @@ public final class ExperimentBenchMenu extends AbstractContainerMenu implements 
         return stillValid(access, viewer, FarmsContent.EXPERIMENT_BENCH.get());
     }
 
+    /** A slot shown only on the Experiment tab; the server never asks {@link Slot#isActive}. */
+    private class TabSlot extends Slot {
+        TabSlot(Container container, int slot, int x, int y) {
+            super(container, slot, x, y);
+        }
+
+        @Override
+        public boolean isActive() {
+            return slotsShown;
+        }
+    }
+
     /** The specimen slot: specimens only, one at a time. */
-    private static final class SpecimenSlot extends Slot {
+    private final class SpecimenSlot extends TabSlot {
         SpecimenSlot(Container container, int slot, int x, int y) {
             super(container, slot, x, y);
         }
@@ -263,8 +352,36 @@ public final class ExperimentBenchMenu extends AbstractContainerMenu implements 
                     bench.progressTotal() <= 0 ? 0 : (int) ((long) bench.progress() * 1000 / bench.progressTotal());
                 case DATA_SELECTED -> indexOf(bench.selected().orElse(null));
                 case DATA_RUNNING -> indexOf(bench.running().orElse(null));
+                case DATA_CYCLES_LOW -> (int) (cycles() & PIECE);
+                case DATA_CYCLES_HIGH -> (int) (cycles() >>> PIECE_BITS & PIECE);
+                case DATA_MOBS -> {
+                    ResearchState team = ownerTeam();
+                    yield team == null
+                            ? 0
+                            : Math.min(team.seen(TabCounters.MOBS.culturedSet()).size(), Short.MAX_VALUE);
+                }
+                case DATA_SETTING -> switch (FarmsResearch.setting()) {
+                    case TREE -> 0;
+                    case MILESTONES -> 1;
+                    case OFF -> 2;
+                };
+                case DATA_MEMBER -> bench.isMember(viewer) ? 1 : 0;
                 default -> 0;
             };
+        }
+
+        /** The owner's team's Mobs cycles, kept within the two 15-bit pieces. */
+        private long cycles() {
+            ResearchState team = ownerTeam();
+            return team == null ? 0 : Math.clamp(team.counter(TabCounters.MOBS.cyclesCounter()), 0L, (1L << 30) - 1);
+        }
+
+        private @Nullable ResearchState ownerTeam() {
+            UUID owner = bench.owner().orElse(null);
+            if (owner == null || !(bench.getLevel() instanceof ServerLevel server)) {
+                return null;
+            }
+            return Research.team(server.getServer(), FarmsResearch.TREE, owner);
         }
 
         private int indexOf(@Nullable ResourceLocation id) {
