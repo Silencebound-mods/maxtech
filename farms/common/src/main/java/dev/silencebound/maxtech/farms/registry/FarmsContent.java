@@ -19,6 +19,7 @@ import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.vat.VatCageBlock;
 import dev.silencebound.maxtech.farms.vat.VatCageBlockEntity;
+import dev.silencebound.maxtech.farms.vat.VatSettings;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
@@ -86,6 +87,11 @@ public final class FarmsContent {
     public static final RegistryEntry<DataComponentType<?>, DataComponentType<SimpleFluidContent>> CANISTER_FLUID = COMPONENTS
             .register("canister_fluid", () -> DataComponentType.<SimpleFluidContent>builder()
                     .persistent(SimpleFluidContent.CODEC).networkSynchronized(SimpleFluidContent.STREAM_CODEC).build());
+
+    /** A gel vat's filter and rate on a cage item, from the vat whose last block it was; absent otherwise. */
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<VatSettings>> VAT_SETTINGS = COMPONENTS
+            .register("vat_settings", () -> DataComponentType.<VatSettings>builder().persistent(VatSettings.CODEC)
+                    .networkSynchronized(VatSettings.STREAM_CODEC).build());
 
     public static final RegistryEntry<Item, SpecimenItem> SPECIMEN = ITEMS.register("specimen",
             (ResourceLocation id) -> new SpecimenItem(new Item.Properties().stacksTo(SpecimenItem.MAX_STACK)));

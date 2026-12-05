@@ -987,6 +987,42 @@ public final class GelVat implements Owned {
         }
     }
 
+    /**
+     * Moves the specimen and the cards into {@code survivor} when it holds neither, for a vat that merges into it;
+     * returns whether they moved. What stays (all of it when the survivor holds something) drops with
+     * {@link #dropContents}.
+     */
+    boolean moveContentsInto(GelVat survivor) {
+        for (int slot = 0; slot < SIZE; slot++) {
+            if (!survivor.slots.stack(slot).isEmpty() || survivor.slots.unknown(slot)) {
+                return false;
+            }
+        }
+        boolean moved = false;
+        for (int slot = 0; slot < SIZE; slot++) {
+            ItemStack stack = slots.stack(slot);
+            if (!stack.isEmpty() && !slots.unknown(slot)) {
+                ItemStack taken = stack.copy();
+                slots.set(slot, ItemStack.EMPTY);
+                survivor.slots.set(slot, taken);
+                moved = true;
+            }
+        }
+        return moved;
+    }
+
+    /** The filter and rate a cage item keeps for this vat; empty when they are a new vat's. */
+    public Optional<VatSettings> settings() {
+        VatSettings settings = new VatSettings(filter, chosenRate);
+        return settings.isDefault() ? Optional.empty() : Optional.of(settings);
+    }
+
+    /** Takes the filter and rate a cage item kept, for a new vat formed by placing it. */
+    void applySettings(VatSettings settings) {
+        setFilter(settings.filter());
+        setChosenRate(settings.rate());
+    }
+
     /** Takes the owner of {@code other}, for a cage split off from it. */
     void inherit(GelVat other) {
         owner = other.owner;

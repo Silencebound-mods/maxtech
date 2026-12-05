@@ -18,6 +18,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
@@ -37,6 +38,10 @@ public final class VatCageBlockEntity extends BlockEntity {
     private int @Nullable [] look;
     /** The player who placed this block, until its vat has taken them as owner; never saved. */
     private @Nullable UUID placer;
+    /** The settings the placed item carried, until this block's vat forms or it joins one; never saved. */
+    private @Nullable VatSettings placedSettings;
+    /** The settings of the vat whose last block this was, for its drop after the vat is gone; never saved. */
+    private @Nullable VatSettings keptSettings;
 
     public VatCageBlockEntity(BlockPos pos, BlockState state) {
         super(FarmsContent.VAT_CAGE_ENTITY.get(), pos, state);
@@ -84,6 +89,42 @@ public final class VatCageBlockEntity extends BlockEntity {
         UUID taken = placer;
         placer = null;
         return taken;
+    }
+
+    /** The settings the placed item carried, once; null when there are none. */
+    @Nullable
+    VatSettings takePlacedSettings() {
+        VatSettings taken = placedSettings;
+        placedSettings = null;
+        return taken;
+    }
+
+    /** Keeps the settings of the vat whose last block this was, for the block's drop. */
+    void keepSettings(GelVat vat) {
+        keptSettings = vat.settings().orElse(null);
+    }
+
+    /**
+     * The settings this block's item drops with: those of the vat whose last block it was. A player's break removes the
+     * vat before the drops ({@link #keepSettings}); {@code Level.destroyBlock} and explosions work out the drops first,
+     * while the vat of this one block still stands. Empty for a block of a larger vat. Server thread.
+     */
+    public Optional<VatSettings> droppedSettings() {
+        VatSettings kept = keptSettings;
+        if (kept != null) {
+            return Optional.of(kept);
+        }
+        if (level == null || level.isClientSide()) {
+            return Optional.empty();
+        }
+        return Multiblocks.find(VatCage.TYPE, level, worldPosition).filter(multiblock -> multiblock.size() == 1)
+                .flatMap(multiblock -> multiblock.state().settings());
+    }
+
+    @Override
+    protected void applyImplicitComponents(BlockEntity.DataComponentInput input) {
+        super.applyImplicitComponents(input);
+        placedSettings = input.get(FarmsContent.VAT_SETTINGS.get());
     }
 
     @Override

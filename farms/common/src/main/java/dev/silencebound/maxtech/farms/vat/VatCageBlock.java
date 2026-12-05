@@ -3,6 +3,8 @@ package dev.silencebound.maxtech.farms.vat;
 import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.lib.api.multiblock.MultiblockConnections;
+import dev.silencebound.maxtech.farms.registry.FarmsContent;
+import java.util.List;
 import java.util.function.BiConsumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -22,6 +24,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
@@ -31,7 +35,8 @@ import org.jspecify.annotations.Nullable;
  * model and the six connection properties, which Lib keeps). Touching cage blocks form one vat ({@link VatCage}); any
  * of them takes a specimen (a click with one into an empty vat), gives it back (sneaking with an empty hand) and opens
  * the vat's screen (an empty hand otherwise). Registers no ticker; Lib's fills run on block ticks it schedules. Drops
- * itself; the vat's specimen and cards drop when its last block breaks ({@link GelVat#dropContents}).
+ * itself; the vat's specimen and cards drop when its last block breaks ({@link GelVat#dropContents}), and that block's
+ * item keeps the vat's settings.
  */
 public final class VatCageBlock extends Block implements EntityBlock {
     private static final MapCodec<VatCageBlock> CODEC = simpleCodec(VatCageBlock::new);
@@ -147,7 +152,13 @@ public final class VatCageBlock extends Block implements EntityBlock {
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer,
             ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        if (level.isClientSide() || !(placer instanceof Player player)) {
+        if (!(level instanceof ServerLevel server)) {
+            return;
+        }
+        if (level.getBlockEntity(pos) instanceof VatCageBlockEntity cage) {
+            VatCage.placedWith(server, pos, cage);
+        }
+        if (!(placer instanceof Player player)) {
             return;
         }
         GelVat vat = VatCage.vatAt(level, pos).orElse(null);
@@ -158,6 +169,24 @@ public final class VatCageBlock extends Block implements EntityBlock {
         } else if (level.getBlockEntity(pos) instanceof VatCageBlockEntity cage) {
             cage.placedBy(player.getUUID());
         }
+    }
+
+    /** The block of a vat's last block keeps the vat's filter and rate ({@link VatSettings}). */
+    @Override
+    protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+        List<ItemStack> drops = super.getDrops(state, params);
+        if (params.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof VatCageBlockEntity cage) {
+            VatSettings settings = cage.droppedSettings().orElse(null);
+            if (settings != null) {
+                for (ItemStack drop : drops) {
+                    if (drop.is(asItem())) {
+                        drop.set(FarmsContent.VAT_SETTINGS.get(), settings);
+                        break;
+                    }
+                }
+            }
+        }
+        return drops;
     }
 
     /** Cage blocks hide the faces they share, like glass, so a cage reads as one box. */

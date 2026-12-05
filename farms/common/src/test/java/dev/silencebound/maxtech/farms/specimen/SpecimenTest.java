@@ -21,10 +21,12 @@ class SpecimenTest {
     private static final ResourceLocation ZOMBIE = ResourceLocation.withDefaultNamespace("zombie");
     private static final Specimen BRED = new Specimen(SpecimenKind.MOB, ZOMBIE, 7, 10, 3, 1,
             EnumSet.of(SpecimenTrait.HARDY, SpecimenTrait.LUCKY));
+    /** A sample whose hitbox the sampler recorded (sizes exact in binary, so the JSON compares equal). */
+    private static final Specimen SIZED = Specimen.fresh(SpecimenKind.MOB, ZOMBIE).withSize(0.5F, 0.75F);
 
     @Test
     void codecRoundTrips() {
-        for (Specimen specimen : List.of(Specimen.fresh(SpecimenKind.MOB, ZOMBIE), BRED)) {
+        for (Specimen specimen : List.of(Specimen.fresh(SpecimenKind.MOB, ZOMBIE), BRED, SIZED)) {
             JsonElement json = Specimen.CODEC.encodeStart(JsonOps.INSTANCE, specimen).getOrThrow();
             assertEquals(specimen, Specimen.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
         }
@@ -32,7 +34,7 @@ class SpecimenTest {
 
     @Test
     void streamCodecRoundTrips() {
-        for (Specimen specimen : List.of(Specimen.fresh(SpecimenKind.MOB, ZOMBIE), BRED)) {
+        for (Specimen specimen : List.of(Specimen.fresh(SpecimenKind.MOB, ZOMBIE), BRED, SIZED)) {
             ByteBuf buf = Unpooled.buffer();
             Specimen.STREAM_CODEC.encode(buf, specimen);
             assertEquals(specimen, Specimen.STREAM_CODEC.decode(buf));
@@ -86,5 +88,35 @@ class SpecimenTest {
                         JsonParser.parseString(
                                 "{\"kind\":\"mob\",\"target\":\"minecraft:zombie\",\"traits\":[\"lucky\"]}"))
                 .isError());
+    }
+
+    @Test
+    void sizeSavesAndDefaultsToNone() {
+        JsonElement json = Specimen.CODEC.encodeStart(JsonOps.INSTANCE, SIZED).getOrThrow();
+        assertEquals(JsonParser
+                .parseString("{\"kind\":\"mob\",\"target\":\"minecraft:zombie\",\"width\":0.5,\"height\":0.75}"), json);
+        Specimen old = Specimen.CODEC
+                .parse(JsonOps.INSTANCE, JsonParser.parseString("{\"kind\":\"mob\",\"target\":\"minecraft:zombie\"}"))
+                .getOrThrow();
+        assertEquals(0F, old.width());
+        assertEquals(0F, old.height());
+        assertFalse(old.hasSize());
+        assertTrue(SIZED.hasSize());
+        assertFalse(Specimen.fresh(SpecimenKind.MOB, ZOMBIE).withSize(0.3F, 0F).hasSize());
+    }
+
+    @Test
+    void sizeRejectsNegativeNanAndInfinite() {
+        Specimen fresh = Specimen.fresh(SpecimenKind.MOB, ZOMBIE);
+        for (float bad : new float[]{-0.5F, Float.NaN, Float.POSITIVE_INFINITY}) {
+            assertThrows(IllegalArgumentException.class, () -> fresh.withSize(bad, 1F), "width " + bad);
+            assertThrows(IllegalArgumentException.class, () -> fresh.withSize(1F, bad), "height " + bad);
+        }
+        assertTrue(
+                Specimen.CODEC
+                        .parse(JsonOps.INSTANCE,
+                                JsonParser
+                                        .parseString("{\"kind\":\"mob\",\"target\":\"minecraft:zombie\",\"width\":-1}"))
+                        .isError());
     }
 }

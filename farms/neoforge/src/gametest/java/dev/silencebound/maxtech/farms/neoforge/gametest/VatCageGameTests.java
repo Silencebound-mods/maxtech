@@ -34,6 +34,23 @@ import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
+import dev.silencebound.maxtech.farms.vat.RateMode;
+import dev.silencebound.maxtech.farms.vat.VatSettings;
+import dev.silencebound.maxtech.lib.api.filter.SlotFilter;
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.transfer.PortFilter;
+import java.util.List;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
@@ -55,6 +72,9 @@ public final class VatCageGameTests {
     private static final Map<String, Test> TESTS = Map.ofEntries(
             Map.entry("vat_cage_forms", new Test(VatCageGameTests::forms, "", "")),
             Map.entry("vat_cage_merge_drops_absorbed", new Test(VatCageGameTests::mergeDropsAbsorbed, "", "")),
+            Map.entry("vat_cage_merge_moves_into_empty", new Test(VatCageGameTests::mergeMovesIntoEmpty, "", "")),
+            Map.entry("vat_cage_split_keeps_contents", new Test(VatCageGameTests::splitKeepsContents, "", "")),
+            Map.entry("vat_cage_item_keeps_settings", new Test(VatCageGameTests::itemKeepsSettings, "", "")),
             Map.entry("vat_cage_exact_sizes", new Test(VatCageGameTests::exactSizes, "", "")),
             Map.entry("vat_cage_wrong_size_idles", new Test(VatCageGameTests::wrongSizeIdles, "", "")),
             Map.entry("vat_cage_not_a_box_idles", new Test(VatCageGameTests::notABoxIdles, "", "")),
@@ -112,22 +132,154 @@ public final class VatCageGameTests {
         helper.succeed();
     }
 
-    /** Bridging two vats makes one; the absorbed vat's specimen drops, so both specimens are still there. */
+    /**
+     * Bridging two vats that both hold a specimen makes one; the absorbed vat's specimen and card drop, so both
+     * specimens and the card are still there.
+     */
     private static void mergeDropsAbsorbed(GameTestHelper helper) {
         GelVat first = RollGameTests.cage(helper, VAT, 1, 1, 1, -1);
         first.setSpecimen(RollGameTests.specimen("cow"));
         GelVat second = RollGameTests.cage(helper, VAT.east(2), 1, 1, 1, -1);
         second.setSpecimen(RollGameTests.specimen("chicken"));
+        second.slots().set(GelVat.UPGRADE_FIRST, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.SPEED, 1));
         helper.setBlock(VAT.east(), FarmsContent.VAT_CAGE.get());
         GelVat merged = RollGameTests.vat(helper, VAT);
         helper.assertTrue(RollGameTests.vat(helper, VAT.east(2)) == merged, "one vat");
         helper.assertValueEqual(merged.sizeX(), 3, "the merged width");
-        helper.assertTrue(first.isAlive() != second.isAlive(), "one vat object lives on");
+        helper.assertTrue(first.isAlive() && !second.isAlive(), "the vat placed first lives on");
         int held = merged.specimen().isEmpty() ? 0 : 1;
         int dropped = drops(helper, stack -> stack.is(FarmsContent.SPECIMEN.get()));
         helper.assertValueEqual(held + dropped, 2, "specimens held and dropped");
         helper.assertValueEqual(dropped, 1, "the absorbed specimen dropped");
+        helper.assertValueEqual(cards(merged), 0, "cards held");
+        helper.assertValueEqual(drops(helper, VatCageGameTests::isSpeedCard), 1, "the absorbed card dropped");
         helper.succeed();
+    }
+
+    /** Bridging an empty vat to one with a specimen and a card moves both into the survivor; nothing drops. */
+    private static void mergeMovesIntoEmpty(GameTestHelper helper) {
+        GelVat first = RollGameTests.cage(helper, VAT, 1, 1, 1, -1);
+        GelVat second = RollGameTests.cage(helper, VAT.east(2), 1, 1, 1, -1);
+        second.setSpecimen(RollGameTests.specimen("chicken"));
+        second.slots().set(GelVat.UPGRADE_FIRST, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.SPEED, 1));
+        helper.setBlock(VAT.east(), FarmsContent.VAT_CAGE.get());
+        GelVat merged = RollGameTests.vat(helper, VAT.east(2));
+        helper.assertTrue(merged == first && !second.isAlive(), "the empty vat placed first lives on");
+        helper.assertTrue(ItemStack.isSameItemSameComponents(merged.specimen(), RollGameTests.specimen("chicken")),
+                "the specimen moved");
+        helper.assertValueEqual(cards(merged), 1, "the card moved");
+        helper.assertTrue(second.specimen().isEmpty() && cards(second) == 0, "the absorbed vat is empty");
+        helper.assertValueEqual(drops(helper, stack -> stack.is(FarmsContent.SPECIMEN.get())), 0, "specimens dropped");
+        helper.assertValueEqual(drops(helper, VatCageGameTests::isSpeedCard), 0, "cards dropped");
+        helper.succeed();
+    }
+
+    /**
+     * Breaking the middle of an enderman's column splits it in two: one part keeps specimen and card, the other is an
+     * empty, live vat, and nothing drops but the broken block.
+     */
+    private static void splitKeepsContents(GameTestHelper helper) {
+        GelVat vat = RollGameTests.vatAt(helper, VAT, "enderman");
+        vat.slots().set(GelVat.UPGRADE_FIRST, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.SPEED, 1));
+        helper.getLevel().destroyBlock(helper.absolutePos(VAT.above()), true);
+        // Lib splits in its coalesced refill, on a block tick.
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(
+                        RollGameTests.vat(helper, VAT) != RollGameTests.vat(helper, VAT.above(2)), "two vats"))
+                .thenExecute(() -> {
+                    GelVat bottom = RollGameTests.vat(helper, VAT);
+                    GelVat top = RollGameTests.vat(helper, VAT.above(2));
+                    helper.assertTrue(bottom.isAlive() && top.isAlive(), "both parts live");
+                    GelVat full = bottom.specimen().isEmpty() ? top : bottom;
+                    GelVat empty = full == bottom ? top : bottom;
+                    helper.assertTrue(
+                            ItemStack.isSameItemSameComponents(full.specimen(), RollGameTests.specimen("enderman")),
+                            "one part keeps the specimen");
+                    helper.assertValueEqual(cards(full), 1, "that part keeps the card");
+                    helper.assertTrue(empty.specimen().isEmpty() && cards(empty) == 0, "the other part is empty");
+                    helper.assertValueEqual(drops(helper, stack -> stack.is(FarmsContent.SPECIMEN.get())), 0,
+                            "specimens dropped");
+                    helper.assertValueEqual(drops(helper, VatCageGameTests::isSpeedCard), 0, "cards dropped");
+                    helper.assertValueEqual(drops(helper, stack -> stack.is(FarmsContent.VAT_CAGE_ITEM.get())), 1,
+                            "the broken block dropped");
+                }).thenSucceed();
+    }
+
+    /**
+     * The last block of a vat drops with the vat's filter and rate, whether the drops are worked out before the block
+     * goes ({@code Level.destroyBlock}) or after (a player's break); placed again it forms a vat with those settings,
+     * owned by the player who placed it. Placed into a vat that stands, it leaves that vat's settings alone.
+     */
+    private static void itemKeepsSettings(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        SlotFilter<ItemKey> allow = GelVat.NO_FILTER.withMode(PortFilter.Mode.ALLOW);
+        GelVat first = RollGameTests.cage(helper, VAT, 1, 1, 1, -1);
+        first.setFilter(allow);
+        first.setChosenRate(RateMode.BOOST);
+        VatSettings firstSettings = new VatSettings(allow, RateMode.BOOST);
+        GelVat second = RollGameTests.cage(helper, VAT.east(2), 1, 1, 1, -1);
+        second.setChosenRate(RateMode.AUTO);
+        VatSettings secondSettings = new VatSettings(GelVat.NO_FILTER, RateMode.AUTO);
+        RollGameTests.cage(helper, VAT.east(4), 1, 1, 1, -1);
+        level.destroyBlock(helper.absolutePos(VAT), true);
+        // A player's break: the block goes first, the drops follow with the block entity kept from before.
+        BlockPos at = helper.absolutePos(VAT.east(2));
+        BlockState state = level.getBlockState(at);
+        BlockEntity entity = level.getBlockEntity(at);
+        level.removeBlock(at, false);
+        Block.dropResources(state, level, at, entity);
+        level.destroyBlock(helper.absolutePos(VAT.east(4)), true);
+        ItemStack firstItem = settingsDrop(helper, firstSettings);
+        ItemStack secondItem = settingsDrop(helper, secondSettings);
+        helper.assertValueEqual(drops(helper,
+                stack -> stack.is(FarmsContent.VAT_CAGE_ITEM.get()) && !stack.has(FarmsContent.VAT_SETTINGS.get())), 1,
+                "the default vat's plain block");
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        place(helper, player, firstItem, VAT);
+        GelVat placed = RollGameTests.vat(helper, VAT);
+        helper.assertTrue(placed != first, "a new vat");
+        helper.assertValueEqual(placed.filter(), allow, "the filter came back");
+        helper.assertValueEqual(placed.chosenRate(), RateMode.BOOST, "the rate came back");
+        helper.assertValueEqual(placed.ownerRecord().owner(), player.getUUID(), "the placer owns it");
+        place(helper, player, secondItem, VAT.above());
+        helper.assertTrue(RollGameTests.vat(helper, VAT.above()) == placed, "the block joined the vat");
+        helper.assertValueEqual(placed.chosenRate(), RateMode.BOOST, "the standing vat's rate wins");
+        helper.assertValueEqual(placed.filter(), allow, "the standing vat's filter wins");
+        helper.succeed();
+    }
+
+    /** The one cage item lying around with {@code settings}, taken; fails the test when there is none or more. */
+    private static ItemStack settingsDrop(GameTestHelper helper, VatSettings settings) {
+        AABB around = new AABB(helper.absolutePos(VAT)).inflate(6);
+        List<ItemEntity> found = helper.getLevel().getEntitiesOfClass(ItemEntity.class, around,
+                entity -> entity.getItem().is(FarmsContent.VAT_CAGE_ITEM.get())
+                        && settings.equals(entity.getItem().get(FarmsContent.VAT_SETTINGS.get())));
+        helper.assertValueEqual(found.size(), 1, "cage items with " + settings);
+        ItemStack stack = found.get(0).getItem().copy();
+        found.get(0).discard();
+        return stack;
+    }
+
+    /** {@code player} places {@code stack} at {@code pos} as a click would. */
+    private static void place(GameTestHelper helper, Player player, ItemStack stack, BlockPos pos) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        BlockPos at = helper.absolutePos(pos);
+        stack.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, at, false)));
+        helper.assertBlockPresent(FarmsContent.VAT_CAGE.get(), pos);
+    }
+
+    private static boolean isSpeedCard(ItemStack stack) {
+        return stack.is(FarmsContent.vatUpgrade(VatUpgradeItem.Kind.SPEED, 1).get());
+    }
+
+    /** Upgrade cards in {@code vat}. */
+    private static int cards(GelVat vat) {
+        int total = 0;
+        for (int slot = GelVat.UPGRADE_FIRST; slot < GelVat.SIZE; slot++) {
+            total += vat.slots().stack(slot).getCount();
+        }
+        return total;
     }
 
     /** Chicken 1x1x1, creeper 1x1x2, enderman 1x1x3, spider 2x2x1; one block more does not fit. */
@@ -295,11 +447,17 @@ public final class VatCageGameTests {
                 }).thenSucceed();
     }
 
-    /** A 2x2x1 spider vat saved and loaded is the same box with the same specimen and card on every block. */
+    /**
+     * A 2x2x1 spider vat saved and loaded mid-cycle is the same box with the same specimen, card and next roll on every
+     * block.
+     */
     private static void saveLoad(GameTestHelper helper) {
         GelVat vat = RollGameTests.vatAt(helper, VAT, "spider");
         vat.slots().set(GelVat.UPGRADE_FIRST, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.SPEED, 2));
+        long nextRoll = helper.getLevel().getGameTime() + 500;
+        vat.setNextRoll(nextRoll);
         GelVat loaded = RollGameTests.reload(helper, vat);
+        helper.assertValueEqual(loaded.nextRoll(), nextRoll, "the cycle goes on after the load");
         helper.assertFalse(vat.isAlive(), "the unloaded vat stopped");
         helper.assertTrue(ItemStack.isSameItemSameComponents(loaded.specimen(), RollGameTests.specimen("spider")),
                 "the specimen after the load");

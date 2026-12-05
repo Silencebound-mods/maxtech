@@ -30,9 +30,10 @@ import org.jspecify.annotations.Nullable;
  * The gel vat's multiblock (FM3 item 7a) on Lib's {@code lib.api.multiblock}: {@link VatCageBlock}s joined face to
  * face, the core elected (any block can hold the vat; two cages that touch merge into the one placed first; a broken
  * core hands over to another block). The {@link GelVat} is the multiblock's state, saved with the core. A fill takes at
- * most {@code vat.maxSize} cubed blocks; more belong to no vat. This class's logic keeps the vat's bounds, drops what a
- * vat held when it merges into another or its last block breaks, and has the lab tubes beside a changed cage look
- * again, so a lab finds the vat that now stands there. Server thread.
+ * most {@code vat.maxSize} cubed blocks; more belong to no vat. This class's logic keeps the vat's bounds, moves or
+ * drops what a vat held when it merges into another, drops it when its last block breaks (that block's item keeps the
+ * vat's settings, {@link VatSettings}), and has the lab tubes beside a changed cage look again, so a lab finds the vat
+ * that now stands there. Server thread.
  */
 public final class VatCage {
     /** The vat's multiblock type: elected cores, members and the vat saved, connected textures. */
@@ -153,14 +154,40 @@ public final class VatCage {
                 .ifPresent(multiblock -> tubesBeside(level, multiblock.members()));
     }
 
-    /** A vat nobody owns goes to the first player kept as placer by the blocks at {@code positions}. */
-    private static void claimPlacers(ServerLevel level, GelVat vat, LongCollection positions) {
+    /**
+     * A vat nobody owns goes to the first player kept as placer by the blocks at {@code positions}. A new vat
+     * ({@code formed}) takes the settings the first of those blocks' items carried; a vat that stood before keeps its
+     * own, and the blocks forget theirs.
+     */
+    private static void claimPlacers(ServerLevel level, GelVat vat, LongCollection positions, boolean formed) {
+        boolean settled = !formed;
         for (LongIterator it = positions.iterator(); it.hasNext();) {
             VatCageBlockEntity cage = entity(level, it.nextLong());
-            UUID placer = cage == null ? null : cage.takePlacer();
+            if (cage == null) {
+                continue;
+            }
+            UUID placer = cage.takePlacer();
             if (placer != null && !vat.ownerRecord().isOwned()) {
                 vat.setOwner(GelVat.ownedBy(placer));
             }
+            VatSettings settings = cage.takePlacedSettings();
+            if (settings != null && !settled) {
+                vat.applySettings(settings);
+                settled = true;
+            }
+        }
+    }
+
+    /**
+     * A block placed with settings into a vat that formed before {@code setPlacedBy} (a placement without NeoForge's
+     * block snapshots): a vat of only that block takes them, a larger one keeps its own. Without a vat yet (a player's
+     * placement) the block keeps them until its vat forms.
+     */
+    static void placedWith(ServerLevel level, BlockPos pos, VatCageBlockEntity cage) {
+        Multiblock<GelVat> multiblock = Multiblocks.find(TYPE, level, pos).orElse(null);
+        VatSettings settings = multiblock == null ? null : cage.takePlacedSettings();
+        if (multiblock != null && settings != null && multiblock.size() == 1) {
+            multiblock.state().applySettings(settings);
         }
     }
 
@@ -208,15 +235,16 @@ public final class VatCage {
 
     /**
      * Farms' side of Lib's events: every change reads the vat's bounds again and has the tubes beside it look again; a
-     * vat that merges into another drops what it held at its core, as does one whose last block breaks; a cage split
-     * off is a new, empty vat of the same owner.
+     * vat that merges into another moves what it held into the survivor when that holds nothing and drops it at its
+     * core otherwise; one whose last block breaks drops what it held, and the block's item keeps its settings; a cage
+     * split off is a new, empty vat of the same owner.
      */
     private static final class Logic implements MultiblockLogic<GelVat> {
         @Override
         public void formed(Multiblock<GelVat> multiblock) {
             ServerLevel level = acting;
             if (level != null) {
-                claimPlacers(level, place(level, multiblock), multiblock.members());
+                claimPlacers(level, place(level, multiblock), multiblock.members(), true);
                 tubesBeside(level, multiblock.members());
             }
         }
@@ -225,7 +253,7 @@ public final class VatCage {
         public void changed(Multiblock<GelVat> multiblock, LongList added, LongList removed) {
             ServerLevel level = acting;
             if (level != null) {
-                claimPlacers(level, place(level, multiblock), added);
+                claimPlacers(level, place(level, multiblock), added, false);
                 tubesBeside(level, added);
                 tubesBeside(level, removed);
             }
@@ -240,6 +268,7 @@ public final class VatCage {
             GelVat gone = absorbed.state();
             if (gone != survivor.state()) {
                 gone.attach(level, absorbed.core());
+                gone.moveContentsInto(survivor.state());
                 gone.dropContents(level, BlockPos.of(absorbed.core()));
                 gone.kill();
                 VatCageBlockEntity cage = entity(level, absorbed.core());
@@ -247,7 +276,7 @@ public final class VatCage {
                     cage.showLook(null);
                 }
             }
-            claimPlacers(level, place(level, survivor), survivor.members());
+            claimPlacers(level, place(level, survivor), survivor.members(), false);
             tubesBeside(level, survivor.members());
         }
 
@@ -274,6 +303,10 @@ public final class VatCage {
             if (level != null) {
                 vat.attach(level, multiblock.core());
                 vat.dropContents(level, BlockPos.of(multiblock.core()));
+                VatCageBlockEntity cage = entity(level, multiblock.core());
+                if (cage != null) {
+                    cage.keepSettings(vat);
+                }
             }
             vat.kill();
         }
