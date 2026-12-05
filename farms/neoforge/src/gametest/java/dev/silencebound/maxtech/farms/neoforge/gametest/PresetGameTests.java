@@ -2,7 +2,12 @@ package dev.silencebound.maxtech.farms.neoforge.gametest;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
+import dev.silencebound.maxtech.farms.lab.CycleNumbers;
+import dev.silencebound.maxtech.farms.lab.SuccessCurve;
+import dev.silencebound.maxtech.farms.research.CultureCredit;
 import dev.silencebound.maxtech.farms.research.ResearchSetting;
+import dev.silencebound.maxtech.farms.specimen.DangerClass;
+import dev.silencebound.maxtech.farms.specimen.Specimen;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.core.Holder;
@@ -51,6 +56,12 @@ public final class PresetGameTests {
         // The research keys' defaults, which this server's config was made from.
         helper.assertValueEqual(FarmsServerConfig.researchMode(), ResearchSetting.TREE, "research.mode");
         helper.assertValueEqual(FarmsServerConfig.researchCostMultiplier(), 1.0, "research.costMultiplier");
+        // The first-culture bonus is what one class I specimen of a fresh sample earns in an hour at Normal.
+        int cycle = CycleNumbers.cycleTicks(DangerClass.I, false, 100, Specimen.MIN_VALUE);
+        int chance = CycleNumbers.chance(Specimen.MIN_VALUE, DangerClass.I);
+        long hour = 72_000L / cycle * chance / SuccessCurve.CERTAIN
+                * CultureCredit.points(FarmsServerConfig.researchPointsPerCycle(), DangerClass.I, false, 0);
+        helper.assertValueEqual(FarmsServerConfig.researchFirstCultureBonus(), hour, "research.firstCultureBonus");
         helper.succeed();
     }
 }

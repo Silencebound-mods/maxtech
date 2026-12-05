@@ -10,8 +10,9 @@ import dev.silencebound.maxtech.lib.api.research.ResearchOptionType;
 /**
  * The option of an entry that opens a row of the grid (Farms PRD 6: rows open by milestones): a number of successful
  * cycles and a number of different mobs cultured in the entry's tab. JSON:
- * {@code {"type": "milestone", "cycles": 200, "mobs": 4}}. Nothing counts towards it yet, so only the grant command
- * completes such an entry. Immutable; any thread.
+ * {@code {"type": "milestone", "cycles": 200, "mobs": 4}}. Running vats count towards it ({@link TabCounters}), which
+ * completes the entry once both are reached; the grant command completes it too. Both targets scale with
+ * {@code research.costMultiplier}. Immutable; any thread.
  *
  * @param cycles
  *            successful cycles the team must have run, at least 1
@@ -29,6 +30,20 @@ public record MilestoneOption(long cycles, int mobs) implements ResearchOption {
 
     private static DataResult<Long> positive(Long value) {
         return value > 0 ? DataResult.success(value) : DataResult.error(() -> "Must be above 0: " + value);
+    }
+
+    /**
+     * Whether {@code cycles} successful cycles and {@code mobs} different mobs reach both targets, each scaled by
+     * {@code scale} (rounded up, at least 1).
+     */
+    public boolean met(long cycles, int mobs, double scale) {
+        return cycles >= scaled(this.cycles, scale) && mobs >= scaled(this.mobs, scale);
+    }
+
+    /** {@code base} times {@code scale}, rounded up and at least 1; the rounding of Lib's counter targets. */
+    static long scaled(long base, double scale) {
+        double value = Math.ceil(base * scale);
+        return value >= Long.MAX_VALUE ? Long.MAX_VALUE : Math.max(1L, (long) value);
     }
 
     @Override

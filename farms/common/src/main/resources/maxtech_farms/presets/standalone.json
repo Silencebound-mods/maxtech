@@ -82,5 +82,7 @@
   "limits.playerKillDrops": true,
   "vat.maxSize": 5,
   "research.mode": "tree",
-  "research.costMultiplier": 1.0
+  "research.costMultiplier": 1.0,
+  "research.pointsPerCycle": 1,
+  "research.firstCultureBonus": 45
 }
