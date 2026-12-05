@@ -8,9 +8,11 @@ import dev.silencebound.maxtech.farms.research.FarmsResearch;
 import dev.silencebound.maxtech.farms.research.MilestoneOption;
 import dev.silencebound.maxtech.farms.research.ResearchEntries;
 import dev.silencebound.maxtech.farms.research.ResearchGrid;
+import dev.silencebound.maxtech.farms.research.ResearchRecommendations;
 import dev.silencebound.maxtech.farms.research.ResearchSetting;
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentTabRow;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentTag;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.research.ResearchAction;
@@ -59,6 +61,13 @@ final class ResearchGridView {
     private static final int LOCKED_SHADE = 0xAA171A1D;
     /** Drawn above item icons, which vanilla renders at z 150 plus their depth. */
     private static final float OVER_ITEMS = 250;
+
+    private static final int TOGGLE_WIDTH = 70;
+    private static final int TOGGLE_HEIGHT = AccentButton.COMPACT_HEIGHT;
+    private static final int BUTTON_WIDTH = 60;
+    private static final int BUTTON_HEIGHT = AccentButton.HEIGHT;
+    /** Whether the simple view shows instead of the grid; kept for the session, not saved. */
+    private static boolean simple;
 
     private final Font font;
     private final ExperimentBenchMenu menu;
@@ -116,7 +125,7 @@ final class ResearchGridView {
         AccentTheme theme = Accent.theme(HubMenu.THEME);
         int label = Accent.palette().label();
         AccentTabRow row = areas;
-        if (row != null && !tabs.isEmpty()) {
+        if (row != null && !tabs.isEmpty() && !simple) {
             row.draw(graphics, font, mouseX, mouseY);
         }
         ResearchView view = menu.view();
@@ -128,6 +137,13 @@ final class ResearchGridView {
         Component note = note(view);
         if (note != null) {
             TextScale.text(graphics, font, note, PAD, NOTE_Y, label, false);
+        }
+        boolean hoverToggle = inToggle(mouseX, mouseY);
+        Accent.button(graphics, font, toggleX(), toggleY(), TOGGLE_WIDTH, TOGGLE_HEIGHT,
+                Component.translatable(KEY + (simple ? "toggle.grid" : "toggle.simple")), hoverToggle, HubMenu.THEME);
+        if (simple) {
+            drawSimple(graphics, view, theme, mouseX, mouseY);
+            return;
         }
         ResearchGrid.Tab tab = tab();
         if (tab == null) {
@@ -147,6 +163,74 @@ final class ResearchGridView {
             }
         }
         TextScale.text(graphics, font, Component.translatable(KEY + "hint"), PAD, HINT_Y, label, false);
+    }
+
+    private int toggleX() {
+        return width - PAD - TOGGLE_WIDTH;
+    }
+
+    private static int toggleY() {
+        return HINT_Y - 2;
+    }
+
+    private boolean inToggle(double x, double y) {
+        return x >= toggleX() && x < toggleX() + TOGGLE_WIDTH && y >= toggleY() && y < toggleY() + TOGGLE_HEIGHT;
+    }
+
+    private List<ResearchRecommendations.Recommendation> recommendations(@Nullable ResearchView view) {
+        return view == null ? List.of() : ResearchRecommendations.recommend(tree, tabs, view, setting());
+    }
+
+    private static int simpleY(int i) {
+        return GRID_Y + i * ROW_HEIGHT;
+    }
+
+    private static int buttonX(int width) {
+        return width - PAD - BUTTON_WIDTH;
+    }
+
+    /** Whether the recommended cell's button can act now: a bench cell always, a points cell for an able member. */
+    private boolean canAct(ResearchRecommendations.Recommendation rec, ResearchView view) {
+        return rec.kind() == ResearchRecommendations.Kind.BENCH || (menu.member() && view.points() >= rec.cost());
+    }
+
+    private void drawSimple(GuiGraphicsExtractor graphics, @Nullable ResearchView view, AccentTheme theme, int mouseX,
+            int mouseY) {
+        int label = Accent.palette().label();
+        TextScale.text(graphics, font, Component.translatable(KEY + "recommended"), PAD, HEAD_Y, label, false);
+        List<ResearchRecommendations.Recommendation> recs = recommendations(view);
+        if (view == null || recs.isEmpty()) {
+            if (view != null) {
+                TextScale.text(graphics, font, Component.translatable(KEY + "nothing"), PAD, GRID_Y + 4, label, false);
+            }
+            return;
+        }
+        for (int i = 0; i < recs.size(); i++) {
+            ResearchRecommendations.Recommendation rec = recs.get(i);
+            ResearchTree.Entry entry = tree.entries().get(rec.index());
+            int y = simpleY(i);
+            Accent.well(graphics, PAD, y, CELL, CELL);
+            graphics.item(icon(entry), PAD + (CELL - 16) / 2, y + (CELL - 16) / 2);
+            int textX = PAD + CELL + 6;
+            boolean bench = rec.kind() == ResearchRecommendations.Kind.BENCH;
+            TextScale.text(graphics, font, Component.translatable(ResearchEntry.nameKey(entry.id())), textX, y + 2,
+                    theme.heading(), false);
+            Component detail = bench
+                    ? Component.translatable(KEY + "bench.experiment")
+                    : Component.translatable(KEY + "cost", rec.cost());
+            int colour = bench || view.points() >= rec.cost() ? theme.accent() : Accent.palette().amber();
+            TextScale.text(graphics, font, detail, textX, y + 14, colour, false);
+            int bx = buttonX(width);
+            int by = y + (CELL - BUTTON_HEIGHT) / 2;
+            Component action = Component.translatable(KEY + (bench ? "action.bench" : "action.buy"));
+            if (canAct(rec, view)) {
+                Accent.button(graphics, font, bx, by, BUTTON_WIDTH, BUTTON_HEIGHT, action,
+                        mouseX >= bx && mouseX < bx + BUTTON_WIDTH && mouseY >= by && mouseY < by + BUTTON_HEIGHT,
+                        theme);
+            } else {
+                Accent.disabledButton(graphics, font, bx, by, BUTTON_WIDTH, BUTTON_HEIGHT, action);
+            }
+        }
     }
 
     private @Nullable Component note(@Nullable ResearchView view) {
@@ -279,12 +363,7 @@ final class ResearchGridView {
 
     /** The cell's points cost as Lib scales it, from the view; -1 without a points option or a view. */
     private static long cost(@Nullable ResearchView view, ResearchTree.Entry entry, int index) {
-        int option = ResearchGrid.pointsOption(entry);
-        if (view == null || option < 0 || index >= view.entries().size()) {
-            return -1;
-        }
-        List<ResearchView.Option> options = view.entries().get(index).options();
-        return option < options.size() ? options.get(option).target() : -1;
+        return view == null ? -1 : ResearchRecommendations.cost(view, entry, index);
     }
 
     private static boolean affordable(@Nullable ResearchView view, ResearchTree.Entry entry, int index) {
@@ -334,6 +413,13 @@ final class ResearchGridView {
     }
 
     Click click(double x, double y) {
+        if (inToggle(x, y)) {
+            simple = !simple;
+            return new Click.Handled();
+        }
+        if (simple) {
+            return clickSimple(x, y);
+        }
         AccentTabRow row = areas;
         if (row != null) {
             int at = row.tabAt(x, y);
@@ -367,6 +453,24 @@ final class ResearchGridView {
         return new Click.Handled();
     }
 
+    private Click clickSimple(double x, double y) {
+        ResearchView view = menu.view();
+        List<ResearchRecommendations.Recommendation> recs = recommendations(view);
+        for (int i = 0; view != null && i < recs.size(); i++) {
+            ResearchRecommendations.Recommendation rec = recs.get(i);
+            int by = simpleY(i) + (CELL - BUTTON_HEIGHT) / 2;
+            if (x >= buttonX(width) && x < buttonX(width) + BUTTON_WIDTH && y >= by && y < by + BUTTON_HEIGHT) {
+                if (!canAct(rec, view)) {
+                    return new Click.Handled();
+                }
+                boolean bench = rec.kind() == ResearchRecommendations.Kind.BENCH;
+                return new Click.Send(new ResearchAction(
+                        bench ? ResearchAction.Kind.OPTION : ResearchAction.Kind.SPEND_POINTS, rec.index(), 0), bench);
+            }
+        }
+        return new Click.None();
+    }
+
     /** The row and column of the cell under ({@code x}, {@code y}), or null. */
     private static int @Nullable [] place(double x, double y) {
         for (int r = 0; r < ResearchGrid.ROWS; r++) {
@@ -383,8 +487,18 @@ final class ResearchGridView {
 
     /** The tooltip at ({@code x}, {@code y}): a cell's details or a closed row's counters; empty for none. */
     List<Component> tooltip(double x, double y) {
-        ResearchGrid.Tab tab = tab();
         ResearchView view = menu.view();
+        if (simple && view != null) {
+            List<ResearchRecommendations.Recommendation> recs = recommendations(view);
+            for (int i = 0; i < recs.size(); i++) {
+                ResearchRecommendations.Recommendation rec = recs.get(i);
+                if (x >= PAD && x < PAD + CELL && y >= simpleY(i) && y < simpleY(i) + CELL) {
+                    return cellTooltip(tabs.get(rec.tab()), rec.row(), rec.column(), rec.index(), view, setting());
+                }
+            }
+            return List.of();
+        }
+        ResearchGrid.Tab tab = tab();
         if (tab == null || view == null) {
             return List.of();
         }

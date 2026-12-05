@@ -453,7 +453,13 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("gui.maxtech_farms.research.column.output", "Output");
         add("gui.maxtech_farms.research.column.containment", "Contain.");
         add("gui.maxtech_farms.research.column.sampling", "Sampling");
-        add("gui.maxtech_farms.research.hint", "Click a cell to research it or set it up");
+        add("gui.maxtech_farms.research.hint", "Click a cell to use it");
+        add("gui.maxtech_farms.research.toggle.simple", "Simple view");
+        add("gui.maxtech_farms.research.toggle.grid", "Full grid");
+        add("gui.maxtech_farms.research.recommended", "Recommended next");
+        add("gui.maxtech_farms.research.nothing", "Nothing to research right now");
+        add("gui.maxtech_farms.research.action.buy", "Research");
+        add("gui.maxtech_farms.research.action.bench", "Experiment");
         add("gui.maxtech_farms.research.tier", "Tier %s");
         add("gui.maxtech_farms.research.tier.open", "Open");
         add("gui.maxtech_farms.research.tier.closed", "Closed");
