@@ -36,6 +36,7 @@ public final class CycleNumbers {
     public static final int MAX_KILLS = 1024;
     /** Highest player-kill chance in percent per kill, however many player-kill upgrades stack (owner, 2026-11-30). */
     public static final int PLAYER_KILL_CAP = 10;
+    private static final int TICKS_PER_HOUR = 72_000;
 
     private CycleNumbers() {
     }
@@ -164,6 +165,23 @@ public final class CycleNumbers {
             whole++;
         }
         return (int) Math.min(whole, Integer.MAX_VALUE);
+    }
+
+    /**
+     * Kills an hour a vat averages: {@code kills} per successful cycle, at {@code chance} in basis points
+     * ({@link SuccessCurve#CERTAIN} is certain), scaled by {@code yieldBasisPoints} ({@link #yieldBasisPoints}), one
+     * cycle every {@code cycleTicks} ticks; rounded down, 0 for no cycle, at most {@link Integer#MAX_VALUE}.
+     */
+    public static int killsPerHour(int kills, int chance, long yieldBasisPoints, int cycleTicks) {
+        if (cycleTicks <= 0 || kills <= 0 || chance <= 0 || yieldBasisPoints <= 0) {
+            return 0;
+        }
+        long perCycle = (long) kills * chance * TICKS_PER_HOUR;
+        long scaled = perCycle * yieldBasisPoints;
+        if (Math.multiplyHigh(perCycle, yieldBasisPoints) != 0 || scaled < 0) {
+            return Integer.MAX_VALUE;
+        }
+        return (int) Math.min(Integer.MAX_VALUE, scaled / ((long) SuccessCurve.CERTAIN * CERTAIN_YIELD * cycleTicks));
     }
 
     /** The hub tank's fill in whole percent, rounded down; 0 for no capacity. */

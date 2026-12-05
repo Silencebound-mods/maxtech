@@ -6,29 +6,47 @@ import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.vat.VatCageBlockEntity;
 import dev.silencebound.maxtech.farms.vat.VatLook;
+import dev.silencebound.maxtech.farms.vat.VatPanel;
+import dev.silencebound.maxtech.farms.vat.VatSize;
+import dev.silencebound.maxtech.lib.api.client.hologram.HologramPainter;
+import dev.silencebound.maxtech.lib.api.client.hologram.Holograms;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import org.jspecify.annotations.Nullable;
 
 /**
- * Draws a gel vat over its whole cage from the core block (FM3 item 7a): the gel filling the box while it holds a
- * specimen, and the collar, a lit ring along the box's bottom edges in the state colour (dim idle, mint running, amber
- * when something keeps it from running). Only a filled box gets either. Every other cage block draws nothing here; its
- * bars are its baked model. A few quads per vat; nothing animates.
+ * Draws a gel vat over its whole cage from the core block: the gel filling the box while it holds a specimen, the
+ * specimen's mob standing still inside it (FM3 item 7b; shrunk with the box for a shrunk vat), the collar, a lit ring
+ * along the box's bottom edges in the state colour (dim idle, mint running, amber when something keeps it from
+ * running), and, while the player looks at any of the vat's blocks, its mint hologram panel ({@link VatHologram})
+ * beside the box on the side facing the player. Only a filled box gets the gel, the mob and the collar; the panel shows
+ * for any vat. Every other cage block draws nothing here; its bars are its baked model. Each vat keeps its
+ * {@link VatView} (the mob, the panel's lines) in its block entity's render data, made again only when the vat's values
+ * change, so a frame allocates nothing of its own.
  */
-final class VatCageRenderer implements BlockEntityRenderer<VatCageBlockEntity> {
+final class VatCageRenderer implements BlockEntityRenderer<VatCageBlockEntity>, HologramPainter {
     private static final ResourceLocation GEL = MaxtechFarms.id("block/vat_gel");
     private static final ResourceLocation COLLAR = MaxtechFarms.id("block/vat_collar");
     /** Collar colours by {@link VatLook#tone}: idle, running, warn (the mockup's dim, mint and amber). */
@@ -37,16 +55,33 @@ final class VatCageRenderer implements BlockEntityRenderer<VatCageBlockEntity> {
     private static final float COLLAR_SIZE = 2.0F / 16.0F;
     /** How far the collar stands out of the cage and the gel stays inside it, so neither fights the bars. */
     private static final float GAP = 0.004F;
+    /** How far the panel stands in front of the vat's front face, and beside its side edge, in blocks. */
+    private static final float PANEL_FRONT = 0.1F;
+    private static final float PANEL_SIDE = 0.25F;
 
-    VatCageRenderer() {
+    private final EntityRenderDispatcher entities;
+    private final VatHologram hologram;
+    /** The view {@link #paint} draws, set just before {@link Holograms#draw}. */
+    private @Nullable VatView current;
+
+    VatCageRenderer(BlockEntityRendererProvider.Context context) {
+        this.entities = context.getEntityRenderer();
+        this.hologram = new VatHologram(context.getFont());
     }
 
     @Override
     public void render(VatCageBlockEntity cage, float partialTick, PoseStack poseStack, MultiBufferSource buffers,
             int packedLight, int packedOverlay) {
         int[] look = cage.look();
-        if (look == null || !VatLook.box(look[0])) {
+        Level level = cage.getLevel();
+        if (look == null || level == null) {
+            cage.setRenderData(null);
             return;
+        }
+        VatView view = VatView.of(cage);
+        VatPanel panel = cage.panel();
+        if (panel != null) {
+            view.sync(panel, level, hologram);
         }
         float x0 = look[1];
         float y0 = look[2];
@@ -54,13 +89,67 @@ final class VatCageRenderer implements BlockEntityRenderer<VatCageBlockEntity> {
         float x1 = x0 + look[4];
         float y1 = y0 + look[5];
         float z1 = z0 + look[6];
-        PoseStack.Pose pose = poseStack.last();
-        if (VatLook.gel(look[0])) {
-            VertexConsumer gel = buffers.getBuffer(Sheets.translucentCullBlockSheet());
-            box(gel, pose, sprite(GEL), 0xFFFFFFFF, packedLight, x0 + GAP, y0 + GAP, z0 + GAP, x1 - GAP, y1 - GAP,
-                    z1 - GAP);
+        BlockPos pos = cage.getBlockPos();
+        Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        double cx = camera.x - pos.getX();
+        double cy = camera.y - pos.getY();
+        double cz = camera.z - pos.getZ();
+        // The side facing the player: the panel stands beside it and the mob faces it.
+        double dx = cx - (x0 + x1) / 2;
+        double dz = cz - (z0 + z1) / 2;
+        int side = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz > 0 ? 0 : 2);
+        float yaw = side * 90F;
+        if (VatLook.box(look[0])) {
+            if (VatLook.gel(look[0])) {
+                drawMob(view, poseStack, buffers, packedLight, look, yaw, x0, y0, z0, x1, z1);
+                VertexConsumer gel = buffers.getBuffer(Sheets.translucentCullBlockSheet());
+                box(gel, poseStack.last(), sprite(GEL), 0xFFFFFFFF, packedLight, x0 + GAP, y0 + GAP, z0 + GAP, x1 - GAP,
+                        y1 - GAP, z1 - GAP);
+            }
+            drawCollar(poseStack.last(), buffers, packedLight, look[0], x0, y0, z0, x1, z1);
         }
-        int tone = VatLook.tone(look[0]);
+        if (panel != null) {
+            long gameTime = level.getGameTime();
+            placePanel(view, side, yaw, x0, y0, z0, x1, y1, z1);
+            view.hologram.power(lookedAt(level, pos, look), gameTime);
+            current = view;
+            Holograms.draw(poseStack, buffers, view.hologram, cx, cy, cz, ChunkPos.asLong(pos), gameTime + partialTick,
+                    this);
+            current = null;
+        }
+    }
+
+    /** The panel's content: the lines of the vat being drawn. */
+    @Override
+    public void paint(PoseStack pose, MultiBufferSource buffers, float width, float height, float time) {
+        VatView view = current;
+        if (view != null) {
+            hologram.paint(view, pose, buffers, height, time);
+        }
+    }
+
+    /** The specimen's mob, standing still in the middle of the box's floor, scaled down only to fit the box. */
+    private void drawMob(VatView view, PoseStack pose, MultiBufferSource buffers, int light, int[] look, float yaw,
+            float x0, float y0, float z0, float x1, float z1) {
+        Entity mob = view.mob();
+        if (mob == null) {
+            return;
+        }
+        // A mob's yaw turns the other way round from a panel's: 90 faces west.
+        float mobYaw = -yaw;
+        view.face(mobYaw);
+        float scale = VatSize.modelScale(look[4], look[5], look[6], mob.getBbWidth(), mob.getBbHeight());
+        pose.pushPose();
+        pose.translate((x0 + x1) / 2, y0 + GAP, (z0 + z1) / 2);
+        pose.scale(scale, scale, scale);
+        EntityRenderer<? super Entity> renderer = entities.getRenderer(mob);
+        renderer.render(mob, mobYaw, 0F, pose, buffers, light);
+        pose.popPose();
+    }
+
+    private static void drawCollar(PoseStack.Pose pose, MultiBufferSource buffers, int packedLight, int bits, float x0,
+            float y0, float z0, float x1, float z1) {
+        int tone = VatLook.tone(bits);
         int light = tone == VatLook.IDLE ? packedLight : LightTexture.FULL_BRIGHT;
         int colour = COLLAR_COLOURS[Math.clamp(tone, 0, COLLAR_COLOURS.length - 1)];
         VertexConsumer collar = buffers.getBuffer(Sheets.cutoutBlockSheet());
@@ -76,6 +165,41 @@ final class VatCageRenderer implements BlockEntityRenderer<VatCageBlockEntity> {
         box(collar, pose, white, colour, light, x1 - COLLAR_SIZE, y0 - GAP, bz0, bx1, top, bz1);
     }
 
+    /**
+     * Places the panel beside the box on {@code side} (0 south, 1 east, 2 north, 3 west), in the plane just in front of
+     * that face, past the box's left edge as the player sees it, and centred on the box's height when the box is taller
+     * than the panel.
+     */
+    private static void placePanel(VatView view, int side, float yaw, float x0, float y0, float z0, float x1, float y1,
+            float z1) {
+        float w = view.panelWidth();
+        float h = view.panelHeight();
+        float aside = PANEL_SIDE + w / 2;
+        float y = y0 + Math.max(0F, (y1 - y0 - h) / 2);
+        // The viewer's left of a panel turned by yaw: -x facing south, +z east, +x north, -z west.
+        switch (side) {
+            case 0 -> view.hologram.anchor(x0 - aside, y, z1 + PANEL_FRONT);
+            case 1 -> view.hologram.anchor(x1 + PANEL_FRONT, y, z1 + aside);
+            case 2 -> view.hologram.anchor(x1 + aside, y, z0 - PANEL_FRONT);
+            default -> view.hologram.anchor(x0 - PANEL_FRONT, y, z0 - aside);
+        }
+        view.hologram.size(w, h).angles(yaw, 0F);
+    }
+
+    /** Whether the player's crosshair is on one of the vat's cage blocks. */
+    private static boolean lookedAt(Level level, BlockPos core, int[] look) {
+        HitResult hit = Minecraft.getInstance().hitResult;
+        if (!(hit instanceof BlockHitResult block) || hit.getType() != HitResult.Type.BLOCK) {
+            return false;
+        }
+        BlockPos at = block.getBlockPos();
+        int rx = at.getX() - core.getX() - look[1];
+        int ry = at.getY() - core.getY() - look[2];
+        int rz = at.getZ() - core.getZ() - look[3];
+        return rx >= 0 && ry >= 0 && rz >= 0 && rx < look[4] && ry < look[5] && rz < look[6]
+                && level.getBlockState(at).is(FarmsContent.VAT_CAGE.get());
+    }
+
     @Override
     public AABB getRenderBoundingBox(VatCageBlockEntity cage) {
         int[] look = cage.look();
@@ -86,7 +210,10 @@ final class VatCageRenderer implements BlockEntityRenderer<VatCageBlockEntity> {
         double x = pos.getX() + look[1];
         double y = pos.getY() + look[2];
         double z = pos.getZ() + look[3];
-        return new AABB(x, y, z, x + look[4], y + look[5], z + look[6]).inflate(GAP);
+        // The panel stands up to its width beside the box and may be taller than it.
+        double reach = PANEL_SIDE + VatHologram.WIDTH + PANEL_FRONT;
+        return new AABB(x - reach, y, z - reach, x + look[4] + reach, y + Math.max(look[5], VatHologram.MAX_HEIGHT),
+                z + look[6] + reach).inflate(GAP);
     }
 
     private static TextureAtlasSprite sprite(ResourceLocation id) {
@@ -132,7 +259,7 @@ final class VatCageRenderer implements BlockEntityRenderer<VatCageBlockEntity> {
 
         @SubscribeEvent
         static void renderers(EntityRenderersEvent.RegisterRenderers event) {
-            event.registerBlockEntityRenderer(FarmsContent.VAT_CAGE_ENTITY.get(), context -> new VatCageRenderer());
+            event.registerBlockEntityRenderer(FarmsContent.VAT_CAGE_ENTITY.get(), VatCageRenderer::new);
         }
     }
 }

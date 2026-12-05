@@ -138,13 +138,13 @@ public final class VatCage {
     }
 
     /**
-     * Sends {@code vat}'s look ({@link VatLook}) with its core block; the core's block entity may not exist yet (a
-     * block placed right now), and then its load sends it.
+     * Sends {@code vat}'s look ({@link VatLook}) and, when {@code panelChanged}, its panel ({@link VatPanel}) with its
+     * core block; the core's block entity may not exist yet (a block placed right now), and then its load sends it.
      */
-    static void showLook(ServerLevel level, GelVat vat) {
+    static void showLook(ServerLevel level, GelVat vat, boolean panelChanged) {
         VatCageBlockEntity cage = entity(level, vat.core());
         if (cage != null) {
-            cage.showLook(vat);
+            cage.showLook(vat, panelChanged);
         }
     }
 
