@@ -25,6 +25,18 @@ class WorkerNamesTest {
     }
 
     @Test
+    void recipeTypeNamespaceBlockWinsOverEarlierIds() {
+        ResourceLocation factory = ResourceLocation.fromNamespaceAndPath("mekanism", "advanced_smelting_factory");
+        ResourceLocation aaa = ResourceLocation.fromNamespaceAndPath("aaa", "a_smelter");
+        Map<ResourceLocation, List<ResourceLocation>> table = Map.of(factory, List.of(mc("smelting")), aaa,
+                List.of(mc("smelting")), mc("furnace"), List.of(mc("smelting")));
+        assertEquals(Optional.of(mc("furnace")), WorkerNames.blockRunning(mc("smelting"), table));
+        Map<ResourceLocation, List<ResourceLocation>> foreign = Map.of(factory, List.of(mc("smelting")), aaa,
+                List.of(mc("smelting")));
+        assertEquals(Optional.of(aaa), WorkerNames.blockRunning(mc("smelting"), foreign));
+    }
+
+    @Test
     void prettyNamesNeverShowTheId() {
         assertEquals("Campfire Cooking", WorkerNames.pretty(mc("campfire_cooking")));
         assertEquals("Press", WorkerNames.pretty(ResourceLocation.fromNamespaceAndPath("mod", "machine/press")));
