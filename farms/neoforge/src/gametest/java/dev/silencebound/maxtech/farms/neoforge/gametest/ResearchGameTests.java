@@ -26,12 +26,17 @@ import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestData;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.api.team.TeamSource;
+import dev.silencebound.maxtech.lib.api.team.Teams;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.core.Registry;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -72,6 +77,8 @@ public final class ResearchGameTests {
             Map.entry("research_second_team_stays_locked", ResearchGameTests::secondTeam),
             Map.entry("research_paused_vat_saves_owner", ResearchGameTests::savedPaused),
             Map.entry("research_placing_player_owns_vat", ResearchGameTests::placedBy),
+            Map.entry("research_second_locked_card_wakes_vat", ResearchGameTests::twoCards),
+            Map.entry("research_joining_a_team_wakes_vat", ResearchGameTests::teamJoin),
             Map.entry("research_tree_registry_loads", ResearchGameTests::registry));
     /** With the class IV cut at 125, an iron golem (130) is class IV. */
     private static final Map<String, Consumer<GameTestHelper>> CLASS_IV = Map
@@ -84,8 +91,11 @@ public final class ResearchGameTests {
     /** Alone in its batch: it changes the config overrides while it runs. */
     private static final Map<String, Consumer<GameTestHelper>> RELOAD = Map.of("research_config_reload_wakes_lab",
             ResearchGameTests::reload);
+    /** Alone in its batch, like {@link #RELOAD}: it turns research off while it runs. */
+    private static final Map<String, Consumer<GameTestHelper>> TURN_OFF = Map.of("research_turning_off_wakes_vat",
+            ResearchGameTests::turnOff);
     private static final List<Map<String, Consumer<GameTestHelper>>> ALL = List.of(TREE, CLASS_IV, OFF, MILESTONES,
-            RELOAD);
+            RELOAD, TURN_OFF);
 
     private ResearchGameTests() {
     }
@@ -108,6 +118,7 @@ public final class ResearchGameTests {
         register(event, OFF, new FarmsConfigEnvironment("research_off", ALWAYS, "1=100;100;off"));
         register(event, MILESTONES, new FarmsConfigEnvironment("research_milestones", ALWAYS, "1=100;100;milestones"));
         register(event, RELOAD, new FarmsConfigEnvironment("research_reload", ALWAYS, "1=100;100;tree"));
+        register(event, TURN_OFF, new FarmsConfigEnvironment("research_turn_off", ALWAYS, "1=100;100;tree"));
     }
 
     private static void register(RegisterGameTestsEvent event, Map<String, Consumer<GameTestHelper>> tests,
@@ -279,7 +290,9 @@ public final class ResearchGameTests {
                     helper.assertValueEqual(loaded[0].ownerRecord().owner(), owner, "owner after the load");
                     helper.assertValueEqual(VatStatus.of(loaded[0]), VatStatus.NEEDS_RESEARCH, "status after the load");
                     ItemStack dropped = loaded[0].toItemStack(helper.getLevel().registryAccess());
-                    helper.assertFalse(dropped.getComponents().toString().contains("owner"),
+                    CustomData data = dropped.get(DataComponents.BLOCK_ENTITY_DATA);
+                    helper.assertTrue(data != null && !data.isEmpty(), "the dropped vat carries block entity data");
+                    helper.assertFalse(java.util.Objects.requireNonNull(data).copyTag().contains("owner"),
                             "the dropped vat names no owner");
                     grant(helper, owner, "mobs/containment_2");
                 }).thenWaitUntil(() -> helper.assertTrue(loaded[0].nextRoll() >= 0, "the loaded vat runs"))
@@ -372,6 +385,77 @@ public final class ResearchGameTests {
                     helper.assertValueEqual(VatStatus.of(vat), VatStatus.RUNNING, "status with milestones only");
                     helper.assertFalse(waits(vat, "class_3"), "the vat no longer waits for the cell");
                 }).thenSucceed();
+    }
+
+    /**
+     * A vat waiting for class III: research turning off opens every gate, which wakes the lab, and the vat runs with
+     * nothing granted.
+     */
+    private static void turnOff(GameTestHelper helper) {
+        lab(helper, NutrientFluids.ENRICHED_SOURCE.get());
+        GelVatBlockEntity vat = ownedVat(helper, RollGameTests.VAT, "iron_golem", UUID.randomUUID());
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(waits(vat, "class_3"), "the vat waits"))
+                .thenIdle(5).thenExecute(() -> {
+                    helper.assertValueEqual(vat.nextRoll(), -1L, "no cycle with the tree on");
+                    FarmsServerConfig.setTestOverrides(
+                            Map.of("success.curve", "1=100", "success.maxPercent", 100, "research.mode", "off"));
+                }).thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "turning research off started a cycle"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(VatStatus.of(vat), VatStatus.RUNNING, "status with research off");
+                    helper.assertFalse(waits(vat, "class_3"), "the vat no longer waits");
+                }).thenSucceed();
+    }
+
+    /**
+     * A vat waiting for class III wakes when its owner joins a team that has the cell: the team source answers for the
+     * owner only, and {@code Teams.changed} is what a team mod calls.
+     */
+    private static void teamJoin(GameTestHelper helper) {
+        lab(helper, NutrientFluids.ENRICHED_SOURCE.get());
+        UUID owner = UUID.randomUUID();
+        UUID friend = UUID.randomUUID();
+        UUID team = Teams.teamOf(friend);
+        TeamSource source = player -> player.equals(owner) ? Optional.of(team) : Optional.empty();
+        GelVatBlockEntity vat = ownedVat(helper, RollGameTests.VAT, "iron_golem", owner);
+        grant(helper, friend, "mobs/containment_2");
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(waits(vat, "class_3"), "the vat waits"))
+                .thenIdle(5).thenExecute(() -> {
+                    helper.assertValueEqual(vat.nextRoll(), -1L, "no cycle on the owner's own team");
+                    Teams.register(source);
+                    Teams.changed(owner);
+                }).thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "joining the team started a cycle"))
+                .thenExecute(() -> {
+                    Teams.unregister(source);
+                    helper.assertValueEqual(VatStatus.of(vat), VatStatus.RUNNING, "status on the new team");
+                    helper.assertFalse(waits(vat, "class_3"), "the vat waits no more");
+                }).thenSucceed();
+    }
+
+    /**
+     * Two locked cards, a batch card (first slot, needs {@code mobs/output_3}) and a speed card (second slot, needs
+     * {@code mobs/speed_2}): researching the second one first still wakes the vat, which counts the speed card and not
+     * the batch card with no pass run by hand; then the batch cell opens the batch card.
+     */
+    private static void twoCards(GameTestHelper helper) {
+        RollGameTests.lab(helper, 2000, 5000);
+        UUID owner = UUID.randomUUID();
+        GelVatBlockEntity vat = ownedVat(helper, RollGameTests.VAT, "cow", owner);
+        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, 3));
+        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST + 1, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.SPEED, 3));
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a cycle started"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(vat.lockedCards(), 3, "both cards are locked");
+                    helper.assertValueEqual(vat.speedPercent(), 100, "speed without the card");
+                    grant(helper, owner, "mobs/speed_2");
+                }).thenIdle(10).thenExecute(() -> {
+                    // The cycle is far longer than the wait: only the completion's wake can have shown this.
+                    helper.assertTrue(vat.nextRoll() - helper.getLevel().getGameTime() > 20, "mid-cycle");
+                    helper.assertValueEqual(vat.speedPercent(), 500, "speed once researched");
+                    helper.assertValueEqual(vat.lockedCards(), 1, "only the batch card is locked");
+                    helper.assertValueEqual(vat.kills(), 1, "kills without the batch card");
+                    grant(helper, owner, "mobs/output_3");
+                }).thenWaitUntil(() -> helper.assertValueEqual(vat.kills(), 8, "kills once researched"))
+                .thenExecute(() -> helper.assertValueEqual(vat.lockedCards(), 0, "no card is locked")).thenSucceed();
     }
 
     /**

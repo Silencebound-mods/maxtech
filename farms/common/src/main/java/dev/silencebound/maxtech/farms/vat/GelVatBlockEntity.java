@@ -32,6 +32,7 @@ import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -135,6 +136,10 @@ public final class GelVatBlockEntity extends BlockEntity implements Owned {
     private boolean numbersKnown;
     private int growth = Specimen.MIN_VALUE;
     private int strength = Specimen.MIN_VALUE;
+    /**
+     * Who placed the vat. {@code setPlacedBy} takes any player, so a FakePlayer or block placer owns the vat it places;
+     * a vat placed by a dispenser or {@code /setblock} has no owner and stays locked while research is on.
+     */
     private OwnerRecord owner = OwnerRecord.UNOWNED;
     /** Whether the fields below were set since the slots, the owner or the vat's level last changed. */
     private boolean researchKnown;
@@ -151,8 +156,9 @@ public final class GelVatBlockEntity extends BlockEntity implements Owned {
     private int gatedSpeed;
     private int gatedKills;
     private int gatedPlayerKill;
-    /** The gate the vat waits on with {@link Waiters}; null while it waits on none. */
-    private @Nullable Gate waitingOn;
+    /** The gates the vat waits on with {@link Waiters}: the class's, then one per locked card; null where none. */
+    private final @Nullable Gate[] waitingOn = new Gate[UPGRADES + 1];
+    private final @Nullable Gate[] wanted = new Gate[UPGRADES + 1];
     private final Runnable researchWake = this::researchMayHaveChanged;
 
     public GelVatBlockEntity(BlockPos pos, BlockState state) {
@@ -358,14 +364,14 @@ public final class GelVatBlockEntity extends BlockEntity implements Owned {
         FarmsGate.Cache danger = classGate;
         boolean locked = danger != null && !danger.test(level, owner);
         int cards = 0;
-        FarmsGate.Cache blocking = locked ? danger : null;
+        wanted[0] = locked && danger != null ? danger.gate().deciding(level.getServer()) : null;
         for (int i = 0; i < UPGRADES; i++) {
             FarmsGate.Cache card = cardGates[i];
             if (card != null && !card.test(level, owner)) {
                 cards |= 1 << i;
-                if (blocking == null) {
-                    blocking = card;
-                }
+                wanted[i + 1] = card.gate().deciding(level.getServer());
+            } else {
+                wanted[i + 1] = null;
             }
         }
         if (locked && !classLocked) {
@@ -377,7 +383,7 @@ public final class GelVatBlockEntity extends BlockEntity implements Owned {
             lockedCards = cards;
             gatedTotalsKnown = false;
         }
-        waitOn(blocking == null ? null : blocking.gate().deciding(level.getServer()));
+        waitOn();
         return !locked;
     }
 
@@ -465,31 +471,39 @@ public final class GelVatBlockEntity extends BlockEntity implements Owned {
         return kind.total(sum, cards);
     }
 
-    /** Waits on {@code gate} only, or on none for null. */
+    /** Waits on every gate in {@link #wanted} and on no other; unchanged gates cost a few comparisons. */
     // Gates are one object per unlock id.
     @SuppressWarnings("ReferenceEquality")
-    private void waitOn(@Nullable Gate gate) {
-        if (gate == waitingOn) {
+    private void waitOn() {
+        boolean same = true;
+        for (int i = 0; i < waitingOn.length; i++) {
+            if (waitingOn[i] != wanted[i]) {
+                same = false;
+                break;
+            }
+        }
+        if (same) {
             return;
         }
+        // Lib keys a wait by gate and device, so two slots with the same gate share one entry: redo them all.
         stopWaiting();
-        if (gate != null) {
-            Waiters.add(gate, this, researchWake);
-            waitingOn = gate;
+        for (int i = 0; i < wanted.length; i++) {
+            Gate gate = wanted[i];
+            if (gate != null) {
+                Waiters.add(gate, this, researchWake);
+            }
+            waitingOn[i] = gate;
         }
     }
 
     private void stopWaiting() {
-        Gate gate = waitingOn;
-        if (gate != null) {
-            waitingOn = null;
-            Waiters.remove(gate, this);
-        }
+        Waiters.removeAll(this);
+        Arrays.fill(waitingOn, null);
     }
 
     /** Lib woke the vat: its team may have the unlock now, so the lab looks again. */
     private void researchMayHaveChanged() {
-        waitingOn = null;
+        stopWaiting();
         LabNetwork current = lab;
         if (current != null && current.isAlive()) {
             current.vatChanged();
