@@ -10,8 +10,10 @@ import dev.silencebound.maxtech.lib.api.menu.LayoutPlan;
 import dev.silencebound.maxtech.lib.api.menu.MenuChoice;
 import dev.silencebound.maxtech.lib.api.menu.MenuDefinition;
 import dev.silencebound.maxtech.lib.api.menu.MenuItems;
+import dev.silencebound.maxtech.lib.api.menu.MenuSlotNote;
 import dev.silencebound.maxtech.lib.api.menu.MenuSlots;
 import dev.silencebound.maxtech.lib.api.menu.PortValue;
+import dev.silencebound.maxtech.lib.api.menu.SlotNotes;
 import dev.silencebound.maxtech.lib.api.menu.TankValue;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceType;
@@ -24,6 +26,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jspecify.annotations.Nullable;
@@ -52,6 +55,8 @@ public final class DefinedMenu<H> extends ToolkitMenu<H> {
     private static final int MODES = 3;
 
     private final int[] tankButtons;
+    /** The notes of each menu slot's group, by menu slot index; null for a slot without notes. */
+    private final @Nullable SlotNotes<?>[] notes;
 
     /** The server menu over {@code host}, or with a null host the client menu over empty copies of the slots. */
     public DefinedMenu(MenuDefinition<H> definition, int containerId, Inventory inventory, @Nullable H host) {
@@ -98,6 +103,13 @@ public final class DefinedMenu<H> extends ToolkitMenu<H> {
             shift[i] = added[order.get(i).index()];
         }
         shiftClick(shift);
+        notes = new SlotNotes<?>[slots.size()];
+        for (SlotNotes<?> declared : definition.slotNotes()) {
+            SlotGroup group = added[declared.group().index()];
+            for (int i = 0; i < group.size(); i++) {
+                notes[group.firstMenuSlot() + i] = declared;
+            }
+        }
         List<MenuDefinition.Tank<H, ?>> tanks = definition.tanks();
         tankButtons = new int[tanks.size()];
         for (int i = 0; i < tankButtons.length; i++) {
@@ -115,6 +127,23 @@ public final class DefinedMenu<H> extends ToolkitMenu<H> {
     /** The definition this menu was built from. */
     public MenuDefinition<H> definition() {
         return definition;
+    }
+
+    /**
+     * The note of {@code slot} if it is dimmed ({@link MenuSlotNote#dimmed()}), as this menu's values have it; null for
+     * a slot that is plain or has no notes. Reads two arrays and allocates nothing, so a screen may ask every frame.
+     */
+    public @Nullable MenuSlotNote dimmed(Slot slot) {
+        int index = slot.index;
+        if (index < 0 || index >= notes.length || !(slot instanceof ToolkitSlot toolkit)) {
+            return null;
+        }
+        SlotNotes<?> group = notes[index];
+        if (group == null) {
+            return null;
+        }
+        MenuSlotNote note = group.get(values(), toolkit.index());
+        return note.dimmed() ? note : null;
     }
 
     /**

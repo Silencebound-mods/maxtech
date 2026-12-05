@@ -15,8 +15,11 @@ import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import dev.silencebound.maxtech.lib.api.resource.TestResourceTypeTable;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import java.lang.reflect.Proxy;
+import dev.silencebound.maxtech.lib.menu.MenuValueTable;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 import java.util.function.Supplier;
@@ -418,6 +421,66 @@ class MenuDefinitionTest {
         assertEquals(List.of(), stacked.problems());
         assertEquals(218, stacked.plan().panelHeight());
         assertTrue(labHub(false, 1).problems().getFirst().contains("does not fit"), "stacked with a label line");
+    }
+
+    private enum Lock implements MenuSlotNote {
+        OPEN(""), NEEDS_OUTPUT("test.needs_research");
+
+        private final String key;
+
+        Lock(String key) {
+            this.key = key;
+        }
+
+        @Override
+        public String translationKey() {
+            return key;
+        }
+    }
+
+    @Test
+    void slotNotesReadOneValuePerSlot() {
+        AtomicReference<SlotNotes<Lock>> handle = new AtomicReference<>();
+        Set<Integer> locked = new HashSet<>();
+        MenuDefinition<Object> definition = Menus.define("test", "notes", Object.class, m -> {
+            MenuItems<Object> items = m.items(host -> SHAPE.build(slot -> {
+            }), SHAPE);
+            MenuSlots fuel = m.slots(items, 0, 1);
+            MenuSlots output = m.slots(items, 1, 5);
+            handle.set(m.slotNotes(output, Lock.class,
+                    (host, slot) -> locked.contains(slot) ? Lock.NEEDS_OUTPUT : Lock.OPEN));
+            m.layout(Layout.row(Layout.slots(fuel, 1, 1), Layout.slots(output, 4, 1)));
+        });
+        SlotNotes<Lock> notes = handle.get();
+        assertEquals(List.of(notes), definition.slotNotes());
+        assertEquals(4, definition.values().size());
+        MenuValueTable<Object> table = new MenuValueTable<>(definition.values());
+        Object host = new Object();
+        locked.add(3);
+        assertTrue(table.collect(host));
+        assertEquals(Lock.OPEN, notes.get(table, 1));
+        assertEquals(Lock.NEEDS_OUTPUT, notes.get(table, 3));
+        assertTrue(notes.get(table, 3).dimmed());
+        assertFalse(notes.get(table, 4).dimmed());
+        table.clearMarks();
+        locked.clear();
+        assertTrue(table.collect(host));
+        assertEquals(Lock.OPEN, notes.get(table, 3));
+        assertThrows(IndexOutOfBoundsException.class, () -> notes.get(table, 0));
+        assertThrows(IndexOutOfBoundsException.class, () -> notes.get(table, 5));
+    }
+
+    @Test
+    void slotNotesMisuseIsCaught() {
+        MenuDefinition<Hub> other = hub(MenuDefinitionTest::labHub);
+        assertThrows(IllegalArgumentException.class, () -> Menus.define("test", "notes_foreign", Hub.class, m -> {
+            m.slotNotes(other.slots().getFirst(), Lock.class, (host, slot) -> Lock.OPEN);
+        }));
+        assertThrows(IllegalArgumentException.class, () -> Menus.define("test", "notes_twice", Hub.class, m -> {
+            MenuSlots fuel = m.slots(m.items(Hub::slots, SHAPE), 0, 1);
+            m.slotNotes(fuel, Lock.class, (host, slot) -> Lock.OPEN);
+            m.slotNotes(fuel, Lock.class, (host, slot) -> Lock.OPEN);
+        }));
     }
 
     @Test
