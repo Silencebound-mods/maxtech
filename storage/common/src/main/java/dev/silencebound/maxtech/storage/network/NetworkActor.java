@@ -38,6 +38,12 @@ public final class NetworkActor {
         current = previous;
     }
 
+    /** Whether the operation running now is {@code player}'s own; one null check while automation runs. */
+    public static boolean is(Player player) {
+        UUID actor = current;
+        return actor != null && actor.equals(player.getUUID());
+    }
+
     /** The player set now; null for none (automation). */
     static @Nullable UUID current() {
         return current;

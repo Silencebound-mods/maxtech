@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
+import dev.silencebound.maxtech.lib.config.ServerConfig;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.lib.sync.ClientSyncedList;
@@ -70,8 +71,10 @@ import org.jspecify.annotations.Nullable;
  * The GUI of the item terminal and the storage chest: the player's inventory below a grid of everything the
  * {@link TerminalSource} holds. The grid is Lib's synced list: the screen asks for a full dump when it opens
  * ({@link TerminalAction.Kind#REFRESH}), then the source's changes arrive as deltas, merged per key and sent at most
- * {@code sync.listUpdatesPerSecond} times a second, to this player only and only while the menu is open. Search and
- * sort run on the client. Clicks come back as {@link TerminalAction}s through vanilla's button packet and run as one
+ * {@code sync.listUpdatesPerSecond} times a second, to this player only and only while the menu is open. Each menu
+ * sends on its own phase of that interval ({@link #syncTick}), so many open menus spread their sends over the ticks
+ * instead of all sending on one; a change the player made themselves goes out on the next broadcast. Search and sort
+ * run on the client. Clicks come back as {@link TerminalAction}s through vanilla's button packet and run as one
  * transaction each, after an access check; shift-clicking an inventory slot stores the stack. Status values travel as
  * data slots. A network terminal's menu also runs a {@link CraftingSession} for autocrafting requests (M7c). A crafting
  * terminal's menu ({@link CraftingTerminal}, its own menu type) adds the {@link CraftingPanel}: the grid's nine slots
@@ -138,6 +141,15 @@ public final class TerminalMenu extends AbstractContainerMenu
     private long lastLocate = Long.MIN_VALUE / 2;
     /** The encoding recipe's version last sent to the client; -1 before the first. */
     private int sentEncoding = -1;
+    /**
+     * Server menus made so far. Each takes the next number as its sync phase, so menus opened together (one network's
+     * viewers, a soak's fake players) land on different ticks of the interval. Server thread only.
+     */
+    private static int menusMade;
+    /** Which tick of the list's send interval this menu sends on; see {@link #syncTick}. */
+    private final int syncPhase;
+    /** A change from this menu's player's own action waits for the next broadcast, not for the menu's phase. */
+    private boolean ownChange;
 
     private TerminalMenu(MenuType<?> type, int containerId, Inventory inventory, @Nullable TerminalSource source,
             ContainerData data, ServerSyncedList.@Nullable Sink<StoredKey<?>> sink,
@@ -189,6 +201,7 @@ public final class TerminalMenu extends AbstractContainerMenu
         }
         addDataSlots(data);
         if (source != null && sink != null) {
+            this.syncPhase = menusMade++;
             this.player = inventory.player;
             this.list = new ServerSyncedList<>(TerminalContent.LIST, containerId, id -> listed(source, id), sink,
                     TerminalContent.LIST.sizer(inventory.player.registryAccess()));
@@ -196,6 +209,7 @@ public final class TerminalMenu extends AbstractContainerMenu
                     ? null
                     : new CraftingSession(containerId, inventory.player, source::network, payloads);
         } else {
+            this.syncPhase = 0;
             this.player = null;
             this.list = null;
             this.crafting = null;
@@ -218,21 +232,7 @@ public final class TerminalMenu extends AbstractContainerMenu
      */
     public static TerminalMenu server(int containerId, Inventory inventory, TerminalSource source,
             ServerSyncedList.Sink<StoredKey<?>> sink, Consumer<CustomPacketPayload> payloads) {
-        ContainerData data = new ContainerData() {
-            @Override
-            public int get(int index) {
-                return source.status(index);
-            }
-
-            @Override
-            public void set(int index, int value) {
-            }
-
-            @Override
-            public int getCount() {
-                return DATA;
-            }
-        };
+        ContainerData data = new StatusData(source);
         if (source instanceof CraftingTerminal terminal) {
             return new TerminalMenu(CraftingTerminalContent.MENU.get(), containerId, inventory, source, data, sink,
                     payloads, terminal.grid(), source.viewFilters(), null);
@@ -494,6 +494,10 @@ public final class TerminalMenu extends AbstractContainerMenu
         ServerSyncedList<StoredKey<?>> current = list;
         if (opened && current != null) {
             current.changed(id, total);
+            Player viewer = player;
+            if (!ownChange && viewer != null && NetworkActor.is(viewer)) {
+                ownChange = true;
+            }
         }
     }
 
@@ -501,8 +505,9 @@ public final class TerminalMenu extends AbstractContainerMenu
     public void released(int id) {
         ServerSyncedList<StoredKey<?>> current = list;
         Player viewer = player;
-        if (opened && current != null && viewer != null) {
-            // The id may name another key soon; whatever the client still has to learn about it goes now.
+        if (opened && current != null && viewer != null && current.owes(id)) {
+            // The id may name another key soon; whatever the client still has to learn about it goes now. Only a menu
+            // that still owes it sends, so the release tick does not line every menu up again.
             current.tick(viewer.level().getGameTime(), 0);
         }
     }
@@ -535,7 +540,17 @@ public final class TerminalMenu extends AbstractContainerMenu
             // Before the slots go out, so a changed grid sends its new result with it.
             gridPanel.refresh(viewer);
         }
-        super.broadcastChanges();
+        StatusData status = data instanceof StatusData server ? server : null;
+        if (status != null) {
+            status.hold();
+        }
+        try {
+            super.broadcastChanges();
+        } finally {
+            if (status != null) {
+                status.release();
+            }
+        }
         EncodingPanel ghosts = encoding;
         CraftingSession session = crafting;
         if (ghosts != null && session != null && ghosts.state().version() != sentEncoding) {
@@ -554,12 +569,29 @@ public final class TerminalMenu extends AbstractContainerMenu
             opened = true;
             lastDump = now;
             current.open(from.contents(), now);
-        } else if (opened) {
-            current.tick(now);
+        } else if (opened && (ownChange || syncTick(now))) {
+            current.tick(now, 0);
         }
+        ownChange = false;
         if (opened && crafting != null) {
             crafting.tick(now);
         }
+    }
+
+    /**
+     * Whether {@code gameTime} is this menu's tick to send its merged changes: once every
+     * {@code sync.listUpdatesPerSecond} interval, on the tick its phase picks. Menus made one after another take
+     * consecutive phases, so n open menus send to at most ceil(n / interval) players on any tick. A change waits at
+     * most interval - 1 ticks for its menu's tick; changes in between stay merged in the list's pending map.
+     */
+    private boolean syncTick(long gameTime) {
+        int interval = ServerSyncedList.intervalTicks(ServerConfig.LIST_UPDATES_PER_SECOND.getAsInt());
+        return Math.floorMod(gameTime + syncPhase, interval) == 0;
+    }
+
+    /** Which phase of the send interval this menu sends on; tests use it. */
+    public int syncPhase() {
+        return syncPhase;
     }
 
     /** Every action runs for {@code clicker}, so a ledger module records who took or stored what. */
@@ -925,5 +957,52 @@ public final class TerminalMenu extends AbstractContainerMenu
     @Override
     public @Nullable NetworkDevice labelDevice() {
         return LabelMenu.device(source);
+    }
+
+    /**
+     * The status data slots of a server menu. Vanilla's {@code broadcastChanges} reads every data slot twice (the value
+     * and the change check); while a broadcast holds it, each value is read from the source once and kept until it
+     * ends. Outside a broadcast every read goes to the source, as before.
+     */
+    private static final class StatusData implements ContainerData {
+        private final TerminalSource source;
+        private final int[] values = new int[DATA];
+        private int read;
+        private boolean held;
+
+        StatusData(TerminalSource source) {
+            this.source = source;
+        }
+
+        void hold() {
+            held = true;
+            read = 0;
+        }
+
+        void release() {
+            held = false;
+        }
+
+        @Override
+        public int get(int index) {
+            if (!held || index < 0 || index >= DATA) {
+                return source.status(index);
+            }
+            int bit = 1 << index;
+            if ((read & bit) == 0) {
+                values[index] = source.status(index);
+                read |= bit;
+            }
+            return values[index];
+        }
+
+        @Override
+        public void set(int index, int value) {
+        }
+
+        @Override
+        public int getCount() {
+            return DATA;
+        }
     }
 }

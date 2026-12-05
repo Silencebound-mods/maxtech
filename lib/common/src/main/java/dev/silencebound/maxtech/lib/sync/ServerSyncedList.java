@@ -103,6 +103,11 @@ public final class ServerSyncedList<E> {
         return pending.size();
     }
 
+    /** Whether a change of {@code id} waits for the next send. */
+    public boolean owes(int id) {
+        return pending.containsKey(id);
+    }
+
     /** Batches sent so far, dumps included. */
     public int sentBatches() {
         return sentBatches;
