@@ -14,6 +14,8 @@ public enum VatStatus implements MenuStatus {
     NO_LAB("no_lab", Tone.WARN),
     /** The lab already has the server's most vats ({@code limits.maxVatsPerLab}); this one does not roll. */
     LAB_FULL("lab_full", Tone.ERROR),
+    /** The team of the vat's owner has not researched the specimen's danger class; the vat waits for it. */
+    NEEDS_RESEARCH("needs_research", Tone.ERROR),
     /** The hub's tank holds no medium. */
     NO_MEDIUM("no_medium", Tone.WARN),
     /** The hub's medium does not allow the specimen's danger class. */
@@ -44,6 +46,9 @@ public enum VatStatus implements MenuStatus {
         }
         if (lab.isOverVatLimit(vat)) {
             return LAB_FULL;
+        }
+        if (vat.isClassLocked()) {
+            return NEEDS_RESEARCH;
         }
         DangerClass allowed = ClassGate.maxClass(hub.storage().mediumTier().orElse(null));
         if (allowed == null || hub.storage().tank().amount() <= 0) {

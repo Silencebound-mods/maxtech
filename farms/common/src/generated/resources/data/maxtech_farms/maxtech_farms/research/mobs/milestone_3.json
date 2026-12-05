@@ -1,0 +1,16 @@
+{
+  "any_of": [
+    {
+      "type": "milestone",
+      "cycles": 2000,
+      "mobs": 12
+    }
+  ],
+  "branch": "milestone",
+  "order": 3,
+  "requires": [
+    "maxtech_farms:mobs/milestone_2"
+  ],
+  "tab": "mobs",
+  "tier": 3
+}

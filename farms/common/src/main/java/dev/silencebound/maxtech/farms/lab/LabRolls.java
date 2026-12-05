@@ -41,7 +41,9 @@ import org.jspecify.annotations.Nullable;
  * its own cycle, set by its mob's danger class ({@code rolls.cycleTicksI} to {@code V}) and kept on its vat
  * ({@link GelVatBlockEntity#nextRoll()}, saved with the vat, so a reload goes on mid-cycle); a pass rolls every
  * specimen that is due and sleeps until the next one is. A specimen above the class the hub's medium allows
- * ({@link ClassGate}) does not roll. Each rolled specimen pays {@link RollCost} from the hub's tank and MU store, then
+ * ({@link ClassGate}) does not roll, nor does one whose class its vat's team has not researched
+ * ({@link GelVatBlockEntity#refreshResearch}, asked once per vat and pass): that vat is left out of the pass and waits
+ * for the research, with no timer. Each rolled specimen pays {@link RollCost} from the hub's tank and MU store, then
  * succeeds with the chance of its generation and class ({@link SuccessCurve}); a failed cycle pays too and drops
  * nothing. A success rolls the mob's loot table once per kill (one, or the vat's batch upgrade's kills, which the cycle
  * pays for and which count as one slice of the task group's budget), as a kill by a generic damage source with no
@@ -267,7 +269,7 @@ public final class LabRolls extends ScheduledTask {
 
     /**
      * Fills {@link #rolling} with the lab's vats, the first {@code limits.maxVatsPerLab} of them, that hold a mob that
-     * can be rolled; whether there is any.
+     * can be rolled and whose class is researched; whether there is any.
      */
     private boolean collectSpecimens() {
         ObjectArrayList<GelVatBlockEntity> vats = lab.vats();
@@ -275,7 +277,8 @@ public final class LabRolls extends ScheduledTask {
         for (int i = 0; i < count; i++) {
             GelVatBlockEntity vat = vats.get(i);
             Entity mob = vat.isRemoved() ? null : vat.rollEntity(level);
-            if (mob != null && DangerClasses.classOf(mob.getType()) != null) {
+            // A specimen whose class the vat's team has not researched does not roll: its vat waits for the research.
+            if (mob != null && DangerClasses.classOf(mob.getType()) != null && vat.refreshResearch(level)) {
                 rolling.add(vat);
             }
         }
@@ -504,7 +507,7 @@ public final class LabRolls extends ScheduledTask {
         if (kills <= 0) {
             return;
         }
-        if (xpDrops && mob instanceof LivingEntity living) {
+        if (xpDrops && vat.storesXp() && mob instanceof LivingEntity living) {
             xp += (long) Math.max(0, living.getExperienceReward(level, null)) * kills;
         }
         LootTable table = tiers.table(level, playerKillDrops ? vat.playerKillPercent() : 0);

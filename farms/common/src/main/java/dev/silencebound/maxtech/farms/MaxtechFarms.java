@@ -9,6 +9,7 @@ import dev.silencebound.maxtech.farms.mixer.MixerRecipes;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.registry.FarmsCreativeTab;
+import dev.silencebound.maxtech.farms.research.FarmsResearch;
 import dev.silencebound.maxtech.farms.vat.VatMenu;
 import dev.silencebound.maxtech.farms.vat.VatReadings;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
@@ -29,6 +30,7 @@ public final class MaxtechFarms {
     public static void init() {
         FarmsServerConfig.register();
         FarmsClientConfig.register();
+        FarmsResearch.init();
         FarmsContent.init();
         NutrientFluids.init();
         MixerRecipes.init();

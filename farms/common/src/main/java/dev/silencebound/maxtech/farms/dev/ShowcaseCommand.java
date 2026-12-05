@@ -52,7 +52,7 @@ public final class ShowcaseCommand {
 
     private static int run(CommandSourceStack source, List<ShowcaseStation> stations, boolean here) {
         BlockPos origin = origin(BlockPos.containing(source.getPosition()), here);
-        Showcase.Build build = Showcase.build(source.getLevel(), origin, stations);
+        Showcase.Build build = Showcase.build(source.getLevel(), origin, stations, source.getPlayer());
         source.sendSuccess(
                 () -> Component.translatable(Showcase.Messages.BUILT, stations.size(), origin.toShortString()), true);
         for (ShowcaseStation station : stations) {

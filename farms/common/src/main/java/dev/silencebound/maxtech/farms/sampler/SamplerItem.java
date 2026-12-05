@@ -30,6 +30,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -176,7 +177,29 @@ public class SamplerItem extends Item {
             }
             return InteractionResult.PASS;
         }
-        targets(player.level()).put(player.getUUID(), new Target(target.getId(), target.getUUID()));
+        int useTicks = SamplerUpgrades.useTicks(sampler);
+        if (!player.level().isClientSide()) {
+            // Research is asked once, here: an unresearched upgrade tier is ignored for this sample.
+            int rangeTier = SamplerUpgrades.tier(sampler, SamplerUpgrades.Kind.RANGE);
+            int reach = SamplerUpgrades.researchedTier(player, SamplerUpgrades.Kind.RANGE, rangeTier);
+            if (reach < rangeTier) {
+                double base = player.getAttributeBaseValue(Attributes.ENTITY_INTERACTION_RANGE);
+                double lost = base
+                        * (SamplerUpgrades.rangeBonusPercent(rangeTier) - SamplerUpgrades.rangeBonusPercent(reach))
+                        / 100.0;
+                if (!player.canInteractWithEntity(target, -lost)) {
+                    if (notify) {
+                        player.displayClientMessage(
+                                Component.translatable("message.maxtech_farms.sampler.range_locked"), true);
+                    }
+                    return InteractionResult.PASS;
+                }
+            }
+            int speedTier = SamplerUpgrades.tier(sampler, SamplerUpgrades.Kind.SPEED);
+            useTicks = SamplerUpgrades.useTicks(sampler,
+                    SamplerUpgrades.researchedTier(player, SamplerUpgrades.Kind.SPEED, speedTier));
+        }
+        targets(player.level()).put(player.getUUID(), new Target(target.getId(), target.getUUID(), useTicks));
         player.startUsingItem(hand);
         return InteractionResult.CONSUME;
     }
@@ -203,7 +226,9 @@ public class SamplerItem extends Item {
 
     @Override
     public int getUseDuration(ItemStack stack, LivingEntity user) {
-        return SamplerUpgrades.useTicks(stack);
+        // The sample in progress keeps the duration it started with, which research may have shortened.
+        Target current = targets(user.level()).get(user.getUUID());
+        return current == null ? SamplerUpgrades.useTicks(stack) : current.useTicks();
     }
 
     @Override
@@ -326,6 +351,6 @@ public class SamplerItem extends Item {
     }
 
     /** The sampled mob by network id, checked against its UUID in case the id was reused. */
-    private record Target(int id, UUID uuid) {
+    private record Target(int id, UUID uuid, int useTicks) {
     }
 }

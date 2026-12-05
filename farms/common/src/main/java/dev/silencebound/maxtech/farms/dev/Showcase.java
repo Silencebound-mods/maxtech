@@ -131,6 +131,16 @@ public final class Showcase {
      * pad's north-west corner at {@code origin} (the floor is one below). Server thread only.
      */
     public static Build build(ServerLevel level, BlockPos origin, List<ShowcaseStation> stations) {
+        return build(level, origin, stations, null);
+    }
+
+    /**
+     * As {@link #build(ServerLevel, BlockPos, List)}, with {@code owner} (the player who ran the command) as the owner
+     * of the gel vats it builds, so they work while research is on; without one the vats have no owner and stay locked
+     * for researched things. The rates stay as set, and run Normal until the owner's team has researched them.
+     */
+    public static Build build(ServerLevel level, BlockPos origin, List<ShowcaseStation> stations,
+            @Nullable Player owner) {
         int columns = Math.min(stations.size(), ROW);
         int rows = (stations.size() + ROW - 1) / ROW;
         AABB bounds = new AABB(origin.getX(), origin.getY() - 1, origin.getZ(),
@@ -141,7 +151,7 @@ public final class Showcase {
         List<String> warnings = new ArrayList<>();
         for (int i = 0; i < stations.size(); i++) {
             ShowcaseStation station = stations.get(i);
-            Pad pad = new Pad(level, origin.offset(i % ROW * STEP, 0, i / ROW * STEP), warnings);
+            Pad pad = new Pad(level, origin.offset(i % ROW * STEP, 0, i / ROW * STEP), warnings, owner);
             pad.prepare(station);
             switch (station) {
                 case LAB -> lab(pad);
@@ -266,9 +276,9 @@ public final class Showcase {
                 card(VatUpgradeItem.Kind.SPEED, 2), card(VatUpgradeItem.Kind.BATCH, 1));
         pad.lab(WEST, 11, 13, MediumTier.BASIC, 16_000);
         pad.sign(WEST, 10, ShowcaseLabel.UP_RATES);
-        pad.vat(4, 10, "cow", ShowcaseLabel.UP_NORMAL).setRateMode(RateMode.NORMAL);
-        pad.vat(8, 10, "cow", ShowcaseLabel.UP_BOOST).setRateMode(RateMode.BOOST);
-        pad.vat(12, 10, "cow", ShowcaseLabel.UP_AUTO).setRateMode(RateMode.AUTO);
+        pad.vat(4, 10, "cow", ShowcaseLabel.UP_NORMAL).setChosenRate(RateMode.NORMAL);
+        pad.vat(8, 10, "cow", ShowcaseLabel.UP_BOOST).setChosenRate(RateMode.BOOST);
+        pad.vat(12, 10, "cow", ShowcaseLabel.UP_AUTO).setChosenRate(RateMode.AUTO);
     }
 
     /** One lab per vat, so each hub's output shows only that vat's drops. */
@@ -335,11 +345,13 @@ public final class Showcase {
         final BlockPos origin;
         final List<String> warnings;
         final List<BlockPos> hubs = new ArrayList<>();
+        final @Nullable Player owner;
 
-        Pad(ServerLevel level, BlockPos origin, List<String> warnings) {
+        Pad(ServerLevel level, BlockPos origin, List<String> warnings, @Nullable Player owner) {
             this.level = level;
             this.origin = origin;
             this.warnings = warnings;
+            this.owner = owner;
         }
 
         BlockPos pos(int x, int y, int z) {
@@ -448,6 +460,9 @@ public final class Showcase {
             GelVatBlockEntity vat = entity(pos, GelVatBlockEntity.class);
             if (vat == null) {
                 return new GelVatBlockEntity(pos, FarmsContent.GEL_VAT.get().defaultBlockState());
+            }
+            if (owner != null) {
+                vat.setOwner(GelVatBlockEntity.ownedBy(owner.getUUID()));
             }
             vat.setSpecimen(
                     SpecimenItem.of(Specimen.fresh(SpecimenKind.MOB, ResourceLocation.withDefaultNamespace(mob))));

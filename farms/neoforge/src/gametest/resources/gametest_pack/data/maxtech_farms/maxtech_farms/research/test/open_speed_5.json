@@ -1,0 +1,9 @@
+{
+  "tab": "test",
+  "branch": "test",
+  "tier": 1,
+  "unlocks": [
+    "maxtech_farms:speed_5"
+  ],
+  "enabled": false
+}

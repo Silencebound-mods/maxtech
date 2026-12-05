@@ -2,9 +2,17 @@ package dev.silencebound.maxtech.farms.neoforge.datagen;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
+import dev.silencebound.maxtech.farms.research.FarmsResearch;
+import dev.silencebound.maxtech.farms.research.ResearchEntries;
+import dev.silencebound.maxtech.lib.api.research.ResearchEntry;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistrySetBuilder;
+import net.minecraft.data.worldgen.BootstrapContext;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.data.loot.BlockLootSubProvider;
 import net.minecraft.data.loot.LootTableProvider;
 import net.minecraft.world.flag.FeatureFlags;
@@ -36,6 +44,15 @@ final class FarmsDataGenerators {
         event.createProvider((output, registries) -> new LootTableProvider(output, Set.of(),
                 List.of(new LootTableProvider.SubProviderEntry(BlockLoot::new, LootContextParamSets.BLOCK)),
                 registries));
+        // The shipped research tree, as entries of the tree's datapack registry.
+        event.createDatapackRegistryObjects(
+                new RegistrySetBuilder().add(FarmsResearch.TREE.registryKey(), FarmsDataGenerators::research));
+    }
+
+    private static void research(BootstrapContext<ResearchEntry> context) {
+        for (Map.Entry<ResourceLocation, ResearchEntry> entry : ResearchEntries.all().entrySet()) {
+            context.register(ResourceKey.create(FarmsResearch.TREE.registryKey(), entry.getKey()), entry.getValue());
+        }
     }
 
     /**

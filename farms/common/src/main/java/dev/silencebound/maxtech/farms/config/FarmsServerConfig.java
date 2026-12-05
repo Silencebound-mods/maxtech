@@ -7,6 +7,7 @@ import dev.silencebound.maxtech.farms.lab.SuccessCurve;
 import dev.silencebound.maxtech.farms.mixer.MixerNumbers;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
+import dev.silencebound.maxtech.farms.research.ResearchSetting;
 import dev.silencebound.maxtech.farms.vat.RateLock;
 import dev.silencebound.maxtech.lib.api.config.ConfigBuilder;
 import dev.silencebound.maxtech.lib.api.config.ConfigFile;
@@ -98,6 +99,8 @@ public final class FarmsServerConfig {
     private static final BooleanSupplier LIMITS_XP_DROPS;
     private static final IntSupplier LIMITS_XP_CAPACITY;
     private static final BooleanSupplier LIMITS_PLAYER_KILL_DROPS;
+    private static final Supplier<ResearchSetting> RESEARCH_MODE;
+    private static final DoubleSupplier RESEARCH_COST_MULTIPLIER;
     /** The last parsed {@code success.curve}, with the text it came from. */
     private static volatile ParsedCurve curve = new ParsedCurve("", null);
 
@@ -298,6 +301,16 @@ public final class FarmsServerConfig {
         LIMITS_PLAYER_KILL_DROPS = BUILDER
                 .comment("Whether player-kill upgrades work; off, gel vats never roll player-kill drops.")
                 .define("playerKillDrops", CONFIG.booleanDefault("limits.playerKillDrops"));
+        BUILDER.pop();
+        BUILDER.push("research");
+        RESEARCH_MODE = BUILDER
+                .comment("How research gates Farms: tree (every cell of the grid is researched on its own), milestones"
+                        + " (only the rows: every cell of a row is free once the row's milestone is reached) or off"
+                        + " (everything is open).")
+                .defineEnum("mode", CONFIG.enumDefault("research.mode", ResearchSetting.class));
+        RESEARCH_COST_MULTIPLIER = BUILDER
+                .comment("Multiplies every research cost and target; 1.0 is the shipped tree, 2.0 costs twice as much.")
+                .defineInRange("costMultiplier", CONFIG.doubleDefault("research.costMultiplier"), 0.01, 100.0);
         BUILDER.pop();
     }
 
@@ -538,6 +551,28 @@ public final class FarmsServerConfig {
             }
         }
         return CONFIG.enumDefault("rates.lockedMode", RateLock.class);
+    }
+
+    /** How research gates Farms ({@code research.mode}); the preset default while none is loaded. */
+    public static ResearchSetting researchMode() {
+        Map<String, Object> overrides = testOverrides;
+        if (!overrides.isEmpty() && overrides.get("research.mode") instanceof String overridden) {
+            return ResearchSetting.valueOf(overridden.toUpperCase(Locale.ROOT));
+        }
+        ConfigFile current = file;
+        if (current != null && current.isLoaded()) {
+            try {
+                return RESEARCH_MODE.get();
+            } catch (IllegalStateException | NullPointerException e) {
+                // Unloaded between isLoaded() and the read (ConfigFile#isLoaded); fall back to the default.
+            }
+        }
+        return CONFIG.enumDefault("research.mode", ResearchSetting.class);
+    }
+
+    /** The multiplier of every research cost and target ({@code research.costMultiplier}). */
+    public static double researchCostMultiplier() {
+        return loadedDouble(RESEARCH_COST_MULTIPLIER, "research.costMultiplier");
     }
 
     /**

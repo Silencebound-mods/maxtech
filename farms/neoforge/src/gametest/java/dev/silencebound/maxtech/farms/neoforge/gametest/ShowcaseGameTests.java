@@ -7,6 +7,8 @@ import dev.silencebound.maxtech.farms.dev.Showcase;
 import dev.silencebound.maxtech.farms.dev.ShowcaseCommand;
 import dev.silencebound.maxtech.farms.dev.ShowcaseStation;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
+import dev.silencebound.maxtech.farms.research.FarmsResearch;
+import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.farms.mixer.MixerBlockEntity;
 import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
 import dev.silencebound.maxtech.farms.vat.VatStatus;
@@ -29,6 +31,7 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -49,6 +52,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class ShowcaseGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_42x4x27");
     private static final String NAME = "showcase_builds_and_clears";
+    private static final String OWNED = "research_showcase_vats_owned";
 
     private ShowcaseGameTests() {
     }
@@ -60,9 +64,56 @@ public final class ShowcaseGameTests {
     }
 
     @SubscribeEvent
+    static void registerOwned(RegisterEvent event) {
+        event.register(GameTestRegistries.TEST_FUNCTION, MaxtechFarms.id(OWNED), () -> ShowcaseGameTests::owned);
+    }
+
+    @SubscribeEvent
+    static void registerOwnedTest(RegisterGameTestsEvent event) {
+        // Research on, in a batch of its own: its build is cleared by area, so the other test's clear never meets it.
+        Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id("showcase_owned"),
+                new FarmsConfigEnvironment("showcase_owned", "research.mode", "tree"));
+        event.registerTest(MaxtechFarms.id(OWNED),
+                new FunctionGameTestInstance(
+                        ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechFarms.id(OWNED)),
+                        new TestData<>(environment, STRUCTURE, 600, 0, true)));
+    }
+
+    /**
+     * With research on, the vats a player's showcase builds are the player's own: the speed III vat counts its card
+     * once the player's team has the cell (a vat nobody owns stays locked), and a vat set to Boost shows that it runs
+     * Normal until then.
+     */
+    @SuppressWarnings("removal") // GameTestHelper's only way to a ServerPlayer with a connection; no replacement yet
+    private static void owned(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .makeMockServerPlayerInLevel(helper);
+        BlockPos origin = ShowcaseCommand.origin(helper.absolutePos(new BlockPos(0, 1, 0)), false);
+        Showcase.Build build = Showcase.build(level, origin, List.of(ShowcaseStation.UPGRADES), player);
+        helper.assertTrue(build.warnings().isEmpty(), "builder warnings: " + build.warnings());
+        BlockPos pad = origin;
+        GelVatBlockEntity speed = vat(helper, pad.offset(5, 0, 4));
+        GelVatBlockEntity boost = vat(helper, pad.offset(8, 0, 10));
+        helper.assertValueEqual(speed.ownerRecord().owner(), player.getUUID(), "the player owns the speed vat");
+        helper.assertValueEqual(boost.ownerRecord().owner(), player.getUUID(), "the player owns the Boost vat");
+        helper.assertValueEqual(speed.lockedCards(), 1, "speed III is not researched yet");
+        helper.assertTrue(boost.isRateLocked(), "the Boost vat runs Normal");
+        Research.grant(Research.team(level.getServer(), FarmsResearch.TREE, player.getUUID()),
+                MaxtechFarms.id("mobs/speed_2"));
+        helper.startSequence().thenWaitUntil(() -> helper.assertValueEqual(speed.lockedCards(), 0, "the card counts"))
+                .thenExecute(() -> {
+                    helper.assertTrue(boost.isRateLocked(), "the Boost vat is still Normal");
+                    level.getServer().getPlayerList().remove(player);
+                    Showcase.clear(level, build.bounds());
+                }).thenSucceed();
+    }
+
+    @SubscribeEvent
     static void register(RegisterGameTestsEvent event) {
         // Its own batch: clearing every build in the level must not meet another test's showcase.
-        Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id("showcase"));
+        Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id("showcase"),
+                new FarmsConfigEnvironment("showcase", "", ""));
         event.registerTest(MaxtechFarms.id(NAME),
                 new FunctionGameTestInstance(
                         ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechFarms.id(NAME)),

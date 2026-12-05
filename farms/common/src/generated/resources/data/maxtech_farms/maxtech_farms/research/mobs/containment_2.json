@@ -1,0 +1,31 @@
+{
+  "any_of": [
+    {
+      "type": "experiment",
+      "inputs": [
+        {
+          "count": 16,
+          "item": "#c:ingots/iron"
+        },
+        {
+          "count": 8,
+          "item": "#c:glass_blocks"
+        }
+      ],
+      "mu": 20000,
+      "ticks": 1200
+    }
+  ],
+  "branch": "containment",
+  "icon": "maxtech_farms:gel_vat",
+  "order": 2,
+  "requires": [
+    "maxtech_farms:mobs/containment_1",
+    "maxtech_farms:mobs/milestone_2"
+  ],
+  "tab": "mobs",
+  "tier": 2,
+  "unlocks": [
+    "maxtech_farms:class_3"
+  ]
+}
