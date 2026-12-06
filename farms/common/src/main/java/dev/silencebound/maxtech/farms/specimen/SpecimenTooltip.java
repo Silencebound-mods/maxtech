@@ -87,8 +87,7 @@ public final class SpecimenTooltip {
         } else {
             tooltip.tag(Component.translatable(specimen.kind().translationKey()), KIND_COLOUR);
         }
-        tooltip.meter(Component.translatable("tooltip.maxtech_farms.specimen.stability"), specimen.stability(), CELLS,
-                STABILITY_COLOUR);
+        value(tooltip, "stability", specimen.stability(), STABILITY_COLOUR);
         value(tooltip, "growth", specimen.growth(), GROWTH_COLOUR);
         value(tooltip, "gain", specimen.gain(), GAIN_COLOUR);
         value(tooltip, "strength", specimen.strength(), STRENGTH_COLOUR);

@@ -126,15 +126,23 @@ public final class DropSummary {
             if (rolls > 1 && chance < 1F) {
                 return false;
             }
-            int[] count = count(entry.get(FUNCTIONS), pool.get(FUNCTIONS));
+            float[] zero = {0F};
+            int[] count = count(entry.get(FUNCTIONS), pool.get(FUNCTIONS), zero);
             if (count == null) {
                 return false;
             }
             String type = string(entry, "type");
             if (type.equals("minecraft:item")) {
                 int max = count[1] * rolls;
-                if (max > 0 && chance > 0) {
-                    out.add(new Drop(string(entry, "name"), count[0] * rolls, max, Math.min(1F, chance)));
+                int min = count[0] * rolls;
+                float shown = chance;
+                if (rolls == 1 && min == 0 && max > 0 && zero[0] >= 0F) {
+                    // A count that can be 0: the chance is that of getting any, the range that of what you then get.
+                    shown *= 1F - zero[0];
+                    min = 1;
+                }
+                if (max > 0 && shown > 0) {
+                    out.add(new Drop(string(entry, "name"), min, max, Math.min(1F, shown)));
                 }
             } else if (type.equals("minecraft:loot_table")) {
                 if (rolls > 1 || count[0] != 1 || count[1] != 1 || entry.get("value") == null
@@ -157,11 +165,14 @@ public final class DropSummary {
 
     /**
      * The count range after {@code entryFunctions} and then {@code poolFunctions}, starting from 1; null when a
-     * function cannot be read.
+     * function cannot be read. {@code zero[0]} gets the chance the count is 0 (after clamping at 0), or -1 when that
+     * cannot be told exactly.
      */
-    private static int @Nullable [] count(@Nullable JsonElement entryFunctions, @Nullable JsonElement poolFunctions) {
+    private static int @Nullable [] count(@Nullable JsonElement entryFunctions, @Nullable JsonElement poolFunctions,
+            float[] zero) {
         int[] range = {1, 1};
-        if (!apply(entryFunctions, range) || !apply(poolFunctions, range)) {
+        zero[0] = 0F;
+        if (!apply(entryFunctions, range, zero) || !apply(poolFunctions, range, zero)) {
             return null;
         }
         range[0] = Math.max(0, range[0]);
@@ -169,7 +180,7 @@ public final class DropSummary {
         return range;
     }
 
-    private static boolean apply(@Nullable JsonElement functions, int[] range) {
+    private static boolean apply(@Nullable JsonElement functions, int[] range, float[] zero) {
         if (functions == null) {
             return true;
         }
@@ -177,14 +188,14 @@ public final class DropSummary {
             return false;
         }
         for (JsonElement element : list) {
-            if (!(element instanceof JsonObject function) || !function(function, range)) {
+            if (!(element instanceof JsonObject function) || !function(function, range, zero)) {
                 return false;
             }
         }
         return true;
     }
 
-    private static boolean function(JsonObject function, int[] range) {
+    private static boolean function(JsonObject function, int[] range, float[] zero) {
         String type = string(function, "function");
         if (NEUTRAL.contains(type)) {
             return true;
@@ -209,6 +220,12 @@ public final class DropSummary {
             }
             JsonElement flag = function.get("add");
             boolean add = flag != null && flag.isJsonPrimitive() && flag.getAsBoolean();
+            if (add) {
+                // Only a count that stays above 0 keeps an exact zero chance (none).
+                zero[0] = zero[0] == 0F && range[0] >= 1 && count[0] >= 0 ? 0F : -1F;
+            } else {
+                zero[0] = zeroChance(function.get("count"));
+            }
             range[0] = add ? range[0] + count[0] : count[0];
             range[1] = add ? range[1] + count[1] : count[1];
             return true;
@@ -222,8 +239,15 @@ public final class DropSummary {
             if (min == null || max == null) {
                 return false;
             }
+            int before = range[0];
+            int beforeMax = range[1];
             range[0] = Math.clamp(range[0], min, Math.max(min, max));
             range[1] = Math.clamp(range[1], min, Math.max(min, max));
+            if (range[0] >= 1) {
+                zero[0] = 0F;
+            } else if (range[0] != before || range[1] != beforeMax) {
+                zero[0] = -1F;
+            }
             return true;
         }
         return false;
@@ -249,6 +273,42 @@ public final class DropSummary {
             return n == null ? null : new int[]{0, Math.max(0, n)};
         }
         return null;
+    }
+
+    /**
+     * The chance a count provider rolls 0 or less: uniform is an integer drawn evenly from its rounded bounds, binomial
+     * counts n trials at chance p; -1 when p cannot be read.
+     */
+    private static float zeroChance(@Nullable JsonElement provider) {
+        Integer exact = constant(provider);
+        if (exact != null) {
+            return exact <= 0 ? 1F : 0F;
+        }
+        if (!(provider instanceof JsonObject object)) {
+            return -1F;
+        }
+        String type = string(object, "type");
+        if (type.equals("minecraft:uniform")) {
+            Integer min = constant(object.get("min"));
+            Integer max = constant(object.get("max"));
+            if (min == null || max == null) {
+                return -1F;
+            }
+            int high = Math.max(min, max);
+            if (min > 0) {
+                return 0F;
+            }
+            return (float) (Math.min(high, 0) - min + 1) / (high - min + 1);
+        }
+        if (type.equals("minecraft:binomial")) {
+            Integer n = constant(object.get("n"));
+            Float p = constantFloat(object.get("p"));
+            if (n == null || p == null) {
+                return -1F;
+            }
+            return (float) Math.pow(1D - Math.clamp(p, 0F, 1F), Math.max(0, n));
+        }
+        return -1F;
     }
 
     /** A constant number provider as the game rounds it to an int; null for anything else. */
