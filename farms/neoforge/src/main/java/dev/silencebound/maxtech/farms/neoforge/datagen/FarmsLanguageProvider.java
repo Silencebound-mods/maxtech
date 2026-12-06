@@ -522,7 +522,6 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("tooltip.maxtech_farms.sampler.speed", "Scan speed");
         add("tooltip.maxtech_farms.sampler.speed_value", "x%s");
         add("tooltip.maxtech_farms.sampler.usage", "Hold use on a mob to take a specimen");
-        add("tooltip.maxtech_farms.specimen.danger_class", "Danger: %s");
         add("tooltip.maxtech_farms.sampler.vial", "Uses one vial from your inventory per sample");
         add("tooltip.maxtech_farms.upgrade.effect", "%s: %s");
         add("tooltip.maxtech_farms.upgrade.usage", "Craft with a sampler to upgrade it");
@@ -531,10 +530,10 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("tooltip.maxtech_farms.vat_upgrade.player_kill", "Skulls and heads: %s%% per kill");
         add("tooltip.maxtech_farms.vat_upgrade.shrink", "Grows a mob too big for the cage shrunk to fit");
         add("tooltip.maxtech_farms.vat_upgrade.usage", "Goes into a gel vat; upgrades of a kind add up");
-        add("tooltip.maxtech_farms.specimen.stability", "Stability %s");
-        add("tooltip.maxtech_farms.specimen.kind", "%s: %s");
-        add("tooltip.maxtech_farms.specimen.no_traits", "none");
-        add("tooltip.maxtech_farms.specimen.traits", "Traits: %s");
-        add("tooltip.maxtech_farms.specimen.values", "Growth %s, Gain %s, Strength %s");
+        add("tooltip.maxtech_farms.specimen.stability", "Stability");
+        add("tooltip.maxtech_farms.specimen.growth", "Growth");
+        add("tooltip.maxtech_farms.specimen.gain", "Gain");
+        add("tooltip.maxtech_farms.specimen.strength", "Strength");
+        add("tooltip.maxtech_farms.specimen.no_traits", "No traits");
     }
 }

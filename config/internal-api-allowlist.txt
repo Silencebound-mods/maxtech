@@ -7,3 +7,8 @@
 :storage:neoforge dev.silencebound.maxtech.lib.api.network.NetworkGraph#releaseProfiling -- GameTest environment: ends the timing acquireProfiling started
 :storage:neoforge dev.silencebound.maxtech.lib.api.research.ResearchData#importLegacy -- GameTest: imports the beta research fixture into the running server's data
 :storage:common dev.silencebound.maxtech.lib.api.logic.LogicRegistry#unregisterForTests -- unit test: NodeIdSpaceTest (moved from Lib with Storage's nodes) registers an addon id per test
+:farms:neoforge dev.silencebound.maxtech.lib.api.text.TooltipLayout -- GameTest: reads the built specimen card's rows (SpecimenCardGameTests)
+:farms:neoforge dev.silencebound.maxtech.lib.api.text.TooltipLayout$Chips -- GameTest: reads the built specimen card's rows (SpecimenCardGameTests)
+:farms:neoforge dev.silencebound.maxtech.lib.api.text.TooltipLayout$Meter -- GameTest: reads the built specimen card's rows (SpecimenCardGameTests)
+:farms:neoforge dev.silencebound.maxtech.lib.api.text.TooltipLayout$Row -- GameTest: reads the built specimen card's rows (SpecimenCardGameTests)
+:farms:neoforge dev.silencebound.maxtech.lib.api.text.TooltipLayout$Tag -- GameTest: reads the built specimen card's rows (SpecimenCardGameTests)

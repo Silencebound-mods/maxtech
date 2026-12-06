@@ -1,14 +1,9 @@
 package dev.silencebound.maxtech.farms.specimen;
 
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
-import dev.silencebound.maxtech.lib.api.text.TooltipBuilder;
-import dev.silencebound.maxtech.lib.api.text.Tooltips;
 import java.util.List;
-import java.util.function.Consumer;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -58,36 +53,10 @@ public class SpecimenItem extends Item {
     @SuppressWarnings("deprecation") // overriding is intended; only calling it is deprecated
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> portLines,
             TooltipFlag flag) {
-        Consumer<Component> builder = portLines::add;
         Specimen specimen = data(stack);
         if (specimen == null) {
             return;
         }
-        TooltipBuilder tooltip = Tooltips.builder();
-        tooltip.line(Component
-                .translatable("tooltip.maxtech_farms.specimen.kind",
-                        Component.translatable(specimen.kind().translationKey()), targetName(specimen))
-                .withStyle(ChatFormatting.GRAY));
-        if (specimen.kind() == SpecimenKind.MOB) {
-            DangerClass danger = DangerClasses.of(specimen.target()).orElse(null);
-            if (danger != null) {
-                tooltip.line(
-                        Component
-                                .translatable("tooltip.maxtech_farms.specimen.danger_class",
-                                        Component.translatable(danger.translationKey()))
-                                .withStyle(ChatFormatting.GRAY));
-            }
-        }
-        tooltip.line(Component.translatable("tooltip.maxtech_farms.specimen.stability", specimen.stability())
-                .withStyle(ChatFormatting.GRAY));
-        tooltip.line(Component.translatable("tooltip.maxtech_farms.specimen.values", specimen.growth(), specimen.gain(),
-                specimen.strength()).withStyle(ChatFormatting.GRAY));
-        Component traits = specimen.traits().isEmpty()
-                ? Component.translatable("tooltip.maxtech_farms.specimen.no_traits")
-                : ComponentUtils.formatList(specimen.traits(),
-                        (SpecimenTrait trait) -> Component.translatable(trait.translationKey()));
-        tooltip.line(
-                Component.translatable("tooltip.maxtech_farms.specimen.traits", traits).withStyle(ChatFormatting.GRAY));
-        tooltip.appendTo(builder);
+        SpecimenTooltip.card(specimen, stack).appendTo(portLines::add);
     }
 }
