@@ -1,7 +1,10 @@
 package dev.silencebound.maxtech.farms.neoforge.datagen;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.material.BedContent;
 import dev.silencebound.maxtech.farms.material.MaterialContent;
+import dev.silencebound.maxtech.farms.material.MineralBed;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.research.FarmsResearch;
 import dev.silencebound.maxtech.farms.research.ResearchEntries;
@@ -22,7 +25,9 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.block.AmethystClusterBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.storage.loot.predicates.LootItemRandomChanceCondition;
 import net.minecraft.world.level.storage.loot.functions.ApplyBonusCount;
 import net.minecraft.world.level.storage.loot.functions.SetItemCountFunction;
 import net.minecraft.world.level.storage.loot.providers.number.UniformGenerator;
@@ -69,6 +74,9 @@ final class FarmsDataGenerators {
      * condition, so like a shulker box an explosion never destroys it or what it holds.
      */
     private static final class BlockLoot extends BlockLootSubProvider {
+        /** Chance of a crystal seed from a small, medium and large bud. */
+        private static final float[] BUD_SEED_CHANCES = {0.05F, 0.1F, 0.2F};
+
         BlockLoot(HolderLookup.Provider registries) {
             super(Set.of(), FeatureFlags.DEFAULT_FLAGS, registries);
         }
@@ -109,6 +117,31 @@ final class FarmsDataGenerators {
             for (var block : MaterialContent.storageBlocks()) {
                 dropSelf(block.get());
             }
+            // Clusters drop a crystal seed (fortune's ore bonus adds more), buds one now and then; silk touch drops
+            // the crystal itself. Living specimens drop only with silk touch or shears; they are for sampling.
+            for (MineralBed bed : MineralBed.values()) {
+                List<RegistryEntry<Block, AmethystClusterBlock>> crystals = BedContent.crystals(bed);
+                for (int size = 0; size < crystals.size(); size++) {
+                    Block crystal = crystals.get(size).get();
+                    add(crystal, size == crystals.size() - 1 ? clusterDrop(crystal) : budDrop(crystal, size));
+                }
+                Block specimen = BedContent.specimen(bed).get();
+                add(specimen, LootTable.lootTable().withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1.0F))
+                        .when(HAS_SHEARS.or(hasSilkTouch())).add(LootItem.lootTableItem(specimen))));
+            }
+        }
+
+        private LootTable.Builder clusterDrop(Block cluster) {
+            HolderLookup.RegistryLookup<Enchantment> enchantments = registries.lookupOrThrow(Registries.ENCHANTMENT);
+            return createSilkTouchDispatchTable(cluster,
+                    applyExplosionDecay(cluster, LootItem.lootTableItem(BedContent.CRYSTAL_SEED.get())
+                            .apply(ApplyBonusCount.addOreBonusCount(enchantments.getOrThrow(Enchantments.FORTUNE)))));
+        }
+
+        private LootTable.Builder budDrop(Block bud, int size) {
+            return createSilkTouchDispatchTable(bud,
+                    applyExplosionCondition(bud, LootItem.lootTableItem(BedContent.CRYSTAL_SEED.get())
+                            .when(LootItemRandomChanceCondition.randomChance(BUD_SEED_CHANCES[size]))));
         }
 
         /** One or two of {@code mineral}, plus fortune's ore bonus; the ore itself with silk touch. */
@@ -129,6 +162,9 @@ final class FarmsDataGenerators {
                 known.add(ore.get());
             }
             for (var block : MaterialContent.storageBlocks()) {
+                known.add(block.get());
+            }
+            for (var block : BedContent.blocks()) {
                 known.add(block.get());
             }
             return known;

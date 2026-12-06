@@ -4,7 +4,8 @@
   "features": [
     "maxtech_farms:zinc_ore",
     "maxtech_farms:phosphorite_ore",
-    "maxtech_farms:vitrium_ore"
+    "maxtech_farms:vitrium_ore",
+    "maxtech_farms:phosphorite_bed"
   ],
   "step": "underground_ores"
 }

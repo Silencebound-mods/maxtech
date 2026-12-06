@@ -20,5 +20,6 @@ final class FarmsBlockTagsProvider extends BlockTagsProvider {
                 FarmsContent.MIXER.get(), FarmsContent.VAT_CAGE.get(), FarmsContent.VAT_CONTROLLER.get(),
                 FarmsContent.EXPERIMENT_BENCH.get());
         MaterialData.blockTags(this::tag);
+        BedData.blockTags(this::tag);
     }
 }

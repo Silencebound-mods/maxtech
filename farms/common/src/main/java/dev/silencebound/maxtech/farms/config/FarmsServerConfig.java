@@ -108,6 +108,9 @@ public final class FarmsServerConfig {
     /** Per ore by {@link FarmsOre#index()}: veins per chunk, vein size, lowest and highest vein centre. */
     private static final IntSupplier[][] WORLDGEN = new IntSupplier[FarmsOre.values().length][4];
     private static final String[][] WORLDGEN_PATHS = new String[FarmsOre.values().length][4];
+    /** Per bed ore by {@link FarmsOre#index()} (null for the others): specimen and cluster chance. */
+    private static final DoubleSupplier[][] BEDS = new DoubleSupplier[FarmsOre.values().length][];
+    private static final String[][] BED_PATHS = new String[FarmsOre.values().length][];
     /** The last parsed {@code success.curve}, with the text it came from. */
     private static volatile ParsedCurve curve = new ParsedCurve("", null);
 
@@ -358,9 +361,42 @@ public final class FarmsServerConfig {
                     CONFIG.intDefault(paths[2]), -2032, 2031);
             values[3] = BUILDER.comment("Highest height (y) of a vein's centre.").defineInRange("maxY",
                     CONFIG.intDefault(paths[3]), -2032, 2031);
+            if (ore.bed()) {
+                String[] bedPaths = {prefix + "specimenChance", prefix + "clusterChance"};
+                BED_PATHS[ore.index()] = bedPaths;
+                BEDS[ore.index()] = new DoubleSupplier[]{BUILDER
+                        .comment("Chance that a bed ore with air above it gets a living specimen on top. Placed as"
+                                + " chunks generate; 0 turns them off.")
+                        .defineInRange("specimenChance", CONFIG.doubleDefault(bedPaths[0]), 0.0, 1.0),
+                        BUILDER.comment("Chance that a bed ore next to air gets a crystal cluster or bud on a cave"
+                                + " surface within a few blocks. Placed as chunks generate; 0 turns them off.")
+                                .defineInRange("clusterChance", CONFIG.doubleDefault(bedPaths[1]), 0.0, 1.0)};
+            }
             BUILDER.pop();
         }
         BUILDER.pop();
+    }
+
+    /**
+     * Chance that an exposed top of the bed ore {@code ore} gets a living specimen
+     * ({@code worldgen.<ore>.specimenChance}); 0 for an ore without a bed.
+     */
+    public static double worldgenSpecimenChance(FarmsOre ore) {
+        return bed(ore, 0);
+    }
+
+    /**
+     * Chance that an exposed bed ore {@code ore} gets a crystal cluster nearby ({@code worldgen.<ore>.clusterChance});
+     * 0 for an ore without a bed.
+     */
+    public static double worldgenClusterChance(FarmsOre ore) {
+        return bed(ore, 1);
+    }
+
+    private static double bed(FarmsOre ore, int value) {
+        DoubleSupplier[] values = BEDS[ore.index()];
+        String[] paths = BED_PATHS[ore.index()];
+        return values == null || paths == null ? 0.0 : loadedDouble(values[value], paths[value]);
     }
 
     /** Veins of {@code ore} per chunk ({@code worldgen.<ore>.veinsPerChunk}); 0 is none. */
