@@ -55,6 +55,11 @@ public final class DropTiers {
             return split == null ? source == LootTable.EMPTY : split.empty();
         }
 
+        /** The common tier's JSON (what a vat without a player-kill card rolls), null when it could not be split. */
+        public @Nullable JsonObject commonJson() {
+            return split == null ? null : split.common();
+        }
+
         /** Every entry's tier, empty for a table that could not be split. */
         public List<LootTiers.Classified> entries() {
             return split == null ? List.of() : split.entries();
@@ -116,14 +121,17 @@ public final class DropTiers {
         if (source == LootTable.EMPTY) {
             return new LootTiers.Split(new JsonObject(), List.of(), List.of(), true);
         }
+        JsonObject json = json(level, source);
+        return json == null ? null : LootTiers.split(json, DropTiers::isPlayerKillDrop);
+    }
+
+    /** {@code table} as JSON, or null when it cannot be written (a mod's loot type without an encoder). */
+    static @Nullable JsonObject json(ServerLevel level, LootTable table) {
         RegistryOps<JsonElement> ops = level.registryAccess().createSerializationContext(JsonOps.INSTANCE);
-        JsonElement json = LootTable.DIRECT_CODEC.encodeStart(ops, source).resultOrPartial(
-                error -> LOGGER.warn("Gel vats roll loot table {} unchanged: {}", source.getLootTableId(), error))
+        JsonElement json = LootTable.DIRECT_CODEC.encodeStart(ops, table).resultOrPartial(
+                error -> LOGGER.warn("Gel vats roll loot table {} unchanged: {}", table.getLootTableId(), error))
                 .orElse(null);
-        if (json == null || !json.isJsonObject()) {
-            return null;
-        }
-        return LootTiers.split(json.getAsJsonObject(), DropTiers::isPlayerKillDrop);
+        return json != null && json.isJsonObject() ? json.getAsJsonObject() : null;
     }
 
     private static boolean isPlayerKillDrop(String itemId) {

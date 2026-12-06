@@ -12,3 +12,8 @@
 :farms:neoforge dev.silencebound.maxtech.lib.api.text.TooltipLayout$Meter -- GameTest: reads the built specimen card's rows (SpecimenCardGameTests)
 :farms:neoforge dev.silencebound.maxtech.lib.api.text.TooltipLayout$Row -- GameTest: reads the built specimen card's rows (SpecimenCardGameTests)
 :farms:neoforge dev.silencebound.maxtech.lib.api.text.TooltipLayout$Tag -- GameTest: reads the built specimen card's rows (SpecimenCardGameTests)
+:farms:neoforge dev.silencebound.maxtech.lib.api.text.TooltipLayout$Check -- GameTest: reads the locked card's and specimen's requirement rows (TooltipCheckGameTests)
+:farms:neoforge dev.silencebound.maxtech.lib.api.text.TooltipLayout$Drop -- GameTest: reads the specimen card's drop rows (TooltipCheckGameTests)
+:farms:neoforge dev.silencebound.maxtech.lib.api.text.TooltipLayout$Heading -- GameTest: reads the specimen card's and locked card's headers (TooltipCheckGameTests)
+:farms:neoforge dev.silencebound.maxtech.lib.api.research.UnlockSnapshots#accept -- GameTest: stands in for the client's research snapshot (TooltipCheckGameTests)
+:farms:neoforge dev.silencebound.maxtech.lib.api.research.UnlockSnapshots#clear -- GameTest: forgets the stand-in snapshot afterwards (TooltipCheckGameTests)

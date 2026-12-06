@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.farms.bench;
 
+import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
+import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.research.FarmsResearch;
 import dev.silencebound.maxtech.farms.research.ResearchSetting;
@@ -39,7 +41,7 @@ import org.jspecify.annotations.Nullable;
  * clicked in the grid), {@code SPEND_POINTS} buys a cell for the owner's team, again only for its members. The numbers
  * travel as data slots, which vanilla sends as shorts: the status, the run's progress in thousandths, the selected and
  * running cells' indices in the tree, the owner's team's Mobs counters (Lib's view carries no progress for Farms'
- * milestone option), the research setting and whether the viewer is a member.
+ * milestone option), the research setting, whether the viewer is a member and the medium in the lab hub's tank.
  */
 public final class ExperimentBenchMenu extends AbstractContainerMenu implements ResearchView.Receiver {
     /** The button id of Start. */
@@ -61,7 +63,10 @@ public final class ExperimentBenchMenu extends AbstractContainerMenu implements 
     public static final int DATA_SETTING = 7;
     /** Data slot: 1 when the viewer is on the owner's team, so may buy cells and press Start. */
     public static final int DATA_MEMBER = 8;
-    private static final int DATA = 9;
+    /** Data slots: mB in the lab hub's tank, low and high 15 bits; 0 without a hub. */
+    public static final int DATA_MEDIUM_LOW = 9;
+    public static final int DATA_MEDIUM_HIGH = 10;
+    private static final int DATA = 11;
     /** The button id that clears the selection. */
     public static final int CLEAR = -2;
     private static final int PIECE_BITS = 15;
@@ -152,6 +157,11 @@ public final class ExperimentBenchMenu extends AbstractContainerMenu implements 
     /** The owner's team's successful cycles in the Mobs tab, as last synced. */
     public long cycles() {
         return (data.get(DATA_CYCLES_LOW) & PIECE) | (long) (data.get(DATA_CYCLES_HIGH) & PIECE) << PIECE_BITS;
+    }
+
+    /** mB of medium in the lab hub's tank, as last synced; 0 without a hub. */
+    public long medium() {
+        return (data.get(DATA_MEDIUM_LOW) & PIECE) | (long) (data.get(DATA_MEDIUM_HIGH) & PIECE) << PIECE_BITS;
     }
 
     /** The different mobs the owner's team cultured, as last synced. */
@@ -366,8 +376,16 @@ public final class ExperimentBenchMenu extends AbstractContainerMenu implements 
                     case OFF -> 2;
                 };
                 case DATA_MEMBER -> bench.isMember(viewer) ? 1 : 0;
+                case DATA_MEDIUM_LOW -> (int) (medium() & PIECE);
+                case DATA_MEDIUM_HIGH -> (int) (medium() >>> PIECE_BITS & PIECE);
                 default -> 0;
             };
+        }
+
+        /** The lab hub's medium, kept within the two 15-bit pieces. */
+        private long medium() {
+            LabHubBlockEntity hub = bench.lab().flatMap(LabNetwork::hub).orElse(null);
+            return hub == null ? 0 : Math.clamp(hub.storage().tank().amount(), 0L, (1L << 30) - 1);
         }
 
         /** The owner's team's Mobs cycles, kept within the two 15-bit pieces. */
