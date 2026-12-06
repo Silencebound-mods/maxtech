@@ -210,7 +210,7 @@ public final class TooltipLayout implements TooltipComponent {
      * after it.
      *
      * @param icon
-     *            the item shown, its count ignored
+     *            the item shown, its count ignored; null for an empty slot
      * @param name
      *            the name
      * @param amount
@@ -220,7 +220,7 @@ public final class TooltipLayout implements TooltipComponent {
      * @param share
      *            the chance from 0 to 1 the bar is filled to; 1 without a chance
      */
-    public record Drop(ItemStack icon, Component name, Component amount, @Nullable Component chance,
+    public record Drop(@Nullable ItemStack icon, Component name, Component amount, @Nullable Component chance,
             double share) implements Row {
     }
 

@@ -198,11 +198,12 @@ public final class TooltipBuilder {
     /**
      * A drop without a chance: drawn as {@code icon}'s item in a slot, {@code name} and the amount at the right edge,
      * 18 pixels high; in a {@link #portrait card} under the portrait at its full width, with every row after it. The
-     * amount is {@code min} when both are equal ("1"), else "min–max" ({@link #RANGE_KEY}); {@code min} is at least 0
-     * and {@code max} at least {@code min}. As text "name amount" ({@link #DROP_KEY}, grey where the name has no colour
-     * of its own). {@code icon}'s count is ignored; the stack is drawn as it is, so don't change it afterwards.
+     * amount is {@code min} when both are equal ("1"), else "min–max" ({@link #RANGE_KEY}); a negative {@code min}
+     * counts as 0 and a {@code max} below {@code min} as {@code min}. A null {@code icon} draws an empty slot. As text
+     * "name amount" ({@link #DROP_KEY}, grey where the name has no colour of its own). A stack's count is ignored; it
+     * is drawn as it is, so don't change it afterwards. A name too wide for the screen ends with an ellipsis.
      */
-    public TooltipBuilder drop(ItemStack icon, Component name, int min, int max) {
+    public TooltipBuilder drop(@Nullable ItemStack icon, Component name, int min, int max) {
         Component amount = amount(min, max);
         return add(new TooltipLayout.Drop(icon, name, amount, null, 1),
                 Component.translatable(DROP_KEY, name, amount).withStyle(ChatFormatting.GRAY));
@@ -210,10 +211,10 @@ public final class TooltipBuilder {
 
     /**
      * A drop with {@code chance} (0 to 1, clamped; NaN counts as 0): as {@link #drop(ItemStack, Component, int, int)}
-     * with a thin bar under the name filled to the chance and the percent after it ({@link #percent}), amber below 1
-     * and green at 1. As text "name amount (percent)" ({@link #DROP_CHANCE_KEY}, grey likewise).
+     * with a thin bar under the name filled to the chance and the percent after it, amber below 1 and green at 1. As
+     * text "name amount (percent)" ({@link #DROP_CHANCE_KEY}, grey likewise).
      */
-    public TooltipBuilder drop(ItemStack icon, Component name, int min, int max, double chance) {
+    public TooltipBuilder drop(@Nullable ItemStack icon, Component name, int min, int max, double chance) {
         double share = share(chance);
         Component amount = amount(min, max);
         Component percent = Component.translatable(PERCENT_KEY, percent(share));
@@ -239,9 +240,9 @@ public final class TooltipBuilder {
     /**
      * {@code chance} (0 to 1, clamped; NaN counts as 0) as a percent number without the sign: whole percents as they
      * are ("80"), else rounded to a tenth ("12.5"); a chance above 0 never reads "0" but "&lt;0.1", and one below 1
-     * never "100" but "99.9". Any thread.
+     * never "100" but "99.9".
      */
-    public static String percent(double chance) {
+    static String percent(double chance) {
         double share = share(chance);
         long tenths = Math.round(share * 1000);
         if (share > 0 && tenths == 0) {

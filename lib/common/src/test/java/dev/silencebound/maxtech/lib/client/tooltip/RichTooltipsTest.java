@@ -263,6 +263,16 @@ class RichTooltipsTest {
     }
 
     @Test
+    void dropAndCheckRowsStayWithinTheScreen() {
+        assertEquals(220, ClientRowTooltip.maxWidth(480), "half the screen less 20");
+        assertEquals(80, ClientRowTooltip.maxWidth(100), "never narrower than a card's text");
+        assertEquals(220 - 21 - 12 - 10, ClientRowTooltip.dropNameRoom(220, 10));
+        assertEquals(220 - 10, ClientRowTooltip.checkRoom(220));
+        assertEquals(220, ClientRowTooltip.dropWidth(ClientRowTooltip.dropNameRoom(220, 10), 10, false));
+        assertEquals(220, ClientRowTooltip.iconLineWidth(ClientRowTooltip.checkRoom(220)));
+    }
+
+    @Test
     void dropsGoUnderTheCardAtFullWidth() {
         Component tag = Component.literal("tag");
         Component leather = Component.literal("Leather");

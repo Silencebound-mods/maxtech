@@ -21,6 +21,7 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 class TooltipBuilderTest {
@@ -293,11 +294,11 @@ class TooltipBuilderTest {
         });
         try {
             List<Component> lines = new ArrayList<>();
-            Tooltips.builder().drop(icon(), Component.literal("Leather"), 0, 2, 0.95)
+            Tooltips.builder().drop(icon(), Component.literal("Leather"), 0, 2, 0.8)
                     .drop(icon(), Component.literal("Beef"), 3, 1)
                     .check(true, Component.literal("Class III researched"))
                     .check(false, Component.literal("Stability 5+")).appendTo(lines::add);
-            assertEquals("Leather 0–2 (95%)", lines.get(0).getString());
+            assertEquals("Leather 0–2 (80%)", lines.get(0).getString());
             assertEquals("Beef 3", lines.get(1).getString(), "max below min is a fixed count");
             assertEquals("✔ Class III researched", lines.get(2).getString());
             assertEquals("✘ Stability 5+", lines.get(3).getString());
@@ -339,9 +340,8 @@ class TooltipBuilderTest {
                 () -> Tooltips.builder().comparesAs(CELLS).drop(icon(), USED, 1, 1).compare("drop", 1));
     }
 
-    /** No stack: ItemStack can't load without the game bootstrapped (plain JUnit); rows only keep their icon. */
-    @SuppressWarnings("NullAway")
-    private static ItemStack icon() {
+    /** No stack: ItemStack can't load without the game bootstrapped (plain JUnit); a null icon is an empty slot. */
+    private static @Nullable ItemStack icon() {
         return null;
     }
 

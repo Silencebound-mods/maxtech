@@ -42,7 +42,7 @@ Tooltips.builder()
         .appendTo(lines);
 ```
 
-- **Drop:** an 18 px row: the item in an 18 x 18 slot, the name 21 px in, the amount grey at the right edge ("1", or "0–2" from `min` to `max`). With a chance (0 to 1) a 4 px bar under the name, filled to it, and the percent after it, 4 px apart; amber below 1, green at 1. Without one, no bar. The row is at least 21 + 56 px wide with a chance. In a card the first drop and every row after it sit under the portrait at the card's full width.
-- **Chance text:** whole percents as they are ("80%"), else to a tenth ("12.5%"); never "0%" for a chance above 0 ("<0.1%") or "100%" below 1 ("99.9%"). `TooltipBuilder.percent` gives the number.
+- **Drop:** an 18 px row: the item in an 18 x 18 slot, the name 21 px in, the amount grey at the right edge ("1", or "0–2" from `min` to `max`). With a chance (0 to 1) a 4 px bar under the name, filled to it, and the percent after it, 4 px apart; amber below 1, green at 1. Without one, no bar. A null icon leaves the slot empty; a negative `min` counts as 0 and a `max` below `min` as `min`. A name or requirement too wide for the screen (half of it, less 20 px) ends with an ellipsis. The row is at least 21 + 56 px wide with a chance. In a card the first drop and every row after it sit under the portrait at the card's full width.
+- **Chance text:** whole percents as they are ("80%"), else to a tenth ("12.5%"); never "0%" for a chance above 0 ("<0.1%") or "100%" below 1 ("99.9%").
 - **Requirement:** a `TICK` (green) or `CROSS` (red) glyph, 3 px, then the text: met lines dimmed (`#7A8088`), unmet ones white, unless the text has its own colour.
 - **Text-only views:** a drop is "Leather 0–2 (80%)" (or "Beef 1–3" without a chance), grey where the name has no colour; a requirement "✔ Class III researched" or "✘ Stability 5+", the mark in the glyph's colour, the text dimmed or white as drawn.
