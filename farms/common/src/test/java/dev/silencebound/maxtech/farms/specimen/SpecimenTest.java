@@ -43,7 +43,7 @@ class SpecimenTest {
     }
 
     @Test
-    void freshSampleIsGenerationOneWithoutTraits() {
+    void freshSampleIsStabilityOneWithoutTraits() {
         Specimen fresh = Specimen.fresh(SpecimenKind.MOB, ZOMBIE);
         assertEquals(new Specimen(SpecimenKind.MOB, ZOMBIE, 1, 1, 1, 1, Set.of()), fresh);
         JsonElement json = Specimen.CODEC.encodeStart(JsonOps.INSTANCE, fresh).getOrThrow();
@@ -78,7 +78,7 @@ class SpecimenTest {
     @Test
     void codecReportsValuesOutOfBoundsAsErrors() {
         for (String bad : List.of("{\"kind\":\"mob\",\"target\":\"minecraft:zombie\",\"growth\":11}",
-                "{\"kind\":\"mob\",\"target\":\"minecraft:zombie\",\"generation\":0}",
+                "{\"kind\":\"mob\",\"target\":\"minecraft:zombie\",\"stability\":0}",
                 "{\"kind\":\"mob\",\"target\":\"minecraft:zombie\",\"traits\":[\"lucky\",\"frugal\",\"hardy\"]}",
                 "{\"kind\":\"plant\",\"target\":\"minecraft:zombie\"}")) {
             assertTrue(Specimen.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(bad)).isError(), bad);

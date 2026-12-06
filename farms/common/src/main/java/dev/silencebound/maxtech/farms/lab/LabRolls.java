@@ -44,7 +44,7 @@ import org.jspecify.annotations.Nullable;
  * due and sleeps until the next one is. A specimen above the class the hub's medium allows ({@link ClassGate}) does not
  * roll, nor does one whose class its vat's team has not researched ({@link GelVat#refreshResearch}, asked once per vat
  * and pass): that vat is left out of the pass and waits for the research, with no timer. Each rolled specimen pays
- * {@link RollCost} from the hub's tank and MU store, then succeeds with the chance of its generation and class
+ * {@link RollCost} from the hub's tank and MU store, then succeeds with the chance of its stability and class
  * ({@link SuccessCurve}); a failed cycle pays too and drops nothing. A success earns the vat's owner research points
  * and counts towards the Mobs tab's milestones, once per vat and pass whatever its batch ({@link CultureCredit}). A
  * success rolls the mob's loot table once per kill (one, or the vat's batch upgrade's kills, which the cycle pays for
@@ -464,8 +464,7 @@ public final class LabRolls extends ScheduledTask {
             if (danger == null || specimen == null) {
                 continue;
             }
-            int chance = curve.chance(specimen.generation(), danger, FarmsServerConfig.successStart(danger),
-                    maxPercent);
+            int chance = curve.chance(specimen.stability(), danger, FarmsServerConfig.successStart(danger), maxPercent);
             if (random.nextInt(SuccessCurve.CERTAIN) < chance) {
                 roll(vat);
                 succeeded++;

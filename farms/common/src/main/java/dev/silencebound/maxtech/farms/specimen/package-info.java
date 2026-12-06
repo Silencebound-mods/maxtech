@@ -1,4 +1,4 @@
-/** The specimen item and its data: what was sampled, generation, values and traits. */
+/** The specimen item and its data: what was sampled, stability, values and traits. */
 @NullMarked
 package dev.silencebound.maxtech.farms.specimen;
 

@@ -15,7 +15,7 @@
       "medium": 8000,
       "mu": 100000,
       "specimen": {
-        "generation": 4
+        "stability": 4
       },
       "ticks": 2400
     }

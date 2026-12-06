@@ -21,8 +21,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  *            ticks of sampling so far, 0 to the sample's length
  * @param done
  *            whether this is the finished sample's payload; all values and the traits are then known
- * @param generation
- *            the specimen's generation, known from the start
+ * @param stability
+ *            the specimen's stability, known from the start
  * @param growth
  *            Growth, or {@link #UNKNOWN} until found
  * @param gain
@@ -34,7 +34,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * @param danger
  *            the mob's danger class level, 1 to 5, known from the start; {@link #NO_CLASS} for none
  */
-public record SamplerScan(int entityId, int ticksUsed, boolean done, int generation, int growth, int gain, int strength,
+public record SamplerScan(int entityId, int ticksUsed, boolean done, int stability, int growth, int gain, int strength,
         int traitMask, int danger) implements CustomPacketPayload {
     /** A value not found yet. */
     public static final int UNKNOWN = 0;
@@ -47,7 +47,7 @@ public record SamplerScan(int entityId, int ticksUsed, boolean done, int generat
             MaxtechFarms.id("sampler_scan"));
     public static final StreamCodec<ByteBuf, SamplerScan> STREAM_CODEC = StreamCodecs.composite(ByteBufCodecs.VAR_INT,
             SamplerScan::entityId, ByteBufCodecs.VAR_INT, SamplerScan::ticksUsed, ByteBufCodecs.BOOL, SamplerScan::done,
-            ByteBufCodecs.VAR_INT, SamplerScan::generation, ByteBufCodecs.VAR_INT, SamplerScan::growth,
+            ByteBufCodecs.VAR_INT, SamplerScan::stability, ByteBufCodecs.VAR_INT, SamplerScan::growth,
             ByteBufCodecs.VAR_INT, SamplerScan::gain, ByteBufCodecs.VAR_INT, SamplerScan::strength,
             ByteBufCodecs.VAR_INT, SamplerScan::traitMask, ByteBufCodecs.VAR_INT, SamplerScan::danger,
             SamplerScan::new);
@@ -81,7 +81,7 @@ public record SamplerScan(int entityId, int ticksUsed, boolean done, int generat
                 mask |= trait.bit();
             }
         }
-        return new SamplerScan(entityId, ticksUsed, done, result.generation(), found >= 1 ? result.growth() : UNKNOWN,
+        return new SamplerScan(entityId, ticksUsed, done, result.stability(), found >= 1 ? result.growth() : UNKNOWN,
                 found >= 2 ? result.gain() : UNKNOWN, found >= 3 ? result.strength() : UNKNOWN, mask, danger);
     }
 
@@ -90,7 +90,7 @@ public record SamplerScan(int entityId, int ticksUsed, boolean done, int generat
      * no traits yet. The client works it out itself; nothing is sent.
      */
     public static SamplerScan preview(int entityId, Specimen result, int danger) {
-        return new SamplerScan(entityId, 0, false, result.generation(), result.growth(), result.gain(),
+        return new SamplerScan(entityId, 0, false, result.stability(), result.growth(), result.gain(),
                 result.strength(), 0, danger);
     }
 

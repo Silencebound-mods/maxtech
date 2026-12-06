@@ -16,7 +16,7 @@
       "mu": 20000,
       "specimen": {
         "class": 2,
-        "generation": 3
+        "stability": 3
       },
       "ticks": 1200
     }

@@ -83,7 +83,7 @@ final class SamplerScreenState {
     final Line percent = new Line();
     /** Charge and vials left. */
     final Line stock = new Line();
-    final Line generation = new Line();
+    final Line stability = new Line();
     /** The target's danger class. */
     final Line danger = new Line();
     /** Whether the class is above every medium, so the class warning shows. */
@@ -97,7 +97,7 @@ final class SamplerScreenState {
     final Line inRange = new Line();
     final Line hint = new Line();
     final Line scanning = new Line();
-    final Line generationLabel = new Line();
+    final Line stabilityLabel = new Line();
     final Line[] valueLabels = {new Line(), new Line(), new Line()};
     final Line pending = new Line();
     final Line traitsLabel = new Line();
@@ -341,9 +341,9 @@ final class SamplerScreenState {
         }
         scanLinesBuilt = true;
         linesScan = current;
-        int gen = current == null ? Specimen.MIN_VALUE : current.generation();
-        generation.set(font, Component.translatable(KEY + "of", gen, Specimen.MAX_GENERATION));
-        doneSummary.set(font, Component.translatable(KEY + "summary", species.text, gen, Specimen.MAX_GENERATION));
+        int gen = current == null ? Specimen.MIN_VALUE : current.stability();
+        stability.set(font, Component.translatable(KEY + "of", gen, Specimen.MAX_STABILITY));
+        doneSummary.set(font, Component.translatable(KEY + "summary", species.text, gen, Specimen.MAX_STABILITY));
         int level = current == null ? SamplerScan.NO_CLASS : current.danger();
         classWarning = SamplerScreen.aboveEveryMedium(level, highestMedium());
         danger.set(font,
@@ -372,7 +372,7 @@ final class SamplerScreenState {
         hint.set(font, Component.literal(Component.translatable(KEY + "hint", Component.keybind("key.use")).getString()
                 .toUpperCase(Locale.ROOT)));
         scanning.set(font, Component.translatable(KEY + "scanning"));
-        generationLabel.set(font, Component.translatable(KEY + "generation"));
+        stabilityLabel.set(font, Component.translatable(KEY + "stability"));
         valueLabels[0].set(font, Component.translatable(KEY + "growth"));
         valueLabels[1].set(font, Component.translatable(KEY + "gain"));
         valueLabels[2].set(font, Component.translatable(KEY + "strength"));

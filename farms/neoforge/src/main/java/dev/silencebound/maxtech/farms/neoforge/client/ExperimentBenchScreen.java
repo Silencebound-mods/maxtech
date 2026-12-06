@@ -284,12 +284,12 @@ public final class ExperimentBenchScreen extends ExtractContainerScreen<Experime
         }
         if (need.dangerClass() > 0) {
             Component danger = Component.translatable(DangerClass.ofLevel(need.dangerClass()).translationKey());
-            return need.generation() > 1
-                    ? Component.translatable(KEY + "specimen.class_generation", danger, need.generation())
+            return need.stability() > 1
+                    ? Component.translatable(KEY + "specimen.class_stability", danger, need.stability())
                     : Component.translatable(KEY + "specimen.class", danger);
         }
-        return need.generation() > 1
-                ? Component.translatable(KEY + "specimen.generation", need.generation())
+        return need.stability() > 1
+                ? Component.translatable(KEY + "specimen.stability", need.stability())
                 : Component.translatable(KEY + "specimen.any");
     }
 

@@ -78,7 +78,7 @@ public class SpecimenItem extends Item {
                                 .withStyle(ChatFormatting.GRAY));
             }
         }
-        tooltip.line(Component.translatable("tooltip.maxtech_farms.specimen.generation", specimen.generation())
+        tooltip.line(Component.translatable("tooltip.maxtech_farms.specimen.stability", specimen.stability())
                 .withStyle(ChatFormatting.GRAY));
         tooltip.line(Component.translatable("tooltip.maxtech_farms.specimen.values", specimen.growth(), specimen.gain(),
                 specimen.strength()).withStyle(ChatFormatting.GRAY));

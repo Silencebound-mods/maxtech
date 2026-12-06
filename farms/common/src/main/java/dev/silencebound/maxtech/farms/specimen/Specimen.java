@@ -15,15 +15,15 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * The data of a specimen item ({@code maxtech_farms:specimen} component): what it was sampled from, its generation, its
+ * The data of a specimen item ({@code maxtech_farms:specimen} component): what it was sampled from, its stability, its
  * values and its traits. Two specimens stack when all of these match (record equality). Immutable; any thread.
  *
  * @param kind
  *            what the specimen was sampled from
  * @param target
  *            the sampled thing's id; for {@link SpecimenKind#MOB} the entity type's id
- * @param generation
- *            breeding generation, {@link #MIN_VALUE} to {@link #MAX_GENERATION}
+ * @param stability
+ *            the value behind the vat cycle success chance, {@link #MIN_VALUE} to {@link #MAX_STABILITY}
  * @param growth
  *            Growth, {@link #MIN_VALUE} to {@link #MAX_VALUE}
  * @param gain
@@ -38,11 +38,11 @@ import net.minecraft.resources.ResourceLocation;
  * @param height
  *            the hitbox height of the sampled mob in blocks, as {@code width}
  */
-public record Specimen(SpecimenKind kind, ResourceLocation target, int generation, int growth, int gain, int strength,
+public record Specimen(SpecimenKind kind, ResourceLocation target, int stability, int growth, int gain, int strength,
         Set<SpecimenTrait> traits, float width, float height) {
     public static final int MIN_VALUE = 1;
     public static final int MAX_VALUE = 10;
-    public static final int MAX_GENERATION = 10;
+    public static final int MAX_STABILITY = 10;
     public static final int MAX_TRAITS = 2;
 
     private static final Codec<Integer> VALUE = Codec.intRange(MIN_VALUE, MAX_VALUE);
@@ -50,13 +50,13 @@ public record Specimen(SpecimenKind kind, ResourceLocation target, int generatio
     private static final Codec<Set<SpecimenTrait>> TRAITS = SpecimenTrait.CODEC.listOf()
             .comapFlatMap(Specimen::traitSet, Specimen::traitList);
 
-    /** Saved form; generation, values and traits may be left out for a fresh sample's 1, 1, 1, 1 and none. */
+    /** Saved form; stability, values and traits may be left out for a fresh sample's 1, 1, 1, 1 and none. */
     public static final Codec<Specimen> CODEC = RecordCodecBuilder
             .create(instance -> instance
                     .group(SpecimenKind.CODEC.fieldOf("kind").forGetter(Specimen::kind),
                             ResourceLocation.CODEC.fieldOf("target").forGetter(Specimen::target),
-                            Codec.intRange(MIN_VALUE, MAX_GENERATION).optionalFieldOf("generation", MIN_VALUE)
-                                    .forGetter(Specimen::generation),
+                            Codec.intRange(MIN_VALUE, MAX_STABILITY).optionalFieldOf("stability", MIN_VALUE)
+                                    .forGetter(Specimen::stability),
                             VALUE.optionalFieldOf("growth", MIN_VALUE).forGetter(Specimen::growth),
                             VALUE.optionalFieldOf("gain", MIN_VALUE).forGetter(Specimen::gain),
                             VALUE.optionalFieldOf("strength", MIN_VALUE).forGetter(Specimen::strength),
@@ -67,15 +67,14 @@ public record Specimen(SpecimenKind kind, ResourceLocation target, int generatio
 
     /** Network form; traits travel as a mask of their bits. */
     public static final StreamCodec<ByteBuf, Specimen> STREAM_CODEC = StreamCodecs.composite(SpecimenKind.STREAM_CODEC,
-            Specimen::kind, ResourceLocation.STREAM_CODEC, Specimen::target, ByteBufCodecs.VAR_INT,
-            Specimen::generation, ByteBufCodecs.VAR_INT, Specimen::growth, ByteBufCodecs.VAR_INT, Specimen::gain,
-            ByteBufCodecs.VAR_INT, Specimen::strength, ByteBufCodecs.VAR_INT.map(Specimen::fromMask, Specimen::toMask),
-            Specimen::traits, ByteBufCodecs.FLOAT, Specimen::width, ByteBufCodecs.FLOAT, Specimen::height,
-            Specimen::new);
+            Specimen::kind, ResourceLocation.STREAM_CODEC, Specimen::target, ByteBufCodecs.VAR_INT, Specimen::stability,
+            ByteBufCodecs.VAR_INT, Specimen::growth, ByteBufCodecs.VAR_INT, Specimen::gain, ByteBufCodecs.VAR_INT,
+            Specimen::strength, ByteBufCodecs.VAR_INT.map(Specimen::fromMask, Specimen::toMask), Specimen::traits,
+            ByteBufCodecs.FLOAT, Specimen::width, ByteBufCodecs.FLOAT, Specimen::height, Specimen::new);
 
     /** Checks the bounds; throws {@link IllegalArgumentException} for a value out of range or too many traits. */
     public Specimen {
-        checkRange("generation", generation, MAX_GENERATION);
+        checkRange("stability", stability, MAX_STABILITY);
         checkRange("growth", growth, MAX_VALUE);
         checkRange("gain", gain, MAX_VALUE);
         checkRange("strength", strength, MAX_VALUE);
@@ -89,9 +88,9 @@ public record Specimen(SpecimenKind kind, ResourceLocation target, int generatio
     }
 
     /** A specimen without a recorded size, which takes its type's default size. */
-    public Specimen(SpecimenKind kind, ResourceLocation target, int generation, int growth, int gain, int strength,
+    public Specimen(SpecimenKind kind, ResourceLocation target, int stability, int growth, int gain, int strength,
             Set<SpecimenTrait> traits) {
-        this(kind, target, generation, growth, gain, strength, traits, 0F, 0F);
+        this(kind, target, stability, growth, gain, strength, traits, 0F, 0F);
     }
 
     /** Whether the sampler recorded the mob's size. */
@@ -101,10 +100,10 @@ public record Specimen(SpecimenKind kind, ResourceLocation target, int generatio
 
     /** This specimen with the sampled mob's hitbox {@code width} x {@code height}. */
     public Specimen withSize(float width, float height) {
-        return new Specimen(kind, target, generation, growth, gain, strength, traits, width, height);
+        return new Specimen(kind, target, stability, growth, gain, strength, traits, width, height);
     }
 
-    /** A fresh sample of {@code target}: generation 1, every value 1, no traits. */
+    /** A fresh sample of {@code target}: stability 1, every value 1, no traits. */
     public static Specimen fresh(SpecimenKind kind, ResourceLocation target) {
         return new Specimen(kind, target, MIN_VALUE, MIN_VALUE, MIN_VALUE, MIN_VALUE, Set.of());
     }

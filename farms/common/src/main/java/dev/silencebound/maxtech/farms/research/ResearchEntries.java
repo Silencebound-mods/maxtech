@@ -101,8 +101,8 @@ public final class ResearchEntries {
         return new ExperimentOption(List.of(inputs), ticks, mu, medium, Optional.of(specimen));
     }
 
-    private static ExperimentOption.SpecimenNeed need(int dangerClass, int generation) {
-        return new ExperimentOption.SpecimenNeed(dangerClass, generation);
+    private static ExperimentOption.SpecimenNeed need(int dangerClass, int stability) {
+        return new ExperimentOption.SpecimenNeed(dangerClass, stability);
     }
 
     private static ExperimentOption.Input input(String tag, int count) {
