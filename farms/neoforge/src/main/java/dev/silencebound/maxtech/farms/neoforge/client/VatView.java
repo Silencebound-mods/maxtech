@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.farms.neoforge.client;
 
-import dev.silencebound.maxtech.farms.vat.VatCageBlockEntity;
+import dev.silencebound.maxtech.farms.vat.VatControllerBlockEntity;
 import dev.silencebound.maxtech.farms.vat.VatPanel;
 import dev.silencebound.maxtech.farms.vat.VatSizes;
 import dev.silencebound.maxtech.lib.api.client.hologram.HologramPanel;
@@ -12,13 +12,16 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Slime;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
 /**
- * One gel vat's client state, kept in its core block entity's render data until the block is removed or unloaded: the
- * specimen's mob, made once per specimen and never added to the level, and the hologram panel with its laid-out lines,
- * made again only when the vat sends new values. Client render thread only.
+ * One gel vat's client state, kept in its controller's render data until the block is removed or unloaded: the
+ * specimen's mob, made once per specimen and never added to the level, with its spawn egg for the controller's screen,
+ * and the hologram panel with its laid-out lines, made again only when the vat sends new values. Client render thread
+ * only.
  */
 final class VatView {
     /** Farms' mint, the running collar's colour, RGB. */
@@ -28,6 +31,8 @@ final class VatView {
     private @Nullable VatPanel source;
     private VatHologram.Layout layout = VatHologram.Layout.NONE;
     private @Nullable Entity mob;
+    /** The mob's spawn egg, the icon on the controller's screen; empty without one. */
+    private ItemStack icon = ItemStack.EMPTY;
     private @Nullable ResourceLocation mobId;
     private float mobWidth = -1;
     private float mobHeight = -1;
@@ -40,13 +45,14 @@ final class VatView {
     private float centreX;
     private float centreZ;
     private float floorY;
+    private float topY;
     private float measuredYaw = Float.NaN;
 
     private VatView() {
     }
 
     /** {@code cage}'s view, made the first time. */
-    static VatView of(VatCageBlockEntity cage) {
+    static VatView of(VatControllerBlockEntity cage) {
         if (cage.renderData() instanceof VatView existing) {
             return existing;
         }
@@ -72,6 +78,8 @@ final class VatView {
             mobWidth = panel.width();
             mobHeight = panel.height();
             mob = type == null ? null : specimen(type, level, panel.width());
+            SpawnEggItem egg = type == null ? null : SpawnEggItem.byId(type);
+            icon = egg == null ? ItemStack.EMPTY : new ItemStack(egg);
             facing = Float.NaN;
             measuredYaw = Float.NaN;
             // A mob no tag sizes (a modded one) has only its hitbox's box; turned by 45 degrees its model has the
@@ -153,6 +161,7 @@ final class VatView {
         centreX = (bounds.minX() + bounds.maxX()) / 2;
         centreZ = (bounds.minZ() + bounds.maxZ()) / 2;
         floorY = bounds.minY();
+        topY = bounds.maxY();
     }
 
     float centreX() {
@@ -165,6 +174,16 @@ final class VatView {
 
     float floorY() {
         return floorY;
+    }
+
+    /** The top of the mob's drawn model, measured with {@link #floorY}. */
+    float topY() {
+        return topY;
+    }
+
+    /** The mob's spawn egg for the controller's screen; empty for none. */
+    ItemStack icon() {
+        return icon;
     }
 
     /** The specimen's mob; null for an empty vat or a mob this client cannot make. */
