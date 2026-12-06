@@ -34,9 +34,9 @@ public final class SamplerScreen {
 
     /**
      * The problem with a target the sampler refuses with {@code refusal} (null for none) at the given range; null when
-     * the target is not scannable at all (anything that is not a mob, or a dead one), so the glass stays clear. Players
-     * and bosses are scannable but not samplable (a boss has its own problem); a target out of range comes before a
-     * missing charge, and a missing charge before a missing vial.
+     * the target is not scannable at all (anything that is not a mob, or a dead one), so the glass stays clear.
+     * Players, babies and bosses are scannable but not samplable (a boss has its own problem); a target out of range
+     * comes before a missing charge, and a missing charge before a missing vial.
      */
     public static @Nullable Problem problem(SamplerItem.@Nullable Refusal refusal, boolean inRange) {
         if (refusal == SamplerItem.Refusal.NOT_A_MOB) {
@@ -45,7 +45,7 @@ public final class SamplerScreen {
         if (refusal == SamplerItem.Refusal.BOSS) {
             return Problem.BOSS;
         }
-        if (refusal == SamplerItem.Refusal.PLAYER) {
+        if (refusal == SamplerItem.Refusal.PLAYER || refusal == SamplerItem.Refusal.BABY) {
             return Problem.NOT_SAMPLABLE;
         }
         if (!inRange) {

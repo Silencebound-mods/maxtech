@@ -82,7 +82,6 @@ public final class VatCageGameTests {
             Map.entry("vat_cage_exact_sizes", new Test(VatCageGameTests::exactSizes, "", "")),
             Map.entry("vat_cage_wrong_size_idles", new Test(VatCageGameTests::wrongSizeIdles, "", "")),
             Map.entry("vat_cage_not_a_box_idles", new Test(VatCageGameTests::notABoxIdles, "", "")),
-            Map.entry("vat_cage_baby_zombie", new Test(VatCageGameTests::babyZombie, "", "")),
             Map.entry("vat_cage_oversized_shrinks", new Test(VatCageGameTests::oversizedShrinks, ";vat.maxSize", ";1")),
             Map.entry("vat_cage_size_override", new Test(VatCageGameTests::sizeOverride, "", "")),
             Map.entry("vat_cage_model_size", new Test(VatCageGameTests::modelSize, "", "")),
@@ -353,25 +352,6 @@ public final class VatCageGameTests {
                 .thenExecute(() -> helper.setBlock(VAT.offset(2, 0, -2), FarmsContent.VAT_CAGE.get()))
                 .thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "the full box starts a cycle"))
                 .thenSucceed();
-    }
-
-    /** A sampled baby zombie needs 1x1x1; an adult's sample needs 1x1x2. */
-    private static void babyZombie(GameTestHelper helper) {
-        Zombie baby = helper.spawn(EntityType.ZOMBIE, VAT.east(3).above());
-        baby.setBaby(true);
-        ItemStack babySample = SpecimenItem.of(SamplerItem.specimenOf(baby));
-        Zombie adult = helper.spawn(EntityType.ZOMBIE, VAT.east(3).above());
-        ItemStack adultSample = SpecimenItem.of(SamplerItem.specimenOf(adult));
-        GelVat vat = RollGameTests.cage(helper, VAT, 1, 1, 1, -1);
-        vat.setSpecimen(babySample);
-        helper.assertTrue(vat.fits(), "a baby zombie fits 1x1x1");
-        vat.take();
-        vat.setSpecimen(adultSample);
-        helper.assertFalse(vat.fits(), "an adult zombie does not");
-        helper.assertValueEqual(vat.neededSize().orElseThrow(), new VatSize(1, 2), "an adult's size");
-        baby.discard();
-        adult.discard();
-        helper.succeed();
     }
 
     /**

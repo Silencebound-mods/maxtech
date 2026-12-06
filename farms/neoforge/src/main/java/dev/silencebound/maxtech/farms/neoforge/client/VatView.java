@@ -24,8 +24,6 @@ import org.jspecify.annotations.Nullable;
 final class VatView {
     /** Farms' mint, the running collar's colour, RGB. */
     static final int MINT = 0x6EF0C0;
-    /** A recorded hitbox this much lower than the type's marks a baby (babies are half as tall). */
-    private static final float BABY_SHARE = 0.75F;
 
     final HologramPanel hologram = new HologramPanel().colour(MINT).scanlines(true);
     private @Nullable VatPanel source;
@@ -74,7 +72,7 @@ final class VatView {
             mobId = id;
             mobWidth = panel.width();
             mobHeight = panel.height();
-            mob = type == null ? null : specimen(type, level, panel.width(), panel.height());
+            mob = type == null ? null : specimen(type, level, panel.width());
             facing = Float.NaN;
             measuredYaw = Float.NaN;
             // A mob no tag sizes (a modded one) has only its hitbox's box; turned by 45 degrees its model has the
@@ -89,10 +87,9 @@ final class VatView {
     }
 
     /**
-     * A mob of {@code type} as the sampler saw it: a baby when the recorded hitbox is well below the type's, a slime or
-     * magma cube of the recorded size.
+     * A mob of {@code type} as the sampler saw it: a slime or magma cube of the recorded size.
      */
-    private static @Nullable Entity specimen(EntityType<?> type, Level level, float width, float height) {
+    private static @Nullable Entity specimen(EntityType<?> type, Level level, float width) {
         Entity made = type.create(level);
         if (made == null) {
             return null;
@@ -101,8 +98,6 @@ final class VatView {
             if (width > 0) {
                 slime.setSize(Math.max(1, Math.round(width / type.getDimensions().width())), false);
             }
-        } else if (made instanceof Mob baby && height > 0 && height < type.getDimensions().height() * BABY_SHARE) {
-            baby.setBaby(true);
         }
         return made;
     }

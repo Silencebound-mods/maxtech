@@ -134,7 +134,6 @@ public final class VatSizeTool {
             VatSize model = VatSize.of(Math.max(hitWidth, footprint - SLACK), height);
             LOG.info("[vat_sizes] {}: hitbox {} x {} ({}), model {} x {} x {} high ({})", id, hitWidth, hitHeight,
                     hitbox.text(), bounds.maxX() - bounds.minX(), bounds.maxZ() - bounds.minZ(), tall, model.text());
-            logBaby(minecraft, level, bounds, type, id);
             if (!hitbox.fits(cap) || model.equals(hitbox)) {
                 continue;
             }
@@ -151,24 +150,6 @@ public final class VatSizeTool {
             return "vat_sizes failed: " + e.getMessage();
         }
         return "vat_sizes wrote " + tags + " to " + out;
-    }
-
-    /** Logs the model size of {@code type}'s baby, for comparing babies with their adults' tags. */
-    private static void logBaby(Minecraft minecraft, Level level, ModelBounds bounds, EntityType<?> type,
-            ResourceLocation id) {
-        if (!(type.create(level) instanceof Mob baby)) {
-            return;
-        }
-        baby.setBaby(true);
-        if (!baby.isBaby()) {
-            return;
-        }
-        face(baby);
-        if (bounds.measure(minecraft.getEntityRenderDispatcher(), baby, 0F)) {
-            LOG.info("[vat_sizes] {} baby: hitbox {} x {}, model {} x {} x {} high", id, baby.getBbWidth(),
-                    baby.getBbHeight(), bounds.maxX() - bounds.minX(), bounds.maxZ() - bounds.minZ(),
-                    bounds.maxY() - bounds.minY());
-        }
     }
 
     /** Turns {@code entity} to face south, as {@link VatView#face} turns a vat's mob. */

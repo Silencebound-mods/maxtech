@@ -39,6 +39,7 @@ class SamplerScreenTest {
         assertEquals(Problem.NONE, SamplerScreen.problem(null, true));
         assertEquals(Problem.BOSS, SamplerScreen.problem(SamplerItem.Refusal.BOSS, false));
         assertEquals(Problem.NOT_SAMPLABLE, SamplerScreen.problem(SamplerItem.Refusal.PLAYER, true));
+        assertEquals(Problem.NOT_SAMPLABLE, SamplerScreen.problem(SamplerItem.Refusal.BABY, true));
         assertEquals(Problem.OUT_OF_RANGE, SamplerScreen.problem(SamplerItem.Refusal.NO_CHARGE, false));
         assertEquals(Problem.OUT_OF_RANGE, SamplerScreen.problem(null, false));
         assertEquals(Problem.NO_CHARGE, SamplerScreen.problem(SamplerItem.Refusal.NO_CHARGE, true));

@@ -480,6 +480,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("message.maxtech_farms.gel_vat.refused", "Only mob specimens can be cultured in a gel vat");
         add("message.maxtech_farms.fluid_port.no_hub", "No lab hub on these lab tubes");
         add("message.maxtech_farms.sampler.boss", "Bosses can't be sampled");
+        add("message.maxtech_farms.sampler.baby", "This mob must be fully grown");
         add("message.maxtech_farms.sampler.no_charge", "The sampler needs charge");
         add("message.maxtech_farms.sampler.no_vial", "The sampler needs a vial in your inventory");
         add("message.maxtech_farms.sampler.range_locked", "Out of reach: the range upgrade needs research");

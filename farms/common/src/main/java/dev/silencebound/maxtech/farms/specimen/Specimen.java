@@ -33,8 +33,8 @@ import net.minecraft.resources.ResourceLocation;
  * @param traits
  *            at most {@link #MAX_TRAITS} traits; kept as an unmodifiable copy
  * @param width
- *            the hitbox width of the sampled mob in blocks, as the sampler saw it (a baby's is smaller); 0 when not
- *            recorded, and the type's default size applies
+ *            the hitbox width of the sampled mob in blocks, as the sampler saw it (a small slime's is smaller); 0 when
+ *            not recorded, and the type's default size applies
  * @param height
  *            the hitbox height of the sampled mob in blocks, as {@code width}
  */

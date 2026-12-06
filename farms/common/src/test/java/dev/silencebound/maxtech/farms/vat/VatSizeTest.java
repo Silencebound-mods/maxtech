@@ -17,7 +17,7 @@ class VatSizeTest {
         assertEquals(new VatSize(1, 3), VatSize.of(0.6F, 2.9F), "enderman");
         assertEquals(new VatSize(3, 1), VatSize.of(1.4F, 0.9F), "spider");
         assertEquals(new VatSize(5, 4), VatSize.of(4.0F, 4.0F), "ghast");
-        assertEquals(new VatSize(1, 1), VatSize.of(0.3F, 0.975F), "baby zombie");
+        assertEquals(new VatSize(1, 2), VatSize.of(0.6F, 1.95F), "zombie");
     }
 
     @Test
