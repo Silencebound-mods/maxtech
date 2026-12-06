@@ -1,0 +1,119 @@
+name: Pages
+
+# Publishes the public site at https://silencebound-mods.github.io/maxtech/ : the docs site (wiki/mkdocs.yml) with the
+# player guide (guide-site.yml) under guide/<mod>/, one folder per version. mike commits each version to the gh-pages
+# branch (.github/scripts/pages-publish.sh); the deploy job then uploads that branch to GitHub Pages.
+# Run on main it publishes dev; run on a v* tag it publishes that release (alias latest when it is the newest).
+# Manual runs only until the owner allows publishing; never for pull requests.
+on:
+  workflow_dispatch:
+
+# One run per ref at a time; a newer run on main replaces an older one, tag runs are never cancelled.
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  guide:
+    name: guide
+    uses: ./.github/workflows/guide-site.yml
+
+  publish:
+    name: publish
+    needs: guide
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      # mike pushes the version to the gh-pages branch.
+      contents: write
+    env:
+      DISABLE_MKDOCS_2_WARNING: 'true'
+      NO_MKDOCS_2_WARNING: '1'
+    steps:
+      - name: Version
+        id: version
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          case "$REF" in
+            refs/heads/main) version=dev ;;
+            refs/tags/v*) version="${REF#refs/tags/v}" ;;
+            *) echo "::error::Pages publishes only main (dev) and v* tags, not $REF."; exit 1 ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: wiki/requirements.txt
+
+      - name: Install MkDocs and mike
+        run: pip install -r wiki/requirements.txt
+
+      - name: Set up Gradle
+        uses: ./.github/actions/gradle
+
+      - name: Lib api Javadoc
+        run: ./gradlew :lib:neoforge:apiJavadoc --no-daemon
+
+      - name: Download the guide
+        uses: actions/download-artifact@v8
+        with:
+          name: guide-site
+          path: build/guide-site
+
+      - name: Publish the version to gh-pages
+        env:
+          MAXTECH_GUIDE_SITE: build/guide-site
+          PAGES_SOURCE: ${{ github.sha }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python scripts/wiki/build.py --javadoc lib/neoforge/build/docs/apiJavadoc
+          bash .github/scripts/pages-publish.sh deploy "$VERSION"
+
+  deploy:
+    name: deploy
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Deploys never overlap. Each uploads gh-pages as it is when the job starts, so a pending deploy that a newer one
+    # replaces loses nothing.
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Site from gh-pages
+        run: bash .github/scripts/pages-publish.sh assemble _site
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

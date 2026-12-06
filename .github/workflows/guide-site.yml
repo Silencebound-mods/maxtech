@@ -1,15 +1,17 @@
 name: Guide site
 
 # Builds the guide website from the in-game guide and checks it; the site is uploaded as the `guide-site` artifact
-# (guide/<mod>/ inside). Publishing on GitHub Pages is a separate step, not here. How the site is built: the guide
-# website section of storage/neoforge/build.gradle.kts. Runs on manual runs and v* tags, never for pull requests.
+# (guide/<mod>/ inside). pages.yml calls it and publishes the site with the docs. How the site is built: the guide
+# website section of storage/neoforge/build.gradle.kts. Runs on manual runs, v* tags and calls, never for pull requests.
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
+  workflow_call:
 
+# github.workflow is the caller's name in a call, so a Pages run and a run of this file never cancel each other.
 concurrency:
-  group: guide-site-${{ github.ref }}
+  group: guide-site-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
