@@ -89,6 +89,7 @@ final class FarmsModelProvider {
             fluid(NutrientFluids.ENRICHED_BLOCK.get());
             fluid(NutrientFluids.ADVANCED_BLOCK.get());
             MaterialData.blockModels(this);
+            BedData.blockModels(this);
         }
 
         private void fluid(Block fluid) {
@@ -120,6 +121,7 @@ final class FarmsModelProvider {
             SamplerModels.generate(this);
             basicItem(FarmsContent.SPECIMEN.get());
             MaterialData.itemModels(this);
+            BedData.itemModels(this);
             basicItem(FarmsContent.CANISTER_SMALL.get());
             basicItem(FarmsContent.CANISTER_MEDIUM.get());
             basicItem(FarmsContent.CANISTER_LARGE.get());

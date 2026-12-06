@@ -1,6 +1,9 @@
 {
   "type": "neoforge:add_features",
   "biomes": "#minecraft:is_end",
-  "features": "maxtech_farms:void_salt_ore",
+  "features": [
+    "maxtech_farms:void_salt_ore",
+    "maxtech_farms:void_salt_bed"
+  ],
   "step": "underground_ores"
 }

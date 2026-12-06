@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.farms;
 
 import dev.silencebound.maxtech.farms.config.FarmsClientConfig;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
+import dev.silencebound.maxtech.farms.material.BedContent;
 import dev.silencebound.maxtech.farms.material.MaterialContent;
 import dev.silencebound.maxtech.farms.material.MaterialWorldgen;
 import dev.silencebound.maxtech.farms.hub.HubMenu;
@@ -38,6 +39,7 @@ public final class MaxtechFarms {
         FarmsResearch.init();
         FarmsContent.init();
         MaterialContent.init();
+        BedContent.init();
         MaterialWorldgen.init();
         NutrientFluids.init();
         MixerRecipes.init();

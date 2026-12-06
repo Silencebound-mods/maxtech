@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.farms.material.FarmsOre;
 import dev.silencebound.maxtech.farms.material.MaterialContent;
 import dev.silencebound.maxtech.farms.material.MaterialTags;
 import dev.silencebound.maxtech.farms.material.MaterialWorldgen;
+import dev.silencebound.maxtech.farms.material.MineralBed;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -46,8 +47,8 @@ import net.neoforged.neoforge.common.world.BiomeModifiers;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 /**
- * Datagen for Farms' metals and bed ores (FM4 item 1): models, names, tags, recipes and worldgen. The providers call in
- * here; ore loot is in {@link FarmsDataGenerators}.
+ * Datagen for Farms' metals and bed ores (FM4 item 1): models, names, tags, recipes and worldgen, the mineral beds'
+ * features (item 2) included. The providers call in here; ore loot is in {@link FarmsDataGenerators}.
  */
 final class MaterialData {
     /** One biome modifier per dimension. */
@@ -148,6 +149,14 @@ final class MaterialData {
             add.accept(section + ".minY.tooltip", "Lowest height of a vein's centre.");
             add.accept(section + ".maxY", "Highest y");
             add.accept(section + ".maxY.tooltip", "Highest height of a vein's centre.");
+            if (ore.bed()) {
+                add.accept(section + ".specimenChance", "Living specimen chance");
+                add.accept(section + ".specimenChance.tooltip",
+                        "Chance that an ore with air above it gets a living specimen. New chunks only.");
+                add.accept(section + ".clusterChance", "Crystal chance");
+                add.accept(section + ".clusterChance.tooltip",
+                        "Chance that an ore next to air gets a crystal on a cave surface nearby. New chunks only.");
+            }
         }
     }
 
@@ -309,6 +318,10 @@ final class MaterialData {
             context.register(MaterialWorldgen.configured(feature.get().ore()),
                     new ConfiguredFeature<>(feature.get(), NoneFeatureConfiguration.INSTANCE));
         }
+        for (var feature : MaterialWorldgen.beds()) {
+            context.register(MaterialWorldgen.configured(feature.get().bed()),
+                    new ConfiguredFeature<>(feature.get(), NoneFeatureConfiguration.INSTANCE));
+        }
     }
 
     private static void placedFeatures(BootstrapContext<PlacedFeature> context) {
@@ -318,24 +331,33 @@ final class MaterialData {
                             context.lookup(Registries.CONFIGURED_FEATURE).getOrThrow(MaterialWorldgen.configured(ore)),
                             List.of()));
         }
+        for (MineralBed bed : MineralBed.values()) {
+            context.register(MaterialWorldgen.placed(bed),
+                    new PlacedFeature(
+                            context.lookup(Registries.CONFIGURED_FEATURE).getOrThrow(MaterialWorldgen.configured(bed)),
+                            List.of()));
+        }
     }
 
+    /** Each dimension's ores, then its mineral bed, which decorates the bed ore placed just before it. */
     private static void biomeModifiers(BootstrapContext<BiomeModifier> context) {
         modifier(context, OVERWORLD_ORES, BiomeTags.IS_OVERWORLD, GenerationStep.Decoration.UNDERGROUND_ORES,
-                FarmsOre.ZINC, FarmsOre.PHOSPHORITE, FarmsOre.VITRIUM);
+                MineralBed.PHOSPHORITE, FarmsOre.ZINC, FarmsOre.PHOSPHORITE, FarmsOre.VITRIUM);
         // Vanilla's nether ores sit in the underground decoration step.
         modifier(context, NETHER_ORES, BiomeTags.IS_NETHER, GenerationStep.Decoration.UNDERGROUND_DECORATION,
-                FarmsOre.CINDERITE);
-        modifier(context, END_ORES, BiomeTags.IS_END, GenerationStep.Decoration.UNDERGROUND_ORES, FarmsOre.VOID_SALT);
+                MineralBed.CINDERITE, FarmsOre.CINDERITE);
+        modifier(context, END_ORES, BiomeTags.IS_END, GenerationStep.Decoration.UNDERGROUND_ORES, MineralBed.VOID_SALT,
+                FarmsOre.VOID_SALT);
     }
 
     private static void modifier(BootstrapContext<BiomeModifier> context, ResourceKey<BiomeModifier> key,
-            TagKey<Biome> biomes, GenerationStep.Decoration step, FarmsOre... ores) {
+            TagKey<Biome> biomes, GenerationStep.Decoration step, MineralBed bed, FarmsOre... ores) {
         var placed = context.lookup(Registries.PLACED_FEATURE);
         var features = new ArrayList<Holder<PlacedFeature>>();
         for (FarmsOre ore : ores) {
             features.add(placed.getOrThrow(MaterialWorldgen.placed(ore)));
         }
+        features.add(placed.getOrThrow(MaterialWorldgen.placed(bed)));
         context.register(key, new BiomeModifiers.AddFeaturesBiomeModifier(
                 context.lookup(Registries.BIOME).getOrThrow(biomes), HolderSet.direct(features), step));
     }

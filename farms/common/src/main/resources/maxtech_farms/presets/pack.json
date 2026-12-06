@@ -93,6 +93,8 @@
   "worldgen.phosphorite.veinSize": 10,
   "worldgen.phosphorite.minY": -32,
   "worldgen.phosphorite.maxY": 48,
+  "worldgen.phosphorite.specimenChance": 0.35,
+  "worldgen.phosphorite.clusterChance": 0.25,
   "worldgen.vitrium.veinsPerChunk": 4,
   "worldgen.vitrium.veinSize": 6,
   "worldgen.vitrium.minY": -64,
@@ -101,8 +103,12 @@
   "worldgen.cinderite.veinSize": 8,
   "worldgen.cinderite.minY": 10,
   "worldgen.cinderite.maxY": 117,
+  "worldgen.cinderite.specimenChance": 0.1,
+  "worldgen.cinderite.clusterChance": 0.08,
   "worldgen.voidSalt.veinsPerChunk": 8,
   "worldgen.voidSalt.veinSize": 8,
   "worldgen.voidSalt.minY": 0,
-  "worldgen.voidSalt.maxY": 80
+  "worldgen.voidSalt.maxY": 80,
+  "worldgen.voidSalt.specimenChance": 0.3,
+  "worldgen.voidSalt.clusterChance": 0.25
 }

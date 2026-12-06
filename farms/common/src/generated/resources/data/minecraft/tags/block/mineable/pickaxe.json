@@ -15,6 +15,18 @@
     "maxtech_farms:void_salt_ore",
     "maxtech_farms:zinc_block",
     "maxtech_farms:vitrium_block",
-    "maxtech_farms:cinderite_block"
+    "maxtech_farms:cinderite_block",
+    "maxtech_farms:small_phosphorite_bud",
+    "maxtech_farms:medium_phosphorite_bud",
+    "maxtech_farms:large_phosphorite_bud",
+    "maxtech_farms:phosphorite_cluster",
+    "maxtech_farms:small_cinderite_bud",
+    "maxtech_farms:medium_cinderite_bud",
+    "maxtech_farms:large_cinderite_bud",
+    "maxtech_farms:cinderite_cluster",
+    "maxtech_farms:small_void_crystal_bud",
+    "maxtech_farms:medium_void_crystal_bud",
+    "maxtech_farms:large_void_crystal_bud",
+    "maxtech_farms:void_crystal_cluster"
   ]
 }
