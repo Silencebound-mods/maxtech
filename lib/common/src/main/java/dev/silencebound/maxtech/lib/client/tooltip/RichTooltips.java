@@ -177,6 +177,7 @@ public final class RichTooltips {
             out.add(Either.right(new FrameTooltip(theme)));
         }
         boolean compared = false;
+        boolean first = !(theme != null && accentFrame);
         for (TooltipLayout.Row row : rows) {
             @Nullable
             Component diff = null;
@@ -192,8 +193,9 @@ public final class RichTooltips {
             if (row instanceof TooltipLayout.Text line && diff == null) {
                 out.add(Either.left(line.text()));
             } else {
-                out.add(Either.right(new RowTooltip(row, theme, diff)));
+                out.add(Either.right(new RowTooltip(row, theme, diff, first)));
             }
+            first = false;
         }
         if (compared && footer != null) {
             out.add(Either.left(footer));
@@ -228,11 +230,17 @@ public final class RichTooltips {
      *            what it shows
      * @param theme
      *            the tooltip's accent, for progress bars and pips; null without one
+     * @param first
+     *            whether it is the tooltip's first row, which a header row leaves without its gap above
      */
-    public record RowTooltip(TooltipLayout.Row row, @Nullable AccentTheme theme,
-            @Nullable Component diff) implements TooltipComponent {
+    public record RowTooltip(TooltipLayout.Row row, @Nullable AccentTheme theme, @Nullable Component diff,
+            boolean first) implements TooltipComponent {
+        public RowTooltip(TooltipLayout.Row row, @Nullable AccentTheme theme, @Nullable Component diff) {
+            this(row, theme, diff, false);
+        }
+
         public RowTooltip(TooltipLayout.Row row, @Nullable AccentTheme theme) {
-            this(row, theme, null);
+            this(row, theme, null, false);
         }
     }
 

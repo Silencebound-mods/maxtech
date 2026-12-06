@@ -93,6 +93,8 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
     static final int CHANCE_TEXT_Y = 10;
     static final int SLOT_EDGE = 0xFF3A4048;
     static final int SLOT_FACE = 0xFF1A1D21;
+    /** The gap above a header row, as in the mockup, unless it is the tooltip's first row. */
+    static final int HEADING_GAP = 3;
     static final int DROP_AMOUNT = 0xFFAAAAAA;
     /** A drop's chance below 1 in amber, a certain one in green. */
     static final int CHANCE_SOME = 0xFFF0AA3C;
@@ -101,11 +103,13 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
     private final TooltipLayout.Row row;
     private final @Nullable AccentTheme theme;
     private final @Nullable Component diff;
+    private final boolean first;
 
     public ClientRowTooltip(RichTooltips.RowTooltip tooltip) {
         this.row = tooltip.row();
         this.theme = tooltip.theme();
         this.diff = tooltip.diff();
+        this.first = tooltip.first();
     }
 
     @Override
@@ -117,6 +121,7 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
             case TooltipLayout.Tag tag -> TAG;
             case TooltipLayout.Chips chips -> CHIP_ROW;
             case TooltipLayout.Drop drop -> DROP;
+            case TooltipLayout.Heading heading -> first ? LINE : LINE + HEADING_GAP;
             default -> LINE;
         };
     }
@@ -366,7 +371,8 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
                         checkColour(check.met()), true);
             }
             case TooltipLayout.Header header -> drawHeader(graphics, font, header.text(), x, y, width);
-            case TooltipLayout.Heading heading -> drawHeader(graphics, font, heading.text(), x, y, width);
+            case TooltipLayout.Heading heading ->
+                drawHeader(graphics, font, heading.text(), x, first ? y : y + HEADING_GAP, width);
             case TooltipLayout.Hint hint -> KeyHints.draw(graphics, font, hint.detail(), x, y);
         }
     }
