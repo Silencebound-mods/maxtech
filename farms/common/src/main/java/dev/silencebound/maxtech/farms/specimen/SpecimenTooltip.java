@@ -1,0 +1,110 @@
+package dev.silencebound.maxtech.farms.specimen;
+
+import dev.silencebound.maxtech.lib.api.text.TooltipBuilder;
+import dev.silencebound.maxtech.lib.api.text.TooltipChip;
+import dev.silencebound.maxtech.lib.api.text.TooltipIcon;
+import dev.silencebound.maxtech.lib.api.text.TooltipPortrait;
+import dev.silencebound.maxtech.lib.api.text.Tooltips;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+
+/**
+ * A specimen's tooltip card: the sampled mob's portrait, a tag with its danger class, four 10-cell meters (Stability,
+ * Growth, Gain, Strength) and a chip per trait. A kind that is not a mob (not sampled yet) shows its item and a grey
+ * kind tag. Pure; any thread.
+ */
+public final class SpecimenTooltip {
+    private static final int[] CLASS_COLOURS = {0x55FF55, 0xFFFF55, 0xFFAA00, 0xFF5555, 0xFF55FF};
+    private static final int KIND_COLOUR = 0xAAAAAA;
+    private static final int STABILITY_COLOUR = 0x9B8CF0;
+    private static final int GROWTH_COLOUR = 0x5CE08A;
+    private static final int GAIN_COLOUR = 0xF0AA3C;
+    private static final int STRENGTH_COLOUR = 0xE05A5A;
+    private static final int CELLS = 10;
+
+    private SpecimenTooltip() {
+    }
+
+    /** The tag colour (RGB) of a danger class. */
+    public static int classColour(DangerClass danger) {
+        return CLASS_COLOURS[danger.level() - 1];
+    }
+
+    /** The chip glyph of a trait. */
+    public static TooltipIcon traitIcon(SpecimenTrait trait) {
+        return switch (trait) {
+            case LUCKY -> TooltipIcon.CLOVER;
+            case FRUGAL -> TooltipIcon.COIN;
+            case HARDY -> TooltipIcon.SHIELD;
+        };
+    }
+
+    /** The chip colour (RGB) of a trait. */
+    public static int traitColour(SpecimenTrait trait) {
+        return switch (trait) {
+            case LUCKY -> 0x55FF55;
+            case FRUGAL -> 0x55FFFF;
+            case HARDY -> 0xFFAA00;
+        };
+    }
+
+    /**
+     * The card for {@code specimen}; {@code self} is the specimen item, shown when the sampled thing has no portrait of
+     * its own.
+     */
+    public static TooltipBuilder card(Specimen specimen, ItemStack self) {
+        TooltipBuilder tooltip = Tooltips.builder();
+        DangerClass danger = specimen.kind() == SpecimenKind.MOB
+                ? DangerClasses.of(specimen.target()).orElse(null)
+                : null;
+        tooltip.portrait(portrait(specimen, self));
+        if (danger != null) {
+            tooltip.tag(Component.translatable(danger.translationKey()), classColour(danger));
+        } else {
+            tooltip.tag(Component.translatable(specimen.kind().translationKey()), KIND_COLOUR);
+        }
+        tooltip.meter(Component.translatable("tooltip.maxtech_farms.specimen.stability"), specimen.stability(), CELLS,
+                STABILITY_COLOUR);
+        value(tooltip, "growth", specimen.growth(), GROWTH_COLOUR);
+        value(tooltip, "gain", specimen.gain(), GAIN_COLOUR);
+        value(tooltip, "strength", specimen.strength(), STRENGTH_COLOUR);
+        if (specimen.traits().isEmpty()) {
+            tooltip.line(Component.translatable("tooltip.maxtech_farms.specimen.no_traits")
+                    .withStyle(ChatFormatting.DARK_GRAY));
+        } else {
+            List<TooltipChip> chips = new ArrayList<>(specimen.traits().size());
+            for (SpecimenTrait trait : specimen.traits()) {
+                chips.add(TooltipChip.of(traitIcon(trait), Component.translatable(trait.translationKey()),
+                        traitColour(trait)));
+            }
+            tooltip.chips(chips);
+        }
+        return tooltip;
+    }
+
+    private static void value(TooltipBuilder tooltip, String name, int value, int colour) {
+        tooltip.meter(Component.translatable("tooltip.maxtech_farms.specimen." + name),
+                Component.literal(Integer.toString(value)), value, CELLS, colour);
+    }
+
+    private static TooltipPortrait portrait(Specimen specimen, ItemStack self) {
+        if (specimen.kind() == SpecimenKind.MOB) {
+            EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(specimen.target()).orElse(null);
+            if (type != null) {
+                return TooltipPortrait.entity(type, self);
+            }
+        } else {
+            Item item = BuiltInRegistries.ITEM.getOptional(specimen.target()).orElse(null);
+            if (item != null) {
+                return TooltipPortrait.item(new ItemStack(item));
+            }
+        }
+        return TooltipPortrait.item(self);
+    }
+}
