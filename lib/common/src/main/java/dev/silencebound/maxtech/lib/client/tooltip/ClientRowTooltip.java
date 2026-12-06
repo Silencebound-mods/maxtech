@@ -156,9 +156,15 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
             case TooltipLayout.Drop drop ->
                 dropWidth(font.width(dropName(font, drop)), font.width(drop.amount()), drop.chance() != null);
             case TooltipLayout.Check check -> iconLineWidth(font.width(checkText(font, check)));
-            case TooltipLayout.Header header -> font.width(header.text()) + 12;
+            case TooltipLayout.Header header -> headerWidth(font.width(header.text()));
+            case TooltipLayout.Heading heading -> headerWidth(font.width(heading.text()));
             case TooltipLayout.Hint hint -> KeyHints.width(font, hint.detail());
         };
+    }
+
+    /** The width of a header of text {@code textWidth} wide: 12 px more, room for the start of its hairline. */
+    static int headerWidth(int textWidth) {
+        return textWidth + 12;
     }
 
     /** The width of an icon and a line of {@code textWidth}. */
@@ -359,14 +365,17 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
                 graphics.text(font, checkText(font, check), x + TooltipIcon.SIZE + ICON_GAP, y,
                         checkColour(check.met()), true);
             }
-            case TooltipLayout.Header header -> {
-                graphics.text(font, header.text(), x, y, HEADER_TEXT, false);
-                int lineX = x + font.width(header.text()) + 4;
-                if (lineX < x + width) {
-                    graphics.horizontalLine(lineX, x + width - 1, y + 4, HAIRLINE);
-                }
-            }
+            case TooltipLayout.Header header -> drawHeader(graphics, font, header.text(), x, y, width);
+            case TooltipLayout.Heading heading -> drawHeader(graphics, font, heading.text(), x, y, width);
             case TooltipLayout.Hint hint -> KeyHints.draw(graphics, font, hint.detail(), x, y);
+        }
+    }
+
+    private static void drawHeader(GuiGraphicsExtractor graphics, Font font, Component text, int x, int y, int width) {
+        graphics.text(font, text, x, y, HEADER_TEXT, false);
+        int lineX = x + font.width(text) + 4;
+        if (lineX < x + width) {
+            graphics.horizontalLine(lineX, x + width - 1, y + 4, HAIRLINE);
         }
     }
 

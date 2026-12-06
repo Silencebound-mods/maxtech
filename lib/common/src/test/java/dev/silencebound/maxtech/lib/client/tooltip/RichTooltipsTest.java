@@ -297,6 +297,31 @@ class RichTooltipsTest {
     }
 
     @Test
+    void aHeaderGoesUnderTheCardAtFullWidth() {
+        Component tag = Component.literal("tag");
+        TooltipLayout layout = Tooltips.builder().portrait(TooltipPortrait.item(icon())).line(tag)
+                .header(Component.literal("Per cycle")).drop(icon(), Component.literal("Leather"), 0, 2).build();
+        RichTooltips.offer(layout);
+        List<Either<FormattedText, TooltipComponent>> elements = elements(NAME, tag, layout.texts().get(1),
+                layout.texts().get(2), OTHER);
+        RichTooltips.gather(elements, 0, false);
+        // card (name, tag), header, drop, other mod's line
+        assertEquals(4, elements.size());
+        assertEquals(2, assertInstanceOf(RichTooltips.CardTooltip.class, elements.get(0).right().orElseThrow())
+                .children().size());
+        assertInstanceOf(TooltipLayout.Heading.class,
+                assertInstanceOf(RichTooltips.RowTooltip.class, elements.get(1).right().orElseThrow()).row());
+    }
+
+    @Test
+    void aHeaderIsSizedAsInTheMockup() {
+        // The mockup's header: the text plus 12 wide, one 10 px line high.
+        assertEquals(50 + 12, ClientRowTooltip.headerWidth(50));
+        TooltipLayout rows = Tooltips.builder().header(Component.literal("Per cycle")).build();
+        assertEquals(10, new ClientRowTooltip(new RichTooltips.RowTooltip(rows.rows(0).get(0), null)).getHeight());
+    }
+
+    @Test
     void cardTextWrapsToFitBesideTheCursor() {
         assertEquals(162, ClientCardTooltip.textWidth(480, 52), "gui scale 4 on 1080p: half the screen less margins");
         assertEquals(ClientCardTooltip.MIN_TEXT_WIDTH, ClientCardTooltip.textWidth(200, 52), "never narrower");

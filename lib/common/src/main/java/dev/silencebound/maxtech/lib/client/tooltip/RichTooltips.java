@@ -117,15 +117,16 @@ public final class RichTooltips {
     /**
      * Puts the first {@code end} elements into one {@link CardTooltip} beside {@code portrait}, the item's name and
      * everything up to the end of the builder's rows; an accent frame marker among them stays outside, after the card,
-     * so vanilla's gap after the first element falls below the card. The first {@link TooltipLayout.Drop drop} row and
-     * everything after it stay below the card too, at its full width. A tooltip that already has a card keeps it and
-     * gets no second one. Returns the index of the last element it handled.
+     * so vanilla's gap after the first element falls below the card. The first {@link TooltipLayout.Drop drop} or
+     * {@link TooltipLayout.Heading header} row and everything after it stay below the card too, at its full width. A
+     * tooltip that already has a card keeps it and gets no second one. Returns the index of the last element it
+     * handled.
      */
     static int card(List<Either<FormattedText, TooltipComponent>> elements, int end, TooltipPortrait portrait) {
         int split = end;
         for (int k = 0; k < end; k++) {
             if (elements.get(k).right().orElse(null) instanceof RowTooltip row
-                    && row.row() instanceof TooltipLayout.Drop) {
+                    && (row.row() instanceof TooltipLayout.Drop || row.row() instanceof TooltipLayout.Heading)) {
                 split = k;
                 break;
             }
