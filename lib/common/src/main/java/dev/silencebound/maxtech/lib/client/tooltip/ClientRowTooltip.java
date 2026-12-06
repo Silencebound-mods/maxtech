@@ -95,6 +95,8 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
     static final int SLOT_FACE = 0xFF1A1D21;
     /** The gap above a header row, as in the mockup, unless it is the tooltip's first row. */
     static final int HEADING_GAP = 3;
+    /** A row width limit meaning "the screen's" ({@link #maxWidth(int)} of the GUI-scaled width). */
+    static final int SCREEN = -1;
     static final int DROP_AMOUNT = 0xFFAAAAAA;
     /** A drop's chance below 1 in amber, a certain one in green. */
     static final int CHANCE_SOME = 0xFFF0AA3C;
@@ -128,12 +130,20 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
 
     @Override
     public int getWidth(Font font) {
+        return width(font, SCREEN);
+    }
+
+    /**
+     * The row's width, its drop names and requirements cut to fit {@code maxWidth} ({@link #SCREEN} for the screen's
+     * limit); the real {@link #getWidth} path with the screen given, for tests.
+     */
+    int width(Font font, int maxWidth) {
         Component difference = diff;
-        int own = ownWidth(font);
+        int own = ownWidth(font, maxWidth);
         return difference == null ? own : own + DIFF_GAP + font.width(difference);
     }
 
-    private int ownWidth(Font font) {
+    private int ownWidth(Font font, int maxWidth) {
         return switch (row) {
             case TooltipLayout.Text text -> font.width(text.text());
             case TooltipLayout.IconLine line -> iconLineWidth(font.width(line.text()));
@@ -159,8 +169,8 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
                 yield w;
             }
             case TooltipLayout.Drop drop ->
-                dropWidth(font.width(dropName(font, drop)), font.width(drop.amount()), drop.chance() != null);
-            case TooltipLayout.Check check -> iconLineWidth(font.width(checkText(font, check)));
+                dropWidth(font.width(dropName(font, drop, maxWidth)), font.width(drop.amount()), drop.chance() != null);
+            case TooltipLayout.Check check -> iconLineWidth(font.width(checkText(font, check, maxWidth)));
             case TooltipLayout.Header header -> headerWidth(font.width(header.text()));
             case TooltipLayout.Heading heading -> headerWidth(font.width(heading.text()));
             case TooltipLayout.Hint hint -> KeyHints.width(font, hint.detail());
@@ -244,16 +254,17 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
                 .withStyle(text.getStyle());
     }
 
-    private static int screenMax() {
-        return maxWidth(Minecraft.getInstance().getWindow().getGuiScaledWidth());
+    /** {@code maxWidth}, or the screen's limit for {@link #SCREEN}. */
+    private static int limit(int maxWidth) {
+        return maxWidth == SCREEN ? maxWidth(Minecraft.getInstance().getWindow().getGuiScaledWidth()) : maxWidth;
     }
 
-    private static Component dropName(Font font, TooltipLayout.Drop drop) {
-        return fit(font, drop.name(), dropNameRoom(screenMax(), font.width(drop.amount())));
+    private static Component dropName(Font font, TooltipLayout.Drop drop, int maxWidth) {
+        return fit(font, drop.name(), dropNameRoom(limit(maxWidth), font.width(drop.amount())));
     }
 
-    private static Component checkText(Font font, TooltipLayout.Check check) {
-        return fit(font, check.text(), checkRoom(screenMax()));
+    private static Component checkText(Font font, TooltipLayout.Check check, int maxWidth) {
+        return fit(font, check.text(), checkRoom(limit(maxWidth)));
     }
 
     /** The width of a drop's chance bar, outline included, in a row {@code width} wide before a percent. */
@@ -372,7 +383,7 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
             case TooltipLayout.Drop drop -> drawDrop(graphics, font, drop, x, y, width);
             case TooltipLayout.Check check -> {
                 icon(graphics, check.met() ? TooltipIcon.TICK : TooltipIcon.CROSS, x, y);
-                graphics.text(font, checkText(font, check), x + TooltipIcon.SIZE + ICON_GAP, y,
+                graphics.text(font, checkText(font, check, SCREEN), x + TooltipIcon.SIZE + ICON_GAP, y,
                         checkColour(check.met()), true);
             }
             case TooltipLayout.Header header -> drawHeader(graphics, font, header.text(), x, y, width);
@@ -419,7 +430,7 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
         if (icon != null) {
             graphics.item(icon, x + 1, y + 1);
         }
-        graphics.text(font, dropName(font, drop), x + DROP_TEXT, y + 1, -1, true);
+        graphics.text(font, dropName(font, drop, SCREEN), x + DROP_TEXT, y + 1, -1, true);
         int right = x + width;
         graphics.text(font, drop.amount(), right - font.width(drop.amount()), y + 1, DROP_AMOUNT, true);
         Component chance = drop.chance();

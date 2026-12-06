@@ -22,6 +22,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.client.gui.font.FontSet;
+import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -271,6 +275,21 @@ class RichTooltipsTest {
         assertEquals(220 - 10, ClientRowTooltip.checkRoom(220));
         assertEquals(220, ClientRowTooltip.dropWidth(ClientRowTooltip.dropNameRoom(220, 10), 10, false));
         assertEquals(220, ClientRowTooltip.iconLineWidth(ClientRowTooltip.checkRoom(220)));
+    }
+
+    @Test
+    void longDropAndCheckRowsStayWithinTheScreenThroughGetWidth() {
+        // A real Font with no glyph providers: every glyph is the missing one, a few pixels wide.
+        Font font = new Font(id -> new FontSet(new TextureManager(ResourceManager.Empty.INSTANCE), id), false);
+        Component longName = Component.literal("A very long modded drop name ".repeat(12));
+        int limit = ClientRowTooltip.maxWidth(480);
+        TooltipLayout layout = Tooltips.builder().drop(icon(), longName, 0, 2, 0.8).drop(icon(), longName, 1, 3)
+                .check(false, longName).check(true, longName).build();
+        for (TooltipLayout.Row row : layout.rows(0)) {
+            int width = new ClientRowTooltip(new RichTooltips.RowTooltip(row, null)).width(font, limit);
+            assertTrue(width <= limit, row + " is " + width + " wide, over " + limit);
+            assertTrue(width > limit / 2, row + " is cut far shorter than the room: " + width);
+        }
     }
 
     @Test
