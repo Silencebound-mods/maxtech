@@ -121,7 +121,7 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
             case TooltipLayout.Tag tag -> TAG;
             case TooltipLayout.Chips chips -> CHIP_ROW;
             case TooltipLayout.Drop drop -> DROP;
-            case TooltipLayout.Heading heading -> first ? LINE : LINE + HEADING_GAP;
+            case TooltipLayout.Heading heading -> LINE + headingTop(first);
             default -> LINE;
         };
     }
@@ -165,6 +165,11 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
             case TooltipLayout.Heading heading -> headerWidth(font.width(heading.text()));
             case TooltipLayout.Hint hint -> KeyHints.width(font, hint.detail());
         };
+    }
+
+    /** How far below its row's top a header row draws: its gap above, none for the tooltip's first row. */
+    static int headingTop(boolean first) {
+        return first ? 0 : HEADING_GAP;
     }
 
     /** The width of a header of text {@code textWidth} wide: 12 px more, room for the start of its hairline. */
@@ -372,7 +377,7 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
             }
             case TooltipLayout.Header header -> drawHeader(graphics, font, header.text(), x, y, width);
             case TooltipLayout.Heading heading ->
-                drawHeader(graphics, font, heading.text(), x, first ? y : y + HEADING_GAP, width);
+                drawHeader(graphics, font, heading.text(), x, y + headingTop(first), width);
             case TooltipLayout.Hint hint -> KeyHints.draw(graphics, font, hint.detail(), x, y);
         }
     }

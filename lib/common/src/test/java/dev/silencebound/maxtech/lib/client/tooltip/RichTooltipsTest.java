@@ -329,6 +329,29 @@ class RichTooltipsTest {
     }
 
     @Test
+    void aHeaderFirstInAnAccentFrameHasNoGap() {
+        TooltipLayout layout = Tooltips.builder(AccentTheme.LIB).header(Component.literal("Per cycle")).build();
+        List<Either<FormattedText, TooltipComponent>> elements = RichTooltips.expand(layout, 0, true);
+        assertInstanceOf(RichTooltips.FrameTooltip.class, elements.get(0).right().orElseThrow());
+        RichTooltips.RowTooltip heading = (RichTooltips.RowTooltip) elements.get(1).right().orElseThrow();
+        assertTrue(heading.first(), "the frame marker draws nothing above it");
+        assertEquals(10, new ClientRowTooltip(heading).getHeight());
+    }
+
+    @Test
+    void aHeadingDrawsAsFarDownAsItsHeightLeavesRoom() {
+        // The text draws at the row's top plus its gap; the row is one line plus that gap tall.
+        for (boolean first : new boolean[]{true, false}) {
+            TooltipLayout rows = Tooltips.builder().header(Component.literal("Per cycle")).build();
+            int height = new ClientRowTooltip(new RichTooltips.RowTooltip(rows.rows(0).get(0), null, null, first))
+                    .getHeight();
+            assertEquals(ClientRowTooltip.LINE, height - ClientRowTooltip.headingTop(first));
+        }
+        assertEquals(0, ClientRowTooltip.headingTop(true));
+        assertEquals(ClientRowTooltip.HEADING_GAP, ClientRowTooltip.headingTop(false));
+    }
+
+    @Test
     void aHeaderIsSizedAsInTheMockup() {
         // The mockup's header: the text plus 12 wide, one 10 px line high.
         assertEquals(50 + 12, ClientRowTooltip.headerWidth(50));
