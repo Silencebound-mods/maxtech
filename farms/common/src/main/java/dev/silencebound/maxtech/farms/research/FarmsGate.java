@@ -6,8 +6,11 @@ import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchEntry;
 import dev.silencebound.maxtech.lib.api.research.ResearchTree;
 import dev.silencebound.maxtech.lib.api.research.ResearchTrees;
+import dev.silencebound.maxtech.lib.api.research.UnlockSnapshots;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import java.util.List;
+import java.util.Optional;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -72,6 +75,38 @@ public final class FarmsGate {
         }
         Gate gate = deciding(serverPlayer.serverLevel().getServer());
         return gate == null || gate.test(player);
+    }
+
+    /**
+     * The entry the client's team still needs for this unlock, display only: the cell's lowest granting entry with the
+     * tree on, the row's milestone with milestones only; empty when the unlock is open (research off, no snapshot from
+     * the server yet, or completed), as Lib's {@link UnlockSnapshots} tell. {@code access} is the client's registries.
+     * Client thread only.
+     */
+    public Optional<ResourceLocation> missingOnClient(RegistryAccess access) {
+        ResearchSetting setting = FarmsResearch.setting();
+        if (setting == ResearchSetting.OFF) {
+            return Optional.empty();
+        }
+        ResearchTree index = FarmsResearch.TREE.index(access);
+        if (setting.rowsOnly()) {
+            Gate deciding = resolve(index);
+            return deciding == null || UnlockSnapshots.isUnlocked(deciding)
+                    ? Optional.empty()
+                    : Optional.of(deciding.unlock());
+        }
+        if (UnlockSnapshots.isUnlocked(cell)) {
+            return Optional.empty();
+        }
+        ResearchEntry lowest = null;
+        ResourceLocation id = cell.unlock();
+        for (ResearchTree.Entry entry : index.granting(cell.unlock())) {
+            if (lowest == null || entry.entry().tier() < lowest.tier()) {
+                lowest = entry.entry();
+                id = entry.id();
+            }
+        }
+        return Optional.of(id);
     }
 
     /** A cache of one machine's answer; see {@link Cache}. */

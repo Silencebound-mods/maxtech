@@ -42,13 +42,11 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("gui.maxtech_farms.experiment_bench.specimen", "Specimen");
         add("gui.maxtech_farms.experiment_bench.specimen.none", "None needed");
         add("gui.maxtech_farms.experiment_bench.specimen.any", "Any specimen");
-        add("gui.maxtech_farms.experiment_bench.specimen.class", "%s or higher");
+        add("gui.maxtech_farms.experiment_bench.specimen.class_check", "%s+ specimen");
         add("gui.maxtech_farms.experiment_bench.specimen.stability", "Stability %s+");
-        add("gui.maxtech_farms.experiment_bench.specimen.class_stability", "%s+, stability %s+");
         add("gui.maxtech_farms.experiment_bench.used_up", "Used up");
         add("gui.maxtech_farms.experiment_bench.from_hub", "From the hub");
-        add("gui.maxtech_farms.experiment_bench.medium", "Medium");
-        add("gui.maxtech_farms.experiment_bench.medium.value", "%s mB");
+        add("gui.maxtech_farms.experiment_bench.medium.check", "Medium: %s mB");
         add("gui.maxtech_farms.experiment_bench.energy", "Energy");
         add("gui.maxtech_farms.experiment_bench.energy.value", "%s MU");
         add("gui.maxtech_farms.experiment_bench.time", "Time");
@@ -530,10 +528,15 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("tooltip.maxtech_farms.vat_upgrade.player_kill", "Skulls and heads: %s%% per kill");
         add("tooltip.maxtech_farms.vat_upgrade.shrink", "Grows a mob too big for the cage shrunk to fit");
         add("tooltip.maxtech_farms.vat_upgrade.usage", "Goes into a gel vat; upgrades of a kind add up");
+        add("tooltip.maxtech_farms.vat_upgrade.locked", "Locked");
+        add("tooltip.maxtech_farms.vat_upgrade.needs_research", "Needs research: %s");
         add("tooltip.maxtech_farms.specimen.stability", "Stability");
         add("tooltip.maxtech_farms.specimen.growth", "Growth");
         add("tooltip.maxtech_farms.specimen.gain", "Gain");
         add("tooltip.maxtech_farms.specimen.strength", "Strength");
         add("tooltip.maxtech_farms.specimen.no_traits", "No traits");
+        add("tooltip.maxtech_farms.specimen.per_cycle", "Per cycle");
+        add("tooltip.maxtech_farms.specimen.needs", "Needs");
+        add("tooltip.maxtech_farms.specimen.class_researched", "%s researched");
     }
 }

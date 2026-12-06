@@ -1,9 +1,10 @@
 package dev.silencebound.maxtech.farms.neoforge.client;
 
+import dev.silencebound.maxtech.farms.bench.BenchRequirements;
 import dev.silencebound.maxtech.farms.bench.BenchStatus;
-import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.bench.ExperimentBenchBlockEntity;
 import dev.silencebound.maxtech.farms.bench.ExperimentBenchMenu;
+import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.HubMenu;
 import dev.silencebound.maxtech.farms.research.ExperimentOption;
 import dev.silencebound.maxtech.farms.research.FarmsResearch;
@@ -18,6 +19,8 @@ import dev.silencebound.maxtech.lib.api.research.ResearchAction;
 import dev.silencebound.maxtech.lib.api.research.ResearchEntry;
 import dev.silencebound.maxtech.lib.api.research.ResearchTree;
 import dev.silencebound.maxtech.lib.api.research.ResearchView;
+import dev.silencebound.maxtech.lib.api.text.TooltipBuilder;
+import dev.silencebound.maxtech.lib.api.text.TooltipIcon;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
@@ -64,6 +67,8 @@ public final class ExperimentBenchScreen extends ExtractContainerScreen<Experime
     private static final String KEY = "gui.maxtech_farms.experiment_bench.";
     /** Ghost items show at this alpha over the empty slots. */
     private static final int GHOST_SHADE = 0x88171A1D;
+    /** Between a requirement's glyph and its text, as in Lib's tooltip check rows. */
+    private static final int CHECK_GAP = 3;
 
     private ResearchTree tree = FarmsResearch.TREE.index(RegistryAccess.EMPTY);
     /** The option shown and its inputs' ghost items. */
@@ -237,11 +242,20 @@ public final class ExperimentBenchScreen extends ExtractContainerScreen<Experime
         TextScale.text(graphics, font, Component.translatable(KEY + "specimen"), PAD,
                 ExperimentBenchMenu.SPECIMEN_Y - 11, Accent.palette().label(), false);
         int textX = ExperimentBenchMenu.SPECIMEN_X + 20;
-        TextScale.text(graphics, font, specimenLine(option), textX, ExperimentBenchMenu.SPECIMEN_Y,
-                Accent.theme(HubMenu.THEME).text(), false);
-        if (option != null && option.specimen().isPresent()) {
-            TextScale.text(graphics, font, Component.translatable(KEY + "used_up"), textX,
-                    ExperimentBenchMenu.SPECIMEN_Y + 9, Accent.palette().label(), false);
+        List<BenchRequirements.Line> needs = option == null
+                ? List.of()
+                : BenchRequirements.specimen(option, menu.getSlot(ExperimentBenchBlockEntity.INPUTS).getItem());
+        if (needs.isEmpty()) {
+            TextScale.text(graphics, font, Component.translatable(KEY + "specimen.none"), textX,
+                    ExperimentBenchMenu.SPECIMEN_Y, Accent.theme(HubMenu.THEME).text(), false);
+        } else {
+            int y = ExperimentBenchMenu.SPECIMEN_Y;
+            for (BenchRequirements.Line need : needs) {
+                check(graphics, need, textX, y);
+                y += TextScale.lineHeight(font);
+            }
+            TextScale.text(graphics, font, Component.translatable(KEY + "used_up"), textX, y, Accent.palette().label(),
+                    false);
         }
         if (option != null) {
             cost(graphics, option);
@@ -277,20 +291,21 @@ public final class ExperimentBenchScreen extends ExtractContainerScreen<Experime
         }
     }
 
-    private Component specimenLine(@Nullable ExperimentOption option) {
-        ExperimentOption.SpecimenNeed need = option == null ? null : option.specimen().orElse(null);
-        if (need == null) {
-            return Component.translatable(KEY + "specimen.none");
+    /**
+     * A requirement as Lib's tooltip check rows draw it: a tick or cross glyph, 3 px, then the text, dimmed when met
+     * and white when not.
+     */
+    private void check(GuiGraphicsExtractor graphics, BenchRequirements.Line line, int x, int y) {
+        TooltipIcon icon = line.met() ? TooltipIcon.TICK : TooltipIcon.CROSS;
+        for (int r = 0; r < TooltipIcon.SIZE; r++) {
+            for (int c = 0; c < TooltipIcon.SIZE; c++) {
+                if (icon.pixel(c, r)) {
+                    graphics.fill(x + c, y + r, x + c + 1, y + r + 1, icon.argb());
+                }
+            }
         }
-        if (need.dangerClass() > 0) {
-            Component danger = Component.translatable(DangerClass.ofLevel(need.dangerClass()).translationKey());
-            return need.stability() > 1
-                    ? Component.translatable(KEY + "specimen.class_stability", danger, need.stability())
-                    : Component.translatable(KEY + "specimen.class", danger);
-        }
-        return need.stability() > 1
-                ? Component.translatable(KEY + "specimen.stability", need.stability())
-                : Component.translatable(KEY + "specimen.any");
+        TextScale.text(graphics, font, line.text(), x + TooltipIcon.SIZE + CHECK_GAP, y,
+                0xFF000000 | (line.met() ? TooltipBuilder.MET_TEXT : TooltipBuilder.UNMET_TEXT), true);
     }
 
     /** The hub's cost of the run: medium, MU and time. */
@@ -300,7 +315,11 @@ public final class ExperimentBenchScreen extends ExtractContainerScreen<Experime
                 false);
         int row = AccentReadout.height(font) + 1;
         y += 10;
-        readout(graphics, y, "medium", option.medium());
+        BenchRequirements.Line medium = BenchRequirements.medium(option, menu.medium()).orElse(null);
+        if (medium != null) {
+            // Where the Medium readout's text sits.
+            check(graphics, medium, RIGHT_X, y + 2);
+        }
         readout(graphics, y + row, "energy", option.mu());
         AccentReadout.draw(graphics, font, RIGHT_X, y + 2 * row, RIGHT_WIDTH,
                 Component.translatable(KEY + "time").getString(),

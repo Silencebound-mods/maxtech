@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.neoforge.gametest;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.bench.BenchRequirements;
 import dev.silencebound.maxtech.farms.bench.BenchStatus;
 import dev.silencebound.maxtech.farms.bench.ExperimentBenchBlockEntity;
 import dev.silencebound.maxtech.farms.bench.ExperimentBenchMenu;
@@ -8,12 +9,14 @@ import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
+import dev.silencebound.maxtech.farms.research.ExperimentOption;
 import dev.silencebound.maxtech.farms.research.FarmsResearch;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
 import dev.silencebound.maxtech.farms.specimen.DangerClasses;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
+import dev.silencebound.maxtech.farms.specimen.SpecimenTrait;
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchAction;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
@@ -33,9 +36,11 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -86,7 +91,8 @@ public final class BenchGameTests {
             Map.entry("bench_changed_cell_gives_back", BenchGameTests::changedCell),
             Map.entry("bench_creative_break_drops_run", BenchGameTests::creativeBreak),
             Map.entry("bench_select_out_of_range_refused", BenchGameTests::outOfRange),
-            Map.entry("bench_quick_move_into_bench", BenchGameTests::quickMoveIn));
+            Map.entry("bench_quick_move_into_bench", BenchGameTests::quickMoveIn),
+            Map.entry("bench_requirement_lines_met_and_unmet", BenchGameTests::requirementLines));
     private static final Map<String, Consumer<GameTestHelper>> OFF = Map.of("bench_research_off_runs_nothing",
             BenchGameTests::off);
     private static final Map<String, Consumer<GameTestHelper>> TURN_OFF = Map.of("bench_research_off_mid_run_pauses",
@@ -613,6 +619,53 @@ public final class BenchGameTests {
         bench.slots().setItem(0, new ItemStack(Items.IRON_INGOT, iron));
         bench.slots().setItem(1, new ItemStack(Items.GOLD_INGOT, 1));
         bench.slots().setItem(ExperimentBenchBlockEntity.SPECIMEN, RollGameTests.specimen("cow"));
+    }
+
+    /**
+     * The screen's requirement lines: a class III, stability 5 specimen and 2,000 mB of medium, each crossed until the
+     * specimen in the slot or the hub's tank (as the menu syncs it) meets it.
+     */
+    private static void requirementLines(GameTestHelper helper) {
+        RollGameTests.lab(helper, HUB_MEDIUM, HUB_MU);
+        ServerPlayer player = RollGameTests.player(helper);
+        ExperimentBenchBlockEntity bench = bench(helper, player.getUUID());
+        ExperimentBenchMenu menu = new ExperimentBenchMenu(1, player.getInventory(), bench);
+        ExperimentOption option = new ExperimentOption(
+                List.of(new ExperimentOption.Input(new ExtraCodecs.TagOrElementLocation(
+                        ResourceLocation.withDefaultNamespace("iron_ingot"), false), 1)),
+                20, 0, HUB_MEDIUM, java.util.Optional.of(new ExperimentOption.SpecimenNeed(3, 5)));
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(bench.lab().isPresent(), "on the lab"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(menu.medium(), HUB_MEDIUM, "the hub's tank, as the menu syncs it");
+                    helper.assertValueEqual(BenchRequirements.medium(option, menu.medium()).map(l -> l.met()),
+                            java.util.Optional.of(true), "medium met");
+                    helper.assertValueEqual(BenchRequirements.medium(option, HUB_MEDIUM - 1).map(l -> l.met()),
+                            java.util.Optional.of(false), "medium short");
+                    helper.assertValueEqual(met(option, ItemStack.EMPTY), List.of(false, false), "empty slot");
+                    helper.assertValueEqual(met(option, specimen("cow", 3)), List.of(false, false), "class I, 3");
+                    helper.assertValueEqual(met(option, specimen("cow", 5)), List.of(false, true), "class I, 5");
+                    helper.assertValueEqual(met(option, specimen("iron_golem", 4)), List.of(true, false),
+                            "class III, 4");
+                    helper.assertValueEqual(met(option, specimen("iron_golem", 6)), List.of(true, true),
+                            "class III, 6");
+                    helper.assertTrue(BenchRequirements.specimen(option, ItemStack.EMPTY).get(0)
+                            .text() instanceof net.minecraft.network.chat.MutableComponent text
+                            && text.getContents() instanceof TranslatableContents key
+                            && key.getKey().equals(BenchRequirements.CLASS_KEY), "the class line");
+                }).thenSucceed();
+    }
+
+    private static List<Boolean> met(ExperimentOption option, ItemStack slot) {
+        List<Boolean> met = new java.util.ArrayList<>();
+        for (BenchRequirements.Line line : BenchRequirements.specimen(option, slot)) {
+            met.add(line.met());
+        }
+        return met;
+    }
+
+    private static ItemStack specimen(String mob, int stability) {
+        return SpecimenItem.of(new Specimen(SpecimenKind.MOB, ResourceLocation.withDefaultNamespace(mob), stability, 1,
+                1, 1, java.util.EnumSet.noneOf(SpecimenTrait.class), 0, 0));
     }
 
     private static int select(GameTestHelper helper, ResourceLocation id) {

@@ -152,6 +152,12 @@ public final class LabNetwork {
         return current == null || current.isRemoved() ? Optional.empty() : Optional.of(current);
     }
 
+    /** {@link #hub()} without the {@code Optional}, for code that runs every tick; null while the lab has no hub. */
+    public @Nullable LabHubBlockEntity hubOrNull() {
+        LabHubBlockEntity current = hub;
+        return current == null || current.isRemoved() ? null : current;
+    }
+
     /**
      * The lab's energy network: the hub's MU store is its buffer; MU consumers of the lab (specimen blocks) add their
      * endpoints here and remove them when they go.

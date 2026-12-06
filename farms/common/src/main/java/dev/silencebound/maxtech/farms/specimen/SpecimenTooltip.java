@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.farms.specimen;
 
+import dev.silencebound.maxtech.farms.lab.DropSummary;
+import dev.silencebound.maxtech.farms.lab.MobDrops;
 import dev.silencebound.maxtech.lib.api.text.TooltipBuilder;
 import dev.silencebound.maxtech.lib.api.text.TooltipChip;
 import dev.silencebound.maxtech.lib.api.text.TooltipIcon;
@@ -10,6 +12,7 @@ import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -54,11 +57,26 @@ public final class SpecimenTooltip {
         };
     }
 
+    /** Lang key of the header over the drops: "Per cycle". */
+    public static final String PER_CYCLE_KEY = "tooltip.maxtech_farms.specimen.per_cycle";
+    /** Lang key of the header over the missing research: "Needs". */
+    public static final String NEEDS_KEY = "tooltip.maxtech_farms.specimen.needs";
+    /** Lang key of the class research a specimen needs: "%s researched", the class's name. */
+    public static final String CLASS_RESEARCHED_KEY = "tooltip.maxtech_farms.specimen.class_researched";
+
+    /** The card without drops or needs; see {@link #card(Specimen, ItemStack, List, boolean)}. */
+    public static TooltipBuilder card(Specimen specimen, ItemStack self) {
+        return card(specimen, self, List.of(), false);
+    }
+
     /**
      * The card for {@code specimen}; {@code self} is the specimen item, shown when the sampled thing has no portrait of
-     * its own.
+     * its own. {@code drops} (one kill's in a vat, {@link MobDrops}) go under a "Per cycle" header, one row each with
+     * its amount and chance; with {@code classLocked} (the viewer's team has not researched the mob's class) a "Needs"
+     * header and a crossed "Class IV researched" line follow.
      */
-    public static TooltipBuilder card(Specimen specimen, ItemStack self) {
+    public static TooltipBuilder card(Specimen specimen, ItemStack self, List<DropSummary.Drop> drops,
+            boolean classLocked) {
         TooltipBuilder tooltip = Tooltips.builder();
         DangerClass danger = specimen.kind() == SpecimenKind.MOB
                 ? DangerClasses.of(specimen.target()).orElse(null)
@@ -84,6 +102,25 @@ public final class SpecimenTooltip {
                         traitColour(trait)));
             }
             tooltip.chips(chips);
+        }
+        boolean header = false;
+        for (DropSummary.Drop drop : drops) {
+            ResourceLocation id = ResourceLocation.tryParse(drop.item());
+            Item item = id == null ? null : BuiltInRegistries.ITEM.getOptional(id).orElse(null);
+            ItemStack icon = item == null ? ItemStack.EMPTY : new ItemStack(item);
+            if (item == null || icon.isEmpty()) {
+                continue;
+            }
+            if (!header) {
+                tooltip.header(Component.translatable(PER_CYCLE_KEY));
+                header = true;
+            }
+            tooltip.drop(icon, item.getDescription(), drop.min(), drop.max(), drop.chance());
+        }
+        if (classLocked && danger != null) {
+            tooltip.header(Component.translatable(NEEDS_KEY));
+            tooltip.check(false,
+                    Component.translatable(CLASS_RESEARCHED_KEY, Component.translatable(danger.translationKey())));
         }
         return tooltip;
     }

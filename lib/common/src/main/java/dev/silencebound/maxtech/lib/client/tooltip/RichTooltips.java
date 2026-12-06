@@ -177,7 +177,8 @@ public final class RichTooltips {
             out.add(Either.right(new FrameTooltip(theme)));
         }
         boolean compared = false;
-        boolean first = !(theme != null && accentFrame);
+        // The frame marker draws nothing, so the first row is still the first in the frame.
+        boolean first = true;
         for (TooltipLayout.Row row : rows) {
             @Nullable
             Component diff = null;

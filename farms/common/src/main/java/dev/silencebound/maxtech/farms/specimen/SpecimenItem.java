@@ -1,13 +1,19 @@
 package dev.silencebound.maxtech.farms.specimen;
 
+import dev.silencebound.maxtech.farms.lab.MobDrops;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
+import dev.silencebound.maxtech.farms.research.FarmsGate;
+import dev.silencebound.maxtech.farms.research.FarmsGates;
+import dev.silencebound.maxtech.lib.api.text.TooltipBuilder;
 import java.util.List;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
 /** A specimen of a mob (later also crops, saplings, animals, minerals); its data is {@link Specimen}. */
@@ -57,6 +63,23 @@ public class SpecimenItem extends Item {
         if (specimen == null) {
             return;
         }
-        SpecimenTooltip.card(specimen, stack).appendTo(portLines::add);
+        Level level = context.level();
+        tooltip(specimen, stack, level != null && level.isClientSide() ? level.registryAccess() : null)
+                .appendTo(portLines::add);
+    }
+
+    /**
+     * The tooltip of {@code stack}, a specimen of {@code specimen}. On the client ({@code client} its registries) the
+     * card also shows a mob's drops as the server sent them ({@link MobDrops}) and, from the team's research snapshot,
+     * the class research it still needs; elsewhere (null) just the card. Client thread when {@code client} is set.
+     */
+    public static TooltipBuilder tooltip(Specimen specimen, ItemStack stack, @Nullable RegistryAccess client) {
+        if (client == null || specimen.kind() != SpecimenKind.MOB) {
+            return SpecimenTooltip.card(specimen, stack);
+        }
+        DangerClass danger = DangerClasses.of(specimen.target()).orElse(null);
+        FarmsGate gate = danger == null ? null : FarmsGates.ofClass(danger);
+        boolean locked = gate != null && gate.missingOnClient(client).isPresent();
+        return SpecimenTooltip.card(specimen, stack, MobDrops.known(specimen.target()), locked);
     }
 }

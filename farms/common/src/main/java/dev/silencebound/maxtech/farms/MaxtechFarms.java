@@ -4,14 +4,15 @@ import dev.silencebound.maxtech.farms.config.FarmsClientConfig;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.HubMenu;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
+import dev.silencebound.maxtech.farms.lab.MobDrops;
 import dev.silencebound.maxtech.farms.mixer.MixerMenu;
 import dev.silencebound.maxtech.farms.mixer.MixerRecipes;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.registry.FarmsCreativeTab;
 import dev.silencebound.maxtech.farms.research.FarmsResearch;
-import dev.silencebound.maxtech.farms.vat.VatMenu;
 import dev.silencebound.maxtech.farms.vat.VatCage;
+import dev.silencebound.maxtech.farms.vat.VatMenu;
 import dev.silencebound.maxtech.farms.vat.VatReadings;
 import dev.silencebound.maxtech.lib.api.multiblock.MultiblockPreviews;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
@@ -42,6 +43,7 @@ public final class MaxtechFarms {
         MixerMenu.MENU.register(Registrars.create(MOD_ID, Registries.MENU));
         VatMenu.register(Registrars.create(MOD_ID, Registries.MENU));
         VatReadings.init();
+        MobDrops.init();
         MultiblockPreviews.register(VatCage.TYPE, VatCage.PREVIEW);
     }
 }

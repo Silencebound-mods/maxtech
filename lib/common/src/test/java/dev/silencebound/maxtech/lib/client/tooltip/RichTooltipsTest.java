@@ -22,6 +22,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.client.gui.font.FontSet;
+import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -274,6 +278,21 @@ class RichTooltipsTest {
     }
 
     @Test
+    void longDropAndCheckRowsStayWithinTheScreenThroughGetWidth() {
+        // A real Font with no glyph providers: every glyph is the missing one, a few pixels wide.
+        Font font = new Font(id -> new FontSet(new TextureManager(ResourceManager.Empty.INSTANCE), id), false);
+        Component longName = Component.literal("A very long modded drop name ".repeat(12));
+        int limit = ClientRowTooltip.maxWidth(480);
+        TooltipLayout layout = Tooltips.builder().drop(icon(), longName, 0, 2, 0.8).drop(icon(), longName, 1, 3)
+                .check(false, longName).check(true, longName).build();
+        for (TooltipLayout.Row row : layout.rows(0)) {
+            int width = new ClientRowTooltip(new RichTooltips.RowTooltip(row, null)).width(font, limit);
+            assertTrue(width <= limit, row + " is " + width + " wide, over " + limit);
+            assertTrue(width > limit / 2, row + " is cut far shorter than the room: " + width);
+        }
+    }
+
+    @Test
     void dropsGoUnderTheCardAtFullWidth() {
         Component tag = Component.literal("tag");
         Component leather = Component.literal("Leather");
@@ -326,6 +345,29 @@ class RichTooltipsTest {
                 new ClientRowTooltip((RichTooltips.RowTooltip) elements.get(0).right().orElseThrow()).getHeight());
         assertEquals(13,
                 new ClientRowTooltip((RichTooltips.RowTooltip) elements.get(1).right().orElseThrow()).getHeight());
+    }
+
+    @Test
+    void aHeaderFirstInAnAccentFrameHasNoGap() {
+        TooltipLayout layout = Tooltips.builder(AccentTheme.LIB).header(Component.literal("Per cycle")).build();
+        List<Either<FormattedText, TooltipComponent>> elements = RichTooltips.expand(layout, 0, true);
+        assertInstanceOf(RichTooltips.FrameTooltip.class, elements.get(0).right().orElseThrow());
+        RichTooltips.RowTooltip heading = (RichTooltips.RowTooltip) elements.get(1).right().orElseThrow();
+        assertTrue(heading.first(), "the frame marker draws nothing above it");
+        assertEquals(10, new ClientRowTooltip(heading).getHeight());
+    }
+
+    @Test
+    void aHeadingDrawsAsFarDownAsItsHeightLeavesRoom() {
+        // The text draws at the row's top plus its gap; the row is one line plus that gap tall.
+        for (boolean first : new boolean[]{true, false}) {
+            TooltipLayout rows = Tooltips.builder().header(Component.literal("Per cycle")).build();
+            int height = new ClientRowTooltip(new RichTooltips.RowTooltip(rows.rows(0).get(0), null, null, first))
+                    .getHeight();
+            assertEquals(ClientRowTooltip.LINE, height - ClientRowTooltip.headingTop(first));
+        }
+        assertEquals(0, ClientRowTooltip.headingTop(true));
+        assertEquals(ClientRowTooltip.HEADING_GAP, ClientRowTooltip.headingTop(false));
     }
 
     @Test
