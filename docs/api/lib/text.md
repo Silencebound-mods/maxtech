@@ -9,6 +9,7 @@ Part of the [Lib api inventory](../lib-1.0.md); labels as defined there.
 | `TooltipStack` | One cell of a content preview (`TooltipBuilder.preview`): an item or fluid, its name and amount. `comparesAs`/`compare` mark stats that show their difference to a held item of the same group (Lib 0.18.0). Both sides; drawn on the client only. | experimental |
 | `TooltipPortrait` | A picture beside a tooltip's rows (`TooltipBuilder.portrait`, Lib 0.50.0): a mob of an entity type (falls back to an item, by default its spawn egg), an item or a block state, 52 x 66 by default. With one, the drawn tooltip is a card: the portrait at the top left, the name and every row to its right. Client-drawn only. | experimental |
 | `TooltipChip` | One chip of `TooltipBuilder.chips` (Lib 0.50.0): text and an optional `TooltipIcon` glyph in a frame of its colour. `tag` and `meter` rows need no type of their own. | experimental |
+| `TooltipBuilder.drop`, `check` | One drop per line (item icon, name, amount, optional chance bar) and requirement lines with a `TICK` or `CROSS` glyph (Lib 0.51.0). Both sides; drawn on the client only. | experimental |
 | `TooltipLayout` | The finished rows Lib's client draws; mods only build it. | internal |
 
 ## Cards: portrait, tag, meters, chips
@@ -28,3 +29,20 @@ Tooltips.builder()
 - **Meter:** the label grey, then an optional value and 1 to 20 cells (3 x 5, 1 px apart) at the right edge, the first `lit` in the colour.
 - **Chips:** 11 px tall, 2 px apart, with 2 px above and below the row; fill is the colour darkened to 28 %; a glyph sits 2 px in with 1 px of fill above and below, drawn in the chip's colour.
 - **Text-only views:** a tag is its text in its colour, a meter "label: lit / cells" or "label: value", chips one line of their texts in their colours between commas; the portrait adds nothing.
+
+## Drops and requirements
+
+```java
+Tooltips.builder()
+        .portrait(TooltipPortrait.entity(EntityType.COW))
+        .drop(new ItemStack(Items.LEATHER), Items.LEATHER.getDescription(), 0, 2, 0.8)
+        .drop(new ItemStack(Items.BEEF), Items.BEEF.getDescription(), 1, 3, 1)
+        .check(true, Component.translatable(RESEARCHED_KEY, "III"))
+        .check(false, Component.translatable(STABILITY_KEY, 5))
+        .appendTo(lines);
+```
+
+- **Drop:** an 18 px row: the item in an 18 x 18 slot, the name 21 px in, the amount grey at the right edge ("1", or "0–2" from `min` to `max`). With a chance (0 to 1) a 4 px bar under the name, filled to it, and the percent after it, 4 px apart; amber below 1, green at 1. Without one, no bar. The row is at least 21 + 56 px wide with a chance. In a card the first drop and every row after it sit under the portrait at the card's full width.
+- **Chance text:** whole percents as they are ("80%"), else to a tenth ("12.5%"); never "0%" for a chance above 0 ("<0.1%") or "100%" below 1 ("99.9%"). `TooltipBuilder.percent` gives the number.
+- **Requirement:** a `TICK` (green) or `CROSS` (red) glyph, 3 px, then the text: met lines dimmed (`#7A8088`), unmet ones white, unless the text has its own colour.
+- **Text-only views:** a drop is "Leather 0–2 (80%)" (or "Beef 1–3" without a chance), grey where the name has no colour; a requirement "✔ Class III researched" or "✘ Stability 5+", the mark in the glyph's colour, the text dimmed or white as drawn.

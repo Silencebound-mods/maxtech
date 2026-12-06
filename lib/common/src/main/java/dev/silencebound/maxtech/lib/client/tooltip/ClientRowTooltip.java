@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.lib.client.tooltip;
 import dev.silencebound.maxtech.lib.api.client.gui.FluidLook;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import dev.silencebound.maxtech.lib.api.text.TooltipBar;
+import dev.silencebound.maxtech.lib.api.text.TooltipBuilder;
 import dev.silencebound.maxtech.lib.api.text.TooltipChip;
 import dev.silencebound.maxtech.lib.api.text.TooltipDetail;
 import dev.silencebound.maxtech.lib.api.text.TooltipIcon;
@@ -25,10 +26,10 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Draws one {@link RichTooltips.RowTooltip} row: icon lines, label and value pairs with the value on the right edge,
- * bars under a line, tier pips, content previews, tags, meters, chips, group headers with a hairline and the key hint,
- * and the difference to a compared item after a row's value. Everything is drawn in {@link #renderImage}, which gets
- * the tooltip's full width, so values and bars reach the right edge. Vanilla builds these every frame a tooltip shows;
- * drawing allocates nothing but the key hint's split text, which is cached.
+ * bars under a line, tier pips, content previews, tags, meters, chips, drops, requirements, group headers with a
+ * hairline and the key hint, and the difference to a compared item after a row's value. Everything is drawn in
+ * {@link #renderImage}, which gets the tooltip's full width, so values and bars reach the right edge. Vanilla builds
+ * these every frame a tooltip shows; drawing allocates nothing but the key hint's split text, which is cached.
  */
 public final class ClientRowTooltip implements ClientTooltipComponent {
     /** A text row's height, as vanilla's text lines. */
@@ -76,6 +77,23 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
     static final int CHIP_SPACING = 2;
     /** A chip's glyph takes the glyph and three pixels before the text. */
     static final int CHIP_ICON = TooltipIcon.SIZE + ICON_GAP;
+    /** A drop: an 18 pixel slot, its name 3 pixels after it; the chance bar and its percent fill the second line. */
+    static final int DROP = 18;
+    static final int DROP_TEXT = DROP + 3;
+    /** The narrowest a drop's chance bar and percent together are. */
+    static final int DROP_MIN_CHANCE = 56;
+    /** The space between the chance bar and its percent. */
+    static final int CHANCE_GAP = 4;
+    /** A chance bar: 4 high with its outline, from 11 below the row's top. */
+    static final int CHANCE_BAR = 4;
+    static final int CHANCE_BAR_Y = 11;
+    static final int CHANCE_TEXT_Y = 10;
+    static final int SLOT_EDGE = 0xFF3A4048;
+    static final int SLOT_FACE = 0xFF1A1D21;
+    static final int DROP_AMOUNT = 0xFFAAAAAA;
+    /** A drop's chance below 1 in amber, a certain one in green. */
+    static final int CHANCE_SOME = 0xFFF0AA3C;
+    static final int CHANCE_SURE = 0xFF5CE08A;
 
     private final TooltipLayout.Row row;
     private final @Nullable AccentTheme theme;
@@ -95,6 +113,7 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
             case TooltipLayout.Preview preview -> PreviewGrid.height(preview.stacks().size(), preview.more() != null);
             case TooltipLayout.Tag tag -> TAG;
             case TooltipLayout.Chips chips -> CHIP_ROW;
+            case TooltipLayout.Drop drop -> DROP;
             default -> LINE;
         };
     }
@@ -131,6 +150,9 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
                 }
                 yield w;
             }
+            case TooltipLayout.Drop drop ->
+                dropWidth(font.width(drop.name()), font.width(drop.amount()), drop.chance() != null);
+            case TooltipLayout.Check check -> iconLineWidth(font.width(check.text()));
             case TooltipLayout.Header header -> font.width(header.text()) + 12;
             case TooltipLayout.Hint hint -> KeyHints.width(font, hint.detail());
         };
@@ -165,6 +187,39 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
     /** The width of a chip with text {@code textWidth} wide: frame, two pixels of fill each side, glyph. */
     static int chipWidth(int textWidth, boolean icon) {
         return 6 + (icon ? CHIP_ICON : 0) + textWidth;
+    }
+
+    /**
+     * The width of a drop: the slot and its gap, then the name, {@link #VALUE_GAP} and the amount, or with a chance at
+     * least {@link #DROP_MIN_CHANCE} for its bar and percent.
+     */
+    static int dropWidth(int nameWidth, int amountWidth, boolean chance) {
+        return DROP_TEXT + Math.max(nameWidth + VALUE_GAP + amountWidth, chance ? DROP_MIN_CHANCE : 0);
+    }
+
+    /** The width of a drop's chance bar, outline included, in a row {@code width} wide before a percent. */
+    static int chanceBarWidth(int width, int percentWidth) {
+        return width - DROP_TEXT - percentWidth - CHANCE_GAP;
+    }
+
+    /**
+     * How many of {@code inner} pixels a chance bar fills for {@code share} (0 to 1): rounded, at least one for any.
+     */
+    static int chanceFill(int inner, double share) {
+        if (share <= 0 || inner <= 0) {
+            return 0;
+        }
+        return Math.clamp(Math.round(inner * share), 1, inner);
+    }
+
+    /** A drop's chance colour: amber below 1, green when certain. */
+    static int chanceColour(double share) {
+        return share < 1 ? CHANCE_SOME : CHANCE_SURE;
+    }
+
+    /** The colour a requirement's text is drawn in where it has none of its own: dimmed when met. */
+    static int checkColour(boolean met) {
+        return 0xFF000000 | (met ? TooltipBuilder.MET_TEXT : TooltipBuilder.UNMET_TEXT);
     }
 
     /** {@code argb} with each colour channel scaled to {@code hundredths} / 100, opaque. */
@@ -255,6 +310,11 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
                     chipX += drawChip(graphics, font, chip, chipX, y + CHIP_MARGIN) + CHIP_SPACING;
                 }
             }
+            case TooltipLayout.Drop drop -> drawDrop(graphics, font, drop, x, y, width);
+            case TooltipLayout.Check check -> {
+                icon(graphics, check.met() ? TooltipIcon.TICK : TooltipIcon.CROSS, x, y);
+                graphics.text(font, check.text(), x + TooltipIcon.SIZE + ICON_GAP, y, checkColour(check.met()), true);
+            }
             case TooltipLayout.Header header -> {
                 graphics.text(font, header.text(), x, y, HEADER_TEXT, false);
                 int lineX = x + font.width(header.text()) + 4;
@@ -284,6 +344,32 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
         Component difference = diff;
         if (difference != null) {
             graphics.text(font, difference, right - font.width(difference), y, -1, true);
+        }
+    }
+
+    private static void drawDrop(GuiGraphicsExtractor graphics, Font font, TooltipLayout.Drop drop, int x, int y,
+            int width) {
+        graphics.fill(x, y, x + DROP, y + DROP, SLOT_EDGE);
+        graphics.fill(x + 1, y + 1, x + DROP - 1, y + DROP - 1, SLOT_FACE);
+        graphics.item(drop.icon(), x + 1, y + 1);
+        graphics.text(font, drop.name(), x + DROP_TEXT, y + 1, -1, true);
+        int right = x + width;
+        graphics.text(font, drop.amount(), right - font.width(drop.amount()), y + 1, DROP_AMOUNT, true);
+        Component chance = drop.chance();
+        if (chance == null) {
+            return;
+        }
+        int colour = chanceColour(drop.share());
+        int percentWidth = font.width(chance);
+        graphics.text(font, chance, right - percentWidth, y + CHANCE_TEXT_Y, colour, true);
+        int barX = x + DROP_TEXT;
+        int barWidth = chanceBarWidth(width, percentWidth);
+        int barY = y + CHANCE_BAR_Y;
+        graphics.fill(barX, barY, barX + barWidth, barY + CHANCE_BAR, BAR_OUTLINE);
+        graphics.fill(barX + 1, barY + 1, barX + barWidth - 1, barY + CHANCE_BAR - 1, BAR_TRACK);
+        int filled = chanceFill(barWidth - 2, drop.share());
+        if (filled > 0) {
+            graphics.fill(barX + 1, barY + 1, barX + 1 + filled, barY + CHANCE_BAR - 1, colour);
         }
     }
 

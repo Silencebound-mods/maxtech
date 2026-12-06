@@ -21,6 +21,10 @@ final class TooltipLang {
         lang.accept(TooltipBuilder.TIER_LABEL_KEY, "Tier");
         lang.accept(TooltipBuilder.PREVIEW_MORE_KEY, "+%s more");
         lang.accept(TooltipBuilder.METER_KEY, "%s: %s / %s");
+        lang.accept(TooltipBuilder.DROP_KEY, "%s %s");
+        lang.accept(TooltipBuilder.DROP_CHANCE_KEY, "%s %s (%s)");
+        lang.accept(TooltipBuilder.RANGE_KEY, "%s–%s");
+        lang.accept(TooltipBuilder.PERCENT_KEY, "%s%%");
         lang.accept(TooltipBuilder.COMPARED_KEY, "Compared with held: %s");
         lang.accept(TooltipDetail.SHIFT.keyNameKey(), "Shift");
         lang.accept(TooltipDetail.SHIFT.hintKey(), "Hold %s for details");

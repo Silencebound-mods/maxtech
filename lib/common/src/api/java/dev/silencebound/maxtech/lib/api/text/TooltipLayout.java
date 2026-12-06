@@ -9,6 +9,7 @@ import java.util.Optional;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
@@ -200,7 +201,38 @@ public final class TooltipLayout implements TooltipComponent {
 
     /** What one row of a drawn tooltip shows. */
     public sealed interface Row
-            permits Text, IconLine, Pair, Bar, FluidBar, Tier, Preview, Tag, Meter, Chips, Header, Hint {
+            permits Text, IconLine, Pair, Bar, FluidBar, Tier, Preview, Tag, Meter, Chips, Drop, Check, Header, Hint {
+    }
+
+    /**
+     * One drop: an item icon in a slot, its name, the amount at the right edge and, with a chance, a thin bar filled to
+     * it with the percent after it. In a card it is drawn under the portrait, the card's full width, with every row
+     * after it.
+     *
+     * @param icon
+     *            the item shown, its count ignored
+     * @param name
+     *            the name
+     * @param amount
+     *            the amount text ("0–2", "1")
+     * @param chance
+     *            the percent text ("80%"); null for no bar
+     * @param share
+     *            the chance from 0 to 1 the bar is filled to; 1 without a chance
+     */
+    public record Drop(ItemStack icon, Component name, Component amount, @Nullable Component chance,
+            double share) implements Row {
+    }
+
+    /**
+     * One requirement: a tick or a cross glyph, then the text, dimmed when met.
+     *
+     * @param met
+     *            whether the requirement is met
+     * @param text
+     *            the requirement
+     */
+    public record Check(boolean met, Component text) implements Row {
     }
 
     /**
