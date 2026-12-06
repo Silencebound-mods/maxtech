@@ -42,6 +42,7 @@ final class FarmsRecipeProvider extends RecipeProvider {
 
     @Override
     protected void buildRecipes(RecipeOutput output, HolderLookup.Provider registries) {
+        MaterialData.recipes(output);
         ShapedRecipeBuilder.shaped(RecipeCategory.TOOLS, FarmsContent.SAMPLER.get()).pattern(" B ").pattern("IRI")
                 .pattern(" C ").define('B', Items.GLASS_BOTTLE).define('I', Tags.Items.INGOTS_IRON)
                 .define('R', Tags.Items.DUSTS_REDSTONE).define('C', Tags.Items.INGOTS_COPPER)

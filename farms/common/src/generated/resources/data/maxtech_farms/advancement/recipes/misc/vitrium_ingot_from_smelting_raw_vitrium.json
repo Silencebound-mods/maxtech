@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_raw_vitrium": {
+      "conditions": {
+        "items": [
+          {
+            "items": "maxtech_farms:raw_vitrium"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "maxtech_farms:vitrium_ingot_from_smelting_raw_vitrium"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_raw_vitrium"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "maxtech_farms:vitrium_ingot_from_smelting_raw_vitrium"
+    ]
+  }
+}

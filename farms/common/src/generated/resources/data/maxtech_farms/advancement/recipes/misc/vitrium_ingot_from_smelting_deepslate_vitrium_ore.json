@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_deepslate_vitrium_ore": {
+      "conditions": {
+        "items": [
+          {
+            "items": "maxtech_farms:deepslate_vitrium_ore"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "maxtech_farms:vitrium_ingot_from_smelting_deepslate_vitrium_ore"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_deepslate_vitrium_ore"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "maxtech_farms:vitrium_ingot_from_smelting_deepslate_vitrium_ore"
+    ]
+  }
+}

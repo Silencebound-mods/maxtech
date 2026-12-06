@@ -1,0 +1,12 @@
+{
+  "values": [
+    "maxtech_farms:zinc_block",
+    "maxtech_farms:vitrium_block",
+    "maxtech_farms:cinderite_block",
+    "maxtech_farms:zinc_ore",
+    "maxtech_farms:deepslate_zinc_ore",
+    "maxtech_farms:phosphorite_ore",
+    "maxtech_farms:deepslate_phosphorite_ore",
+    "maxtech_farms:cinderite_ore"
+  ]
+}

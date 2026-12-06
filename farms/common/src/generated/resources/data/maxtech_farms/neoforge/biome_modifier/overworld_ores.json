@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": [
+    "maxtech_farms:zinc_ore",
+    "maxtech_farms:phosphorite_ore",
+    "maxtech_farms:vitrium_ore"
+  ],
+  "step": "underground_ores"
+}

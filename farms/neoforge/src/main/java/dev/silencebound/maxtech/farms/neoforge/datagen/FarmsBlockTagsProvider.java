@@ -19,5 +19,6 @@ final class FarmsBlockTagsProvider extends BlockTagsProvider {
         tag(BlockTags.MINEABLE_WITH_PICKAXE).add(FarmsContent.LAB_HUB.get(), FarmsContent.FLUID_PORT.get(),
                 FarmsContent.MIXER.get(), FarmsContent.VAT_CAGE.get(), FarmsContent.VAT_CONTROLLER.get(),
                 FarmsContent.EXPERIMENT_BENCH.get());
+        MaterialData.blockTags(this::tag);
     }
 }

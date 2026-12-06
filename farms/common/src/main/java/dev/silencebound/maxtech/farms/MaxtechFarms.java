@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.farms;
 
 import dev.silencebound.maxtech.farms.config.FarmsClientConfig;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
+import dev.silencebound.maxtech.farms.material.MaterialContent;
+import dev.silencebound.maxtech.farms.material.MaterialWorldgen;
 import dev.silencebound.maxtech.farms.hub.HubMenu;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.lab.MobDrops;
@@ -35,6 +37,8 @@ public final class MaxtechFarms {
         FarmsClientConfig.register();
         FarmsResearch.init();
         FarmsContent.init();
+        MaterialContent.init();
+        MaterialWorldgen.init();
         NutrientFluids.init();
         MixerRecipes.init();
         LabTubes.init();

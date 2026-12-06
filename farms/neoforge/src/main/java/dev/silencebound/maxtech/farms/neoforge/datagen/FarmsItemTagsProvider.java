@@ -21,5 +21,6 @@ final class FarmsItemTagsProvider extends ItemTagsProvider {
     protected void addTags(HolderLookup.Provider registries) {
         // Optional only because datagen does not see vanilla's tags; the tag is always there in game.
         tag(DropTiers.PLAYER_KILL_DROPS).addOptionalTag(ItemTags.SKULLS);
+        MaterialData.itemTags(this::tag);
     }
 }

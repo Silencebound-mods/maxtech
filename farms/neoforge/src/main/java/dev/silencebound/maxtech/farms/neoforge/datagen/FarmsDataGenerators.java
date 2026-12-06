@@ -1,10 +1,12 @@
 package dev.silencebound.maxtech.farms.neoforge.datagen;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.material.MaterialContent;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.research.FarmsResearch;
 import dev.silencebound.maxtech.farms.research.ResearchEntries;
 import dev.silencebound.maxtech.lib.api.research.ResearchEntry;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -16,7 +18,14 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.data.loot.BlockLootSubProvider;
 import net.minecraft.data.loot.LootTableProvider;
 import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.storage.loot.functions.ApplyBonusCount;
+import net.minecraft.world.level.storage.loot.functions.SetItemCountFunction;
+import net.minecraft.world.level.storage.loot.providers.number.UniformGenerator;
 import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
@@ -45,8 +54,8 @@ final class FarmsDataGenerators {
                 List.of(new LootTableProvider.SubProviderEntry(BlockLoot::new, LootContextParamSets.BLOCK)),
                 registries));
         // The shipped research tree, as entries of the tree's datapack registry.
-        event.createDatapackRegistryObjects(
-                new RegistrySetBuilder().add(FarmsResearch.TREE.registryKey(), FarmsDataGenerators::research));
+        event.createDatapackRegistryObjects(MaterialData.worldgen(
+                new RegistrySetBuilder().add(FarmsResearch.TREE.registryKey(), FarmsDataGenerators::research)));
     }
 
     private static void research(BootstrapContext<ResearchEntry> context) {
@@ -81,13 +90,48 @@ final class FarmsDataGenerators {
             dropSelf(FarmsContent.VAT_CAGE.get());
             // The controller drops itself; its getDrops adds the vat's settings, and the vat drops its contents.
             dropSelf(FarmsContent.VAT_CONTROLLER.get());
+            // Metal ores drop one raw metal like iron, bed ores one or two of their mineral; fortune adds vanilla's ore
+            // bonus to both and silk touch drops the ore.
+            add(MaterialContent.ZINC_ORE.get(),
+                    createOreDrop(MaterialContent.ZINC_ORE.get(), MaterialContent.RAW_ZINC.get()));
+            add(MaterialContent.DEEPSLATE_ZINC_ORE.get(),
+                    createOreDrop(MaterialContent.DEEPSLATE_ZINC_ORE.get(), MaterialContent.RAW_ZINC.get()));
+            add(MaterialContent.DEEPSLATE_VITRIUM_ORE.get(),
+                    createOreDrop(MaterialContent.DEEPSLATE_VITRIUM_ORE.get(), MaterialContent.RAW_VITRIUM.get()));
+            add(MaterialContent.CINDERITE_ORE.get(),
+                    createOreDrop(MaterialContent.CINDERITE_ORE.get(), MaterialContent.RAW_CINDERITE.get()));
+            add(MaterialContent.PHOSPHORITE_ORE.get(),
+                    mineralDrop(MaterialContent.PHOSPHORITE_ORE.get(), MaterialContent.PHOSPHORITE.get()));
+            add(MaterialContent.DEEPSLATE_PHOSPHORITE_ORE.get(),
+                    mineralDrop(MaterialContent.DEEPSLATE_PHOSPHORITE_ORE.get(), MaterialContent.PHOSPHORITE.get()));
+            add(MaterialContent.VOID_SALT_ORE.get(),
+                    mineralDrop(MaterialContent.VOID_SALT_ORE.get(), MaterialContent.VOID_SALT.get()));
+            for (var block : MaterialContent.storageBlocks()) {
+                dropSelf(block.get());
+            }
+        }
+
+        /** One or two of {@code mineral}, plus fortune's ore bonus; the ore itself with silk touch. */
+        private LootTable.Builder mineralDrop(Block ore, Item mineral) {
+            HolderLookup.RegistryLookup<Enchantment> enchantments = registries.lookupOrThrow(Registries.ENCHANTMENT);
+            return createSilkTouchDispatchTable(ore,
+                    applyExplosionDecay(ore, LootItem.lootTableItem(mineral)
+                            .apply(SetItemCountFunction.setCount(UniformGenerator.between(1.0F, 2.0F)))
+                            .apply(ApplyBonusCount.addOreBonusCount(enchantments.getOrThrow(Enchantments.FORTUNE)))));
         }
 
         @Override
         protected Iterable<Block> getKnownBlocks() {
-            return List.of(FarmsContent.LAB_HUB.get(), FarmsContent.FLUID_PORT.get(), FarmsContent.MIXER.get(),
-                    FarmsContent.EXPERIMENT_BENCH.get(), FarmsContent.VAT_CAGE.get(),
-                    FarmsContent.VAT_CONTROLLER.get());
+            List<Block> known = new ArrayList<>(List.of(FarmsContent.LAB_HUB.get(), FarmsContent.FLUID_PORT.get(),
+                    FarmsContent.MIXER.get(), FarmsContent.EXPERIMENT_BENCH.get(), FarmsContent.VAT_CAGE.get(),
+                    FarmsContent.VAT_CONTROLLER.get()));
+            for (var ore : MaterialContent.ores()) {
+                known.add(ore.get());
+            }
+            for (var block : MaterialContent.storageBlocks()) {
+                known.add(block.get());
+            }
+            return known;
         }
     }
 }
