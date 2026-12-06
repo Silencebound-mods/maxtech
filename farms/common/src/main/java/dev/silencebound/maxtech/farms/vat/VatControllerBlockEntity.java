@@ -8,6 +8,9 @@ import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
 import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
+import java.util.Arrays;
+import java.util.Optional;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -18,17 +21,16 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import java.util.Optional;
-import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A block of a gel vat's cage. Every block can become its vat's core (Lib's elected cores), so every one holds a
- * {@link MultiblockCore}, which saves the vat ({@link GelVat}) while the block is the core. The core also sends the
- * vat's look to clients: the collar's tone, the gel and the cage's bounds, which the client draws over the whole cage.
- * Never ticks.
+ * The gel vat's controller (owner 2026-12-06): its vat's core under Lib's designated cores, so it holds the
+ * {@link MultiblockCore} that saves the vat ({@link GelVat}). It sends the vat's look to clients (the collar's tone,
+ * the gel, the cage's bounds) with the hologram panel's values, which the client draws over the whole cage. Keeps the
+ * placer and the settings the placed item carried until its vat takes them ({@link #claim}), and a broken vat's
+ * settings for the block's drop. Never ticks.
  */
-public final class VatCageBlockEntity extends BlockEntity {
+public final class VatControllerBlockEntity extends BlockEntity {
     /** The look on the wire: look bits, then the lowest corner relative to this block, then the size. */
     private static final String LOOK = "look";
     private static final int LOOK_LENGTH = 7;
@@ -36,28 +38,35 @@ public final class VatCageBlockEntity extends BlockEntity {
     private static final String PANEL = "panel";
 
     private final MultiblockCore<GelVat> core = Multiblocks.newCore(VatCage.TYPE);
-    /** The look this core shows ({@link VatLook}, offset, size); null for a block that is no vat's core. */
+    /** The look this core shows ({@link VatLook}, offset, size); null while it shows none. */
     private int @Nullable [] look;
     /** The player who placed this block, until its vat has taken them as owner; never saved. */
     private @Nullable UUID placer;
-    /** The settings the placed item carried, until this block's vat forms or it joins one; never saved. */
+    /** The settings the placed item carried, until this block's vat takes them; never saved. */
     private @Nullable VatSettings placedSettings;
-    /** The settings of the vat whose last block this was, for its drop after the vat is gone; never saved. */
+    /** The settings of this block's vat, kept as the block broke, for its drop after the vat is gone; never saved. */
     private @Nullable VatSettings keptSettings;
-    /** The panel a client draws, as last received; null on the server and for a block that is no vat's core. */
+    /** The panel a client draws, as last received; null on the server and while the block shows no look. */
     private @Nullable VatPanel panel;
     /** The client renderer's state for this vat (model and panel); never on a dedicated server, never saved. */
     private @Nullable Object renderData;
     /** How many updates this block sent to clients; for tests. */
     private int updatesSent;
 
-    public VatCageBlockEntity(BlockPos pos, BlockState state) {
-        super(FarmsContent.VAT_CAGE_ENTITY.get(), pos, state);
+    public VatControllerBlockEntity(BlockPos pos, BlockState state) {
+        super(FarmsContent.VAT_CONTROLLER_ENTITY.get(), pos, state);
     }
 
-    /** The vat this block is the core of; empty for other blocks and on a client. */
-    public java.util.Optional<GelVat> coreVat() {
-        return core.multiblock().map(Multiblock::state);
+    /**
+     * The vat this block is the core of; empty on a client and while Lib does not hold the block as a core. Asked of
+     * the level's index, not of the {@link MultiblockCore}, which learns its multiblock only at the block entity's
+     * first tick: a controller placed and broken in one tick still drops its vat's contents.
+     */
+    public Optional<GelVat> coreVat() {
+        if (level == null || level.isClientSide()) {
+            return Optional.empty();
+        }
+        return Multiblocks.core(VatCage.TYPE, level, worldPosition).map(Multiblock::state);
     }
 
     /**
@@ -68,10 +77,7 @@ public final class VatCageBlockEntity extends BlockEntity {
         return look;
     }
 
-    /**
-     * The hologram panel's values a client draws, or null: none received yet, or the block is no vat's core. Client
-     * thread.
-     */
+    /** The hologram panel's values a client draws, or null: none received yet, or the block shows no look. */
     public @Nullable VatPanel panel() {
         return panel;
     }
@@ -107,7 +113,7 @@ public final class VatCageBlockEntity extends BlockEntity {
             next = new int[]{vat.shownLook(), min.getX() - worldPosition.getX(), min.getY() - worldPosition.getY(),
                     min.getZ() - worldPosition.getZ(), vat.sizeX(), vat.sizeY(), vat.sizeZ()};
         }
-        if (java.util.Arrays.equals(next, look) && !(panelChanged && next != null)) {
+        if (Arrays.equals(next, look) && !(panelChanged && next != null)) {
             return;
         }
         look = next;
@@ -118,47 +124,56 @@ public final class VatCageBlockEntity extends BlockEntity {
         }
     }
 
-    /** Keeps {@code player} as the placer until the block's vat forms. */
+    /** Keeps {@code player} as the placer until the block's vat takes them ({@link #claim}). */
     void placedBy(UUID player) {
         placer = player;
     }
 
-    /** The placer kept by {@link #placedBy}, once; null when there is none. */
-    @Nullable
-    UUID takePlacer() {
-        UUID taken = placer;
+    /**
+     * Gives {@code vat}, this block's own, what the placement brought, once: the placer owns it when nobody does, and
+     * the item's settings apply. Called when the vat forms, after Lib placed the block and from {@code setPlacedBy}, as
+     * a player's placement and a plain {@code setBlock} run those in different orders.
+     */
+    void claim(GelVat vat) {
+        UUID player = placer;
         placer = null;
-        return taken;
-    }
-
-    /** The settings the placed item carried, once; null when there are none. */
-    @Nullable
-    VatSettings takePlacedSettings() {
-        VatSettings taken = placedSettings;
+        if (player != null && !vat.ownerRecord().isOwned()) {
+            vat.setOwner(GelVat.ownedBy(player));
+        }
+        VatSettings settings = placedSettings;
         placedSettings = null;
-        return taken;
-    }
-
-    /** Keeps the settings of the vat whose last block this was, for the block's drop. */
-    void keepSettings(GelVat vat) {
-        keptSettings = vat.settings().orElse(null);
+        if (settings != null) {
+            vat.applySettings(settings);
+        }
     }
 
     /**
-     * The settings this block's item drops with: those of the vat whose last block it was. A player's break removes the
-     * vat before the drops ({@link #keepSettings}); {@code Level.destroyBlock} and explosions work out the drops first,
-     * while the vat of this one block still stands. Empty for a block of a larger vat. Server thread.
+     * The block is broken or replaced: its vat drops the specimen and cards here, keeps its settings for the block's
+     * drop and stops. Runs before Lib hears of the break, so the vat is still this block's. Server thread.
+     */
+    void broken(ServerLevel at) {
+        GelVat vat = coreVat().orElse(null);
+        if (vat == null || !vat.isAlive()) {
+            return;
+        }
+        vat.attach(at, worldPosition.asLong());
+        vat.dropContents(at, worldPosition);
+        keptSettings = vat.settings().orElse(null);
+        vat.kill();
+    }
+
+    /**
+     * The settings this block's item drops with: its vat's filter and rate. A player's break removes the vat before the
+     * drops ({@link #broken}); {@code Level.destroyBlock} and explosions work out the drops first, while the vat still
+     * stands. Empty for a new vat's settings. Server thread.
      */
     public Optional<VatSettings> droppedSettings() {
         VatSettings kept = keptSettings;
         if (kept != null) {
             return Optional.of(kept);
         }
-        if (level == null || level.isClientSide()) {
-            return Optional.empty();
-        }
-        return Multiblocks.find(VatCage.TYPE, level, worldPosition).filter(multiblock -> multiblock.size() == 1)
-                .flatMap(multiblock -> multiblock.state().settings());
+        GelVat vat = coreVat().orElse(null);
+        return vat == null || !vat.isAlive() ? Optional.empty() : vat.settings();
     }
 
     @Override

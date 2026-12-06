@@ -33,6 +33,9 @@ public final class VatPanel {
     private static final String CYCLE = "cycle";
     private static final String KILLS = "kph";
     private static final String PHASE = "phase";
+    private static final String BUILD = "build";
+    /** {@link #build} of a mob shown whole: one never run, or new in the vat. */
+    public static final int WHOLE = 1000;
     private static final VatStatus[] STATUSES = VatStatus.values();
 
     private @Nullable ResourceLocation mob;
@@ -48,6 +51,8 @@ public final class VatPanel {
     private int cycleTicks;
     private int killsPerHour;
     private long phase = -1;
+    /** How far the mob was built when its cycle stopped, in thousandths; {@link #WHOLE} when none ran. */
+    private int build = WHOLE;
 
     /** An empty vat's panel. */
     public VatPanel() {
@@ -60,6 +65,17 @@ public final class VatPanel {
     public VatPanel(@Nullable ResourceLocation mob, float width, float height, VatStatus status, int danger,
             int generation, int growth, int gain, int strength, int chancePercent, int cycleTicks, int killsPerHour,
             long phase) {
+        this(mob, width, height, status, danger, generation, growth, gain, strength, chancePercent, cycleTicks,
+                killsPerHour, phase, WHOLE);
+    }
+
+    /**
+     * {@link #VatPanel(ResourceLocation, float, float, VatStatus, int, int, int, int, int, int, int, int, long)} with
+     * the mob built to {@code build} thousandths while no cycle runs.
+     */
+    public VatPanel(@Nullable ResourceLocation mob, float width, float height, VatStatus status, int danger,
+            int generation, int growth, int gain, int strength, int chancePercent, int cycleTicks, int killsPerHour,
+            long phase, int build) {
         this.mob = mob;
         this.width = width;
         this.height = height;
@@ -73,23 +89,27 @@ public final class VatPanel {
         this.cycleTicks = cycleTicks;
         this.killsPerHour = killsPerHour;
         this.phase = phase;
+        this.build = build;
     }
 
     /**
      * Sets the panel to what {@code vat} in {@code status} shows; whether anything changed. Allocates nothing. Server
      * thread.
      */
-    boolean update(GelVat vat, VatStatus status) {
+    boolean update(GelVat vat, VatStatus status, long gameTime) {
         Specimen data = SpecimenItem.data(vat.specimen());
         DangerClass dangerClass = status == VatStatus.EMPTY ? null : vat.dangerClass();
         if (data == null || data.kind() != SpecimenKind.MOB || dangerClass == null) {
-            return set(null, 0, 0, VatStatus.EMPTY, 0, 0, 0, 0, 0, 0, 0, 0, -1);
+            VatStatus shown = status == VatStatus.TWO_CONTROLLERS || status == VatStatus.CONTROLLER_PLACE
+                    ? status
+                    : VatStatus.EMPTY;
+            return set(null, 0, 0, shown, 0, 0, 0, 0, 0, 0, 0, 0, -1, WHOLE);
         }
         int chance = CycleNumbers.chance(data.generation(), dangerClass);
         // Before the vat has a lab nothing has asked research yet, and asking now would start it waiting early: the
         // numbers then come from the slots' own totals, at the normal rate.
-        boolean asked = status != VatStatus.NO_LAB && status != VatStatus.WRONG_SIZE
-                && status != VatStatus.NEEDS_SHRINK;
+        boolean asked = status != VatStatus.NO_LAB && status != VatStatus.WRONG_SIZE && status != VatStatus.NEEDS_SHRINK
+                && status != VatStatus.TWO_CONTROLLERS && status != VatStatus.CONTROLLER_PLACE;
         int speed = asked ? vat.speedPercent() : (int) vat.upgrades().total(VatUpgrades.SPEED);
         int batch = asked ? vat.kills() : (int) vat.upgrades().total(VatUpgrades.BATCH);
         int cycle = CycleNumbers.cycleTicks(dangerClass, asked && VatMenu.boosted(vat), speed, vat.growth());
@@ -97,17 +117,27 @@ public final class VatPanel {
                 CycleNumbers.yieldBasisPoints(FarmsServerConfig.limitsYieldMultiplier()), cycle);
         long next = vat.nextRoll();
         long cyclePhase = status == VatStatus.RUNNING && next >= 0 ? Math.floorMod(next, cycle) : -1;
+        // A cycle that stops freezes the mob as far as it was built; a new specimen shows whole until it runs.
+        int frozen;
+        if (!data.target().equals(mob)) {
+            frozen = WHOLE;
+        } else if (cyclePhase < 0 && phase >= 0) {
+            frozen = Math.round(progress(gameTime, 0F) * WHOLE);
+        } else {
+            frozen = build;
+        }
         return set(data.target(), data.width(), data.height(), status, dangerClass.level(), data.generation(),
-                data.growth(), data.gain(), data.strength(), VatMenu.chancePercent(vat), cycle, kills, cyclePhase);
+                data.growth(), data.gain(), data.strength(), VatMenu.chancePercent(vat), cycle, kills, cyclePhase,
+                frozen);
     }
 
     private boolean set(@Nullable ResourceLocation mob, float width, float height, VatStatus status, int danger,
             int generation, int growth, int gain, int strength, int chancePercent, int cycleTicks, int killsPerHour,
-            long phase) {
+            long phase, int build) {
         if (Objects.equals(mob, this.mob) && width == this.width && height == this.height && status == this.status
                 && danger == this.danger && generation == this.generation && growth == this.growth && gain == this.gain
                 && strength == this.strength && chancePercent == this.chancePercent && cycleTicks == this.cycleTicks
-                && killsPerHour == this.killsPerHour && phase == this.phase) {
+                && killsPerHour == this.killsPerHour && phase == this.phase && build == this.build) {
             return false;
         }
         this.mob = mob;
@@ -123,6 +153,7 @@ public final class VatPanel {
         this.cycleTicks = cycleTicks;
         this.killsPerHour = killsPerHour;
         this.phase = phase;
+        this.build = build;
         return true;
     }
 
@@ -144,6 +175,7 @@ public final class VatPanel {
         tag.putInt(CYCLE, cycleTicks);
         tag.putInt(KILLS, killsPerHour);
         tag.putLong(PHASE, phase);
+        tag.putInt(BUILD, build);
     }
 
     /** The panel {@link #write} wrote into {@code tag}; unknown values read as an empty vat's. */
@@ -159,7 +191,7 @@ public final class VatPanel {
         long phase = tag.contains(PHASE) ? tag.getLong(PHASE) : -1;
         return new VatPanel(id, tag.getFloat(WIDTH), tag.getFloat(HEIGHT), read, tag.getInt(DANGER),
                 tag.getInt(GENERATION), tag.getInt(GROWTH), tag.getInt(GAIN), tag.getInt(STRENGTH), tag.getInt(CHANCE),
-                tag.getInt(CYCLE), tag.getInt(KILLS), phase);
+                tag.getInt(CYCLE), tag.getInt(KILLS), phase, tag.contains(BUILD) ? tag.getInt(BUILD) : WHOLE);
     }
 
     /**
@@ -225,6 +257,36 @@ public final class VatPanel {
 
     public int killsPerHour() {
         return killsPerHour;
+    }
+
+    /**
+     * How far the vat's mob is built at {@code gameTime} plus {@code partialTick}, 0 to 1 (FM3 item 11, 4C): the
+     * running cycle's {@link #progress}, else where the last cycle stopped; whole for a mob that never ran.
+     */
+    public float built(long gameTime, float partialTick) {
+        if (phase >= 0 && cycleTicks > 0) {
+            return progress(gameTime, partialTick);
+        }
+        return Math.clamp(build / (float) WHOLE, 0F, 1F);
+    }
+
+    /** How far the mob was built when its cycle stopped, in thousandths; {@link #WHOLE} when none ran. */
+    public int build() {
+        return build;
+    }
+
+    /**
+     * The build a stop at {@code gameTime} would freeze, in thousandths: the running cycle's progress, else
+     * {@link #build}. What the vat saves, so a reload shows the same point.
+     */
+    int frozenBuild(long gameTime) {
+        return phase >= 0 && cycleTicks > 0 ? Math.round(progress(gameTime, 0F) * WHOLE) : build;
+    }
+
+    /** Sets the frozen build of {@code mob} a loaded vat saved, before its first {@link #update}. Server thread. */
+    void restore(ResourceLocation mob, int build) {
+        this.mob = mob;
+        this.build = Math.clamp(build, 0, WHOLE);
     }
 
     /** The next roll's game time modulo the cycle; -1 while no cycle runs. */

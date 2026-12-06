@@ -2,7 +2,6 @@ package dev.silencebound.maxtech.farms.vat;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.lab.CycleNumbers;
-import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
 import dev.silencebound.maxtech.lib.api.logic.LogicRegistry;
 import dev.silencebound.maxtech.lib.api.logic.SensorReading;
@@ -27,7 +26,7 @@ public final class VatReadings {
      * roll's time and the cycle time at the vat's current rate, so a rate or upgrade change mid-cycle can jump it.
      */
     public static final SensorReading PROGRESS = new SensorReading(MaxtechFarms.id("vat_progress"), PROGRESS_KEY,
-            state -> state.is(FarmsContent.VAT_CAGE.get()), VatReadings::progress);
+            VatCage::isVatBlock, VatReadings::progress);
 
     private VatReadings() {
     }

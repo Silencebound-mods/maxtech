@@ -58,7 +58,11 @@ public final class VatPanelLines {
         List<Line> lines = new ArrayList<>(9);
         if (panel.status() == VatStatus.EMPTY || panel.danger() <= 0) {
             lines.add(line(Kind.TITLE, Component.translatable(VatMenu.TITLE_KEY)));
-            lines.add(status(VatStatus.EMPTY));
+            // An empty vat still says why it does not form.
+            VatStatus status = panel.status();
+            lines.add(status(status == VatStatus.TWO_CONTROLLERS || status == VatStatus.CONTROLLER_PLACE
+                    ? status
+                    : VatStatus.EMPTY));
             return lines;
         }
         lines.add(line(Kind.TITLE, mobName));

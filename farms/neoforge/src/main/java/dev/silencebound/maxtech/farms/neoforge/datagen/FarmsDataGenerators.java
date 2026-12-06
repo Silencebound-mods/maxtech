@@ -77,14 +77,17 @@ final class FarmsDataGenerators {
             add(FarmsContent.EXPERIMENT_BENCH.get(),
                     LootTable.lootTable().withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1))
                             .add(LootItem.lootTableItem(FarmsContent.EXPERIMENT_BENCH.get()))));
-            // A cage block drops itself; its vat's specimen and cards drop when the vat's last block breaks.
+            // A cage block drops itself, plain.
             dropSelf(FarmsContent.VAT_CAGE.get());
+            // The controller drops itself; its getDrops adds the vat's settings, and the vat drops its contents.
+            dropSelf(FarmsContent.VAT_CONTROLLER.get());
         }
 
         @Override
         protected Iterable<Block> getKnownBlocks() {
             return List.of(FarmsContent.LAB_HUB.get(), FarmsContent.FLUID_PORT.get(), FarmsContent.MIXER.get(),
-                    FarmsContent.EXPERIMENT_BENCH.get(), FarmsContent.VAT_CAGE.get());
+                    FarmsContent.EXPERIMENT_BENCH.get(), FarmsContent.VAT_CAGE.get(),
+                    FarmsContent.VAT_CONTROLLER.get());
         }
     }
 }

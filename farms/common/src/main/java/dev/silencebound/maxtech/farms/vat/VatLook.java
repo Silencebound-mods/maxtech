@@ -13,7 +13,10 @@ public final class VatLook {
     public static final int WARN = 2;
     /** Bit set while gel fills the cage: the vat holds a specimen. */
     public static final int GEL = 4;
-    /** Bit set while the cage is a filled box; the client draws the collar and the gel only then. */
+    /**
+     * Bit set while the vat is formed: a filled box with one controller at the lower centre of a side; the client draws
+     * the collar, floor, bars, gel and mob only then.
+     */
     public static final int BOX = 8;
     private static final int TONE_MASK = 3;
 
@@ -27,8 +30,8 @@ public final class VatLook {
             case RUNNING -> RUNNING;
             default -> WARN;
         };
-        int look = vat.isBox() ? tone | BOX : tone;
-        return status == VatStatus.EMPTY ? look : look | GEL;
+        int look = vat.isFormedBox() ? tone | BOX : tone;
+        return vat.dangerClass() == null ? look : look | GEL;
     }
 
     /** The collar's tone in {@code look}: {@link #IDLE}, {@link #RUNNING} or {@link #WARN}. */
@@ -36,7 +39,7 @@ public final class VatLook {
         return look & TONE_MASK;
     }
 
-    /** Whether the cage is a filled box in {@code look}. */
+    /** Whether the vat is a formed box in {@code look}. */
     public static boolean box(int look) {
         return (look & BOX) != 0;
     }

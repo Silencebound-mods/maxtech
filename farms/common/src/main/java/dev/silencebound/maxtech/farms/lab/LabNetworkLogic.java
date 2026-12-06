@@ -5,7 +5,7 @@ import dev.silencebound.maxtech.farms.bench.ExperimentBenchBlockEntity;
 import dev.silencebound.maxtech.farms.mixer.MixerBlockEntity;
 import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.farms.vat.VatCage;
-import dev.silencebound.maxtech.farms.vat.VatCageBlockEntity;
+import dev.silencebound.maxtech.farms.vat.VatControllerBlockEntity;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitConnections;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitFaceMode;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitHost;
@@ -192,9 +192,11 @@ final class LabNetworkLogic implements NetworkLogic {
                 if (!benches.contains(bench)) {
                     benches.add(bench);
                 }
-            } else if (neighbour instanceof VatCageBlockEntity cage && !cage.isRemoved()) {
-                // Any block of a cage joins its vat; a lab counts each vat once, however many blocks touch its tubes.
-                GelVat vat = VatCage.vatAt(level, cage.getBlockPos()).orElse(null);
+            } else if ((neighbour == null || neighbour instanceof VatControllerBlockEntity)
+                    && VatCage.isVatBlock(level.getBlockState(BlockPos.of(next)))) {
+                // Any block of a vat joins it (cages have no block entity); a lab counts each vat once, however many
+                // blocks touch its tubes.
+                GelVat vat = VatCage.vatAt(level, BlockPos.of(next)).orElse(null);
                 if (vat != null) {
                     faces |= bit;
                     if (!vats.contains(vat)) {

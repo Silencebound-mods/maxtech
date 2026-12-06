@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "maxtech_farms:block/vat_cage"
+  }
+}

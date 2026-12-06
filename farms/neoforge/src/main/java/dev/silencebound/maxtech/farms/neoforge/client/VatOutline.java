@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.farms.neoforge.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
-import dev.silencebound.maxtech.farms.registry.FarmsContent;
+import dev.silencebound.maxtech.farms.vat.VatCage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.RenderType;
@@ -53,7 +53,7 @@ final class VatOutline {
             }
             BlockPos at = hit.getBlockPos();
             if (!vat.contains(at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5)
-                    || !level.getBlockState(at).is(FarmsContent.VAT_CAGE.get())) {
+                    || !VatCage.isVatBlock(level.getBlockState(at))) {
                 return;
             }
             Vec3 camera = event.getCamera().getPosition();

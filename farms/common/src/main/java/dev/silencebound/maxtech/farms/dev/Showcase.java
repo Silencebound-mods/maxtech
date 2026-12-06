@@ -17,6 +17,7 @@ import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
 import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.farms.vat.VatCage;
+import dev.silencebound.maxtech.farms.vat.VatControllerBlock;
 import dev.silencebound.maxtech.farms.vat.VatSize;
 import dev.silencebound.maxtech.farms.vat.VatSizes;
 import dev.silencebound.maxtech.farms.vat.RateMode;
@@ -29,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -512,6 +514,8 @@ public final class Showcase {
             float[] hitbox = VatSizes.hitbox(specimen, type);
             VatSize size = VatSize.of(hitbox[0], hitbox[1]);
             int dz = south ? 1 : -1;
+            // The controller sits at the lower centre of the north side, where the sign is, facing it.
+            int frontZ = south ? 0 : size.width() - 1;
             for (int dy = 0; dy < size.height(); dy++) {
                 for (int dx = 0; dx < size.width(); dx++) {
                     for (int d = 0; d < size.width(); d++) {
@@ -520,7 +524,12 @@ public final class Showcase {
                             warnings.add(
                                     "cage over " + level.getBlockState(at).getBlock() + " at " + at.toShortString());
                         }
-                        level.setBlockAndUpdate(at, FarmsContent.VAT_CAGE.get().defaultBlockState());
+                        boolean controller = dy == 0 && dx == size.width() / 2 && d == frontZ;
+                        level.setBlockAndUpdate(at,
+                                controller
+                                        ? FarmsContent.VAT_CONTROLLER.get().defaultBlockState()
+                                                .setValue(VatControllerBlock.FACING, Direction.NORTH)
+                                        : FarmsContent.VAT_CAGE.get().defaultBlockState());
                     }
                 }
             }

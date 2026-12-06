@@ -5,7 +5,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.registries.BuiltInRegistries;
 import dev.silencebound.maxtech.farms.vat.VatSizes;
 import dev.silencebound.maxtech.farms.vat.VatSize;
-import dev.silencebound.maxtech.farms.vat.VatCageBlockEntity;
+import dev.silencebound.maxtech.farms.vat.VatControllerBlock;
+import dev.silencebound.maxtech.farms.vat.VatControllerBlockEntity;
 import dev.silencebound.maxtech.farms.vat.VatCage;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
@@ -339,7 +340,7 @@ public final class RollGameTests {
         helper.succeed();
     }
 
-    /** A vat whose only block breaks drops the cage block and its specimen; nothing is lost. */
+    /** A vat whose only block, its controller, breaks drops the controller and its specimen; nothing is lost. */
     private static void vatDropsSpecimen(GameTestHelper helper) {
         GelVat vat = vatAt(helper, VAT, "cow");
         vat.setNextRoll(helper.getLevel().getGameTime() + 100);
@@ -348,9 +349,9 @@ public final class RollGameTests {
         helper.assertValueEqual(
                 helper.getLevel()
                         .getEntitiesOfClass(ItemEntity.class, around,
-                                entity -> entity.getItem().is(FarmsContent.VAT_CAGE_ITEM.get()))
+                                entity -> entity.getItem().is(FarmsContent.VAT_CONTROLLER_ITEM.get()))
                         .size(),
-                1, "dropped cage blocks");
+                1, "dropped controllers");
         List<ItemEntity> specimens = helper.getLevel().getEntitiesOfClass(ItemEntity.class, around,
                 entity -> ItemStack.isSameItemSameComponents(entity.getItem(), specimen("cow")));
         helper.assertValueEqual(specimens.size(), 1, "dropped specimens");
@@ -396,18 +397,29 @@ public final class RollGameTests {
     }
 
     /**
-     * Fills a box of cage blocks {@code width} by {@code width} across and {@code height} high from {@code pos}, along
-     * x by {@code dx} and along z by {@code dz} (1 or -1); returns its vat.
+     * Fills a box {@code width} by {@code width} across and {@code height} high from {@code pos}, along x by {@code dx}
+     * and along z by {@code dz} (1 or -1), with a controller at the lower centre of the side through {@code pos}
+     * (facing out of it, away from the box) and cage blocks; returns its vat.
      */
     static GelVat cage(GameTestHelper helper, BlockPos pos, int width, int height, int dx, int dz) {
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
                 for (int z = 0; z < width; z++) {
-                    helper.setBlock(pos.offset(x * dx, y, z * dz), FarmsContent.VAT_CAGE.get());
+                    if (y == 0 && z == 0 && x == width / 2) {
+                        controller(helper, pos.offset(x * dx, 0, 0), dz > 0 ? Direction.NORTH : Direction.SOUTH);
+                    } else {
+                        helper.setBlock(pos.offset(x * dx, y, z * dz), FarmsContent.VAT_CAGE.get());
+                    }
                 }
             }
         }
         return vat(helper, pos);
+    }
+
+    /** Places a vat controller at {@code pos}, its screen facing {@code facing}. */
+    static void controller(GameTestHelper helper, BlockPos pos, Direction facing) {
+        helper.setBlock(pos,
+                FarmsContent.VAT_CONTROLLER.get().defaultBlockState().setValue(VatControllerBlock.FACING, facing));
     }
 
     /** The vat's own tag in a core block's saved tag (Lib's {@code multiblock} record, its {@code state}). */
@@ -440,7 +452,7 @@ public final class RollGameTests {
     static GelVat reload(GameTestHelper helper, GelVat vat, Consumer<CompoundTag> edit) {
         ServerLevel level = helper.getLevel();
         BlockPos core = vat.corePos();
-        if (!(level.getBlockEntity(core) instanceof VatCageBlockEntity old)) {
+        if (!(level.getBlockEntity(core) instanceof VatControllerBlockEntity old)) {
             throw new net.minecraft.gametest.framework.GameTestAssertException("no core block entity at " + core);
         }
         // A block placed this tick has not had its first tick, which gives Lib's core its level; the level skips the

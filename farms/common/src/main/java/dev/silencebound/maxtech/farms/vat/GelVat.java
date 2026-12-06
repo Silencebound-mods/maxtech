@@ -40,6 +40,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -51,14 +52,16 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The gel vat (Farms PRD 5.3): a cage of {@link VatCageBlock}s, one multiblock ({@link VatCage}) that holds one mob
- * specimen, four upgrade slots, a drop filter and a rate ({@link RateMode}), with a screen ({@link VatMenu}) that opens
- * from any of its blocks. This object is the multiblock's state: Lib keeps it with the core block and hands it over
- * when the core breaks, and the core saves it ({@link #CODEC}). It never ticks and does no work itself: with a lab tube
- * beside any of its blocks it joins that lab ({@link LabNetwork}), whose rolls task rolls the specimen's mob loot table
- * once per cycle and puts the drops the filter passes into the lab hub's output; the drops it does not pass are
- * discarded (PRD 9), and the cycle costs the same either way. A vat beside two lab networks belongs to the first that
- * took it. Server thread only.
+ * The gel vat (Farms PRD 5.3): a {@link VatControllerBlock} and a cage of {@link VatCageBlock}s, one multiblock
+ * ({@link VatCage}) that holds one mob specimen, four upgrade slots, a drop filter and a rate ({@link RateMode}), with
+ * a screen ({@link VatMenu}) that opens from any of its blocks. This object is the multiblock's state: Lib keeps it
+ * with the controller, which saves it ({@link #CODEC}); when the controller breaks the specimen and cards drop and the
+ * controller's item keeps the filter and rate. The vat forms only with one controller at the lower centre of a side of
+ * a filled box (owner 2026-12-06), and says otherwise what it lacks ({@link #need}). It never ticks and does no work
+ * itself: with a lab tube beside any of its blocks it joins that lab ({@link LabNetwork}), whose rolls task rolls the
+ * specimen's mob loot table once per cycle and puts the drops the filter passes into the lab hub's output; the drops it
+ * does not pass are discarded (PRD 9), and the cycle costs the same either way. A vat beside two lab networks belongs
+ * to the first that took it. Server thread only.
  * <p>
  * Size (owner 2026-12-05): the vat runs only while its cage is a filled box exactly the specimen's {@link VatSize}
  * ({@link VatSizes}); a mob over {@code vat.maxSize} fits only shrunk, with a shrink card in the vat. Otherwise it
@@ -101,6 +104,8 @@ public final class GelVat implements Owned {
     private static final String RATE_MODE = "rate_mode";
     private static final String BOOSTING = "boosting";
     private static final String PLACED_AT = "placed_at";
+    /** How far the mob was built, in thousandths, so a stopped vat shows the same frozen point after a reload. */
+    private static final String BUILD = "build";
     /** The placing player's UUID; the same key and form as the owner FM2's first builds saved. */
     private static final String OWNER = "owner";
 
@@ -108,6 +113,10 @@ public final class GelVat implements Owned {
     public static final String NEEDS_SIZE_KEY = "gui.maxtech_farms.gel_vat.need.size";
     /** Lang key of the line for a mob over the size cap without a shrink card; args: the mob, the cap. */
     public static final String NEEDS_SHRINK_KEY = "gui.maxtech_farms.gel_vat.need.shrink";
+    /** Lang key of the line for a cage that two or more controllers reach. */
+    public static final String NEEDS_ONE_CONTROLLER_KEY = "gui.maxtech_farms.gel_vat.need.one_controller";
+    /** Lang key of the line for a controller off the lower centre of the side it faces out of. */
+    public static final String NEEDS_CONTROLLER_PLACE_KEY = "gui.maxtech_farms.gel_vat.need.controller_place";
     /**
      * How Lib saves the vat with its core: the vat's own tag. A loaded vat keeps the tag until it knows its level
      * ({@link #attach}), since items need the level's registries.
@@ -202,6 +211,12 @@ public final class GelVat implements Owned {
     private int sizeZ = 1;
     /** Whether the cage's blocks fill its bounds. */
     private boolean box = true;
+    /** The way the controller faces, as of the last change. */
+    private Direction facing = Direction.NORTH;
+    /** Whether Lib lets the vat work: false while another controller reaches its cages. */
+    private boolean formed = true;
+    /** Whether the controller sits at the lower centre of the side it faces out of. */
+    private boolean controllerPlaced = true;
     /** Whether {@link #fits}, {@link #needed} and {@link #oversized} were worked out since the last change. */
     private boolean sizeKnown;
     private int sizeGeneration;
@@ -274,10 +289,13 @@ public final class GelVat implements Owned {
     }
 
     /**
-     * The cage changed: its bounds, read from {@code members} ({@code BlockPos.asLong()} values). Asks the size again
-     * and tells the lab. Called by {@link VatCage} only.
+     * The cage changed: its bounds, read from {@code members} ({@code BlockPos.asLong()} values), the way its
+     * controller faces and whether Lib lets it work ({@code formed}: false while another controller reaches its cages).
+     * Asks the size again and tells the lab. Called by {@link VatCage} only.
      */
-    void reshaped(LongCollection members) {
+    void reshaped(LongCollection members, Direction controllerFacing, boolean formedNow) {
+        facing = controllerFacing;
+        formed = formedNow;
         int x0 = Integer.MAX_VALUE;
         int y0 = Integer.MAX_VALUE;
         int z0 = Integer.MAX_VALUE;
@@ -308,6 +326,7 @@ public final class GelVat implements Owned {
         sizeY = y1 - y0 + 1;
         sizeZ = z1 - z0 + 1;
         box = (long) sizeX * sizeY * sizeZ == count;
+        controllerPlaced = isLowerCentre(BlockPos.getX(core), BlockPos.getY(core), BlockPos.getZ(core), facing);
         sizeKnown = false;
         // The bounds travel with the look, and the core may have moved: send it again.
         shownLook = -1;
@@ -315,9 +334,47 @@ public final class GelVat implements Owned {
         changed();
     }
 
+    /**
+     * Whether a block at ({@code x}, {@code y}, {@code z}) facing {@code side} sits at the lower centre of the bounds'
+     * side it faces out of: the bottom layer, that side's outer row, the middle across it. For a box one block wide
+     * every side's centre is that block.
+     */
+    private boolean isLowerCentre(int x, int y, int z, Direction side) {
+        if (y != minY) {
+            return false;
+        }
+        return switch (side) {
+            case NORTH -> z == minZ && 2 * x == 2 * minX + sizeX - 1;
+            case SOUTH -> z == minZ + sizeZ - 1 && 2 * x == 2 * minX + sizeX - 1;
+            case WEST -> x == minX && 2 * z == 2 * minZ + sizeZ - 1;
+            case EAST -> x == minX + sizeX - 1 && 2 * z == 2 * minZ + sizeZ - 1;
+            default -> false;
+        };
+    }
+
     /** Whether the cage's blocks fill their bounds. */
     public boolean isBox() {
         return box;
+    }
+
+    /** The way the vat faces: out of the side its controller sits in, the way the controller's screen faces. */
+    public Direction facing() {
+        return facing;
+    }
+
+    /** Whether the vat's controller is its only one: false while another controller reaches its cages. */
+    public boolean hasOneController() {
+        return formed;
+    }
+
+    /** Whether the controller sits at the lower centre of the side it faces out of. */
+    public boolean isControllerPlaced() {
+        return controllerPlaced;
+    }
+
+    /** Whether the vat is formed: one controller, at the lower centre of a side, in a filled box. */
+    public boolean isFormedBox() {
+        return formed && controllerPlaced && box;
     }
 
     /** The cage's size across x, in blocks. */
@@ -386,7 +443,7 @@ public final class GelVat implements Owned {
         }
         needed = size;
         oversized = over;
-        fits = size != null && !over && box && size.matches(sizeX, sizeY, sizeZ);
+        fits = size != null && !over && isFormedBox() && size.matches(sizeX, sizeY, sizeZ);
         if (before && !fits) {
             // A box broken mid-cycle: the specimen starts a fresh cycle once the vat fits again.
             setNextRoll(-1);
@@ -398,6 +455,12 @@ public final class GelVat implements Owned {
      * a shrink card"); empty when it fits or holds no specimen.
      */
     public Optional<Need> need() {
+        if (!formed) {
+            return Optional.of(Need.of(NEEDS_ONE_CONTROLLER_KEY, BlockInfoSink.Tone.BAD));
+        }
+        if (!controllerPlaced) {
+            return Optional.of(Need.of(NEEDS_CONTROLLER_PLACE_KEY, BlockInfoSink.Tone.WARN));
+        }
         checkSize();
         VatSize size = needed;
         if (size == null || fits) {
@@ -431,7 +494,11 @@ public final class GelVat implements Owned {
         }
         VatStatus status = VatStatus.of(this);
         int look = VatLook.of(this, status);
-        boolean panelChanged = panel.update(this, status);
+        int buildBefore = panel.build();
+        boolean panelChanged = panel.update(this, status, current.getGameTime());
+        if (panel.build() != buildBefore) {
+            markChanged();
+        }
         if (look != shownLook || panelChanged) {
             shownLook = look;
             VatCage.showLook(current, this, panelChanged);
@@ -998,46 +1065,16 @@ public final class GelVat implements Owned {
         }
     }
 
-    /**
-     * Moves the specimen and the cards into {@code survivor} when it holds neither, for a vat that merges into it;
-     * returns whether they moved. What stays (all of it when the survivor holds something) drops with
-     * {@link #dropContents}.
-     */
-    boolean moveContentsInto(GelVat survivor) {
-        for (int slot = 0; slot < SIZE; slot++) {
-            if (!survivor.slots.stack(slot).isEmpty() || survivor.slots.unknown(slot)) {
-                return false;
-            }
-        }
-        boolean moved = false;
-        for (int slot = 0; slot < SIZE; slot++) {
-            ItemStack stack = slots.stack(slot);
-            if (!stack.isEmpty() && !slots.unknown(slot)) {
-                ItemStack taken = stack.copy();
-                slots.set(slot, ItemStack.EMPTY);
-                survivor.slots.set(slot, taken);
-                moved = true;
-            }
-        }
-        return moved;
-    }
-
-    /** The filter and rate a cage item keeps for this vat; empty when they are a new vat's. */
+    /** The filter and rate the controller's item keeps for this vat; empty when they are a new vat's. */
     public Optional<VatSettings> settings() {
         VatSettings settings = new VatSettings(filter, chosenRate);
         return settings.isDefault() ? Optional.empty() : Optional.of(settings);
     }
 
-    /** Takes the filter and rate a cage item kept, for a new vat formed by placing it. */
+    /** Takes the filter and rate a controller's item kept, for the vat of the placed controller. */
     void applySettings(VatSettings settings) {
         setFilter(settings.filter());
         setChosenRate(settings.rate());
-    }
-
-    /** Takes the owner of {@code other}, for a cage split off from it. */
-    void inherit(GelVat other) {
-        owner = other.owner;
-        researchKnown = false;
     }
 
     /** The vat's tag: slots, filter, cycle, rate, owner, place in a lab's order. */
@@ -1063,6 +1100,11 @@ public final class GelVat implements Owned {
         if (chosenRate != RateMode.NORMAL) {
             out.putString(RATE_MODE, chosenRate.name().toLowerCase(Locale.ROOT));
         }
+        ServerLevel current = level;
+        int build = current == null || panel.mob() == null ? VatPanel.WHOLE : panel.frozenBuild(current.getGameTime());
+        if (build != VatPanel.WHOLE) {
+            out.putInt(BUILD, build);
+        }
         return tag;
     }
 
@@ -1078,6 +1120,11 @@ public final class GelVat implements Owned {
             placedAt = savedAt;
         }
         owner = in.read(OWNER, UUIDUtil.CODEC).map(GelVat::ownedBy).orElse(OwnerRecord.UNOWNED);
+        Specimen data = SpecimenItem.data(specimen());
+        int build = Nbt.getIntOr(in, BUILD, VatPanel.WHOLE);
+        if (data != null && build != VatPanel.WHOLE) {
+            panel.restore(data.target(), build);
+        }
         rollEntity = null;
         rollEntityKnown = false;
         numbersKnown = false;

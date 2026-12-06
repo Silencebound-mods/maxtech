@@ -24,7 +24,8 @@ import dev.silencebound.maxtech.farms.sampler.VialItem;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.vat.VatCageBlock;
-import dev.silencebound.maxtech.farms.vat.VatCageBlockEntity;
+import dev.silencebound.maxtech.farms.vat.VatControllerBlock;
+import dev.silencebound.maxtech.farms.vat.VatControllerBlockEntity;
 import dev.silencebound.maxtech.farms.vat.VatSettings;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
@@ -49,6 +50,7 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.material.PushReaction;
 import com.mojang.serialization.Codec;
 // PLATFORM-LEAK: NeoForge's fluid content component, the canister's contents.
 import net.neoforged.neoforge.fluids.SimpleFluidContent;
@@ -95,7 +97,7 @@ public final class FarmsContent {
             .register("canister_fluid", () -> DataComponentType.<SimpleFluidContent>builder()
                     .persistent(SimpleFluidContent.CODEC).networkSynchronized(SimpleFluidContent.STREAM_CODEC).build());
 
-    /** A gel vat's filter and rate on a cage item, from the vat whose last block it was; absent otherwise. */
+    /** A gel vat's filter and rate on a controller item, from the vat whose controller it was; absent for defaults. */
     public static final RegistryEntry<DataComponentType<?>, DataComponentType<VatSettings>> VAT_SETTINGS = COMPONENTS
             .register("vat_settings", () -> DataComponentType.<VatSettings>builder().persistent(VatSettings.CODEC)
                     .networkSynchronized(VatSettings.STREAM_CODEC).build());
@@ -182,7 +184,10 @@ public final class FarmsContent {
     public static final RegistryEntry<MenuType<?>, MenuType<ExperimentBenchMenu>> EXPERIMENT_BENCH_MENU = MENUS
             .register("experiment_bench", () -> new MenuType<>(ExperimentBenchMenu::new, FeatureFlags.VANILLA_SET));
 
-    /** The gel vat's cage block: touching ones form one vat (FM3 item 7a); cheap, like iron bars and glass. */
+    /**
+     * The gel vat's cage block: touching ones form one vat with the controller among them (FM3 item 7a); cheap, like
+     * iron bars and glass. Plain: no block entity.
+     */
     public static final RegistryEntry<Block, VatCageBlock> VAT_CAGE = BLOCKS.register("vat_cage",
             (ResourceLocation id) -> new VatCageBlock(BlockBehaviour.Properties.of().mapColor(MapColor.NONE)
                     .strength(1.5F).sound(SoundType.GLASS).noOcclusion()
@@ -190,8 +195,17 @@ public final class FarmsContent {
                     .isSuffocating((state, level, pos) -> false).isViewBlocking((state, level, pos) -> false)));
     public static final RegistryEntry<Item, BlockItem> VAT_CAGE_ITEM = ITEMS.register("vat_cage",
             (ResourceLocation id) -> new BlockItem(VAT_CAGE.get(), new Item.Properties()));
-    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<VatCageBlockEntity>> VAT_CAGE_ENTITY = BLOCK_ENTITIES
-            .register("vat_cage", () -> new BlockEntityType<>(VatCageBlockEntity::new, Set.of(VAT_CAGE.get()), null));
+    /** The gel vat's controller: the vat's core, a flush screen at the lower centre of one face (owner 2026-12-06). */
+    public static final RegistryEntry<Block, VatControllerBlock> VAT_CONTROLLER = BLOCKS.register("vat_controller",
+            (ResourceLocation id) -> new VatControllerBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(1.5F).sound(SoundType.METAL).noOcclusion().pushReaction(PushReaction.BLOCK)
+                    .isValidSpawn((state, level, pos, type) -> false).isRedstoneConductor((state, level, pos) -> false)
+                    .isSuffocating((state, level, pos) -> false).isViewBlocking((state, level, pos) -> false)));
+    public static final RegistryEntry<Item, BlockItem> VAT_CONTROLLER_ITEM = ITEMS.register("vat_controller",
+            (ResourceLocation id) -> new BlockItem(VAT_CONTROLLER.get(), new Item.Properties()));
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<VatControllerBlockEntity>> VAT_CONTROLLER_ENTITY = BLOCK_ENTITIES
+            .register("vat_controller",
+                    () -> new BlockEntityType<>(VatControllerBlockEntity::new, Set.of(VAT_CONTROLLER.get()), null));
 
     /** The gel vat upgrade item for {@code kind} at {@code tier} (1 to {@link VatUpgradeItem.Kind#maxTier()}). */
     public static RegistryEntry<Item, VatUpgradeItem> vatUpgrade(VatUpgradeItem.Kind kind, int tier) {

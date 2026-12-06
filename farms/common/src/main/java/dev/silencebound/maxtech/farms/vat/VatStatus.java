@@ -8,6 +8,10 @@ import dev.silencebound.maxtech.lib.api.menu.MenuStatus;
 
 /** The status line of the gel vat's screen: the first state that applies, in declaration order. */
 public enum VatStatus implements MenuStatus {
+    /** Another controller reaches the vat's cages: neither vat works until one is gone. */
+    TWO_CONTROLLERS("two_controllers", Tone.ERROR),
+    /** The controller is not at the lower centre of the side it faces out of: the vat does not form. */
+    CONTROLLER_PLACE("controller_place", Tone.WARN),
     /** No specimen, or one whose mob cannot be made. */
     EMPTY("empty", Tone.OFF),
     /** The mob is over {@code vat.maxSize} and the vat holds no shrink card. */
@@ -39,6 +43,12 @@ public enum VatStatus implements MenuStatus {
 
     /** The state {@code vat} is in. Server thread. */
     public static VatStatus of(GelVat vat) {
+        if (!vat.hasOneController()) {
+            return TWO_CONTROLLERS;
+        }
+        if (!vat.isControllerPlaced()) {
+            return CONTROLLER_PLACE;
+        }
         DangerClass danger = vat.dangerClass();
         if (danger == null) {
             return EMPTY;

@@ -2,11 +2,13 @@ package dev.silencebound.maxtech.farms.neoforge.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.entity.Entity;
 
 /**
@@ -43,6 +45,31 @@ final class ModelBounds implements MultiBufferSource, VertexConsumer {
         pose.pushPose();
         try {
             renderer.render(entity, yaw, 0F, pose, this, LightTexture.FULL_BRIGHT);
+        } catch (RuntimeException e) {
+            any = false;
+        } finally {
+            pose.popPose();
+        }
+        return any;
+    }
+
+    /**
+     * Draws {@code parts} as they are posed, from the model's origin, and keeps their bounds in blocks of model space
+     * (y down); false when nothing was drawn or a part failed. For a mob's head ({@link MobHead}).
+     */
+    boolean measure(ModelPart[] parts) {
+        minX = Float.POSITIVE_INFINITY;
+        minY = Float.POSITIVE_INFINITY;
+        minZ = Float.POSITIVE_INFINITY;
+        maxX = Float.NEGATIVE_INFINITY;
+        maxY = Float.NEGATIVE_INFINITY;
+        maxZ = Float.NEGATIVE_INFINITY;
+        any = false;
+        pose.pushPose();
+        try {
+            for (ModelPart part : parts) {
+                part.render(pose, this, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+            }
         } catch (RuntimeException e) {
             any = false;
         } finally {
