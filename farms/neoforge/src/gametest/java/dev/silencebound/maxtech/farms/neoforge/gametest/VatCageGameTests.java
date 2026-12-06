@@ -79,6 +79,9 @@ public final class VatCageGameTests {
             Map.entry("vat_cage_needs_controller", new Test(VatCageGameTests::needsController, "", "")),
             Map.entry("vat_cage_two_controllers", new Test(VatCageGameTests::twoControllers, "", "")),
             Map.entry("vat_cage_controller_off_centre", new Test(VatCageGameTests::offCentre, "", "")),
+            Map.entry("vat_cage_two_controllers_reload", new Test(VatCageGameTests::twoControllersReload, "", "")),
+            Map.entry("vat_cage_off_centre_reload", new Test(VatCageGameTests::offCentreReload, "", "")),
+            Map.entry("vat_cage_controller_turned", new Test(VatCageGameTests::controllerTurned, "", "")),
             Map.entry("vat_cage_cut_off_cages_leave", new Test(VatCageGameTests::cutOffCagesLeave, "", "")),
             Map.entry("vat_cage_controller_keeps_settings",
                     new Test(VatCageGameTests::controllerKeepsSettings, "", "")),
@@ -202,6 +205,66 @@ public final class VatCageGameTests {
                     helper.assertTrue(vat.hasOneController(), "one controller left");
                 }).thenExecute(() -> helper.setBlock(VAT.above(2), FarmsContent.VAT_CAGE.get()))
                 .thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "the vat runs")).thenSucceed();
+    }
+
+    /** A vat in a two-controller conflict is still in it after a save and load, and starts no cycle. */
+    private static void twoControllersReload(GameTestHelper helper) {
+        RollGameTests.lab(helper, 1000, 5000);
+        RollGameTests.controller(helper, VAT, Direction.SOUTH);
+        helper.setBlock(VAT.above(), FarmsContent.VAT_CAGE.get());
+        RollGameTests.controller(helper, VAT.above(2), Direction.SOUTH);
+        RollGameTests.vat(helper, VAT).setSpecimen(RollGameTests.specimen("wither_skeleton"));
+        GelVat loaded = RollGameTests.reload(helper, RollGameTests.vat(helper, VAT));
+        helper.assertFalse(loaded.hasOneController(), "still two controllers after the load");
+        helper.assertValueEqual(VatStatus.of(loaded), VatStatus.TWO_CONTROLLERS, "status after the load");
+        helper.startSequence().thenIdle(QUIET).thenExecute(() -> helper
+                .assertTrue(RollGameTests.vat(helper, VAT).nextRoll() < 0, "a loaded conflict starts no cycle"))
+                .thenSucceed();
+    }
+
+    /** A spider's vat with its controller in a corner is still off its place after a save and load, and idles. */
+    private static void offCentreReload(GameTestHelper helper) {
+        RollGameTests.lab(helper, 1000, 5000);
+        spiderBox(helper);
+        RollGameTests.controller(helper, VAT, Direction.SOUTH);
+        RollGameTests.vat(helper, VAT).setSpecimen(RollGameTests.specimen("spider"));
+        GelVat loaded = RollGameTests.reload(helper, RollGameTests.vat(helper, VAT));
+        helper.assertFalse(loaded.isControllerPlaced(), "still off centre after the load");
+        helper.assertValueEqual(VatStatus.of(loaded), VatStatus.CONTROLLER_PLACE, "status after the load");
+        helper.startSequence().thenIdle(QUIET).thenExecute(() -> helper
+                .assertTrue(RollGameTests.vat(helper, VAT).nextRoll() < 0, "a loaded off-centre vat starts no cycle"))
+                .thenSucceed();
+    }
+
+    /**
+     * A controller turned in place (its state changed, the block kept) turns its vat: facing into the box it is off its
+     * place, turned back out it is in place again.
+     */
+    private static void controllerTurned(GameTestHelper helper) {
+        spiderBox(helper);
+        helper.setBlock(VAT, FarmsContent.VAT_CAGE.get());
+        RollGameTests.controller(helper, VAT.east(), Direction.SOUTH);
+        GelVat vat = RollGameTests.vat(helper, VAT);
+        helper.assertTrue(vat.isControllerPlaced(), "in place before the turn");
+        RollGameTests.controller(helper, VAT.east(), Direction.NORTH);
+        helper.assertTrue(RollGameTests.vat(helper, VAT) == vat, "the same vat after the turn");
+        helper.assertValueEqual(vat.facing(), Direction.NORTH, "facing after the turn");
+        helper.assertFalse(vat.isControllerPlaced(), "facing in is off its place");
+        RollGameTests.controller(helper, VAT.east(), Direction.SOUTH);
+        helper.assertValueEqual(vat.facing(), Direction.SOUTH, "facing after turning back");
+        helper.assertTrue(vat.isControllerPlaced(), "in place again");
+        helper.succeed();
+    }
+
+    /** Cage blocks filling a 3x3x1 box north and east of {@link #VAT}, without {@code VAT} itself. */
+    private static void spiderBox(GameTestHelper helper) {
+        for (int x = 0; x < 3; x++) {
+            for (int z = 0; z < 3; z++) {
+                if (x + z > 0) {
+                    helper.setBlock(VAT.offset(x, 0, -z), FarmsContent.VAT_CAGE.get());
+                }
+            }
+        }
     }
 
     /**

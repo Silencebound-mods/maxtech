@@ -89,8 +89,12 @@ public final class VatControllerBlock extends Block implements EntityBlock {
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
         super.onPlace(state, level, pos, oldState, movedByPiston);
-        if (level instanceof ServerLevel server && !oldState.is(this)) {
-            VatCage.controllerPlaced(server, pos);
+        if (level instanceof ServerLevel server) {
+            if (!oldState.is(this)) {
+                VatCage.controllerPlaced(server, pos);
+            } else if (oldState.getValue(FACING) != state.getValue(FACING)) {
+                VatCage.controllerTurned(server, pos);
+            }
         }
     }
 

@@ -33,7 +33,8 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class VatPanelGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x5x4");
     private static final Map<String, Consumer<GameTestHelper>> TESTS = Map.of("vat_panel_sent_on_change_not_per_cycle",
-            VatPanelGameTests::sentOnChange, "vat_panel_build_freezes", VatPanelGameTests::buildFreezes);
+            VatPanelGameTests::sentOnChange, "vat_panel_build_freezes", VatPanelGameTests::buildFreezes,
+            "vat_panel_build_survives_reload", VatPanelGameTests::buildSurvivesReload);
 
     private VatPanelGameTests() {
     }
@@ -116,6 +117,31 @@ public final class VatPanelGameTests {
                     long later = helper.getLevel().getGameTime() + cycle / 2;
                     helper.assertValueEqual(panel.built(later, 0F), panel.build() / (float) VatPanel.WHOLE,
                             "the build does not move");
+                }).thenSucceed();
+    }
+
+    /** A stopped creeper's vat saved and loaded again sends the same frozen build, not a whole mob. */
+    private static void buildSurvivesReload(GameTestHelper helper) {
+        RollGameTests.lab(helper, 100_000, 100_000);
+        GelVat vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "creeper");
+        int cycle = RollGameTests.cycle();
+        int[] frozen = new int[1];
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a cycle started"))
+                .thenWaitUntil(() -> {
+                    long left = vat.nextRoll() - helper.getLevel().getGameTime();
+                    helper.assertTrue(left > 0 && left < cycle * 2 / 3, "a third into the cycle");
+                })
+                .thenExecute(() -> helper.getLevel().destroyBlock(helper.absolutePos(RollGameTests.VAT.above()), true))
+                .thenExecute(() -> {
+                    frozen[0] = vat.panel().build();
+                    helper.assertTrue(frozen[0] > 0 && frozen[0] < VatPanel.WHOLE, "built part way");
+                    GelVat loaded = RollGameTests.reload(helper, vat);
+                    helper.assertValueEqual(loaded.panel().build(), frozen[0], "the build after the load");
+                    VatControllerBlockEntity controller = GameTestHelpers.getBlockEntity(helper, RollGameTests.VAT,
+                            VatControllerBlockEntity.class);
+                    VatPanel sent = sentPanel(helper, controller);
+                    helper.assertValueEqual(sent.build(), frozen[0], "the client's build after the load");
+                    helper.assertValueEqual(sent.phase(), -1L, "no cycle runs after the load");
                 }).thenSucceed();
     }
 

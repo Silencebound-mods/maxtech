@@ -104,6 +104,8 @@ public final class GelVat implements Owned {
     private static final String RATE_MODE = "rate_mode";
     private static final String BOOSTING = "boosting";
     private static final String PLACED_AT = "placed_at";
+    /** How far the mob was built, in thousandths, so a stopped vat shows the same frozen point after a reload. */
+    private static final String BUILD = "build";
     /** The placing player's UUID; the same key and form as the owner FM2's first builds saved. */
     private static final String OWNER = "owner";
 
@@ -492,7 +494,11 @@ public final class GelVat implements Owned {
         }
         VatStatus status = VatStatus.of(this);
         int look = VatLook.of(this, status);
+        int buildBefore = panel.build();
         boolean panelChanged = panel.update(this, status, current.getGameTime());
+        if (panel.build() != buildBefore) {
+            markChanged();
+        }
         if (look != shownLook || panelChanged) {
             shownLook = look;
             VatCage.showLook(current, this, panelChanged);
@@ -1094,6 +1100,11 @@ public final class GelVat implements Owned {
         if (chosenRate != RateMode.NORMAL) {
             out.putString(RATE_MODE, chosenRate.name().toLowerCase(Locale.ROOT));
         }
+        ServerLevel current = level;
+        int build = current == null || panel.mob() == null ? VatPanel.WHOLE : panel.frozenBuild(current.getGameTime());
+        if (build != VatPanel.WHOLE) {
+            out.putInt(BUILD, build);
+        }
         return tag;
     }
 
@@ -1109,6 +1120,11 @@ public final class GelVat implements Owned {
             placedAt = savedAt;
         }
         owner = in.read(OWNER, UUIDUtil.CODEC).map(GelVat::ownedBy).orElse(OwnerRecord.UNOWNED);
+        Specimen data = SpecimenItem.data(specimen());
+        int build = Nbt.getIntOr(in, BUILD, VatPanel.WHOLE);
+        if (data != null && build != VatPanel.WHOLE) {
+            panel.restore(data.target(), build);
+        }
         rollEntity = null;
         rollEntityKnown = false;
         numbersKnown = false;

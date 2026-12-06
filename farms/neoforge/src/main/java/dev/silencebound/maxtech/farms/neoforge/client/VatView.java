@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.farms.vat.VatPanel;
 import dev.silencebound.maxtech.farms.vat.VatSizes;
 import dev.silencebound.maxtech.lib.api.client.hologram.HologramPanel;
 import java.util.Objects;
+import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -15,6 +16,7 @@ import net.minecraft.world.entity.monster.Slime;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -31,8 +33,16 @@ final class VatView {
     private @Nullable VatPanel source;
     private VatHologram.Layout layout = VatHologram.Layout.NONE;
     private @Nullable Entity mob;
-    /** The mob's spawn egg, the icon on the controller's screen; empty without one. */
+    /** The mob's spawn egg, the controller screen's icon for a mob without a head ({@link #head}); empty for none. */
     private ItemStack icon = ItemStack.EMPTY;
+    /** The mob's head for the controller's screen, found on the first frame that needs it; null for none. */
+    private @Nullable MobHead head;
+    private boolean headKnown;
+    /** The controller and vat bounds {@link #outline} and {@link #renderBox} were made for. */
+    private long boxesPos = Long.MIN_VALUE;
+    private final int[] boxesLook = new int[7];
+    private @Nullable AABB outline;
+    private @Nullable AABB renderBox;
     private @Nullable ResourceLocation mobId;
     private float mobWidth = -1;
     private float mobHeight = -1;
@@ -80,6 +90,8 @@ final class VatView {
             mob = type == null ? null : specimen(type, level, panel.width());
             SpawnEggItem egg = type == null ? null : SpawnEggItem.byId(type);
             icon = egg == null ? ItemStack.EMPTY : new ItemStack(egg);
+            head = null;
+            headKnown = false;
             facing = Float.NaN;
             measuredYaw = Float.NaN;
             // A mob no tag sizes (a modded one) has only its hitbox's box; turned by 45 degrees its model has the
@@ -184,6 +196,70 @@ final class VatView {
     /** The mob's spawn egg for the controller's screen; empty for none. */
     ItemStack icon() {
         return icon;
+    }
+
+    /** The mob's head for the controller's screen, found and measured the first time; null for none. */
+    @Nullable
+    MobHead head(EntityRenderDispatcher entities, ModelBounds bounds) {
+        if (!headKnown) {
+            headKnown = true;
+            Entity current = mob;
+            head = current == null ? null : MobHead.find(entities, current, bounds);
+        }
+        return head;
+    }
+
+    /**
+     * Forgets the mob and the panel's values, for a controller whose vat is gone; the view itself stays in the render
+     * data, so its bounding boxes are not made again each frame.
+     */
+    void drop() {
+        source = null;
+        mob = null;
+        mobId = null;
+        mobWidth = -1;
+        mobHeight = -1;
+        icon = ItemStack.EMPTY;
+        head = null;
+        headKnown = false;
+    }
+
+    /** Whether {@link #outline} and {@link #renderBox} were made for the controller at {@code pos} and {@code look}. */
+    boolean boxesFor(long pos, int @Nullable [] look) {
+        if (pos != boxesPos || (look == null) != (outline == null)) {
+            return false;
+        }
+        if (look == null) {
+            return true;
+        }
+        for (int i = 1; i < boxesLook.length; i++) {
+            if (look[i] != boxesLook[i]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Keeps the boxes made for {@code pos} and {@code look}: the vat's outline (null without a vat) and render box. */
+    void boxes(long pos, int @Nullable [] look, @Nullable AABB outlineBox, AABB render) {
+        boxesPos = pos;
+        if (look != null) {
+            System.arraycopy(look, 0, boxesLook, 0, boxesLook.length);
+        }
+        outline = outlineBox;
+        renderBox = render;
+    }
+
+    /** The vat's outline in level coordinates, as {@link #boxes} kept it. */
+    @Nullable
+    AABB outline() {
+        return outline;
+    }
+
+    /** The controller's render box, as {@link #boxes} kept it. */
+    @Nullable
+    AABB renderBox() {
+        return renderBox;
     }
 
     /** The specimen's mob; null for an empty vat or a mob this client cannot make. */

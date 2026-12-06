@@ -134,6 +134,17 @@ public final class VatCage {
         }
     }
 
+    /**
+     * The controller at {@code pos} turned without being replaced (a wrench, a rotated structure): its vat reads its
+     * facing and whether the controller sits right again.
+     */
+    static void controllerTurned(ServerLevel level, BlockPos pos) {
+        Multiblock<GelVat> multiblock = Multiblocks.core(TYPE, level, pos).orElse(null);
+        if (multiblock != null && multiblock.state().isAlive()) {
+            place(level, multiblock);
+        }
+    }
+
     /** {@link Multiblocks#onRemove}, with the events about {@code level}. */
     static void onRemove(ServerLevel level, BlockPos pos) {
         ServerLevel previous = enter(level);

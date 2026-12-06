@@ -49,14 +49,14 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Draws a gel vat over its whole cage from its controller (FM3 items 7b and 11). On the controller's screen: the
- * specimen's spawn egg and a status light in the state colour (dim idle, mint running, amber when something keeps it
- * from running). Over a formed vat (one controller, placed right, a filled box): a dark metal plate on the floor, thin
- * bars on the box's side and top edges, the collar, a lit ring along the bottom edges, and, while it holds a specimen,
- * the gel and the mob facing the controller, built part by part behind a rising scan line over each cycle and frozen
- * where it was while the vat does not run. While the player looks at any of the vat's blocks, its mint hologram panel
- * ({@link VatHologram}) stands above the box, turned to the player. Each vat keeps its {@link VatView} (the mob, the
- * panel's lines) in its controller's render data, made again only when the vat's values change, so a frame allocates
- * nothing of its own.
+ * specimen's mob's head (its spawn egg for a mob without one) and a status light in the state colour (dim idle, mint
+ * running, amber when something keeps it from running). Over a formed vat (one controller, placed right, a filled box):
+ * a dark metal plate on the floor, thin bars on the box's side and top edges, the collar, a lit ring along the bottom
+ * edges, and, while it holds a specimen, the gel and the mob facing the controller, built part by part behind a rising
+ * scan line over the whole cycle and frozen where it was while the vat does not run. While the player looks at any of
+ * the vat's blocks, its mint hologram panel ({@link VatHologram}) stands above the box, turned to the player. Each vat
+ * keeps its {@link VatView} (the mob, the panel's lines) in its controller's render data, made again only when the
+ * vat's values change, so a frame allocates nothing of its own.
  */
 final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEntity>, HologramPainter {
     private static final ResourceLocation GEL = MaxtechFarms.id("block/vat_gel");
@@ -84,8 +84,6 @@ final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEnt
     private static final float PANEL_RISE = 0.1F;
     /** How far an untagged modded mob may be turned from the side it faces, so its model has the box's diagonal. */
     private static final float DIAGONAL = 45F;
-    /** The share of a cycle the scan line takes to build the whole mob; the rest of the cycle it stands whole. */
-    private static final float SCAN_SHARE = 0.75F;
     private static final int SCAN_COLOUR = 0x909FF5BD;
     private static final float SCAN_THICKNESS = 0.5F / 16.0F;
     private static final int SPARKS = 6;
@@ -95,6 +93,9 @@ final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEnt
     private static final float ICON_X = 8F / 16F;
     private static final float ICON_Y = 9.5F / 16F;
     private static final float ICON_SIZE = 7F / 16F;
+    /** The mob's head on the screen: its larger side, and how far at most it stands out of the screen. */
+    private static final float HEAD_SIZE = 6F / 16F;
+    private static final float HEAD_DEPTH = 1.5F / 16F;
     private static final float LIGHT_X0 = 2F / 16F;
     private static final float LIGHT_X1 = 5F / 16F;
     private static final float LIGHT_Y0 = 2F / 16F;
@@ -124,7 +125,9 @@ final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEnt
         int[] look = controller.look();
         Level level = controller.getLevel();
         if (look == null || level == null) {
-            controller.setRenderData(null);
+            if (controller.renderData() instanceof VatView view) {
+                view.drop();
+            }
             return;
         }
         VatView view = VatView.of(controller);
@@ -148,7 +151,7 @@ final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEnt
             drawFloor(poseStack.last(), buffers, packedLight, look);
             drawBars(poseStack.last(), buffers, packedLight, x0, y0, z0, x1, y1, z1);
             if (VatLook.gel(look[0])) {
-                float built = panel == null ? 1F : Math.min(1F, panel.built(gameTime, partialTick) / SCAN_SHARE);
+                float built = panel == null ? 1F : panel.built(gameTime, partialTick);
                 boolean running = VatLook.tone(look[0]) == VatLook.RUNNING;
                 drawMob(view, poseStack, buffers, packedLight, look, facing, built, running,
                         (gameTime + partialTick) / 20F);
@@ -172,7 +175,10 @@ final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEnt
             placePanel(view, side, yaw, x0, z0, x1, y1, z1);
             boolean looked = lookedAt(level, pos, look);
             if (looked) {
-                VatOutline.show(new AABB(x0, y0, z0, x1, y1, z1).move(pos));
+                AABB outline = boxes(view, pos, look).outline();
+                if (outline != null) {
+                    VatOutline.show(outline);
+                }
             }
             view.hologram.power(looked, gameTime);
             current = view;
@@ -192,8 +198,9 @@ final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEnt
     }
 
     /**
-     * The controller's flush screen (1A): the specimen's spawn egg and the status light, lit, just in front of the face
-     * it shows to the side it faces. The block's model is drawn for north; this turns the same way.
+     * The controller's flush screen (1A): the specimen's mob's head ({@link MobHead}; its spawn egg for a mob whose
+     * model has no head) and the status light, lit, just in front of the face it shows to the side it faces. The
+     * block's model is drawn for north; this turns the same way.
      */
     private void drawScreen(VatView view, PoseStack pose, MultiBufferSource buffers, Direction facing, int bits,
             Level level) {
@@ -209,6 +216,13 @@ final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEnt
         quad(lit, last, TONE_COLOURS[tone], LightTexture.FULL_BRIGHT, white.getU0(), white.getV0(), white.getU1(),
                 white.getV1(), 0, 0, -1, LIGHT_X1, LIGHT_Y1, z, LIGHT_X1, LIGHT_Y0, z, LIGHT_X0, LIGHT_Y0, z, LIGHT_X0,
                 LIGHT_Y1, z);
+        MobHead head = view.head(entities, bounds);
+        if (head != null) {
+            pose.translate(ICON_X, ICON_Y, z);
+            head.draw(pose, buffers, HEAD_SIZE, HEAD_DEPTH, LightTexture.FULL_BRIGHT);
+            pose.popPose();
+            return;
+        }
         ItemStack icon = view.icon();
         if (!icon.isEmpty()) {
             pose.translate(ICON_X, ICON_Y, z);
@@ -394,18 +408,32 @@ final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEnt
 
     @Override
     public AABB getRenderBoundingBox(VatControllerBlockEntity controller) {
-        int[] look = controller.look();
-        BlockPos pos = controller.getBlockPos();
+        AABB box = boxes(VatView.of(controller), controller.getBlockPos(), controller.look()).renderBox();
+        return box == null ? AABB.INFINITE : box;
+    }
+
+    /**
+     * {@code view}'s outline and render box for the controller at {@code pos} with {@code look}, made again only when
+     * either moved, so a frame allocates none.
+     */
+    private static VatView boxes(VatView view, BlockPos pos, int @Nullable [] look) {
+        long at = pos.asLong();
+        if (view.boxesFor(at, look)) {
+            return view;
+        }
         if (look == null) {
-            return new AABB(pos);
+            view.boxes(at, null, null, new AABB(pos));
+            return view;
         }
         double x = pos.getX() + look[1];
         double y = pos.getY() + look[2];
         double z = pos.getZ() + look[3];
         // The panel stands above the box, up to its width wide around the box's middle and in front of its faces.
         double reach = VatHologram.WIDTH / 2 + PANEL_FRONT;
-        return new AABB(x - reach, y, z - reach, x + look[4] + reach, y + look[5] + PANEL_RISE + VatHologram.MAX_HEIGHT,
-                z + look[6] + reach).inflate(GAP);
+        AABB render = new AABB(x - reach, y, z - reach, x + look[4] + reach,
+                y + look[5] + PANEL_RISE + VatHologram.MAX_HEIGHT, z + look[6] + reach).inflate(GAP);
+        view.boxes(at, look, new AABB(x, y, z, x + look[4], y + look[5], z + look[6]), render);
+        return view;
     }
 
     private static TextureAtlasSprite sprite(ResourceLocation id) {

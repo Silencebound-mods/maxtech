@@ -275,6 +275,20 @@ public final class VatPanel {
         return build;
     }
 
+    /**
+     * The build a stop at {@code gameTime} would freeze, in thousandths: the running cycle's progress, else
+     * {@link #build}. What the vat saves, so a reload shows the same point.
+     */
+    int frozenBuild(long gameTime) {
+        return phase >= 0 && cycleTicks > 0 ? Math.round(progress(gameTime, 0F) * WHOLE) : build;
+    }
+
+    /** Sets the frozen build of {@code mob} a loaded vat saved, before its first {@link #update}. Server thread. */
+    void restore(ResourceLocation mob, int build) {
+        this.mob = mob;
+        this.build = Math.clamp(build, 0, WHOLE);
+    }
+
     /** The next roll's game time modulo the cycle; -1 while no cycle runs. */
     public long phase() {
         return phase;
