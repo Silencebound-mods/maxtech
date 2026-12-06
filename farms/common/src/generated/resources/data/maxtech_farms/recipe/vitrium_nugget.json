@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "maxtech_farms:vitrium_ingot"
+    }
+  ],
+  "result": {
+    "count": 9,
+    "id": "maxtech_farms:vitrium_nugget"
+  }
+}

@@ -5,6 +5,16 @@
     "maxtech_farms:mixer",
     "maxtech_farms:vat_cage",
     "maxtech_farms:vat_controller",
-    "maxtech_farms:experiment_bench"
+    "maxtech_farms:experiment_bench",
+    "maxtech_farms:zinc_ore",
+    "maxtech_farms:deepslate_zinc_ore",
+    "maxtech_farms:phosphorite_ore",
+    "maxtech_farms:deepslate_phosphorite_ore",
+    "maxtech_farms:deepslate_vitrium_ore",
+    "maxtech_farms:cinderite_ore",
+    "maxtech_farms:void_salt_ore",
+    "maxtech_farms:zinc_block",
+    "maxtech_farms:vitrium_block",
+    "maxtech_farms:cinderite_block"
   ]
 }

@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.farms.config;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.lab.CycleNumbers;
+import dev.silencebound.maxtech.farms.material.FarmsOre;
 import dev.silencebound.maxtech.farms.lab.VirtualKills;
 import dev.silencebound.maxtech.farms.lab.SuccessCurve;
 import dev.silencebound.maxtech.farms.mixer.MixerNumbers;
@@ -104,6 +105,9 @@ public final class FarmsServerConfig {
     private static final DoubleSupplier RESEARCH_COST_MULTIPLIER;
     private static final LongSupplier RESEARCH_POINTS_PER_CYCLE;
     private static final LongSupplier RESEARCH_FIRST_CULTURE_BONUS;
+    /** Per ore by {@link FarmsOre#index()}: veins per chunk, vein size, lowest and highest vein centre. */
+    private static final IntSupplier[][] WORLDGEN = new IntSupplier[FarmsOre.values().length][4];
+    private static final String[][] WORLDGEN_PATHS = new String[FarmsOre.values().length][4];
     /** The last parsed {@code success.curve}, with the text it came from. */
     private static volatile ParsedCurve curve = new ParsedCurve("", null);
 
@@ -337,6 +341,50 @@ public final class FarmsServerConfig {
                 .defineInRange("firstCultureBonus", CONFIG.longDefault("research.firstCultureBonus"), 0L,
                         1_000_000_000L);
         BUILDER.pop();
+        BUILDER.push("worldgen");
+        for (FarmsOre ore : FarmsOre.values()) {
+            BUILDER.push(ore.configName());
+            String prefix = "worldgen." + ore.configName() + ".";
+            String[] paths = {prefix + "veinsPerChunk", prefix + "veinSize", prefix + "minY", prefix + "maxY"};
+            WORLDGEN_PATHS[ore.index()] = paths;
+            IntSupplier[] values = WORLDGEN[ore.index()];
+            values[0] = BUILDER
+                    .comment("Veins of this ore per chunk; 0 turns its generation off. Read as chunks"
+                            + " generate, so a change applies to new chunks only.")
+                    .defineInRange("veinsPerChunk", CONFIG.intDefault(paths[0]), 0, 64);
+            values[1] = BUILDER.comment("Blocks in one vein, roughly (vanilla's ore vein size; iron is 9).")
+                    .defineInRange("veinSize", CONFIG.intDefault(paths[1]), 1, 64);
+            values[2] = BUILDER.comment("Lowest height (y) of a vein's centre.").defineInRange("minY",
+                    CONFIG.intDefault(paths[2]), -2032, 2031);
+            values[3] = BUILDER.comment("Highest height (y) of a vein's centre.").defineInRange("maxY",
+                    CONFIG.intDefault(paths[3]), -2032, 2031);
+            BUILDER.pop();
+        }
+        BUILDER.pop();
+    }
+
+    /** Veins of {@code ore} per chunk ({@code worldgen.<ore>.veinsPerChunk}); 0 is none. */
+    public static int worldgenVeins(FarmsOre ore) {
+        return worldgen(ore, 0);
+    }
+
+    /** Blocks in one vein of {@code ore} ({@code worldgen.<ore>.veinSize}). */
+    public static int worldgenVeinSize(FarmsOre ore) {
+        return worldgen(ore, 1);
+    }
+
+    /** Lowest vein centre of {@code ore} ({@code worldgen.<ore>.minY}). */
+    public static int worldgenMinY(FarmsOre ore) {
+        return worldgen(ore, 2);
+    }
+
+    /** Highest vein centre of {@code ore} ({@code worldgen.<ore>.maxY}). */
+    public static int worldgenMaxY(FarmsOre ore) {
+        return worldgen(ore, 3);
+    }
+
+    private static int worldgen(FarmsOre ore, int value) {
+        return loadedInt(WORLDGEN[ore.index()][value], WORLDGEN_PATHS[ore.index()][value]);
     }
 
     private FarmsServerConfig() {

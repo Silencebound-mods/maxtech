@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_cinderite_ore": {
+      "conditions": {
+        "items": [
+          {
+            "items": "maxtech_farms:cinderite_ore"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "maxtech_farms:cinderite_ingot_from_smelting_cinderite_ore"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_cinderite_ore"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "maxtech_farms:cinderite_ingot_from_smelting_cinderite_ore"
+    ]
+  }
+}

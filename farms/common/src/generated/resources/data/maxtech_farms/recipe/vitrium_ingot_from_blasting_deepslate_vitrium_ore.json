@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:blasting",
+  "category": "misc",
+  "cookingtime": 100,
+  "experience": 0.7,
+  "group": "vitrium_ingot",
+  "ingredient": {
+    "item": "maxtech_farms:deepslate_vitrium_ore"
+  },
+  "result": {
+    "count": 1,
+    "id": "maxtech_farms:vitrium_ingot"
+  }
+}

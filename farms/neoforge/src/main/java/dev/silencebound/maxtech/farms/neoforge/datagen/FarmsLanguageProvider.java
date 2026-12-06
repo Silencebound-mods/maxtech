@@ -19,6 +19,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
     @Override
     protected void addTranslations() {
         Showcase.translations().forEach(this::add);
+        MaterialData.translations(this::add);
         add("block.maxtech_farms.basic_medium", "Basic Medium");
         add("block.maxtech_farms.enriched_medium", "Enriched Medium");
         add("block.maxtech_farms.advanced_medium", "Advanced Medium");

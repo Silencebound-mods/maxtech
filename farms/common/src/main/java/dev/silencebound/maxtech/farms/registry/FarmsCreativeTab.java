@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.farms.registry;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
+import dev.silencebound.maxtech.farms.material.MaterialContent;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.sampler.SamplerUpgrades;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
@@ -11,6 +12,7 @@ import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -50,6 +52,9 @@ public final class FarmsCreativeTab {
                             for (int tier = 1; tier <= kind.maxTier(); tier++) {
                                 output.accept(FarmsContent.vatUpgrade(kind, tier).get());
                             }
+                        }
+                        for (RegistryEntry<Item, ? extends Item> material : MaterialContent.items()) {
+                            output.accept(material.get());
                         }
                     }).build());
 

@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:blasting",
+  "category": "misc",
+  "cookingtime": 100,
+  "experience": 0.7,
+  "group": "void_salt",
+  "ingredient": {
+    "item": "maxtech_farms:void_salt_ore"
+  },
+  "result": {
+    "count": 1,
+    "id": "maxtech_farms:void_salt"
+  }
+}

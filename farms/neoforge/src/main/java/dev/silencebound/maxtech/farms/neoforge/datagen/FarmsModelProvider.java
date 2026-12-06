@@ -88,6 +88,7 @@ final class FarmsModelProvider {
             fluid(NutrientFluids.BASIC_BLOCK.get());
             fluid(NutrientFluids.ENRICHED_BLOCK.get());
             fluid(NutrientFluids.ADVANCED_BLOCK.get());
+            MaterialData.blockModels(this);
         }
 
         private void fluid(Block fluid) {
@@ -118,6 +119,7 @@ final class FarmsModelProvider {
             ConduitItemModels.shell(this, LabTubes.TUBE, LabTubes.LOOK);
             SamplerModels.generate(this);
             basicItem(FarmsContent.SPECIMEN.get());
+            MaterialData.itemModels(this);
             basicItem(FarmsContent.CANISTER_SMALL.get());
             basicItem(FarmsContent.CANISTER_MEDIUM.get());
             basicItem(FarmsContent.CANISTER_LARGE.get());

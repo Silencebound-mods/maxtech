@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_deepslate_phosphorite_ore": {
+      "conditions": {
+        "items": [
+          {
+            "items": "maxtech_farms:deepslate_phosphorite_ore"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "maxtech_farms:phosphorite_from_smelting_deepslate_phosphorite_ore"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_deepslate_phosphorite_ore"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "maxtech_farms:phosphorite_from_smelting_deepslate_phosphorite_ore"
+    ]
+  }
+}
