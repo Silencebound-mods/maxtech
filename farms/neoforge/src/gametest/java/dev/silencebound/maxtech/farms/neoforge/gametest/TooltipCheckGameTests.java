@@ -83,16 +83,16 @@ public final class TooltipCheckGameTests {
         }
     }
 
-    /** The cow's vanilla table: leather 0 to 2 and beef 1 to 3, both every kill. */
+    /** The cow's vanilla table: leather 1 to 2 in two kills of three and beef 1 to 3 every kill. */
     private static void cowSummary(GameTestHelper helper) {
         helper.assertValueEqual(MobDrops.drops(helper.getLevel(), EntityType.COW),
-                List.of(new DropSummary.Drop("minecraft:leather", 0, 2, 1F),
+                List.of(new DropSummary.Drop("minecraft:leather", 1, 2, 1F - 1F / 3F),
                         new DropSummary.Drop("minecraft:beef", 1, 3, 1F)),
                 "the cow's drops");
         helper.assertTrue(
                 MobDrops.payload(helper.getLevel()).mobs()
                         .contains(new MobDrops.Mob(COW,
-                                List.of(new DropSummary.Drop("minecraft:leather", 0, 2, 1F),
+                                List.of(new DropSummary.Drop("minecraft:leather", 1, 2, 1F - 1F / 3F),
                                         new DropSummary.Drop("minecraft:beef", 1, 3, 1F)))),
                 "the cow in the server's summary");
         helper.succeed();
@@ -122,8 +122,8 @@ public final class TooltipCheckGameTests {
             }
             helper.assertValueEqual(drops.size(), 2, "drop rows");
             helper.assertTrue(drops.get(0).icon() != null && drops.get(0).icon().is(Items.LEATHER), "leather first");
-            helper.assertValueEqual(range(drops.get(0).amount()), List.<Object>of(0, 2), "leather amount");
-            helper.assertValueEqual(drops.get(0).share(), 1.0, "leather every kill");
+            helper.assertValueEqual(range(drops.get(0).amount()), List.<Object>of(1, 2), "leather amount");
+            helper.assertValueEqual(drops.get(0).share(), (double) (1F - 1F / 3F), "leather two kills in three");
             helper.assertValueEqual(drops.get(1).share(), 1.0, "beef every kill");
             helper.assertTrue(drops.get(1).icon() != null && drops.get(1).icon().is(Items.BEEF), "beef second");
             helper.assertValueEqual(range(drops.get(1).amount()), List.<Object>of(1, 3), "beef amount");
