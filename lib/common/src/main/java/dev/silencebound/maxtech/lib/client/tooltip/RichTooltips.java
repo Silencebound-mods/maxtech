@@ -117,14 +117,23 @@ public final class RichTooltips {
     /**
      * Puts the first {@code end} elements into one {@link CardTooltip} beside {@code portrait}, the item's name and
      * everything up to the end of the builder's rows; an accent frame marker among them stays outside, after the card,
-     * so vanilla's gap after the first element falls below the card. A tooltip that already has a card keeps it and
+     * so vanilla's gap after the first element falls below the card. The first {@link TooltipLayout.Drop drop} row and
+     * everything after it stay below the card too, at its full width. A tooltip that already has a card keeps it and
      * gets no second one. Returns the index of the last element it handled.
      */
     static int card(List<Either<FormattedText, TooltipComponent>> elements, int end, TooltipPortrait portrait) {
-        List<Either<FormattedText, TooltipComponent>> children = new ArrayList<>(end);
+        int split = end;
+        for (int k = 0; k < end; k++) {
+            if (elements.get(k).right().orElse(null) instanceof RowTooltip row
+                    && row.row() instanceof TooltipLayout.Drop) {
+                split = k;
+                break;
+            }
+        }
+        List<Either<FormattedText, TooltipComponent>> children = new ArrayList<>(split);
         @Nullable
         Either<FormattedText, TooltipComponent> frame = null;
-        for (int k = 0; k < end; k++) {
+        for (int k = 0; k < split; k++) {
             Either<FormattedText, TooltipComponent> element = elements.get(k);
             TooltipComponent component = element.right().orElse(null);
             if (component instanceof CardTooltip) {
@@ -136,13 +145,13 @@ public final class RichTooltips {
                 children.add(element);
             }
         }
-        List<Either<FormattedText, TooltipComponent>> head = elements.subList(0, end);
+        List<Either<FormattedText, TooltipComponent>> head = elements.subList(0, split);
         head.clear();
         head.add(Either.right(new CardTooltip(portrait, List.copyOf(children))));
         if (frame != null) {
             head.add(frame);
         }
-        return head.size() - 1;
+        return head.size() - 1 + end - split;
     }
 
     /** The elements a layout is drawn as: text rows as text (vanilla wraps them), the rest as components. */

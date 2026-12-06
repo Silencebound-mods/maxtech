@@ -9,6 +9,7 @@ import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import dev.silencebound.maxtech.lib.api.text.TooltipLayout;
 import dev.silencebound.maxtech.lib.api.text.TooltipPortrait;
 import dev.silencebound.maxtech.lib.api.text.Tooltips;
+import dev.silencebound.maxtech.lib.client.tooltip.ClientRowTooltip;
 import dev.silencebound.maxtech.lib.client.tooltip.RichTooltips;
 import java.util.ArrayList;
 import java.util.List;
@@ -60,6 +61,30 @@ class CardGatherTest {
         assertEquals(2, elements.size());
         assertInstanceOf(RichTooltips.CardTooltip.class, elements.get(0).right().orElseThrow());
         assertSame(second, elements.get(1).left().orElseThrow());
+    }
+
+    @Test
+    void dropsWithARealStackGoUnderTheCard() {
+        Component tag = Component.literal("tag");
+        ItemStack leather = new ItemStack(Items.LEATHER);
+        TooltipLayout layout = Tooltips.builder().portrait(portrait()).line(tag)
+                .drop(leather, Items.LEATHER.getDescription(), 0, 2, 0.8).check(true, Component.literal("met")).build();
+        RichTooltips.offer(layout);
+        List<Either<FormattedText, TooltipComponent>> elements = elements(NAME, tag, layout.texts().get(1),
+                layout.texts().get(2), OTHER);
+        RichTooltips.gather(elements, 0, false);
+        RichTooltips.CardTooltip card = assertInstanceOf(RichTooltips.CardTooltip.class,
+                elements.get(0).right().orElseThrow());
+        assertEquals(2, card.children().size(), "the drop and the check are not in the card");
+        TooltipLayout.Drop drop = assertInstanceOf(TooltipLayout.Drop.class,
+                assertInstanceOf(RichTooltips.RowTooltip.class, elements.get(1).right().orElseThrow()).row());
+        assertSame(leather, drop.icon());
+        assertEquals(18,
+                new ClientRowTooltip(
+                        assertInstanceOf(RichTooltips.RowTooltip.class, elements.get(1).right().orElseThrow()))
+                        .getHeight());
+        assertInstanceOf(TooltipLayout.Check.class,
+                assertInstanceOf(RichTooltips.RowTooltip.class, elements.get(2).right().orElseThrow()).row());
     }
 
     private static List<Either<FormattedText, TooltipComponent>> elements(FormattedText... lines) {

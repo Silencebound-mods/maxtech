@@ -3,6 +3,8 @@ package dev.silencebound.maxtech.lib.api.text;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -10,10 +12,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 class TooltipBuilderTest {
@@ -241,6 +249,100 @@ class TooltipBuilderTest {
         assertThrows(IllegalStateException.class, () -> builder.compare("tag", 1));
         builder.meter(KINDS, 1, 2, 0).compare("meter", 1);
         assertEquals(1, builder.build().comparisons().size());
+    }
+
+    @Test
+    void chancesReadAsShortPercents() {
+        assertEquals("80", TooltipBuilder.percent(0.8));
+        assertEquals("95", TooltipBuilder.percent(0.95));
+        assertEquals("12.5", TooltipBuilder.percent(0.125));
+        assertEquals("100", TooltipBuilder.percent(1));
+        assertEquals("0", TooltipBuilder.percent(0));
+        assertEquals("<0.1", TooltipBuilder.percent(0.0001), "a chance never reads 0");
+        assertEquals("99.9", TooltipBuilder.percent(0.9999), "an uncertain drop never reads 100");
+        assertEquals("100", TooltipBuilder.percent(3), "clamped");
+        assertEquals("0", TooltipBuilder.percent(Double.NaN));
+    }
+
+    @Test
+    void dropsAndChecksReadAsPlainText() {
+        Language previous = Language.getInstance();
+        Language.inject(new Language() {
+            private final Map<String, String> words = Map.of(TooltipBuilder.DROP_KEY, "%s %s",
+                    TooltipBuilder.DROP_CHANCE_KEY, "%s %s (%s)", TooltipBuilder.RANGE_KEY, "%s–%s",
+                    TooltipBuilder.PERCENT_KEY, "%s%%");
+
+            @Override
+            public String getOrDefault(String key, String fallback) {
+                return words.getOrDefault(key, fallback);
+            }
+
+            @Override
+            public boolean has(String key) {
+                return words.containsKey(key);
+            }
+
+            @Override
+            public boolean isDefaultRightToLeft() {
+                return false;
+            }
+
+            @Override
+            public FormattedCharSequence getVisualOrder(FormattedText text) {
+                return FormattedCharSequence.EMPTY;
+            }
+        });
+        try {
+            List<Component> lines = new ArrayList<>();
+            Tooltips.builder().drop(icon(), Component.literal("Leather"), 0, 2, 0.8)
+                    .drop(icon(), Component.literal("Beef"), 3, 1)
+                    .check(true, Component.literal("Class III researched"))
+                    .check(false, Component.literal("Stability 5+")).appendTo(lines::add);
+            assertEquals("Leather 0–2 (80%)", lines.get(0).getString());
+            assertEquals("Beef 3", lines.get(1).getString(), "max below min is a fixed count");
+            assertEquals("✔ Class III researched", lines.get(2).getString());
+            assertEquals("✘ Stability 5+", lines.get(3).getString());
+        } finally {
+            Language.inject(previous);
+        }
+    }
+
+    @Test
+    void metRequirementsAreDimmedAndGlyphsKeepTheirColour() {
+        List<Component> lines = new ArrayList<>();
+        Component own = Component.literal("gold").withColor(0xFFAA00);
+        Tooltips.builder().check(true, Component.literal("met")).check(false, Component.literal("missing"))
+                .check(true, own).appendTo(lines::add);
+        List<Component> met = lines.get(0).getSiblings();
+        assertEquals(TextColor.fromRgb(0x5CE08A), met.get(0).getStyle().getColor(), "the tick is green");
+        assertEquals(TextColor.fromRgb(0x7A8088), met.get(2).getStyle().getColor(), "a met line is dimmed");
+        List<Component> missing = lines.get(1).getSiblings();
+        assertEquals(TextColor.fromRgb(0xE05A5A), missing.get(0).getStyle().getColor(), "the cross is red");
+        assertEquals(TextColor.fromRgb(0xFFFFFF), missing.get(2).getStyle().getColor(), "a missing line is white");
+        assertSame(own, lines.get(2).getSiblings().get(2), "the caller's colour wins");
+        List<TooltipLayout.Row> rows = Tooltips.builder().check(true, own).build().rows(0);
+        assertEquals(new TooltipLayout.Check(true, own), rows.get(0));
+    }
+
+    @Test
+    void dropsCarryTheirAmountAndChance() {
+        List<TooltipLayout.Row> rows = Tooltips.builder().drop(icon(), USED, -3, 2, 1.7).drop(icon(), KINDS, 1, 1)
+                .build().rows(0);
+        TooltipLayout.Drop ranged = assertInstanceOf(TooltipLayout.Drop.class, rows.get(0));
+        assertEquals(TooltipBuilder.RANGE_KEY, key(ranged.amount()));
+        assertEquals(List.of(0, 2), List.of(((TranslatableContents) ranged.amount().getContents()).getArgs()));
+        assertEquals(1.0, ranged.share(), "clamped");
+        assertNotNull(ranged.chance());
+        TooltipLayout.Drop fixed = assertInstanceOf(TooltipLayout.Drop.class, rows.get(1));
+        assertEquals("1", fixed.amount().getString());
+        assertNull(fixed.chance(), "no bar without a chance");
+        assertThrows(IllegalStateException.class,
+                () -> Tooltips.builder().comparesAs(CELLS).drop(icon(), USED, 1, 1).compare("drop", 1));
+    }
+
+    /** No stack: ItemStack can't load without the game bootstrapped (plain JUnit); a null icon is an empty slot. */
+    private static @Nullable ItemStack icon() {
+        return null;
     }
 
     private static String key(Component line) {

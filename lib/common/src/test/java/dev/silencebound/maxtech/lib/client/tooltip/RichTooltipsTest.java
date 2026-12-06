@@ -26,6 +26,7 @@ import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
+import net.minecraft.world.item.ItemStack;
 import org.junit.jupiter.api.Test;
 
 class RichTooltipsTest {
@@ -236,6 +237,66 @@ class RichTooltipsTest {
     }
 
     @Test
+    void dropAndCheckSizesFollowTheMockup() {
+        // Drops, option B: an 18 px slot, the name 21 px in, 12 px before the amount; with a chance at least 56 px for
+        // the bar and percent, the bar 4 px before the percent.
+        assertEquals(18 + 3 + 40 + 12 + 12, ClientRowTooltip.dropWidth(40, 12, false));
+        assertEquals(18 + 3 + 56, ClientRowTooltip.dropWidth(20, 5, true), "room for the chance bar");
+        assertEquals(120 - 21 - 18 - 4, ClientRowTooltip.chanceBarWidth(120, 18));
+        assertEquals(60, ClientRowTooltip.chanceFill(75, 0.8));
+        assertEquals(1, ClientRowTooltip.chanceFill(75, 0.001), "any chance shows");
+        assertEquals(0, ClientRowTooltip.chanceFill(75, 0));
+        assertEquals(75, ClientRowTooltip.chanceFill(75, 1));
+        assertEquals(0xFFF0AA3C, ClientRowTooltip.chanceColour(0.8), "amber below certain");
+        assertEquals(0xFF5CE08A, ClientRowTooltip.chanceColour(1), "green when certain");
+        // Checklist, option B: the glyph keeps its colour, met text #7a8088, missing text white.
+        assertEquals(0xFF7A8088, ClientRowTooltip.checkColour(true));
+        assertEquals(0xFFFFFFFF, ClientRowTooltip.checkColour(false));
+        assertEquals(0xFF5CE08A, TooltipIcon.TICK.argb());
+        assertEquals(0xFFE05A5A, TooltipIcon.CROSS.argb());
+        assertTrue(TooltipIcon.TICK.pixel(0, 3) && TooltipIcon.TICK.pixel(6, 1) && !TooltipIcon.TICK.pixel(0, 1));
+        assertTrue(TooltipIcon.CROSS.pixel(0, 1) && TooltipIcon.CROSS.pixel(3, 3) && !TooltipIcon.CROSS.pixel(3, 1));
+        TooltipLayout rows = Tooltips.builder().drop(icon(), NAME, 0, 2, 0.8).check(true, Component.literal("met"))
+                .build();
+        assertEquals(18, new ClientRowTooltip(new RichTooltips.RowTooltip(rows.rows(0).get(0), null)).getHeight());
+        assertEquals(10, new ClientRowTooltip(new RichTooltips.RowTooltip(rows.rows(0).get(1), null)).getHeight());
+    }
+
+    @Test
+    void dropAndCheckRowsStayWithinTheScreen() {
+        assertEquals(220, ClientRowTooltip.maxWidth(480), "half the screen less 20");
+        assertEquals(80, ClientRowTooltip.maxWidth(100), "never narrower than a card's text");
+        assertEquals(220 - 21 - 12 - 10, ClientRowTooltip.dropNameRoom(220, 10));
+        assertEquals(220 - 10, ClientRowTooltip.checkRoom(220));
+        assertEquals(220, ClientRowTooltip.dropWidth(ClientRowTooltip.dropNameRoom(220, 10), 10, false));
+        assertEquals(220, ClientRowTooltip.iconLineWidth(ClientRowTooltip.checkRoom(220)));
+    }
+
+    @Test
+    void dropsGoUnderTheCardAtFullWidth() {
+        Component tag = Component.literal("tag");
+        Component leather = Component.literal("Leather");
+        Component met = Component.literal("met");
+        TooltipLayout layout = Tooltips.builder().portrait(TooltipPortrait.item(icon())).line(tag)
+                .drop(icon(), leather, 0, 2, 0.8).check(true, met).build();
+        RichTooltips.offer(layout);
+        List<Either<FormattedText, TooltipComponent>> elements = elements(NAME, tag, layout.texts().get(1),
+                layout.texts().get(2), OTHER);
+        RichTooltips.gather(elements, 0, false);
+        // card (name, tag), drop, check, other mod's line
+        assertEquals(4, elements.size());
+        RichTooltips.CardTooltip card = assertInstanceOf(RichTooltips.CardTooltip.class,
+                elements.get(0).right().orElseThrow());
+        assertEquals(2, card.children().size());
+        assertSame(tag, card.children().get(1).left().orElseThrow());
+        assertInstanceOf(TooltipLayout.Drop.class,
+                assertInstanceOf(RichTooltips.RowTooltip.class, elements.get(1).right().orElseThrow()).row());
+        assertInstanceOf(TooltipLayout.Check.class,
+                assertInstanceOf(RichTooltips.RowTooltip.class, elements.get(2).right().orElseThrow()).row());
+        assertSame(OTHER, elements.get(3).left().orElseThrow());
+    }
+
+    @Test
     void cardTextWrapsToFitBesideTheCursor() {
         assertEquals(162, ClientCardTooltip.textWidth(480, 52), "gui scale 4 on 1080p: half the screen less margins");
         assertEquals(ClientCardTooltip.MIN_TEXT_WIDTH, ClientCardTooltip.textWidth(200, 52), "never narrower");
@@ -250,6 +311,12 @@ class RichTooltipsTest {
         assertEquals((66 - 8) / 2.9F, warden, 0.01F, "a tall mob fills the height");
         assertEquals(1.0F, PortraitRenderer.mobScale(52, 66, 1000F, 1000F), "never below one pixel a block");
         assertEquals((52 - 8) / 16.0F, PortraitRenderer.itemScale(52, 66), 0.001F);
+    }
+
+    /** No stack: ItemStack can't load without the game bootstrapped (plain JUnit); rows only keep their icon. */
+    @SuppressWarnings("NullAway")
+    private static ItemStack icon() {
+        return null;
     }
 
     @SafeVarargs

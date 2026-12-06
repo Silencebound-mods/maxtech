@@ -13,6 +13,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
@@ -42,6 +43,22 @@ public final class TooltipBuilder {
     public static final String COMPARED_KEY = "tooltip.maxtech_lib.compare.held";
     /** The text of a {@link #meter(Component, int, int, int) meter} line without a value: "%s: %s / %s". */
     public static final String METER_KEY = "tooltip.maxtech_lib.meter";
+    /** The text of a {@link #drop(ItemStack, Component, int, int) drop} line: "%s %s" (name, amount). */
+    public static final String DROP_KEY = "tooltip.maxtech_lib.drop";
+    /** The text of a {@link #drop(ItemStack, Component, int, int, double) drop with a chance}: "%s %s (%s)". */
+    public static final String DROP_CHANCE_KEY = "tooltip.maxtech_lib.drop.chance";
+    /** A drop's amount from a minimum to a maximum: "%s–%s". */
+    public static final String RANGE_KEY = "tooltip.maxtech_lib.range";
+    /** A drop's chance: "%s%%". */
+    public static final String PERCENT_KEY = "tooltip.maxtech_lib.percent";
+    /** What text-only views put before a {@link #check met requirement}, in {@link TooltipIcon#TICK}'s colour. */
+    public static final String MET_MARK = "✔";
+    /** What text-only views put before an {@link #check unmet requirement}, in {@link TooltipIcon#CROSS}'s colour. */
+    public static final String UNMET_MARK = "✘";
+    /** The colour of a met requirement's text (RGB): dimmed, so the eye lands on what is left. */
+    public static final int MET_TEXT = 0x7A8088;
+    /** The colour of an unmet requirement's text (RGB). */
+    public static final int UNMET_TEXT = 0xFFFFFF;
     /** The most cells a {@link #meter(Component, int, int, int) meter} has. */
     public static final int METER_MAX_CELLS = 20;
     /** The most cells a {@link #preview preview} shows. */
@@ -179,6 +196,75 @@ public final class TooltipBuilder {
     }
 
     /**
+     * A drop without a chance: drawn as {@code icon}'s item in a slot, {@code name} and the amount at the right edge,
+     * 18 pixels high; in a {@link #portrait card} under the portrait at its full width, with every row after it. The
+     * amount is {@code min} when both are equal ("1"), else "min–max" ({@link #RANGE_KEY}); a negative {@code min}
+     * counts as 0 and a {@code max} below {@code min} as {@code min}. A null {@code icon} draws an empty slot. As text
+     * "name amount" ({@link #DROP_KEY}, grey where the name has no colour of its own). A stack's count is ignored; it
+     * is drawn as it is, so don't change it afterwards. A name too wide for the screen ends with an ellipsis.
+     */
+    public TooltipBuilder drop(@Nullable ItemStack icon, Component name, int min, int max) {
+        Component amount = amount(min, max);
+        return add(new TooltipLayout.Drop(icon, name, amount, null, 1),
+                Component.translatable(DROP_KEY, name, amount).withStyle(ChatFormatting.GRAY));
+    }
+
+    /**
+     * A drop with {@code chance} (0 to 1, clamped; NaN counts as 0): as {@link #drop(ItemStack, Component, int, int)}
+     * with a thin bar under the name filled to the chance and the percent after it, amber below 1 and green at 1. As
+     * text "name amount (percent)" ({@link #DROP_CHANCE_KEY}, grey likewise).
+     */
+    public TooltipBuilder drop(@Nullable ItemStack icon, Component name, int min, int max, double chance) {
+        double share = share(chance);
+        Component amount = amount(min, max);
+        Component percent = Component.translatable(PERCENT_KEY, percent(share));
+        return add(new TooltipLayout.Drop(icon, name, amount, percent, share),
+                Component.translatable(DROP_CHANCE_KEY, name, amount, percent).withStyle(ChatFormatting.GRAY));
+    }
+
+    /**
+     * A requirement: drawn as a {@link TooltipIcon#TICK tick} when {@code met}, else a {@link TooltipIcon#CROSS cross},
+     * then {@code text}, dimmed ({@link #MET_TEXT}) when met and white ({@link #UNMET_TEXT}) when not, unless it has a
+     * colour of its own. As text the same line with {@link #MET_MARK} or {@link #UNMET_MARK} in the glyph's colour
+     * before it ("✔ Class III researched").
+     */
+    public TooltipBuilder check(boolean met, Component text) {
+        TooltipIcon glyph = met ? TooltipIcon.TICK : TooltipIcon.CROSS;
+        Component own = text.getStyle().getColor() == null ? text.copy().withColor(met ? MET_TEXT : UNMET_TEXT) : text;
+        Component line = Component.empty()
+                .append(Component.literal(met ? MET_MARK : UNMET_MARK).withColor(glyph.argb() & 0xFFFFFF)).append(" ")
+                .append(own);
+        return add(new TooltipLayout.Check(met, text), line);
+    }
+
+    /**
+     * {@code chance} (0 to 1, clamped; NaN counts as 0) as a percent number without the sign: whole percents as they
+     * are ("80"), else rounded to a tenth ("12.5"); a chance above 0 never reads "0" but "&lt;0.1", and one below 1
+     * never "100" but "99.9".
+     */
+    static String percent(double chance) {
+        double share = share(chance);
+        long tenths = Math.round(share * 1000);
+        if (share > 0 && tenths == 0) {
+            return "<0.1";
+        }
+        if (share < 1 && tenths == 1000) {
+            tenths = 999;
+        }
+        return tenths % 10 == 0 ? Long.toString(tenths / 10) : tenths / 10 + "." + tenths % 10;
+    }
+
+    private static double share(double chance) {
+        return Double.isNaN(chance) ? 0 : Math.clamp(chance, 0.0, 1.0);
+    }
+
+    private static Component amount(int min, int max) {
+        int low = Math.max(0, min);
+        int high = Math.max(low, max);
+        return low == high ? Component.literal(Integer.toString(low)) : Component.translatable(RANGE_KEY, low, high);
+    }
+
+    /**
      * Shows {@code portrait} at the drawn tooltip's top left, with the item's name and every row to its right; the last
      * call wins. Text-only views show nothing for it, and a tooltip without rows shows no portrait either.
      */
@@ -238,12 +324,14 @@ public final class TooltipBuilder {
     /**
      * Marks the last row as stat {@code stat} with {@code value}; the difference to the other item's stat of the same
      * name is drawn after the row's value, green on the better side. Throws {@link IllegalStateException} before the
-     * first row or after a {@link #preview preview}, {@link #tag tag} or {@link #chips chip row}.
+     * first row or after a {@link #preview preview}, {@link #tag tag}, {@link #chips chip row}, {@link #drop drop} or
+     * {@link #check requirement}.
      */
     public TooltipBuilder compare(String stat, long value, boolean higherIsBetter) {
         TooltipLayout.@Nullable Row row = entries.isEmpty() ? null : entries.getLast().row();
         if (row == null || row instanceof TooltipLayout.Preview || row instanceof TooltipLayout.Tag
-                || row instanceof TooltipLayout.Chips) {
+                || row instanceof TooltipLayout.Chips || row instanceof TooltipLayout.Drop
+                || row instanceof TooltipLayout.Check) {
             throw new IllegalStateException("compare needs a stat row before it: " + stat);
         }
         comparisons.add(new TooltipLayout.Comparison(stat, value, higherIsBetter, row));

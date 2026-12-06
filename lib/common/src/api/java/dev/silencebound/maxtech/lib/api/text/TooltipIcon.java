@@ -28,7 +28,11 @@ public enum TooltipIcon {
     /** Cost and saving: a coin. Aqua. */
     COIN(0xFF55FFFF, ".#####.", "#.....#", "#..#..#", "#.###.#", "#..#..#", "#.....#", ".#####."),
     /** Toughness and protection: a shield. Gold. */
-    SHIELD(0xFFFFAA00, "#######", "#.....#", "#.....#", "#.....#", ".#...#.", "..#.#..", "...#...");
+    SHIELD(0xFFFFAA00, "#######", "#.....#", "#.....#", "#.....#", ".#...#.", "..#.#..", "...#..."),
+    /** A met requirement: a tick. Green. */
+    TICK(0xFF5CE08A, ".......", ".....##", "....##.", "#..##..", ".####..", "..##...", "......."),
+    /** An unmet requirement: a cross. Red. */
+    CROSS(0xFFE05A5A, ".......", "##...##", ".##.##.", "..###..", ".##.##.", "##...##", ".......");
 
     /** The glyphs' width and height in pixels. */
     public static final int SIZE = 7;
