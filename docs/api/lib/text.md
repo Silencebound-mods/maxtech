@@ -9,6 +9,7 @@ Part of the [Lib api inventory](../lib-1.0.md); labels as defined there.
 | `TooltipStack` | One cell of a content preview (`TooltipBuilder.preview`): an item or fluid, its name and amount. `comparesAs`/`compare` mark stats that show their difference to a held item of the same group (Lib 0.18.0). Both sides; drawn on the client only. | experimental |
 | `TooltipPortrait` | A picture beside a tooltip's rows (`TooltipBuilder.portrait`, Lib 0.50.0): a mob of an entity type (falls back to an item, by default its spawn egg), an item or a block state, 52 x 66 by default. With one, the drawn tooltip is a card: the portrait at the top left, the name and every row to its right. Client-drawn only. | experimental |
 | `TooltipChip` | One chip of `TooltipBuilder.chips` (Lib 0.50.0): text and an optional `TooltipIcon` glyph in a frame of its colour. `tag` and `meter` rows need no type of their own. | experimental |
+| `TooltipBuilder.header` | A dim title row with a hairline, always drawn where it is placed (Lib 0.52.0); in a card under the portrait at full width. Drawn with a 3 px gap above unless it is the first row. Text-only: its own line. Both sides; drawn on the client only. | experimental |
 | `TooltipBuilder.drop`, `check` | One drop per line (item icon, name, amount, optional chance bar) and requirement lines with a `TICK` or `CROSS` glyph (Lib 0.51.0). Both sides; drawn on the client only. | experimental |
 | `TooltipLayout` | The finished rows Lib's client draws; mods only build it. | internal |
 

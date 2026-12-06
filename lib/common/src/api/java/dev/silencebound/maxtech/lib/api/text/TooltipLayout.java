@@ -200,8 +200,8 @@ public final class TooltipLayout implements TooltipComponent {
     }
 
     /** What one row of a drawn tooltip shows. */
-    public sealed interface Row
-            permits Text, IconLine, Pair, Bar, FluidBar, Tier, Preview, Tag, Meter, Chips, Drop, Check, Header, Hint {
+    public sealed interface Row permits Text, IconLine, Pair, Bar, FluidBar, Tier, Preview, Tag, Meter, Chips, Drop,
+            Check, Header, Heading, Hint {
     }
 
     /**
@@ -368,6 +368,17 @@ public final class TooltipLayout implements TooltipComponent {
      *            the header
      */
     public record Header(Component text) implements Row {
+    }
+
+    /**
+     * A header the builder put in on purpose ({@link TooltipBuilder#header}): drawn like a {@link Header} wherever it
+     * sits, whatever the number of groups shown. In a card it goes under the portrait at the card's full width, with
+     * every row after it.
+     *
+     * @param text
+     *            the header
+     */
+    public record Heading(Component text) implements Row {
     }
 
     /**

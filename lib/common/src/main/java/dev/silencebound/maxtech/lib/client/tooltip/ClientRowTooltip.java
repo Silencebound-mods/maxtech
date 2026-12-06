@@ -93,6 +93,8 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
     static final int CHANCE_TEXT_Y = 10;
     static final int SLOT_EDGE = 0xFF3A4048;
     static final int SLOT_FACE = 0xFF1A1D21;
+    /** The gap above a header row, as in the mockup, unless it is the tooltip's first row. */
+    static final int HEADING_GAP = 3;
     static final int DROP_AMOUNT = 0xFFAAAAAA;
     /** A drop's chance below 1 in amber, a certain one in green. */
     static final int CHANCE_SOME = 0xFFF0AA3C;
@@ -101,11 +103,13 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
     private final TooltipLayout.Row row;
     private final @Nullable AccentTheme theme;
     private final @Nullable Component diff;
+    private final boolean first;
 
     public ClientRowTooltip(RichTooltips.RowTooltip tooltip) {
         this.row = tooltip.row();
         this.theme = tooltip.theme();
         this.diff = tooltip.diff();
+        this.first = tooltip.first();
     }
 
     @Override
@@ -117,6 +121,7 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
             case TooltipLayout.Tag tag -> TAG;
             case TooltipLayout.Chips chips -> CHIP_ROW;
             case TooltipLayout.Drop drop -> DROP;
+            case TooltipLayout.Heading heading -> first ? LINE : LINE + HEADING_GAP;
             default -> LINE;
         };
     }
@@ -156,9 +161,15 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
             case TooltipLayout.Drop drop ->
                 dropWidth(font.width(dropName(font, drop)), font.width(drop.amount()), drop.chance() != null);
             case TooltipLayout.Check check -> iconLineWidth(font.width(checkText(font, check)));
-            case TooltipLayout.Header header -> font.width(header.text()) + 12;
+            case TooltipLayout.Header header -> headerWidth(font.width(header.text()));
+            case TooltipLayout.Heading heading -> headerWidth(font.width(heading.text()));
             case TooltipLayout.Hint hint -> KeyHints.width(font, hint.detail());
         };
+    }
+
+    /** The width of a header of text {@code textWidth} wide: 12 px more, room for the start of its hairline. */
+    static int headerWidth(int textWidth) {
+        return textWidth + 12;
     }
 
     /** The width of an icon and a line of {@code textWidth}. */
@@ -359,14 +370,18 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
                 graphics.text(font, checkText(font, check), x + TooltipIcon.SIZE + ICON_GAP, y,
                         checkColour(check.met()), true);
             }
-            case TooltipLayout.Header header -> {
-                graphics.text(font, header.text(), x, y, HEADER_TEXT, false);
-                int lineX = x + font.width(header.text()) + 4;
-                if (lineX < x + width) {
-                    graphics.horizontalLine(lineX, x + width - 1, y + 4, HAIRLINE);
-                }
-            }
+            case TooltipLayout.Header header -> drawHeader(graphics, font, header.text(), x, y, width);
+            case TooltipLayout.Heading heading ->
+                drawHeader(graphics, font, heading.text(), x, first ? y : y + HEADING_GAP, width);
             case TooltipLayout.Hint hint -> KeyHints.draw(graphics, font, hint.detail(), x, y);
+        }
+    }
+
+    private static void drawHeader(GuiGraphicsExtractor graphics, Font font, Component text, int x, int y, int width) {
+        graphics.text(font, text, x, y, HEADER_TEXT, false);
+        int lineX = x + font.width(text) + 4;
+        if (lineX < x + width) {
+            graphics.horizontalLine(lineX, x + width - 1, y + 4, HAIRLINE);
         }
     }
 

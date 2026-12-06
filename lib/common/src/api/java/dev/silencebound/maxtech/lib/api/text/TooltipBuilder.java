@@ -223,6 +223,17 @@ public final class TooltipBuilder {
     }
 
     /**
+     * A header row: {@code text} in dim grey with a hairline to the right edge, drawn where it is placed whatever the
+     * number of groups shown (the headers {@link #section} adds show only with three or more groups). In a
+     * {@link #portrait card} a header after the card's rows goes under the portrait at its full width, with every row
+     * after it. As text the component as its own line. {@code text} is not null; an empty one draws just the hairline.
+     * Any thread, like the rest of the builder.
+     */
+    public TooltipBuilder header(Component text) {
+        return add(new TooltipLayout.Heading(text), text);
+    }
+
+    /**
      * A requirement: drawn as a {@link TooltipIcon#TICK tick} when {@code met}, else a {@link TooltipIcon#CROSS cross},
      * then {@code text}, dimmed ({@link #MET_TEXT}) when met and white ({@link #UNMET_TEXT}) when not, unless it has a
      * colour of its own. As text the same line with {@link #MET_MARK} or {@link #UNMET_MARK} in the glyph's colour

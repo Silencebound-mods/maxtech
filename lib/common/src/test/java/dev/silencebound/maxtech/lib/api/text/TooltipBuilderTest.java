@@ -86,6 +86,22 @@ class TooltipBuilderTest {
     }
 
     @Test
+    void aHeaderShowsWithOnlyTwoGroups() {
+        TooltipLayout layout = Tooltips.builder().line(USED).header(Component.literal("Per cycle"))
+                .section(TooltipSection.STATE).line(BOUND).build();
+        List<TooltipLayout.Row> rows = layout.rows(0);
+        assertEquals(3, rows.size());
+        assertEquals("Per cycle", assertInstanceOf(TooltipLayout.Heading.class, rows.get(1)).text().getString());
+    }
+
+    @Test
+    void aHeaderReadsAsItsOwnTextLine() {
+        List<Component> lines = new ArrayList<>();
+        Tooltips.builder().line(USED).header(Component.literal("Per cycle")).appendTo(lines::add);
+        assertEquals(List.of(USED.getString(), "Per cycle"), lines.stream().map(Component::getString).toList());
+    }
+
+    @Test
     void pairsAndTiersReadAsTextToo() {
         List<Component> lines = new ArrayList<>();
         Tooltips.builder().stat(TooltipIcon.ENERGY, Component.literal("Stored"), Component.literal("5 MU")).tier(9, 6)

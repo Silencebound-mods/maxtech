@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.lib.client.tooltip;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -294,6 +295,47 @@ class RichTooltipsTest {
         assertInstanceOf(TooltipLayout.Check.class,
                 assertInstanceOf(RichTooltips.RowTooltip.class, elements.get(2).right().orElseThrow()).row());
         assertSame(OTHER, elements.get(3).left().orElseThrow());
+    }
+
+    @Test
+    void aHeaderGoesUnderTheCardAtFullWidth() {
+        Component tag = Component.literal("tag");
+        TooltipLayout layout = Tooltips.builder().portrait(TooltipPortrait.item(icon())).line(tag)
+                .header(Component.literal("Per cycle")).drop(icon(), Component.literal("Leather"), 0, 2).build();
+        RichTooltips.offer(layout);
+        List<Either<FormattedText, TooltipComponent>> elements = elements(NAME, tag, layout.texts().get(1),
+                layout.texts().get(2), OTHER);
+        RichTooltips.gather(elements, 0, false);
+        // card (name, tag), header, drop, other mod's line
+        assertEquals(4, elements.size());
+        assertEquals(2, assertInstanceOf(RichTooltips.CardTooltip.class, elements.get(0).right().orElseThrow())
+                .children().size());
+        RichTooltips.RowTooltip heading = assertInstanceOf(RichTooltips.RowTooltip.class,
+                elements.get(1).right().orElseThrow());
+        assertInstanceOf(TooltipLayout.Heading.class, heading.row());
+        assertFalse(heading.first(), "under the portrait it keeps its gap");
+        assertEquals(13, new ClientRowTooltip(heading).getHeight(), "10 px line plus the 3 px gap");
+    }
+
+    @Test
+    void aHeaderFirstInTheTooltipHasNoGap() {
+        TooltipLayout layout = Tooltips.builder().header(Component.literal("Per cycle"))
+                .header(Component.literal("Second")).build();
+        List<Either<FormattedText, TooltipComponent>> elements = RichTooltips.expand(layout, 0, false);
+        assertEquals(10,
+                new ClientRowTooltip((RichTooltips.RowTooltip) elements.get(0).right().orElseThrow()).getHeight());
+        assertEquals(13,
+                new ClientRowTooltip((RichTooltips.RowTooltip) elements.get(1).right().orElseThrow()).getHeight());
+    }
+
+    @Test
+    void aHeaderIsSizedAsInTheMockup() {
+        // The mockup's header: the text plus 12 wide, one 10 px line high.
+        assertEquals(50 + 12, ClientRowTooltip.headerWidth(50));
+        TooltipLayout rows = Tooltips.builder().header(Component.literal("Per cycle")).build();
+        assertEquals(10,
+                new ClientRowTooltip(new RichTooltips.RowTooltip(rows.rows(0).get(0), null, null, true)).getHeight());
+        assertEquals(13, new ClientRowTooltip(new RichTooltips.RowTooltip(rows.rows(0).get(0), null)).getHeight());
     }
 
     @Test
