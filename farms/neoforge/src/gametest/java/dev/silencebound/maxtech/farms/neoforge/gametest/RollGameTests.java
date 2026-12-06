@@ -377,7 +377,7 @@ public final class RollGameTests {
      * A gel vat whose cage starts at {@code pos}, the size {@code mob} (a vanilla id) needs, holding a fresh specimen
      * of it, or a single empty cage block for null. The cage grows up and away from the lab tube at {@link #TUBE}: east
      * and north from {@link #VAT}, west and south from {@link #VAT_2}. The test pack sizes cows 1x1x1
-     * ({@code vat_size/1x1x1}), so a cow vat is one block.
+     * ({@code vat_size/1x1x1}, and takes them out of Farms' {@code vat_size/3x3x2}), so a cow vat is one block.
      */
     static GelVat vatAt(GameTestHelper helper, BlockPos pos, @Nullable String mob) {
         VatSize size = mob == null ? new VatSize(1, 1) : sizeOf(mob);

@@ -48,6 +48,9 @@ public final class MaxtechFarmsNeoForge {
             DangerClasses.clear();
             VatSizes.clear();
             DropTiers.clear();
+        } else {
+            // A client joining a server gets that server's tags; the vat renderer reads the size tags.
+            VatSizes.clear();
         }
     }
 }

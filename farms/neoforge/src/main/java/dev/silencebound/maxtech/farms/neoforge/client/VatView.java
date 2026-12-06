@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.farms.neoforge.client;
 
 import dev.silencebound.maxtech.farms.vat.VatCageBlockEntity;
 import dev.silencebound.maxtech.farms.vat.VatPanel;
+import dev.silencebound.maxtech.farms.vat.VatSizes;
 import dev.silencebound.maxtech.lib.api.client.hologram.HologramPanel;
 import java.util.Objects;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -34,6 +35,12 @@ final class VatView {
     private float mobWidth = -1;
     private float mobHeight = -1;
     private float facing = Float.NaN;
+    private boolean diagonal;
+    /** The middle of the mob's drawn model across and its lowest point, measured at {@link #measuredYaw}. */
+    private float centreX;
+    private float centreZ;
+    private float floorY;
+    private float measuredYaw = Float.NaN;
 
     private VatView() {
     }
@@ -66,6 +73,11 @@ final class VatView {
             mobHeight = panel.height();
             mob = type == null ? null : specimen(type, level, panel.width(), panel.height());
             facing = Float.NaN;
+            measuredYaw = Float.NaN;
+            // A mob no tag sizes (a modded one) has only its hitbox's box; turned by 45 degrees its model has the
+            // box's diagonal to stand in. Vanilla mobs fit facing a side: what does not is tagged.
+            diagonal = type != null && id != null && !id.getNamespace().equals(ResourceLocation.DEFAULT_NAMESPACE)
+                    && VatSizes.override(type).isEmpty();
         }
     }
 
@@ -103,6 +115,36 @@ final class VatView {
             living.yHeadRot = yaw;
             living.yHeadRotO = yaw;
         }
+    }
+
+    /** Whether the mob stands turned by 45 degrees: an untagged mob from another mod. */
+    boolean diagonal() {
+        return diagonal;
+    }
+
+    /** Whether the model's bounds were measured with the mob turned to {@code yaw}. */
+    boolean measuredAt(float yaw) {
+        return yaw == measuredYaw;
+    }
+
+    /** Keeps where the model drawn at {@code yaw} has its middle and its lowest point ({@code bounds}). */
+    void measured(float yaw, ModelBounds bounds) {
+        measuredYaw = yaw;
+        centreX = (bounds.minX() + bounds.maxX()) / 2;
+        centreZ = (bounds.minZ() + bounds.maxZ()) / 2;
+        floorY = bounds.minY();
+    }
+
+    float centreX() {
+        return centreX;
+    }
+
+    float centreZ() {
+        return centreZ;
+    }
+
+    float floorY() {
+        return floorY;
     }
 
     /** The specimen's mob; null for an empty vat or a mob this client cannot make. */

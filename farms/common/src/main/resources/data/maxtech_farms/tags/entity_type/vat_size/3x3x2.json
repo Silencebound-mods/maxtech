@@ -1,0 +1,16 @@
+{
+  "values": [
+    "minecraft:blaze",
+    "minecraft:breeze",
+    "minecraft:cow",
+    "minecraft:drowned",
+    "minecraft:goat",
+    "minecraft:piglin",
+    "minecraft:piglin_brute",
+    "minecraft:sheep",
+    "minecraft:snow_golem",
+    "minecraft:stray",
+    "minecraft:strider",
+    "minecraft:zombified_piglin"
+  ]
+}

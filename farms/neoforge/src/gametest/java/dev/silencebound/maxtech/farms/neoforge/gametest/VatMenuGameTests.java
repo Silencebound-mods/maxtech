@@ -181,8 +181,16 @@ public final class VatMenuGameTests {
                     helper.assertValueEqual(VatStatus.of(vat), VatStatus.RUNNING, "culturing");
                     vat.setSpecimen(RollGameTests.specimen("warden"));
                     helper.assertValueEqual(VatStatus.of(vat), VatStatus.WRONG_SIZE, "a warden in 1x1x1");
-                    helper.setBlock(VAT.above(), FarmsContent.VAT_CAGE.get());
-                    helper.setBlock(VAT.above(2), FarmsContent.VAT_CAGE.get());
+                    // A warden is 3x3x4 (its model); the box grows north and east from the vat's block.
+                    for (int y = 0; y < 4; y++) {
+                        for (int x = 0; x < 3; x++) {
+                            for (int z = 0; z < 3; z++) {
+                                if (x + y + z > 0) {
+                                    helper.setBlock(VAT.offset(x, y, -z), FarmsContent.VAT_CAGE.get());
+                                }
+                            }
+                        }
+                    }
                     helper.assertValueEqual(VatStatus.of(vat), VatStatus.CLASS_TOO_HIGH, "a warden in basic medium");
                 }).thenSucceed();
     }

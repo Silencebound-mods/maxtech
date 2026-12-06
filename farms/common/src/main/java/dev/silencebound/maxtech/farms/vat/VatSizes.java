@@ -14,10 +14,14 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The gel vat size of each specimen: the hitbox the sampler recorded on it (a specimen without one takes its type's
- * default hitbox), unless a pack puts the mob's type in an entity type tag {@code maxtech_farms:vat_size/<w>x<w>x<h>}
- * ({@code vat_size/1x1x3}), which sizes every specimen of that type; a size over the cap shrinks like a hitbox. A tag
- * whose two widths differ is ignored. Tags are looked up once per type and cached until the next tag reload
- * ({@link #clear()}), which also moves {@link #generation()} on, so vats size their specimens again. Any thread.
+ * default hitbox), unless the mob's type is in an entity type tag {@code maxtech_farms:vat_size/<w>x<w>x<h>}
+ * ({@code vat_size/3x3x2}), which sizes every specimen of that type; a size over the cap shrinks like a hitbox, and an
+ * even width rounds up to odd like one. Farms ships these tags for the vanilla mobs whose model reaches past their
+ * hitbox (a cow is 3x3x2, not 1x1x2), written by a dev tool that measures the models (the server cannot see them);
+ * other mods' mobs are sized by their hitbox unless a pack tags them. In more than one tag the biggest wins, so a pack
+ * makes a shipped size smaller with {@code "remove"} in Farms' tag file. A tag whose two widths differ is ignored. Tags
+ * are looked up once per type and cached until the next tag reload ({@link #clear()}), which also moves
+ * {@link #generation()} on, so vats size their specimens again. Any thread.
  */
 public final class VatSizes {
     /** The folder of the override tags. */

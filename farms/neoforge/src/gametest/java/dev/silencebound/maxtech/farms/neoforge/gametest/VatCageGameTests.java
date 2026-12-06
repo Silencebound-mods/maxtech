@@ -39,7 +39,11 @@ import dev.silencebound.maxtech.farms.vat.VatSettings;
 import dev.silencebound.maxtech.lib.api.filter.SlotFilter;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.transfer.PortFilter;
+import com.google.gson.JsonParser;
+import java.io.IOException;
+import java.io.Reader;
 import java.util.List;
+import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
@@ -57,7 +61,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
  * The gel vat's cage: touching cage blocks form one vat, which runs only when its box is exactly the size its mob needs
- * (ceil of the hitbox, a pack's {@code vat_size} tag first), idles with a need line otherwise, shrinks an oversized mob
+ * (its {@code vat_size} tag, else its hitbox; widths odd), idles with a need line otherwise, shrinks an oversized mob
  * only with a shrink card, keeps or drops its contents when blocks break, survives a save, joins a lab through any of
  * its blocks and counts as one vat.
  */
@@ -81,6 +85,7 @@ public final class VatCageGameTests {
             Map.entry("vat_cage_baby_zombie", new Test(VatCageGameTests::babyZombie, "", "")),
             Map.entry("vat_cage_oversized_shrinks", new Test(VatCageGameTests::oversizedShrinks, ";vat.maxSize", ";1")),
             Map.entry("vat_cage_size_override", new Test(VatCageGameTests::sizeOverride, "", "")),
+            Map.entry("vat_cage_model_size", new Test(VatCageGameTests::modelSize, "", "")),
             Map.entry("vat_cage_broken_mid_cycle", new Test(VatCageGameTests::brokenMidCycle, "", "")),
             Map.entry("vat_cage_save_load", new Test(VatCageGameTests::saveLoad, "", "")),
             Map.entry("vat_cage_tube_any_member", new Test(VatCageGameTests::tubeAnyMember, "", "")),
@@ -122,8 +127,8 @@ public final class VatCageGameTests {
         helper.assertTrue(vat.isBox(), "a column is a box");
         helper.assertValueEqual(vat.sizeY(), 3, "height");
         helper.assertValueEqual(vat.sizeX() * vat.sizeZ(), 1, "footprint");
-        vat.setSpecimen(RollGameTests.specimen("enderman"));
-        helper.assertTrue(vat.fits(), "an enderman fits 1x1x3");
+        vat.setSpecimen(RollGameTests.specimen("wither_skeleton"));
+        helper.assertTrue(vat.fits(), "a wither skeleton fits 1x1x3");
         if (!(helper.getLevel().getBlockEntity(vat.corePos()) instanceof VatCageBlockEntity core)) {
             throw new GameTestAssertException("no core block entity");
         }
@@ -175,11 +180,11 @@ public final class VatCageGameTests {
     }
 
     /**
-     * Breaking the middle of an enderman's column splits it in two: one part keeps specimen and card, the other is an
-     * empty, live vat, and nothing drops but the broken block.
+     * Breaking the middle of an wither skeleton's column splits it in two: one part keeps specimen and card, the other
+     * is an empty, live vat, and nothing drops but the broken block.
      */
     private static void splitKeepsContents(GameTestHelper helper) {
-        GelVat vat = RollGameTests.vatAt(helper, VAT, "enderman");
+        GelVat vat = RollGameTests.vatAt(helper, VAT, "wither_skeleton");
         vat.slots().set(GelVat.UPGRADE_FIRST, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.SPEED, 1));
         helper.getLevel().destroyBlock(helper.absolutePos(VAT.above()), true);
         // Lib splits in its coalesced refill, on a block tick.
@@ -192,9 +197,8 @@ public final class VatCageGameTests {
                     helper.assertTrue(bottom.isAlive() && top.isAlive(), "both parts live");
                     GelVat full = bottom.specimen().isEmpty() ? top : bottom;
                     GelVat empty = full == bottom ? top : bottom;
-                    helper.assertTrue(
-                            ItemStack.isSameItemSameComponents(full.specimen(), RollGameTests.specimen("enderman")),
-                            "one part keeps the specimen");
+                    helper.assertTrue(ItemStack.isSameItemSameComponents(full.specimen(),
+                            RollGameTests.specimen("wither_skeleton")), "one part keeps the specimen");
                     helper.assertValueEqual(cards(full), 1, "that part keeps the card");
                     helper.assertTrue(empty.specimen().isEmpty() && cards(empty) == 0, "the other part is empty");
                     helper.assertValueEqual(drops(helper, stack -> stack.is(FarmsContent.SPECIMEN.get())), 0,
@@ -282,12 +286,12 @@ public final class VatCageGameTests {
         return total;
     }
 
-    /** Chicken 1x1x1, creeper 1x1x2, enderman 1x1x3, spider 2x2x1; one block more does not fit. */
+    /** Chicken 1x1x1, creeper 1x1x2, wither skeleton 1x1x3, spider 3x3x1; one block more does not fit. */
     private static void exactSizes(GameTestHelper helper) {
         exact(helper, "chicken", 1, 1);
         exact(helper, "creeper", 1, 2);
-        exact(helper, "enderman", 1, 3);
-        exact(helper, "spider", 2, 1);
+        exact(helper, "wither_skeleton", 1, 3);
+        exact(helper, "spider", 3, 1);
         helper.succeed();
     }
 
@@ -308,11 +312,13 @@ public final class VatCageGameTests {
         clear(helper);
     }
 
-    /** An enderman in a 1x1x2 box idles with "Enderman needs 1x1x3" and runs once the box grows to 1x1x3. */
+    /**
+     * A wither skeleton in a 1x1x2 box idles with "Wither Skeleton needs 1x1x3" and runs once the box grows to 1x1x3.
+     */
     private static void wrongSizeIdles(GameTestHelper helper) {
         RollGameTests.lab(helper, 1000, 5000);
         GelVat vat = RollGameTests.cage(helper, VAT, 1, 2, 1, -1);
-        vat.setSpecimen(RollGameTests.specimen("enderman"));
+        vat.setSpecimen(RollGameTests.specimen("wither_skeleton"));
         helper.assertValueEqual(VatStatus.of(vat), VatStatus.WRONG_SIZE, "status");
         assertNeed(helper, vat, GelVat.NEEDS_SIZE_KEY, "1x1x3");
         helper.startSequence().thenIdle(QUIET)
@@ -324,22 +330,27 @@ public final class VatCageGameTests {
     }
 
     /**
-     * Three blocks in an L span 2x2x1, a spider's size, but are no box: the spider idles with its need line until the
-     * fourth block goes in.
+     * Eight blocks of a 3x3 floor span a spider's 3x3x1 but are no box: the spider idles with its need line until the
+     * ninth block goes in.
      */
     private static void notABoxIdles(GameTestHelper helper) {
         RollGameTests.lab(helper, 1000, 5000);
-        GelVat vat = RollGameTests.cage(helper, VAT, 1, 1, 1, -1);
-        helper.setBlock(VAT.east(), FarmsContent.VAT_CAGE.get());
-        helper.setBlock(VAT.north(), FarmsContent.VAT_CAGE.get());
+        for (int x = 0; x < 3; x++) {
+            for (int z = 0; z < 3; z++) {
+                if (x < 2 || z < 2) {
+                    helper.setBlock(VAT.offset(x, 0, -z), FarmsContent.VAT_CAGE.get());
+                }
+            }
+        }
+        GelVat vat = RollGameTests.vat(helper, VAT);
         vat.setSpecimen(RollGameTests.specimen("spider"));
-        helper.assertFalse(vat.isBox(), "an L is no box");
-        helper.assertValueEqual(vat.sizeX() * 10 + vat.sizeZ(), 22, "the L's bounds");
+        helper.assertFalse(vat.isBox(), "a floor short of a corner is no box");
+        helper.assertValueEqual(vat.sizeX() * 10 + vat.sizeZ(), 33, "its bounds");
         helper.assertValueEqual(VatStatus.of(vat), VatStatus.WRONG_SIZE, "status");
-        assertNeed(helper, vat, GelVat.NEEDS_SIZE_KEY, "2x2x1");
+        assertNeed(helper, vat, GelVat.NEEDS_SIZE_KEY, "3x3x1");
         helper.startSequence().thenIdle(QUIET)
                 .thenExecute(() -> helper.assertTrue(vat.nextRoll() < 0, "no box starts no cycle"))
-                .thenExecute(() -> helper.setBlock(VAT.east().north(), FarmsContent.VAT_CAGE.get()))
+                .thenExecute(() -> helper.setBlock(VAT.offset(2, 0, -2), FarmsContent.VAT_CAGE.get()))
                 .thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "the full box starts a cycle"))
                 .thenSucceed();
     }
@@ -385,7 +396,10 @@ public final class VatCageGameTests {
                 .thenSucceed();
     }
 
-    /** The test pack's {@code vat_size/1x1x1} tag makes a cow (1x1x2 by its hitbox) a one-block vat. */
+    /**
+     * The test pack takes the cow out of Farms' {@code vat_size/3x3x2} tag ({@code "remove"}) and puts it in
+     * {@code vat_size/1x1x1}, so a cow (1x1x2 by its hitbox) is a one-block vat in these tests.
+     */
     private static void sizeOverride(GameTestHelper helper) {
         helper.assertValueEqual(VatSizes.override(EntityType.COW).orElseThrow(), new VatSize(1, 1), "the override");
         helper.assertValueEqual(VatSize.of(EntityType.COW.getWidth(), EntityType.COW.getHeight()), new VatSize(1, 2),
@@ -401,12 +415,57 @@ public final class VatCageGameTests {
     }
 
     /**
-     * Breaking the top of an enderman's column mid-cycle keeps specimen and card in the rest, idles it and drops the
-     * cycle; the column fits again once rebuilt; breaking every block drops the specimen and the card.
+     * Vats are sized by the mob's model where Farms' tags say so: Farms ships the cow in {@code vat_size/3x3x2} (the
+     * test pack takes it out again, see {@link #sizeOverride}), and a pig, whose 0.9 wide hitbox is a 1x1x1 box but
+     * whose model is 1.5 long, is a 3x3x1 vat: a one-block cage is the wrong size. A spider, which no tag names, gets
+     * its hitbox rounded up to an odd width, 1.4 to 3x3x1; a zombie, 0.6 x 1.95, 1x1x2.
+     */
+    private static void modelSize(GameTestHelper helper) {
+        helper.assertTrue(shipped(helper, "3x3x2").contains("minecraft:cow"), "Farms ships the cow as 3x3x2");
+        helper.assertValueEqual(VatSize.of(EntityType.PIG.getWidth(), EntityType.PIG.getHeight()), new VatSize(1, 1),
+                "a pig's hitbox size");
+        helper.assertValueEqual(RollGameTests.sizeOf("pig"), new VatSize(3, 1), "a pig's size");
+        RollGameTests.lab(helper, 1000, 5000);
+        GelVat small = RollGameTests.cage(helper, VAT, 1, 1, 1, -1);
+        small.setSpecimen(RollGameTests.specimen("pig"));
+        helper.assertValueEqual(VatStatus.of(small), VatStatus.WRONG_SIZE, "a pig in one block");
+        assertNeed(helper, small, GelVat.NEEDS_SIZE_KEY, "3x3x1");
+        small.take();
+        clear(helper);
+        helper.assertTrue(VatSizes.override(EntityType.SPIDER).isEmpty(), "no tag names the spider");
+        helper.assertValueEqual(RollGameTests.sizeOf("spider"), new VatSize(3, 1), "a spider's size");
+        helper.assertTrue(VatSizes.override(EntityType.ZOMBIE).isEmpty(), "no tag names the zombie");
+        helper.assertValueEqual(RollGameTests.sizeOf("zombie"), new VatSize(1, 2), "a zombie's size");
+        GelVat pig = RollGameTests.vatAt(helper, VAT, "pig");
+        helper.assertTrue(pig.fits(), "a pig fits 3x3x1");
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(pig.nextRoll() >= 0, "the pig's cycle started"))
+                .thenSucceed();
+    }
+
+    /** The mob ids in Farms' own {@code vat_size/<size>} tag file, as the mod ships it (no other pack's file). */
+    private static String shipped(GameTestHelper helper, String size) {
+        ResourceLocation file = MaxtechFarms.id("tags/entity_type/" + VatSizes.TAG_FOLDER + size + ".json");
+        StringBuilder ids = new StringBuilder();
+        for (Resource resource : helper.getLevel().getServer().getResourceManager().getResourceStack(file)) {
+            if (resource.sourcePackId().contains("gametest_pack")) {
+                continue;
+            }
+            try (Reader reader = resource.openAsReader()) {
+                ids.append(JsonParser.parseReader(reader).getAsJsonObject().get("values"));
+            } catch (IOException e) {
+                throw new GameTestAssertException("cannot read " + file + ": " + e.getMessage());
+            }
+        }
+        return ids.toString();
+    }
+
+    /**
+     * Breaking the top of an wither skeleton's column mid-cycle keeps specimen and card in the rest, idles it and drops
+     * the cycle; the column fits again once rebuilt; breaking every block drops the specimen and the card.
      */
     private static void brokenMidCycle(GameTestHelper helper) {
         RollGameTests.lab(helper, 1000, 5000);
-        GelVat vat = RollGameTests.vatAt(helper, VAT, "enderman");
+        GelVat vat = RollGameTests.vatAt(helper, VAT, "wither_skeleton");
         vat.slots().set(GelVat.UPGRADE_FIRST, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.SPEED, 1));
         GelVat[] rest = new GelVat[1];
         // Read right after each break: a step whose check fails runs again on the next tick.
@@ -417,9 +476,8 @@ public final class VatCageGameTests {
                     rest[0] = RollGameTests.vat(helper, VAT);
                     seen[0] = rest[0].nextRoll();
                 }).thenExecute(() -> {
-                    helper.assertTrue(
-                            ItemStack.isSameItemSameComponents(rest[0].specimen(), RollGameTests.specimen("enderman")),
-                            "the rest keeps the specimen");
+                    helper.assertTrue(ItemStack.isSameItemSameComponents(rest[0].specimen(),
+                            RollGameTests.specimen("wither_skeleton")), "the rest keeps the specimen");
                     helper.assertValueEqual(rest[0].speedPercent(), vat.speedPercent(), "the rest keeps the card");
                     helper.assertFalse(rest[0].fits(), "1x1x2 does not fit");
                     helper.assertValueEqual(seen[0], -1L, "the cycle after the break");
@@ -436,9 +494,8 @@ public final class VatCageGameTests {
                     }
                     seen[1] = (long) drops(helper, stack -> stack.is(FarmsContent.VAT_CAGE_ITEM.get())) - cages;
                 }).thenExecute(() -> {
-                    helper.assertValueEqual(drops(helper,
-                            stack -> ItemStack.isSameItemSameComponents(stack, RollGameTests.specimen("enderman"))), 1,
-                            "the specimen dropped");
+                    helper.assertValueEqual(drops(helper, stack -> ItemStack.isSameItemSameComponents(stack,
+                            RollGameTests.specimen("wither_skeleton"))), 1, "the specimen dropped");
                     helper.assertValueEqual(
                             drops(helper,
                                     stack -> stack.is(FarmsContent.vatUpgrade(VatUpgradeItem.Kind.SPEED, 1).get())),
@@ -448,7 +505,7 @@ public final class VatCageGameTests {
     }
 
     /**
-     * A 2x2x1 spider vat saved and loaded mid-cycle is the same box with the same specimen, card and next roll on every
+     * A 3x3x1 spider vat saved and loaded mid-cycle is the same box with the same specimen, card and next roll on every
      * block.
      */
     private static void saveLoad(GameTestHelper helper) {
@@ -462,10 +519,10 @@ public final class VatCageGameTests {
         helper.assertTrue(ItemStack.isSameItemSameComponents(loaded.specimen(), RollGameTests.specimen("spider")),
                 "the specimen after the load");
         helper.assertValueEqual(loaded.speedPercent(), vat.speedPercent(), "the card after the load");
-        helper.assertValueEqual(loaded.sizeX(), 2, "width after the load");
+        helper.assertValueEqual(loaded.sizeX(), 3, "width after the load");
         helper.assertTrue(loaded.fits(), "fits after the load");
-        for (int x = 0; x < 2; x++) {
-            for (int z = 0; z < 2; z++) {
+        for (int x = 0; x < 3; x++) {
+            for (int z = 0; z < 3; z++) {
                 helper.assertTrue(RollGameTests.vat(helper, VAT.offset(x, 0, -z)) == loaded,
                         "block " + x + "," + z + " is the loaded vat");
             }
@@ -473,12 +530,12 @@ public final class VatCageGameTests {
         helper.succeed();
     }
 
-    /** A tube touching only the top block of an enderman's column joins the vat to the lab, and it runs. */
+    /** A tube touching only the top block of an wither skeleton's column joins the vat to the lab, and it runs. */
     private static void tubeAnyMember(GameTestHelper helper) {
         RollGameTests.lab(helper, 1000, 5000);
         BlockPos column = VAT.south();
         GelVat vat = RollGameTests.cage(helper, column, 1, 3, 1, 1);
-        vat.setSpecimen(RollGameTests.specimen("enderman"));
+        vat.setSpecimen(RollGameTests.specimen("wither_skeleton"));
         for (BlockPos tube : new BlockPos[]{VAT.west().above(), VAT.west().above(2), VAT.above(2)}) {
             helper.setBlock(tube, LabTubes.TUBE.block().get());
         }
@@ -492,7 +549,7 @@ public final class VatCageGameTests {
         for (int y = 1; y < 3; y++) {
             helper.setBlock(VAT.west().above(y), LabTubes.TUBE.block().get());
         }
-        GelVat vat = RollGameTests.vatAt(helper, VAT, "enderman");
+        GelVat vat = RollGameTests.vatAt(helper, VAT, "wither_skeleton");
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.lab().isPresent(), "the vat joined"))
                 .thenExecute(() -> {
                     LabNetwork lab = vat.lab().orElseThrow();
@@ -524,7 +581,7 @@ public final class VatCageGameTests {
     private static void clear(GameTestHelper helper) {
         for (int x = 0; x < 3; x++) {
             for (int y = 0; y < 4; y++) {
-                for (int z = 0; z < 2; z++) {
+                for (int z = 0; z < 3; z++) {
                     helper.setBlock(VAT.offset(x, y, -z), Blocks.AIR);
                 }
             }
