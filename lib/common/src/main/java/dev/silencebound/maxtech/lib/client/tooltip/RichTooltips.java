@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import dev.silencebound.maxtech.lib.api.text.TooltipBuilder;
 import dev.silencebound.maxtech.lib.api.text.TooltipLayout;
+import dev.silencebound.maxtech.lib.api.text.TooltipPortrait;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.network.chat.Component;
@@ -19,8 +20,9 @@ import org.jspecify.annotations.Nullable;
  * are built (one per hovered frame, thousands for a search tree). Vanilla rebuilds the hovered tooltip every frame, so
  * a layout pushed out of the ring only costs the drawn look for the frame it was pushed out in. When the tooltip's
  * elements are gathered, a run of elements that is exactly a layout's lines is replaced by its rows at the held detail
- * level, with the differences to a compared item ({@link Comparing}) on its compared rows. Layouts come from any thread
- * (search trees build tooltips off the render thread); gathering runs on the render thread.
+ * level, with the differences to a compared item ({@link Comparing}) on its compared rows; a layout with a portrait
+ * then puts everything from the tooltip's first line to its last row into a {@link CardTooltip}. Layouts come from any
+ * thread (search trees build tooltips off the render thread); gathering runs on the render thread.
  */
 public final class RichTooltips {
     /** How many layouts are kept: more than one frame builds for the hovered stack and its neighbours' searches. */
@@ -107,8 +109,40 @@ public final class RichTooltips {
             List<Either<FormattedText, TooltipComponent>> run = elements.subList(i, i + layout.texts().size());
             run.clear();
             run.addAll(rows);
-            i += rows.size() - 1;
+            TooltipPortrait portrait = layout.portrait().orElse(null);
+            i = portrait != null ? card(elements, i + rows.size(), portrait) : i + rows.size() - 1;
         }
+    }
+
+    /**
+     * Puts the first {@code end} elements into one {@link CardTooltip} beside {@code portrait}, the item's name and
+     * everything up to the end of the builder's rows; an accent frame marker among them stays outside, after the card,
+     * so vanilla's gap after the first element falls below the card. A tooltip that already has a card keeps it and
+     * gets no second one. Returns the index of the last element it handled.
+     */
+    static int card(List<Either<FormattedText, TooltipComponent>> elements, int end, TooltipPortrait portrait) {
+        List<Either<FormattedText, TooltipComponent>> children = new ArrayList<>(end);
+        @Nullable
+        Either<FormattedText, TooltipComponent> frame = null;
+        for (int k = 0; k < end; k++) {
+            Either<FormattedText, TooltipComponent> element = elements.get(k);
+            TooltipComponent component = element.right().orElse(null);
+            if (component instanceof CardTooltip) {
+                return end - 1;
+            }
+            if (component instanceof FrameTooltip) {
+                frame = element;
+            } else {
+                children.add(element);
+            }
+        }
+        List<Either<FormattedText, TooltipComponent>> head = elements.subList(0, end);
+        head.clear();
+        head.add(Either.right(new CardTooltip(portrait, List.copyOf(children))));
+        if (frame != null) {
+            head.add(frame);
+        }
+        return head.size() - 1;
     }
 
     /** The elements a layout is drawn as: text rows as text (vanilla wraps them), the rest as components. */
@@ -275,6 +309,18 @@ public final class RichTooltips {
             }
             return true;
         }
+    }
+
+    /**
+     * A portrait with the tooltip's first elements to its right, drawn as {@link ClientCardTooltip}.
+     *
+     * @param portrait
+     *            the picture
+     * @param children
+     *            the elements beside it, the item's name first
+     */
+    public record CardTooltip(TooltipPortrait portrait,
+            List<Either<FormattedText, TooltipComponent>> children) implements TooltipComponent {
     }
 
     /**

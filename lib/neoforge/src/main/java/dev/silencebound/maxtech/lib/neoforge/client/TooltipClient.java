@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import dev.silencebound.maxtech.lib.api.text.TooltipDetail;
 import dev.silencebound.maxtech.lib.client.tooltip.AccentTooltipFrame;
+import dev.silencebound.maxtech.lib.client.tooltip.ClientCardTooltip;
 import dev.silencebound.maxtech.lib.client.tooltip.ClientRowTooltip;
 import dev.silencebound.maxtech.lib.client.tooltip.HeldComparison;
 import dev.silencebound.maxtech.lib.client.tooltip.RichTooltips;
@@ -48,6 +49,7 @@ final class TooltipClient {
     static void registerFactories(RegisterClientTooltipComponentFactoriesEvent event) {
         event.register(RichTooltips.RowTooltip.class, ClientRowTooltip::new);
         event.register(RichTooltips.FrameTooltip.class, AccentTooltipFrame.Marker::new);
+        event.register(RichTooltips.CardTooltip.class, ClientCardTooltip::new);
     }
 
     @SubscribeEvent

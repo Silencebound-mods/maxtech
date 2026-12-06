@@ -1,0 +1,101 @@
+package dev.silencebound.maxtech.lib.client.tooltip;
+
+import com.mojang.datafixers.util.Either;
+import dev.silencebound.maxtech.lib.api.text.TooltipPortrait;
+import dev.silencebound.maxtech.lib.shim.client.gui.TooltipWidths;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.locale.Language;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.world.inventory.tooltip.TooltipComponent;
+import org.joml.Matrix4f;
+
+/**
+ * Draws a {@link RichTooltips.CardTooltip}: the portrait at the top left and the card's elements stacked to its right
+ * as vanilla stacks a tooltip's, with its 2 pixel gap after the first (the item's name). The card is as tall as the
+ * portrait or its elements, whichever is taller. Built every frame the tooltip shows, as vanilla builds its components;
+ * the portrait's drawing itself allocates nothing ({@link PortraitRenderer}).
+ */
+public final class ClientCardTooltip implements ClientTooltipComponent {
+    /** The space between the portrait and the elements. */
+    static final int GAP = 6;
+    /** Vanilla's gap after a tooltip's first line. */
+    static final int TITLE_GAP = 2;
+
+    private final TooltipPortrait portrait;
+    private final List<ClientTooltipComponent> children;
+
+    public ClientCardTooltip(RichTooltips.CardTooltip card) {
+        this.portrait = card.portrait();
+        List<ClientTooltipComponent> out = new ArrayList<>(card.children().size());
+        for (Either<FormattedText, TooltipComponent> child : card.children()) {
+            out.add(child.map(text -> ClientTooltipComponent.create(text instanceof Component component
+                    ? component.getVisualOrderText()
+                    : Language.getInstance().getVisualOrder(text)), ClientTooltipComponent::create));
+        }
+        this.children = out;
+    }
+
+    /** The card's width for a portrait {@code portraitWidth} wide beside elements {@code childWidth} wide. */
+    static int width(int portraitWidth, int childWidth) {
+        return portraitWidth + GAP + childWidth;
+    }
+
+    /** The card's height for a portrait {@code portraitHeight} tall beside {@code count} elements of {@code sum}. */
+    static int height(int portraitHeight, int sum, int count) {
+        return Math.max(portraitHeight, sum + (count > 1 ? TITLE_GAP : 0));
+    }
+
+    @Override
+    public int getHeight() {
+        int sum = 0;
+        for (ClientTooltipComponent child : children) {
+            sum += child.getHeight();
+        }
+        return height(portrait.height(), sum, children.size());
+    }
+
+    @Override
+    public int getWidth(Font font) {
+        int widest = 0;
+        for (ClientTooltipComponent child : children) {
+            widest = Math.max(widest, child.getWidth(font));
+        }
+        return width(portrait.width(), widest);
+    }
+
+    @Override
+    public void renderText(Font font, int x, int y, Matrix4f matrix, MultiBufferSource.BufferSource buffers) {
+        int childX = x + portrait.width() + GAP;
+        int childY = y;
+        for (int i = 0; i < children.size(); i++) {
+            ClientTooltipComponent child = children.get(i);
+            child.renderText(font, childX, childY, matrix, buffers);
+            childY += child.getHeight() + (i == 0 ? TITLE_GAP : 0);
+        }
+    }
+
+    @Override
+    public void renderImage(Font font, int x, int y, GuiGraphics graphics) {
+        PortraitRenderer.draw(graphics, portrait, x, y);
+        int indent = portrait.width() + GAP;
+        // The rows right-align to the tooltip's width; beside the portrait they have that much less.
+        int whole = TooltipWidths.atLeast(getWidth(font));
+        TooltipWidths.set(whole - indent);
+        try {
+            int childY = y;
+            for (int i = 0; i < children.size(); i++) {
+                ClientTooltipComponent child = children.get(i);
+                child.renderImage(font, x + indent, childY, graphics);
+                childY += child.getHeight() + (i == 0 ? TITLE_GAP : 0);
+            }
+        } finally {
+            TooltipWidths.set(whole);
+        }
+    }
+}

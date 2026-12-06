@@ -7,4 +7,24 @@ Part of the [Lib api inventory](../lib-1.0.md); labels as defined there.
 | **`lib.api.text`** `TextFit` | Fitting text with an ellipsis; pure Java, both sides. | experimental |
 | `Tooltips`, `TooltipBuilder` | Item tooltips described once: rows in fixed groups (`TooltipSection`), stat rows with `TooltipIcon` glyphs, bars (`TooltipBar`, fluid bars), state lines (`TooltipState`), tier pips and Shift/Ctrl rows (`TooltipDetail`). `appendTo` gives every row as a plain text line (search, Jade, server); Lib's client draws those lines with icons, bars, headers and a key hint, and a themed builder in the accent frame (client option `tooltips.accentFrame`). Both sides. | experimental |
 | `TooltipStack` | One cell of a content preview (`TooltipBuilder.preview`): an item or fluid, its name and amount. `comparesAs`/`compare` mark stats that show their difference to a held item of the same group (Lib 0.18.0). Both sides; drawn on the client only. | experimental |
+| `TooltipPortrait` | A picture beside a tooltip's rows (`TooltipBuilder.portrait`, Lib 0.50.0): a mob of an entity type (falls back to an item, by default its spawn egg), an item or a block state, 52 x 66 by default. With one, the drawn tooltip is a card: the portrait at the top left, the name and every row to its right. Client-drawn only. | experimental |
+| `TooltipChip` | One chip of `TooltipBuilder.chips` (Lib 0.50.0): text and an optional `TooltipIcon` glyph in a frame of its colour. `tag` and `meter` rows need no type of their own. | experimental |
 | `TooltipLayout` | The finished rows Lib's client draws; mods only build it. | internal |
+
+## Cards: portrait, tag, meters, chips
+
+```java
+Tooltips.builder()
+        .portrait(TooltipPortrait.entity(EntityType.COW))
+        .tag(Component.translatable(CLASS_KEY, "I"), 0x55FF55)
+        .meter(Component.translatable(GENERATION_KEY), 3, 10, 0x9B8CF0)
+        .meter(Component.translatable(GROWTH_KEY), Component.literal("4"), 4, 10, 0x5CE08A)
+        .chips(List.of(TooltipChip.of(TooltipIcon.CLOVER, Component.translatable(LUCKY_KEY), 0x55FF55)))
+        .appendTo(lines);
+```
+
+- **Portrait:** a 52 x 66 box (`size(w, h)` changes it) with the item's name and every row 6 px to its right; the card is as tall as the portrait or the rows. A mob is made once per type and client level and kept unmoving, turned three quarters; a type that can't be made, isn't a living entity or whose renderer throws once shows the portrait's item instead. Lines other mods add after the builder's rows stay below the card, full width. Without rows there is no card.
+- **Tag:** text in its colour, 5 px in, in a 1 px frame on the colour darkened to 22 %; 11 px tall with 1 px below.
+- **Meter:** the label grey, then an optional value and 1 to 20 cells (3 x 5, 1 px apart) at the right edge, the first `lit` in the colour.
+- **Chips:** 11 px tall, 2 px apart, with 2 px above and below the row; fill is the colour darkened to 28 %; a glyph sits 2 px in with 1 px of fill above and below, drawn in the chip's colour.
+- **Text-only views:** a tag is its text in its colour, a meter "label: lit / cells" or "label: value", chips one line of their texts in their colours between commas; the portrait adds nothing.
