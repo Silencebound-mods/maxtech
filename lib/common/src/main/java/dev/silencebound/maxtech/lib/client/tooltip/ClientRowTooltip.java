@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.lib.client.tooltip;
 import dev.silencebound.maxtech.lib.api.client.gui.FluidLook;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import dev.silencebound.maxtech.lib.api.text.TooltipBar;
+import dev.silencebound.maxtech.lib.api.text.TooltipChip;
 import dev.silencebound.maxtech.lib.api.text.TooltipDetail;
 import dev.silencebound.maxtech.lib.api.text.TooltipIcon;
 import dev.silencebound.maxtech.lib.api.text.TooltipLayout;
@@ -24,10 +25,10 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Draws one {@link RichTooltips.RowTooltip} row: icon lines, label and value pairs with the value on the right edge,
- * bars under a line, tier pips, content previews, group headers with a hairline and the key hint, and the difference to
- * a compared item after a row's value. Everything is drawn in {@link #renderImage}, which gets the tooltip's full
- * width, so values and bars reach the right edge. Vanilla builds these every frame a tooltip shows; drawing allocates
- * nothing but the key hint's split text, which is cached.
+ * bars under a line, tier pips, content previews, tags, meters, chips, group headers with a hairline and the key hint,
+ * and the difference to a compared item after a row's value. Everything is drawn in {@link #renderImage}, which gets
+ * the tooltip's full width, so values and bars reach the right edge. Vanilla builds these every frame a tooltip shows;
+ * drawing allocates nothing but the key hint's split text, which is cached.
  */
 public final class ClientRowTooltip implements ClientTooltipComponent {
     /** A text row's height, as vanilla's text lines. */
@@ -57,6 +58,24 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
     static final int CELL_DARK = 0xFF373737;
     static final int CELL_LIGHT = 0xFFFFFFFF;
     static final int CELL_FACE = 0xFF8B8B8B;
+    /** A tag: 11 high with one pixel below it, its text 5 in from the left. */
+    static final int TAG = 12;
+    static final int TAG_BOX = 11;
+    static final int TAG_PAD = 5;
+    /** A tag's and a chip's fill: their colour darkened to this many hundredths. */
+    static final int TAG_FILL = 22;
+    static final int CHIP_FILL = 28;
+    /** A meter cell: 3 by 5, one pixel apart; the value sits {@link #ICON_GAP} + 1 before the cells. */
+    static final int METER_CELL = 3;
+    static final int METER_STEP = 4;
+    static final int METER_GAP = 4;
+    /** A chip row: two pixels above and below chips 11 high, two apart. */
+    static final int CHIP_ROW = 15;
+    static final int CHIP_BOX = 11;
+    static final int CHIP_MARGIN = 2;
+    static final int CHIP_SPACING = 2;
+    /** A chip's glyph takes the glyph and three pixels before the text. */
+    static final int CHIP_ICON = TooltipIcon.SIZE + ICON_GAP;
 
     private final TooltipLayout.Row row;
     private final @Nullable AccentTheme theme;
@@ -74,6 +93,8 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
             case TooltipLayout.Bar bar -> LINE + BAR + 1;
             case TooltipLayout.FluidBar fluidBar -> LINE + BAR + 1;
             case TooltipLayout.Preview preview -> PreviewGrid.height(preview.stacks().size(), preview.more() != null);
+            case TooltipLayout.Tag tag -> TAG;
+            case TooltipLayout.Chips chips -> CHIP_ROW;
             default -> LINE;
         };
     }
@@ -98,6 +119,18 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
                 int grid = PreviewGrid.width(preview.stacks().size());
                 yield more == null ? grid : Math.max(grid, font.width(more));
             }
+            case TooltipLayout.Tag tag -> tagWidth(font.width(tag.text()));
+            case TooltipLayout.Meter meter -> {
+                Component value = meter.value();
+                yield meterWidth(font.width(meter.label()), value == null ? -1 : font.width(value), meter.cells());
+            }
+            case TooltipLayout.Chips chips -> {
+                int w = -CHIP_SPACING;
+                for (TooltipChip chip : chips.chips()) {
+                    w += chipWidth(font.width(chip.text()), chip.icon().isPresent()) + CHIP_SPACING;
+                }
+                yield w;
+            }
             case TooltipLayout.Header header -> font.width(header.text()) + 12;
             case TooltipLayout.Hint hint -> KeyHints.width(font, hint.detail());
         };
@@ -111,6 +144,35 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
     /** The width of an icon, a label and a value with at least {@link #VALUE_GAP} between them. */
     static int pairWidth(int labelWidth, int valueWidth) {
         return iconLineWidth(labelWidth) + VALUE_GAP + valueWidth;
+    }
+
+    /** The width of a tag with text {@code textWidth} wide. */
+    static int tagWidth(int textWidth) {
+        return textWidth + 2 * TAG_PAD;
+    }
+
+    /** The width of {@code cells} meter cells. */
+    static int cellsWidth(int cells) {
+        return cells * METER_STEP - (METER_STEP - METER_CELL);
+    }
+
+    /** The width of a meter: label, {@link #VALUE_GAP}, the value (-1 for none) and its gap, then the cells. */
+    static int meterWidth(int labelWidth, int valueWidth, int cells) {
+        int value = valueWidth < 0 ? 0 : valueWidth + METER_GAP;
+        return labelWidth + VALUE_GAP + value + cellsWidth(cells);
+    }
+
+    /** The width of a chip with text {@code textWidth} wide: frame, two pixels of fill each side, glyph. */
+    static int chipWidth(int textWidth, boolean icon) {
+        return 6 + (icon ? CHIP_ICON : 0) + textWidth;
+    }
+
+    /** {@code argb} with each colour channel scaled to {@code hundredths} / 100, opaque. */
+    static int darken(int argb, int hundredths) {
+        int r = ((argb >> 16) & 0xFF) * hundredths / 100;
+        int g = ((argb >> 8) & 0xFF) * hundredths / 100;
+        int b = (argb & 0xFF) * hundredths / 100;
+        return 0xFF000000 | r << 16 | g << 8 | b;
     }
 
     /** The width of {@code count} pips, one pixel apart. */
@@ -180,6 +242,19 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
                     graphics.fill(px, y + 1, px + PIP, y + 1 + PIP, i < tier.tier() ? lit : PIP_OFF);
                 }
             }
+            case TooltipLayout.Tag tag -> {
+                int w = tagWidth(font.width(tag.text()));
+                graphics.fill(x, y, x + w, y + TAG_BOX, tag.argb());
+                graphics.fill(x + 1, y + 1, x + w - 1, y + TAG_BOX - 1, darken(tag.argb(), TAG_FILL));
+                graphics.text(font, tag.text(), x + TAG_PAD, y + 2, tag.argb(), false);
+            }
+            case TooltipLayout.Meter meter -> drawMeter(graphics, font, meter, x, y, width);
+            case TooltipLayout.Chips chips -> {
+                int chipX = x;
+                for (TooltipChip chip : chips.chips()) {
+                    chipX += drawChip(graphics, font, chip, chipX, y + CHIP_MARGIN) + CHIP_SPACING;
+                }
+            }
             case TooltipLayout.Header header -> {
                 graphics.text(font, header.text(), x, y, HEADER_TEXT, false);
                 int lineX = x + font.width(header.text()) + 4;
@@ -189,6 +264,44 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
             }
             case TooltipLayout.Hint hint -> KeyHints.draw(graphics, font, hint.detail(), x, y);
         }
+    }
+
+    private void drawMeter(GuiGraphicsExtractor graphics, Font font, TooltipLayout.Meter meter, int x, int y,
+            int width) {
+        graphics.text(font, meter.label(), x, y, 0xFFAAAAAA, true);
+        int cellsX = x + width - cellsWidth(meter.cells());
+        for (int i = 0; i < meter.cells(); i++) {
+            int cx = cellsX + i * METER_STEP;
+            graphics.fill(cx, y + 1, cx + METER_CELL, y + 1 + PIP, i < meter.lit() ? meter.argb() : PIP_OFF);
+        }
+        int right = cellsX - METER_GAP;
+        Component value = meter.value();
+        if (value != null) {
+            right -= font.width(value);
+            graphics.text(font, value, right, y, -1, true);
+            right -= METER_GAP;
+        }
+        Component difference = diff;
+        if (difference != null) {
+            graphics.text(font, difference, right - font.width(difference), y, -1, true);
+        }
+    }
+
+    /** Draws {@code chip} with its top left at ({@code x}, {@code y}) and returns its width. */
+    private static int drawChip(GuiGraphicsExtractor graphics, Font font, TooltipChip chip, int x, int y) {
+        TooltipIcon glyph = chip.icon().orElse(null);
+        int w = chipWidth(font.width(chip.text()), glyph != null);
+        int argb = chip.argb();
+        graphics.fill(x, y, x + w, y + CHIP_BOX, argb);
+        // The glyph keeps one pixel of fill between it and the frame, so it doesn't run into the edge.
+        graphics.fill(x + 1, y + 1, x + w - 1, y + CHIP_BOX - 1, darken(argb, CHIP_FILL));
+        int textX = x + 3;
+        if (glyph != null) {
+            icon(graphics, glyph, argb, textX, y + 2);
+            textX += CHIP_ICON;
+        }
+        graphics.text(font, chip.text(), textX, y + 2, argb, false);
+        return w;
     }
 
     /** The compared difference after a row's text ending at {@code textEnd}; nothing without one. */
@@ -235,10 +348,14 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
     }
 
     private static void icon(GuiGraphicsExtractor graphics, TooltipIcon icon, int x, int y) {
+        icon(graphics, icon, icon.argb(), x, y);
+    }
+
+    private static void icon(GuiGraphicsExtractor graphics, TooltipIcon icon, int argb, int x, int y) {
         for (int r = 0; r < TooltipIcon.SIZE; r++) {
             for (int c = 0; c < TooltipIcon.SIZE; c++) {
                 if (icon.pixel(c, r)) {
-                    graphics.fill(x + c, y + r, x + c + 1, y + r + 1, icon.argb());
+                    graphics.fill(x + c, y + r, x + c + 1, y + r + 1, argb);
                 }
             }
         }

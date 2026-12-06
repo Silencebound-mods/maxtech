@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.material.Fluid;
 import org.jetbrains.annotations.ApiStatus;
@@ -21,7 +22,8 @@ import org.jspecify.annotations.Nullable;
  * go into the current {@link TooltipSection group} (stats until {@link #section} picks another) and show in group
  * order. {@link #appendTo} gives every row as a plain text line (what search, Jade and the server see, the same words
  * as the drawn rows); on the client, Lib then draws those lines with icons, bars, headers and detail levels instead.
- * Text is the caller's: pass lang-key components and numbers formatted as elsewhere in the mod.
+ * Text is the caller's: pass lang-key components and numbers formatted as elsewhere in the mod. With a {@link #portrait
+ * portrait} the drawn tooltip is a card: the picture on the left, the name and the rows to its right.
  *
  * <p>
  * Build one per call, from {@code Item.appendHoverText} or a tooltip event; not thread-safe, never kept.
@@ -38,6 +40,10 @@ public final class TooltipBuilder {
     public static final String PREVIEW_MORE_KEY = "tooltip.maxtech_lib.preview.more";
     /** The dim last line of a drawn tooltip that shows differences: "Compared with held: %s". */
     public static final String COMPARED_KEY = "tooltip.maxtech_lib.compare.held";
+    /** The text of a {@link #meter(Component, int, int, int) meter} line without a value: "%s: %s / %s". */
+    public static final String METER_KEY = "tooltip.maxtech_lib.meter";
+    /** The most cells a {@link #meter(Component, int, int, int) meter} has. */
+    public static final int METER_MAX_CELLS = 20;
     /** The most cells a {@link #preview preview} shows. */
     public static final int PREVIEW_MAX = 12;
     /** Cells to a row of a drawn {@link #preview preview}. */
@@ -50,6 +56,7 @@ public final class TooltipBuilder {
     private TooltipSection section = TooltipSection.STATS;
     private int level;
     private @Nullable ResourceLocation compareGroup;
+    private @Nullable TooltipPortrait portrait;
 
     TooltipBuilder(@Nullable AccentTheme theme) {
         this.theme = theme;
@@ -119,6 +126,68 @@ public final class TooltipBuilder {
     }
 
     /**
+     * A tag: {@code text} in a frame of {@code rgb} (RGB; any alpha is ignored) on a darkened fill of it, for a class
+     * or a kind. Text-only views get {@code text} in {@code rgb}, unless it has a colour of its own.
+     */
+    public TooltipBuilder tag(Component text, int rgb) {
+        Component coloured = text.getStyle().getColor() == null ? text.copy().withColor(rgb & 0xFFFFFF) : text;
+        return add(new TooltipLayout.Tag(text, 0xFF000000 | rgb), coloured);
+    }
+
+    /**
+     * A meter: {@code label}, then {@code cells} small cells at the right edge with the first {@code lit} in
+     * {@code rgb} (RGB; any alpha is ignored); {@code cells} is clamped to 1 to {@link #METER_MAX_CELLS} and
+     * {@code lit} to 0 to {@code cells}. As text "label: lit / cells" ({@link #METER_KEY}, grey).
+     */
+    public TooltipBuilder meter(Component label, int lit, int cells, int rgb) {
+        int all = Math.clamp(cells, 1, METER_MAX_CELLS);
+        int on = Math.clamp(lit, 0, all);
+        return add(new TooltipLayout.Meter(label, null, on, all, 0xFF000000 | rgb),
+                Component.translatable(METER_KEY, label, on, all).withStyle(ChatFormatting.GRAY));
+    }
+
+    /**
+     * A meter with {@code value} right-aligned before its cells; otherwise as {@link #meter(Component, int, int, int)}.
+     * As text "label: value" ({@link #STAT_KEY}, grey), so {@code value} should carry the number.
+     */
+    public TooltipBuilder meter(Component label, Component value, int lit, int cells, int rgb) {
+        int all = Math.clamp(cells, 1, METER_MAX_CELLS);
+        int on = Math.clamp(lit, 0, all);
+        return add(new TooltipLayout.Meter(label, value, on, all, 0xFF000000 | rgb),
+                Component.translatable(STAT_KEY, label, value).withStyle(ChatFormatting.GRAY));
+    }
+
+    /**
+     * A row of {@code chips}, left to right in one line, for traits or flags; keep them few and short, the row does not
+     * wrap. Text-only views get one line of the chips' texts, each in its colour unless it has its own, between grey
+     * commas. No chips adds nothing.
+     */
+    public TooltipBuilder chips(List<TooltipChip> chips) {
+        if (chips.isEmpty()) {
+            return this;
+        }
+        MutableComponent text = Component.empty();
+        for (int i = 0; i < chips.size(); i++) {
+            TooltipChip chip = chips.get(i);
+            if (i > 0) {
+                text.append(Component.literal(", ").withStyle(ChatFormatting.GRAY));
+            }
+            Component own = chip.text();
+            text.append(own.getStyle().getColor() == null ? own.copy().withColor(chip.argb() & 0xFFFFFF) : own);
+        }
+        return add(new TooltipLayout.Chips(List.copyOf(chips)), text);
+    }
+
+    /**
+     * Shows {@code portrait} at the drawn tooltip's top left, with the item's name and every row to its right; the last
+     * call wins. Text-only views show nothing for it, and a tooltip without rows shows no portrait either.
+     */
+    public TooltipBuilder portrait(TooltipPortrait portrait) {
+        this.portrait = portrait;
+        return this;
+    }
+
+    /**
      * What the item holds as a grid, like a shulker box's preview: the first {@link #PREVIEW_MAX} of {@code stacks} in
      * their order (put the biggest first), {@link #PREVIEW_COLUMNS} to a row, with "+N more" under them for the rest of
      * {@code kinds}, the number of kinds held (fewer than {@code stacks} counts as {@code stacks.size()}). Text-only
@@ -169,11 +238,12 @@ public final class TooltipBuilder {
     /**
      * Marks the last row as stat {@code stat} with {@code value}; the difference to the other item's stat of the same
      * name is drawn after the row's value, green on the better side. Throws {@link IllegalStateException} before the
-     * first row or after a {@link #preview preview}.
+     * first row or after a {@link #preview preview}, {@link #tag tag} or {@link #chips chip row}.
      */
     public TooltipBuilder compare(String stat, long value, boolean higherIsBetter) {
         TooltipLayout.@Nullable Row row = entries.isEmpty() ? null : entries.getLast().row();
-        if (row == null || row instanceof TooltipLayout.Preview) {
+        if (row == null || row instanceof TooltipLayout.Preview || row instanceof TooltipLayout.Tag
+                || row instanceof TooltipLayout.Chips) {
             throw new IllegalStateException("compare needs a stat row before it: " + stat);
         }
         comparisons.add(new TooltipLayout.Comparison(stat, value, higherIsBetter, row));
@@ -201,7 +271,7 @@ public final class TooltipBuilder {
     public TooltipLayout build() {
         List<TooltipLayout.Entry> sorted = new ArrayList<>(entries);
         sorted.sort(Comparator.comparing(TooltipLayout.Entry::section));
-        return new TooltipLayout(sorted, headers, theme, compareGroup, comparisons);
+        return new TooltipLayout(sorted, headers, theme, compareGroup, comparisons, portrait);
     }
 
     /**

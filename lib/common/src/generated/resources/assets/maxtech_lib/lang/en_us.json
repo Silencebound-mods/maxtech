@@ -416,6 +416,7 @@
   "tooltip.maxtech_lib.hint.shift": "Hold %s for details",
   "tooltip.maxtech_lib.key.ctrl": "Ctrl",
   "tooltip.maxtech_lib.key.shift": "Shift",
+  "tooltip.maxtech_lib.meter": "%s: %s / %s",
   "tooltip.maxtech_lib.preview.more": "+%s more",
   "tooltip.maxtech_lib.research_notes": "Read to give your team research points.",
   "tooltip.maxtech_lib.section.about": "About",

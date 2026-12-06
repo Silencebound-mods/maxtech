@@ -26,14 +26,16 @@ public final class TooltipLayout implements TooltipComponent {
     private final @Nullable AccentTheme theme;
     private final @Nullable ResourceLocation compareGroup;
     private final List<Comparison> comparisons;
+    private final @Nullable TooltipPortrait portrait;
 
     TooltipLayout(List<Entry> entries, Map<TooltipSection, Component> headers, @Nullable AccentTheme theme) {
-        this(entries, headers, theme, null, List.of());
+        this(entries, headers, theme, null, List.of(), null);
     }
 
     TooltipLayout(List<Entry> entries, Map<TooltipSection, Component> headers, @Nullable AccentTheme theme,
-            @Nullable ResourceLocation compareGroup, List<Comparison> comparisons) {
+            @Nullable ResourceLocation compareGroup, List<Comparison> comparisons, @Nullable TooltipPortrait portrait) {
         this.entries = List.copyOf(entries);
+        this.portrait = portrait;
         this.compareGroup = compareGroup;
         this.comparisons = List.copyOf(comparisons);
         List<Component> lines = new ArrayList<>(entries.size());
@@ -58,6 +60,11 @@ public final class TooltipLayout implements TooltipComponent {
     /** The accent the tooltip is drawn in; empty for the vanilla frame. */
     public Optional<AccentTheme> theme() {
         return Optional.ofNullable(theme);
+    }
+
+    /** The picture beside the rows ({@link TooltipBuilder#portrait}); empty for none. */
+    public Optional<TooltipPortrait> portrait() {
+        return Optional.ofNullable(portrait);
     }
 
     /**
@@ -192,7 +199,46 @@ public final class TooltipLayout implements TooltipComponent {
     }
 
     /** What one row of a drawn tooltip shows. */
-    public sealed interface Row permits Text, IconLine, Pair, Bar, FluidBar, Tier, Preview, Header, Hint {
+    public sealed interface Row
+            permits Text, IconLine, Pair, Bar, FluidBar, Tier, Preview, Tag, Meter, Chips, Header, Hint {
+    }
+
+    /**
+     * A tag: text in a one-pixel frame of its colour on a darkened fill of it, as wide as the text.
+     *
+     * @param text
+     *            the tag's text
+     * @param argb
+     *            the frame's and the text's colour, opaque
+     */
+    public record Tag(Component text, int argb) implements Row {
+    }
+
+    /**
+     * A meter: a label, an optional value right-aligned before the cells, and {@code cells} small cells at the right
+     * edge, the first {@code lit} in the meter's colour.
+     *
+     * @param label
+     *            the label
+     * @param value
+     *            the value text; null for none
+     * @param lit
+     *            the lit cells, 0 to {@code cells}
+     * @param cells
+     *            all cells, 1 to {@link TooltipBuilder#METER_MAX_CELLS}
+     * @param argb
+     *            the lit cells' colour, opaque
+     */
+    public record Meter(Component label, @Nullable Component value, int lit, int cells, int argb) implements Row {
+    }
+
+    /**
+     * A row of chips, left to right.
+     *
+     * @param chips
+     *            the chips, at least one
+     */
+    public record Chips(List<TooltipChip> chips) implements Row {
     }
 
     /**

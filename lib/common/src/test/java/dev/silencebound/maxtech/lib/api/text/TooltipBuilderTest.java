@@ -185,6 +185,64 @@ class TooltipBuilderTest {
         assertEquals(List.of(USED, PARTS, BOUND), layout.texts());
     }
 
+    @Test
+    void tagsMetersAndChipsAreRowsAndReadableText() {
+        Component cls = Component.literal("CLASS I");
+        Component growth = Component.literal("Growth");
+        Component gen = Component.literal("Generation");
+        Component four = Component.literal("4");
+        List<TooltipChip> traits = List.of(TooltipChip.of(TooltipIcon.CLOVER, Component.literal("Lucky"), 0x55FF55),
+                TooltipChip.of(Component.literal("Hardy"), 0xFFAA00));
+        TooltipBuilder builder = Tooltips.builder().tag(cls, 0x55FF55).meter(gen, 3, 10, 0x9B8CF0)
+                .meter(growth, four, 4, 10, 0x5CE08A).chips(traits);
+        List<TooltipLayout.Row> rows = builder.build().rows(0);
+        TooltipLayout.Tag tag = assertInstanceOf(TooltipLayout.Tag.class, rows.get(0));
+        assertEquals(0xFF55FF55, tag.argb(), "opaque");
+        TooltipLayout.Meter plain = assertInstanceOf(TooltipLayout.Meter.class, rows.get(1));
+        assertEquals(3, plain.lit());
+        assertEquals(10, plain.cells());
+        assertEquals(null, plain.value());
+        TooltipLayout.Meter valued = assertInstanceOf(TooltipLayout.Meter.class, rows.get(2));
+        assertSame(four, valued.value());
+        TooltipLayout.Chips chips = assertInstanceOf(TooltipLayout.Chips.class, rows.get(3));
+        assertEquals(traits, chips.chips());
+
+        List<Component> lines = new ArrayList<>();
+        builder.appendTo(lines::add);
+        assertEquals(4, lines.size());
+        assertEquals("CLASS I", lines.get(0).getString());
+        assertEquals(TextColor.fromRgb(0x55FF55), lines.get(0).getStyle().getColor(), "a tag reads in its colour");
+        assertEquals(TooltipBuilder.METER_KEY, key(lines.get(1)));
+        TranslatableContents meter = (TranslatableContents) lines.get(1).getContents();
+        assertEquals(List.of(gen, 3, 10), List.of(meter.getArgs()));
+        assertEquals(TooltipBuilder.STAT_KEY, key(lines.get(2)), "a meter with a value reads label: value");
+        assertEquals("Lucky, Hardy", lines.get(3).getString());
+        assertEquals(TextColor.fromRgb(0xFFAA00), lines.get(3).getSiblings().get(2).getStyle().getColor(),
+                "each chip in its colour");
+    }
+
+    @Test
+    void metersClampAndEmptyChipsAddNothing() {
+        TooltipLayout layout = Tooltips.builder().meter(USED, 30, 99, 0).meter(KINDS, -2, 0, 0).chips(List.of())
+                .build();
+        List<TooltipLayout.Row> rows = layout.rows(0);
+        assertEquals(2, rows.size());
+        TooltipLayout.Meter big = (TooltipLayout.Meter) rows.get(0);
+        assertEquals(TooltipBuilder.METER_MAX_CELLS, big.cells());
+        assertEquals(TooltipBuilder.METER_MAX_CELLS, big.lit());
+        TooltipLayout.Meter none = (TooltipLayout.Meter) rows.get(1);
+        assertEquals(1, none.cells(), "at least one cell");
+        assertEquals(0, none.lit());
+    }
+
+    @Test
+    void tagsAndChipsDoNotCompare() {
+        TooltipBuilder builder = Tooltips.builder().comparesAs(CELLS).tag(USED, 0xFFFFFF);
+        assertThrows(IllegalStateException.class, () -> builder.compare("tag", 1));
+        builder.meter(KINDS, 1, 2, 0).compare("meter", 1);
+        assertEquals(1, builder.build().comparisons().size());
+    }
+
     private static String key(Component line) {
         return ((TranslatableContents) line.getContents()).getKey();
     }

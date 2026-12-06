@@ -3,9 +3,9 @@ package dev.silencebound.maxtech.lib.api.text;
 import org.jetbrains.annotations.ApiStatus;
 
 /**
- * The small icons before a {@link TooltipBuilder#stat stat row}: 7 by 7 pixel glyphs in their own colour, drawn with
- * fills, so they need no textures. Text-only views leave them out. The set is Lib's; ask for a new one there rather
- * than drawing your own, so every MaxTech tooltip uses the same marks.
+ * The small icons before a {@link TooltipBuilder#stat stat row} or in a {@link TooltipChip chip}: 7 by 7 pixel glyphs
+ * in their own colour, drawn with fills, so they need no textures. Text-only views leave them out. The set is Lib's;
+ * ask for a new one there rather than drawing your own, so every MaxTech tooltip uses the same marks.
  */
 @ApiStatus.Experimental
 public enum TooltipIcon {
@@ -22,7 +22,13 @@ public enum TooltipIcon {
     /** Priority or order: an arrow up. Red. */
     PRIORITY(0xFFE05A5A, "...#...", "..###..", ".#####.", "#######", "..###..", "..###..", "..###.."),
     /** Range and links: a signal. Green. */
-    RANGE(0xFF5CE08A, ".#####.", "#.....#", "..###..", ".#...#.", "...#...", "..#.#..", "...#...");
+    RANGE(0xFF5CE08A, ".#####.", "#.....#", "..###..", ".#...#.", "...#...", "..#.#..", "...#..."),
+    /** Luck and chance: a clover. Green. */
+    CLOVER(0xFF55FF55, ".##.##.", "#######", ".#####.", "..###..", ".#####.", "#######", ".##.##."),
+    /** Cost and saving: a coin. Aqua. */
+    COIN(0xFF55FFFF, ".#####.", "#.....#", "#..#..#", "#.###.#", "#..#..#", "#.....#", ".#####."),
+    /** Toughness and protection: a shield. Gold. */
+    SHIELD(0xFFFFAA00, "#######", "#.....#", "#.....#", "#.....#", ".#...#.", "..#.#..", "...#...");
 
     /** The glyphs' width and height in pixels. */
     public static final int SIZE = 7;

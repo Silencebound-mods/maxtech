@@ -10,9 +10,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.mojang.datafixers.util.Either;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import dev.silencebound.maxtech.lib.api.text.TooltipBar;
+import dev.silencebound.maxtech.lib.api.text.TooltipChip;
 import dev.silencebound.maxtech.lib.api.text.TooltipDetail;
 import dev.silencebound.maxtech.lib.api.text.TooltipIcon;
 import dev.silencebound.maxtech.lib.api.text.TooltipLayout;
+import dev.silencebound.maxtech.lib.api.text.TooltipPortrait;
 import dev.silencebound.maxtech.lib.api.text.Tooltips;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -207,6 +209,47 @@ class RichTooltipsTest {
         assertEquals(" gedrückt halten", positional[2].getString());
         Component[] none = ClientRowTooltip.KeyHints.split("Details", "Shift");
         assertEquals("Shift", none[1].getString());
+    }
+
+    @Test
+    void cardAndRowSizesFollowTheMockup() {
+        // Specimen card, option E: a 52 x 66 portrait, 6 px gap; title 10 + 2, tag 12, four meters, chips 15.
+        assertEquals(52 + 6 + 100, ClientCardTooltip.width(52, 100));
+        assertEquals(66, ClientCardTooltip.height(66, 40, 3, 1), "the portrait sets the height");
+        assertEquals(10 + 2 + 12 + 4 * 10 + 15, ClientCardTooltip.height(66, 10 + 12 + 4 * 10 + 15, 7, 1));
+        assertEquals(10, ClientCardTooltip.height(0, 10, 1, 1), "no gap after a lone element");
+        assertEquals(20 + 2 + 10, ClientCardTooltip.height(0, 30, 3, 2), "the gap follows a wrapped name");
+        assertEquals(20, ClientCardTooltip.height(0, 20, 2, 2), "a wrapped name alone gets no gap");
+        // The mockup's rows: a tag (badge) 12 high, a chip row 2 above chips 13 high.
+        TooltipLayout rows = Tooltips.builder().tag(Component.literal("Class I"), 0xFF0000)
+                .chips(List.of(TooltipChip.of(TooltipIcon.CLOVER, Component.literal("Lucky"), 0x00FF00))).build();
+        assertEquals(12, new ClientRowTooltip(new RichTooltips.RowTooltip(rows.rows(0).get(0), null)).getHeight());
+        assertEquals(15, new ClientRowTooltip(new RichTooltips.RowTooltip(rows.rows(0).get(1), null)).getHeight());
+        assertEquals(30 + 10, ClientRowTooltip.tagWidth(30));
+        assertEquals(39, ClientRowTooltip.cellsWidth(10));
+        assertEquals(40 + 12 + 39, ClientRowTooltip.meterWidth(40, -1, 10), "no value");
+        assertEquals(40 + 12 + 6 + 4 + 39, ClientRowTooltip.meterWidth(40, 6, 10));
+        // The mockup's chip: 6 + (icon ? 10 : 0) + text.
+        assertEquals(26, ClientRowTooltip.chipWidth(20, false));
+        assertEquals(36, ClientRowTooltip.chipWidth(20, true));
+        assertEquals(0xFF0E0703, ClientRowTooltip.darken(0x80402010, 22), "opaque, each channel scaled");
+    }
+
+    @Test
+    void cardTextWrapsToFitBesideTheCursor() {
+        assertEquals(162, ClientCardTooltip.textWidth(480, 52), "gui scale 4 on 1080p: half the screen less margins");
+        assertEquals(ClientCardTooltip.MIN_TEXT_WIDTH, ClientCardTooltip.textWidth(200, 52), "never narrower");
+    }
+
+    @Test
+    void mobsFitTheirBox() {
+        float cow = PortraitRenderer.mobScale(52, 66, 0.9F, 1.4F);
+        assertTrue(cow * 0.9F * PortraitRenderer.TURNED_WIDTH <= 52 - 8 + 0.01F, "fits across");
+        assertTrue(cow * 1.4F <= 66 - 8 + 0.01F, "fits up");
+        float warden = PortraitRenderer.mobScale(52, 66, 0.9F, 2.9F);
+        assertEquals((66 - 8) / 2.9F, warden, 0.01F, "a tall mob fills the height");
+        assertEquals(1.0F, PortraitRenderer.mobScale(52, 66, 1000F, 1000F), "never below one pixel a block");
+        assertEquals((52 - 8) / 16.0F, PortraitRenderer.itemScale(52, 66), 0.001F);
     }
 
     @SafeVarargs
