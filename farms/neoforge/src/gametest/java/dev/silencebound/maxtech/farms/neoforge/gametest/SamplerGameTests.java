@@ -38,6 +38,7 @@ import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.animal.Cow;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -68,6 +69,7 @@ public final class SamplerGameTests {
     private static final Map<String, Consumer<GameTestHelper>> TESTS = Map.ofEntries(
             Map.entry("sampler_takes_specimen", SamplerGameTests::takesSpecimen),
             Map.entry("sampler_refuses_boss_and_player", SamplerGameTests::refusesBossAndPlayer),
+            Map.entry("sampler_refuses_baby", SamplerGameTests::refusesBaby),
             Map.entry("sampler_refuses_without_charge", SamplerGameTests::refusesWithoutCharge),
             Map.entry("sampler_cancel_costs_nothing", SamplerGameTests::cancelCostsNothing),
             Map.entry("sampler_fresh_specimens_stack", SamplerGameTests::freshSpecimensStack),
@@ -139,6 +141,29 @@ public final class SamplerGameTests {
         minecart.setPos(player.position().add(1, 0, 0));
         assertRefused(helper, player, minecart, SamplerItem.Refusal.NOT_A_MOB);
         helper.succeed();
+    }
+
+    private static void refusesBaby(GameTestHelper helper) {
+        Player player = player(helper);
+        Cow baby = helper.spawnWithNoFreeWill(EntityType.COW, new Vec3(3.5, 1, 1.5));
+        baby.setBaby(true);
+        assertRefused(helper, player, baby, SamplerItem.Refusal.BABY);
+        helper.assertValueEqual(countSpecimens(player), 0, "no sample from a baby");
+        baby.discard();
+        Cow adult = helper.spawnWithNoFreeWill(EntityType.COW, new Vec3(3.5, 1, 1.5));
+        helper.assertValueEqual(sample(helper, player, adult), true, "an adult cow is sampled");
+        helper.assertValueEqual(countSpecimens(player), 1, "one sample from an adult");
+        helper.succeed();
+    }
+
+    private static int countSpecimens(Player player) {
+        int count = 0;
+        for (ItemStack stack : player.getInventory().items) {
+            if (stack.getItem() instanceof SpecimenItem) {
+                count += stack.getCount();
+            }
+        }
+        return count;
     }
 
     private static void refusesWithoutCharge(GameTestHelper helper) {

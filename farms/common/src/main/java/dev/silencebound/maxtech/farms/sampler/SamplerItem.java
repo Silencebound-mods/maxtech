@@ -44,9 +44,9 @@ import org.jspecify.annotations.Nullable;
  * Takes a specimen from a living mob: hold use on the mob for {@link #BASE_USE_TICKS} ticks (fewer with a scan speed
  * upgrade). Releasing, the mob dying or despawning, or leaving reach cancels at no cost; completing spends
  * {@code sampler.muPerSample} MU and one vial from the player's inventory and gives a fresh specimen, leaving the mob
- * unharmed. Players, {@code c:bosses} and anything that is not a mob are refused, as is a sampler without the charge
- * for one sample and a player without a vial. The charge is MU in {@link FarmsContent#SAMPLER_CHARGE}; the upgrades are
- * tiers in {@link SamplerUpgrades}.
+ * unharmed. Players, {@code c:bosses}, baby mobs and anything that is not a mob are refused, as is a sampler without
+ * the charge for one sample and a player without a vial. The charge is MU in {@link FarmsContent#SAMPLER_CHARGE}; the
+ * upgrades are tiers in {@link SamplerUpgrades}.
  */
 public class SamplerItem extends Item {
     /** How long sampling takes without a scan speed upgrade. */
@@ -67,7 +67,7 @@ public class SamplerItem extends Item {
 
     /** Why a sample of {@code target} is refused, and the action bar message it shows, if any. */
     public enum Refusal {
-        PLAYER("player"), NOT_A_MOB(null), BOSS("boss"), NO_CHARGE("no_charge"), NO_VIAL("no_vial");
+        PLAYER("player"), NOT_A_MOB(null), BOSS("boss"), BABY("baby"), NO_CHARGE("no_charge"), NO_VIAL("no_vial");
 
         private final @Nullable String key;
 
@@ -134,11 +134,14 @@ public class SamplerItem extends Item {
         if (target instanceof Player) {
             return Refusal.PLAYER;
         }
-        if (!(target instanceof Mob) || !target.isAlive()) {
+        if (!(target instanceof Mob mob) || !target.isAlive()) {
             return Refusal.NOT_A_MOB;
         }
         if (target.getType().is(BOSSES)) {
             return Refusal.BOSS;
+        }
+        if (mob.isBaby()) {
+            return Refusal.BABY;
         }
         if (charge(sampler) < costPerSample()) {
             return Refusal.NO_CHARGE;
@@ -151,9 +154,9 @@ public class SamplerItem extends Item {
 
     /**
      * Starts sampling {@code target} with the sampler in {@code hand} and consumes the click. A refusal passes, so the
-     * entity's own interaction (trading, mounting, an item frame) still happens; players, bosses and a missing charge
-     * also get an action bar message. Both sides call it (the client to show the use animation); the loader glue calls
-     * it ahead of the mob's own interaction, so villagers and horses can be sampled too.
+     * entity's own interaction (trading, mounting, an item frame) still happens; players, bosses, babies and a missing
+     * charge also get an action bar message. Both sides call it (the client to show the use animation); the loader glue
+     * calls it ahead of the mob's own interaction, so villagers and horses can be sampled too.
      */
     public static InteractionResult startSampling(Player player, InteractionHand hand, Entity target) {
         return startSampling(player, hand, target, true);
@@ -285,8 +288,8 @@ public class SamplerItem extends Item {
     }
 
     /**
-     * The specimen a sample of {@code target} gives, with the hitbox the sampler sees (a baby's or a small slime's is
-     * smaller), which sizes its gel vat; the sampler screen shows it while sampling.
+     * The specimen a sample of {@code target} gives, with the hitbox the sampler sees (a small slime's is smaller),
+     * which sizes its gel vat; the sampler screen shows it while sampling.
      */
     public static Specimen specimenOf(LivingEntity target) {
         return specimenOf(target.getType()).withSize(target.getBbWidth(), target.getBbHeight());

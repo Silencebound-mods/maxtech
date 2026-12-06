@@ -45,3 +45,17 @@ if (kubeJsGameTests) {
         }
     }
 }
+
+// The dev client knows where Farms' vat size tags live, for /maxtech_farms vat_sizes (VatSizeTool, dev only), which
+// measures the vanilla mobs' models and writes the tags there. -PmeasureVatSizes=true runs it on its own once a world
+// is open and quits; -PquickPlay=<world> opens runs/farms-neoforge/client/saves/<world> straight from the start.
+neoForge {
+    runs.named("client") {
+        systemProperty("maxtech_farms.vatSizesOut",
+            rootProject.file("farms/common/src/main/resources/data/maxtech_farms/tags/entity_type/vat_size").absolutePath)
+        if (providers.gradleProperty("measureVatSizes").map { it.trim().toBoolean() }.getOrElse(false)) {
+            systemProperty("maxtech_farms.measureVatSizes", "true")
+        }
+        providers.gradleProperty("quickPlay").orNull?.let { programArguments.addAll("--quickPlaySingleplayer", it) }
+    }
+}

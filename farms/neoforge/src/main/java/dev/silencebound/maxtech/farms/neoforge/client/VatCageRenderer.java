@@ -8,6 +8,7 @@ import dev.silencebound.maxtech.farms.vat.VatCageBlockEntity;
 import dev.silencebound.maxtech.farms.vat.VatLook;
 import dev.silencebound.maxtech.farms.vat.VatPanel;
 import dev.silencebound.maxtech.farms.vat.VatSize;
+import dev.silencebound.maxtech.farms.vat.VatSizes;
 import dev.silencebound.maxtech.lib.api.client.hologram.HologramPainter;
 import dev.silencebound.maxtech.lib.api.client.hologram.Holograms;
 import net.minecraft.client.Minecraft;
@@ -38,8 +39,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Draws a gel vat over its whole cage from the core block: the gel filling the box while it holds a specimen, the
- * specimen's mob standing still inside it (FM3 item 7b; shrunk with the box for a shrunk vat), the collar, a lit ring
- * along the box's bottom edges in the state colour (dim idle, mint running, amber when something keeps it from
+ * specimen's mob standing still in the middle of it (FM3 item 7b; shrunk with the box for a shrunk vat), the collar, a
+ * lit ring along the box's bottom edges in the state colour (dim idle, mint running, amber when something keeps it from
  * running), and, while the player looks at any of the vat's blocks, its mint hologram panel ({@link VatHologram})
  * beside the box on the side facing the player. Only a filled box gets the gel, the mob and the collar; the panel shows
  * for any vat. Every other cage block draws nothing here; its bars are its baked model. Each vat keeps its
@@ -58,9 +59,13 @@ final class VatCageRenderer implements BlockEntityRenderer<VatCageBlockEntity>, 
     /** How far the panel stands in front of the vat's front face, and beside its side edge, in blocks. */
     private static final float PANEL_FRONT = 0.1F;
     private static final float PANEL_SIDE = 0.25F;
+    /** How far an untagged modded mob may be turned from the side it faces, so its model has the box's diagonal. */
+    private static final float DIAGONAL = 45F;
 
     private final EntityRenderDispatcher entities;
     private final VatHologram hologram;
+    /** Measures a vat's mob when it turns, to centre its model. */
+    private final ModelBounds bounds = new ModelBounds();
     /** The view {@link #paint} draws, set just before {@link Holograms#draw}. */
     private @Nullable VatView current;
 
@@ -128,20 +133,42 @@ final class VatCageRenderer implements BlockEntityRenderer<VatCageBlockEntity>, 
         }
     }
 
-    /** The specimen's mob, standing still in the middle of the box's floor, scaled down only to fit the box. */
+    /**
+     * The specimen's mob, standing still with its drawn model centred over the box's floor (not its feet: a cow's head
+     * reaches far in front of them), scaled down only for a box smaller than the mob's size (a shrink card, a pack's
+     * smaller tag). An untagged modded mob stands turned by 45 degrees, where its box is widest, when its model is
+     * narrower that way.
+     */
     private void drawMob(VatView view, PoseStack pose, MultiBufferSource buffers, int light, int[] look, float yaw,
             float x0, float y0, float z0, float x1, float z1) {
         Entity mob = view.mob();
         if (mob == null) {
             return;
         }
+        if (view.choosesDiagonal()) {
+            view.face(0F);
+            bounds.measure(entities, mob, 0F);
+            float straight = bounds.footprint();
+            view.face(DIAGONAL);
+            bounds.measure(entities, mob, DIAGONAL);
+            view.chooseDiagonal(straight, bounds.footprint());
+        }
         // A mob's yaw turns the other way round from a panel's: 90 faces west.
-        float mobYaw = -yaw;
+        float mobYaw = view.diagonal() ? -yaw + DIAGONAL : -yaw;
         view.face(mobYaw);
-        float scale = VatSize.modelScale(look[4], look[5], look[6], mob.getBbWidth(), mob.getBbHeight());
+        if (!view.measuredAt(mobYaw)) {
+            bounds.measure(entities, mob, mobYaw);
+            view.measured(mobYaw, bounds);
+        }
+        // The size the vat was made for: a tag's box, else the hitbox; a box smaller than that is a shrunk one.
+        VatSize tagged = VatSizes.override(mob.getType()).orElse(null);
+        float width = tagged == null ? mob.getBbWidth() : tagged.width();
+        float height = tagged == null ? mob.getBbHeight() : tagged.height();
+        float scale = VatSize.modelScale(look[4], look[5], look[6], width, height);
         pose.pushPose();
         pose.translate((x0 + x1) / 2, y0 + GAP, (z0 + z1) / 2);
         pose.scale(scale, scale, scale);
+        pose.translate(-view.centreX(), -view.floorY(), -view.centreZ());
         EntityRenderer<? super Entity> renderer = entities.getRenderer(mob);
         renderer.render(mob, mobYaw, 0F, pose, buffers, light);
         pose.popPose();

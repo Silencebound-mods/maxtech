@@ -180,7 +180,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("maxtech_farms.configuration.vat", "Gel vats");
         add("maxtech_farms.configuration.vat.maxSize", "Most blocks per side");
         add("maxtech_farms.configuration.vat.maxSize.tooltip",
-                "Most blocks a gel vat's cage has per side. A vat is the size of its mob's hitbox, rounded up; a mob bigger than this needs a shrink card in its vat, which shrinks it evenly until its largest side fits.");
+                "Most blocks a gel vat's cage has per side. A vat is the size of its mob, rounded up, its width to an odd number (1, 3, 5): the model's size for vanilla mobs whose model is bigger than their hitbox (Farms' entity type tags maxtech_farms:vat_size/<w>x<w>x<h>, a cow is 3x3x2), the hitbox for the rest. Packs size other mods' mobs by adding them to those tags. A mob bigger than this needs a shrink card in its vat, which shrinks it evenly until its largest side fits.");
         add("maxtech_farms.configuration.canister", "Canisters");
         add("maxtech_farms.configuration.canister.largeMb", "Large canister (mB)");
         add("maxtech_farms.configuration.canister.largeMb.tooltip", "Medium the large canister holds, in mB.");
@@ -480,6 +480,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("message.maxtech_farms.gel_vat.refused", "Only mob specimens can be cultured in a gel vat");
         add("message.maxtech_farms.fluid_port.no_hub", "No lab hub on these lab tubes");
         add("message.maxtech_farms.sampler.boss", "Bosses can't be sampled");
+        add("message.maxtech_farms.sampler.baby", "This mob must be fully grown");
         add("message.maxtech_farms.sampler.no_charge", "The sampler needs charge");
         add("message.maxtech_farms.sampler.no_vial", "The sampler needs a vial in your inventory");
         add("message.maxtech_farms.sampler.range_locked", "Out of reach: the range upgrade needs research");

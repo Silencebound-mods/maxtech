@@ -306,9 +306,12 @@ public final class FarmsServerConfig {
                 .define("playerKillDrops", CONFIG.booleanDefault("limits.playerKillDrops"));
         BUILDER.pop();
         BUILDER.push("vat");
-        VAT_MAX_SIZE = BUILDER.comment("Most blocks a gel vat's cage has per side. A vat is the size of its mob's"
-                + " hitbox, rounded up; a mob bigger than this needs a shrink card in its vat, which shrinks it evenly"
-                + " until its largest side fits.").defineInRange("maxSize", CONFIG.intDefault("vat.maxSize"), 1, 16);
+        VAT_MAX_SIZE = BUILDER.comment("Most blocks a gel vat's cage has per side. A vat is the size of its mob,"
+                + " rounded up, its width to an odd number (1, 3, 5): the model's size for vanilla mobs whose model is"
+                + " bigger than their hitbox (Farms' entity type tags maxtech_farms:vat_size/<w>x<w>x<h>, a cow is"
+                + " 3x3x2), the hitbox for the rest. Packs size other mods' mobs by adding them to those tags. A mob"
+                + " bigger than this needs a shrink card in its vat, which shrinks it evenly until its largest side"
+                + " fits.").defineInRange("maxSize", CONFIG.intDefault("vat.maxSize"), 1, 16);
         BUILDER.pop();
         BUILDER.push("research");
         RESEARCH_MODE = BUILDER
@@ -383,6 +386,11 @@ public final class FarmsServerConfig {
     /** Most blocks per side of a gel vat's cage ({@code vat.maxSize}). */
     public static int vatMaxSize() {
         return loadedInt(VAT_MAX_SIZE, "vat.maxSize");
+    }
+
+    /** The default of {@code vat.maxSize}, whatever this game's config says. */
+    public static int vatMaxSizeDefault() {
+        return CONFIG.intDefault("vat.maxSize");
     }
 
     /** Most gel vats one lab rolls ({@code limits.maxVatsPerLab}); 0 is no limit. */

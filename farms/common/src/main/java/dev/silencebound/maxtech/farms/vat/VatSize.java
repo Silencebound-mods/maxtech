@@ -2,9 +2,10 @@ package dev.silencebound.maxtech.farms.vat;
 
 /**
  * The box a gel vat must be for a mob: {@code width} x {@code width} blocks across and {@code height} blocks high, the
- * mob's hitbox rounded up (owner 2026-12-05). A mob whose box has a side over the vat size cap ({@code vat.maxSize})
- * fits only shrunk: scaled evenly until its largest side is the cap, then rounded up again (an ender dragon's 16 x 8
- * hitbox is a 5 x 5 x 3 vat at cap 5). Immutable; any thread.
+ * mob's size rounded up, the width to an odd number of blocks (1, 3, 5) so the mob stands in the middle of a block
+ * (owner 2026-12-05 and 2026-12-06). A mob whose box has a side over the vat size cap ({@code vat.maxSize}) fits only
+ * shrunk: scaled evenly until its largest side is the cap, then rounded up again (an ender dragon's 16 x 8 hitbox is a
+ * 5 x 5 x 3 vat at cap 5). Immutable; any thread.
  *
  * @param width
  *            blocks across, in both directions, at least 1
@@ -22,22 +23,27 @@ public record VatSize(int width, int height) {
         }
     }
 
-    /** The box of a {@code width} x {@code height} hitbox: each side rounded up, at least 1. */
+    /** The box of a {@code width} x {@code height} mob: the width rounded up to an odd number, the height up. */
     public static VatSize of(double width, double height) {
-        return new VatSize(blocks(width), blocks(height));
+        return new VatSize(oddBlocks(width), blocks(height));
     }
 
     /**
-     * The box of a {@code width} x {@code height} hitbox shrunk evenly so its largest side is at most {@code max}: the
-     * hitbox scaled by {@code max} over its largest side, then rounded up; the plain box when it fits already.
+     * The box of a {@code width} x {@code height} mob shrunk evenly so its largest side is at most {@code max}: the
+     * size scaled by {@code max} over its largest side, then rounded up as in {@link #of}, the width to at most the
+     * largest odd number not over {@code max}; the plain box when it fits already. A mob no side of which is over
+     * {@code max} keeps its size and only loses blocks of width.
      */
     public static VatSize shrunk(double width, double height, int max) {
         VatSize box = of(width, height);
         if (box.fits(max)) {
             return box;
         }
-        double scale = max / Math.max(width, height);
-        return new VatSize(Math.min(max, blocks(width * scale)), Math.min(max, blocks(height * scale)));
+        // Odd widths can put a box over the cap although no side of the mob is (3.5 wide at cap 4 is 5 blocks); such a
+        // mob is not scaled up.
+        double scale = Math.min(1.0, max / Math.max(width, height));
+        int widest = Math.max(1, max % 2 == 0 ? max - 1 : max);
+        return new VatSize(Math.min(widest, oddBlocks(width * scale)), Math.min(max, blocks(height * scale)));
     }
 
     /**
@@ -61,7 +67,7 @@ public record VatSize(int width, int height) {
         return width <= max && height <= max;
     }
 
-    /** The box as players read it, {@code "2x2x1"}. */
+    /** The box as players read it, {@code "3x3x1"}. */
     public String text() {
         return width + "x" + width + "x" + height;
     }
@@ -73,5 +79,11 @@ public record VatSize(int width, int height) {
 
     private static int blocks(double side) {
         return Math.max(1, (int) Math.ceil(side - SLACK));
+    }
+
+    /** {@code side} rounded up to an odd number of blocks: 0.9 is 1, 1.4 is 3, 4.0 is 5. */
+    static int oddBlocks(double side) {
+        int blocks = blocks(side);
+        return blocks % 2 == 0 ? blocks + 1 : blocks;
     }
 }

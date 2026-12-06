@@ -98,9 +98,9 @@ public final class ShowcaseGameTests {
         BlockPos origin = ShowcaseCommand.origin(helper.absolutePos(new BlockPos(0, 1, 0)), false);
         Showcase.Build build = Showcase.build(level, origin, List.of(ShowcaseStation.RESEARCH), player);
         helper.assertTrue(build.warnings().isEmpty(), "builder warnings: " + build.warnings());
-        ExperimentBenchBlockEntity bench = entity(helper, origin.offset(6, 0, 6), ExperimentBenchBlockEntity.class);
+        ExperimentBenchBlockEntity bench = entity(helper, origin.offset(6, 0, 8), ExperimentBenchBlockEntity.class);
         helper.assertValueEqual(bench.owner(), java.util.Optional.of(player.getUUID()), "the player owns the bench");
-        GelVat vat = vat(helper, origin.offset(4, 0, 4));
+        GelVat vat = vat(helper, origin.offset(4, 0, 6));
         helper.assertValueEqual(vat.ownerRecord().owner(), player.getUUID(), "and the vat");
         helper.startSequence().thenWaitUntil(() -> {
             helper.assertTrue(bench.lab().isPresent(), "the bench is on the lab");
@@ -232,11 +232,11 @@ public final class ShowcaseGameTests {
         BlockPos research = padOf(origin, ShowcaseStation.RESEARCH);
         helper.startSequence().thenWaitUntil(() -> {
             // Every lab runs; the iron golem on basic medium is above it.
-            expect(helper, vat(helper, media.offset(4, 0, 3)), VatStatus.RUNNING, "cow on basic");
-            expect(helper, vat(helper, media.offset(8, 0, 3)), VatStatus.CLASS_TOO_HIGH, "iron golem on basic");
-            expect(helper, vat(helper, media.offset(4, 0, 7)), VatStatus.RUNNING, "enderman on enriched");
-            expect(helper, vat(helper, media.offset(8, 0, 7)), VatStatus.RUNNING, "iron golem on enriched");
-            expect(helper, vat(helper, media.offset(4, 0, 11)), VatStatus.RUNNING, "warden on advanced");
+            expect(helper, vat(helper, media.offset(3, 0, 4)), VatStatus.RUNNING, "cow on basic");
+            expect(helper, vat(helper, media.offset(9, 0, 4)), VatStatus.CLASS_TOO_HIGH, "iron golem on basic");
+            expect(helper, vat(helper, media.offset(2, 0, 8)), VatStatus.RUNNING, "enderman on enriched");
+            expect(helper, vat(helper, media.offset(10, 0, 8)), VatStatus.RUNNING, "iron golem on enriched");
+            expect(helper, vat(helper, media.offset(6, 0, 12)), VatStatus.RUNNING, "warden on advanced");
             for (int x : new int[]{3, 5, 7, 9, 11}) {
                 expect(helper, vat(helper, upgrades.offset(x, 0, 4)), VatStatus.RUNNING, "upgrade vat " + x);
             }
@@ -247,9 +247,9 @@ public final class ShowcaseGameTests {
                 expect(helper, vat(helper, drops.offset(4, 0, z)), VatStatus.RUNNING, "drop vat " + z);
             }
             expect(helper, vat(helper, xp.offset(6, 0, 5)), VatStatus.RUNNING, "xp vat");
-            expect(helper, vat(helper, research.offset(4, 0, 4)), VatStatus.RUNNING, "research vat");
+            expect(helper, vat(helper, research.offset(4, 0, 6)), VatStatus.RUNNING, "research vat");
             helper.assertTrue(
-                    entity(helper, research.offset(6, 0, 6), ExperimentBenchBlockEntity.class).lab().isPresent(),
+                    entity(helper, research.offset(6, 0, 8), ExperimentBenchBlockEntity.class).lab().isPresent(),
                     "the research bench is on its lab");
         }).thenExecute(() -> {
             helper.assertTrue(vat(helper, upgrades.offset(5, 0, 4)).slots().stack(GelVat.UPGRADE_FIRST)
@@ -275,8 +275,8 @@ public final class ShowcaseGameTests {
             Messages clearing = new Messages();
             helper.assertValueEqual(run(dispatcher, level, at, clearing, "maxtech_farms showcase clear"), 1,
                     "builds cleared");
-            helper.assertTrue(level.getBlockState(media.offset(1, 0, 4)).isAir(), "the media pad's hub is gone");
-            helper.assertTrue(!level.getBlockState(media.offset(1, -1, 4)).isAir(), "the floor stays");
+            helper.assertTrue(level.getBlockState(media.offset(1, 0, 5)).isAir(), "the media pad's hub is gone");
+            helper.assertTrue(!level.getBlockState(media.offset(1, -1, 5)).isAir(), "the floor stays");
             helper.assertTrue(level
                     .getEntities((Entity) null, new AABB(sampler).expandTowards(15, 4, 15), e -> !(e instanceof Player))
                     .isEmpty(), "mobs gone");

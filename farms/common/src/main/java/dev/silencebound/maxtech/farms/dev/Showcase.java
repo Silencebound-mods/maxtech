@@ -255,36 +255,43 @@ public final class Showcase {
         pad.sign(3, 9, ShowcaseLabel.LAB_CANISTERS);
     }
 
-    /** Three labs, one per medium; the iron golem on basic medium is paused for its class. */
+    /**
+     * Three labs, one per medium; the iron golem on basic medium is paused for its class. The basic lab's vats stand
+     * north of its spine, the enriched lab's south of its own with their signs between the two spines, and the warden
+     * north of the advanced lab's spine along the south fence, between the enriched vats.
+     */
     private static void media(Pad pad) {
-        pad.lab(WEST, 4, 13, MediumTier.BASIC, 16_000);
-        pad.sign(WEST, 3, ShowcaseLabel.MEDIA_BASIC);
-        pad.vat(4, 3, "cow", ShowcaseLabel.MEDIA_COW);
-        pad.vat(8, 3, "iron_golem", ShowcaseLabel.MEDIA_PAUSED);
-        pad.lab(WEST, 8, 13, MediumTier.ENRICHED, 16_000);
-        pad.sign(WEST, 7, ShowcaseLabel.MEDIA_ENRICHED);
-        pad.vat(4, 7, "enderman", ShowcaseLabel.MEDIA_ENDERMAN);
-        pad.vat(8, 7, "iron_golem", ShowcaseLabel.MEDIA_GOLEM);
-        pad.lab(WEST, 12, 13, MediumTier.ADVANCED, 16_000);
-        pad.sign(WEST, 11, ShowcaseLabel.MEDIA_ADVANCED);
-        pad.vat(4, 11, "warden", ShowcaseLabel.MEDIA_WARDEN);
+        pad.lab(WEST, 5, 12, MediumTier.BASIC, 16_000);
+        pad.sign(WEST, 4, ShowcaseLabel.MEDIA_BASIC);
+        pad.vat(3, 4, "cow", ShowcaseLabel.MEDIA_COW);
+        pad.vat(9, 4, "iron_golem", ShowcaseLabel.MEDIA_PAUSED);
+        pad.lab(WEST, 7, 12, MediumTier.ENRICHED, 16_000);
+        pad.sign(WEST, 6, ShowcaseLabel.MEDIA_ENRICHED);
+        pad.vatSouth(2, 8, "enderman", ShowcaseLabel.MEDIA_ENDERMAN);
+        pad.vatSouth(10, 8, "iron_golem", ShowcaseLabel.MEDIA_GOLEM);
+        pad.lab(WEST, 13, 8, MediumTier.ADVANCED, 16_000);
+        pad.sign(WEST, 12, ShowcaseLabel.MEDIA_ADVANCED);
+        pad.vat(6, 12, "warden", ShowcaseLabel.MEDIA_WARDEN);
     }
 
-    /** Vats with each card and stacked cards in the front row, the three rate modes in the back row. */
+    /**
+     * Vats with each card and stacked cards in the front row, the three rate modes in the back row. Chickens, whose
+     * vats are one block, so eight fit on the pad; the cards work the same for any mob.
+     */
     private static void upgrades(Pad pad) {
         pad.lab(WEST, 5, 13, MediumTier.BASIC, 16_000);
         pad.sign(WEST, 4, ShowcaseLabel.UP_HUB);
-        pad.vat(3, 4, "cow", ShowcaseLabel.UP_PLAIN);
-        pad.vat(5, 4, "cow", ShowcaseLabel.UP_SPEED, card(VatUpgradeItem.Kind.SPEED, 3));
-        pad.vat(7, 4, "cow", ShowcaseLabel.UP_BATCH, card(VatUpgradeItem.Kind.BATCH, 2));
-        pad.vat(9, 4, "cow", ShowcaseLabel.UP_PLAYER_KILL, card(VatUpgradeItem.Kind.PLAYER_KILL, 1));
-        pad.vat(11, 4, "cow", ShowcaseLabel.UP_STACK, card(VatUpgradeItem.Kind.SPEED, 2),
+        pad.vat(3, 4, "chicken", ShowcaseLabel.UP_PLAIN);
+        pad.vat(5, 4, "chicken", ShowcaseLabel.UP_SPEED, card(VatUpgradeItem.Kind.SPEED, 3));
+        pad.vat(7, 4, "chicken", ShowcaseLabel.UP_BATCH, card(VatUpgradeItem.Kind.BATCH, 2));
+        pad.vat(9, 4, "chicken", ShowcaseLabel.UP_PLAYER_KILL, card(VatUpgradeItem.Kind.PLAYER_KILL, 1));
+        pad.vat(11, 4, "chicken", ShowcaseLabel.UP_STACK, card(VatUpgradeItem.Kind.SPEED, 2),
                 card(VatUpgradeItem.Kind.SPEED, 2), card(VatUpgradeItem.Kind.BATCH, 1));
         pad.lab(WEST, 11, 13, MediumTier.BASIC, 16_000);
         pad.sign(WEST, 10, ShowcaseLabel.UP_RATES);
-        pad.vat(4, 10, "cow", ShowcaseLabel.UP_NORMAL).setChosenRate(RateMode.NORMAL);
-        pad.vat(8, 10, "cow", ShowcaseLabel.UP_BOOST).setChosenRate(RateMode.BOOST);
-        pad.vat(12, 10, "cow", ShowcaseLabel.UP_AUTO).setChosenRate(RateMode.AUTO);
+        pad.vat(4, 10, "chicken", ShowcaseLabel.UP_NORMAL).setChosenRate(RateMode.NORMAL);
+        pad.vat(8, 10, "chicken", ShowcaseLabel.UP_BOOST).setChosenRate(RateMode.BOOST);
+        pad.vat(12, 10, "chicken", ShowcaseLabel.UP_AUTO).setChosenRate(RateMode.AUTO);
     }
 
     /** One lab per vat, so each hub's output shows only that vat's drops. */
@@ -313,18 +320,19 @@ public final class Showcase {
 
     /**
      * A small lab: hub, tube, a cow vat and an experiment bench, all owned by the player who built it. The bench's
-     * Research tab shows the owner's team; {@code research.mode} is whatever the config says.
+     * Research tab shows the owner's team; {@code research.mode} is whatever the config says. The cow's 3x3x2 vat
+     * stands north of the spine with its sign in front of its middle; the bench south of it, its sign behind it.
      */
     private static void research(Pad pad) {
-        pad.lab(WEST, 5, 8, MediumTier.BASIC, 16_000);
-        pad.sign(WEST, 4, ShowcaseLabel.RESEARCH_HUB);
-        pad.vat(4, 4, "cow", ShowcaseLabel.RESEARCH_VAT);
-        ExperimentBenchBlockEntity bench = pad.entity(pad.place(6, 6, FarmsContent.EXPERIMENT_BENCH.get()),
+        pad.lab(WEST, 7, 8, MediumTier.BASIC, 16_000);
+        pad.sign(WEST, 6, ShowcaseLabel.RESEARCH_HUB);
+        pad.vat(4, 6, "cow", ShowcaseLabel.RESEARCH_VAT);
+        ExperimentBenchBlockEntity bench = pad.entity(pad.place(6, 8, FarmsContent.EXPERIMENT_BENCH.get()),
                 ExperimentBenchBlockEntity.class);
         if (bench != null && pad.owner != null) {
             bench.setOwner(pad.owner.getUUID());
         }
-        pad.sign(6, 7, ShowcaseLabel.RESEARCH_BENCH);
+        pad.sign(6, 9, ShowcaseLabel.RESEARCH_BENCH);
     }
 
     /** A chest with the sampler, vials and upgrades, a hub charging a sampler, and mobs to scan. */
@@ -437,6 +445,9 @@ public final class Showcase {
         /** A waxed standing sign on the floor with four lines, facing north towards a player walking up to the gap. */
         void sign(int x, int z, Component line1, Component line2, Component line3, Component line4) {
             BlockPos pos = pos(x, 0, z);
+            if (!level.getBlockState(pos).isAir()) {
+                warnings.add("sign over " + level.getBlockState(pos).getBlock() + " at " + pos.toShortString());
+            }
             level.setBlock(pos, Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, 8),
                     Block.UPDATE_ALL);
             if (level.getBlockEntity(pos) instanceof SignBlockEntity sign) {
@@ -474,23 +485,40 @@ public final class Showcase {
         /**
          * A gel vat whose cage stands at ({@code x}, {@code z}) and grows up, east and north to the size of the vanilla
          * mob {@code mob}, holding a fresh specimen of it and {@code cards} in its upgrade slots, with {@code label} on
-         * a sign north of the cage. Returns it, or a detached stand-in when it did not form.
+         * a sign north of the cage, in front of its middle. Returns it, or a detached stand-in when it did not form.
          */
         GelVat vat(int x, int z, String mob, ShowcaseLabel label, ItemStack... cards) {
+            return vat(x, z, false, mob, label, cards);
+        }
+
+        /**
+         * {@link #vat} growing south from ({@code x}, {@code z}), behind the lab spine north of it; the sign stands
+         * north of that spine, in front of the cage's middle.
+         */
+        GelVat vatSouth(int x, int z, String mob, ShowcaseLabel label, ItemStack... cards) {
+            return vat(x, z, true, mob, label, cards);
+        }
+
+        private GelVat vat(int x, int z, boolean south, String mob, ShowcaseLabel label, ItemStack... cards) {
             ResourceLocation id = ResourceLocation.withDefaultNamespace(mob);
             EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(id);
             Specimen specimen = Specimen.fresh(SpecimenKind.MOB, id);
             float[] hitbox = VatSizes.hitbox(specimen, type);
             VatSize size = VatSize.of(hitbox[0], hitbox[1]);
+            int dz = south ? 1 : -1;
             for (int dy = 0; dy < size.height(); dy++) {
                 for (int dx = 0; dx < size.width(); dx++) {
-                    for (int dz = 0; dz < size.width(); dz++) {
-                        level.setBlockAndUpdate(pos(x + dx, dy, z - dz),
-                                FarmsContent.VAT_CAGE.get().defaultBlockState());
+                    for (int d = 0; d < size.width(); d++) {
+                        BlockPos at = pos(x + dx, dy, z + d * dz);
+                        if (!level.getBlockState(at).isAir()) {
+                            warnings.add(
+                                    "cage over " + level.getBlockState(at).getBlock() + " at " + at.toShortString());
+                        }
+                        level.setBlockAndUpdate(at, FarmsContent.VAT_CAGE.get().defaultBlockState());
                     }
                 }
             }
-            sign(x, z - size.width(), label);
+            sign(x + size.width() / 2, south ? z - 2 : z - size.width(), label);
             GelVat vat = VatCage.vatAt(level, pos(x, 0, z)).orElse(null);
             if (vat == null) {
                 warnings.add("no gel vat at " + pos(x, 0, z).toShortString());
