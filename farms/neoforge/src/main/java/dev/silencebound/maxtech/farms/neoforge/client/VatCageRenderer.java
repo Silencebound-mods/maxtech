@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
+import dev.silencebound.maxtech.farms.vat.QuadCut;
 import dev.silencebound.maxtech.farms.vat.VatCage;
 import dev.silencebound.maxtech.farms.vat.VatControllerBlock;
 import dev.silencebound.maxtech.farms.vat.VatControllerBlockEntity;
@@ -323,7 +324,9 @@ final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEnt
             pose.popPose();
             return;
         }
-        float scanY = view.floorY() + built * (view.topY() - view.floorY());
+        // The line moves in steps of one model pixel (1/16 block in model space; the pose's scale carries it to the
+        // drawn size), counted from the feet, so the mob grows row by row.
+        float scanY = QuadCut.snap(view.floorY() + built * (view.topY() - view.floorY()), view.floorY(), 1F / 16F);
         // The pose holds no turn (the vat turns the mob through its yaw), so a model height maps straight to the
         // drawn one.
         Matrix4f matrix = pose.last().pose();
