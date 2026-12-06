@@ -31,9 +31,10 @@ import org.slf4j.Logger;
 /**
  * What one kill of each mob drops in a gel vat ({@link DropSummary}), for the specimen tooltip: loot tables are server
  * data, so the server summarises them once per data load and the loader module sends it to each player when they join
- * and to everyone after {@code /reload}. The server's summary is made on first send from the tables the vat rolls (a
- * fresh mob's own table, as {@link LabRolls} gets it, in its common tier) and kept until the data reloads; the client
- * keeps the last one it got until it leaves the world. Server parts on the server thread, client parts on the client's.
+ * and to everyone after {@code /reload}. The loader module makes the server's summary when the server has started and
+ * again on the sync after a reload, from the tables the vat rolls (a fresh mob's own table, as {@link LabRolls} gets
+ * it, in its common tier), so a join only sends the ready one; the client keeps the last one it got until it leaves the
+ * world. Server parts on the server thread, client parts on the client's.
  */
 public final class MobDrops {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -104,6 +105,7 @@ public final class MobDrops {
     }
 
     private static Payload summarise(ServerLevel level) {
+        long start = System.nanoTime();
         List<Mob> mobs = new ArrayList<>();
         for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
             if (!isSummarised(type)) {
@@ -119,6 +121,8 @@ public final class MobDrops {
                         e.toString());
             }
         }
+        LOGGER.debug("Gel vat drop summary of {} mobs took {} ms", mobs.size(),
+                (System.nanoTime() - start) / 1_000_000);
         return new Payload(mobs);
     }
 

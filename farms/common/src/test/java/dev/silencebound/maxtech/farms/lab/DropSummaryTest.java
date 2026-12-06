@@ -82,4 +82,21 @@ class DropSummaryTest {
         assertEquals(List.of(new DropSummary.Drop("minecraft:white_wool", 1, 1, 1F),
                 new DropSummary.Drop("minecraft:mutton", 1, 2, 1F)), DropSummary.of(json(sheep), tables::get));
     }
+
+    @Test
+    void playerKillItemsInNestedTablesAreNotNormalDrops() {
+        // The vat rolls a nested table as it is, without a player: its killed_by_player entries never drop there.
+        String outer = """
+                {"pools":[{"rolls":1,"entries":[{"type":"minecraft:loot_table","value":"test:nested"}]}]}
+                """;
+        Map<String, JsonObject> tables = Map.of("test:nested", json("""
+                {"pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"minecraft:bone"}]},
+                  {"rolls":1,"conditions":[{"condition":"minecraft:killed_by_player"}],
+                   "entries":[{"type":"minecraft:item","name":"minecraft:skeleton_skull"}]},
+                  {"rolls":1,"entries":[{"type":"minecraft:item","name":"minecraft:arrow",
+                     "conditions":[{"condition":"minecraft:killed_by_player"}]},{"type":"minecraft:empty"}]}]}
+                """));
+        assertEquals(List.of(new DropSummary.Drop("minecraft:bone", 1, 1, 1F)),
+                DropSummary.of(json(outer), tables::get));
+    }
 }

@@ -230,6 +230,12 @@ public final class ExperimentBenchBlockEntity extends BlockEntity {
         return current == null || !current.isAlive() ? Optional.empty() : Optional.of(current);
     }
 
+    /** The hub of the bench's lab, or null without one; allocates nothing, for the menu's data read every tick. */
+    public @Nullable LabHubBlockEntity labHub() {
+        LabNetwork current = lab;
+        return current == null || !current.isAlive() ? null : current.hubOrNull();
+    }
+
     /** {@code network} found the bench beside its tubes ({@code joined}) or no longer does. Called by the lab only. */
     public void setLab(LabNetwork network, boolean joined) {
         if (joined) {
@@ -390,8 +396,7 @@ public final class ExperimentBenchBlockEntity extends BlockEntity {
         if (current.done >= ticks) {
             return finish(server, current);
         }
-        LabNetwork network = lab;
-        LabHubBlockEntity hub = network == null || !network.isAlive() ? null : network.hub().orElse(null);
+        LabHubBlockEntity hub = labHub();
         if (hub == null) {
             return pause(BenchStatus.NO_LAB, ScheduledTask.WAIT);
         }

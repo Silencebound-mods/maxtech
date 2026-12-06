@@ -15,6 +15,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
@@ -33,7 +34,10 @@ public final class MaxtechFarmsNeoForge {
             DropTiers.clear();
             MobDrops.clear();
         });
-        // The specimen tooltip's drops: to a joining player, and to everyone after a reload.
+        // The specimen tooltip's drops: made once the server's data is loaded, so a join only sends them; remade on a
+        // reload (the sync without a player) and sent to everyone.
+        NeoForge.EVENT_BUS.addListener(ServerStartedEvent.class,
+                event -> MobDrops.payload(event.getServer().overworld()));
         NeoForge.EVENT_BUS.addListener(OnDatapackSyncEvent.class, MaxtechFarmsNeoForge::sendMobDrops);
         // Last, so other mods' drops are in: a gel vat's virtual kill takes the drops and none reach the world.
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, LivingDropsEvent.class, event -> {

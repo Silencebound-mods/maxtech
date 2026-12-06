@@ -1,7 +1,6 @@
 package dev.silencebound.maxtech.farms.bench;
 
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
-import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.research.FarmsResearch;
 import dev.silencebound.maxtech.farms.research.ResearchSetting;
@@ -384,7 +383,7 @@ public final class ExperimentBenchMenu extends AbstractContainerMenu implements 
 
         /** The lab hub's medium, kept within the two 15-bit pieces. */
         private long medium() {
-            LabHubBlockEntity hub = bench.lab().flatMap(LabNetwork::hub).orElse(null);
+            LabHubBlockEntity hub = bench.labHub();
             return hub == null ? 0 : Math.clamp(hub.storage().tank().amount(), 0L, (1L << 30) - 1);
         }
 
