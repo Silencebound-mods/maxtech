@@ -27,7 +27,7 @@ class DropSummaryTest {
     void cowDropsLeatherAndBeef() {
         // The vat's common tier of the cow is the table itself: no player or killer conditions in it.
         LootTiers.Split split = LootTiers.split(json(COW), id -> false);
-        assertEquals(List.of(new DropSummary.Drop("minecraft:leather", 0, 2, 1F),
+        assertEquals(List.of(new DropSummary.Drop("minecraft:leather", 1, 2, 1F - 1F / 3F),
                 new DropSummary.Drop("minecraft:beef", 1, 3, 1F)), DropSummary.of(split.common(), id -> null));
     }
 
@@ -43,6 +43,30 @@ class DropSummaryTest {
                     "unenchanted_chance":0.025,"enchanted_chance":0.01,"enchantment":"minecraft:looting"}],
                   "entries":[{"type":"minecraft:item","name":"minecraft:iron_ingot"}]}]}
                 """));
+    }
+
+    @Test
+    void zeroCountsAreTheChanceOfAnyAtAll() {
+        String zeroToTwo = "{\"function\":\"minecraft:set_count\",\"count\":{\"type\":\"minecraft:uniform\","
+                + "\"min\":0,\"max\":2}}";
+        String oneToThree = zeroToTwo.replace("\"min\":0,\"max\":2", "\"min\":1,\"max\":3");
+        String half = "\"conditions\":[{\"condition\":\"minecraft:random_chance\",\"chance\":0.5}],";
+        assertEquals(List.of(new DropSummary.Drop("minecraft:leather", 1, 2, 1F - 1F / 3F)), of(item(zeroToTwo, "")));
+        assertEquals(List.of(new DropSummary.Drop("minecraft:leather", 1, 3, 1F)), of(item(oneToThree, "")));
+        assertEquals(List.of(new DropSummary.Drop("minecraft:leather", 1, 2, 0.5F * (1F - 1F / 3F))),
+                of(item(zeroToTwo, half)));
+    }
+
+    @Test
+    void binomialCountsKeepTheirChanceOfAny() {
+        String binomial = "{\"function\":\"minecraft:set_count\",\"count\":{\"type\":\"minecraft:binomial\","
+                + "\"n\":2,\"p\":0.5}}";
+        assertEquals(List.of(new DropSummary.Drop("minecraft:leather", 1, 2, 0.75F)), of(item(binomial, "")));
+    }
+
+    private static String item(String function, String poolExtra) {
+        return "{\"pools\":[{\"rolls\":1," + poolExtra + "\"entries\":[{\"type\":\"minecraft:item\","
+                + "\"name\":\"minecraft:leather\",\"functions\":[" + function + "]}]}]}";
     }
 
     @Test

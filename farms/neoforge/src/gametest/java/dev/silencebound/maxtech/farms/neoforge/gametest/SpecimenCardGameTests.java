@@ -60,12 +60,14 @@ public final class SpecimenCardGameTests {
         TooltipLayout.@Nullable Tag tag = null;
         TooltipLayout.@Nullable Chips chips = null;
         List<Integer> lit = new ArrayList<>();
+        List<String> values = new ArrayList<>();
         for (TooltipLayout.Row row : layout.rows(0)) {
             if (row instanceof TooltipLayout.Tag t) {
                 tag = t;
             } else if (row instanceof TooltipLayout.Meter m) {
                 helper.assertValueEqual(m.cells(), 10, "meter cells");
                 lit.add(m.lit());
+                values.add(m.value() == null ? "" : m.value().getString());
             } else if (row instanceof TooltipLayout.Chips c) {
                 chips = c;
             }
@@ -76,6 +78,7 @@ public final class SpecimenCardGameTests {
         }
         helper.assertValueEqual(tag.argb(), 0xFF55FF55, "class I colour");
         helper.assertValueEqual(lit, List.of(3, 4, 2, 5), "lit cells (stability, growth, gain, strength)");
+        helper.assertValueEqual(values, List.of("3", "4", "2", "5"), "meter numbers (stability first)");
         helper.assertValueEqual(chips.chips().size(), 2, "chips");
         boolean clover = false;
         boolean shield = false;
