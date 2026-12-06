@@ -7,7 +7,7 @@ import net.minecraft.util.RandomSource;
 
 /**
  * One specimen's cycle as the lab rolls it and the gel vat's screen shows it: the cycle time, the kills, the nutrient
- * and MU a cycle costs and the chance it succeeds, from the specimen's danger class, generation and values, the vat's
+ * and MU a cycle costs and the chance it succeeds, from the specimen's danger class, stability and values, the vat's
  * upgrades, whether the cycle is boosted and the server config. The lab's rolls and the screen read the same numbers
  * here, so the screen never shows a cost the lab does not take. Pure over the config; any thread.
  * <p>
@@ -134,8 +134,8 @@ public final class CycleNumbers {
     }
 
     /** The chance in basis points ({@link SuccessCurve#CERTAIN} is certain) that a cycle succeeds. */
-    public static int chance(int generation, DangerClass danger) {
-        return FarmsServerConfig.successCurve().chance(generation, danger, FarmsServerConfig.successStart(danger),
+    public static int chance(int stability, DangerClass danger) {
+        return FarmsServerConfig.successCurve().chance(stability, danger, FarmsServerConfig.successStart(danger),
                 FarmsServerConfig.successMaxPercent());
     }
 

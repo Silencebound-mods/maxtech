@@ -43,28 +43,28 @@ class ExperimentOptionTest {
     @Test
     void specimenAndMediumAreRead() {
         ExperimentOption option = parse("{\"inputs\": [{\"item\": \"minecraft:iron_ingot\"}], \"ticks\": 40,"
-                + " \"medium\": 2000, \"specimen\": {\"class\": 2, \"generation\": 3}}");
+                + " \"medium\": 2000, \"specimen\": {\"class\": 2, \"stability\": 3}}");
         assertEquals(2000L, option.medium());
         assertEquals(Optional.of(new ExperimentOption.SpecimenNeed(2, 3)), option.specimen());
         assertEquals(option, roundTrip(option));
         assertEquals(new ExperimentOption.SpecimenNeed(0, 1),
                 parse("{\"inputs\": [{\"item\": \"minecraft:iron_ingot\"}], \"ticks\": 40, \"specimen\": {}}")
                         .specimen().orElseThrow(),
-                "any class, any generation");
+                "any class, any stability");
     }
 
     @Test
     void badValuesAreRefused() {
         String inputs = "{\"inputs\": [{\"item\": \"minecraft:iron_ingot\"}], \"ticks\": 40, ";
         for (String bad : List.of("\"medium\": -1}", "\"specimen\": {\"class\": 6}}",
-                "\"specimen\": {\"generation\": 0}}")) {
+                "\"specimen\": {\"stability\": 0}}")) {
             assertTrue(ExperimentOption.CODEC.codec().parse(JsonOps.INSTANCE, JsonParser.parseString(inputs + bad))
                     .error().isPresent(), bad);
         }
     }
 
     @Test
-    void specimenNeedChecksClassAndGenerationAtLeast() {
+    void specimenNeedChecksClassAndStabilityAtLeast() {
         ExperimentOption.SpecimenNeed need = new ExperimentOption.SpecimenNeed(2, 3);
         Specimen third = new Specimen(SpecimenKind.MOB, ResourceLocation.withDefaultNamespace("zombie"), 3, 1, 1, 1,
                 Set.of());
@@ -74,7 +74,7 @@ class ExperimentOptionTest {
         assertFalse(need.fits(third, null), "no class");
         Specimen second = new Specimen(SpecimenKind.MOB, ResourceLocation.withDefaultNamespace("zombie"), 2, 1, 1, 1,
                 Set.of());
-        assertFalse(need.fits(second, DangerClass.II), "generation 2 is below 3");
+        assertFalse(need.fits(second, DangerClass.II), "stability 2 is below 3");
         assertTrue(new ExperimentOption.SpecimenNeed(0, 1).fits(second, null), "any specimen");
     }
 

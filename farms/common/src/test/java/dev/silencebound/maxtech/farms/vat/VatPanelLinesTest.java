@@ -34,7 +34,7 @@ class VatPanelLinesTest {
         assertEquals(VatPanelLines.CLASS_KEY, classLine.getKey());
         assertEquals("specimen.maxtech_farms.danger_class.ii",
                 ((TranslatableContents) ((Component) classLine.getArgs()[0]).getContents()).getKey());
-        assertEquals(5, classLine.getArgs()[1], "generation");
+        assertEquals(5, classLine.getArgs()[1], "stability");
         assertEquals(VatPanelLines.GROWTH_KEY, translatable(lines.get(2)).getKey());
         assertEquals(0.5F, lines.get(2).bar(), "Growth 5 of 10");
         assertEquals(0.3F, lines.get(3).bar(), 1.0E-6F, "Gain 3");

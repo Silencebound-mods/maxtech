@@ -9,7 +9,7 @@ import net.minecraft.network.chat.Component;
 
 /**
  * The lines of a gel vat's hologram panel (FM3 item 7b, mockup concept C), made once each time the panel's values
- * change, not per frame. A running vat shows its mob, class and generation, Growth, Gain and Strength as bars, the
+ * change, not per frame. A running vat shows its mob, class and stability, Growth, Gain and Strength as bars, the
  * success chance, the cycle time, the kills an hour and the cycle's progress bar; a vat that holds a specimen but does
  * not run shows its status in place of the kills and the bar; an empty vat shows its name and "No specimen". Pure; any
  * thread.
@@ -67,7 +67,7 @@ public final class VatPanelLines {
         }
         lines.add(line(Kind.TITLE, mobName));
         lines.add(line(Kind.TEXT, Component.translatable(CLASS_KEY,
-                Component.translatable(DangerClass.ofLevel(panel.danger()).translationKey()), panel.generation())));
+                Component.translatable(DangerClass.ofLevel(panel.danger()).translationKey()), panel.stability())));
         lines.add(bar(GROWTH_KEY, panel.growth()));
         lines.add(bar(GAIN_KEY, panel.gain()));
         lines.add(bar(STRENGTH_KEY, panel.strength()));

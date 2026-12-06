@@ -641,10 +641,10 @@ public final class GelVat implements Owned {
         return mob == null ? null : DangerClasses.classOf(mob.getType());
     }
 
-    /** The specimen's generation, 0 for an empty vat. */
-    public int generation() {
+    /** The specimen's stability, 0 for an empty vat. */
+    public int stability() {
         Specimen data = SpecimenItem.data(specimen());
-        return data == null ? 0 : data.generation();
+        return data == null ? 0 : data.stability();
     }
 
     /** The vat's upgrade slots on Lib's upgrade api, with their cached totals. */

@@ -21,7 +21,7 @@ public enum BenchStatus {
     MISSING_INPUTS(5, Tone.WARN),
     /** The cell needs a specimen and the slot is empty. */
     NO_SPECIMEN(6, Tone.WARN),
-    /** The specimen is of too low a class or generation. */
+    /** The specimen is of too low a class or stability. */
     WRONG_SPECIMEN(7, Tone.WARN),
     /** Start may be pressed. */
     READY(8, Tone.GOOD),

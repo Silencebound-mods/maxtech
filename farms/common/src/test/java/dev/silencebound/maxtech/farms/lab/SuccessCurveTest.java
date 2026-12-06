@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
 import org.junit.jupiter.api.Test;
 
-/** The success curve (PRD 9): 25/50/75 % at generations 1/5/10, monotonic, shifted per class and capped. */
+/** The success curve (PRD 9): 25/50/75 % at stabilities 1/5/10, monotonic, shifted per class and capped. */
 class SuccessCurveTest {
     private static final SuccessCurve DEFAULT = SuccessCurve.parse("1=25, 5=50, 10=75").orElseThrow();
 
@@ -27,13 +27,13 @@ class SuccessCurveTest {
     }
 
     @Test
-    void monotonicInGeneration() {
+    void monotonicInStability() {
         for (DangerClass danger : DangerClass.values()) {
             int start = 25 - 5 * (danger.level() - 1);
             int last = -1;
-            for (int generation = 1; generation <= 10; generation++) {
-                int chance = DEFAULT.chance(generation, danger, start, 90);
-                assertTrue(chance >= last, danger + " at " + generation);
+            for (int stability = 1; stability <= 10; stability++) {
+                int chance = DEFAULT.chance(stability, danger, start, 90);
+                assertTrue(chance >= last, danger + " at " + stability);
                 last = chance;
             }
         }

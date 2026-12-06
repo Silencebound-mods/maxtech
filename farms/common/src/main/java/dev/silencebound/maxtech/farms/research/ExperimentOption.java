@@ -19,7 +19,7 @@ import org.jspecify.annotations.Nullable;
  * The option of a bench cell (Farms PRD 6: the experiment bench gates the big unlocks): the items an experiment uses
  * up, an optional specimen it uses up, the ticks it takes and the MU and medium it draws from the lab hub over its run.
  * JSON: {@code {"type": "experiment", "inputs": [{"item": "#c:ingots/iron", "count": 16}], "ticks": 1200, "mu": 20000,
- * "medium": 2000, "specimen": {"class": 2, "generation": 3}}}; {@code mu}, {@code medium} and {@code specimen} may be
+ * "medium": 2000, "specimen": {"class": 2, "stability": 3}}}; {@code mu}, {@code medium} and {@code specimen} may be
  * left out. The experiment bench runs it for its owner's team. Immutable; any thread.
  *
  * @param inputs
@@ -92,25 +92,25 @@ public record ExperimentOption(List<Input> inputs, int ticks, long mu, long medi
 
     /**
      * The specimen an experiment uses up: of at least danger class {@code dangerClass} (any class for 0) and at least
-     * generation {@code generation}. JSON: {@code {"class": 2, "generation": 3}}, both optional. A class needs a mob
+     * stability {@code stability}. JSON: {@code {"class": 2, "stability": 3}}, both optional. A class needs a mob
      * specimen, since only mobs have one.
      *
      * @param dangerClass
      *            the lowest class, 1 (I) to 5 (V), or 0 for any
-     * @param generation
-     *            the lowest generation, 1 to {@link Specimen#MAX_GENERATION}
+     * @param stability
+     *            the lowest stability, 1 to {@link Specimen#MAX_STABILITY}
      */
-    public record SpecimenNeed(int dangerClass, int generation) {
+    public record SpecimenNeed(int dangerClass, int stability) {
         static final Codec<SpecimenNeed> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.intRange(0, DangerClass.V.level()).optionalFieldOf("class", 0)
                         .forGetter(SpecimenNeed::dangerClass),
-                Codec.intRange(1, Specimen.MAX_GENERATION).optionalFieldOf("generation", 1)
-                        .forGetter(SpecimenNeed::generation))
+                Codec.intRange(1, Specimen.MAX_STABILITY).optionalFieldOf("stability", 1)
+                        .forGetter(SpecimenNeed::stability))
                 .apply(instance, SpecimenNeed::new));
 
         /** Whether {@code specimen}, of danger class {@code danger} (null for none), fits. */
         public boolean fits(Specimen specimen, @Nullable DangerClass danger) {
-            if (specimen.generation() < generation) {
+            if (specimen.stability() < stability) {
                 return false;
             }
             return dangerClass == 0 || (danger != null && danger.level() >= dangerClass);

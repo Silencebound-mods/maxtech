@@ -214,7 +214,7 @@ public final class FarmsServerConfig {
         BUILDER.pop();
         BUILDER.push("success");
         SUCCESS_CURVE = BUILDER.comment(
-                "Chance a class I specimen's cycle succeeds, by generation: generation=percent pairs, linear between.")
+                "Chance a class I specimen's cycle succeeds, by stability: stability=percent pairs, linear between.")
                 .define("curve", CONFIG.stringDefault("success.curve"), SuccessCurve::isValid);
         SUCCESS_MAX_PERCENT = BUILDER.comment("Highest chance in percent a cycle can have.").defineInRange("maxPercent",
                 CONFIG.intDefault("success.maxPercent"), 0, 100);
@@ -222,7 +222,7 @@ public final class FarmsServerConfig {
             if (danger != DangerClass.I) {
                 String name = danger.name();
                 SUCCESS_START[danger.level() - 1] = BUILDER
-                        .comment("Chance in percent of a generation 1 class " + name
+                        .comment("Chance in percent of a stability 1 class " + name
                                 + " specimen; the curve shifts by its distance to the curve's first point.")
                         .defineInRange("start" + name, CONFIG.intDefault(START_PATHS[danger.level() - 1]), 0, 100);
             }
@@ -541,8 +541,8 @@ public final class FarmsServerConfig {
     }
 
     /**
-     * A generation 1 {@code danger} specimen's chance in percent ({@code success.startII} to {@code V}); for class I
-     * the curve's first point. The preset default while none is loaded.
+     * A stability 1 {@code danger} specimen's chance in percent ({@code success.startII} to {@code V}); for class I the
+     * curve's first point. The preset default while none is loaded.
      */
     public static int successStart(DangerClass danger) {
         if (danger == DangerClass.I) {

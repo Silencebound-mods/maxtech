@@ -169,8 +169,8 @@ public final class SamplerScreenRenderer extends BlockEntityWithoutLevelRenderer
         t.left(s.name, 120, 10, 1.5F, WHITE);
         t.left(s.species, 120, 26, 1, CYAN);
         t.right(s.danger, 306, 26, 1, CYAN);
-        t.left(s.generationLabel, 120, 46, 1, DIM);
-        t.right(s.generation, 306, 46, 1, WHITE);
+        t.left(s.stabilityLabel, 120, 46, 1, DIM);
+        t.right(s.stability, 306, 46, 1, WHITE);
         SamplerScan scan = s.scan;
         for (int i = 0; i < 3; i++) {
             int y = 64 + i * 16;
@@ -326,7 +326,7 @@ public final class SamplerScreenRenderer extends BlockEntityWithoutLevelRenderer
                             / Math.max(1, player.getUseItem().getUseDuration(player)), 0, 1);
             ring(60, 95, 31, 37, progress);
             SamplerScan scan = s.scan;
-            pips(180, 46, scan == null ? Specimen.MIN_VALUE : scan.generation(), Specimen.MAX_GENERATION, CYAN);
+            pips(180, 46, scan == null ? Specimen.MIN_VALUE : scan.stability(), Specimen.MAX_STABILITY, CYAN);
             for (int i = 0; i < 3; i++) {
                 int v = value(scan, i);
                 if (v != SamplerScan.UNKNOWN) {

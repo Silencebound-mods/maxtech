@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * What a gel vat's hologram panel shows (FM3 item 7b), sent to clients with the core block's look: the specimen's mob
- * and recorded size, the vat's status, danger class, generation, Growth, Gain and Strength, the success chance, the
+ * and recorded size, the vat's status, danger class, stability, Growth, Gain and Strength, the success chance, the
  * cycle time and the kills an hour. The cycle's progress travels as its phase, the next roll's game time modulo the
  * cycle, so a vat that keeps its cadence sends nothing from one cycle to the next and the client works the bar out from
  * its own clock ({@link #progress}). The server keeps one per vat and changes it in place ({@link #update}); a client
@@ -25,7 +25,7 @@ public final class VatPanel {
     private static final String HEIGHT = "h";
     private static final String STATUS = "status";
     private static final String DANGER = "danger";
-    private static final String GENERATION = "gen";
+    private static final String STABILITY = "gen";
     private static final String GROWTH = "growth";
     private static final String GAIN = "gain";
     private static final String STRENGTH = "strength";
@@ -43,7 +43,7 @@ public final class VatPanel {
     private float height;
     private VatStatus status = VatStatus.EMPTY;
     private int danger;
-    private int generation;
+    private int stability;
     private int growth;
     private int gain;
     private int strength;
@@ -63,9 +63,9 @@ public final class VatPanel {
      * {@code phase} is -1 while no cycle runs.
      */
     public VatPanel(@Nullable ResourceLocation mob, float width, float height, VatStatus status, int danger,
-            int generation, int growth, int gain, int strength, int chancePercent, int cycleTicks, int killsPerHour,
+            int stability, int growth, int gain, int strength, int chancePercent, int cycleTicks, int killsPerHour,
             long phase) {
-        this(mob, width, height, status, danger, generation, growth, gain, strength, chancePercent, cycleTicks,
+        this(mob, width, height, status, danger, stability, growth, gain, strength, chancePercent, cycleTicks,
                 killsPerHour, phase, WHOLE);
     }
 
@@ -74,14 +74,14 @@ public final class VatPanel {
      * the mob built to {@code build} thousandths while no cycle runs.
      */
     public VatPanel(@Nullable ResourceLocation mob, float width, float height, VatStatus status, int danger,
-            int generation, int growth, int gain, int strength, int chancePercent, int cycleTicks, int killsPerHour,
+            int stability, int growth, int gain, int strength, int chancePercent, int cycleTicks, int killsPerHour,
             long phase, int build) {
         this.mob = mob;
         this.width = width;
         this.height = height;
         this.status = status;
         this.danger = danger;
-        this.generation = generation;
+        this.stability = stability;
         this.growth = growth;
         this.gain = gain;
         this.strength = strength;
@@ -105,7 +105,7 @@ public final class VatPanel {
                     : VatStatus.EMPTY;
             return set(null, 0, 0, shown, 0, 0, 0, 0, 0, 0, 0, 0, -1, WHOLE);
         }
-        int chance = CycleNumbers.chance(data.generation(), dangerClass);
+        int chance = CycleNumbers.chance(data.stability(), dangerClass);
         // Before the vat has a lab nothing has asked research yet, and asking now would start it waiting early: the
         // numbers then come from the slots' own totals, at the normal rate.
         boolean asked = status != VatStatus.NO_LAB && status != VatStatus.WRONG_SIZE && status != VatStatus.NEEDS_SHRINK
@@ -126,16 +126,16 @@ public final class VatPanel {
         } else {
             frozen = build;
         }
-        return set(data.target(), data.width(), data.height(), status, dangerClass.level(), data.generation(),
+        return set(data.target(), data.width(), data.height(), status, dangerClass.level(), data.stability(),
                 data.growth(), data.gain(), data.strength(), VatMenu.chancePercent(vat), cycle, kills, cyclePhase,
                 frozen);
     }
 
     private boolean set(@Nullable ResourceLocation mob, float width, float height, VatStatus status, int danger,
-            int generation, int growth, int gain, int strength, int chancePercent, int cycleTicks, int killsPerHour,
+            int stability, int growth, int gain, int strength, int chancePercent, int cycleTicks, int killsPerHour,
             long phase, int build) {
         if (Objects.equals(mob, this.mob) && width == this.width && height == this.height && status == this.status
-                && danger == this.danger && generation == this.generation && growth == this.growth && gain == this.gain
+                && danger == this.danger && stability == this.stability && growth == this.growth && gain == this.gain
                 && strength == this.strength && chancePercent == this.chancePercent && cycleTicks == this.cycleTicks
                 && killsPerHour == this.killsPerHour && phase == this.phase && build == this.build) {
             return false;
@@ -145,7 +145,7 @@ public final class VatPanel {
         this.height = height;
         this.status = status;
         this.danger = danger;
-        this.generation = generation;
+        this.stability = stability;
         this.growth = growth;
         this.gain = gain;
         this.strength = strength;
@@ -167,7 +167,7 @@ public final class VatPanel {
         tag.putFloat(HEIGHT, height);
         tag.putString(STATUS, status.name());
         tag.putInt(DANGER, danger);
-        tag.putInt(GENERATION, generation);
+        tag.putInt(STABILITY, stability);
         tag.putInt(GROWTH, growth);
         tag.putInt(GAIN, gain);
         tag.putInt(STRENGTH, strength);
@@ -190,7 +190,7 @@ public final class VatPanel {
         }
         long phase = tag.contains(PHASE) ? tag.getLong(PHASE) : -1;
         return new VatPanel(id, tag.getFloat(WIDTH), tag.getFloat(HEIGHT), read, tag.getInt(DANGER),
-                tag.getInt(GENERATION), tag.getInt(GROWTH), tag.getInt(GAIN), tag.getInt(STRENGTH), tag.getInt(CHANCE),
+                tag.getInt(STABILITY), tag.getInt(GROWTH), tag.getInt(GAIN), tag.getInt(STRENGTH), tag.getInt(CHANCE),
                 tag.getInt(CYCLE), tag.getInt(KILLS), phase, tag.contains(BUILD) ? tag.getInt(BUILD) : WHOLE);
     }
 
@@ -231,8 +231,8 @@ public final class VatPanel {
         return danger;
     }
 
-    public int generation() {
-        return generation;
+    public int stability() {
+        return stability;
     }
 
     public int growth() {

@@ -43,8 +43,8 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("gui.maxtech_farms.experiment_bench.specimen.none", "None needed");
         add("gui.maxtech_farms.experiment_bench.specimen.any", "Any specimen");
         add("gui.maxtech_farms.experiment_bench.specimen.class", "%s or higher");
-        add("gui.maxtech_farms.experiment_bench.specimen.generation", "Generation %s+");
-        add("gui.maxtech_farms.experiment_bench.specimen.class_generation", "%s+, generation %s+");
+        add("gui.maxtech_farms.experiment_bench.specimen.stability", "Stability %s+");
+        add("gui.maxtech_farms.experiment_bench.specimen.class_stability", "%s+, stability %s+");
         add("gui.maxtech_farms.experiment_bench.used_up", "Used up");
         add("gui.maxtech_farms.experiment_bench.from_hub", "From the hub");
         add("gui.maxtech_farms.experiment_bench.medium", "Medium");
@@ -94,7 +94,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("gui.maxtech_farms.sampler_screen.error.out_of_range", "OUT OF RANGE");
         add("gui.maxtech_farms.sampler_screen.error.out_of_range.detail", "Target is %s m away, range is %s m.");
         add("gui.maxtech_farms.sampler_screen.gain", "Gain");
-        add("gui.maxtech_farms.sampler_screen.generation", "Generation");
+        add("gui.maxtech_farms.sampler_screen.stability", "Stability");
         add("gui.maxtech_farms.sampler_screen.growth", "Growth");
         add("gui.maxtech_farms.sampler_screen.health", "%s / %s");
         add("gui.maxtech_farms.sampler_screen.hint", "HOLD %s TO SAMPLE");
@@ -111,7 +111,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("gui.maxtech_farms.sampler_screen.stored", "Specimen stored");
         add("gui.maxtech_farms.sampler_screen.stock", "Charge %s%%   Vials %s");
         add("gui.maxtech_farms.sampler_screen.strength", "Strength");
-        add("gui.maxtech_farms.sampler_screen.summary", "Species: %s   Generation %s / %s");
+        add("gui.maxtech_farms.sampler_screen.summary", "Species: %s   Stability %s / %s");
         add("gui.maxtech_farms.sampler_screen.traits", "Traits");
         add("item.maxtech_farms.basic_medium_bucket", "Basic Medium Bucket");
         add("item.maxtech_farms.enriched_medium_bucket", "Enriched Medium Bucket");
@@ -343,23 +343,23 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("maxtech_farms.configuration.rolls.nutrientPerRoll.tooltip",
                 "Nutrient one roll of one specimen takes from the hub's tank, in mB; scales with the output.");
         add("maxtech_farms.configuration.success", "Success chance");
-        add("maxtech_farms.configuration.success.curve", "Curve (generation=percent)");
+        add("maxtech_farms.configuration.success.curve", "Curve (stability=percent)");
         add("maxtech_farms.configuration.success.curve.tooltip",
-                "Chance a class I specimen's cycle succeeds, by generation: generation=percent pairs, linear between.");
+                "Chance a class I specimen's cycle succeeds, by stability: stability=percent pairs, linear between.");
         add("maxtech_farms.configuration.success.maxPercent", "Highest chance (%)");
         add("maxtech_farms.configuration.success.maxPercent.tooltip", "Highest chance in percent a cycle can have.");
         add("maxtech_farms.configuration.success.startII", "Start chance, class II (%)");
         add("maxtech_farms.configuration.success.startII.tooltip",
-                "Chance in percent of a generation 1 class II specimen; the curve shifts by its distance to the curve's first point.");
+                "Chance in percent of a stability 1 class II specimen; the curve shifts by its distance to the curve's first point.");
         add("maxtech_farms.configuration.success.startIII", "Start chance, class III (%)");
         add("maxtech_farms.configuration.success.startIII.tooltip",
-                "Chance in percent of a generation 1 class III specimen; the curve shifts by its distance to the curve's first point.");
+                "Chance in percent of a stability 1 class III specimen; the curve shifts by its distance to the curve's first point.");
         add("maxtech_farms.configuration.success.startIV", "Start chance, class IV (%)");
         add("maxtech_farms.configuration.success.startIV.tooltip",
-                "Chance in percent of a generation 1 class IV specimen; the curve shifts by its distance to the curve's first point.");
+                "Chance in percent of a stability 1 class IV specimen; the curve shifts by its distance to the curve's first point.");
         add("maxtech_farms.configuration.success.startV", "Start chance, class V (%)");
         add("maxtech_farms.configuration.success.startV.tooltip",
-                "Chance in percent of a generation 1 class V specimen; the curve shifts by its distance to the curve's first point.");
+                "Chance in percent of a stability 1 class V specimen; the curve shifts by its distance to the curve's first point.");
         add("maxtech_farms.configuration.rates", "Rate modes");
         add("maxtech_farms.configuration.rates.boostSpeedPercent", "Boost speed (%)");
         add("maxtech_farms.configuration.rates.boostSpeedPercent.tooltip",
@@ -531,7 +531,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("tooltip.maxtech_farms.vat_upgrade.player_kill", "Skulls and heads: %s%% per kill");
         add("tooltip.maxtech_farms.vat_upgrade.shrink", "Grows a mob too big for the cage shrunk to fit");
         add("tooltip.maxtech_farms.vat_upgrade.usage", "Goes into a gel vat; upgrades of a kind add up");
-        add("tooltip.maxtech_farms.specimen.generation", "Generation %s");
+        add("tooltip.maxtech_farms.specimen.stability", "Stability %s");
         add("tooltip.maxtech_farms.specimen.kind", "%s: %s");
         add("tooltip.maxtech_farms.specimen.no_traits", "none");
         add("tooltip.maxtech_farms.specimen.traits", "Traits: %s");

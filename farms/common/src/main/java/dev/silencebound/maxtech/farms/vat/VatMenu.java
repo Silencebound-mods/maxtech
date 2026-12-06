@@ -180,7 +180,7 @@ public final class VatMenu {
     /** The chance a cycle of {@code vat}'s specimen succeeds, in whole percent rounded down; 0 for none. */
     static int chancePercent(GelVat vat) {
         DangerClass danger = vat.dangerClass();
-        return danger == null ? 0 : CycleNumbers.chance(vat.generation(), danger) * 100 / SuccessCurve.CERTAIN;
+        return danger == null ? 0 : CycleNumbers.chance(vat.stability(), danger) * 100 / SuccessCurve.CERTAIN;
     }
 
     /** One cycle of {@code vat}'s specimen in seconds, rounded to the nearest; 0 for none. */
