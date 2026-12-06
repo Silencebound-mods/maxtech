@@ -326,14 +326,16 @@ final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEnt
         }
         // The line moves in steps of one model pixel (1/16 block in model space; the pose's scale carries it to the
         // drawn size), counted from the feet, so the mob grows row by row.
-        float scanY = QuadCut.snap(view.floorY() + built * (view.topY() - view.floorY()), view.floorY(), 1F / 16F);
+        float rawY = view.floorY() + built * (view.topY() - view.floorY());
+        float scanY = QuadCut.snap(rawY, view.floorY(), 1F / 16F);
         // The pose holds no turn (the vat turns the mob through its yaw), so a model height maps straight to the
         // drawn one.
         Matrix4f matrix = pose.last().pose();
         renderer.render(mob, mobYaw, 0F, pose, clip.over(buffers, matrix.m11() * scanY + matrix.m31()), lit);
         clip.finish();
         pose.popPose();
-        float lineY = y0 + (scanY - view.floorY()) * scale;
+        // The glowing line itself moves smoothly; only the mob's rows appear in steps.
+        float lineY = y0 + (rawY - view.floorY()) * scale;
         VertexConsumer glow = buffers.getBuffer(Sheets.translucentCullBlockSheet());
         TextureAtlasSprite white = sprite(WHITE);
         box(glow, pose.last(), white, SCAN_COLOUR, LightTexture.FULL_BRIGHT, x0 + BAR, lineY, z0 + BAR, x1 - BAR,
