@@ -321,12 +321,12 @@ public final class Showcase {
     /**
      * A small lab: hub, tube, a cow vat and an experiment bench, all owned by the player who built it. The bench's
      * Research tab shows the owner's team; {@code research.mode} is whatever the config says. The cow's 3x3x2 vat
-     * stands north of the spine with its sign in front of its middle; the bench south of it, its sign behind it.
+     * stands north of the spine with its sign a block clear of the glass; the bench south of it, its sign behind it.
      */
     private static void research(Pad pad) {
         pad.lab(WEST, 7, 8, MediumTier.BASIC, 16_000);
         pad.sign(WEST, 6, ShowcaseLabel.RESEARCH_HUB);
-        pad.vat(4, 6, "cow", ShowcaseLabel.RESEARCH_VAT);
+        pad.vatApart(4, 6, "cow", ShowcaseLabel.RESEARCH_VAT);
         ExperimentBenchBlockEntity bench = pad.entity(pad.place(6, 8, FarmsContent.EXPERIMENT_BENCH.get()),
                 ExperimentBenchBlockEntity.class);
         if (bench != null && pad.owner != null) {
@@ -488,7 +488,12 @@ public final class Showcase {
          * a sign north of the cage, in front of its middle. Returns it, or a detached stand-in when it did not form.
          */
         GelVat vat(int x, int z, String mob, ShowcaseLabel label, ItemStack... cards) {
-            return vat(x, z, false, mob, label, cards);
+            return vat(x, z, false, 0, mob, label, cards);
+        }
+
+        /** {@link #vat} with its sign a block clear of the cage, so it does not cover the mob behind the glass. */
+        GelVat vatApart(int x, int z, String mob, ShowcaseLabel label, ItemStack... cards) {
+            return vat(x, z, false, 1, mob, label, cards);
         }
 
         /**
@@ -496,10 +501,11 @@ public final class Showcase {
          * north of that spine, in front of the cage's middle.
          */
         GelVat vatSouth(int x, int z, String mob, ShowcaseLabel label, ItemStack... cards) {
-            return vat(x, z, true, mob, label, cards);
+            return vat(x, z, true, 0, mob, label, cards);
         }
 
-        private GelVat vat(int x, int z, boolean south, String mob, ShowcaseLabel label, ItemStack... cards) {
+        private GelVat vat(int x, int z, boolean south, int signGap, String mob, ShowcaseLabel label,
+                ItemStack... cards) {
             ResourceLocation id = ResourceLocation.withDefaultNamespace(mob);
             EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(id);
             Specimen specimen = Specimen.fresh(SpecimenKind.MOB, id);
@@ -518,7 +524,7 @@ public final class Showcase {
                     }
                 }
             }
-            sign(x + size.width() / 2, south ? z - 2 : z - size.width(), label);
+            sign(x + size.width() / 2, south ? z - 2 : z - size.width() - signGap, label);
             GelVat vat = VatCage.vatAt(level, pos(x, 0, z)).orElse(null);
             if (vat == null) {
                 warnings.add("no gel vat at " + pos(x, 0, z).toShortString());

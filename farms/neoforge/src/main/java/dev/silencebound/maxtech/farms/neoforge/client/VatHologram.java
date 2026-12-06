@@ -23,8 +23,8 @@ import org.joml.Vector3f;
  */
 final class VatHologram {
     /** One font pixel, in blocks. */
-    static final float PIXEL = 1F / 64F;
-    private static final int WIDTH_PIXELS = 100;
+    static final float PIXEL = 1F / 80F;
+    private static final int WIDTH_PIXELS = 120;
     /** The panel's width, in blocks. */
     static final float WIDTH = WIDTH_PIXELS * PIXEL;
     /** The tallest a panel gets, in blocks: a running vat's lines with a wrapped status line to spare. */
@@ -32,13 +32,14 @@ final class VatHologram {
     private static final int PAD = 5;
     private static final int ROW = 10;
     private static final int TITLE_ROW = 12;
-    private static final int BAR_X = 46;
-    private static final int BAR_HEIGHT = 3;
+    /** The gap between the longest bar label and the bars, which then run to the panel's right padding. */
+    private static final int BAR_GAP = 5;
+    private static final int BAR_HEIGHT = 4;
     private static final int PROGRESS_ROW = 7;
     private static final int TEXT = 0xFFD8F5EA;
     private static final int LABEL = 0xFF9CCFBD;
     private static final int FILLED = 0xE0000000 | VatView.MINT;
-    private static final int EMPTY = 0x40000000 | VatView.MINT;
+    private static final int EMPTY = 0x70000000 | VatView.MINT;
 
     /** The vertex being written; render thread only. */
     private static final Vector3f CORNER = new Vector3f();
@@ -86,6 +87,13 @@ final class VatHologram {
         int inner = WIDTH_PIXELS - 2 * PAD;
         int rowCount = 0;
         int barCount = 0;
+        int labelWidth = 0;
+        for (int i = 0; i < lines.size(); i++) {
+            if (lines.get(i).kind() == VatPanelLines.Kind.BAR) {
+                labelWidth = Math.max(labelWidth, font.width(lines.get(i).text()));
+            }
+        }
+        int barX = PAD + labelWidth + BAR_GAP;
         List<List<FormattedCharSequence>> wrapped = new ArrayList<>(lines.size());
         for (int i = 0; i < lines.size(); i++) {
             VatPanelLines.Line line = lines.get(i);
@@ -125,9 +133,9 @@ final class VatHologram {
                     out.rows[row] = line.text().getVisualOrderText();
                     out.rowY[row] = y;
                     out.rowColour[row++] = LABEL;
-                    out.barX[bar] = BAR_X;
-                    out.barY[bar] = y + 3;
-                    out.barWidth[bar] = WIDTH_PIXELS - PAD - BAR_X;
+                    out.barX[bar] = barX;
+                    out.barY[bar] = y + 2;
+                    out.barWidth[bar] = WIDTH_PIXELS - PAD - barX;
                     out.barFill[bar++] = line.bar();
                     y += ROW;
                 }

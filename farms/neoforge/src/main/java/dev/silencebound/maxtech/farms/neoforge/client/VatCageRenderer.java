@@ -41,11 +41,11 @@ import org.jspecify.annotations.Nullable;
  * Draws a gel vat over its whole cage from the core block: the gel filling the box while it holds a specimen, the
  * specimen's mob standing still in the middle of it (FM3 item 7b; shrunk with the box for a shrunk vat), the collar, a
  * lit ring along the box's bottom edges in the state colour (dim idle, mint running, amber when something keeps it from
- * running), and, while the player looks at any of the vat's blocks, its mint hologram panel ({@link VatHologram})
- * beside the box on the side facing the player. Only a filled box gets the gel, the mob and the collar; the panel shows
- * for any vat. Every other cage block draws nothing here; its bars are its baked model. Each vat keeps its
- * {@link VatView} (the mob, the panel's lines) in its block entity's render data, made again only when the vat's values
- * change, so a frame allocates nothing of its own.
+ * running), and, while the player looks at any of the vat's blocks, its mint hologram panel ({@link VatHologram}) above
+ * the box, turned to the player. Only a filled box gets the gel, the mob and the collar; the panel shows for any vat.
+ * Every other cage block draws nothing here; its bars are its baked model. Each vat keeps its {@link VatView} (the mob,
+ * the panel's lines) in its block entity's render data, made again only when the vat's values change, so a frame
+ * allocates nothing of its own.
  */
 final class VatCageRenderer implements BlockEntityRenderer<VatCageBlockEntity>, HologramPainter {
     private static final ResourceLocation GEL = MaxtechFarms.id("block/vat_gel");
@@ -56,9 +56,14 @@ final class VatCageRenderer implements BlockEntityRenderer<VatCageBlockEntity>, 
     private static final float COLLAR_SIZE = 2.0F / 16.0F;
     /** How far the collar stands out of the cage and the gel stays inside it, so neither fights the bars. */
     private static final float GAP = 0.004F;
-    /** How far the panel stands in front of the vat's front face, and beside its side edge, in blocks. */
+    /** How far the panel stands in front of the face it turns to, in blocks. */
     private static final float PANEL_FRONT = 0.1F;
-    private static final float PANEL_SIDE = 0.25F;
+    /** The gel's tint over the mob: a light wash, so the mob keeps its own colours. */
+    private static final int GEL_COLOUR = 0x60FFFFFF;
+    /** The least block light the mob is drawn with, so a vat in a dark room still shows its mob's colours. */
+    private static final int MOB_MIN_LIGHT = 12;
+    /** How far the panel stands above the box. */
+    private static final float PANEL_RISE = 0.1F;
     /** How far an untagged modded mob may be turned from the side it faces, so its model has the box's diagonal. */
     private static final float DIAGONAL = 45F;
 
@@ -99,7 +104,7 @@ final class VatCageRenderer implements BlockEntityRenderer<VatCageBlockEntity>, 
         double cx = camera.x - pos.getX();
         double cy = camera.y - pos.getY();
         double cz = camera.z - pos.getZ();
-        // The side facing the player: the panel stands beside it and the mob faces it.
+        // The side facing the player: the panel turns to it and the mob faces it.
         double dx = cx - (x0 + x1) / 2;
         double dz = cz - (z0 + z1) / 2;
         int side = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz > 0 ? 0 : 2);
@@ -108,15 +113,19 @@ final class VatCageRenderer implements BlockEntityRenderer<VatCageBlockEntity>, 
             if (VatLook.gel(look[0])) {
                 drawMob(view, poseStack, buffers, packedLight, look, yaw, x0, y0, z0, x1, z1);
                 VertexConsumer gel = buffers.getBuffer(Sheets.translucentCullBlockSheet());
-                box(gel, poseStack.last(), sprite(GEL), 0xFFFFFFFF, packedLight, x0 + GAP, y0 + GAP, z0 + GAP, x1 - GAP,
+                box(gel, poseStack.last(), sprite(GEL), GEL_COLOUR, packedLight, x0 + GAP, y0 + GAP, z0 + GAP, x1 - GAP,
                         y1 - GAP, z1 - GAP);
             }
             drawCollar(poseStack.last(), buffers, packedLight, look[0], x0, y0, z0, x1, z1);
         }
         if (panel != null) {
             long gameTime = level.getGameTime();
-            placePanel(view, side, yaw, x0, y0, z0, x1, y1, z1);
-            view.hologram.power(lookedAt(level, pos, look), gameTime);
+            placePanel(view, side, yaw, x0, z0, x1, y1, z1);
+            boolean looked = lookedAt(level, pos, look);
+            if (looked) {
+                VatOutline.show(new AABB(x0, y0, z0, x1, y1, z1).move(pos));
+            }
+            view.hologram.power(looked, gameTime);
             current = view;
             Holograms.draw(poseStack, buffers, view.hologram, cx, cy, cz, ChunkPos.asLong(pos), gameTime + partialTick,
                     this);
@@ -170,7 +179,8 @@ final class VatCageRenderer implements BlockEntityRenderer<VatCageBlockEntity>, 
         pose.scale(scale, scale, scale);
         pose.translate(-view.centreX(), -view.floorY(), -view.centreZ());
         EntityRenderer<? super Entity> renderer = entities.getRenderer(mob);
-        renderer.render(mob, mobYaw, 0F, pose, buffers, light);
+        renderer.render(mob, mobYaw, 0F, pose, buffers,
+                LightTexture.pack(Math.max(LightTexture.block(light), MOB_MIN_LIGHT), LightTexture.sky(light)));
         pose.popPose();
     }
 
@@ -193,24 +203,21 @@ final class VatCageRenderer implements BlockEntityRenderer<VatCageBlockEntity>, 
     }
 
     /**
-     * Places the panel beside the box on {@code side} (0 south, 1 east, 2 north, 3 west), in the plane just in front of
-     * that face, past the box's left edge as the player sees it, and centred on the box's height when the box is taller
-     * than the panel.
+     * Places the panel above the box, centred over the face on {@code side} (0 south, 1 east, 2 north, 3 west) and
+     * turned to it, so it never stands over the pipes and tubes beside the vat.
      */
-    private static void placePanel(VatView view, int side, float yaw, float x0, float y0, float z0, float x1, float y1,
+    private static void placePanel(VatView view, int side, float yaw, float x0, float z0, float x1, float y1,
             float z1) {
-        float w = view.panelWidth();
-        float h = view.panelHeight();
-        float aside = PANEL_SIDE + w / 2;
-        float y = y0 + Math.max(0F, (y1 - y0 - h) / 2);
-        // The viewer's left of a panel turned by yaw: -x facing south, +z east, +x north, -z west.
+        float y = y1 + PANEL_RISE;
+        float cx = (x0 + x1) / 2;
+        float cz = (z0 + z1) / 2;
         switch (side) {
-            case 0 -> view.hologram.anchor(x0 - aside, y, z1 + PANEL_FRONT);
-            case 1 -> view.hologram.anchor(x1 + PANEL_FRONT, y, z1 + aside);
-            case 2 -> view.hologram.anchor(x1 + aside, y, z0 - PANEL_FRONT);
-            default -> view.hologram.anchor(x0 - PANEL_FRONT, y, z0 - aside);
+            case 0 -> view.hologram.anchor(cx, y, z1 + PANEL_FRONT);
+            case 1 -> view.hologram.anchor(x1 + PANEL_FRONT, y, cz);
+            case 2 -> view.hologram.anchor(cx, y, z0 - PANEL_FRONT);
+            default -> view.hologram.anchor(x0 - PANEL_FRONT, y, cz);
         }
-        view.hologram.size(w, h).angles(yaw, 0F);
+        view.hologram.size(view.panelWidth(), view.panelHeight()).angles(yaw, 0F);
     }
 
     /** Whether the player's crosshair is on one of the vat's cage blocks. */
@@ -237,9 +244,9 @@ final class VatCageRenderer implements BlockEntityRenderer<VatCageBlockEntity>, 
         double x = pos.getX() + look[1];
         double y = pos.getY() + look[2];
         double z = pos.getZ() + look[3];
-        // The panel stands up to its width beside the box and may be taller than it.
-        double reach = PANEL_SIDE + VatHologram.WIDTH + PANEL_FRONT;
-        return new AABB(x - reach, y, z - reach, x + look[4] + reach, y + Math.max(look[5], VatHologram.MAX_HEIGHT),
+        // The panel stands above the box, up to its width wide around the box's middle and in front of its faces.
+        double reach = VatHologram.WIDTH / 2 + PANEL_FRONT;
+        return new AABB(x - reach, y, z - reach, x + look[4] + reach, y + look[5] + PANEL_RISE + VatHologram.MAX_HEIGHT,
                 z + look[6] + reach).inflate(GAP);
     }
 
