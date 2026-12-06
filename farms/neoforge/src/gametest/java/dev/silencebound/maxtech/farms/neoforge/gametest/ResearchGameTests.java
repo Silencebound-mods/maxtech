@@ -315,7 +315,7 @@ public final class ResearchGameTests {
         ServerPlayer player = RollGameTests.player(helper);
         try {
             helper.setBlock(RollGameTests.HUB, Blocks.STONE);
-            RollGameTests.use(helper, player, new ItemStack(FarmsContent.VAT_CAGE_ITEM.get()), RollGameTests.HUB);
+            RollGameTests.use(helper, player, new ItemStack(FarmsContent.VAT_CONTROLLER_ITEM.get()), RollGameTests.HUB);
             GelVat vat = RollGameTests.vat(helper, RollGameTests.HUB.above());
             helper.assertValueEqual(vat.ownerRecord().owner(), player.getUUID(), "owner of a placed vat");
         } finally {

@@ -3,6 +3,8 @@ package dev.silencebound.maxtech.farms.vat;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
+import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
+import dev.silencebound.maxtech.lib.api.multiblock.ConflictRule;
 import dev.silencebound.maxtech.lib.api.multiblock.CoreMode;
 import dev.silencebound.maxtech.lib.api.multiblock.FreeForm;
 import dev.silencebound.maxtech.lib.api.multiblock.FreeFormPreview;
@@ -18,28 +20,39 @@ import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongList;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
+import java.util.function.BiConsumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The gel vat's multiblock (FM3 item 7a) on Lib's {@code lib.api.multiblock}: {@link VatCageBlock}s joined face to
- * face, the core elected (any block can hold the vat; two cages that touch merge into the one placed first; a broken
- * core hands over to another block). The {@link GelVat} is the multiblock's state, saved with the core. A fill takes at
- * most {@code vat.maxSize} cubed blocks; more belong to no vat. This class's logic keeps the vat's bounds, moves or
- * drops what a vat held when it merges into another, drops it when its last block breaks (that block's item keeps the
- * vat's settings, {@link VatSettings}), and has the lab tubes beside a changed cage look again, so a lab finds the vat
- * that now stands there. Server thread.
+ * The gel vat's multiblock on Lib's {@code lib.api.multiblock}: one {@link VatControllerBlock} with
+ * {@link VatCageBlock}s joined face to face (owner 2026-12-06). The controller is the designated core and holds the
+ * {@link GelVat}, Lib's state for the multiblock, saved with it; cages that reach no controller belong to no vat, and
+ * two controllers reaching the same cages are a conflict in which neither works ({@link ConflictRule#NONE_WORK}). A
+ * fill takes at most {@code vat.maxSize} cubed blocks; more belong to no vat. This class's logic keeps the vat's
+ * bounds, facing and formed state, and has the lab tubes beside a changed block look again, so a lab finds the vat that
+ * now stands there. The blocks' clicks are here too, the same on cage and controller. Server thread.
  */
 public final class VatCage {
-    /** The vat's multiblock type: elected cores, members and the vat saved, connected textures. */
+    /** The vat's multiblock type: designated cores, members and the vat saved, connected textures for the cages. */
     public static final MultiblockType<GelVat> TYPE = FreeForm
-            .<GelVat>builder(MaxtechFarms.id("gel_vat"), VatCage::role).core(CoreMode.ELECTED).ceiling(VatCage::ceiling)
-            .saveState(GelVat.CODEC).logic(new Logic()).connectedTextures().build(GelVat::new);
+            .<GelVat>builder(MaxtechFarms.id("gel_vat"), VatCage::role).core(CoreMode.DESIGNATED)
+            .conflict(ConflictRule.NONE_WORK).ceiling(VatCage::ceiling).saveState(GelVat.CODEC).logic(new Logic())
+            .connectedTextures().build(GelVat::new);
 
     /**
      * The preview while a cage block is held: free cells inside the box the specimen needs (any cell for an empty vat),
@@ -51,6 +64,11 @@ public final class VatCage {
                 vat.need().ifPresent(out::need);
             }).build();
 
+    /** Lang key of the line a loose cage block shows when clicked: it belongs to no vat. */
+    public static final String NO_CONTROLLER_KEY = "message.maxtech_farms.gel_vat.no_controller";
+
+    private static final BiConsumer<ServerPlayer, GelVat> OPEN_SCREEN = VatMenu::open;
+    private static volatile BiConsumer<ServerPlayer, GelVat> screenOpener = OPEN_SCREEN;
     /** The level Lib's events for this type are about, set around every call into Lib. */
     private static @Nullable ServerLevel acting;
 
@@ -58,7 +76,16 @@ public final class VatCage {
     }
 
     private static MemberRole role(BlockState state) {
-        return state.getBlock() instanceof VatCageBlock ? MemberRole.MEMBER : MemberRole.NONE;
+        Block block = state.getBlock();
+        if (block instanceof VatControllerBlock) {
+            return MemberRole.CORE;
+        }
+        return block instanceof VatCageBlock ? MemberRole.MEMBER : MemberRole.NONE;
+    }
+
+    /** Whether {@code state} is a block of a vat: a cage or a controller. */
+    public static boolean isVatBlock(BlockState state) {
+        return role(state) != MemberRole.NONE;
     }
 
     private static int ceiling() {
@@ -66,12 +93,17 @@ public final class VatCage {
         return side * side * side;
     }
 
-    /** The live vat the block at {@code pos} belongs to; empty when none, on a client, or while its core is away. */
+    /**
+     * The live vat the block at {@code pos} belongs to: a controller's own, else the vat of the oldest controller its
+     * cage reaches; empty when none, on a client, or while its controller is away.
+     */
     public static Optional<GelVat> vatAt(Level level, BlockPos pos) {
         if (level.isClientSide()) {
             return Optional.empty();
         }
-        return Multiblocks.find(TYPE, level, pos).map(Multiblock::state).filter(GelVat::isAlive);
+        Optional<Multiblock<GelVat>> own = Multiblocks.core(TYPE, level, pos);
+        return (own.isPresent() ? own : Multiblocks.find(TYPE, level, pos)).map(Multiblock::state)
+                .filter(GelVat::isAlive);
     }
 
     /** {@link Multiblocks#onPlace}, with the events about {@code level}. */
@@ -81,6 +113,24 @@ public final class VatCage {
             Multiblocks.onPlace(TYPE, level, pos);
         } finally {
             acting = previous;
+        }
+    }
+
+    /**
+     * A controller was placed: Lib has it now. A controller placed into a box another controller holds hears no event
+     * (it starts in a conflict), so it learns its place here; a block entity that exists by now hands over what the
+     * placement brought.
+     */
+    static void controllerPlaced(ServerLevel level, BlockPos pos) {
+        onPlace(level, pos);
+        Multiblock<GelVat> multiblock = Multiblocks.core(TYPE, level, pos).orElse(null);
+        if (multiblock == null) {
+            return;
+        }
+        GelVat vat = place(level, multiblock);
+        VatControllerBlockEntity controller = entity(level, multiblock.core());
+        if (controller != null) {
+            controller.claim(vat);
         }
     }
 
@@ -105,8 +155,8 @@ public final class VatCage {
     }
 
     /**
-     * {@link MultiblockCore#onLoad}: a loaded core puts its saved vat back, which may merge; then the vat learns where
-     * it is and reads its bounds.
+     * {@link MultiblockCore#onLoad}: a loaded controller puts its saved vat back; then the vat learns where it is and
+     * reads its bounds.
      */
     static void load(ServerLevel level, BlockPos pos, MultiblockCore<GelVat> core) {
         ServerLevel previous = enter(level);
@@ -129,66 +179,42 @@ public final class VatCage {
         return previous;
     }
 
-    /** Tells {@code multiblock}'s vat its level, core and bounds. */
+    /** Tells {@code multiblock}'s vat its level, controller, facing, bounds and whether it works. */
     private static GelVat place(ServerLevel level, Multiblock<GelVat> multiblock) {
         GelVat vat = multiblock.state();
         vat.attach(level, multiblock.core());
-        vat.reshaped(multiblock.members());
+        vat.reshaped(multiblock.members(), facing(level, multiblock.core()), multiblock.formed());
         return vat;
+    }
+
+    /** The way the controller at {@code core} faces; north when its chunk is away or the block is gone. */
+    private static Direction facing(ServerLevel level, long core) {
+        BlockPos at = BlockPos.of(core);
+        if (!level.isLoaded(at)) {
+            return Direction.NORTH;
+        }
+        BlockState state = level.getBlockState(at);
+        return state.getBlock() instanceof VatControllerBlock
+                ? state.getValue(VatControllerBlock.FACING)
+                : Direction.NORTH;
     }
 
     /**
      * Sends {@code vat}'s look ({@link VatLook}) and, when {@code panelChanged}, its panel ({@link VatPanel}) with its
-     * core block; the core's block entity may not exist yet (a block placed right now), and then its load sends it.
+     * controller; the controller's block entity may not exist yet (a block placed right now), and then its load sends
+     * it.
      */
     static void showLook(ServerLevel level, GelVat vat, boolean panelChanged) {
-        VatCageBlockEntity cage = entity(level, vat.core());
-        if (cage != null) {
-            cage.showLook(vat, panelChanged);
+        VatControllerBlockEntity controller = entity(level, vat.core());
+        if (controller != null) {
+            controller.showLook(vat, panelChanged);
         }
     }
 
-    /** Has the lab tubes beside every block of the vat whose core is at {@code core} look again. */
+    /** Has the lab tubes beside every block of the vat whose controller is at {@code core} look again. */
     static void tubesLookAgain(ServerLevel level, long core) {
         Multiblocks.core(TYPE, level, BlockPos.of(core))
                 .ifPresent(multiblock -> tubesBeside(level, multiblock.members()));
-    }
-
-    /**
-     * A vat nobody owns goes to the first player kept as placer by the blocks at {@code positions}. A new vat
-     * ({@code formed}) takes the settings the first of those blocks' items carried; a vat that stood before keeps its
-     * own, and the blocks forget theirs.
-     */
-    private static void claimPlacers(ServerLevel level, GelVat vat, LongCollection positions, boolean formed) {
-        boolean settled = !formed;
-        for (LongIterator it = positions.iterator(); it.hasNext();) {
-            VatCageBlockEntity cage = entity(level, it.nextLong());
-            if (cage == null) {
-                continue;
-            }
-            UUID placer = cage.takePlacer();
-            if (placer != null && !vat.ownerRecord().isOwned()) {
-                vat.setOwner(GelVat.ownedBy(placer));
-            }
-            VatSettings settings = cage.takePlacedSettings();
-            if (settings != null && !settled) {
-                vat.applySettings(settings);
-                settled = true;
-            }
-        }
-    }
-
-    /**
-     * A block placed with settings into a vat that formed before {@code setPlacedBy} (a placement without NeoForge's
-     * block snapshots): a vat of only that block takes them, a larger one keeps its own. Without a vat yet (a player's
-     * placement) the block keeps them until its vat forms.
-     */
-    static void placedWith(ServerLevel level, BlockPos pos, VatCageBlockEntity cage) {
-        Multiblock<GelVat> multiblock = Multiblocks.find(TYPE, level, pos).orElse(null);
-        VatSettings settings = multiblock == null ? null : cage.takePlacedSettings();
-        if (multiblock != null && settings != null && multiblock.size() == 1) {
-            multiblock.state().applySettings(settings);
-        }
     }
 
     private static void tubesBeside(ServerLevel level, LongCollection positions) {
@@ -198,16 +224,79 @@ public final class VatCage {
     }
 
     /**
-     * The cage block entity at {@code pos} if its chunk is loaded and it exists; never makes one (a block placed right
-     * now gets its block entity only after its {@code onPlace}).
+     * The controller block entity at {@code pos} if its chunk is loaded and it exists; never makes one (a block placed
+     * right now gets its block entity only after its {@code onPlace}).
      */
-    static @Nullable VatCageBlockEntity entity(ServerLevel level, long pos) {
+    static @Nullable VatControllerBlockEntity entity(ServerLevel level, long pos) {
         BlockPos at = BlockPos.of(pos);
         if (!level.isLoaded(at)) {
             return null;
         }
         return level.getChunkAt(at).getBlockEntity(at,
-                LevelChunk.EntityCreationType.CHECK) instanceof VatCageBlockEntity cage ? cage : null;
+                LevelChunk.EntityCreationType.CHECK) instanceof VatControllerBlockEntity controller ? controller : null;
+    }
+
+    /**
+     * Replaces what a use that opens the vat's screen does, or restores it with null: GameTests record the opening
+     * instead, since Lib refuses to send a menu's values to a mock player. Server thread.
+     */
+    @VisibleForTesting
+    public static void openScreenWith(@Nullable BiConsumer<ServerPlayer, GelVat> opener) {
+        screenOpener = opener == null ? OPEN_SCREEN : opener;
+    }
+
+    /** A click with {@code stack} on a vat block: a specimen goes into an empty vat. */
+    static ItemInteractionResult useItemOn(ItemStack stack, Level level, BlockPos pos, Player player) {
+        if (!(stack.getItem() instanceof SpecimenItem)) {
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+        if (level.isClientSide()) {
+            return ItemInteractionResult.SUCCESS;
+        }
+        GelVat vat = vatAt(level, pos).orElse(null);
+        if (vat == null) {
+            player.displayClientMessage(Component.translatable(NO_CONTROLLER_KEY), true);
+            return ItemInteractionResult.SUCCESS;
+        }
+        if (!vat.specimen().isEmpty()) {
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+        if (!GelVat.accepts(stack)) {
+            player.displayClientMessage(Component.translatable("message.maxtech_farms.gel_vat.refused"), true);
+            return ItemInteractionResult.SUCCESS;
+        }
+        // The specimen moves into the vat, in creative too: it is a culture, not a material.
+        vat.insert(stack);
+        stack.shrink(1);
+        // Says at once when the cage is not the vat the specimen needs.
+        vat.need().ifPresent(need -> player.displayClientMessage(need.text(), true));
+        return ItemInteractionResult.SUCCESS;
+    }
+
+    /**
+     * A click with an empty hand on a vat block: sneaking takes the specimen out, otherwise the vat's screen opens; a
+     * cage of no vat says it needs a controller.
+     */
+    static InteractionResult useWithoutItem(Level level, BlockPos pos, Player player) {
+        if (!player.getMainHandItem().isEmpty()) {
+            return InteractionResult.PASS;
+        }
+        if (level.isClientSide()) {
+            return InteractionResult.SUCCESS;
+        }
+        GelVat vat = vatAt(level, pos).orElse(null);
+        if (vat == null) {
+            player.displayClientMessage(Component.translatable(NO_CONTROLLER_KEY), true);
+            return InteractionResult.SUCCESS;
+        }
+        if (player.isSecondaryUseActive() && !vat.specimen().isEmpty()) {
+            player.setItemInHand(InteractionHand.MAIN_HAND, vat.take());
+            return InteractionResult.SUCCESS;
+        }
+        if (player instanceof ServerPlayer server) {
+            screenOpener.accept(server, vat);
+        }
+        return InteractionResult.SUCCESS;
     }
 
     private static boolean open(ServerLevel level, Multiblock<GelVat> multiblock, long cell) {
@@ -234,87 +323,51 @@ public final class VatCage {
     }
 
     /**
-     * Farms' side of Lib's events: every change reads the vat's bounds again and has the tubes beside it look again; a
-     * vat that merges into another moves what it held into the survivor when that holds nothing and drops it at its
-     * core otherwise; one whose last block breaks drops what it held, and the block's item keeps its settings; a cage
-     * split off is a new, empty vat of the same owner.
+     * Farms' side of Lib's events: every change reads the vat's bounds, facing and formed state again and has the tubes
+     * beside it look again; a vat that forms takes what its controller's placement brought. A broken controller has
+     * dropped its vat's contents before Lib hears of it ({@link VatControllerBlock}), so a dead vat is skipped.
      */
     private static final class Logic implements MultiblockLogic<GelVat> {
         @Override
         public void formed(Multiblock<GelVat> multiblock) {
             ServerLevel level = acting;
-            if (level != null) {
-                claimPlacers(level, place(level, multiblock), multiblock.members(), true);
-                tubesBeside(level, multiblock.members());
+            if (level == null || !multiblock.state().isAlive()) {
+                return;
             }
+            GelVat vat = place(level, multiblock);
+            VatControllerBlockEntity controller = entity(level, multiblock.core());
+            if (controller != null) {
+                controller.claim(vat);
+            }
+            tubesBeside(level, multiblock.members());
         }
 
         @Override
         public void changed(Multiblock<GelVat> multiblock, LongList added, LongList removed) {
             ServerLevel level = acting;
             if (level != null) {
-                claimPlacers(level, place(level, multiblock), added, false);
+                if (multiblock.state().isAlive()) {
+                    place(level, multiblock);
+                }
                 tubesBeside(level, added);
                 tubesBeside(level, removed);
             }
         }
 
         @Override
-        public void merged(Multiblock<GelVat> survivor, Multiblock<GelVat> absorbed) {
-            ServerLevel level = acting;
-            if (level == null) {
-                return;
-            }
-            GelVat gone = absorbed.state();
-            if (gone != survivor.state()) {
-                gone.attach(level, absorbed.core());
-                gone.moveContentsInto(survivor.state());
-                gone.dropContents(level, BlockPos.of(absorbed.core()));
-                gone.kill();
-                VatCageBlockEntity cage = entity(level, absorbed.core());
-                if (cage != null) {
-                    cage.showLook(null);
-                }
-            }
-            claimPlacers(level, place(level, survivor), survivor.members(), false);
-            tubesBeside(level, survivor.members());
-        }
-
-        @Override
         public void split(Multiblock<GelVat> original, List<Multiblock<GelVat>> parts) {
             ServerLevel level = acting;
-            GelVat vat = original.state();
-            for (int i = 0; i < parts.size(); i++) {
-                GelVat part = parts.get(i).state();
-                if (part != vat) {
-                    part.inherit(vat);
-                }
-            }
-            if (level != null) {
+            if (level != null && original.state().isAlive()) {
                 place(level, original);
                 tubesBeside(level, original.members());
             }
         }
 
+        /** A conflict: the vat stops and says why; its contents stay with its controller. */
         @Override
         public void unformed(Multiblock<GelVat> multiblock) {
             ServerLevel level = acting;
-            GelVat vat = multiblock.state();
-            if (level != null) {
-                vat.attach(level, multiblock.core());
-                vat.dropContents(level, BlockPos.of(multiblock.core()));
-                VatCageBlockEntity cage = entity(level, multiblock.core());
-                if (cage != null) {
-                    cage.keepSettings(vat);
-                }
-            }
-            vat.kill();
-        }
-
-        @Override
-        public void coreMoved(Multiblock<GelVat> multiblock, long oldCore) {
-            ServerLevel level = acting;
-            if (level != null) {
+            if (level != null && multiblock.state().isAlive()) {
                 place(level, multiblock);
             }
         }

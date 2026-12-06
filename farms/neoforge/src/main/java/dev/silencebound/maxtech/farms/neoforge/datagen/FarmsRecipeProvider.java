@@ -91,6 +91,11 @@ final class FarmsRecipeProvider extends RecipeProvider {
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, FarmsContent.VAT_CAGE_ITEM.get(), 4).pattern("NGN")
                 .pattern("G G").pattern("NGN").define('G', Tags.Items.GLASS_BLOCKS).define('N', Tags.Items.NUGGETS_IRON)
                 .unlockedBy("has_lab_tube", has(LabTubes.TUBE.item().get())).save(output);
+        // Cheap like the cage: two iron ingots, glass and redstone for the screen.
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, FarmsContent.VAT_CONTROLLER_ITEM.get()).pattern("IGI")
+                .pattern("NRN").define('I', Tags.Items.INGOTS_IRON).define('G', Tags.Items.GLASS_BLOCKS)
+                .define('N', Tags.Items.NUGGETS_IRON).define('R', Tags.Items.DUSTS_REDSTONE)
+                .unlockedBy("has_vat_cage", has(FarmsContent.VAT_CAGE_ITEM.get())).save(output);
         canister(output, FarmsContent.CANISTER_SMALL.get(), Tags.Items.INGOTS_IRON);
         canister(output, FarmsContent.CANISTER_MEDIUM.get(), Tags.Items.INGOTS_GOLD);
         canister(output, FarmsContent.CANISTER_LARGE.get(), Tags.Items.GEMS_DIAMOND);

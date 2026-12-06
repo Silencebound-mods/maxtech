@@ -2,6 +2,9 @@ package dev.silencebound.maxtech.farms.neoforge.datagen;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.dev.Showcase;
+import dev.silencebound.maxtech.farms.vat.GelVat;
+import dev.silencebound.maxtech.farms.vat.VatCage;
+import dev.silencebound.maxtech.farms.vat.VatControllerBlock;
 import dev.silencebound.maxtech.farms.vat.VatPanelLines;
 import dev.silencebound.maxtech.farms.vat.VatReadings;
 import net.minecraft.data.PackOutput;
@@ -21,6 +24,10 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("block.maxtech_farms.advanced_medium", "Advanced Medium");
         add("block.maxtech_farms.fluid_port", "Lab Fluid Port");
         add("block.maxtech_farms.vat_cage", "Gel Vat Cage");
+        add("block.maxtech_farms.vat_controller", "Gel Vat Controller");
+        add(VatControllerBlock.PLACE_HINT_KEY,
+                "One per vat: at the lower centre of one side of the cage, screen out; the vat faces that way");
+        add(VatControllerBlock.SETTINGS_HINT_KEY, "Keeps its vat's drop filter and rate");
         add("block.maxtech_farms.lab_hub", "Lab Hub");
         add("block.maxtech_farms.lab_tube", "Lab Tube");
         add("block.maxtech_farms.mixer", "Mixer");
@@ -137,6 +144,13 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("gui.maxtech_farms.gel_vat.class.iv", "Danger class: IV");
         add("gui.maxtech_farms.gel_vat.class.v", "Danger class: V");
         add("gui.maxtech_farms.gel_vat.status.empty", "No specimen");
+        add("gui.maxtech_farms.gel_vat.status.two_controllers", "Two controllers: a vat takes one");
+        add("gui.maxtech_farms.gel_vat.status.controller_place",
+                "Controller off place: lower centre of a side, screen out");
+        add(GelVat.NEEDS_ONE_CONTROLLER_KEY, "Two controllers reach this cage: a vat takes one");
+        add(GelVat.NEEDS_CONTROLLER_PLACE_KEY,
+                "The controller goes at the lower centre of a side, its screen facing out");
+        add(VatCage.NO_CONTROLLER_KEY, "This cage needs a gel vat controller at the lower centre of one side");
         add("gui.maxtech_farms.gel_vat.status.needs_shrink", "Mob too big: needs a shrink card");
         add("gui.maxtech_farms.gel_vat.status.wrong_size", "Cage is the wrong size for the mob");
         add("gui.maxtech_farms.gel_vat.need.size", "%s needs %s");

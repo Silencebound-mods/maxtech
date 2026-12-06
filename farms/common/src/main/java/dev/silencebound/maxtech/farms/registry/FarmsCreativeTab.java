@@ -30,6 +30,7 @@ public final class FarmsCreativeTab {
                         output.accept(FarmsContent.FLUID_PORT_ITEM.get());
                         output.accept(LabTubes.TUBE.item().get());
                         output.accept(FarmsContent.VAT_CAGE_ITEM.get());
+                        output.accept(FarmsContent.VAT_CONTROLLER_ITEM.get());
                         output.accept(FarmsContent.MIXER_ITEM.get());
                         output.accept(FarmsContent.EXPERIMENT_BENCH_ITEM.get());
                         output.accept(FarmsContent.CANISTER_SMALL.get());

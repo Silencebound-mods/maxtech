@@ -7,6 +7,7 @@ import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.sampler.SamplerUpgrades;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
 import dev.silencebound.maxtech.lib.neoforge.api.client.conduit.ConduitItemModels;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.PackOutput;
 import net.minecraft.world.level.block.Block;
@@ -60,6 +61,21 @@ final class FarmsModelProvider {
                     .texture("particle", modLoc("block/vat_cage")).texture("frames", modLoc("block/vat_cage"))
                     .customLoader(Connected::new).end();
             simpleBlockWithItem(FarmsContent.VAT_CAGE.get(), cage);
+            // The controller (1A): a flush panel three pixels deep on the cell's north side, the screen on its face;
+            // the rest of the cell is the vat's inside. The renderer adds the lit icon and status light.
+            BlockModelBuilder controller = models().getBuilder("vat_controller")
+                    .parent(models().getExistingFile(mcLoc("block/block")))
+                    .texture("particle", modLoc("block/vat_controller_side"))
+                    .texture("front", modLoc("block/vat_controller_front"))
+                    .texture("side", modLoc("block/vat_controller_side")).element().from(0, 0, 0).to(16, 16, 3)
+                    .allFaces((side, face) -> {
+                        face.texture(side == Direction.NORTH ? "#front" : "#side");
+                        if (side == Direction.NORTH) {
+                            face.cullface(Direction.NORTH);
+                        }
+                    }).end();
+            horizontalBlock(FarmsContent.VAT_CONTROLLER.get(), controller);
+            simpleBlockItem(FarmsContent.VAT_CONTROLLER.get(), controller);
             // Particle-only blocks: a fluid block draws nothing of its own, its particle is water's.
             fluid(NutrientFluids.BASIC_BLOCK.get());
             fluid(NutrientFluids.ENRICHED_BLOCK.get());

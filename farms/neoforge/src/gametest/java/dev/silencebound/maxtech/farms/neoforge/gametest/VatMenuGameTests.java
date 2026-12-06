@@ -7,7 +7,7 @@ import dev.silencebound.maxtech.farms.lab.LabRolls;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
-import dev.silencebound.maxtech.farms.vat.VatCageBlock;
+import dev.silencebound.maxtech.farms.vat.VatCage;
 import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.farms.vat.VatClassLine;
 import dev.silencebound.maxtech.farms.vat.VatMenu;
@@ -172,6 +172,7 @@ public final class VatMenuGameTests {
         vat.setSpecimen(RollGameTests.specimen("cow"));
         helper.assertValueEqual(VatStatus.of(vat), VatStatus.NO_LAB, "no lab");
         RollGameTests.lab(helper, 0, 5000);
+        GelVat[] big = new GelVat[1];
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.lab().isPresent(), "joined"))
                 .thenExecute(() -> {
                     helper.assertValueEqual(VatStatus.of(vat), VatStatus.NO_MEDIUM, "no medium");
@@ -181,18 +182,16 @@ public final class VatMenuGameTests {
                     helper.assertValueEqual(VatStatus.of(vat), VatStatus.RUNNING, "culturing");
                     vat.setSpecimen(RollGameTests.specimen("warden"));
                     helper.assertValueEqual(VatStatus.of(vat), VatStatus.WRONG_SIZE, "a warden in 1x1x1");
-                    // A warden is 3x3x4 (its model); the box grows north and east from the vat's block.
-                    for (int y = 0; y < 4; y++) {
-                        for (int x = 0; x < 3; x++) {
-                            for (int z = 0; z < 3; z++) {
-                                if (x + y + z > 0) {
-                                    helper.setBlock(VAT.offset(x, y, -z), FarmsContent.VAT_CAGE.get());
-                                }
-                            }
-                        }
-                    }
-                    helper.assertValueEqual(VatStatus.of(vat), VatStatus.CLASS_TOO_HIGH, "a warden in basic medium");
-                }).thenSucceed();
+                    // A warden is 3x3x4 (its model): a new box north and east of the tube, its controller in the
+                    // middle of its south side.
+                    vat.take();
+                    GelVat warden = RollGameTests.cage(helper, VAT, 3, 4, 1, -1);
+                    warden.setSpecimen(RollGameTests.specimen("warden"));
+                    big[0] = warden;
+                }).thenWaitUntil(() -> helper.assertTrue(big[0] != null && big[0].lab().isPresent(), "joined"))
+                .thenExecute(() -> helper.assertValueEqual(VatStatus.of(big[0]), VatStatus.CLASS_TOO_HIGH,
+                        "a warden in basic medium"))
+                .thenSucceed();
     }
 
     /** Ghost slot and tag clicks with a carried item, the mode toggle and a clear all reach the vat. */
@@ -224,7 +223,7 @@ public final class VatMenuGameTests {
         ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
                 .makeMockServerPlayerInLevel(helper);
         List<GelVat> opened = new ArrayList<>();
-        VatCageBlock.openScreenWith((who, which) -> opened.add(which));
+        VatCage.openScreenWith((who, which) -> opened.add(which));
         try {
             use(helper, player);
             helper.assertValueEqual(opened, List.of(vat), "screens opened by an empty hand");
@@ -233,7 +232,7 @@ public final class VatMenuGameTests {
             helper.assertValueEqual(opened.size(), 1, "sneaking opens nothing");
             helper.assertTrue(vat.specimen().isEmpty(), "taken out");
         } finally {
-            VatCageBlock.openScreenWith(null);
+            VatCage.openScreenWith(null);
             helper.getLevel().getServer().getPlayerList().remove(player);
         }
         helper.succeed();
