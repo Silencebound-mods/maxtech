@@ -107,6 +107,9 @@ public final class VatSizeTool {
         }
         ModelBounds bounds = new ModelBounds();
         Map<String, List<String>> tags = new TreeMap<>();
+        // The default cap, so the shipped tags do not depend on this dev game's config.
+        int cap = FarmsServerConfig.vatMaxSizeDefault();
+        int measured = 0;
         for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
             ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(type);
             if (!id.getNamespace().equals(ResourceLocation.DEFAULT_NAMESPACE)) {
@@ -121,6 +124,7 @@ public final class VatSizeTool {
                 LOG.warn("[vat_sizes] {}: nothing drawn", id);
                 continue;
             }
+            measured++;
             float hitWidth = type.getWidth();
             float hitHeight = type.getHeight();
             VatSize hitbox = VatSize.of(hitWidth, hitHeight);
@@ -130,10 +134,15 @@ public final class VatSizeTool {
             VatSize model = VatSize.of(Math.max(hitWidth, footprint - SLACK), height);
             LOG.info("[vat_sizes] {}: hitbox {} x {} ({}), model {} x {} x {} high ({})", id, hitWidth, hitHeight,
                     hitbox.text(), bounds.maxX() - bounds.minX(), bounds.maxZ() - bounds.minZ(), tall, model.text());
-            if (!hitbox.fits(FarmsServerConfig.vatMaxSize()) || model.equals(hitbox)) {
+            logBaby(minecraft, level, bounds, type, id);
+            if (!hitbox.fits(cap) || model.equals(hitbox)) {
                 continue;
             }
             tags.computeIfAbsent(model.text(), key -> new ArrayList<>()).add(id.toString());
+        }
+        if (measured == 0) {
+            // Renderers not ready: keep the shipped tags rather than delete them all.
+            return "vat_sizes measured no mob; the tags are unchanged";
         }
         try {
             write(Path.of(out), tags);
@@ -142,6 +151,24 @@ public final class VatSizeTool {
             return "vat_sizes failed: " + e.getMessage();
         }
         return "vat_sizes wrote " + tags + " to " + out;
+    }
+
+    /** Logs the model size of {@code type}'s baby, for comparing babies with their adults' tags. */
+    private static void logBaby(Minecraft minecraft, Level level, ModelBounds bounds, EntityType<?> type,
+            ResourceLocation id) {
+        if (!(type.create(level) instanceof Mob baby)) {
+            return;
+        }
+        baby.setBaby(true);
+        if (!baby.isBaby()) {
+            return;
+        }
+        face(baby);
+        if (bounds.measure(minecraft.getEntityRenderDispatcher(), baby, 0F)) {
+            LOG.info("[vat_sizes] {} baby: hitbox {} x {}, model {} x {} x {} high", id, baby.getBbWidth(),
+                    baby.getBbHeight(), bounds.maxX() - bounds.minX(), bounds.maxZ() - bounds.minZ(),
+                    bounds.maxY() - bounds.minY());
+        }
     }
 
     /** Turns {@code entity} to face south, as {@link VatView#face} turns a vat's mob. */

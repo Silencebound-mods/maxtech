@@ -418,7 +418,7 @@ public final class VatCageGameTests {
      * Vats are sized by the mob's model where Farms' tags say so: Farms ships the cow in {@code vat_size/3x3x2} (the
      * test pack takes it out again, see {@link #sizeOverride}), and a pig, whose 0.9 wide hitbox is a 1x1x1 box but
      * whose model is 1.5 long, is a 3x3x1 vat: a one-block cage is the wrong size. A spider, which no tag names, gets
-     * its hitbox rounded up to an odd width, 1.4 to 3x3x1; a zombie, 0.6 x 1.95, 1x1x2.
+     * its hitbox rounded up to an odd width, 1.4 to 3x3x1; a pack tag's even width rounds up the same way.
      */
     private static void modelSize(GameTestHelper helper) {
         helper.assertTrue(shipped(helper, "3x3x2").contains("minecraft:cow"), "Farms ships the cow as 3x3x2");
@@ -434,8 +434,8 @@ public final class VatCageGameTests {
         clear(helper);
         helper.assertTrue(VatSizes.override(EntityType.SPIDER).isEmpty(), "no tag names the spider");
         helper.assertValueEqual(RollGameTests.sizeOf("spider"), new VatSize(3, 1), "a spider's size");
-        helper.assertTrue(VatSizes.override(EntityType.ZOMBIE).isEmpty(), "no tag names the zombie");
-        helper.assertValueEqual(RollGameTests.sizeOf("zombie"), new VatSize(1, 2), "a zombie's size");
+        // The test pack tags the rabbit 2x2x1: an even width from a pack rounds up to odd too.
+        helper.assertValueEqual(RollGameTests.sizeOf("rabbit"), new VatSize(3, 1), "a pack's 2x2x1 rabbit");
         GelVat pig = RollGameTests.vatAt(helper, VAT, "pig");
         helper.assertTrue(pig.fits(), "a pig fits 3x3x1");
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(pig.nextRoll() >= 0, "the pig's cycle started"))

@@ -388,6 +388,11 @@ public final class FarmsServerConfig {
         return loadedInt(VAT_MAX_SIZE, "vat.maxSize");
     }
 
+    /** The default of {@code vat.maxSize}, whatever this game's config says. */
+    public static int vatMaxSizeDefault() {
+        return CONFIG.intDefault("vat.maxSize");
+    }
+
     /** Most gel vats one lab rolls ({@code limits.maxVatsPerLab}); 0 is no limit. */
     public static int limitsMaxVatsPerLab() {
         return loadedInt(LIMITS_MAX_VATS, "limits.maxVatsPerLab");

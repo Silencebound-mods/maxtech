@@ -75,6 +75,11 @@ final class ModelBounds implements MultiBufferSource, VertexConsumer {
         return any ? maxZ : 0F;
     }
 
+    /** The longer side of the measured footprint, in blocks; 0 when nothing was drawn. */
+    float footprint() {
+        return Math.max(maxX() - minX(), maxZ() - minZ());
+    }
+
     @Override
     public VertexConsumer getBuffer(RenderType type) {
         return this;

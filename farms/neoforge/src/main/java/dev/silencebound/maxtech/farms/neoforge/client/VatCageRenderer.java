@@ -59,7 +59,7 @@ final class VatCageRenderer implements BlockEntityRenderer<VatCageBlockEntity>, 
     /** How far the panel stands in front of the vat's front face, and beside its side edge, in blocks. */
     private static final float PANEL_FRONT = 0.1F;
     private static final float PANEL_SIDE = 0.25F;
-    /** How far an untagged modded mob is turned from the side it faces, so its model has the box's diagonal. */
+    /** How far an untagged modded mob may be turned from the side it faces, so its model has the box's diagonal. */
     private static final float DIAGONAL = 45F;
 
     private final EntityRenderDispatcher entities;
@@ -136,13 +136,22 @@ final class VatCageRenderer implements BlockEntityRenderer<VatCageBlockEntity>, 
     /**
      * The specimen's mob, standing still with its drawn model centred over the box's floor (not its feet: a cow's head
      * reaches far in front of them), scaled down only for a box smaller than the mob's size (a shrink card, a pack's
-     * smaller tag). An untagged modded mob stands turned by 45 degrees, where its box is widest.
+     * smaller tag). An untagged modded mob stands turned by 45 degrees, where its box is widest, when its model is
+     * narrower that way.
      */
     private void drawMob(VatView view, PoseStack pose, MultiBufferSource buffers, int light, int[] look, float yaw,
             float x0, float y0, float z0, float x1, float z1) {
         Entity mob = view.mob();
         if (mob == null) {
             return;
+        }
+        if (view.choosesDiagonal()) {
+            view.face(0F);
+            bounds.measure(entities, mob, 0F);
+            float straight = bounds.footprint();
+            view.face(DIAGONAL);
+            bounds.measure(entities, mob, DIAGONAL);
+            view.chooseDiagonal(straight, bounds.footprint());
         }
         // A mob's yaw turns the other way round from a panel's: 90 faces west.
         float mobYaw = view.diagonal() ? -yaw + DIAGONAL : -yaw;

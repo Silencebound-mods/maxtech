@@ -31,14 +31,17 @@ public record VatSize(int width, int height) {
     /**
      * The box of a {@code width} x {@code height} mob shrunk evenly so its largest side is at most {@code max}: the
      * size scaled by {@code max} over its largest side, then rounded up as in {@link #of}, the width to at most the
-     * largest odd number not over {@code max}; the plain box when it fits already.
+     * largest odd number not over {@code max}; the plain box when it fits already. A mob no side of which is over
+     * {@code max} keeps its size and only loses blocks of width.
      */
     public static VatSize shrunk(double width, double height, int max) {
         VatSize box = of(width, height);
         if (box.fits(max)) {
             return box;
         }
-        double scale = max / Math.max(width, height);
+        // Odd widths can put a box over the cap although no side of the mob is (3.5 wide at cap 4 is 5 blocks); such a
+        // mob is not scaled up.
+        double scale = Math.min(1.0, max / Math.max(width, height));
         int widest = Math.max(1, max % 2 == 0 ? max - 1 : max);
         return new VatSize(Math.min(widest, oddBlocks(width * scale)), Math.min(max, blocks(height * scale)));
     }

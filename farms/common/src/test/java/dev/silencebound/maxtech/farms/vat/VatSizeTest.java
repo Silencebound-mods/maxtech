@@ -45,6 +45,9 @@ class VatSizeTest {
         assertEquals(new VatSize(3, 3), VatSize.shrunk(4.0F, 4.0F, 3), "ghast at cap 3");
         assertEquals(new VatSize(5, 4), VatSize.shrunk(4.0F, 4.0F, 5), "fits already");
         assertEquals(new VatSize(3, 4), VatSize.shrunk(4.0F, 4.0F, 4), "an even cap keeps the width odd");
+        // 3.5 wide is a 5-wide box, over cap 4, but no side of the mob is: it is not scaled up (to 4 x 2.29).
+        assertEquals(new VatSize(3, 2), VatSize.shrunk(3.5, 2.0, 4), "a mob under an even cap is not scaled up");
+        assertEquals(new VatSize(1, 1), VatSize.shrunk(1.5, 1.0, 2), "a mob under cap 2 is not scaled up");
     }
 
     @Test

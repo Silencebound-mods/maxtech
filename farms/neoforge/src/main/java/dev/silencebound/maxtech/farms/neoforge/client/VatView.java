@@ -35,6 +35,9 @@ final class VatView {
     private float mobWidth = -1;
     private float mobHeight = -1;
     private float facing = Float.NaN;
+    /** Whether the mob may stand turned by 45 degrees, and whether {@link #diagonal} was chosen yet. */
+    private boolean diagonalCandidate;
+    private boolean diagonalChosen;
     private boolean diagonal;
     /** The middle of the mob's drawn model across and its lowest point, measured at {@link #measuredYaw}. */
     private float centreX;
@@ -75,8 +78,12 @@ final class VatView {
             facing = Float.NaN;
             measuredYaw = Float.NaN;
             // A mob no tag sizes (a modded one) has only its hitbox's box; turned by 45 degrees its model has the
-            // box's diagonal to stand in. Vanilla mobs fit facing a side: what does not is tagged.
-            diagonal = type != null && id != null && !id.getNamespace().equals(ResourceLocation.DEFAULT_NAMESPACE)
+            // box's diagonal to stand in, if it is narrower that way. Vanilla mobs fit facing a side: what does not
+            // is tagged.
+            diagonal = false;
+            diagonalChosen = false;
+            diagonalCandidate = type != null && id != null
+                    && !id.getNamespace().equals(ResourceLocation.DEFAULT_NAMESPACE)
                     && VatSizes.override(type).isEmpty();
         }
     }
@@ -117,9 +124,28 @@ final class VatView {
         }
     }
 
-    /** Whether the mob stands turned by 45 degrees: an untagged mob from another mod. */
+    /** Whether the mob stands turned by 45 degrees: an untagged mob from another mod narrower that way. */
     boolean diagonal() {
         return diagonal;
+    }
+
+    /** Whether the mob may stand turned and {@link #chooseDiagonal} was not called yet for it. */
+    boolean choosesDiagonal() {
+        return diagonalCandidate && !diagonalChosen;
+    }
+
+    /**
+     * Turns the mob by 45 degrees only when its model's footprint, the longer of its two sides, is smaller turned
+     * ({@code turned}) than facing a side ({@code straight}): a mob that fills its box would stick out at the corners.
+     */
+    void chooseDiagonal(float straight, float turned) {
+        diagonalChosen = true;
+        diagonal = turnsDiagonal(straight, turned);
+    }
+
+    /** Whether a model with footprint {@code straight} facing a side and {@code turned} at 45 degrees is turned. */
+    static boolean turnsDiagonal(float straight, float turned) {
+        return turned > 0F && turned < straight;
     }
 
     /** Whether the model's bounds were measured with the mob turned to {@code yaw}. */
