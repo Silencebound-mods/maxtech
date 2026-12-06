@@ -67,6 +67,8 @@ public final class VatCage {
     /** Lang key of the line a loose cage block shows when clicked: it belongs to no vat. */
     public static final String NO_CONTROLLER_KEY = "message.maxtech_farms.gel_vat.no_controller";
 
+    /** How {@link #bare} changes a block: clients hear of it, neighbours do not, nothing drops. */
+    private static final int BARE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
     private static final BiConsumer<ServerPlayer, GelVat> OPEN_SCREEN = VatMenu::open;
     private static volatile BiConsumer<ServerPlayer, GelVat> screenOpener = OPEN_SCREEN;
     /** The level Lib's events for this type are about, set around every call into Lib. */
@@ -190,12 +192,39 @@ public final class VatCage {
         return previous;
     }
 
-    /** Tells {@code multiblock}'s vat its level, controller, facing, bounds and whether it works. */
+    /**
+     * Tells {@code multiblock}'s vat its level, controller, facing, bounds and whether it works, and has its cage
+     * blocks drop their painted frame while it is formed ({@link VatCageBlock#BARE}).
+     */
     private static GelVat place(ServerLevel level, Multiblock<GelVat> multiblock) {
         GelVat vat = multiblock.state();
         vat.attach(level, multiblock.core());
         vat.reshaped(multiblock.members(), facing(level, multiblock.core()), multiblock.formed());
+        bare(level, multiblock.members(), vat.isFormedBox());
         return vat;
+    }
+
+    /**
+     * Sets {@link VatCageBlock#BARE} on the loaded cage blocks at {@code positions} ({@code BlockPos.asLong()} values);
+     * the controller and other blocks are skipped. Changes only that property, so Lib hears nothing.
+     */
+    static void bare(ServerLevel level, LongCollection positions, boolean bare) {
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (LongIterator it = positions.iterator(); it.hasNext();) {
+            at.set(it.nextLong());
+            if (!level.isLoaded(at)) {
+                continue;
+            }
+            BlockState state = level.getBlockState(at);
+            if (state.getBlock() instanceof VatCageBlock && state.getValue(VatCageBlock.BARE) != bare) {
+                level.setBlock(at.immutable(), state.setValue(VatCageBlock.BARE, bare), BARE_FLAGS);
+            }
+        }
+    }
+
+    /** The controller at {@code pos} is going: its cage blocks show their frame again. */
+    static void controllerRemoved(ServerLevel level, BlockPos pos) {
+        Multiblocks.core(TYPE, level, pos).ifPresent(multiblock -> bare(level, multiblock.members(), false));
     }
 
     /** The way the controller at {@code core} faces; north when its chunk is away or the block is gone. */
@@ -357,6 +386,8 @@ public final class VatCage {
         public void changed(Multiblock<GelVat> multiblock, LongList added, LongList removed) {
             ServerLevel level = acting;
             if (level != null) {
+                // Cages that left show their frame; those still in a formed vat get the vat's look back below.
+                bare(level, removed, false);
                 if (multiblock.state().isAlive()) {
                     place(level, multiblock);
                 }
@@ -368,7 +399,13 @@ public final class VatCage {
         @Override
         public void split(Multiblock<GelVat> original, List<Multiblock<GelVat>> parts) {
             ServerLevel level = acting;
-            if (level != null && original.state().isAlive()) {
+            if (level == null) {
+                return;
+            }
+            for (Multiblock<GelVat> part : parts) {
+                bare(level, part.members(), false);
+            }
+            if (original.state().isAlive()) {
                 place(level, original);
                 tubesBeside(level, original.members());
             }

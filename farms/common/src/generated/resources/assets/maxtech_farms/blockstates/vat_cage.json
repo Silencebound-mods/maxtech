@@ -1,7 +1,10 @@
 {
   "variants": {
-    "": {
+    "bare=false": {
       "model": "maxtech_farms:block/vat_cage"
+    },
+    "bare=true": {
+      "model": "maxtech_farms:block/vat_cage_bare"
     }
   }
 }

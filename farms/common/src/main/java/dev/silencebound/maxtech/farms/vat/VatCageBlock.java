@@ -16,6 +16,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
 
 /**
@@ -27,11 +28,17 @@ import net.minecraft.world.phys.BlockHitResult;
  * fills and connections run on block ticks it schedules.
  */
 public final class VatCageBlock extends Block {
+    /**
+     * True while the block is part of a formed vat ({@link GelVat#isFormedBox}): its faces then draw no painted frame,
+     * since the vat's 3D bars mark the edges (owner 2026-12-06). Loose cages and those of an unformed vat keep the
+     * frame. Farms sets it on the server ({@link VatCage}); it saves with the chunk and syncs by itself.
+     */
+    public static final BooleanProperty BARE = BooleanProperty.create("bare");
     private static final MapCodec<VatCageBlock> CODEC = simpleCodec(VatCageBlock::new);
 
     public VatCageBlock(Properties properties) {
         super(properties);
-        registerDefaultState(MultiblockConnections.withMask(stateDefinition.any(), 0));
+        registerDefaultState(MultiblockConnections.withMask(stateDefinition.any(), 0).setValue(BARE, false));
     }
 
     @Override
@@ -42,6 +49,7 @@ public final class VatCageBlock extends Block {
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(MultiblockConnections.properties());
+        builder.add(BARE);
     }
 
     @Override

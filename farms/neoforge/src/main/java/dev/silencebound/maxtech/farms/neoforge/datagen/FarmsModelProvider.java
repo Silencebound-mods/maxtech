@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.sampler.SamplerUpgrades;
+import dev.silencebound.maxtech.farms.vat.VatCageBlock;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
 import dev.silencebound.maxtech.lib.neoforge.api.client.conduit.ConduitItemModels;
 import net.minecraft.core.Direction;
@@ -60,7 +61,14 @@ final class FarmsModelProvider {
                     .parent(models().getExistingFile(mcLoc("block/block")))
                     .texture("particle", modLoc("block/vat_cage")).texture("frames", modLoc("block/vat_cage"))
                     .customLoader(Connected::new).end();
-            simpleBlockWithItem(FarmsContent.VAT_CAGE.get(), cage);
+            // A formed vat's cage blocks (bare) draw no frame: the glass is clear and the vat's 3D bars mark the edges.
+            BlockModelBuilder bare = models().getBuilder("vat_cage_bare")
+                    .parent(models().getExistingFile(mcLoc("block/block")))
+                    .texture("particle", modLoc("block/vat_cage"));
+            getVariantBuilder(FarmsContent.VAT_CAGE.get()).partialState().with(VatCageBlock.BARE, false).modelForState()
+                    .modelFile(cage).addModel().partialState().with(VatCageBlock.BARE, true).modelForState()
+                    .modelFile(bare).addModel();
+            simpleBlockItem(FarmsContent.VAT_CAGE.get(), cage);
             // The controller (1A): a flush panel three pixels deep on the cell's north side, the screen on its face;
             // the rest of the cell is the vat's inside. The renderer adds the lit icon and status light.
             BlockModelBuilder controller = models().getBuilder("vat_controller")

@@ -105,6 +105,7 @@ public final class VatControllerBlock extends Block implements EntityBlock {
             if (level.getBlockEntity(pos) instanceof VatControllerBlockEntity controller) {
                 controller.broken(server);
             }
+            VatCage.controllerRemoved(server, pos);
             VatCage.onRemove(server, pos);
         }
         super.onRemove(state, level, pos, newState, movedByPiston);

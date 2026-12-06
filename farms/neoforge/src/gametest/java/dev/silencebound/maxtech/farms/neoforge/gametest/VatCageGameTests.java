@@ -8,6 +8,7 @@ import dev.silencebound.maxtech.farms.sampler.SamplerItem;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.farms.vat.VatCage;
+import dev.silencebound.maxtech.farms.vat.VatCageBlock;
 import dev.silencebound.maxtech.farms.vat.VatControllerBlockEntity;
 import dev.silencebound.maxtech.farms.vat.VatLook;
 import dev.silencebound.maxtech.farms.vat.VatSize;
@@ -82,6 +83,7 @@ public final class VatCageGameTests {
             Map.entry("vat_cage_two_controllers_reload", new Test(VatCageGameTests::twoControllersReload, "", "")),
             Map.entry("vat_cage_off_centre_reload", new Test(VatCageGameTests::offCentreReload, "", "")),
             Map.entry("vat_cage_controller_turned", new Test(VatCageGameTests::controllerTurned, "", "")),
+            Map.entry("vat_cage_frame_only_unformed", new Test(VatCageGameTests::frameOnlyUnformed, "", "")),
             Map.entry("vat_cage_cut_off_cages_leave", new Test(VatCageGameTests::cutOffCagesLeave, "", "")),
             Map.entry("vat_cage_controller_keeps_settings",
                     new Test(VatCageGameTests::controllerKeepsSettings, "", "")),
@@ -254,6 +256,38 @@ public final class VatCageGameTests {
         helper.assertValueEqual(vat.facing(), Direction.SOUTH, "facing after turning back");
         helper.assertTrue(vat.isControllerPlaced(), "in place again");
         helper.succeed();
+    }
+
+    /**
+     * The painted frame shows only on cages of no formed vat (owner 2026-12-06): a loose cage and a box with its
+     * controller in a corner keep it, the box with its controller in place drops it, and the cages get it back when the
+     * controller breaks.
+     */
+    private static void frameOnlyUnformed(GameTestHelper helper) {
+        spiderBox(helper);
+        assertBare(helper, false, "loose cages");
+        RollGameTests.controller(helper, VAT, Direction.SOUTH);
+        assertBare(helper, false, "a controller in a corner");
+        helper.setBlock(VAT, FarmsContent.VAT_CAGE.get());
+        RollGameTests.controller(helper, VAT.east(), Direction.SOUTH);
+        helper.assertTrue(RollGameTests.vat(helper, VAT).isFormedBox(), "formed");
+        assertBare(helper, true, "a formed vat");
+        helper.getLevel().destroyBlock(helper.absolutePos(VAT.east()), false);
+        assertBare(helper, false, "after the controller broke");
+        helper.succeed();
+    }
+
+    /** Whether every cage block of {@link #spiderBox} and {@code VAT} itself is bare as {@code bare}. */
+    private static void assertBare(GameTestHelper helper, boolean bare, String when) {
+        for (int x = 0; x < 3; x++) {
+            for (int z = 0; z < 3; z++) {
+                BlockState state = helper.getBlockState(VAT.offset(x, 0, -z));
+                if (state.is(FarmsContent.VAT_CAGE.get())) {
+                    helper.assertValueEqual(state.getValue(VatCageBlock.BARE), bare,
+                            "bare at " + x + "," + z + " for " + when);
+                }
+            }
+        }
     }
 
     /** Cage blocks filling a 3x3x1 box north and east of {@link #VAT}, without {@code VAT} itself. */
