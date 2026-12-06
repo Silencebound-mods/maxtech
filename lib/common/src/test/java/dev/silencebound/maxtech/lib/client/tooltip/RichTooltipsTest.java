@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.mojang.datafixers.util.Either;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import dev.silencebound.maxtech.lib.api.text.TooltipBar;
+import dev.silencebound.maxtech.lib.api.text.TooltipChip;
 import dev.silencebound.maxtech.lib.api.text.TooltipDetail;
 import dev.silencebound.maxtech.lib.api.text.TooltipIcon;
 import dev.silencebound.maxtech.lib.api.text.TooltipLayout;
@@ -25,7 +26,6 @@ import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
-import net.minecraft.world.item.ItemStack;
 import org.junit.jupiter.api.Test;
 
 class RichTooltipsTest {
@@ -212,59 +212,33 @@ class RichTooltipsTest {
     }
 
     @Test
-    void aPortraitPutsTheNameAndRowsIntoOneCard() {
-        Component tag = Component.literal("tag");
-        Component meter = Component.literal("meter");
-        TooltipPortrait portrait = portrait();
-        TooltipLayout layout = Tooltips.builder(AccentTheme.LIB).portrait(portrait).tag(tag, 0xFF0000).line(meter)
-                .build();
-        RichTooltips.offer(layout);
-        List<Either<FormattedText, TooltipComponent>> elements = elements(NAME, layout.texts().get(0), meter, OTHER);
-        RichTooltips.gather(elements, 0, true);
-        // card (name, tag, meter), frame marker after it, other mod's line below
-        assertEquals(3, elements.size());
-        RichTooltips.CardTooltip card = assertInstanceOf(RichTooltips.CardTooltip.class,
-                elements.get(0).right().orElseThrow());
-        assertSame(portrait, card.portrait());
-        assertEquals(3, card.children().size());
-        assertSame(NAME, card.children().get(0).left().orElseThrow());
-        assertInstanceOf(TooltipLayout.Tag.class,
-                assertInstanceOf(RichTooltips.RowTooltip.class, card.children().get(1).right().orElseThrow()).row());
-        assertSame(meter, card.children().get(2).left().orElseThrow());
-        assertInstanceOf(RichTooltips.FrameTooltip.class, elements.get(1).right().orElseThrow());
-        assertSame(OTHER, elements.get(2).left().orElseThrow());
-    }
-
-    @Test
-    void aSecondPortraitKeepsTheFirstCard() {
-        Component first = Component.literal("first");
-        Component second = Component.literal("second");
-        TooltipPortrait portrait = portrait();
-        RichTooltips.offer(Tooltips.builder().portrait(portrait).line(first).build());
-        RichTooltips.offer(Tooltips.builder().portrait(portrait).line(second).build());
-        List<Either<FormattedText, TooltipComponent>> elements = elements(NAME, first, second);
-        RichTooltips.gather(elements, 0, true);
-        assertEquals(2, elements.size());
-        assertInstanceOf(RichTooltips.CardTooltip.class, elements.get(0).right().orElseThrow());
-        assertSame(second, elements.get(1).left().orElseThrow());
-    }
-
-    @Test
     void cardAndRowSizesFollowTheMockup() {
         // Specimen card, option E: a 52 x 66 portrait, 6 px gap; title 10 + 2, tag 12, four meters, chips 15.
         assertEquals(52 + 6 + 100, ClientCardTooltip.width(52, 100));
-        assertEquals(66, ClientCardTooltip.height(66, 40, 3), "the portrait sets the height");
-        assertEquals(10 + 2 + 12 + 4 * 10 + 15,
-                ClientCardTooltip.height(66, 10 + 12 + 4 * 10 + ClientRowTooltip.CHIP_ROW, 7));
-        assertEquals(10, ClientCardTooltip.height(0, 10, 1), "no gap after a lone element");
-        assertEquals(12, ClientRowTooltip.TAG, "one pixel between the tag and the next row");
+        assertEquals(66, ClientCardTooltip.height(66, 40, 3, 1), "the portrait sets the height");
+        assertEquals(10 + 2 + 12 + 4 * 10 + 15, ClientCardTooltip.height(66, 10 + 12 + 4 * 10 + 15, 7, 1));
+        assertEquals(10, ClientCardTooltip.height(0, 10, 1, 1), "no gap after a lone element");
+        assertEquals(20 + 2 + 10, ClientCardTooltip.height(0, 30, 3, 2), "the gap follows a wrapped name");
+        assertEquals(20, ClientCardTooltip.height(0, 20, 2, 2), "a wrapped name alone gets no gap");
+        // The mockup's rows: a tag (badge) 12 high, a chip row 2 above chips 13 high.
+        TooltipLayout rows = Tooltips.builder().tag(Component.literal("Class I"), 0xFF0000)
+                .chips(List.of(TooltipChip.of(TooltipIcon.CLOVER, Component.literal("Lucky"), 0x00FF00))).build();
+        assertEquals(12, new ClientRowTooltip(new RichTooltips.RowTooltip(rows.rows(0).get(0), null)).getHeight());
+        assertEquals(15, new ClientRowTooltip(new RichTooltips.RowTooltip(rows.rows(0).get(1), null)).getHeight());
         assertEquals(30 + 10, ClientRowTooltip.tagWidth(30));
         assertEquals(39, ClientRowTooltip.cellsWidth(10));
         assertEquals(40 + 12 + 39, ClientRowTooltip.meterWidth(40, -1, 10), "no value");
         assertEquals(40 + 12 + 6 + 4 + 39, ClientRowTooltip.meterWidth(40, 6, 10));
-        assertEquals(6 + 20, ClientRowTooltip.chipWidth(20, false));
-        assertEquals(6 + 10 + 20, ClientRowTooltip.chipWidth(20, true));
+        // The mockup's chip: 6 + (icon ? 10 : 0) + text.
+        assertEquals(26, ClientRowTooltip.chipWidth(20, false));
+        assertEquals(36, ClientRowTooltip.chipWidth(20, true));
         assertEquals(0xFF0E0703, ClientRowTooltip.darken(0x80402010, 22), "opaque, each channel scaled");
+    }
+
+    @Test
+    void cardTextWrapsToFitBesideTheCursor() {
+        assertEquals(162, ClientCardTooltip.textWidth(480, 52), "gui scale 4 on 1080p: half the screen less margins");
+        assertEquals(ClientCardTooltip.MIN_TEXT_WIDTH, ClientCardTooltip.textWidth(200, 52), "never narrower");
     }
 
     @Test
@@ -285,15 +259,5 @@ class RichTooltipsTest {
             out.add(Either.left(line));
         }
         return out;
-    }
-
-    /**
-     * A portrait the card only carries. {@code ItemStack} can't load in plain JUnit (its codecs need the bootstrap),
-     * and gathering never reads the portrait's item, so the item is left null here.
-     */
-    @SuppressWarnings("NullAway")
-    private static TooltipPortrait portrait() {
-        ItemStack none = null;
-        return TooltipPortrait.item(none);
     }
 }

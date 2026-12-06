@@ -5,17 +5,12 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.text.TooltipPortrait;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -26,11 +21,12 @@ import org.slf4j.Logger;
 
 /**
  * Draws a {@link TooltipPortrait}: a dim box with a hairline edge, and in it the mob, item or block, clipped to the
- * box. A mob is made once per type and client level and kept (never added to the level, so it never ticks or moves); a
- * type that cannot be made, is not a living entity or whose renderer throws once is drawn as the portrait's item from
+ * box. A mob is made once per type and client level and kept until the level changes or the player logs out
+ * ({@link PortraitMobs}); it is never added to the level, so it never ticks or moves. A type that cannot be made (a
+ * missing class included), is not a living entity or whose renderer throws once is drawn as the portrait's item from
  * then on. Drawing allocates nothing of its own (vanilla's renderers may). Render thread only.
  */
-final class PortraitRenderer {
+public final class PortraitRenderer {
     private static final Logger LOGGER = LogUtils.getLogger();
     /** The box's fill and edge, as the specimen card mockup's portrait. */
     static final int BACK = 0x59000000;
@@ -45,9 +41,8 @@ final class PortraitRenderer {
     /** How tall a block in a 30 degree, 225 degree turn is, in blocks. */
     static final float BLOCK_EXTENT = 1.65F;
 
-    private static final Map<EntityType<?>, LivingEntity> MOBS = new HashMap<>();
-    private static final Set<EntityType<?>> BROKEN = new HashSet<>();
-    private static @Nullable ClientLevel mobsLevel;
+    private static final PortraitMobs<EntityType<?>, ClientLevel, LivingEntity> MOBS = new PortraitMobs<>(
+            PortraitRenderer::makeMob);
     private static final Quaternionf TURN = new Quaternionf();
     private static final Quaternionf TILT = new Quaternionf();
     private static final Quaternionf CAMERA = new Quaternionf();
@@ -88,7 +83,7 @@ final class PortraitRenderer {
             EntityType<?> type = portrait.entity().orElse(null);
             BlockState block = portrait.block().orElse(null);
             if (type != null) {
-                LivingEntity mob = mob(type);
+                LivingEntity mob = MOBS.get(type, Minecraft.getInstance().level);
                 if (mob == null || !drawMob(graphics, mob, cx, cy, w, h)) {
                     drawItem(graphics, portrait.item(), cx, cy, w, h);
                 }
@@ -102,36 +97,14 @@ final class PortraitRenderer {
         }
     }
 
-    /** The kept mob of {@code type}, made on first use; null when there is none to draw. */
-    // Identity on purpose: a new client level is a new object, and its mobs must not outlive the old one.
-    @SuppressWarnings("ReferenceEquality")
-    private static @Nullable LivingEntity mob(EntityType<?> type) {
-        ClientLevel level = Minecraft.getInstance().level;
-        if (level != mobsLevel) {
-            MOBS.clear();
-            BROKEN.clear();
-            mobsLevel = level;
-        }
-        if (level == null || BROKEN.contains(type)) {
-            return null;
-        }
-        LivingEntity mob = MOBS.get(type);
-        if (mob != null) {
-            return mob;
-        }
-        Entity made;
-        try {
-            made = type.create(level);
-        } catch (RuntimeException e) {
-            LOGGER.warn("Can't make a {} for a tooltip portrait; showing its item instead", type, e);
-            made = null;
-        }
-        if (!(made instanceof LivingEntity living)) {
-            BROKEN.add(type);
-            return null;
-        }
-        MOBS.put(type, living);
-        return living;
+    /** Drops the kept mobs, so a level left behind isn't held by them; called on client logout. */
+    public static void forgetMobs() {
+        MOBS.clear();
+    }
+
+    /** The mob a portrait draws for {@code type}; null when the type has no living entity to draw. */
+    private static @Nullable LivingEntity makeMob(EntityType<?> type, ClientLevel level) {
+        return type.create(level) instanceof LivingEntity living ? living : null;
     }
 
     /** Draws {@code mob} centred at ({@code cx}, {@code cy}); false (and the type marked broken) when it threw. */
@@ -166,10 +139,9 @@ final class PortraitRenderer {
             RenderSystem.runAsFancy(DRAW);
             graphics.flush();
             return true;
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | LinkageError e) {
             LOGGER.warn("A {} failed to draw in a tooltip portrait; showing its item instead", mob.getType(), e);
-            BROKEN.add(mob.getType());
-            MOBS.remove(mob.getType());
+            MOBS.markBroken(mob.getType());
             return false;
         } finally {
             DRAW.clear();

@@ -7,6 +7,7 @@ import dev.silencebound.maxtech.lib.client.tooltip.AccentTooltipFrame;
 import dev.silencebound.maxtech.lib.client.tooltip.ClientCardTooltip;
 import dev.silencebound.maxtech.lib.client.tooltip.ClientRowTooltip;
 import dev.silencebound.maxtech.lib.client.tooltip.HeldComparison;
+import dev.silencebound.maxtech.lib.client.tooltip.PortraitRenderer;
 import dev.silencebound.maxtech.lib.client.tooltip.RichTooltips;
 import dev.silencebound.maxtech.lib.config.ClientConfig;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
@@ -24,6 +25,7 @@ import net.minecraft.world.item.TooltipFlag;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
 import net.neoforged.neoforge.client.event.RenderTooltipEvent;
 
@@ -76,6 +78,12 @@ final class TooltipClient {
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
         return stack.getTooltipLines(Item.TooltipContext.of(minecraft.level), player, TooltipFlag.NORMAL);
+    }
+
+    /** Portrait mobs point at the client level; drop them with it. */
+    @SubscribeEvent
+    static void loggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        PortraitRenderer.forgetMobs();
     }
 
     @SubscribeEvent
