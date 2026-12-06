@@ -412,6 +412,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("gui.maxtech_farms.gel_vat.rate.auto", "Auto");
         add("gui.maxtech_farms.gel_vat.rate.auto.hint",
                 "Boosts while the hub's tank is well filled, normal rate when it runs low");
+        add("gui.maxtech_farms.gel_vat.card_needs_research", "Needs research");
         add("gui.maxtech_farms.gel_vat.locked_cards", "Needs research: %s upgrade(s)");
         add("gui.maxtech_farms.gel_vat.rate_note.none", "");
         add("gui.maxtech_farms.gel_vat.rate_note.boosting", "Boosting");

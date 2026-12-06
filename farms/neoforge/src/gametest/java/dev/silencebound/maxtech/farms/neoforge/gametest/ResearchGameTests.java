@@ -14,6 +14,7 @@ import dev.silencebound.maxtech.farms.sampler.SamplerItem;
 import dev.silencebound.maxtech.farms.sampler.SamplerUpgrades;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
 import dev.silencebound.maxtech.farms.vat.GelVat;
+import dev.silencebound.maxtech.farms.vat.VatCardNote;
 import dev.silencebound.maxtech.farms.vat.RateMode;
 import dev.silencebound.maxtech.farms.vat.VatMenu;
 import dev.silencebound.maxtech.farms.vat.VatRateNote;
@@ -208,11 +209,17 @@ public final class ResearchGameTests {
                     helper.assertValueEqual(hub.storage().tank().amount(), 2000 - perKill, "nutrient for one kill");
                     helper.assertValueEqual(hub.energy().stored(), 5000 - muPerKill, "MU for one kill");
                     helper.assertValueEqual(lockedCardsShown(helper, vat), 1, "locked cards on the screen");
+                    helper.assertValueEqual(cardNoteShown(helper, vat, GelVat.UPGRADE_FIRST),
+                            VatCardNote.NEEDS_RESEARCH, "the locked card's note");
+                    helper.assertValueEqual(cardNoteShown(helper, vat, GelVat.UPGRADE_FIRST + 1), VatCardNote.NONE,
+                            "an empty slot's note");
                     grant(helper, owner, "mobs/output_3");
                 }).thenWaitUntil(() -> helper.assertValueEqual(vat.kills(), 8, "kills once researched"))
                 .thenExecute(() -> {
                     helper.assertValueEqual(vat.lockedCards(), 0, "no card is locked");
                     helper.assertValueEqual(lockedCardsShown(helper, vat), 0, "locked cards on the screen");
+                    helper.assertValueEqual(cardNoteShown(helper, vat, GelVat.UPGRADE_FIRST), VatCardNote.NONE,
+                            "the researched card's note");
                     int before = RollGameTests.count(hub, Items.BEEF);
                     passNow(helper);
                     int beef = RollGameTests.count(hub, Items.BEEF) - before;
@@ -327,6 +334,8 @@ public final class ResearchGameTests {
                     helper.assertValueEqual(FarmsResearch.setting(), ResearchSetting.OFF, "the setting");
                     helper.assertValueEqual(VatStatus.of(vat), VatStatus.RUNNING, "status");
                     helper.assertValueEqual(vat.lockedCards(), 0, "no card is locked");
+                    helper.assertValueEqual(cardNoteShown(helper, vat, GelVat.UPGRADE_FIRST), VatCardNote.NONE,
+                            "no note with research off");
                     helper.assertValueEqual(vat.kills(), 8, "the batch card counts");
                     long nutrient = hub.storage().tank().amount();
                     passNow(helper);
@@ -670,6 +679,19 @@ public final class ResearchGameTests {
         try (MenuTesting.Session<GelVat> session = MenuTesting.open(VatMenu.SWITCH.definition, player, vat)) {
             session.tick();
             return session.clientValues().get(VatMenu.SWITCH.rateNote);
+        } finally {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+        }
+    }
+
+    /** The note of upgrade slot {@code slot} a client's vat screen gets. */
+    @SuppressWarnings("removal") // GameTestHelper's only way to a ServerPlayer with a connection; no replacement yet
+    private static VatCardNote cardNoteShown(GameTestHelper helper, GelVat vat, int slot) {
+        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .makeMockServerPlayerInLevel(helper);
+        try (MenuTesting.Session<GelVat> session = MenuTesting.open(VatMenu.SWITCH.definition, player, vat)) {
+            session.tick();
+            return VatMenu.SWITCH.cardNotes.get(session.clientValues(), slot);
         } finally {
             helper.getLevel().getServer().getPlayerList().remove(player);
         }

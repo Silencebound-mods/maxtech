@@ -60,6 +60,7 @@
   "gui.maxtech_farms.experiment_bench.time": "Time",
   "gui.maxtech_farms.experiment_bench.time.value": "%s s",
   "gui.maxtech_farms.experiment_bench.used_up": "Used up",
+  "gui.maxtech_farms.gel_vat.card_needs_research": "Needs research",
   "gui.maxtech_farms.gel_vat.chance": "Success chance: %s%%",
   "gui.maxtech_farms.gel_vat.class.i": "Danger class: I",
   "gui.maxtech_farms.gel_vat.class.ii": "Danger class: II",

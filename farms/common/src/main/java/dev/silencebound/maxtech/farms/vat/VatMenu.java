@@ -14,6 +14,7 @@ import dev.silencebound.maxtech.lib.api.menu.Layout;
 import dev.silencebound.maxtech.lib.api.menu.MenuDefinition;
 import dev.silencebound.maxtech.lib.api.menu.MenuItems;
 import dev.silencebound.maxtech.lib.api.menu.MenuSlots;
+import dev.silencebound.maxtech.lib.api.menu.SlotNotes;
 import dev.silencebound.maxtech.lib.api.menu.Menus;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import net.minecraft.core.BlockPos;
@@ -57,6 +58,8 @@ public final class VatMenu {
 
     public final MenuSlots specimen;
     public final MenuSlots upgrades;
+    /** Dims the cards the owner's team has not researched. */
+    public final SlotNotes<VatCardNote> cardNotes;
     public final FilterValue filter;
     public final EnumValue<VatStatus> status;
     public final EnumValue<VatClassLine> dangerClass;
@@ -89,6 +92,7 @@ public final class VatMenu {
             MenuItems<GelVat> items = m.items(GelVat::slots, GelVat.SHAPE);
             h.specimen = m.slots(items, GelVat.SPECIMEN, GelVat.SPECIMEN + 1);
             h.upgrades = m.slots(items, GelVat.UPGRADE_FIRST, GelVat.SIZE);
+            h.cardNotes = m.slotNotes(h.upgrades, VatCardNote.class, VatCardNote::of);
             h.filter = m.filter(GelVat.FILTER_SLOTS, GelVat.FILTER_TAGS, GelVat::filter, GelVat::setFilter);
             h.status = m.enumValue(VatStatus.class, VatStatus::of);
             h.dangerClass = m.enumValue(VatClassLine.class, vat -> VatClassLine.of(vat.dangerClass()));
@@ -130,6 +134,7 @@ public final class VatMenu {
         });
         specimen = h.specimen;
         upgrades = h.upgrades;
+        cardNotes = h.cardNotes;
         filter = h.filter;
         status = h.status;
         dangerClass = h.dangerClass;
@@ -214,6 +219,7 @@ public final class VatMenu {
     private static final class Handles {
         MenuSlots specimen;
         MenuSlots upgrades;
+        SlotNotes<VatCardNote> cardNotes;
         FilterValue filter;
         EnumValue<VatStatus> status;
         EnumValue<VatClassLine> dangerClass;
