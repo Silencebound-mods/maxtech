@@ -96,6 +96,8 @@ public final class MineralVatGameTests {
                     new Test(MineralVatGameTests::mediumTooLow, SUCCEED, SUCCEED_VALUES)),
             Map.entry("mineral_vat_save_mid_cycle",
                     new Test(MineralVatGameTests::saveMidCycle, SUCCEED, SUCCEED_VALUES)),
+            Map.entry("mineral_vat_shows_mineral",
+                    new Test(MineralVatGameTests::showsMineral, SUCCEED, SUCCEED_VALUES)),
             Map.entry("mineral_vat_drop_keeps_contents",
                     new Test(MineralVatGameTests::dropKeepsContents, SUCCEED, SUCCEED_VALUES)),
             Map.entry("mineral_vat_certain_full", new Test(MineralVatGameTests::certainFull, SUCCEED, SUCCEED_VALUES)),
@@ -266,6 +268,22 @@ public final class MineralVatGameTests {
                             .orElseThrow();
                     helper.assertValueEqual(network.specimenCount(), 1, "one specimen block in the lab");
                 }).thenSucceed();
+    }
+
+    /** Clients are told the specimen's mineral (the renderer draws it), and nothing of the vat's state. */
+    private static void showsMineral(GameTestHelper helper) {
+        MineralVatBlockEntity vat = mineralVat(helper, VAT, MineralBed.CINDERITE);
+        CompoundTag tag = vat.getUpdateTag(helper.getLevel().registryAccess());
+        helper.assertValueEqual(tag.getString("shown"), BedContent.specimen(MineralBed.CINDERITE).id().toString(),
+                "the mineral sent");
+        helper.assertValueEqual(tag.size(), 1, "keys sent");
+        MineralVatBlockEntity client = mineralVat(helper, VAT_2, MineralBed.PHOSPHORITE);
+        client.handleUpdateTag(tag, helper.getLevel().registryAccess());
+        helper.assertValueEqual(client.shownMineral().orElse(null), BedContent.specimen(MineralBed.CINDERITE).id(),
+                "the mineral a client draws");
+        vat.setSpecimen(ItemStack.EMPTY);
+        helper.assertTrue(vat.getUpdateTag(helper.getLevel().registryAccess()).isEmpty(), "nothing for an empty vat");
+        helper.succeed();
     }
 
     /**
