@@ -85,6 +85,18 @@ class MineralCulturesTest {
         assertNull(parsed.get(ResourceLocation.parse("maxtech_farms:void_bloom")));
     }
 
+    /** The greater namespace wins whatever the file names are, not the greater path. */
+    @Test
+    void theGreaterNamespaceWins() {
+        JsonElement packA = JsonParser.parseString("{\"specimen\": \"" + EMBER
+                + "\", \"medium\": \"basic\", \"outputs\": [{\"item\": \"minecraft:stone\"}]}");
+        JsonElement packZ = JsonParser.parseString("{\"specimen\": \"" + EMBER
+                + "\", \"medium\": \"enriched\", \"outputs\": [{\"item\": \"minecraft:dirt\"}]}");
+        Map<ResourceLocation, MineralCulture> parsed = MineralCultures.parseAll(
+                Map.of(ResourceLocation.parse("a_pack:zzz"), packA, ResourceLocation.parse("z_pack:aaa"), packZ));
+        assertEquals(MediumTier.ENRICHED, Objects.requireNonNull(parsed.get(ResourceLocation.parse(EMBER))).medium());
+    }
+
     private static MineralCulture parse(String text) {
         return MineralCultures.parse(JsonParser.parseString(text)).getOrThrow();
     }

@@ -69,7 +69,7 @@ import org.jspecify.annotations.Nullable;
 public final class RollGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x5x4");
     static final BlockPos HUB = new BlockPos(1, 1, 1);
-    private static final BlockPos TUBE = new BlockPos(2, 1, 1);
+    static final BlockPos TUBE = new BlockPos(2, 1, 1);
     static final BlockPos VAT = new BlockPos(3, 1, 1);
     static final BlockPos VAT_2 = new BlockPos(2, 1, 2);
     /** Ticks a sleeping lab is watched for runs. */

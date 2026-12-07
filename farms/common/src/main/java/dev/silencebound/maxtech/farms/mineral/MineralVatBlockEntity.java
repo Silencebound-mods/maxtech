@@ -118,6 +118,8 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
     /** Whether the gates below were picked since the slots, the owner or the config last changed. */
     private boolean researchKnown;
     private int researchGeneration;
+    /** The culture load the mineral gate was picked for. */
+    private int gatesCultureGeneration = -1;
     private FarmsGate.@Nullable Cache mineralGate;
     private final FarmsGate.@Nullable Cache[] cardGates = new FarmsGate.Cache[UPGRADES];
     private FarmsGate.@Nullable Cache rateGate;
@@ -502,9 +504,11 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
      */
     public boolean refreshResearch(ServerLevel at) {
         int generation = FarmsServerConfig.generation();
-        if (!researchKnown || researchGeneration != generation) {
+        int cultures = MineralCultures.generation();
+        if (!researchKnown || researchGeneration != generation || gatesCultureGeneration != cultures) {
             researchKnown = true;
             researchGeneration = generation;
+            gatesCultureGeneration = cultures;
             resolveGates();
         }
         FarmsGate.Cache mineral = mineralGate;

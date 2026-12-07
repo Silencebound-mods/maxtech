@@ -4,6 +4,8 @@ import com.google.gson.JsonElement;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
+import dev.silencebound.maxtech.farms.lab.LabNetwork;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -41,7 +43,7 @@ public final class MineralCultures {
      */
     public static Map<ResourceLocation, MineralCulture> parseAll(Map<ResourceLocation, JsonElement> files) {
         Map<ResourceLocation, MineralCulture> parsed = new HashMap<>();
-        for (Map.Entry<ResourceLocation, JsonElement> file : new TreeMap<>(files).entrySet()) {
+        for (Map.Entry<ResourceLocation, JsonElement> file : sorted(files).entrySet()) {
             DataResult<MineralCulture> result = parse(file.getValue());
             Optional<MineralCulture> culture = result.result();
             if (culture.isPresent()) {
@@ -54,10 +56,21 @@ public final class MineralCultures {
         return Map.copyOf(parsed);
     }
 
-    /** Replaces the loaded cultures with those of {@code files}; called when the datapacks load. */
+    private static Map<ResourceLocation, JsonElement> sorted(Map<ResourceLocation, JsonElement> files) {
+        TreeMap<ResourceLocation, JsonElement> sorted = new TreeMap<>(
+                Comparator.comparing(ResourceLocation::getNamespace).thenComparing(ResourceLocation::getPath));
+        sorted.putAll(files);
+        return sorted;
+    }
+
+    /**
+     * Replaces the loaded cultures with those of {@code files}; called when the datapacks load. Wakes every live lab: a
+     * vat whose culture was missing or not ready sleeps without a timer, and nothing else would tell it.
+     */
     public static void load(Map<ResourceLocation, JsonElement> files) {
         bySpecimen = parseAll(files);
         GENERATION.incrementAndGet();
+        LabNetwork.wakeAll();
     }
 
     /** The culture of the mineral specimen {@code specimen} (its target id), or null when no datapack has one. */

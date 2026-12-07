@@ -8,6 +8,8 @@ import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.material.BedContent;
 import dev.silencebound.maxtech.farms.material.MaterialContent;
 import dev.silencebound.maxtech.farms.material.MineralBed;
+import dev.silencebound.maxtech.farms.lab.LabNetwork;
+import dev.silencebound.maxtech.farms.mineral.MineralCultures;
 import dev.silencebound.maxtech.farms.mineral.MineralVatBlockEntity;
 import dev.silencebound.maxtech.farms.mineral.MineralVatContent;
 import dev.silencebound.maxtech.farms.mineral.MineralVatStatus;
@@ -30,6 +32,11 @@ import dev.silencebound.maxtech.lib.shim.gametest.TestData;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -40,7 +47,9 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -89,6 +98,16 @@ public final class MineralVatGameTests {
                     new Test(MineralVatGameTests::saveMidCycle, SUCCEED, SUCCEED_VALUES)),
             Map.entry("mineral_vat_drop_keeps_contents",
                     new Test(MineralVatGameTests::dropKeepsContents, SUCCEED, SUCCEED_VALUES)),
+            Map.entry("mineral_vat_certain_full", new Test(MineralVatGameTests::certainFull, SUCCEED, SUCCEED_VALUES)),
+            Map.entry("mineral_vat_filter_discards",
+                    new Test(MineralVatGameTests::filterDiscards, SUCCEED, SUCCEED_VALUES)),
+            Map.entry("mineral_vat_creative_break",
+                    new Test(MineralVatGameTests::creativeBreak, SUCCEED, SUCCEED_VALUES)),
+            Map.entry("mineral_vat_batch_card", new Test(MineralVatGameTests::batchCard, SUCCEED, SUCCEED_VALUES)),
+            Map.entry("mineral_vat_speed_card", new Test(MineralVatGameTests::speedCard, SUCCEED, SUCCEED_VALUES)),
+            Map.entry("mineral_vat_boost", new Test(MineralVatGameTests::boost, SUCCEED, SUCCEED_VALUES)),
+            Map.entry("mineral_vat_reload_wakes_lab",
+                    new Test(MineralVatGameTests::reloadWakesLab, SUCCEED, SUCCEED_VALUES)),
             Map.entry("mineral_vat_vanilla_stand_ins", new Test(MineralVatGameTests::vanillaStandIns,
                     SUCCEED + ";materials.mode", SUCCEED_VALUES + ";vanilla")));
 
@@ -239,7 +258,13 @@ public final class MineralVatGameTests {
                     long now = helper.getLevel().getGameTime();
                     helper.assertTrue(now >= due[0] && now <= due[0] + 5,
                             "rolled at the saved time " + due[0] + ", now " + now);
-                    helper.assertTrue(RollGameTests.count(hub, MaterialContent.PHOSPHORITE.get()) >= 1, "phosphorite");
+                    int phosphorite = RollGameTests.count(hub, MaterialContent.PHOSPHORITE.get());
+                    helper.assertTrue(phosphorite >= 1 && phosphorite <= 2,
+                            "one roll's phosphorite, got " + phosphorite);
+                    helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L, "exactly one roll");
+                    LabNetwork network = LabNetwork.at(helper.getLevel(), helper.absolutePos(RollGameTests.TUBE))
+                            .orElseThrow();
+                    helper.assertValueEqual(network.specimenCount(), 1, "one specimen block in the lab");
                 }).thenSucceed();
     }
 
@@ -283,8 +308,8 @@ public final class MineralVatGameTests {
     }
 
     /**
-     * In vanilla mode the test culture gives bone meal for phosphorite and copper ingots for raw zinc (their materials'
-     * stand-ins), nothing for nitrate dust (no stand-in) and biomass as it is (not turned off).
+     * In vanilla mode the test culture gives bone meal for phosphorite, copper ingots for raw zinc and gunpowder for
+     * nitrate dust (their materials' stand-ins) and biomass as it is (not turned off).
      */
     private static void vanillaStandIns(GameTestHelper helper) {
         LabHubBlockEntity hub = lab(helper, MediumTier.BASIC, 1000, 5000);
@@ -296,8 +321,184 @@ public final class MineralVatGameTests {
                     helper.assertValueEqual(RollGameTests.count(hub, Items.BONE_MEAL), 1, "bone meal for phosphorite");
                     helper.assertValueEqual(RollGameTests.count(hub, Items.COPPER_INGOT), 2, "copper for raw zinc");
                     helper.assertValueEqual(RollGameTests.count(hub, BioForgeContent.BIOMASS.get()), 1, "biomass");
-                    helper.assertValueEqual(outputTotal(hub), 4, "nothing else, no nitrate");
+                    helper.assertValueEqual(RollGameTests.count(hub, Items.GUNPOWDER), 1, "gunpowder for nitrate");
+                    helper.assertValueEqual(outputTotal(hub), 5, "nothing else, no nitrate");
                 }).thenSucceed();
+    }
+
+    /** A mineral vat on the test culture in full mode: every output arrives, the rare one too. */
+    private static void certainFull(GameTestHelper helper) {
+        LabHubBlockEntity hub = lab(helper, MediumTier.BASIC, 1000, 5000);
+        certainVat(helper, VAT);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L, "one cycle"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(RollGameTests.count(hub, MaterialContent.PHOSPHORITE.get()), 1,
+                            "phosphorite");
+                    helper.assertValueEqual(RollGameTests.count(hub, MaterialContent.RAW_ZINC.get()), 2, "raw zinc");
+                    helper.assertValueEqual(RollGameTests.count(hub, BioForgeContent.NITRATE_DUST.get()), 1,
+                            "nitrate dust");
+                    helper.assertValueEqual(RollGameTests.count(hub, BioForgeContent.BIOMASS.get()), 1, "biomass");
+                    helper.assertValueEqual(outputTotal(hub), 5, "nothing else");
+                }).thenSucceed();
+    }
+
+    /** A deny filter on phosphorite: the lab gets the other outputs and counts the phosphorite as discarded. */
+    private static void filterDiscards(GameTestHelper helper) {
+        LabHubBlockEntity hub = lab(helper, MediumTier.BASIC, 1000, 5000);
+        MineralVatBlockEntity vat = certainVat(helper, VAT);
+        vat.setFilter(GelVat.NO_FILTER.withKey(0, ItemKey.of(MaterialContent.PHOSPHORITE.get())));
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L, "one cycle"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(RollGameTests.count(hub, MaterialContent.PHOSPHORITE.get()), 0,
+                            "filtered phosphorite");
+                    helper.assertValueEqual(RollGameTests.count(hub, MaterialContent.RAW_ZINC.get()), 2, "raw zinc");
+                    helper.assertValueEqual(outputTotal(hub), 4, "the other outputs");
+                    helper.assertValueEqual(RollGameTests.rolls(helper).discarded(), 1L, "discarded");
+                }).thenSucceed();
+    }
+
+    /** A creative player breaking a vat that holds something gets one dropped vat with its contents (no loot table). */
+    private static void creativeBreak(GameTestHelper helper) {
+        MineralVatBlockEntity vat = mineralVat(helper, VAT, MineralBed.CINDERITE);
+        ItemStack specimen = vat.specimen().copy();
+        ServerPlayer player = RollGameTests.player(helper);
+        player.setGameMode(GameType.CREATIVE);
+        player.gameMode.destroyBlock(helper.absolutePos(VAT));
+        helper.getLevel().getServer().getPlayerList().remove(player);
+        helper.assertBlockNotPresent(MineralVatContent.MINERAL_VAT.get(), VAT);
+        List<ItemEntity> drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class,
+                new AABB(helper.absolutePos(VAT)).inflate(3));
+        helper.assertValueEqual(drops.size(), 1, "dropped item entities");
+        ItemStack dropped = drops.get(0).getItem().copy();
+        helper.assertTrue(dropped.is(MineralVatContent.MINERAL_VAT_ITEM.get()), "the vat dropped itself");
+        helper.assertTrue(dropped.has(DataComponents.BLOCK_ENTITY_DATA), "with its contents");
+        drops.get(0).discard();
+        ServerPlayer survival = RollGameTests.player(helper);
+        helper.setBlock(VAT.below(), Blocks.STONE);
+        RollGameTests.use(helper, survival, dropped, VAT.below());
+        helper.assertTrue(ItemStack.isSameItemSameComponents(vat(helper, VAT).specimen(), specimen), "the specimen");
+        helper.succeed();
+    }
+
+    /** Batch card III rolls the table eight times and pays eight times the nutrient and MU. */
+    private static void batchCard(GameTestHelper helper) {
+        LabHubBlockEntity hub = lab(helper, MediumTier.BASIC, 2000, 5000);
+        MineralVatBlockEntity vat = mineralVat(helper, VAT, MineralBed.PHOSPHORITE);
+        vat.slots().set(MineralVatBlockEntity.UPGRADE_FIRST, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, 3));
+        int kills = FarmsServerConfig.upgradesBatchKills(3);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L, "rolled"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(kills, 8, "kills of batch III");
+                    int phosphorite = RollGameTests.count(hub, MaterialContent.PHOSPHORITE.get());
+                    helper.assertTrue(phosphorite >= kills && phosphorite <= 2 * kills,
+                            "eight rolls of 1 or 2, got " + phosphorite);
+                    helper.assertValueEqual(hub.storage().tank().amount(),
+                            2000 - kills * FarmsServerConfig.mineralsNutrientPerCycle(), "nutrient for eight rolls");
+                    helper.assertValueEqual(hub.energy().stored(),
+                            5000 - kills * FarmsServerConfig.mineralsMuPerCycle(), "MU for eight rolls");
+                }).thenSucceed();
+    }
+
+    /** Speed card II cycles at 250 % of the normal rate for the price of one normal cycle. */
+    private static void speedCard(GameTestHelper helper) {
+        LabHubBlockEntity hub = lab(helper, MediumTier.BASIC, 1000, 5000);
+        MineralVatBlockEntity vat = mineralVat(helper, VAT, MineralBed.PHOSPHORITE);
+        vat.slots().set(MineralVatBlockEntity.UPGRADE_FIRST + 2,
+                UpgradeGameTests.upgrade(VatUpgradeItem.Kind.SPEED, 2));
+        int fast = cycle() * 100 / FarmsServerConfig.upgradesSpeedPercent(2);
+        long[] start = new long[2];
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a cycle started"))
+                .thenExecute(() -> {
+                    start[0] = helper.getLevel().getGameTime();
+                    start[1] = vat.nextRoll();
+                    helper.assertTrue(fast < cycle(), "a shorter cycle");
+                    helper.assertTrue(start[1] - start[0] <= fast, "a fast cycle: " + (start[1] - start[0]));
+                }).thenWaitUntil(() -> helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L, "rolled"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(vat.nextRoll(), start[1] + fast, "the next fast cycle");
+                    helper.assertValueEqual(hub.storage().tank().amount(),
+                            1000 - FarmsServerConfig.mineralsNutrientPerCycle(), "nutrient of one cycle");
+                    helper.assertValueEqual(hub.energy().stored(), 5000 - FarmsServerConfig.mineralsMuPerCycle(),
+                            "MU of one cycle");
+                }).thenSucceed();
+    }
+
+    /** Boost shortens the cycle and costs more nutrient, the normal MU. */
+    private static void boost(GameTestHelper helper) {
+        LabHubBlockEntity hub = lab(helper, MediumTier.BASIC, 1000, 5000);
+        MineralVatBlockEntity vat = mineralVat(helper, VAT, MineralBed.PHOSPHORITE);
+        vat.setChosenRate(RateMode.BOOST);
+        int boosted = cycle() * 100 / FarmsServerConfig.ratesBoostSpeedPercent();
+        long nutrient = FarmsServerConfig.mineralsNutrientPerCycle() * FarmsServerConfig.ratesBoostNutrientPercent()
+                / 100;
+        long[] start = new long[2];
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a cycle started"))
+                .thenExecute(() -> {
+                    start[0] = helper.getLevel().getGameTime();
+                    start[1] = vat.nextRoll();
+                    helper.assertTrue(vat.isBoosting(), "boosting");
+                    helper.assertTrue(boosted < cycle(), "a shorter cycle");
+                    helper.assertTrue(start[1] - start[0] <= boosted, "a boosted cycle: " + (start[1] - start[0]));
+                }).thenWaitUntil(() -> helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L, "rolled"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(vat.nextRoll(), start[1] + boosted, "the next boosted cycle");
+                    helper.assertValueEqual(hub.storage().tank().amount(), 1000 - nutrient, "boosted nutrient");
+                    helper.assertValueEqual(hub.energy().stored(), 5000 - FarmsServerConfig.mineralsMuPerCycle(),
+                            "MU as for a normal cycle");
+                }).thenSucceed();
+    }
+
+    /**
+     * A vat whose specimen has no culture sleeps; a datapack load that adds the culture wakes the lab and the vat
+     * rolls. The loaded cultures are put back after.
+     */
+    private static void reloadWakesLab(GameTestHelper helper) {
+        LabHubBlockEntity hub = lab(helper, MediumTier.BASIC, 1000, 5000);
+        ResourceLocation specimen = MaxtechFarms.id("wake_test");
+        MineralVatBlockEntity vat = mineralVat(helper, VAT, MineralBed.PHOSPHORITE);
+        vat.setSpecimen(SpecimenItem.of(Specimen.fresh(SpecimenKind.MINERAL, specimen)));
+        Map<ResourceLocation, JsonElement> original = loadedFiles(helper);
+        Map<ResourceLocation, JsonElement> with = new HashMap<>(original);
+        with.put(MaxtechFarms.id("wake_test"), JsonParser.parseString("{\"specimen\": \"" + specimen
+                + "\", \"medium\": \"basic\", \"outputs\": [{\"item\": \"maxtech_farms:phosphorite\"}]}"));
+        helper.startSequence().thenIdle(QUIET).thenExecute(() -> {
+            helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 0L, "no culture, no cycle");
+            helper.assertValueEqual(vat.nextRoll(), -1L, "no cycle started");
+            MineralCultures.load(with);
+        }).thenWaitUntil(() -> helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L, "rolled after load"))
+                .thenExecute(() -> {
+                    MineralCultures.load(original);
+                    helper.assertTrue(RollGameTests.count(hub, MaterialContent.PHOSPHORITE.get()) >= 1, "phosphorite");
+                }).thenSucceed();
+    }
+
+    /** The culture files of the server's datapacks, by id as the loader sees them. */
+    private static Map<ResourceLocation, JsonElement> loadedFiles(GameTestHelper helper) {
+        Map<ResourceLocation, JsonElement> files = new HashMap<>();
+        String prefix = MineralCultures.DIRECTORY + "/";
+        helper.getLevel().getServer().getResourceManager()
+                .listResources(MineralCultures.DIRECTORY, id -> id.getPath().endsWith(".json"))
+                .forEach((id, resource) -> {
+                    String path = id.getPath();
+                    ResourceLocation key = id
+                            .withPath(path.substring(prefix.length(), path.length() - ".json".length()));
+                    try (BufferedReader reader = resource.openAsReader()) {
+                        files.put(key, JsonParser.parseReader(reader));
+                    } catch (IOException e) {
+                        throw new GameTestAssertException("cannot read " + id);
+                    }
+                });
+        return files;
+    }
+
+    /** A mineral vat at {@code pos} on the test culture. */
+    private static MineralVatBlockEntity certainVat(GameTestHelper helper, BlockPos pos) {
+        MineralVatBlockEntity vat = mineralVat(helper, pos, MineralBed.PHOSPHORITE);
+        vat.setSpecimen(SpecimenItem.of(Specimen.fresh(SpecimenKind.MINERAL, CERTAIN)));
+        return vat;
     }
 
     static int cycle() {
